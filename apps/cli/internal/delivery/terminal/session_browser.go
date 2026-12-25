@@ -156,8 +156,18 @@ func (b *sessionBrowser) renameFromCenter(session conversation.Session, title st
 	}, "rename the session", settled)
 }
 
+// rename asks for the title unless it is given.
+func (b *sessionBrowser) rename(session conversation.Session, title string) {
+	if title = strings.TrimSpace(title); title == "" {
+		b.openSessionRename(session)
+		return
+	}
+	b.renameFromCenter(session, title, nil)
+}
+
 func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 	title, field := lineField("Title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, requiredText)
+	title.SelectAll()
 	var dialog *dialogFrame
 	leave := func() {
 		if b.renameDialog == dialog {

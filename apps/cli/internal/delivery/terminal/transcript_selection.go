@@ -309,7 +309,7 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	if strings.TrimSpace(value) == "" {
 		return nil
 	}
-	title := "Transcript entry"
+	title := "Entry"
 	switch block := block.(type) {
 	case *markdownBlock:
 		title = block.speaker

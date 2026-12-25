@@ -144,7 +144,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	case action == showDashboard:
 		s.dismiss()
 	case action == commandPalette:
-		d.runCommand("help", "", func() {})
+		d.runCommand(paletteCommand, "", func() {})
 	case action == newSession:
 		d.dispatchIn(d.workspace)
 	case action == searchTranscript:
@@ -284,7 +284,7 @@ func (s *sessionCenterPane) dashboardKey(key input.Key) bool {
 			d.selectTarget(agentTarget{workspace: d.workspace})
 		}
 		if !d.editor.Controller().Empty() {
-			d.runCommand("help", "", func() {})
+			d.runCommand(paletteCommand, "", func() {})
 			return true
 		}
 		d.help = false

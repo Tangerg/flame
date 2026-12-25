@@ -125,7 +125,7 @@ func TestTerminalLiveSearchOpensTheDisplayedQuestion(t *testing.T) {
 	}
 	host.Shows(t, "working")
 	host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl})
-	host.Shows(t, "Find in the live transcript")
+	host.Shows(t, "Find in the conversation")
 	host.Type("exercise")
 	host.Shows(t, "1/1")
 	respond()
@@ -183,7 +183,7 @@ func TestTerminalReaderAndSearchClicksKeepTheQuotedDraft(t *testing.T) {
 	host.Shows(t, "> item two")
 
 	host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl})
-	host.Shows(t, "Find in the live transcript")
+	host.Shows(t, "Find in the conversation")
 	host.Type("release notes")
 	host.Shows(t, "1/8")
 	host.Press(input.Enter)

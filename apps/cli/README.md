@@ -115,7 +115,8 @@ area first. Search by key, action or area. Press `Enter` to show a brief hint
 in the composer, including alternative keys. Choosing a hint leaves the
 action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
-Both `/` and the command palette show the configured shortcuts.
+Both `/` and the command palette show the configured shortcuts. A command that
+cannot run now says why and comes last when you search.
 
 When you resize the terminal, the composer keeps the insertion point in view.
 If you scroll away from it to read another part of the draft, the composer
@@ -355,14 +356,14 @@ process.
 Click the running shell count in the status bar or use `/shells` to find
 background commands and retained logs in the attached session. Running
 commands appear first. The list refreshes when a shell
-is retained, exits or is released. Filter by command or shell ID. Click the
+is retained, exits or is discarded. Filter by command or shell ID. Click the
 footer actions or use these keys while the filter has focus.
 
 | In the shell list | Action |
 | --- | --- |
 | `Ctrl+R` | Switch between running commands and all retained logs. |
-| `Alt+S` | Review stopping the selected process and keeping its log. |
-| `Alt+D` | Review releasing the selected finished log for all clients. |
+| `Alt+S` | Stop the selected process and keep its log. |
+| `Alt+D` | Discard the selected finished log for all clients. |
 | `Enter` | Read the original log. Press `b` to return to the filtered list. |
 
 In the log, press `r` for the command, directory and start time. Log output
@@ -377,15 +378,15 @@ the last received byte offset, including output produced while offline.
 In a retained log, `s` offers to stop a running process and keep the log.
 After exit, `d` offers to discard the retained log for all clients. Both
 actions show the target command and default to Cancel in both views.
-If the process exits or another client releases its log while you are
+If the process exits or another client discards its log while you are
 confirming the corresponding action, the prompt closes. Already downloaded
 text stays readable. Closing the reader leaves the process and log intact.
-After release or Runtime restart, the transcript reader still shows the
-recorded result page.
+After that or a Runtime restart, the conversation still has the recorded
+result page.
 In the shell list and reader, `Ctrl+C` backs out of the visible control
 without clearing the draft or canceling the Run.
 
-`Ctrl+F` opens a search bar below the conversation. Type or paste immediately
+`Ctrl+F` or `/find` opens a search bar below the conversation. Type or paste immediately
 after the shortcut to preview matches, including text inside folded prompts
 and reasoning. The same bar works in the reader. Results update as new text
 arrives. Resizing keeps a visible match in view. If you have scrolled away,
@@ -660,7 +661,7 @@ from either input.
 `/browse`, `/grep`, `/read`, `/diff` and `/changes` use the target
 workspace. `/usage [days]` shows Runtime totals and includes the selected
 session when replying. In a reply, use `/queue` to inspect waiting prompts,
-`/copy-last` to copy the last answer, or `/open`, `/pin`, `/rename <title>`,
+`/copy-last` to copy the last answer, or `/open`, `/pin`, `/rename`,
 `/stop` and `/delete` to manage the selected agent. Stopping and deleting
 require confirmation. Commands unavailable here stay in the input for editing.
 

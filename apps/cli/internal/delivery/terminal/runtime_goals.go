@@ -112,8 +112,8 @@ func (g *goalScreens) StartGoal(objective string) error {
 	if g.options.MaxModelCalls > 0 {
 		start.MaxModelCalls = new(g.options.MaxModelCalls)
 	}
-	if selected, ok := g.selectedGoal(); ok {
-		start.Replace = &selected
+	if goal := g.shown(); goal != nil {
+		start.Replace = &goal.GoalTarget
 	}
 	return g.changeGoal(wording{doing: "starting the goal", done: "started the goal", do: "start the goal"}, func(ctx context.Context) error {
 		slot, err := g.service.GetGoal(ctx, start.SessionKey)
@@ -126,11 +126,11 @@ func (g *goalScreens) StartGoal(objective string) error {
 }
 
 func (g *goalScreens) UpdateGoal(objective string) error {
-	target, ok := g.selectedGoal()
-	if !ok {
-		return errNoDisplayedGoal
+	goal := g.shown()
+	if goal == nil {
+		return errNoGoal
 	}
-	update := protocol.ReviseGoalRequest{GoalTarget: target, Objective: objective}
+	update := protocol.ReviseGoalRequest{GoalTarget: goal.GoalTarget, Objective: objective}
 	return g.changeGoal(wording{doing: "changing the goal", done: "changed the goal", do: "change the goal"}, func(ctx context.Context) error {
 		return g.service.ReviseGoal(ctx, update)
 	})
@@ -144,21 +144,21 @@ func (g *goalScreens) StopGoal() error {
 	return g.changeShownGoal(wording{doing: "stopping the goal", done: "stopped the goal", do: "stop the goal"}, g.service.StopGoal)
 }
 
-var errNoDisplayedGoal = errors.New("no Goal is displayed for the current session")
+var errNoGoal = errors.New("this session has no goal")
 
-func (g *goalScreens) selectedGoal() (protocol.GoalTarget, bool) {
-	current := g.header.goal
-	if current == nil || current.SessionKey != g.session.current.Key() {
-		return protocol.GoalTarget{}, false
+func (g *goalScreens) shown() *protocol.Goal {
+	if goal := g.header.goal; goal != nil && goal.SessionKey == g.session.current.Key() {
+		return goal
 	}
-	return current.GoalTarget, true
+	return nil
 }
 
 func (g *goalScreens) changeShownGoal(text wording, change func(context.Context, protocol.GoalTarget) error) error {
-	target, ok := g.selectedGoal()
-	if !ok {
-		return errNoDisplayedGoal
+	goal := g.shown()
+	if goal == nil {
+		return errNoGoal
 	}
+	target := goal.GoalTarget
 	return g.changeGoal(text, func(ctx context.Context) error { return change(ctx, target) })
 }
 

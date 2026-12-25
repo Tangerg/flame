@@ -180,7 +180,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 	transcript := func() *transcriptView { return shell.transcript }
 	p := &liveSearch{transcript: transcript, tasks: tasks}
 	p.findBar = newFindBar(stack, theme, findConfig{
-		title: "Find in the live transcript", clipboard: transcript().clipboard, notices: to, bounds: shell.bounds,
+		title: "Find in the conversation", clipboard: transcript().clipboard, notices: to, bounds: shell.bounds,
 		target: func() (*readingSearch, *base.Transcript) {
 			view := transcript()
 			return &view.search, view.content
@@ -201,6 +201,10 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 }
 
 func (p *liveSearch) find(query string) {
+	if query == "" {
+		p.show()
+		return
+	}
 	view := p.transcript()
 	view.search.begin(view.content, query)
 }

@@ -60,13 +60,13 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[200~检查构建日志\nkeep this context\npreserve my draft!\x1b[201~")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x1b[D\x06")
-	waitForVisibleTerminalText(t, session, "Find in the live transcript")
+	waitForVisibleTerminalText(t, session, "Find in the conversation")
 	writeTerminalInput(t, session, "stage 35")
 	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x06\x1b[200~进度 25%\x1b[201~")
-	waitForVisibleTerminalText(t, session, "Find in the live transcript", "❯ 进度 25%", "1/1")
+	waitForVisibleTerminalText(t, session, "Find in the conversation", "❯ 进度 25%", "1/1")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x06stage 23\x03 here")
@@ -382,7 +382,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "s")
 	waitForVisibleTerminalText(t, session, "Stop this process?", "Cancel")
 	release()
-	screen := waitForVisibleTerminalText(t, session, "esc close", "watcher finished", "exit 9", "d release")
+	screen := waitForVisibleTerminalText(t, session, "esc close", "watcher finished", "exit 9", "d discard")
 	if strings.Count(strings.Join(screen.Rows(), "\n"), "watcher ready") != 1 {
 		t.Fatal("the original log was lost or appended twice while following the retained process")
 	}
@@ -396,8 +396,8 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	if err := other.ReleaseSessionShell(t.Context(), protocol.ReleaseShellRequest{ShellKey: protocol.ShellKey{SessionID: sessionID, ShellID: shells[0].ID}, Version: shells[0].Version}); err != nil {
 		t.Fatal(err)
 	}
-	screen = waitForVisibleTerminalText(t, session, "esc close", "released", "watcher finished")
-	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d release") || strings.Contains(rows, "Discard this log?") {
+	screen = waitForVisibleTerminalText(t, session, "esc close", "discarded", "watcher finished")
+	if rows := strings.Join(screen.Rows(), "\n"); strings.Contains(rows, "d discard") || strings.Contains(rows, "Discard this log?") {
 		t.Fatalf("stale release action after another client discarded the log: %s", rows)
 	}
 	writeTerminalInput(t, session, "q")
@@ -469,7 +469,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "pending note\x18")
 	waitForVisibleTerminalText(t, session, "Shortcuts", "search keys or actions")
 	writeTerminalInput(t, session, "session shells")
-	waitForVisibleTerminalText(t, session, "alt+s", "review stopping the selected shell", "alt+d", "review releasing the selected log")
+	waitForVisibleTerminalText(t, session, "alt+s", "Stop the selected shell", "alt+d", "Discard the selected log")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "pending note", "enter send")
 	writeTerminalInput(t, session, "\x1b[20~")
@@ -479,7 +479,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "\x1bs")
 	waitForVisibleTerminalText(t, session, "Stop this process?", id, "Stop process")
 	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "wATcher", "stopped", "alt+d release")
+	waitForVisibleTerminalText(t, session, "wATcher", "stopped", "alt+d discard")
 	shells, err = connection.ListSessionShells(t.Context(), sessionID)
 	if err != nil || len(shells) != 1 || shells[0].ID != id || shells[0].State != protocol.ShellExited || shells[0].Signal == "" {
 		t.Fatalf("stopped watcher: %+v, %v", shells, err)
@@ -487,8 +487,8 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "\x1bd")
 	waitForVisibleTerminalText(t, session, "Discard this log?", id, "Cancel")
 	writeTerminalInput(t, session, "\r")
-	screen := waitForVisibleTerminalText(t, session, "wATcher", "alt+d release")
-	clickTerminalLabel(t, session, screen, "alt+d release")
+	screen := waitForVisibleTerminalText(t, session, "wATcher", "alt+d discard")
+	clickTerminalLabel(t, session, screen, "alt+d discard")
 	waitForVisibleTerminalText(t, session, "Discard this log?", id)
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "pending note", "enter send")
@@ -519,7 +519,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	}
 	screen = waitForVisibleTerminalText(t, session, "stage 4096", "more output", "exit 7")
 	clickTerminalLabel(t, session, screen, "stage 4096")
-	waitForVisibleTerminalText(t, session, "r details", "stage 4100", "exit 7", "d release")
+	waitForVisibleTerminalText(t, session, "r details", "stage 4100", "exit 7", "d discard")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 0001")
 	writeTerminalInput(t, session, "/")
@@ -612,7 +612,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	writeTerminalInput(t, session, "s")
 	waitForVisibleTerminalText(t, session, "Stop this process?", id)
 	writeTerminalInput(t, session, "\x1b[B\r")
-	screen = waitForVisibleTerminalText(t, session, "watcher ready", "stopped", "d release")
+	screen = waitForVisibleTerminalText(t, session, "watcher ready", "stopped", "d discard")
 	if current := list(); len(current) != 1 || current[0].ID != id || current[0].State != protocol.ShellExited || current[0].Signal == "" {
 		t.Fatalf("stop did not retain the original log: %+v", current)
 	}
@@ -621,12 +621,12 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("missing stop receipt after the watcher exited")
 	}
-	clickTerminalLabel(t, session, screen, "d release")
+	clickTerminalLabel(t, session, screen, "d discard")
 	waitForVisibleTerminalText(t, session, "Discard this log?", id, "Cancel")
 	writeTerminalInput(t, session, "\x03r")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "watcher ready", "d release")
+	waitForVisibleTerminalText(t, session, "watcher ready", "d discard")
 	writeTerminalInput(t, session, "d")
 	waitForVisibleTerminalText(t, session, "Discard this log?", id)
 	if err := session.Resize(ptytest.Size{Cols: 100, Rows: 24}); err != nil {

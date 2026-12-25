@@ -101,7 +101,7 @@ func (d *shellCatalog) hints() []keyHint {
 		if shellAction(sh) == stopShell {
 			hints = append(hints, hint(stopShell, "stop"))
 		} else {
-			hints = append(hints, hint(releaseShell, "release"))
+			hints = append(hints, hint(releaseShell, "discard"))
 		}
 	}
 	if d.runningOnly {

@@ -425,7 +425,7 @@ func (r *readerPane) hints(shown readerFooter, width int) []keyHint {
 	case stopShell:
 		add(stopShell, "stop")
 	case releaseShell:
-		add(releaseShell, "release")
+		add(releaseShell, "discard")
 	}
 	if r.toggleSource != nil && r.alternate != "" {
 		add(openSource, r.alternate)

@@ -100,7 +100,7 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 	}
 	for _, view := range p.views {
 		descriptor := extensions.CommandDescriptor{
-			Name: viewCommandIdentity(view), Title: view.Title, Category: commandCategoryExtensions,
+			Name: viewCommandIdentity(view), Title: view.Title, Category: commandCategoryPlugins,
 		}
 		run := func(argument string) error { return p.runPluginView(view, argument) }
 		var available func(*app) extensions.CommandAvailability

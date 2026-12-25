@@ -105,7 +105,7 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 		}
 	}
 	if !found {
-		return previewLines([]text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}, t.theme.Glyphs)
+		return previewLines([]text.Line{text.Of("No longer in the conversation on screen", t.theme.Warning)}, t.theme.Glyphs)
 	}
 	var preview kit.Stack
 	if text.Width(statusLineText(turn.prompt)) > width-turnDetailWidth {

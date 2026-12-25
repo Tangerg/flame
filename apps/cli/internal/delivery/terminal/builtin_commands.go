@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -10,148 +9,154 @@ import (
 )
 
 const (
-	commandCategoryApplication = "Application"
-	commandCategoryTranscript  = "Transcript"
-	commandCategorySessions    = "Sessions"
-	commandCategoryComposer    = "Composer"
-	commandCategoryRuntime     = "Runtime"
-	commandCategoryContext     = "Context"
-	commandCategoryConnections = "Connections"
-	commandCategoryWorkspace   = "Workspace"
-	commandCategoryExtensions  = "Extensions"
+	commandCategorySessions     = "Sessions"
+	commandCategoryConversation = "Conversation"
+	commandCategoryComposer     = "Composer"
+	commandCategoryAgent        = "Agent"
+	commandCategoryFiles        = "Files"
+	commandCategoryModels       = "Models"
+	commandCategorySkills       = "Skills"
+	commandCategoryMCP          = "MCP servers"
+	commandCategoryPlugins      = "Plugins"
+	commandCategoryApplication  = "Application"
 )
 
-func builtinCommands() []localCommand {
+// builtinCommands reads and changes files in the workspace that root names.
+func builtinCommands(root func(*app) string) []localCommand {
 	return slices.Concat(
 		commandGroup(commandCategorySessions,
-			localCommand{Shortcut: showDashboard, Descriptor: extensions.CommandDescriptor{Name: "dashboard", Title: "dispatch agents, reply or open a session"}, Run: func(a *app, _ string) error { a.showDashboard(); return nil }},
-			localCommand{Shortcut: showSessions, Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "search and switch sessions", Aliases: []string{"resume"}}, Run: func(a *app, _ string) error { a.sessions.showCatalog(nil); return nil }},
-			localCommand{Shortcut: showTimeline, Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "browse runs and live subagents in the current session"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "start a new session"}, Available: availableToLeave, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspace", Title: "start a session in a recent or specified workspace", Arguments: extensions.Optional("[path]")}, Available: availableToLeave, Run: func(a *app, path string) error { return a.lifecycle.chooseWorkspace(path) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "relocate", Title: "move the current session to another workspace", Arguments: extensions.Required("<path>")}, Available: availableForRelocation, Run: func(a *app, path string) error { return a.lifecycle.RelocateSession(path) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.Required("<title>")}, Run: func(a *app, title string) error {
-				a.sessions.renameFromCenter(a.lifecycle.state.current, strings.TrimSpace(title), nil)
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "Start a new session"}, Available: availableToLeave, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},
+			localCommand{Shortcut: showSessions, Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "Find and open a session", Aliases: []string{"resume"}}, Run: func(a *app, _ string) error { a.sessions.showCatalog(nil); return nil }},
+			localCommand{Shortcut: showDashboard, Descriptor: extensions.CommandDescriptor{Name: "dashboard", Title: "See all agents, answer or start one"}, Run: func(a *app, _ string) error { a.showDashboard(); return nil }},
+			localCommand{Shortcut: showTimeline, Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "Browse this session prompt by prompt"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "Rename this session", Arguments: extensions.Optional("[title]")}, Run: func(a *app, title string) error {
+				a.sessions.rename(a.lifecycle.state.current, title)
 				return nil
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "fork the complete current session", Arguments: extensions.Optional("[title]")}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "go back to before an earlier prompt", Aliases: []string{"rewind"}, Arguments: extensions.Optional("[run-id|all] [history|files|both]")}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.rollBack(argument) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "Continue in a copy of this session", Arguments: extensions.Optional("[title]")}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "Go back to before an earlier prompt", Aliases: []string{"rewind"}, Arguments: extensions.Optional("[run-id|all] [history|files|both]")}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.rollBack(argument) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspace", Title: "Start a session in another workspace", Arguments: extensions.Optional("[path]")}, Available: availableToLeave, Run: func(a *app, path string) error { return a.lifecycle.chooseWorkspace(path) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "relocate", Title: "Move this session to another workspace", Arguments: extensions.Required("<path>")}, Available: availableForRelocation, Run: func(a *app, path string) error { return a.lifecycle.RelocateSession(path) }},
 		),
-		commandGroup(commandCategoryTranscript,
-			localCommand{Shortcut: jumpTurn, Descriptor: extensions.CommandDescriptor{Name: "jump", Title: "find and jump to a recent user turn"}, Run: func(a *app, _ string) error { a.showTurns(); return nil }},
-			localCommand{Shortcut: showPlan, Descriptor: extensions.CommandDescriptor{Name: "view-plan", Title: "read the complete session plan", Aliases: []string{"show-plan", "plan-view"}}, Run: func(a *app, _ string) error { a.showPlan(); return nil }},
-			localCommand{Shortcut: toggleSidebar, Descriptor: extensions.CommandDescriptor{Name: "sidebar", Title: "toggle recent turns and workspace changes on wide terminals"}, Run: func(a *app, _ string) error { a.toggleSidebar(); return nil }},
-			localCommand{Shortcut: commandPalette, Descriptor: extensions.CommandDescriptor{Name: "help", Title: "show commands available in this session"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},
-			localCommand{Shortcut: showShortcuts, Descriptor: extensions.CommandDescriptor{Name: "shortcuts", Title: "show all keyboard shortcuts"}, Run: func(a *app, _ string) error { a.ShowShortcuts(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "vim-mode", Title: "toggle Vim navigation in the transcript"}, Run: func(a *app, _ string) error { a.toggleVimMode(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "clear", Title: "release the live transcript"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.Clear(); return nil }},
-			localCommand{Shortcut: searchTranscript, Descriptor: extensions.CommandDescriptor{Name: "find", Title: "find text in the live transcript", Arguments: extensions.Required("<text>")}, Run: func(a *app, query string) error { a.search.find(query); return nil }},
-			localCommand{Shortcut: nextMatch, Descriptor: extensions.CommandDescriptor{Name: "next", Title: "step to the next search match"}, Run: func(a *app, _ string) error { a.search.step(1); return nil }},
-			localCommand{Shortcut: previousMatch, Descriptor: extensions.CommandDescriptor{Name: "previous", Title: "step to the previous search match", Aliases: []string{"prev"}}, Run: func(a *app, _ string) error { a.search.step(-1); return nil }},
-			localCommand{Shortcut: manageQueue, Descriptor: extensions.CommandDescriptor{Name: "queue", Title: "manage follow-ups waiting behind the current run"}, Run: func(a *app, _ string) error { a.queueEditor.ShowQueue(); return nil }},
-			localCommand{Shortcut: toggleDetails, Descriptor: extensions.CommandDescriptor{Name: "details", Title: "expand or collapse tool output and diffs"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "shells", Title: "follow background and retained shell logs in this session"}, Run: func(a *app, _ string) error { a.showShells(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.Key(), a.status) }},
+		commandGroup(commandCategoryConversation,
+			localCommand{Shortcut: jumpTurn, Descriptor: extensions.CommandDescriptor{Name: "jump", Title: "Jump to an earlier prompt"}, Run: func(a *app, _ string) error { a.showTurns(); return nil }},
+			localCommand{Shortcut: searchTranscript, Descriptor: extensions.CommandDescriptor{Name: "find", Title: "Find text in the conversation", Arguments: extensions.Optional("[text]")}, Run: func(a *app, query string) error { a.search.find(query); return nil }},
+			localCommand{Shortcut: nextMatch, Descriptor: extensions.CommandDescriptor{Name: "next", Title: "Go to the next match"}, Run: func(a *app, _ string) error { a.search.step(1); return nil }},
+			localCommand{Shortcut: previousMatch, Descriptor: extensions.CommandDescriptor{Name: "previous", Title: "Go to the previous match", Aliases: []string{"prev"}}, Run: func(a *app, _ string) error { a.search.step(-1); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "Copy the last reply"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.Key(), a.status) }},
+			localCommand{Shortcut: openReader, Descriptor: extensions.CommandDescriptor{Name: "view", Title: "Read the selected entry in full"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
+			localCommand{Shortcut: toggleDetails, Descriptor: extensions.CommandDescriptor{Name: "details", Title: "Expand or collapse all tool output"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
+			localCommand{Shortcut: showPlan, Descriptor: extensions.CommandDescriptor{Name: "view-plan", Title: "Read the plan of this session", Aliases: []string{"show-plan", "plan-view"}}, Run: func(a *app, _ string) error { a.showPlan(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "shells", Title: "Follow the output of background commands"}, Run: func(a *app, _ string) error { a.showShells(); return nil }},
+			localCommand{Shortcut: manageQueue, Descriptor: extensions.CommandDescriptor{Name: "queue", Title: "Edit the messages waiting to be sent"}, Run: func(a *app, _ string) error { a.queueEditor.ShowQueue(); return nil }},
+			localCommand{Shortcut: toggleSidebar, Descriptor: extensions.CommandDescriptor{Name: "sidebar", Title: "Show or hide recent prompts and changes"}, Run: func(a *app, _ string) error { a.toggleSidebar(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "clear", Title: "Clear the screen and keep the session"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.Clear(); return nil }},
 		),
 		commandGroup(commandCategoryComposer,
-			localCommand{Shortcut: toggleMultiline, Descriptor: extensions.CommandDescriptor{Name: "multiline", Aliases: []string{"ml"}, Title: "swap send and newline in the main composer"}, Run: func(a *app, _ string) error { a.toggleMultiline(); return nil }},
-			localCommand{Shortcut: voiceInput, Descriptor: extensions.CommandDescriptor{Name: "voice", Title: "dictate text into the draft"}, Run: func(a *app, _ string) error { return a.startVoice() }},
-			localCommand{Shortcut: promptHistory, Descriptor: extensions.CommandDescriptor{Name: "history", Title: "search previous prompts"}, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
-			localCommand{Shortcut: attachFile, Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "attach a local file", Arguments: extensions.Optional("[path]")}, Run: func(a *app, path string) error { return a.attachFile(path) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "remove an attachment", Arguments: extensions.Required("<name|number|all>")}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
-			localCommand{Shortcut: manageAttachments, Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "inspect or remove files from the draft", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { return a.showAttachments() }},
-			localCommand{Shortcut: stashPrompt, Descriptor: extensions.CommandDescriptor{Name: "stash", Title: "stash the current prompt and clear the composer"}, Available: availableWithDraft, Run: func(a *app, _ string) error { return a.composer.stashPrompt() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stashes", Title: "restore or delete stashed drafts"}, Run: func(a *app, _ string) error { a.showPromptStashes(); return nil }},
-			localCommand{Shortcut: editPrompt, Descriptor: extensions.CommandDescriptor{Name: "editor", Title: "edit the current prompt in the configured external editor"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { return a.composer.editExternally() }},
+			localCommand{Shortcut: promptHistory, Descriptor: extensions.CommandDescriptor{Name: "history", Title: "Search earlier prompts"}, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
+			localCommand{Shortcut: attachFile, Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "Attach a local file", Arguments: extensions.Optional("[path]")}, Run: func(a *app, path string) error { return a.attachFile(path) }},
+			localCommand{Shortcut: manageAttachments, Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "See or remove attached files", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { return a.showAttachments() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "Remove an attachment", Arguments: extensions.Required("<name|number|all>")}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
+			localCommand{Shortcut: stashPrompt, Descriptor: extensions.CommandDescriptor{Name: "stash", Title: "Put the draft aside"}, Available: availableWithDraft, Run: func(a *app, _ string) error { return a.composer.stashPrompt() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "stashes", Title: "Restore or delete a stashed draft"}, Run: func(a *app, _ string) error { a.showPromptStashes(); return nil }},
+			localCommand{Shortcut: editPrompt, Descriptor: extensions.CommandDescriptor{Name: "editor", Title: "Edit the draft in your editor"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { return a.composer.editExternally() }},
+			localCommand{Shortcut: toggleMultiline, Descriptor: extensions.CommandDescriptor{Name: "multiline", Aliases: []string{"ml"}, Title: "Swap the keys for send and newline"}, Run: func(a *app, _ string) error { a.toggleMultiline(); return nil }},
+			localCommand{Shortcut: voiceInput, Descriptor: extensions.CommandDescriptor{Name: "voice", Title: "Dictate text into the draft"}, Run: func(a *app, _ string) error { return a.startVoice() }},
 		),
-		commandGroup(commandCategoryRuntime,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tools", Title: "inspect direct read-only diagnostic tools"}, Run: func(a *app, _ string) error { a.screens.diagnosticTools.ShowDiagnosticTools(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tool-invoke", Title: "invoke a direct read-only diagnostic tool", Arguments: extensions.Required("<name> [json-object]")}, Run: func(a *app, argument string) error { return a.screens.diagnosticTools.InvokeDiagnosticTool(argument) }},
-			localCommand{Shortcut: chooseModel, Descriptor: extensions.CommandDescriptor{Name: "model", Title: "choose the current session model"}, Run: func(a *app, _ string) error { a.screens.options.ChooseModel(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "models", Title: "inspect runtime model capabilities and pricing"}, Run: func(a *app, _ string) error { a.screens.options.ShowModels(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "usage", Title: "inspect session and runtime usage", Arguments: extensions.Optional("[days|all]")}, Run: func(a *app, days string) error { return a.screens.usage.ShowUsage(a.lifecycle.state.current.ID, days) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "roles", Title: "inspect utility and embedding model roles"}, Run: func(a *app, _ string) error { a.screens.modelConfig.ShowModelRoles(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "utility", Title: "set the utility model role", Arguments: extensions.Required("<provider/model|default>")}, Run: func(a *app, target string) error {
-				return a.screens.modelConfig.SetModelRole(models.UtilityRole, target)
-			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "embedding", Title: "set the embedding model role", Arguments: extensions.Required("<provider/model|off>")}, Run: func(a *app, target string) error {
-				return a.screens.modelConfig.SetModelRole(models.EmbeddingRole, target)
-			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-test", Title: "test a configured provider", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.TestConfiguredProvider(provider) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-config", Title: "configure provider endpoint and credentials", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.ConfigureProvider(provider) }},
-			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "change the default approval mode or enter Plan", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.Optional("[mode]")}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
-			localCommand{StagesDraft: true, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "enter read-only Plan for this session and optionally send a task", Arguments: extensions.Optional("[task]")}, Available: requiresRuntimeFeature(protocol.FeaturePlan), Run: (*app).enterPlan},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "auto", Title: "make Auto-review the default approval mode, or Safe again"}, Run: func(a *app, _ string) error {
+		commandGroup(commandCategoryAgent,
+			localCommand{Shortcut: chooseModel, Descriptor: extensions.CommandDescriptor{Name: "model", Title: "Choose the model of this session"}, Run: func(a *app, _ string) error { a.screens.options.ChooseModel(); return nil }},
+			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "Choose what needs your approval", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.Optional("[mode]")}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
+			localCommand{StagesDraft: true, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "Let the agent plan without changing anything", Arguments: extensions.Optional("[task]")}, Available: requiresRuntimeFeature(protocol.FeaturePlan), Run: (*app).enterPlan},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "auto", Title: "Switch between Auto-review and Safe"}, Run: func(a *app, _ string) error {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeAuto)
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: string(alwaysApprove), Title: "make YOLO the default approval mode, or Safe again"}, Run: func(a *app, _ string) error {
+			localCommand{Shortcut: alwaysApprove, Descriptor: extensions.CommandDescriptor{Name: string(alwaysApprove), Title: "Switch between YOLO and Safe"}, Run: func(a *app, _ string) error {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeYolo)
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "show errors, model and approvals"}, Run: func(a *app, _ string) error {
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "See or forget remembered approvals", Arguments: extensions.Optional("[rule-id]")}, Run: func(a *app, id string) error { return a.screens.approvals.ShowRules(id) }},
+			localCommand{StagesDraft: true, Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "Add an instruction to the current run", Arguments: extensions.Required("<instruction>")}, Available: availableWithSteer, Run: func(a *app, instruction string) error { return a.steering.steerRun(instruction) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal", Title: "See the goal of this session"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { a.screens.goals.ShowGoal(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-start", Title: "Give the agent a goal to pursue on its own", Arguments: extensions.Required("<objective>")}, Available: availableForGoalStart, Run: func(a *app, objective string) error { return a.screens.goals.StartGoal(objective) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-update", Title: "Change the goal", Arguments: extensions.Required("<objective>")}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Revise }), Run: func(a *app, objective string) error { return a.screens.goals.UpdateGoal(objective) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-stop", Title: "Stop the goal for now"}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Stop }), Run: func(a *app, _ string) error { return a.screens.goals.StopGoal() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-resume", Title: "Resume the goal"}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Resume }), Run: func(a *app, _ string) error { return a.screens.goals.ResumeGoal() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-clear", Title: "Clear the goal"}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Clear }), Run: func(a *app, _ string) error { return a.screens.goals.ClearGoal() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "agent-docs", Title: "See which AGENTS.md files apply"}, Run: func(a *app, _ string) error { a.screens.authoringContext.ShowAgentDocuments(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "See errors, model and approvals"}, Run: func(a *app, _ string) error {
 				a.screens.options.ShowRuntimeStatus(a.runs.conversation().Outcome())
 				return nil
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "review or forget remembered approval rules", Arguments: extensions.Optional("[rule-id]")}, Run: func(a *app, id string) error { return a.screens.approvals.ShowRules(id) }},
-			localCommand{StagesDraft: true, Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "inject an instruction into the observed run", Arguments: extensions.Required("<instruction>")}, Available: availableWithSteer, Run: func(a *app, instruction string) error { return a.steering.steerRun(instruction) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal", Title: "inspect the current autonomous session goal"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { a.screens.goals.ShowGoal(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-start", Title: "start autonomous pursuit for this session", Arguments: extensions.Required("<objective>")}, Available: availableForGoalStart, Run: func(a *app, objective string) error { return a.screens.goals.StartGoal(objective) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-update", Title: "revise the current autonomous objective", Arguments: extensions.Required("<objective>")}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, objective string) error { return a.screens.goals.UpdateGoal(objective) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-clear", Title: "clear autonomous pursuit for this session"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { return a.screens.goals.ClearGoal() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-stop", Title: "pause autonomous pursuit for this session"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { return a.screens.goals.StopGoal() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-resume", Title: "resume autonomous pursuit for this session"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { return a.screens.goals.ResumeGoal() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-trust", Title: "trust reviewed project lifecycle hooks"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(true) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-revoke", Title: "revoke project lifecycle hook trust"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(false) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "usage", Title: "See tokens and cost", Arguments: extensions.Optional("[days|all]")}, Run: func(a *app, days string) error { return a.screens.usage.ShowUsage(a.lifecycle.state.current.ID, days) }},
 		),
-		commandGroup(commandCategoryContext,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "agent-docs", Title: "inspect applicable AGENTS.md documents"}, Run: func(a *app, _ string) error { a.screens.authoringContext.ShowAgentDocuments(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skills", Title: "inspect available skills", Arguments: extensions.Optional("[name]")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { a.screens.skills.ShowDiscoveredSkills(name); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-proposals", Title: "review pending immutable Skill proposals"}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, _ string) error { a.screens.skills.ShowSkillProposals(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-archive", Title: "archive one managed Skill", Arguments: extensions.Required("<name>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { return a.screens.skills.ArchiveSkill(name) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-restore", Title: "restore one archived managed Skill", Arguments: extensions.Required("<name>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { return a.screens.skills.RestoreSkill(name) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-approve", Title: "approve an exact pending Skill proposal", Arguments: extensions.Required("<proposal>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, identity string) error {
+		workspaceCommands(root),
+		commandGroup(commandCategoryModels,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "models", Title: "See what each model can do and costs"}, Run: func(a *app, _ string) error { a.screens.options.ShowModels(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "roles", Title: "See the utility and embedding models"}, Run: func(a *app, _ string) error { a.screens.modelConfig.ShowModelRoles(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "utility", Title: "Choose the utility model", Arguments: extensions.Required("<provider/model|default>")}, Run: func(a *app, target string) error {
+				return a.screens.modelConfig.SetModelRole(models.UtilityRole, target)
+			}},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "embedding", Title: "Choose the embedding model", Arguments: extensions.Required("<provider/model|off>")}, Run: func(a *app, target string) error {
+				return a.screens.modelConfig.SetModelRole(models.EmbeddingRole, target)
+			}},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-test", Title: "Check the connection to a provider", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.TestConfiguredProvider(provider) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "provider-config", Title: "Set the address and key of a provider", Arguments: extensions.Required("<provider>")}, Run: func(a *app, provider string) error { return a.screens.modelConfig.ConfigureProvider(provider) }},
+		),
+		commandGroup(commandCategorySkills,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skills", Title: "See the available skills", Arguments: extensions.Optional("[name]")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { a.screens.skills.ShowDiscoveredSkills(name); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-proposals", Title: "Review proposed skills"}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, _ string) error { a.screens.skills.ShowSkillProposals(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-approve", Title: "Approve a proposed skill", Arguments: extensions.Required("<proposal>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, identity string) error {
 				return a.screens.skills.PrepareSkillProposalDecision(identity, approveSkillProposal)
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-reject", Title: "reject an exact pending Skill proposal", Arguments: extensions.Required("<proposal>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, identity string) error {
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-reject", Title: "Reject a proposed skill", Arguments: extensions.Required("<proposal>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, identity string) error {
 				return a.screens.skills.PrepareSkillProposalDecision(identity, rejectSkillProposal)
 			}},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-archive", Title: "Archive a skill", Arguments: extensions.Required("<name>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { return a.screens.skills.ArchiveSkill(name) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-restore", Title: "Restore an archived skill", Arguments: extensions.Required("<name>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { return a.screens.skills.RestoreSkill(name) }},
 		),
-		commandGroup(commandCategoryConnections,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-tool", Title: "set one MCP tool's exposure or standing decision", Arguments: extensions.Required("<server> <tool> <enable|disable|allow|deny>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, args string) error { return a.screens.mcp.ConfigureMCPTool(args) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-tools", Title: "inspect MCP tools", Arguments: extensions.Optional("[server]")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { a.screens.mcp.ShowMCPTools(server); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-create", Title: "configure a new MCP server"}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, _ string) error { return a.screens.mcp.OpenMCPCreateForm() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-edit", Title: "update an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.EditMCPServer(server) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-probe", Title: "test an unpersisted MCP candidate"}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, _ string) error { return a.screens.mcp.OpenMCPProbeForm() }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-delete", Title: "delete an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.PrepareDeleteMCPServer(server) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-reconnect", Title: "request an asynchronous MCP reconnect", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.ReconnectMCPServer(server) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: mcpAuthorizationCommand, Title: "start or recover MCP authorization", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.AuthorizeMCPServer(server) }},
+		commandGroup(commandCategoryMCP,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-tools", Title: "See the tools of the MCP servers", Arguments: extensions.Optional("[server]")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { a.screens.mcp.ShowMCPTools(server); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-tool", Title: "Enable, disable, allow or deny an MCP tool", Arguments: extensions.Required("<server> <tool> <enable|disable|allow|deny>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, args string) error { return a.screens.mcp.ConfigureMCPTool(args) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-create", Title: "Add an MCP server"}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, _ string) error { return a.screens.mcp.OpenMCPCreateForm() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-edit", Title: "Change an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.EditMCPServer(server) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-probe", Title: "Try an MCP server without adding it"}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, _ string) error { return a.screens.mcp.OpenMCPProbeForm() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-delete", Title: "Delete an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.PrepareDeleteMCPServer(server) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-reconnect", Title: "Reconnect an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.ReconnectMCPServer(server) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: mcpAuthorizationCommand, Title: "Sign in to an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.AuthorizeMCPServer(server) }},
 		),
-		workspaceCommands(func(a *app) string { return a.lifecycle.state.current.Workspace.Path }),
-		commandGroup(commandCategoryExtensions,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "inspect packages or check an unconfirmed command", Arguments: extensions.Optional("[check <command-id>]")}, Run: func(a *app, args string) error {
+		commandGroup(commandCategoryPlugins,
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "See the installed plugins", Arguments: extensions.Optional("[check <command-id>]")}, Run: func(a *app, args string) error {
 				if args != "" {
 					return a.screens.plugins.checkCommand(args)
 				}
 				a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
 				return nil
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "reload", Title: "reload a local command extension and its dependents", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.ReloadPlugin(id); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "unload", Title: "unload a local command extension and its dependents", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.UnloadPlugin(id); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "reload", Title: "Reload a local extension and what needs it", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.ReloadPlugin(id); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "unload", Title: "Unload a local extension and what needs it", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.UnloadPlugin(id); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-trust", Title: "Trust the hooks of this project"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(true) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-revoke", Title: "Stop trusting the hooks of this project"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(false) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tools", Title: "See the read-only diagnostic tools"}, Run: func(a *app, _ string) error { a.screens.diagnosticTools.ShowDiagnosticTools(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tool-invoke", Title: "Run a diagnostic tool", Arguments: extensions.Required("<name> [json-object]")}, Run: func(a *app, argument string) error { return a.screens.diagnosticTools.InvokeDiagnosticTool(argument) }},
 		),
 		commandGroup(commandCategoryApplication,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "quit", Title: "leave flame", Aliases: []string{"exit"}}, Run: func(a *app, _ string) error { a.loop.Quit(); return nil }},
+			localCommand{Shortcut: commandPalette, Descriptor: extensions.CommandDescriptor{Name: paletteCommand, Title: "Show all commands"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},
+			localCommand{Shortcut: showShortcuts, Descriptor: extensions.CommandDescriptor{Name: "shortcuts", Title: "Show all keyboard shortcuts"}, Run: func(a *app, _ string) error { a.ShowShortcuts(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "vim-mode", Title: "Turn Vim keys for reading on or off"}, Run: func(a *app, _ string) error { a.toggleVimMode(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "quit", Title: "Leave Flame", Aliases: []string{"exit"}}, Run: func(a *app, _ string) error { a.loop.Quit(); return nil }},
 		),
 	)
 }
 
+func currentWorkspacePath(a *app) string { return a.lifecycle.state.current.Workspace.Path }
+
 func workspaceCommands(root func(*app) string) []localCommand {
-	return commandGroup(commandCategoryWorkspace,
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspaces", Title: "inspect runtime-known workspaces"}, Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaces(); return nil }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "changes", Title: "list changed files"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaceChanges(root(a)); return nil }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "diff", Title: "read the workspace diff", Arguments: extensions.Optional("[--base] [--raw] [--limit N] [path]")}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, argument string) error { return a.screens.inspection.ShowWorkspaceDiff(root(a), argument) }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "find literal text in files", Arguments: extensions.Required("[--path PATH] <text>")}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "browse", Title: "browse files", Arguments: extensions.Optional("[--recursive] [--ignored] [--glob PATTERN] [path]")}, Run: func(a *app, argument string) error { return a.screens.inspection.BrowseWorkspace(root(a), argument) }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "read a file", Arguments: extensions.Required("<path>[:line]")}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(root(a), argument) }},
+	return commandGroup(commandCategoryFiles,
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "changes", Title: "See the changed files"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaceChanges(root(a)); return nil }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "diff", Title: "Read the changes as a diff", Arguments: extensions.Optional("[--base] [--raw] [--limit N] [path]")}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, argument string) error { return a.screens.inspection.ShowWorkspaceDiff(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "browse", Title: "Browse files", Arguments: extensions.Optional("[--recursive] [--ignored] [--glob PATTERN] [path]")}, Run: func(a *app, argument string) error { return a.screens.inspection.BrowseWorkspace(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "Read a file", Arguments: extensions.Required("<path>[:line]")}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "Find text in files", Arguments: extensions.Required("[--path PATH] <text>")}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspaces", Title: "See all known workspaces"}, Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaces(); return nil }},
 	)
 }
 
@@ -160,6 +165,21 @@ func availableForGoalStart(a *app) extensions.CommandAvailability {
 		return unavailable
 	}
 	return availableWithRuntimeFeature(a, protocol.FeatureGoals)
+}
+
+func availableForGoal(allowed func(protocol.GoalActions) bool) func(*app) extensions.CommandAvailability {
+	return func(a *app) extensions.CommandAvailability {
+		if unavailable := availableWithRuntimeFeature(a, protocol.FeatureGoals); !unavailable.Enabled() {
+			return unavailable
+		}
+		switch goal := a.screens.goals.shown(); {
+		case goal == nil:
+			return extensions.CommandUnavailable(errNoGoal.Error())
+		case !allowed(goal.Actions):
+			return extensions.CommandUnavailable("the goal is " + string(goal.Status))
+		}
+		return extensions.CommandAvailable()
+	}
 }
 
 func availableForRelocation(a *app) extensions.CommandAvailability {
@@ -215,7 +235,7 @@ func availableToLeave(a *app) extensions.CommandAvailability {
 func availableWithReadableSelection(a *app) extensions.CommandAvailability {
 	t := a.transcript
 	if t.entries[t.selectedID()].readerTarget(t.readerWidth(), readerRendered) == nil {
-		return extensions.CommandUnavailable("select a readable transcript entry first")
+		return extensions.CommandUnavailable("select an entry of the conversation first")
 	}
 	return extensions.CommandAvailable()
 }

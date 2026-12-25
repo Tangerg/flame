@@ -103,7 +103,7 @@ func TestStashCommitsVisibleDraftWithoutSavingItFirst(t *testing.T) {
 		t.Fatal("terminal refused to open the command palette")
 	}
 	host.Shows(t, "search commands")
-	if !host.Type("stash the current prompt") {
+	if !host.Type("put the draft aside") {
 		t.Fatal("terminal refused to search for stash")
 	}
 	host.Shows(t, "❯ /stash")

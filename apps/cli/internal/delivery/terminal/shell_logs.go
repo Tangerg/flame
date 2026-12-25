@@ -52,7 +52,7 @@ func (a *app) checkRetainedLog(shells []protocol.Shell) {
 		return
 	}
 	shell.output.shellAction = ""
-	shell.output.Detail = "released · " + shell.output.Detail
+	shell.output.Detail = "discarded · " + shell.output.Detail
 	if r.pane.mode == readerOutput {
 		r.whenUnselected(r.refreshSource)
 	}

@@ -11,14 +11,16 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 )
 
+const commandCategoryAgents = "Agents"
+
 var errNoAgentSelected = errors.New("select an agent first")
 
 func (a *app) registerAgentCommands(d *agentDashboard) error {
 	b := a.sessions
 	actions := map[string]func(string) error{
-		"help":    func(string) error { a.showAgentPalette(d); return nil },
-		"history": func(string) error { return a.showAgentHistory(d) },
-		"voice":   func(string) error { return a.dictateAgentPrompt(d) },
+		paletteCommand: func(string) error { a.showAgentPalette(d); return nil },
+		"history":      func(string) error { return a.showAgentHistory(d) },
+		"voice":        func(string) error { return a.dictateAgentPrompt(d) },
 		"shortcuts": func(string) error {
 			b.pane.focusOverview()
 			d.help = true
@@ -69,38 +71,40 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			return nil
 		},
 	}
-	commands := workspaceCommands(func(*app) string { return d.targetWorkspace() })
-	for _, command := range builtinCommands() {
-		switch command.Descriptor.Name {
-		case "models", "roles":
+	commands := a.selectedAgentCommands(d)
+	for _, command := range builtinCommands(func(*app) string { return d.targetWorkspace() }) {
+		descriptor := &command.Descriptor
+		if descriptor.Category == commandCategoryFiles || descriptor.Name == "models" || descriptor.Name == "roles" {
 			commands = append(commands, command)
 			continue
-		case "attachments":
-			command.Descriptor.Title = "inspect files attached to the draft"
-		case "workspace":
-			command.Descriptor.Aliases = []string{"cd"}
-			command.Descriptor.Title = "choose a dispatch workspace or enter its path"
-		case "sessions":
-			command.Descriptor.Title = "search the agent list"
-		case "new":
-			command.Descriptor.Title = "write a new task in the dispatch workspace"
-		case "shortcuts":
-			command.Descriptor.Title = "show dashboard shortcuts"
 		}
-		run := actions[command.Descriptor.Name]
+		run := actions[descriptor.Name]
 		if run == nil {
 			continue
+		}
+		switch descriptor.Name {
+		case "new":
+			descriptor.Category, descriptor.Title = commandCategoryAgents, "Write a task for a new agent"
+		case "sessions":
+			descriptor.Category, descriptor.Title = commandCategoryAgents, "Search the agents"
+		case "workspace":
+			descriptor.Category, descriptor.Title, descriptor.Aliases = commandCategoryAgents, "Choose where new agents work", []string{"cd"}
+		case "usage":
+			descriptor.Category = commandCategoryAgents
+		case "attachments":
+			descriptor.Title = "See the attached files"
+		case "shortcuts":
+			descriptor.Title = "Show the keys of the dashboard"
 		}
 		command.Run = func(_ *app, argument string) error { return run(strings.TrimSpace(argument)) }
 		command.Available = nil
 		commands = append(commands, command)
 	}
-	commands = append(commands, commandGroup(commandCategorySessions,
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "pending", Title: "review unconfirmed new agents"}, Run: func(*app, string) error { d.reviewOpenings(); return nil }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "group", Title: "group agents by workspace or state"}, Run: func(*app, string) error { b.pane.toggleGrouping(); return nil }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "worktree", Title: "choose or create an isolated Git worktree"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(*app, string) error { d.chooseWorktree(); return nil }},
+	commands = append(commands, commandGroup(commandCategoryAgents,
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "worktree", Title: "Choose or create a Git worktree"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(*app, string) error { d.chooseWorktree(); return nil }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "group", Title: "Group the agents by workspace or state"}, Run: func(*app, string) error { b.pane.toggleGrouping(); return nil }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "pending", Title: "Review new agents that are not confirmed yet"}, Run: func(*app, string) error { d.reviewOpenings(); return nil }},
 	)...)
-	commands = append(commands, a.selectedAgentCommands(d)...)
 	for _, command := range commands {
 		if err := d.commands.addLocal(command, "", a, d.notices); err != nil {
 			return err
@@ -131,37 +135,36 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		descriptor extensions.CommandDescriptor
 		run        func(conversation.Session, string) error
 	}{
-		{extensions.CommandDescriptor{Name: "open", Title: "open the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "open", Title: "Open the selected agent"}, func(session conversation.Session, _ string) error {
 			b.pane.picker.List().Do(base.Activate)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "toggle the selected agent's favorite status"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "Pin or unpin the selected agent"}, func(session conversation.Session, _ string) error {
 			b.toggleSessionFavorite(session)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "rename", Title: "rename the selected agent", Arguments: extensions.Required("<title>")}, func(session conversation.Session, title string) error {
-			title = strings.TrimSpace(title)
-			b.renameFromCenter(session, title, nil)
+		{extensions.CommandDescriptor{Name: "rename", Title: "Rename the selected agent", Arguments: extensions.Optional("[title]")}, func(session conversation.Session, title string) error {
+			b.rename(session, title)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "stop", Title: "confirm stopping the selected run"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "stop", Title: "Stop the selected agent"}, func(session conversation.Session, _ string) error {
 			if !d.stoppable(session) {
 				return errors.New("the selected agent has no run to stop")
 			}
 			d.stopRun(session, d.activeRunID)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "delete", Title: "confirm deleting an idle agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "delete", Title: "Delete the selected agent"}, func(session conversation.Session, _ string) error {
 			if session.Status != protocol.SessionStatusIdle {
 				return errors.New("wait for the selected agent to become idle")
 			}
 			b.openSessionDelete(session)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "copy-last", Title: "copy the selected agent's last response"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "copy-last", Title: "Copy the last reply of the selected agent"}, func(session conversation.Session, _ string) error {
 			return a.copyLastAssistant(session.Key(), d.notices)
 		}},
-		{extensions.CommandDescriptor{Name: "queue", Title: "inspect the selected agent's waiting replies"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "queue", Title: "See the replies waiting for the selected agent"}, func(session conversation.Session, _ string) error {
 			var rows []string
 			for i, entry := range a.queue.Snapshot(session.ID).Waiting() {
 				rows = append(rows, fmt.Sprintf("%d. %s", i+1, entry.Message.Text))
@@ -193,7 +196,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			},
 		})
 	}
-	return commandGroup(commandCategorySessions, commands...)
+	return commandGroup(commandCategoryAgents, commands...)
 }
 
 func (a *app) showAgentPalette(d *agentDashboard) {

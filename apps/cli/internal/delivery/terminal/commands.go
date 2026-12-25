@@ -58,9 +58,15 @@ func (c *commandCatalog) lookup(identity string) (base.Command, bool) {
 	return command, found
 }
 
-const recentCommands = 3
+const (
+	recentCommands = 3
+	paletteCommand = "help"
+)
 
 func (c *commandCatalog) used(name string) {
+	if name == paletteCommand {
+		return
+	}
 	c.index.Used(name)
 	c.recent = slices.DeleteFunc(c.recent, func(recent string) bool { return recent == name })
 	c.recent = slices.Insert(c.recent, 0, name)
@@ -143,10 +149,20 @@ func (c *commandCatalog) search(query string, host *app, detail func(base.Comman
 	starts := func(value, boundary string) bool {
 		return strings.Contains(boundary+strings.ToLower(value), boundary+prefix)
 	}
-	var found commandMatches
+	// What cannot run comes last unless it is spelled out.
+	exact, _ := c.lookup(query)
+	var ready, held []base.Candidate
 	for _, item := range c.index.Candidates(query, func(command base.Command) string {
 		return detail(command, c.availability(command.Name, host))
 	}) {
+		if item.Text == exact.Name || c.availability(item.Text, host).Enabled() {
+			ready = append(ready, item)
+		} else {
+			held = append(held, item)
+		}
+	}
+	var found commandMatches
+	for _, item := range slices.Concat(ready, held) {
 		command, _, _ := c.index.Lookup(item.Text)
 		named := starts(command.Name, "-") ||
 			slices.ContainsFunc(command.Aliases, func(alias string) bool { return starts(alias, "-") })
@@ -212,7 +228,7 @@ func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *a
 
 func (a *app) registerCommands() {
 	a.commands.index.Clear()
-	for _, command := range builtinCommands() {
+	for _, command := range builtinCommands(currentWorkspacePath) {
 		var shortcut string
 		if command.Shortcut != "" {
 			shortcut = firstKey(a.keys.application, command.Shortcut)

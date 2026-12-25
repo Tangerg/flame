@@ -234,7 +234,7 @@ func (r *readerSurface) restoreSource(entry *transcriptEntry) {
 
 func (r *readerSurface) replace(document readerDocument, placement *readerPlacement) {
 	r.pane.replace(document, placement)
-	r.dialog.SetTitle(cmp.Or(statusLineText(document.Title), "Transcript entry"))
+	r.dialog.SetTitle(cmp.Or(statusLineText(document.Title), "Entry"))
 }
 
 func (r *readerSurface) showing(query *readerQuery) bool {
