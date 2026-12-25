@@ -51,11 +51,13 @@ func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
 	return turnChoice{}
 }
 
+// turns lists the recorded prompts. An echoed prompt has no identity yet that
+// would still lead to it after the next snapshot.
 func (t *transcriptView) turns() []turnChoice {
 	var turns []turnChoice
 	for i := range t.content.Len() {
 		id := t.content.ItemAt(i).ID()
-		if user, ok := t.userTurn(id); ok {
+		if user, ok := t.userTurn(id); ok && t.entries[id].origin.block != "" {
 			turns = append(turns, turnChoice{id: id, origin: t.entries[id].origin, source: user.source, at: user.at})
 		}
 	}
