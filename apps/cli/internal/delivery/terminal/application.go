@@ -7,7 +7,6 @@ import (
 	"image"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
@@ -99,6 +98,7 @@ type app struct {
 	queueEditor      *queueEditor
 	extensions       *localExtensions
 	workspaceChoices *pickerDialog[workspaceChoice]
+	names            *fileNames
 
 	transcript *transcriptView
 	header     *sessionHeader
@@ -117,7 +117,7 @@ type app struct {
 	stack          *workspaceScene
 	queue          *workbench.Queue
 	workbench      *workbench.Store
-	localDirectory string
+	localDirectory LocalDirectory
 
 	workbenchHealth workbenchHealth
 	confirmation    pressConfirmation
@@ -140,7 +140,6 @@ type appConfig struct {
 
 	pluginHost   *extensions.Host
 	pluginIssues []error
-	attachments  *attachment.Resolver
 	initialDraft workbench.Draft
 	settings     settings.Config
 
@@ -149,7 +148,7 @@ type appConfig struct {
 	queue          *workbench.Queue
 	workbench      *workbench.Store
 	editor         *draftEditor
-	localDirectory string
+	localDirectory LocalDirectory
 }
 
 func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
@@ -197,10 +196,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.tasks = taskRunner{loop: loop, operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
+	a.names = &fileNames{tasks: a.tasks, list: a.listFileNames}
+	sessionWorkspace := func() string { return a.lifecycle.state.current.Workspace.Path }
 	a.composer = &promptComposer{
-		composerContent: composerContent{ctx: cfg.context, attachments: cfg.attachments, validate: a.validateMessageCapabilities},
+		composerContent: composerContent{ctx: cfg.context, local: a.localFiles(sessionWorkspace), validate: a.validateMessageCapabilities},
 		workbench:       cfg.workbench, session: &a.lifecycle.state,
-		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory,
+		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory.Path,
 		busy:  a.runs.blocksAdmission,
 		after: a.after, closed: func() bool { return a.closed },
 		notices: a.status, flash: a.flashPrompt, report: a.reportWorkbenchIssue,
@@ -224,10 +225,10 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.transcript = newTranscriptView(appearance, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, &a.media)
 	a.extensions = &localExtensions{
 		host: cfg.pluginHost, issues: cfg.pluginIssues, tasks: a.tasks,
-		session: &a.lifecycle.state, localDirectory: cfg.localDirectory, status: a.status,
+		session: &a.lifecycle.state, localDirectory: cfg.localDirectory.Path, status: a.status,
 		commandsChanged: a.registerCommands,
 	}
-	a.configureCompletion(appearance)
+	a.configureCompletion(appearance, sessionWorkspace)
 	a.composer.completedEditor = a.newPromptEditor()
 	installDraft(a.composer.Controller(), cfg.initialDraft)
 	a.confirm = &confirmPrompt{stack: a.stack, theme: appearance.theme, session: &a.lifecycle.state}
@@ -244,7 +245,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
 		state: a.lifecycle.state, root: a, runtime: a.runtime,
-		workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy, localDirectory: a.localDirectory, tasks: a.tasks,
+		workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy, localDirectory: a.localDirectory.Path, tasks: a.tasks,
 		report: a.reportWorkbenchIssue, status: a.status, prompt: a.prompt, header: a.header, activity: a.activity,
 		runs: a.runs, composer: a.composer, prompts: a.prompts, steering: a.steering, reader: a.reader, confirm: a.confirm,
 		sessions: a.sessions, workspaceChoices: a.workspaceChoices,
@@ -321,13 +322,13 @@ func (a *app) newPromptEditor() completedEditor {
 	return a.completion.equip(editor)
 }
 
-func (a *app) configureCompletion(appearance terminalAppearance) {
+func (a *app) configureCompletion(appearance terminalAppearance, workspace func() string) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
-		editor: &a.composer.composerContent, keys: a.keys.application, files: a.composer.localFileCompletion,
-		tasks: a.tasks, commands: &a.commands, theme: appearance.theme,
-		notices: a.status,
-		search:  func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
-		detail:  func(name string) string { return a.commands.detail(name, a) },
+		editor: &a.composer.composerContent, keys: a.keys.application, names: a.names,
+		workspace: workspace, mention: a.composer.attachMention,
+		commands: &a.commands, theme: appearance.theme, notices: a.status,
+		search: func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
+		detail: func(name string) string { return a.commands.detail(name, a) },
 	})
 }
 

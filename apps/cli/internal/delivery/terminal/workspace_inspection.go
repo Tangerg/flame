@@ -12,12 +12,14 @@ import (
 type workspaceScreens struct {
 	screenHost
 	service Workspaces
+	names   *fileNames
 	changes *pickerDialog[changeChoice]
 	// changed is the workspace that changes lists.
 	changed string
 	files   *pickerDialog[protocol.FileEntry]
-	// listed is what files shows.
+	// listed is what files shows, and entries are what is in there.
 	listed  workspace.FilesRequest
+	entries []protocol.FileEntry
 	matches *pickerDialog[protocol.Match]
 	// searched is what matches answers.
 	searched workspace.SearchRequest

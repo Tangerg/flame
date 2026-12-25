@@ -507,7 +507,7 @@ func TestInteractiveAttachmentLabelDoesNotReopenCompletion(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "see @br")
-	waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
+	waitForVisibleTerminalText(t, session, "tab attach", "❯ brief.md")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "attached brief.md", "see @brief.md")
 	writeTerminalInput(t, session, "\x7f\r")
@@ -1338,17 +1338,17 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "Check @Rel")
-	waitForVisibleTerminalText(t, session, "files · mobile", "@Release notes.md", "tab reference")
+	waitForVisibleTerminalText(t, session, "❯ Release notes.md", "tab reference")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Check @\"Release notes.md\"")
 	writeTerminalInput(t, session, "\ta:Mobile QA")
 	waitForVisibleTerminalText(t, session, "❯ a:Mobile QA")
 	writeTerminalInput(t, session, "\tReview @设")
-	waitForVisibleTerminalText(t, session, "Reply to Mobile QA", "@文档/设计.md", "tab reference")
+	waitForVisibleTerminalText(t, session, "Reply to Mobile QA", "❯ 文档/设计.md", "tab reference")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "Review @设", "enter send")
 	writeTerminalInput(t, session, "计")
-	waitForVisibleTerminalText(t, session, "@文档/设计.md", "tab reference")
+	waitForVisibleTerminalText(t, session, "❯ 文档/设计.md", "tab reference")
 	writeTerminalInput(t, session, "\tplease\r")
 	waitForVisibleTerminalText(t, session, "❯ Review @文档/设计.md please", "input received")
 	writeTerminalInput(t, session, "\x0e")
@@ -1436,7 +1436,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "/read @pl")
-	waitForVisibleTerminalText(t, session, "files · mobile", "@plan.md", "tab path")
+	waitForVisibleTerminalText(t, session, "❯ plan.md", "tab path")
 	writeTerminalInput(t, session, "\t\r")
 	waitForVisibleTerminalText(t, session, "plan.md", "1 line", "MOBILE_VERSION")
 	writeTerminalInput(t, session, "\x1b")
@@ -1516,7 +1516,8 @@ func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
 	writeTerminalInput(t, session, "\t/rename Phone QA\r")
 	waitForHeldRequest(t, rename)
 	writeTerminalInput(t, session, "/pin\r")
-	waitForVisibleTerminalText(t, session, "* Check the phone")
+	// Runtime can have named the agent by now.
+	waitForVisibleTerminalText(t, session, "● * ")
 	writeTerminalInput(t, session, "then the tablet\r")
 	finished := waitForFinishedRuns(t, connection, page.Items[agent].ID, 2)
 	if prompts := submittedUserTexts(finished); !finished.Session.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
@@ -1858,11 +1859,49 @@ func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "see @br")
-	candidates := waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
-	clickTerminalLabel(t, session, candidates, "@brief.md")
+	candidates := waitForVisibleTerminalText(t, session, "tab attach", "❯ brief.md")
+	clickTerminalLabel(t, session, candidates, "brief.md")
 	waitForVisibleTerminalText(t, session, "attached brief.md", "see @brief.md")
 	writeTerminalInput(t, session, "\x1f!")
 	waitForVisibleTerminalText(t, session, "see @br!")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveAttachmentsComeFromTheProjectOfTheSession(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	project := t.TempDir()
+	for name, content := range map[string]string{
+		filepath.Join(hosted.workspace, "plan.md"): "FIRST_PLAN",
+		filepath.Join(project, "docs", "plan.md"):  "PROJECT_PLAN",
+	} {
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 28}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "@plan")
+	waitForVisibleTerminalText(t, session, "❯ plan.md", "tab attach")
+	writeTerminalInput(t, session, "\x15/workspace "+project+"\r")
+	waitForVisibleTerminalText(t, session, "Ask flame", filepath.Base(project))
+	writeTerminalInput(t, session, "Check @plan")
+	waitForVisibleTerminalText(t, session, "❯ docs/plan.md", "tab attach")
+	writeTerminalInput(t, session, "\t\r")
+	waitForVisibleTerminalText(t, session, "input received", "completed")
+	page, err := observePTYRuntime(t, hosted.remote).ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := slices.IndexFunc(page.Items, func(session conversation.Session) bool {
+		return filepath.Base(session.Workspace.Path) == filepath.Base(project)
+	})
+	if current < 0 {
+		t.Fatalf("no session of the other project: %+v", page.Items)
+	}
+	requireStoredAttachments(t, hosted.remote, page.Items[current].ID, "PROJECT_PLAN")
 	quitInteractiveSession(t, session)
 }
 
@@ -1884,7 +1923,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	writeTerminalInput(t, session, "/att")
 	waitForVisibleTerminalText(t, session, "/att ", "/attach", "enter run")
 	writeTerminalInput(t, session, "\t@extra")
-	waitForVisibleTerminalText(t, session, "local files", "@extra.txt", "tab path")
+	waitForVisibleTerminalText(t, session, "Files in "+filepath.Base(local), "❯ extra.txt", "tab path")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "/attach extra.txt", "enter send")
 	writeTerminalInput(t, session, "\x15\x0e/attach\r")
@@ -1892,7 +1931,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "New agent in ", "tab list")
 	writeTerminalInput(t, session, "Review \x0f")
-	waitForVisibleTerminalText(t, session, "Attach local file", "search local files")
+	waitForVisibleTerminalText(t, session, "Attach local file", "search the files in "+filepath.Base(local))
 	writeTerminalInput(t, session, "brf")
 	waitForVisibleTerminalText(t, session, "❯ brf", "❯ brief notes.md")
 	writeTerminalInput(t, session, "\r")

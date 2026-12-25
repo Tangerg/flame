@@ -229,6 +229,8 @@ func (s *sessionCenterPane) toggleGuide() {
 
 func (s *sessionCenterPane) dashboardGuideHint() keyHint {
 	switch {
+	case s.dashboard.editor.popup.Pending():
+		return findingFiles
 	case s.dashboard.editor.Element().FocusedWithin():
 		return keyHint{}
 	case s.dashboard.help:
@@ -247,6 +249,8 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 	if d.editor.Element().FocusedWithin() {
 		token, open := d.editor.popup.Token()
 		switch {
+		case d.editor.popup.Pending():
+			hint(agentBack, "dismiss")
 		case !open:
 			if !d.editor.Controller().Empty() {
 				hint(sendPrompt, "send")

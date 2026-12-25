@@ -87,6 +87,7 @@ var (
 	steerRunOperation             = exclusiveSlot("")
 	steerReadOperation            = latestSlot()
 	workspaceQueryOperation       = latestSlot()
+	fileNamesOperation            = latestSlot()
 	runtimeChangesOperation       = latestSlot()
 	gitReadOperation              = latestSlot()
 	sessionInvalidationOperation  = exclusiveSlot("")

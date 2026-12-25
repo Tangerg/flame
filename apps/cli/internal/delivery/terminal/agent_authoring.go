@@ -48,12 +48,8 @@ func (d *agentDashboard) attachFile(path string) error {
 }
 
 func (a *app) chooseAgentAttachment(d *agentDashboard) error {
-	resolver := d.editor.attachments
-	if resolver == nil {
-		return errors.New("attachments are unavailable in this session")
-	}
 	current := a.agentDraftCurrent(d)
-	d.inputDialog = a.attachmentDialog(resolver, func(path string) {
+	dialog, err := a.attachmentDialog(d.editor.local, func(path string) {
 		if !current() {
 			d.notices.warn("another agent is selected now, choose the file again")
 			return
@@ -64,5 +60,9 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 			}
 		}
 	})
+	if err != nil {
+		return err
+	}
+	d.inputDialog = dialog
 	return nil
 }

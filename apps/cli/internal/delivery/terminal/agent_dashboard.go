@@ -57,8 +57,9 @@ func (a *app) showDashboard() {
 		openingLabels: make(map[string]string), waitingRuns: newTranscriptHistory(),
 		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notices: b,
-		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities},
+		editor: composerContent{ctx: a.ctx, validate: a.validateMessageCapabilities},
 	}
+	d.editor.local = a.localFiles(d.targetWorkspace)
 	d.configureCompletion(a)
 	d.editor.completedEditor = d.completion.equip(kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{Session: b.agentEdits, MaxRows: 5, Clipboard: b.clipboard, Keys: a.keys.editor},

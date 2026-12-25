@@ -94,6 +94,13 @@ func (d *pickerDialog[T]) show(items []T) {
 	d.search()
 }
 
+// refresh repeats the search of an open dialog, whose source knows more by now.
+func (d *pickerDialog[T]) refresh() {
+	if d.dialog.Open() {
+		d.picker.Refresh()
+	}
+}
+
 // search opens a dialog whose source finds the items.
 func (d *pickerDialog[T]) search() {
 	d.picker.Reset()

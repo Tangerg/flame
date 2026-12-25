@@ -133,7 +133,7 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 		}
 	}
 	config := sessionNavigationConfig(connection, source)
-	config.LocalDirectory = t.TempDir()
+	config.LocalDirectory.Path = t.TempDir()
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)

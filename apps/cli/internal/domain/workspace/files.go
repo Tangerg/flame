@@ -35,11 +35,21 @@ type FilesRequest struct {
 	IncludeIgnored bool
 }
 
+// Narrowed reports that the listing is not simply what is in the folder.
+func (f FilesRequest) Narrowed() bool { return f.Glob != "" || f.Recursive || f.IncludeIgnored }
+
 func (f FilesRequest) Validate() error {
 	if strings.TrimSpace(f.Workspace) == "" {
 		return errors.New("file list workspace is empty")
 	}
 	return nil
+}
+
+// FileNames are the paths of the files below a folder, relative to it.
+type FileNames struct {
+	Paths []string
+	// More reports that there are files which are not named.
+	More bool
 }
 
 type ReadRequest struct {

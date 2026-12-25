@@ -12,44 +12,32 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	"github.com/Tangerg/oolong/ui/core/fuzzy"
-	"github.com/dustin/go-humanize"
 )
 
-const (
-	completionResultLimit = 50
-	maxVisitedEntries     = 100_000
-)
+const maxListedEntries = 100_000
 
 type Resolver struct {
 	root     string
 	maxBytes int64
 }
 
-type PathMatch struct {
-	Path    string
-	Detail  string
-	Matched []int
-	score   int
-}
-
 func New(root string) (*Resolver, error) {
-	abs, err := filesystem.CanonicalPath(root)
+	canonical, err := filesystem.DirectoryResolver{}.ResolveExistingDir(root)
 	if err != nil {
 		return nil, fmt.Errorf("could not use the folder %s: %w", root, localfile.Unusable(err))
 	}
-	return &Resolver{root: abs, maxBytes: authoring.MaxAttachmentBytes}, nil
+	return &Resolver{root: canonical, maxBytes: authoring.MaxAttachmentBytes}, nil
 }
 
 func (r *Resolver) Resolve(ctx context.Context, input string) (authoring.Attachment, error) {
@@ -155,133 +143,61 @@ func attachmentKind(mimeType string) (protocol.InputKind, bool) {
 	}
 }
 
-func (r *Resolver) Complete(ctx context.Context, query string) ([]PathMatch, error) {
-	search := completionSearch{
-		ctx: ctx, root: r.root, maxBytes: r.maxBytes,
-		query: filepath.ToSlash(strings.TrimSpace(query)), maxVisited: maxVisitedEntries,
-		matches: make([]PathMatch, 0, completionResultLimit),
-	}
-	err := search.walk()
-	if err != nil {
-		return nil, fmt.Errorf("could not search the folder %s: %w", r.root, localfile.Unusable(err))
-	}
-	slices.SortStableFunc(search.matches, func(a, b PathMatch) int {
-		if a.score != b.score {
-			return b.score - a.score
-		}
-		if len(a.Path) != len(b.Path) {
-			return len(a.Path) - len(b.Path)
-		}
-		return strings.Compare(a.Path, b.Path)
-	})
-	return slices.Clone(search.matches[:min(len(search.matches), completionResultLimit)]), nil
-}
+// Root is the folder that relative paths start from.
+func (r *Resolver) Root() string { return r.root }
 
-type completionSearch struct {
-	ctx        context.Context
-	root       string
-	query      string
-	maxBytes   int64
-	maxVisited int
-	visited    int
-	matches    []PathMatch
-}
-
-func (c *completionSearch) walk() (err error) {
-	root, err := os.OpenRoot(c.root)
+// Names lists the files below the root level by level, so the nearest ones are
+// there when it has too many.
+func (r *Resolver) Names(ctx context.Context) (_ workspace.FileNames, err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("could not list the folder %s: %w", r.root, localfile.Unusable(err))
+		}
+	}()
+	root, err := os.OpenRoot(r.root)
 	if err != nil {
-		return err
+		return workspace.FileNames{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	if c.maxVisited <= 0 {
-		return nil
-	}
-	c.visited = 1
-	pendingDirectories := []string{"."}
-	for len(pendingDirectories) > 0 && c.visited < c.maxVisited {
-		if cause := context.Cause(c.ctx); cause != nil {
-			return cause
+	var names workspace.FileNames
+	left := maxListedEntries
+	for pending := []string{"."}; len(pending) > 0 && !names.More; pending = pending[1:] {
+		if err := context.Cause(ctx); err != nil {
+			return workspace.FileNames{}, err
 		}
-		directory := pendingDirectories[0]
-		pendingDirectories[0] = ""
-		pendingDirectories = pendingDirectories[1:]
-		entries, readErr := readCompletionDirectory(root, directory, c.maxVisited-c.visited)
-		if readErr != nil {
-			if directory == "." {
-				return readErr
-			}
+		folder := pending[0]
+		entries, more, err := readFolder(root, folder, left)
+		if err != nil && folder != "." {
 			continue
 		}
+		if err != nil {
+			return workspace.FileNames{}, err
+		}
+		left, names.More = left-len(entries), more
 		for _, entry := range entries {
-			if cause := context.Cause(c.ctx); cause != nil {
-				return cause
+			switch name := path.Join(folder, entry.Name()); {
+			case entry.IsDir() && !ignoredDirectory(entry.Name()):
+				pending = append(pending, name)
+			case entry.Type().IsRegular():
+				names.Paths = append(names.Paths, name)
 			}
-			c.visited++
-			candidate := filepath.Join(directory, entry.Name())
-			if entry.IsDir() {
-				if !ignoredDirectory(entry.Name()) {
-					pendingDirectories = append(pendingDirectories, candidate)
-				}
-				continue
-			}
-			c.visitFile(candidate, entry)
 		}
 	}
-	return nil
+	return names, nil
 }
 
-func readCompletionDirectory(root *os.Root, name string, maximumEntries int) (_ []os.DirEntry, err error) {
-	if maximumEntries <= 0 {
-		return nil, nil
-	}
-	directory, _, err := filesystem.OpenDirectoryAt(root, name)
+func readFolder(root *os.Root, name string, limit int) (_ []fs.DirEntry, more bool, err error) {
+	folder, _, err := filesystem.OpenDirectoryAt(root, name)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	defer func() { err = errors.Join(err, directory.Close()) }()
-	entries, err := directory.ReadDir(maximumEntries + 1)
-	if errors.Is(err, io.EOF) {
-		err = nil
+	defer func() { err = errors.Join(err, folder.Close()) }()
+	entries, err := folder.ReadDir(limit + 1)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, false, err
 	}
-	if err != nil {
-		return nil, err
-	}
-	if len(entries) > maximumEntries {
-		entries = entries[:maximumEntries]
-	}
-	slices.SortFunc(entries, func(left, right os.DirEntry) int {
-		return strings.Compare(left.Name(), right.Name())
-	})
-	return entries, nil
-}
-
-func (c *completionSearch) visitFile(relative string, entry os.DirEntry) {
-	if entry.Type()&os.ModeSymlink != 0 {
-		return
-	}
-	info, ok := completionFileInfo(entry, c.maxBytes)
-	if !ok {
-		return
-	}
-	relative = filepath.ToSlash(relative)
-	// Oolong owns how well a name answers a query, and its offsets are what the
-	// completion widget highlights, so producing them anywhere else would leave
-	// the ranking and the highlight free to disagree.
-	match, matched := fuzzy.Score(c.query, relative)
-	if matched {
-		c.matches = append(c.matches, PathMatch{
-			Path: relative, Detail: humanize.IBytes(uint64(info.Size())),
-			Matched: match.At, score: match.Score,
-		})
-	}
-}
-
-func completionFileInfo(entry fs.DirEntry, maxBytes int64) (fs.FileInfo, bool) {
-	info, err := entry.Info()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxBytes {
-		return nil, false
-	}
-	return info, true
+	shown := min(len(entries), limit)
+	return entries[:shown], shown < len(entries), nil
 }
 
 func (r *Resolver) canonicalPath(input string) (string, error) {

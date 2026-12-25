@@ -18,6 +18,7 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 type Config struct {
@@ -28,6 +29,7 @@ type Config struct {
 
 type Connection struct {
 	client        *runtimeclient.Client
+	loopback      bool
 	discovery     protocol.DiscoverResponse
 	policy        mutation.ReplayPolicy
 	mu            sync.Mutex
@@ -58,9 +60,11 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 		return nil, classifyError(err)
 	}
 
-	connection := &Connection{
-		client: binding,
+	endpoint, err := httpguard.ParseEndpoint(target.Endpoint)
+	if err != nil {
+		return nil, errors.Join(err, binding.Close())
 	}
+	connection := &Connection{client: binding, loopback: endpoint.Loopback()}
 	discovery, err := connection.client.Discover(ctx)
 	if err == nil {
 		err = validateDiscovery(discovery)

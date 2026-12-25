@@ -2,9 +2,7 @@ package terminal
 
 import (
 	"context"
-	"errors"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/dustin/go-humanize"
@@ -14,12 +12,8 @@ func (a *app) attachFile(path string) error {
 	if path != "" {
 		return a.composer.addAttachment(path, nil)
 	}
-	resolver := a.composer.attachments
-	if resolver == nil {
-		return errors.New("attachments are unavailable in this session")
-	}
 	target := a.composer.Controller().Target()
-	a.inputDialog = a.attachmentDialog(resolver, func(path string) {
+	dialog, err := a.attachmentDialog(a.composer.local, func(path string) {
 		if !target.Current(a.composer.Controller()) {
 			a.status.warn("the draft has changed, choose the file again")
 			return
@@ -31,29 +25,38 @@ func (a *app) attachFile(path string) error {
 			a.status.warn(err.Error())
 		}
 	})
+	if err != nil {
+		return err
+	}
+	a.inputDialog = dialog
 	return nil
 }
 
-func (a *app) attachmentDialog(resolver *attachment.Resolver, choose func(string)) modal {
-	chooser := newPickerDialog(pickerDialogConfig[attachment.PathMatch]{
-		stack: a.stack, title: "Attach local file", verb: always[attachment.PathMatch]("attach"),
-		pickerConfig: pickerConfig[attachment.PathMatch]{
-			placeholder: "search local files",
-			source: func(ctx context.Context, query string, deliver func(base.Matches[attachment.PathMatch])) {
-				a.tasks.lookup(ctx, func(ctx context.Context) ([]attachment.PathMatch, error) {
-					return resolver.Complete(ctx, query)
-				}, func(matches []attachment.PathMatch, err error) {
-					deliver(base.Matches[attachment.PathMatch]{Items: matches, Err: err})
-				})
+func (a *app) attachmentDialog(local *localFiles, choose func(string)) (modal, error) {
+	folder, err := local.folder()
+	if err != nil {
+		return nil, err
+	}
+	var chooser *pickerDialog[namedFile]
+	query := func() string { return chooser.picker.Query().Text() }
+	chooser = newPickerDialog(pickerDialogConfig[namedFile]{
+		stack: a.stack, title: "Attach local file", verb: always[namedFile]("attach"),
+		pickerConfig: pickerConfig[namedFile]{
+			placeholder: "search the files in " + folder.name(), paths: true,
+			source: func(_ context.Context, query string, deliver func(base.Matches[namedFile])) {
+				known := a.names.search(folder, func() { chooser.refresh() })
+				if known != nil {
+					deliver(base.Matches[namedFile]{Items: rankFiles(known.files, query), Err: known.err})
+				}
 			},
-			label:   func(match attachment.PathMatch) string { return match.Path },
-			detail:  func(match attachment.PathMatch) string { return match.Detail },
-			matched: func(match attachment.PathMatch) ([]int, []int) { return match.Matched, nil },
-			choose:  func(match attachment.PathMatch) { choose(match.Path) },
+			label:   func(file namedFile) string { return file.path },
+			matched: func(file namedFile) ([]int, []int) { return file.matched(query()), nil },
+			empty:   func() string { return a.names.absence(query()) },
+			choose:  func(file namedFile) { choose(file.path) },
 		},
 	})
 	chooser.search()
-	return chooser.dialog
+	return chooser.dialog, nil
 }
 
 func (a *app) showAttachments() error {

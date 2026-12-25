@@ -11,6 +11,7 @@ import (
 type RuntimeProfile interface {
 	Discovery() protocol.DiscoverResponse
 	SupportsFeature(string) bool
+	OnThisMachine() bool
 }
 
 func (a *app) requireRuntimeFeature(feature string) error {

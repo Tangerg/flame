@@ -9,6 +9,10 @@ import (
 
 func (r *Connection) Discovery() protocol.DiscoverResponse { return cloneDiscovery(r.discovery) }
 
+// OnThisMachine reports that a path means the same folder to Runtime and to
+// this process.
+func (r *Connection) OnThisMachine() bool { return r.loopback }
+
 func (r *Connection) SupportsFeature(feature string) bool {
 	return slices.Contains(r.discovery.Features, feature)
 }

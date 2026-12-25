@@ -336,29 +336,28 @@ func validateFilePage(page *protocol.Files, cursor string, limit int) error {
 	return nil
 }
 
-func (r *Connection) FileSuggestions(ctx context.Context, root, query string) ([]string, error) {
-	const limit = 20
-	target, err := r.Resolve(ctx, root)
+func (r *Connection) FileNames(ctx context.Context, root, folder string) (workspace.FileNames, error) {
+	target, directory, err := r.locate(ctx, root, folder)
 	if err != nil {
-		return nil, err
+		return workspace.FileNames{}, err
 	}
-	page, err := r.client.ListFiles(ctx, protocol.ListFilesRequest{
-		WorkspaceID: target.ID, NameQuery: query, Recursive: true,
-		PageQuery: protocol.PageQuery{Limit: new(limit)},
-	})
+	named, err := r.client.ListFilePaths(ctx, protocol.ListFilePathsRequest{WorkspaceID: target.ID, Directory: directory})
 	if err != nil {
-		return nil, classifyError(err)
+		return workspace.FileNames{}, classifyError(err)
 	}
-	if err := validateFilePage(page, "", limit); err != nil {
-		return nil, err
+	if named == nil {
+		return workspace.FileNames{}, runtimeContractViolation("list file paths returned nil")
 	}
-	var files []string
-	for _, entry := range page.Data {
-		if entry.Kind == protocol.FileEntryFile {
-			files = append(files, entry.Path)
+	if directory != "" {
+		for i, path := range named.Paths {
+			below, inside := strings.CutPrefix(path, directory+"/")
+			if !inside {
+				return workspace.FileNames{}, runtimeContractViolation("list file paths returned a path outside %q", directory)
+			}
+			named.Paths[i] = below
 		}
 	}
-	return files, nil
+	return workspace.FileNames{Paths: named.Paths, More: named.Truncated}, nil
 }
 
 func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) (workspace.FileListing, error) {

@@ -36,7 +36,8 @@ directory through Runtime and sends its ID. Use `--version` for Session metadata
 `--preferences-version` for favorites and `--defaults-version` for defaults.
 Keep the full opaque value for each edit. A new Session uses the
 Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
-local configuration and file root for attachments, imports, and exports.
+local configuration and the folder that attachments, imports and exports start
+from, in place of the current one.
 Commands, the Workbench and ACP use the same Runtime Protocol client. If the
 endpoint is unavailable, check the service and the selected URL. The CLI
 never starts a Runtime or opens its database.
@@ -132,7 +133,7 @@ waits for your next edit or cursor movement before following it again.
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` or `Ctrl+C` to return to the draft. Exiting during a preview also preserves the unsent draft. |
 | Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer this opens a preview until you edit or send it. |
 | Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
-| Add files | Type `@`, press `Alt+O` or run `/attach` to search local files. Choose one to insert at the caret, or run `/attach <path>`. |
+| Add files | Type `@`, press `Alt+O` or run `/attach` to search the files of the workspace, except those that Git ignores. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy, or `Alt+D` there to delete one. Both restore the caret and selection, even after a restart. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. Point at a prompt to send, edit or remove it with the mouse. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
@@ -661,9 +662,11 @@ committed files only. The selected directory stays active for further dispatches
 in this dashboard. Choose another worktree to isolate the next task. Closing
 the dashboard leaves created worktrees in place.
 
-Relative attachment paths start in the CLI's local directory (`--cwd`).
-`/attach @` completes paths there. In `/read @` and `/diff @`, the same key
-completes a path in the target Runtime workspace.
+Relative attachment paths start in the target workspace. They start in the
+current folder if that is inside the workspace or if Runtime is on another
+machine, and in the folder given with `-C` in any case. `/attach @` completes
+paths there. In `/read @` and `/diff @`, the same key completes a path in the
+target Runtime workspace.
 Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. A submitted command reuses its captured files on replay.
@@ -702,9 +705,10 @@ session. An answer that never left opens again in its form for you to submit.
   with the merge base instead of `HEAD`, `--raw` shows the original patch and
   `--limit N` stops after that many rows. A copy of them, or of a patch in the
   conversation, is text that `git apply` accepts.
-- `/browse [path]` lists a folder and `/grep <text>` the lines that contain a
-  text, in any letter case. `Enter` opens the folder, or the file at that line,
-  and `b` goes back to the list. `/read <path>:<line>` opens a file at a line.
+- `/browse [path]` lists a folder, and typing there finds the files and folders
+  below it. `/grep <text>` lists the lines that contain a text, in any letter
+  case. `Enter` opens the folder, or the file at that line, and `b` goes back to
+  the list. `/read <path>:<line>` opens a file at a line.
   A long file opens in parts, and its title names the command for the next one.
 - `/mcp-tools` lists tools by server and `/mcp-tools <server>` reads their full
   descriptions and schemas. MCP commands accept a server name while it is unique.

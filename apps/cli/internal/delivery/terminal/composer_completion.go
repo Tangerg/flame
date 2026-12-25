@@ -47,24 +47,33 @@ type promptCompletion struct {
 }
 
 type promptCompletionConfig struct {
-	keys     *keymap.Map
-	editor   *composerContent
-	files    func() fileCompletion
-	tasks    taskRunner
-	commands *commandCatalog
-	theme    kit.Theme
-	notices  notices
-	search   func(query string) commandMatches
-	detail   func(name string) string
+	keys   *keymap.Map
+	editor *composerContent
+	names  *fileNames
+	// workspace is where the draft is for, and mention what a file named in it
+	// is for unless a command says so.
+	workspace func() string
+	mention   func() (fileCompletion, error)
+	commands  *commandCatalog
+	theme     kit.Theme
+	notices   notices
+	search    func(query string) commandMatches
+	detail    func(name string) string
 }
 
-// The lookup captures its file root on the UI thread. Only the query runs
-// in the background, never a lookup of the currently highlighted agent.
+// completionRows is how many files are offered at once. People go on typing
+// rather than look through more.
+const completionRows = 50
+
+// fileCompletion says what comes of a file that is chosen after @.
 type fileCompletion struct {
-	title, hint string
-	search      func(context.Context, base.Token) ([]base.Candidate, error)
-	accept      func(string, base.Token) error
+	folder fileFolder
+	hint   string
+	accept func(string, base.Token) error
 }
+
+// findingFiles stands beside the keys until there is something to choose.
+var findingFiles = keyHint{label: "finding files"}
 
 func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	c := &promptCompletion{promptCompletionConfig: cfg, choices: base.DefaultCompletionKeys()}
@@ -73,7 +82,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
 		Title: func() string {
 			if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
-				return " " + c.files().title + " "
+				return " " + c.filesTitle() + " "
 			}
 			return " Commands "
 		},
@@ -89,7 +98,11 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 		CurrentToken: func() (base.Token, bool) { return c.currentToken(draft) },
 		Accept: func(candidate base.Candidate, token base.Token) {
 			if token.Trigger.Prefix == fileCompletionPrefix {
-				if err := c.files().accept(candidate.Text, token); err != nil {
+				files, err := c.files()
+				if err == nil {
+					err = files.accept(candidate.Text, token)
+				}
+				if err != nil {
 					c.notices.warn(err.Error())
 				}
 				return
@@ -106,18 +119,9 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 // present shows the suggestions of the composer's current editor.
 func (c *promptCompletion) present() { c.panel.SetContent(c.editor.popup.Element()) }
 
-func (c *promptCompletion) lookup(ctx context.Context, token base.Token, deliver func([]base.Candidate)) {
+func (c *promptCompletion) lookup(_ context.Context, token base.Token, deliver func([]base.Candidate)) {
 	if token.Trigger.Prefix == fileCompletionPrefix {
-		files := c.files()
-		c.tasks.lookup(ctx, func(ctx context.Context) ([]base.Candidate, error) {
-			return files.search(ctx, token)
-		}, func(candidates []base.Candidate, err error) {
-			if err != nil {
-				candidates = nil
-				warnFailed(c.notices, "search the files", err)
-			}
-			deliver(candidates)
-		})
+		c.lookupFiles(token, deliver)
 		return
 	}
 	found := c.search(token.Query)
@@ -158,28 +162,65 @@ func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) 
 	return token, strings.TrimSpace(before) == ""
 }
 
-func (c *promptComposer) localFileCompletion() fileCompletion {
-	return c.localFiles("workspace files", "attach", func(path string, token base.Token) error {
-		return c.addAttachment(path, &token)
-	})
+func (c *promptCompletion) lookupFiles(token base.Token, deliver func([]base.Candidate)) {
+	files, err := c.files()
+	if err != nil || files.folder == (fileFolder{}) {
+		deliver(nil)
+		if err != nil {
+			c.notices.warn(err.Error())
+		}
+		return
+	}
+	known := c.names.search(files.folder, c.editor.popup.Refresh)
+	if known == nil {
+		return
+	}
+	found := rankFiles(known.files, token.Query)
+	candidates := make([]base.Candidate, 0, completionRows)
+	for _, file := range found[:min(len(found), completionRows)] {
+		candidates = append(candidates, base.Candidate{Text: file.path, LabelMatches: file.matched(token.Query)})
+	}
+	deliver(candidates)
+	switch limit := known.limit(); {
+	case known.err != nil:
+		warnFailed(c.notices, "list the files", known.err)
+	case len(candidates) == 0 && limit != "":
+		c.notices.tell("no matches in " + limit)
+	}
 }
 
-func (c *composerContent) localFiles(title, hint string, accept func(string, base.Token) error) fileCompletion {
-	resolver := c.attachments
-	return fileCompletion{
-		title: title, hint: hint, accept: accept,
-		search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
-			if resolver == nil {
-				return nil, nil
-			}
-			matches, err := resolver.Complete(ctx, query.Query)
-			candidates := make([]base.Candidate, 0, len(matches))
-			for _, match := range matches {
-				candidates = append(candidates, completionCandidate(query, match.Path, match.Detail, match.Matched))
-			}
-			return candidates, err
-		},
+func (c *promptCompletion) files() (fileCompletion, error) {
+	command, _, _ := parseSlashCommand(c.editor.Controller().Text())
+	switch command {
+	case "attach":
+		folder, err := c.editor.local.folder()
+		return fileCompletion{folder: folder, hint: "path", accept: c.insertPath}, err
+	case "read", "diff":
+		return fileCompletion{folder: fileFolder{workspace: c.workspace()}, hint: "path", accept: c.insertPath}, nil
+	default:
+		return c.mention()
 	}
+}
+
+func (c *promptCompletion) insertPath(file string, token base.Token) error {
+	c.editor.Controller().Replace(token.Line, token.PrefixStart(), token.End, file)
+	return nil
+}
+
+// filesTitle names the folder unless it is the workspace of the draft.
+func (c *promptCompletion) filesTitle() string {
+	files, err := c.files()
+	if err != nil || files.folder == (fileFolder{workspace: c.workspace()}) {
+		return "Files"
+	}
+	return "Files in " + files.folder.name()
+}
+
+func (c *promptComposer) attachMention() (fileCompletion, error) {
+	folder, err := c.local.folder()
+	return fileCompletion{folder: folder, hint: "attach", accept: func(path string, token base.Token) error {
+		return c.addAttachment(path, &token)
+	}}, err
 }
 
 // submit resolves the send key while suggestions are open and reports whether
@@ -237,15 +278,12 @@ func (c *promptCompletion) acceptKey() string {
 // hint names the key that takes the current suggestion and what that does.
 func (c *promptCompletion) hint() keyHint {
 	if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
-		return keyHint{key: c.acceptKey(), label: c.files().hint}
+		files, _ := c.files()
+		return keyHint{key: c.acceptKey(), label: files.hint}
 	}
 	hint := keyHint{key: firstKey(c.keys, sendPrompt), label: "add arguments"}
 	if c.runsSelection() {
 		hint.label = "run"
 	}
 	return hint
-}
-
-func completionCandidate(token base.Token, value, detail string, offsets []int) base.Candidate {
-	return (base.Candidate{Text: value, Detail: detail, LabelMatches: offsets}).WithPrefix(token.Trigger.Prefix)
 }

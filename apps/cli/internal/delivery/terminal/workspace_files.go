@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/dustin/go-humanize"
 )
@@ -31,18 +32,80 @@ func (w *workspaceScreens) buildFileList() {
 		},
 		pickerConfig: pickerConfig[protocol.FileEntry]{
 			placeholder: "search files", paths: true,
-			key:   func(entry protocol.FileEntry) string { return entry.Path },
-			label: w.fileName,
-			aside: func(entry protocol.FileEntry) text.Line { return text.Line{{Text: fileFacts(entry)}} },
+			source: w.findFiles,
+			key:    func(entry protocol.FileEntry) string { return entry.Path },
+			label:  func(entry protocol.FileEntry) string { return text.Printable(w.fileName(entry)) },
+			aside:  func(entry protocol.FileEntry) text.Line { return text.Line{{Text: fileFacts(entry)}} },
+			matched: func(entry protocol.FileEntry) ([]int, []int) {
+				return newNamedFile(text.Printable(w.fileName(entry))).matched(w.files.picker.Query().Text()), nil
+			},
 			empty: func() string {
-				if w.files.picker.List().Len() > 0 {
+				if w.listed.Narrowed() {
 					return ""
 				}
-				return "This folder is empty"
+				return w.names.absence(w.files.picker.Query().Text())
 			},
 			choose: w.chooseFile,
 		},
 	})
+}
+
+// findFiles shows what is in the listed folder. A query also finds what is in
+// the folders below, unless options have narrowed the list.
+func (w *workspaceScreens) findFiles(_ context.Context, query string, deliver func(base.Matches[protocol.FileEntry])) {
+	if query == "" {
+		deliver(base.Matches[protocol.FileEntry]{Items: w.entries})
+		return
+	}
+	below := &namedFiles{}
+	if !w.listed.Narrowed() {
+		below = w.names.search(fileFolder{workspace: w.listed.Workspace, path: w.listed.Path}, func() {
+			if w.files.picker.Query().Text() != "" {
+				w.files.refresh()
+			}
+		})
+	}
+	listed := make(map[string]protocol.FileEntry, len(w.entries))
+	var names []namedFile
+	for _, entry := range w.entries {
+		name := newNamedFile(w.fileName(entry))
+		listed[name.path] = entry
+		if !below.has(name) {
+			names = append(names, name)
+		}
+	}
+	if below != nil {
+		names = slices.Concat(names, below.files, below.folders)
+	}
+	found := rankFiles(names, query)
+	if below == nil && len(found) == 0 {
+		return
+	}
+	entries := make([]protocol.FileEntry, len(found))
+	for i, name := range found {
+		entry, known := listed[name.path]
+		if !known {
+			entry = w.entryBelow(name)
+		}
+		entries[i] = entry
+	}
+	matches := base.Matches[protocol.FileEntry]{Items: entries}
+	if below != nil {
+		matches.Err = below.err
+	}
+	deliver(matches)
+}
+
+func (w *workspaceScreens) entryBelow(name namedFile) protocol.FileEntry {
+	folder, isFolder := strings.CutSuffix(name.path, "/")
+	entry := protocol.FileEntry{Kind: protocol.FileEntryFile, Path: folder}
+	if isFolder {
+		entry.Kind = protocol.FileEntryDirectory
+	}
+	if w.listed.Path != "" {
+		entry.Path = w.listed.Path + "/" + folder
+	}
+	return entry
 }
 
 // fileName is relative to the folder that is listed. Only the folder around
@@ -52,7 +115,7 @@ func (w *workspaceScreens) fileName(entry protocol.FileEntry) string {
 	if len(entry.Path) < len(folder) {
 		return "../"
 	}
-	name := text.Printable(strings.TrimPrefix(entry.Path, folder+"/"))
+	name := strings.TrimPrefix(entry.Path, folder+"/")
 	if entry.Kind == protocol.FileEntryDirectory {
 		name += "/"
 	}
@@ -60,10 +123,11 @@ func (w *workspaceScreens) fileName(entry protocol.FileEntry) string {
 }
 
 func fileFacts(entry protocol.FileEntry) string {
+	if entry.Kind == protocol.FileEntryDirectory || entry.ModifiedAt.IsZero() {
+		return ""
+	}
 	var size string
 	switch entry.Kind {
-	case protocol.FileEntryDirectory:
-		return ""
 	case protocol.FileEntrySymlink:
 		size = "link"
 	default:
@@ -125,9 +189,9 @@ func (w *workspaceScreens) showFiles(request workspace.FilesRequest, listing wor
 	}
 	// The folder that people come from is where they go on.
 	current = max(current, slices.IndexFunc(entries, func(entry protocol.FileEntry) bool { return entry.Path == left }))
-	w.listed = request
+	w.listed, w.entries = request, entries
 	w.files.dialog.SetTitle(filesTitle(request))
-	w.files.show(entries)
+	w.files.search()
 	w.files.picker.List().Select(current)
 	if listing.More {
 		w.files.dialog.warn("there are more than these " + format.Thousands(int64(len(listing.Entries))) + " files")

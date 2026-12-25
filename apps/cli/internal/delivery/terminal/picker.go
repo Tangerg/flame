@@ -3,11 +3,11 @@ package terminal
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"image"
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -47,6 +47,18 @@ func (r candidateRow) shorten(label text.Line, width int, ellipsis string) text.
 		return pathEnd(label, width, ellipsis)
 	}
 	return label.Truncate(width, ellipsis)
+}
+
+// quietFolders lets the name of a file stand out from the folders before it.
+func quietFolders(path text.Line, plain, quiet grid.Style) text.Line {
+	name := strings.LastIndexByte(strings.TrimSuffix(path.String(), "/"), '/') + 1
+	folders := path.Slice(0, name)
+	for i := range folders {
+		if folders[i].Style == plain {
+			folders[i].Style = quiet
+		}
+	}
+	return append(folders, path.Slice(name, path.ByteLen())...)
 }
 
 // pathEnd leaves out the folders that do not fit.
@@ -90,6 +102,9 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		right -= aside + columnGap
 	}
 	label := text.Highlight(item.DisplayLabel(), item.LabelMatches, band, marked)
+	if r.paths {
+		label = quietFolders(label, band, band.Merge(r.theme.Muted))
+	}
 	detail := func(width int) text.Line {
 		shown := item.Detail
 		if !r.paths {
@@ -325,7 +340,8 @@ func (p *picker[T]) position() string {
 		}
 		total++
 	}
-	return fmt.Sprintf("%d–%d/%d", above+1, above+shown, total)
+	number := func(count int) string { return format.Thousands(int64(count)) }
+	return number(above+1) + "–" + number(above+shown) + "/" + number(total)
 }
 
 // previewInset aligns a preview with the labels above it.

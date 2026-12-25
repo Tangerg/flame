@@ -44,7 +44,8 @@ func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalR
 		Runtime:       connection,
 		Dashboard:     request.Dashboard,
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
-		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
-		OpenWorkbench: connection.CommandStore,
+		InitialPrompt: request.InitialPrompt, Settings: configured,
+		LocalDirectory: terminal.LocalDirectory{Path: request.LocalDirectory, Named: request.LocalDirectoryNamed},
+		OpenWorkbench:  connection.CommandStore,
 	}
 }

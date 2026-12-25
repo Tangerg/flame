@@ -47,8 +47,11 @@ type TerminalRequest struct {
 	SessionID      string
 	Workspace      string
 	LocalDirectory string
-	InitialPrompt  string
-	Settings       settings.Config
+	// LocalDirectoryNamed reports that the user chose it.
+	LocalDirectoryNamed bool
+
+	InitialPrompt string
+	Settings      settings.Config
 }
 
 type runtimeProvider struct {
@@ -227,14 +230,16 @@ func runInteractive(
 		return err
 	}
 	sessionID, _ := cmd.Flags().GetString(sessionFlag)
+	named, _ := cmd.Flags().GetString(cwdFlag)
 
 	err = startTerminal(cmd.Context(), TerminalRequest{
-		Dashboard:      cmd.Name() == dashboardCommand,
-		SessionID:      sessionID,
-		Workspace:      workspacePath,
-		LocalDirectory: localDirectory,
-		InitialPrompt:  strings.Join(args, " "),
-		Settings:       config.Clone(),
+		Dashboard:           cmd.Name() == dashboardCommand,
+		SessionID:           sessionID,
+		Workspace:           workspacePath,
+		LocalDirectory:      localDirectory,
+		LocalDirectoryNamed: named != "",
+		InitialPrompt:       strings.Join(args, " "),
+		Settings:            config.Clone(),
 	})
 	var unavailable interface {
 		error

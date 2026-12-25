@@ -256,8 +256,6 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
 	case p.queue.heading() != "" && p.queueHidden():
 		box.Title = p.queue.heading()
-	case p.composer.popup.Pending():
-		box.Title = "Finding files"
 	}
 	if !showSearch && box.Title == "" && p.composer.Controller().Empty() {
 		if count := p.composer.workbench.StashCount(); count > 0 {
@@ -649,7 +647,9 @@ func (p *promptView) drawHints(view grid.View) promptHints {
 	var shown promptHints
 	var guide keyHint
 	hints, guided := p.contextHints()
-	if waiting := p.waitingBehind(); guided && waiting > 0 {
+	if p.composer.popup.Pending() {
+		guide = findingFiles
+	} else if waiting := p.waitingBehind(); guided && waiting > 0 {
 		guide = keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
 	} else if key := firstKey(p.keys, showShortcuts); guided && key != "" {
 		guide = keyHint{key: key, label: "shortcuts", action: showShortcuts}

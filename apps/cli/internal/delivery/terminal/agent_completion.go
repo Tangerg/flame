@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"cmp"
-	"context"
 	"path"
 	"strings"
 	"unicode"
@@ -16,53 +15,15 @@ func (d *agentDashboard) targetWorkspace() string {
 
 func (d *agentDashboard) configureCompletion(a *app) {
 	d.completion = newPromptCompletion(promptCompletionConfig{
-		editor: &d.editor, keys: d.keys, tasks: a.tasks, commands: &d.commands,
+		editor: &d.editor, keys: d.keys, names: a.names, commands: &d.commands,
 		theme: a.sessions.theme, notices: d.notices,
-		search: func(query string) commandMatches { return d.commands.search(query, a, commandDetail) },
-		detail: func(name string) string { return d.commands.detail(name, a) },
-		files:  func() fileCompletion { return d.fileCompletion(a.runtime) },
-	})
-}
-
-func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
-	root := d.targetWorkspace()
-	files := fileCompletion{
-		title: "files · " + workspaceName(root), hint: "reference", accept: d.insertReference,
-		search: func(ctx context.Context, query base.Token) ([]base.Candidate, error) {
-			if root == "" {
-				return nil, nil
-			}
-			paths, err := runtime.FileSuggestions(ctx, root, query.Query)
-			if err != nil {
-				return nil, err
-			}
-			var candidates []base.Candidate
-			for _, file := range paths {
-				if strings.IndexFunc(file, unicode.IsControl) < 0 {
-					candidates = append(candidates, completionCandidate(query, file, "", nil))
-				}
-			}
-			return candidates, nil
+		search:    func(query string) commandMatches { return d.commands.search(query, a, commandDetail) },
+		detail:    func(name string) string { return d.commands.detail(name, a) },
+		workspace: d.targetWorkspace,
+		mention: func() (fileCompletion, error) {
+			return fileCompletion{folder: fileFolder{workspace: d.targetWorkspace()}, hint: "reference", accept: d.insertReference}, nil
 		},
-	}
-	message, err := d.editor.message()
-	if err != nil {
-		files.search = func(context.Context, base.Token) ([]base.Candidate, error) { return nil, err }
-		return files
-	}
-	name, _, _ := parseSlashCommand(message.Text)
-	switch name {
-	case "attach":
-		return d.editor.localFiles("local files", "path", d.insertPath)
-	case "read", "diff":
-		files.hint, files.accept = "path", d.insertPath
-	}
-	return files
-}
-
-func (d *agentDashboard) insertPath(file string, token base.Token) error {
-	d.editor.Controller().Replace(token.Line, token.PrefixStart(), token.End, file)
-	return nil
+	})
 }
 
 func (d *agentDashboard) insertReference(file string, token base.Token) error {

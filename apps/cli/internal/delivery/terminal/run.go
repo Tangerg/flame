@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
@@ -31,7 +30,7 @@ type Config struct {
 	InitialPrompt  string
 	Settings       settings.Config
 	OpenWorkbench  func() (*workbench.Store, error)
-	LocalDirectory string
+	LocalDirectory LocalDirectory
 }
 
 func (c Config) validate() error {
@@ -110,9 +109,8 @@ func startApp(
 		pluginViews: prepared.pluginViews,
 		snapshot:    prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
 		pluginHost: extensionHost, pluginIssues: pluginIssues,
-		attachments: prepared.attachments,
-		settings:    prepared.settings,
-		options:     prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
+		settings: prepared.settings,
+		options:  prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
 		workbench: prepared.workbench, initialDraft: activated.Draft, editor: prepared.editor,
 		localDirectory: cfg.LocalDirectory,
 	})
@@ -153,7 +151,6 @@ func pendingInstalledCommandsNotice(store *workbench.Store) string {
 type preparedSession struct {
 	opened       openedSession
 	replayPolicy mutation.ReplayPolicy
-	attachments  *attachment.Resolver
 	keyBindings  keyBindings
 	settings     settings.Config
 	pluginViews  pluginview.ViewCatalog
@@ -187,7 +184,7 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 }
 
 func validatedSessionConfig(cfg Config) (settings.Config, keyBindings, error) {
-	if cfg.LocalDirectory != "" && !filepath.IsAbs(cfg.LocalDirectory) {
+	if directory := cfg.LocalDirectory.Path; directory != "" && !filepath.IsAbs(directory) {
 		return settings.Config{}, keyBindings{}, errors.New("session local directory is not absolute")
 	}
 	configured := cfg.Settings.Clone()
@@ -217,16 +214,12 @@ func openPreparedSession(
 	if err != nil {
 		return preparedSession{}, err
 	}
-	attachments, err := attachment.New(authoringDirectory(cfg.LocalDirectory, opened.snapshot.Session.Workspace.Path))
-	if err != nil {
-		return preparedSession{}, fmt.Errorf("session attachments: %w", err)
-	}
 	editor, err := configuredDraftEditor()
 	if err != nil {
 		return preparedSession{}, err
 	}
 	return preparedSession{
-		opened: opened, replayPolicy: replayPolicy, attachments: attachments, keyBindings: bindings,
+		opened: opened, replayPolicy: replayPolicy, keyBindings: bindings,
 		settings: configured, options: options,
 		workbench: authoring, editor: editor,
 	}, nil

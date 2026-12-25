@@ -54,7 +54,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.options.buildModelPicker()
 	a.screens.approvals = newApprovalScreens(host, a.runtime, a.runs.blocksAdmission)
 	a.prompt.approvals = a.screens.approvals
-	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}
+	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime, names: a.names}
 	a.screens.inspection.buildChangeList()
 	a.screens.inspection.buildFileList()
 	a.screens.inspection.buildMatchList()

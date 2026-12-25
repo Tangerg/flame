@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -117,17 +116,12 @@ func (l *sessionLifecycle) switchSession(id string) {
 }
 
 type sessionInstallation struct {
-	snapshot    conversation.SessionSnapshot
-	attachments *attachment.Resolver
-	projection  sessionProjection
-	authoring   workbench.ActivatedSession
+	snapshot   conversation.SessionSnapshot
+	projection sessionProjection
+	authoring  workbench.ActivatedSession
 }
 
 func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.SessionSnapshot) (sessionInstallation, error) {
-	attachments, err := attachment.New(authoringDirectory(l.localDirectory, snapshot.Session.Workspace.Path))
-	if err != nil {
-		return sessionInstallation{}, fmt.Errorf("session attachments: %w", err)
-	}
 	projection, err := l.projectSession(snapshot)
 	if err != nil {
 		return sessionInstallation{}, fmt.Errorf("install session: %w", err)
@@ -137,9 +131,7 @@ func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.Sess
 		projection.close()
 		return sessionInstallation{}, err
 	}
-	return sessionInstallation{
-		snapshot: snapshot, attachments: attachments, projection: projection, authoring: activated,
-	}, nil
+	return sessionInstallation{snapshot: snapshot, projection: projection, authoring: activated}, nil
 }
 
 func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session) (workbench.ActivatedSession, error) {
@@ -199,7 +191,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	case opened:
 		l.runs.execution.restQueue()
 	}
-	l.composer.attachments = s.attachments
 	previousTranscript := l.root.presentTranscript(s.projection.transcript)
 	// Refreshing the same session saved this editor's draft immediately before
 	// activation. Replaying it would reset the caret, undo stack and history.

@@ -199,15 +199,11 @@ func completeRunFile(cmd *cobra.Command, _ []string, toComplete string) ([]strin
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
-	matches, err := resolver.Complete(cmd.Context(), toComplete)
+	names, err := resolver.Names(cmd.Context())
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
-	out := make([]string, 0, len(matches))
-	for _, match := range matches {
-		out = append(out, match.Path+"\t"+match.Detail)
-	}
-	return out, cobra.ShellCompDirectiveNoFileComp
+	return filterCompletionPrefix(names.Paths, toComplete), cobra.ShellCompDirectiveNoFileComp
 }
 
 func resolveAttachments(ctx context.Context, workspace string, paths []string) ([]authoring.PlacedAttachment, error) {

@@ -159,9 +159,9 @@ func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 92, Rows: 24}, nil, "--cwd", local, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "@arch")
-	waitForVisibleTerminalText(t, s, "tab attach", "@archive.md")
+	waitForVisibleTerminalText(t, s, "tab attach", "❯ archive.md")
 	writeTerminalInput(t, s, "\t@app")
-	waitForVisibleTerminalText(t, s, "tab attach", "@appendix.md")
+	waitForVisibleTerminalText(t, s, "tab attach", "❯ appendix.md")
 	body := strings.Repeat("a long introduction ", 6) + "\ncontext\n  目标文字"
 	writeTerminalInput(t, s, "\t\x1b[200~"+body+"\x1b[201~")
 	waitForVisibleTerminalText(t, s, "2 attachments", "目标文字")
@@ -172,7 +172,7 @@ func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 	writeTerminalInput(t, s, "\x03")
 	waitForVisibleTerminalText(t, s, "draft cleared", "Ask flame")
 	writeTerminalInput(t, s, "参考 @curr")
-	waitForVisibleTerminalText(t, s, "tab attach", "@current.md")
+	waitForVisibleTerminalText(t, s, "tab attach", "❯ current.md")
 	writeTerminalInput(t, s, "\t!\x1b[D\x1br")
 	waitForVisibleTerminalText(t, s, "Prompt history", "more recent", "tab insert text")
 	writeTerminalInput(t, s, "\x1br")
@@ -226,7 +226,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	session := open("--workspace", hosted.workspace)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "see @br")
-	waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
+	waitForVisibleTerminalText(t, session, "tab attach", "❯ brief.md")
 	if err := session.Resize(ptytest.Size{Cols: 81, Rows: 3}); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	}
 	waitForVisibleTerminalText(t, session, "enter send", "see @brix")
 	writeTerminalInput(t, session, "\x1b[D")
-	waitForVisibleTerminalText(t, session, "tab attach", "@brief.md")
+	waitForVisibleTerminalText(t, session, "tab attach", "❯ brief.md")
 	writeTerminalInput(t, session, "\x1b[13;1:1u")
 	waitForVisibleTerminalText(t, session, "attached brief.md", "see @brief.md")
 	writeTerminalInput(t, session, "\x1b[13;1:2u\x15\x19\x19")
@@ -741,7 +741,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "❯ see ", "f4 send", "enter newline", "ctrl+x shortcuts")
 	writeTerminalInput(t, session, "@bri")
-	screen := waitForVisibleTerminalText(t, session, "@brief.md", "f4 attach")
+	screen := waitForVisibleTerminalText(t, session, "❯ brief.md", "f4 attach")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "tab attach") {
 		t.Fatal("completion advertised a shortcut claimed by the palette")
 	}

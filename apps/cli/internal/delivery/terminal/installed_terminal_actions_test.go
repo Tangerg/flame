@@ -23,7 +23,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	trajectory := terminalActionInstallation(t, connection, "flame.trajectory")
 	localDirectory := t.TempDir()
 	config := sessionNavigationConfig(connection, source)
-	config.LocalDirectory = localDirectory
+	config.LocalDirectory.Path = localDirectory
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 

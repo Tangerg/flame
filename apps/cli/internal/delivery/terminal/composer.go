@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
@@ -23,9 +22,9 @@ const draftPersistenceDelay = 150 * time.Millisecond
 
 type composerContent struct {
 	completedEditor
-	ctx         context.Context
-	attachments *attachment.Resolver
-	validate    func(authoring.Message) error
+	ctx      context.Context
+	local    *localFiles
+	validate func(authoring.Message) error
 }
 
 type promptComposer struct {
@@ -54,14 +53,15 @@ type attachmentInsertion struct {
 }
 
 func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, error) {
-	if c.attachments == nil {
-		return attachmentInsertion{}, errors.New("attachments are unavailable in this session")
+	files, err := c.local.files()
+	if err != nil {
+		return attachmentInsertion{}, err
 	}
 	current, err := c.message()
 	if err != nil {
 		return attachmentInsertion{}, err
 	}
-	item, err := c.attachments.Resolve(c.ctx, path)
+	item, err := files.Resolve(c.ctx, path)
 	if err != nil {
 		return attachmentInsertion{}, err
 	}
