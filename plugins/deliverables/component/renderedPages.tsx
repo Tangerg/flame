@@ -18,7 +18,6 @@ import {
   Select,
   TextArea,
   Toolbar,
-  copyText,
   imageSizeFromBytes,
   type PixelSize,
   Chip,
@@ -178,7 +177,6 @@ export function RenderedPages({
   t: Translate;
 }) {
   const [page, setPage] = useState(initialPage ?? report.pages[0]?.number ?? 1);
-  const [copied, setCopied] = useState<boolean>();
   const [loadedPages, setLoadedPages] = useState<number[]>([]);
   const [reviewedPages, setReviewedPages] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<"accepted" | "changes_requested">(
@@ -209,7 +207,6 @@ export function RenderedPages({
     ),
   );
   const remaining = report.pages.filter((entry) => !reviewed.has(entry.number));
-  const installationId = state.context.binding?.installationId;
   const hasRenderErrors = report.checks.some(
     ({ severity }) => severity === "error",
   );
@@ -274,33 +271,6 @@ export function RenderedPages({
         selected && <Callout kind="warning">{t("preview.invalid")}</Callout>
       )}
       {hasRenderErrors && <Findings checks={report.checks} t={t} />}
-      {document.revision.format === "pdf" &&
-        document.document.project &&
-        report.extractedText.trim() &&
-        installationId && (
-          <FormActions label={t("research.copySource")}>
-            <Button
-              onClick={() =>
-                void copyText(
-                  JSON.stringify({
-                    installationId,
-                    id: document.document.id,
-                    revision: document.revision.id,
-                    render: assessment.id,
-                  }),
-                ).then(setCopied)
-              }
-              variant="ghost"
-            >
-              {t("research.copySource")}
-            </Button>
-            {copied !== undefined && (
-              <Metadata role="status">
-                {t(copied ? "research.sourceCopied" : "handoff.failed")}
-              </Metadata>
-            )}
-          </FormActions>
-        )}
       <Disclosure>
         <Disclosure.Heading>
           <Disclosure.Trigger>

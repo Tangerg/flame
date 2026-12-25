@@ -455,5 +455,4 @@ export const zh = {
   "handoff.handed": "已加入消息，补充你的要求后发送。",
   "handoff.stale": "会话已切换，引用没有放入。请再试一次。",
   "research.copySource": "复制研究引用",
-  "research.sourceCopied": "已复制引用，可粘贴到项目研究。",
 } satisfies Record<keyof typeof en, string>;

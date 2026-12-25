@@ -482,5 +482,4 @@ export const en = {
   "handoff.stale":
     "The session changed, so the reference was not added. Try again.",
   "research.copySource": "Copy research reference",
-  "research.sourceCopied": "Reference copied. Paste it in Project Research.",
 } as const;

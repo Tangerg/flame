@@ -455,5 +455,4 @@ export const zhTW = {
   "handoff.handed": "已加入訊息，補充你的要求後傳送。",
   "handoff.stale": "工作階段已切換，引用沒有放入。請再試一次。",
   "research.copySource": "複製研究參照",
-  "research.sourceCopied": "已複製參照，可貼到專案研究。",
 } satisfies Record<keyof typeof en, string>;

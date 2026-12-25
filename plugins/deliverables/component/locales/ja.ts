@@ -482,6 +482,4 @@ export const ja = {
   "handoff.stale":
     "セッションが切り替わったため、参照は追加されませんでした。もう一度お試しください。",
   "research.copySource": "調査参照をコピー",
-  "research.sourceCopied":
-    "参照をコピーしました。プロジェクト調査に貼り付けてください。",
 } satisfies Record<keyof typeof en, string>;

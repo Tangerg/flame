@@ -486,6 +486,4 @@ export const fr = {
   "handoff.stale":
     "La session a changé ; la référence n’a pas été ajoutée. Réessayez.",
   "research.copySource": "Copier la référence de recherche",
-  "research.sourceCopied":
-    "Référence copiée. Collez-la dans la recherche du projet.",
 } satisfies Record<keyof typeof en, string>;

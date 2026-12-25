@@ -482,6 +482,4 @@ export const es = {
   "handoff.stale":
     "La sesión cambió y la referencia no se añadió. Inténtalo de nuevo.",
   "research.copySource": "Copiar referencia de investigación",
-  "research.sourceCopied":
-    "Referencia copiada. Pégala en la investigación del proyecto.",
 } satisfies Record<keyof typeof en, string>;

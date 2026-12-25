@@ -476,5 +476,4 @@ export const ko = {
   "handoff.handed": "메시지에 추가했습니다. 요청을 적고 보내세요.",
   "handoff.stale": "세션이 바뀌어 참조를 추가하지 않았습니다. 다시 시도하세요.",
   "research.copySource": "조사 참조 복사",
-  "research.sourceCopied": "참조를 복사했습니다. 프로젝트 조사에 붙여넣으세요.",
 } satisfies Record<keyof typeof en, string>;

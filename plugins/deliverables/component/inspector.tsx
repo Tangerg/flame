@@ -17,6 +17,7 @@ import {
   Toolbar,
   Input,
   ListRow,
+  useCopy,
 } from "@flame/ui";
 import { type FormatCatalog, type Inspection } from "../contracts/content";
 import { METHODS } from "../contracts/methods";
@@ -257,6 +258,37 @@ function CopyDisclosure({
   );
 }
 
+/** Hands a document to Project research, a PDF along with its newest rendering. */
+function CopyResearchReference({
+  installationId,
+  document: { document, revision, assessments },
+  t,
+}: {
+  installationId: string;
+  document: DocumentRead;
+  t: Translate;
+}) {
+  const render =
+    revision.format === "pdf"
+      ? assessments.find(({ kind }) => kind === "render")
+      : undefined;
+  const copy = useCopy(
+    JSON.stringify({
+      installationId,
+      id: document.id,
+      revision: revision.id,
+      render: render?.id,
+      title: document.title,
+    }),
+    t("research.copySource"),
+  );
+  return (
+    <Button variant="ghost" onClick={() => void copy()}>
+      {t("research.copySource")}
+    </Button>
+  );
+}
+
 type Removal = { id: string; revision: string };
 
 // Removal confirms against the head it was offered for; a newer head cancels it.
@@ -362,6 +394,7 @@ export function Inspector({
   const [csvSheet, setCSVSheet] = useState<string>();
   const current = document.document.head === document.revision.id;
   const provenance = document.revision.provenance;
+  const installationId = state.context.binding?.installationId;
   const sheets =
     inspection.value?.items.filter((item) => item.kind === "sheet") ?? [];
   const sheetPart = csvSheet ?? sheets[0]?.id;
@@ -448,6 +481,13 @@ export function Inspector({
                   CSV
                 </Button>
               </>
+            )}
+            {document.document.project && installationId && (
+              <CopyResearchReference
+                installationId={installationId}
+                document={document}
+                t={t}
+              />
             )}
           </Toolbar>
           <Metadata>{t("export.help")}</Metadata>
