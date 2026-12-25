@@ -12,11 +12,10 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import type { MCPServer } from "@flame/runtime-client/wire";
-import { ChevronDown, Plus, Server } from "@flame/icons/react";
+import { Plus, Server } from "@flame/icons/react";
 import {
   Announcement,
   Button,
-  ButtonGroup,
   ConfirmDialog,
   DialogPresence,
   Dropdown,
@@ -29,6 +28,7 @@ import {
   SearchField,
   useFocusReturn,
   SkeletonList,
+  SplitButton,
 } from "@flame/ui";
 import { CommandFeedback, ReadFailure } from "./feedback";
 import { ImportDialog } from "./importDialog";
@@ -86,36 +86,18 @@ function AddServer({
 }) {
   const more = useRef<HTMLButtonElement>(null);
   return (
-    <Dropdown>
-      {() => (
-        <>
-          <ButtonGroup aria-label={t("mcp.add")} variant="primary">
-            <Button onClick={(event) => onAdd(event.currentTarget)}>
-              <Icon glyph={Plus} size="sm" /> {t("mcp.add")}
-            </Button>
-            <Button
-              ref={more}
-              render={<Dropdown.Trigger />}
-              aria-label={t("mcp.add.more")}
-              isIconOnly
-            >
-              <ButtonGroup.Separator />
-              <Icon glyph={ChevronDown} size="xs" />
-            </Button>
-          </ButtonGroup>
-          <Dropdown.Popover
-            placement="bottom end"
-            aria-label={t("mcp.add.more")}
-          >
-            <Dropdown.Menu>
-              <Dropdown.Item onAfterClose={() => onImport(more.current!)}>
-                {t("mcp.import")}
-              </Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </>
-      )}
-    </Dropdown>
+    <SplitButton
+      onClick={(event) => onAdd(event.currentTarget)}
+      menuLabel={t("mcp.add.more")}
+      menuRef={more}
+      menu={
+        <Dropdown.Item onAfterClose={() => onImport(more.current!)}>
+          {t("mcp.import")}
+        </Dropdown.Item>
+      }
+    >
+      <Icon glyph={Plus} size="sm" /> {t("mcp.add")}
+    </SplitButton>
   );
 }
 

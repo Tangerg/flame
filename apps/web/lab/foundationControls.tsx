@@ -6,10 +6,12 @@ import {
   Button,
   Checkbox,
   ColorField,
+  Dropdown,
   FileField,
   FormField,
   SearchField,
   Select,
+  SplitButton,
   SuggestField,
   Switch,
   TextArea,
@@ -83,6 +85,25 @@ export function ButtonExample({ variant, locale, observe }: LabExampleProps) {
         </div>
       ))}
     </div>
+  );
+}
+
+export function SplitButtonExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  return (
+    <SplitButton
+      disabled={variant === views.disabled.id}
+      isPending={variant === views.pending.id}
+      onClick={() => observe("click", "open")}
+      menuLabel={copy.actions}
+      menu={(["duplicate", "remove"] as const).map((action) => (
+        <Dropdown.Item key={action} onClick={() => observe("select", action)}>
+          {copy[action]}
+        </Dropdown.Item>
+      ))}
+    >
+      {copy.open}
+    </SplitButton>
   );
 }
 

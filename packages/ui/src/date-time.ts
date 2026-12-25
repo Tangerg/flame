@@ -1,16 +1,17 @@
 const dateTimeCache = new Map<string, Intl.DateTimeFormat>();
 
-function dateTimeFormat(
+function dateTime(
   locale: string,
-  shape: string,
-  opts: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const key = `${locale}|${shape}`;
-  const cached = dateTimeCache.get(key);
-  if (cached) return cached;
-  const created = new Intl.DateTimeFormat(locale, opts);
-  dateTimeCache.set(key, created);
-  return created;
+  d: Date,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = dateTimeCache.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    dateTimeCache.set(key, format);
+  }
+  return format.format(d);
 }
 
 const relativeTimeCache = new Map<string, Intl.RelativeTimeFormat>();
@@ -27,15 +28,12 @@ function relative(
   return created.format(value, unit);
 }
 
-function absolute(locale: string, d: Date, sameYear: boolean): string {
-  return sameYear
-    ? dateTimeFormat(locale, "md", { month: "short", day: "numeric" }).format(d)
-    : dateTimeFormat(locale, "ymd", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      }).format(d);
-}
+// This year goes without saying.
+const dayOf = (d: Date): Intl.DateTimeFormatOptions => ({
+  year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  month: "short",
+  day: "numeric",
+});
 
 function parse(input: string | number | Date | undefined | null): Date | null {
   if (input === undefined || input === null || input === "") return null;
@@ -45,19 +43,32 @@ function parse(input: string | number | Date | undefined | null): Date | null {
 
 type ClockPrecision = "minute" | "second" | "millisecond";
 
+const clockOf = (precision: ClockPrecision): Intl.DateTimeFormatOptions => ({
+  hour: "numeric",
+  minute: "2-digit",
+  second: precision === "minute" ? undefined : "2-digit",
+  fractionalSecondDigits: precision === "millisecond" ? 3 : undefined,
+});
+
 export function formatClock(
   locale: string,
   input: string | number | Date | undefined | null,
   precision: ClockPrecision = "minute",
 ): string {
   const d = parse(input);
+  return d ? dateTime(locale, d, clockOf(precision)) : "";
+}
+
+/** When something happens: the time, and its date unless that is today. */
+export function formatMoment(
+  locale: string,
+  input: string | number | Date | undefined | null,
+  precision: ClockPrecision = "minute",
+): string {
+  const d = parse(input);
   if (!d) return "";
-  return dateTimeFormat(locale, precision, {
-    hour: "numeric",
-    minute: "2-digit",
-    second: precision === "minute" ? undefined : "2-digit",
-    fractionalSecondDigits: precision === "millisecond" ? 3 : undefined,
-  }).format(d);
+  const day = dayKey(d) === dayKey(new Date()) ? undefined : dayOf(d);
+  return dateTime(locale, d, { ...day, ...clockOf(precision) });
 }
 
 const lengthCache = new Map<string, Intl.NumberFormat>();
@@ -113,9 +124,23 @@ export function formatDay(
   input: string | number | Date | undefined | null,
 ): string {
   const d = parse(input);
-  if (!d) return "";
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return absolute(locale, d, sameYear);
+  return d ? dateTime(locale, d, dayOf(d)) : "";
+}
+
+/** A day as a heading. The last two go by their names. */
+export function formatDayHeading(
+  locale: string,
+  input: string | number | Date | undefined | null,
+): string {
+  const day = dayKey(input);
+  const since = [0, 1].find((days) => {
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    return dayKey(date) === day;
+  });
+  if (since === undefined) return formatDay(locale, input);
+  const name = relative(locale, -since, "day");
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
 
 export function formatRelative(
@@ -136,7 +161,5 @@ export function formatRelative(
   if (diffMin < 60) return relative(locale, -diffMin, "minute");
   if (diffHour < 24) return relative(locale, -diffHour, "hour");
   if (diffDay < 7) return relative(locale, -diffDay, "day");
-
-  const sameYear = d.getFullYear() === new Date(now).getFullYear();
-  return absolute(locale, d, sameYear);
+  return formatDay(locale, d);
 }

@@ -3,6 +3,7 @@ export { Announcement } from "./announcement";
 export { BackButton } from "./back-button";
 export { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 export { ButtonGroup, type ButtonGroupProps } from "./button-group";
+export { SplitButton, type SplitButtonProps } from "./split-button";
 export { Spinner, type SpinnerProps } from "./spinner";
 export {
   Tooltip,
@@ -126,6 +127,7 @@ export {
   formatClock,
   formatDay,
   formatDuration,
+  formatMoment,
   formatRelative,
 } from "./date-time";
 export { formatBytes } from "./byte-size";
@@ -163,6 +165,7 @@ export {
   type RecordPanelProps,
 } from "./record-panel";
 export { PinnedList } from "./pinned-list";
+export { DaySections } from "./day-sections";
 export {
   FormRow,
   FormSection,
@@ -327,6 +330,7 @@ export {
 } from "./image-dimensions";
 
 export {
+  bequeathFocus,
   caretToEnd,
   handoffFocus,
   isConcealed,

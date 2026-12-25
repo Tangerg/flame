@@ -5,11 +5,9 @@ import { Activity } from "@flame/icons/react";
 import type { Page } from "@flame/runtime-client/wire";
 import {
   Button,
-  dayKey,
+  DaySections,
   EmptyState,
   Metadata,
-  PanelSection,
-  RecordGroup,
   RecordMeta,
 } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
@@ -125,7 +123,6 @@ export function TrajectoryReport({
       [row, ...attempts].some((record) => matches(record, query, t)),
   );
   const attention = entries.filter(({ row }) => needsAttention(row)).length;
-  const days = Map.groupBy(entries, ({ row }) => dayKey(row.trace.occurredAt));
   return (
     <>
       <Metadata ref={ref} tabIndex={-1} role="status">
@@ -139,25 +136,22 @@ export function TrajectoryReport({
           )}
         </RecordMeta>
       </Metadata>
-      {Array.from(days, ([day, records]) => (
-        <PanelSection
-          key={day}
-          title={fmt.day(records[0]!.row.trace.occurredAt)}
-        >
-          <RecordGroup variant="list">
-            {records.map((entry) => (
-              <Observation
-                key={recordKey(entry.row)}
-                entry={entry}
-                records={expanded}
-                context={context}
-                t={t}
-                fmt={fmt}
-              />
-            ))}
-          </RecordGroup>
-        </PanelSection>
-      ))}
+      <DaySections
+        records={entries}
+        at={({ row }) => row.trace.occurredAt}
+        locale={locale}
+      >
+        {(entry) => (
+          <Observation
+            key={recordKey(entry.row)}
+            entry={entry}
+            records={expanded}
+            context={context}
+            t={t}
+            fmt={fmt}
+          />
+        )}
+      </DaySections>
       {!entries.length && (
         <EmptyState
           icon={Activity}

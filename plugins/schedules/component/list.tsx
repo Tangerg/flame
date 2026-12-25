@@ -7,13 +7,11 @@ import {
 import { CalendarClock, Ellipsis } from "@flame/icons/react";
 import {
   Button,
-  dayKey,
   Disclosure,
   Dropdown,
   EmptyState,
   Facts,
-  formatClock,
-  formatDay,
+  formatMoment,
   Icon,
   ListRow,
   Notice,
@@ -79,11 +77,6 @@ export function ScheduleList({
   );
 }
 
-const moment = (locale: string, time: string) =>
-  dayKey(time) === dayKey(new Date())
-    ? formatClock(locale, time)
-    : `${formatDay(locale, time)} ${formatClock(locale, time)}`;
-
 function ScheduleRow({
   item,
   schedules: { unanswered, sent, enable, run },
@@ -122,7 +115,7 @@ function ScheduleRow({
                   <span>{repeatInZone(item, locale, t)}</span>
                   {nextRunAt !== undefined && (
                     <time dateTime={nextRunAt}>
-                      {t("next", { time: moment(locale, nextRunAt) })}
+                      {t("next", { time: formatMoment(locale, nextRunAt) })}
                     </time>
                   )}
                   {project && <span>{project}</span>}
@@ -179,7 +172,7 @@ function ScheduleRow({
                   t("fact.lastRun"),
                   latestRun && (
                     <time dateTime={latestRun.firedAt}>
-                      {moment(locale, latestRun.firedAt)}
+                      {formatMoment(locale, latestRun.firedAt)}
                     </time>
                   ),
                 ],

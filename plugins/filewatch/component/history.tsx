@@ -10,15 +10,13 @@ import {
 import { ArrowUpRight } from "@flame/icons/react";
 import {
   Button,
-  dayKey,
+  DaySections,
   Disclosure,
   Facts,
   formatClock,
-  formatDay,
   Icon,
   Metadata,
   Notice,
-  PanelSection,
   RecordBody,
   RecordGroup,
   RecordMeta,
@@ -64,7 +62,6 @@ export function History({
   const [shown, setShown] = useState(PAGE);
   const rows = observations.slice(0, shown);
   const runs = useRuns(context, rows);
-  const days = Map.groupBy(rows, ({ observedAt }) => dayKey(observedAt));
   const elsewhere = ({ destination }: Observation) =>
     destination &&
     destination.sessionId !== context.sessionId &&
@@ -93,31 +90,28 @@ export function History({
           {failureText(runs.error, t)}
         </Notice>
       )}
-      {Array.from(days, ([day, entries]) => (
-        <PanelSection
-          key={day}
-          title={formatDay(locale, entries[0]!.observedAt)}
-        >
-          <RecordGroup variant="list">
-            {entries.map((observation) => (
-              <ObservationRow
-                key={observation.id}
-                {...props}
-                observation={observation}
-                elsewhere={elsewhere(observation)}
-                leadsElsewhere={leadsElsewhere}
-                run={
-                  observation.destination &&
-                  runs.value?.get(observation.destination.runId)
-                }
-                triggerRef={
-                  observation.id === continued ? firstRevealed : undefined
-                }
-              />
-            ))}
-          </RecordGroup>
-        </PanelSection>
-      ))}
+      <DaySections
+        records={rows}
+        at={({ observedAt }) => observedAt}
+        locale={locale}
+      >
+        {(observation) => (
+          <ObservationRow
+            key={observation.id}
+            {...props}
+            observation={observation}
+            elsewhere={elsewhere(observation)}
+            leadsElsewhere={leadsElsewhere}
+            run={
+              observation.destination &&
+              runs.value?.get(observation.destination.runId)
+            }
+            triggerRef={
+              observation.id === continued ? firstRevealed : undefined
+            }
+          />
+        )}
+      </DaySections>
       {observations.length > shown && (
         <div>
           <Button

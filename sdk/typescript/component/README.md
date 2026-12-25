@@ -178,9 +178,14 @@ through `context.interaction`. Use `context.message` for the original message.
   Both observers subscribe again after a lost connection and read once more;
   any other subscription error is reported separately. Use `watchRuntimeTopics`
   when work requires a live subscription. If the initial callback throws, the
-  observer releases its subscription before propagating the error. Use one
-  `CursorPager` per captured query, `move` for navigation and `refresh` for
-  invalidation.
+  observer releases its subscription before propagating the error.
+- `keepConnected(connect, signal, lost)` does the same for a stream of the
+  plugin itself. `connect` calls `live` with what arrives. After a lost
+  connection, `lost` says that what is shown may no longer hold, and `connect`
+  runs again. Any other failure rejects.
+- Use one `CursorPager` per captured query, `move` for navigation and `refresh`
+  for invalidation. `PageControls` leads from the list to the pages before and
+  after it.
 
 ## Call an installed contribution
 

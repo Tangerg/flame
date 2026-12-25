@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   failureText,
+  PageControls,
   useContextState,
   useSessionOpener,
   useTranslator,
@@ -348,28 +349,19 @@ function BackgroundWork({
               </Disclosure>
             );
           })}
-          {(cursor || next) && (
-            <FormActions label={t("recent")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!cursor}
-                onClick={() => setCursors((history) => history.slice(0, -1))}
-              >
-                {t("common.previousPage")}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!next}
-                onClick={() => {
-                  if (next) setCursors([...cursors, next]);
-                }}
-              >
-                {t("common.nextPage")}
-              </Button>
-            </FormActions>
-          )}
+          <PageControls
+            label={t("recent")}
+            previous={cursors.length > 0}
+            next={next !== undefined}
+            onMove={(to) =>
+              setCursors((history) =>
+                to === "next" && next
+                  ? [...history, next]
+                  : history.slice(0, -1),
+              )
+            }
+            t={t}
+          />
         </PanelSection>
       )}
     </>

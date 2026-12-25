@@ -1,14 +1,13 @@
 import { useRef } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { ChevronDown, Plus } from "@flame/icons/react";
+import { Plus } from "@flame/icons/react";
 import {
-  Button,
-  ButtonGroup,
   Dropdown,
   FilterBar,
   FilterMenu,
   Icon,
   SearchField,
+  SplitButton,
   Toolbar,
 } from "@flame/ui";
 import { TEMPLATES, type Template } from "./templates";
@@ -59,49 +58,23 @@ export function Controls({
               }))}
             />
           </FilterMenu>
-          <Dropdown>
-            {() => (
-              <>
-                <ButtonGroup
-                  aria-label={t("new")}
-                  variant="primary"
-                  disabled={disabled}
-                >
-                  <Button
-                    focusableWhenDisabled
-                    onClick={(event) => onAdd(event.currentTarget)}
-                  >
-                    <Icon glyph={Plus} size="sm" /> {t("new")}
-                  </Button>
-                  <Button
-                    ref={more}
-                    render={<Dropdown.Trigger />}
-                    focusableWhenDisabled
-                    aria-label={t("new.template")}
-                    isIconOnly
-                  >
-                    <ButtonGroup.Separator />
-                    <Icon glyph={ChevronDown} size="xs" />
-                  </Button>
-                </ButtonGroup>
-                <Dropdown.Popover
-                  placement="bottom end"
-                  aria-label={t("new.template")}
-                >
-                  <Dropdown.Menu>
-                    {TEMPLATES.map((template) => (
-                      <Dropdown.Item
-                        key={template.id}
-                        onClick={() => onAdd(more.current!, template)}
-                      >
-                        {t(`template.${template.id}.title`)}
-                      </Dropdown.Item>
-                    ))}
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </>
-            )}
-          </Dropdown>
+          <SplitButton
+            disabled={disabled}
+            focusableWhenDisabled
+            onClick={(event) => onAdd(event.currentTarget)}
+            menuLabel={t("new.template")}
+            menuRef={more}
+            menu={TEMPLATES.map((template) => (
+              <Dropdown.Item
+                key={template.id}
+                onAfterClose={() => onAdd(more.current!, template)}
+              >
+                {t(`template.${template.id}.title`)}
+              </Dropdown.Item>
+            ))}
+          >
+            <Icon glyph={Plus} size="sm" /> {t("new")}
+          </SplitButton>
         </Toolbar>
       }
     />

@@ -74,8 +74,6 @@ const styles = stylex.create({
   },
   underTitle: {
     paddingInlineStart: `calc(var(--icon-md, 16px) + ${layout.contentGap})`,
-    // Its end stays nearer than the next record.
-    paddingBlockEnd: layout.contentGap,
   },
   // Actions sit beside the title and description, so a tall control does not push
   // the description away from its title; in a narrow column they wrap below.

@@ -12,7 +12,7 @@ import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { disclosureVariants } from "./disclosure.styles";
 import { HeadingLevel, useHeadingLevel } from "./heading-level";
-import { color, layout, space, weight } from "./tokens.stylex";
+import { color, fontSize, layout, space, weight } from "./tokens.stylex";
 
 const slots = disclosureVariants();
 
@@ -33,9 +33,20 @@ const styles = stylex.create({
     gap: layout.controlGap,
     minWidth: 0,
     margin: 0,
-    fontSize: "inherit",
+    // One among the content of another is a detail of it, not its equal.
+    fontSize: {
+      default: "inherit",
+      ":is([data-slot='disclosure-body'] *)": fontSize.uiSm,
+    },
     lineHeight: "inherit",
-    fontWeight: weight.medium,
+    color: {
+      default: null,
+      ":is([data-slot='disclosure-body'] *)": color.muted,
+    },
+    fontWeight: {
+      default: weight.medium,
+      ":is([data-slot='disclosure-body'] *)": weight.regular,
+    },
   },
   trigger: {
     display: "flex",
@@ -56,6 +67,12 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: space.s2,
+    // The end of an opened record stays nearer to it than the next record.
+    paddingBlockEnd: {
+      default: null,
+      ":is([data-slot='record-list'] > [data-slot='disclosure'] > * > * > *)":
+        layout.contentGap,
+    },
   },
 });
 

@@ -9,7 +9,6 @@ export function makeFormatters(locale: string) {
     notation: "compact",
     maximumFractionDigits: 1,
   });
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: "long" });
   const moment = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -24,7 +23,6 @@ export function makeFormatters(locale: string) {
         maximumFractionDigits: 9,
       }).format(Number(amount)),
     size: (bytes: string) => formatBytes(locale, Number(bytes)),
-    day: (iso: string) => day.format(new Date(iso)),
     clock: (iso: string) => formatClock(locale, iso, "second"),
     moment: (iso: string) => moment.format(new Date(iso)),
     duration: (ms: number) => formatDuration(locale, ms),

@@ -26,6 +26,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.ButtonExample })),
   },
   {
+    id: "split-button",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SplitButton", "zh-CN": "组合按钮 SplitButton" },
+    summary: {
+      en: "Run the usual command directly and find its variations in the menu beside it.",
+      "zh-CN": "直接执行最常用的操作，其余做法在旁边的菜单里。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/split-button.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.pending, views.disabled],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.SplitButtonExample })),
+  },
+  {
     id: "icon-only-button",
     kind: "component",
     panel: "foundation",

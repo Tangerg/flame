@@ -1,5 +1,9 @@
 import { useState, type Ref } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import {
+  failureText,
+  PageControls,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -94,33 +98,15 @@ function ArchivePaging({
   t: Translate;
 }) {
   const read = state[page];
-  const previous = page === "list" ? state.listPrevious : state.historyPrevious;
-  const next = read?.value?.next;
-  if (!previous && !next) return null;
-  const loading = read?.loading;
   return (
-    <Toolbar label={t(page === "list" ? "list.paging" : "history.paging")}>
-      <Button
-        disabled={loading || !previous}
-        focusableWhenDisabled
-        onClick={() => {
-          void state.page(page, "previous");
-        }}
-        variant="ghost"
-      >
-        {t("previous")}
-      </Button>
-      <Button
-        disabled={loading || !next}
-        focusableWhenDisabled
-        onClick={() => {
-          void state.page(page, "next");
-        }}
-        variant="ghost"
-      >
-        {t("next")}
-      </Button>
-    </Toolbar>
+    <PageControls
+      label={t(page === "list" ? "list.paging" : "history.paging")}
+      previous={page === "list" ? state.listPrevious : state.historyPrevious}
+      next={read?.value?.next !== undefined}
+      loading={read?.loading}
+      onMove={(to) => void state.page(page, to)}
+      t={t}
+    />
   );
 }
 

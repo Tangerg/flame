@@ -56,6 +56,7 @@ export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
 export { failureText, problemText } from "./errorText";
 export { SnapshotStatus } from "./snapshotStatus";
 export { CursorPager, type PageDirection } from "./cursorPager";
+export { PageControls } from "./pageControls";
 export { CommandActivity } from "./commandActivity";
 export { bindOperations } from "./operations";
 export {
@@ -834,38 +835,56 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 const RETRY_BASE_MS = 250;
 const RETRY_CAP_MS = 2_000;
 
+// Follows something that never ends of itself until the signal aborts. A lost
+// connection is reported and made again; any other failure rejects. Say that the
+// connection is live whenever it delivers, so that the next loss is met at once.
+export async function keepConnected(
+  connect: (live: () => void) => Promise<unknown>,
+  signal: AbortSignal,
+  lost?: () => void,
+): Promise<void> {
+  let failures = 0;
+  while (!signal.aborted) {
+    try {
+      await connect(() => {
+        failures = 0;
+      });
+    } catch (error) {
+      const reconnect =
+        signal.aborted ||
+        error instanceof RpcConnectionError ||
+        (error instanceof RpcStreamError && error.reconnect);
+      if (!reconnect) throw error;
+    }
+    if (signal.aborted) return;
+    lost?.();
+    await pause(
+      Math.min(RETRY_BASE_MS * 2 ** failures++, RETRY_CAP_MS),
+      signal,
+    );
+  }
+}
+
 // Calls changed once the subscription is live, so a reader catches up on what
 // happened before it subscribed, and again on every event of the subscribed
-// topics or a resync. That call has no event. A lost connection is reported and
-// subscribed to again, which starts over with such a call; any other failure
-// rejects.
-export async function watchRuntimeTopics(
+// topics or a resync. That call has no event. A connection made again starts
+// over with such a call.
+export function watchRuntimeTopics(
   runtime: TopicSource,
   request: WatchRuntimeRequest,
   signal: AbortSignal,
   changed: (event?: CatalogEvent) => void,
   lost?: () => void,
 ): Promise<void> {
-  let failures = 0;
-  while (!signal.aborted) {
-    try {
-      await watchOnce(runtime, request, signal, (event) => {
-        failures = 0;
+  return keepConnected(
+    (live) =>
+      watchOnce(runtime, request, signal, (event) => {
+        live();
         changed(event);
-      });
-    } catch (error) {
-      if (signal.aborted) return;
-      const reconnect =
-        error instanceof RpcConnectionError ||
-        (error instanceof RpcStreamError && error.reconnect);
-      if (!reconnect) throw error;
-      lost?.();
-      await pause(
-        Math.min(RETRY_BASE_MS * 2 ** failures++, RETRY_CAP_MS),
-        signal,
-      );
-    }
-  }
+      }),
+    signal,
+    lost,
+  );
 }
 
 // A readable catalog can still show a snapshot when live updates are unavailable.

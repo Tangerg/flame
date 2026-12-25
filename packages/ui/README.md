@@ -76,7 +76,7 @@ promise settles.
 
 | Intent | Use | Keep in the caller |
 | --- | --- | --- |
-| Perform an action | `Button` or `Dropdown` | Command, accessible name, pending state and outcome |
+| Perform an action | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu | Command, accessible name, pending state and outcome |
 | Choose a value | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more | Options, selection and validation |
 | Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
@@ -97,6 +97,7 @@ promise settles.
 | Hold the place of what is being read | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
+| Look back on what happened | `DaySections`, each record a `Disclosure` | The records in their order and how earlier ones are reached |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
 | Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
@@ -172,7 +173,9 @@ name goes by the beginning of its text, cut by `shortName`. The whole row
 opens or leads somewhere. Its commands sit in one menu at its end, with a
 `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
 record goes. A `ListRow` that leaves with the focus in it hands the focus to the
-next record.
+next record. The ref `bequeathFocus` does so for a card or a command that gives
+way to another; without records around it, the closest region with a `tabIndex`
+takes over.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and
@@ -180,11 +183,16 @@ the way back in one bar, and returns the focus to the row. Put notices that
 concern both into `feedback`. When the record leaves its list while it is read,
 keep showing it, say so, and take its commands away.
 
-In a history, `RecordSummary` takes the `time` and shows it at the end of the
-title's line. Head each day with its own `PanelSection` so rows carry the clock
-alone, and write how long something took with `formatDuration`. When a row with
-an `icon` opens in place, wrap what it opens in `<RecordGroup underTitle>`. The
-icons then mark where each record starts.
+In a history, `DaySections` lists the records under the days they happened on.
+A `RecordSummary` takes the `time` and shows it at the end of the title's line;
+with the day said, that is the clock alone. Elsewhere `formatMoment` says when
+something happened: the time, and its date unless that is today. Write how long
+it took with `formatDuration`. When a row with an `icon` opens in place, wrap
+what it opens in `<RecordGroup underTitle>`. The icons then mark where each
+record starts.
+
+A `Disclosure` among the content of another reads as a detail of it, so what is
+rarely needed can wait there.
 
 ## Tables
 
