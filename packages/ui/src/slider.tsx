@@ -15,6 +15,8 @@ export interface SliderProps
     > {
   value: number;
   onValueChange(value: number): void;
+  /** Writes the figure after the bar, where it says something to the reader. */
+  showValue?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -26,6 +28,7 @@ export function Slider({
   min,
   onValueChange,
   ref,
+  showValue = false,
   step,
   style,
   value,
@@ -41,7 +44,10 @@ export function Slider({
       step={step}
       style={style}
       value={value}
-      className={composeClassName(sliderClasses.root, className)}
+      className={composeClassName(
+        (state) => sliderClasses.root(state, showValue),
+        className,
+      )}
     >
       <BaseSlider.Control className={sliderClasses.control}>
         <BaseSlider.Track className={sliderClasses.track}>
@@ -53,6 +59,7 @@ export function Slider({
           />
         </BaseSlider.Track>
       </BaseSlider.Control>
+      {showValue && <BaseSlider.Value className={sliderClasses.value} />}
     </BaseSlider.Root>
   );
 }

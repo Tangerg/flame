@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useEffectEvent,
@@ -15,6 +14,7 @@ import {
 import type { MCPServer } from "@flame/runtime-client/wire";
 import { ChevronDown, Plus, Server } from "@flame/icons/react";
 import {
+  Announcement,
   Button,
   ButtonGroup,
   ConfirmDialog,
@@ -28,7 +28,6 @@ import {
   RecordGroup,
   SearchField,
   useFocusReturn,
-  vocab,
   SkeletonList,
 } from "@flame/ui";
 import { CommandFeedback, ReadFailure } from "./feedback";
@@ -194,9 +193,7 @@ function McpServersPane({
         />
       }
     >
-      <p role="status" {...stylex.props(vocab.spoken)}>
-        {said}
-      </p>
+      <Announcement>{said}</Announcement>
       {!servers && state.servers.phase === "loading" && (
         <SkeletonList label={t("common.loading")} />
       )}

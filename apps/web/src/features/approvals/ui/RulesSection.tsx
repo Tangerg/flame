@@ -1,282 +1,150 @@
-import { useAgent } from "@/features/agent/public/agent";
-import { iconGlyph } from "@/ui/icons/index";
-import {
-  type Rule,
-  describeApprovalRuleTool,
-  describeApprovalSubject,
-  useApprovalRules,
-} from "@/features/agent/public/approvalPolicy";
 import * as stylex from "@stylexjs/stylex";
+import { useId, useRef, useState, type ReactNode } from "react";
 import {
-  Fragment,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { wasGenerationRetired } from "@/lib/asyncOwnership";
-import { rpcErrorText } from "@/lib/rpcErrors";
-import { DataView, TextButton } from "@/ui/index";
-import {
+  Announcement,
+  Button,
   ConfirmDialog,
   DialogPresence,
+  EmptyState,
+  ListRow,
+  Notice,
   PanelSection,
-  vocab,
-  handoffFocus,
-  Button,
-  Tooltip,
-  Icon,
+  RecordGroup,
+  RecordHeading,
   RecordMeta,
-  Alert,
+  SkeletonList,
+  Tooltip,
 } from "@flame/ui";
-import { useActiveSessionId } from "@/features/agent/public/session";
-import { useCommandAction } from "@/features/command/public/commandAction";
-import { Trans, useT, type Translate } from "@/lib/i18n/index";
-import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
+import { face } from "@flame/ui/tokens.stylex";
+import { useAgent } from "@/features/agent/public/agent";
 import {
-  color,
-  face,
-  layout,
-  motion,
-  radius,
-  space,
-  surface,
-  type as typeStep,
-  weight,
-} from "@flame/ui/tokens.stylex";
+  approvalSubjectValue,
+  describeApprovalRuleTool,
+  type Rule,
+  useApprovalRules,
+} from "@/features/agent/public/approvalPolicy";
+import { toolActionLabel } from "@/features/agent/public/messagePresentation";
+import { useActiveSessionId } from "@/features/agent/public/session";
+import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
+import { useWorkspaceFolders } from "@/features/workspace/public/queries";
+import { wasGenerationRetired } from "@/lib/asyncOwnership";
+import { Trans, useT, type Translate } from "@/lib/i18n/index";
+import { failureText, isUnsupportedMethod } from "@/lib/rpcErrors";
+import { Icon, iconGlyph } from "@/ui/icons/index";
 
-const r = stylex.create({
-  // Rows bleed by their inset so rule text starts on the mode choices' edge.
-  list: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s0_5,
-    marginInline: `calc(-1 * ${space.s2})`,
-  },
-  rule: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    alignItems: "start",
-    gap: layout.controlGap,
-    borderRadius: radius.row,
-    backgroundColor: { default: null, ":hover": surface.hover },
-    paddingInline: space.s2,
-    paddingBlock: space.s2,
-    transitionProperty: "background-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  copy: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: layout.labelGap,
-    minWidth: 0,
-    overflowWrap: "anywhere",
-  },
-  identity: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    minWidth: 0,
-  },
-  details: { minWidth: 0, whiteSpace: "pre-wrap" },
-  verdict: { flexShrink: 0, fontWeight: weight.medium },
-  tool: { color: color.foreground, minWidth: 0, maxWidth: "100%" },
-  receipt: { marginBottom: space.s2 },
-});
-
-interface RemovalReview {
-  sessionId: string;
-  rules: readonly Rule[];
-}
-
-interface RemovalReceipt {
-  review: RemovalReview;
-  message: string;
-  incomplete: boolean;
-}
+type Outcome = { kind: "removed" | "incomplete"; text: string; reason?: string };
 
 export function RulesSection() {
-  const agentAccess = useAgent();
-  const t = useT();
   const sessionId = useActiveSessionId();
-  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({ sessionId });
-  const { busy, run } = useCommandAction({
-    wasRetired: wasGenerationRetired,
-    fallback: t("approvals.error.forget"),
-  });
-  const descriptionPrefix = useId();
-  const titleId = `${descriptionPrefix}-title`;
-  const { label, ref: context } = useSettingsField<HTMLDivElement>(APPROVAL_FIELDS.rules);
+  return <SessionRules key={sessionId} sessionId={sessionId} />;
+}
+
+function SessionRules({ sessionId }: { sessionId: string }) {
+  const agent = useAgent();
+  const t = useT();
+  const { data: rules, isPending, error, refetch } = useApprovalRules({ sessionId });
+  const titleId = useId();
+  const { label, ref: section } = useSettingsField<HTMLDivElement>(APPROVAL_FIELDS.rules);
   const reviewButton = useRef<HTMLButtonElement>(null);
-  const removeConfirmed = useRef(false);
-  const [review, setReview] = useState<RemovalReview | null>(null);
-  const [receipt, setReceipt] = useState<RemovalReceipt | null>(null);
-  const [removal, setRemoval] = useState<{ kind: "batch" } | { kind: "rule"; id: string }>();
-  const source = useRef({ agentAccess, sessionId });
-  useLayoutEffect(() => {
-    source.current = { agentAccess, sessionId };
-  });
-  useLayoutEffect(() => {
-    setReview(null);
-    setReceipt(null);
-  }, [agentAccess, sessionId]);
+  const [review, setReview] = useState<readonly Rule[]>();
+  const [removing, setRemoving] = useState<readonly Rule[]>([]);
+  const [outcome, setOutcome] = useState<Outcome>();
+  const busy = removing.length > 0;
 
-  const reviewing = review?.sessionId === sessionId ? review : null;
-  const visibleReceipt = receipt?.review.sessionId === sessionId ? receipt : null;
-  const removeReviewed = (reviewed: RemovalReview) => {
-    const current = () =>
-      context.current?.isConnected === true &&
-      source.current.agentAccess === agentAccess &&
-      source.current.sessionId === reviewed.sessionId;
-    setReview(null);
-    if (!current()) return;
-    removeConfirmed.current = true;
-    setReceipt(null);
-    setRemoval({ kind: "batch" });
-    run(async () => {
-      let failure: string | undefined;
-      try {
-        await agentAccess.forgetRules(reviewed.rules);
-      } catch (cause) {
-        if (wasGenerationRetired(cause)) throw cause;
-        failure = rpcErrorText(cause) ?? t("approvals.remove.failure");
-      }
-      if (!current()) return;
-      const refreshed = await refetch({ cancelRefetch: false });
-      if (!current()) return;
-      if (!refreshed.isSuccess) {
-        setReceipt({
-          review: reviewed,
-          message: t("approvals.remove.unconfirmed"),
-          incomplete: true,
-        });
-        return;
-      }
-      const ids = new Set(refreshed.data.map(({ id }) => id));
-      const remaining = reviewed.rules.filter(({ id }) => ids.has(id)).length;
-      const result = t("approvals.remove.result", {
-        removed: reviewed.rules.length - remaining,
-        remaining,
-      });
-      setReceipt({
-        review: reviewed,
-        message: failure ? `${failure}\n${result}` : result,
-        incomplete: failure !== undefined || remaining > 0,
-      });
-    });
-  };
+  async function removalOf(chosen: readonly Rule[]): Promise<Outcome | undefined> {
+    let reason = "";
+    try {
+      await agent.forgetRules(chosen);
+    } catch (cause) {
+      if (wasGenerationRetired(cause)) return undefined;
+      reason = failureText(cause, reason);
+    }
+    const listed = await refetch();
+    if (!listed.isSuccess) return { kind: "incomplete", text: t("approvals.remove.unconfirmed") };
+    const ids = new Set(listed.data.map(({ id }) => id));
+    const count = chosen.filter(({ id }) => ids.has(id)).length;
+    return count === 0
+      ? { kind: "removed", text: t("approvals.remove.done", { count: chosen.length }) }
+      : { kind: "incomplete", text: t("approvals.remove.left", { count }), reason };
+  }
 
+  async function remove(chosen: readonly Rule[]) {
+    setOutcome(undefined);
+    setRemoving(chosen);
+    setOutcome(await removalOf(chosen));
+    setRemoving([]);
+    setReview(undefined);
+  }
+
+  if (error && isUnsupportedMethod(error)) return null;
+  const elsewhere = review?.filter((rule) => rule.scope !== "session").length ?? 0;
   return (
     <PanelSection
+      ref={section}
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      data-focus-inset=""
       title={<span id={titleId}>{label}</span>}
       actions={
-        isSuccess && data.length > 0 ? (
-          <TextButton
+        rules &&
+        rules.length > 1 && (
+          <Button
             ref={reviewButton}
-            isPending={busy && removal?.kind === "batch"}
-            disabled={busy && removal?.kind !== "batch"}
-            onClick={() => {
-              removeConfirmed.current = false;
-              setReview({ sessionId, rules: data });
-            }}
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => setReview(rules)}
           >
-            {t("approvals.remove.review", { count: data.length })}
-          </TextButton>
-        ) : undefined
+            {t("approvals.remove.review", { count: rules.length })}
+          </Button>
+        )
       }
     >
-      <div ref={context} role="group" aria-labelledby={titleId} tabIndex={-1} data-focus-inset="">
-        {visibleReceipt && (
-          <Alert
-            className={stylex.props(r.receipt).className}
-            status={visibleReceipt.incomplete ? "warning" : "success"}
-          >
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Description>{visibleReceipt.message}</Alert.Description>
-            </Alert.Content>
-          </Alert>
-        )}
-        <DataView
-          items={data}
-          isLoading={isPending}
-          failure={error}
-          onRetry={refetch}
-          unsupported={{ icon: "shield" }}
-          empty={{
-            icon: "shield",
-            title: t("approvals.rules.empty"),
-            align: "start",
-          }}
-          error={{ align: "start" }}
+      {outcome?.kind === "incomplete" && (
+        <Notice status="warning" title={outcome.reason && outcome.text}>
+          {outcome.reason || outcome.text}
+        </Notice>
+      )}
+      {error ? (
+        <Notice
+          status="danger"
+          action={{ label: t("common.retry"), onClick: () => void refetch() }}
         >
-          {(rows) => (
-            <div {...stylex.props(r.list)}>
-              {rows.map((rule, index) => {
-                const descriptionId = `${descriptionPrefix}-${index}`;
-                return (
-                  <div key={rule.id} {...stylex.props(r.rule)}>
-                    <div id={descriptionId} {...stylex.props(r.copy)}>
-                      <div {...stylex.props(r.identity, typeStep.uiMd)}>
-                        <span
-                          {...stylex.props(r.verdict, rule.decision === "deny" && vocab.danger)}
-                        >
-                          {rule.decision === "deny" ? t("approvals.deny") : t("approvals.allow")}
-                        </span>
-                        <span {...stylex.props(r.tool, face.mono)}>{rule.tool.name}</span>
-                        {rule.stale && (
-                          <RecordMeta tone="warning">{t("approvals.stale")}</RecordMeta>
-                        )}
-                      </div>
-                      <div {...stylex.props(r.details, vocab.muted, typeStep.uiSm)}>
-                        <RuleDetails rule={rule} t={t} />
-                      </div>
-                    </div>
-                    <RuleForget
-                      context={context}
-                      current={() =>
-                        source.current.agentAccess === agentAccess &&
-                        source.current.sessionId === sessionId
-                      }
-                      name={t("approvals.forget", { tool: rule.tool.name })}
-                      descriptionId={descriptionId}
-                      pending={busy && removal?.kind === "rule" && removal.id === rule.id}
-                      disabled={busy}
-                      onClick={() => {
-                        setReceipt(null);
-                        setRemoval({ kind: "rule", id: rule.id });
-                        run(() => agentAccess.forgetRules([rule]));
-                      }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </DataView>
-      </div>
+          {failureText(error, t("dataView.error.title"))}
+        </Notice>
+      ) : isPending ? (
+        <SkeletonList label={t("common.loading")} />
+      ) : rules.length === 0 ? (
+        <EmptyState icon={iconGlyph("shield")} title={t("approvals.rules.empty")} align="start" />
+      ) : (
+        <RecordGroup variant="list">
+          {rules.map((rule) => (
+            <RuleRow
+              key={rule.id}
+              rule={rule}
+              disabled={busy}
+              isRemoving={!review && removing.includes(rule)}
+              onRemove={() => void remove([rule])}
+            />
+          ))}
+        </RecordGroup>
+      )}
+      <Announcement>{outcome?.kind === "removed" && outcome.text}</Announcement>
       <DialogPresence>
-        {reviewing && (
+        {review && (
           <ConfirmDialog
             open
-            title={t("approvals.remove.title")}
+            title={t("approvals.remove.title", { count: review.length })}
             description={t("approvals.remove.impact")}
-            confirmLabel={t("approvals.remove.confirm")}
+            confirmLabel={t("common.remove")}
             cancelLabel={t("common.cancel")}
             destructive
-            finalFocus={() =>
-              (removeConfirmed.current
-                ? context.current
-                : (reviewButton.current ?? context.current)) ?? false
-            }
-            onConfirm={() => removeReviewed(reviewing)}
-            onCancel={() => setReview(null)}
+            isPending={busy}
+            finalFocus={() => reviewButton.current ?? section.current ?? false}
+            onConfirm={() => void remove(review)}
+            onCancel={() => setReview(undefined)}
           >
-            <ReviewScope rules={reviewing.rules} t={t} />
+            {elsewhere > 0 && t("approvals.remove.elsewhere", { count: elsewhere })}
           </ConfirmDialog>
         )}
       </DialogPresence>
@@ -284,85 +152,86 @@ export function RulesSection() {
   );
 }
 
-function ReviewScope({ rules, t }: { rules: readonly Rule[]; t: Translate }) {
-  const allowed = rules.filter(({ decision }) => decision === "allow").length;
-  const scopes = (["session", "workspace", "global"] as const).flatMap((scope) => {
-    const count = rules.filter((rule) => rule.scope === scope).length;
-    return count
-      ? [t("approvals.remove.scope", { scope: t(`approvals.scope.${scope}`), total: count })]
-      : [];
-  });
-  return (
-    <div>
-      <div>{t("approvals.remove.decisions", { allowed, denied: rules.length - allowed })}</div>
-      <div>{scopes.join(" · ")}</div>
-    </div>
-  );
-}
-
-function RuleForget({
-  context,
-  current,
-  name,
-  descriptionId,
-  pending,
+function RuleRow({
+  rule,
   disabled,
-  onClick,
+  isRemoving,
+  onRemove,
 }: {
-  context: RefObject<HTMLDivElement | null>;
-  current(): boolean;
-  name: string;
-  descriptionId: string;
-  pending: boolean;
+  rule: Rule;
   disabled: boolean;
-  onClick(): void;
+  isRemoving: boolean;
+  onRemove(): void;
 }) {
+  const t = useT();
+  const { tool, decision, stale } = rule;
+  const title = toolActionLabel(t, { name: tool.name, source: tool }, "action").value;
+  const value = approvalSubjectValue(rule.subject);
   return (
-    <Tooltip>
-      <Button
-        data-rule-forget=""
-        aria-label={name}
-        aria-describedby={descriptionId}
-        disabled={disabled && !pending}
-        onClick={(event) => {
-          if (current()) handoffFocus(event.currentTarget, context.current);
-          onClick();
-        }}
-        variant="ghost"
-        isIconOnly
-        isPending={pending}
-        {...stylex.props(vocab.hold)}
-        size="sm"
-      >
-        <Icon glyph={iconGlyph("x")} />
-      </Button>
-      <Tooltip.Content>{name}</Tooltip.Content>
-    </Tooltip>
+    <ListRow>
+      <RecordHeading
+        title={title}
+        status={
+          <>
+            <RecordMeta tone={decision === "deny" ? "danger" : "default"}>
+              {t(decision === "deny" ? "approvals.deny" : "approvals.allow")}
+            </RecordMeta>
+            {stale && <RecordMeta tone="warning">{t("approvals.stale")}</RecordMeta>}
+          </>
+        }
+        description={<RuleReach rule={rule} />}
+        actions={
+          <Tooltip.Button
+            aria-label={t("approvals.forget", { rule: value ? `${title} ${value}` : title })}
+            hint={t("common.remove")}
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            disabled={disabled}
+            isPending={isRemoving}
+            onClick={onRemove}
+          >
+            <Icon name="trash" />
+          </Tooltip.Button>
+        }
+      />
+    </ListRow>
   );
 }
 
-function Literal({ text }: { text: string }) {
-  return <span {...stylex.props(face.mono)}>{text}</span>;
+function RuleReach({ rule }: { rule: Rule }) {
+  const t = useT();
+  const { data: folders } = useWorkspaceFolders();
+  const { scope, scopeId, subject, tool } = rule;
+  const folderId =
+    scope === "workspace" ? scopeId : subject.kind === "all" ? undefined : subject.workspaceId;
+  const folder = folderId && folders?.find(({ id }) => id === folderId)?.name;
+  const place =
+    scope === "session"
+      ? t("approvals.scope.session")
+      : folder
+        ? t("approvals.scope.folder", { folder })
+        : t(folderId ? "approvals.scope.workspace" : "approvals.scope.global");
+  const server = describeApprovalRuleTool(tool);
+  return (
+    <>
+      {server && `${server} · `}
+      <RuleSubject subject={subject} t={t} />
+      {` · ${place}`}
+    </>
+  );
 }
 
-function RuleDetails({ rule, t }: { rule: Rule; t: Translate }) {
-  const source = describeApprovalRuleTool(rule.tool);
-  const subject = describeApprovalSubject(rule.subject, t);
-  const parts: ReactNode[] = [t(`approvals.scope.${rule.scope}`)];
-  if (rule.scopeId) parts.push(<Literal text={rule.scopeId} />);
-  if (source) parts.push(<Literal text={source} />);
-  if (subject)
-    parts.push(
-      <Trans
-        i18nKey="approvals.subject.entry"
-        values={{ kind: subject.label }}
-        components={{ value: <Literal text={subject.value} /> }}
-      />,
-    );
-  return parts.map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 && " · "}
-      {part}
-    </Fragment>
-  ));
+function RuleSubject({ subject, t }: { subject: Rule["subject"]; t: Translate }): ReactNode {
+  if (subject.kind === "all") return t("approval.preview.all");
+  const value = approvalSubjectValue(subject);
+  if (!value) return t("approval.preview.arguments");
+  if (subject.kind === "exact") return <Literal>{value}</Literal>;
+  return (
+    <Trans i18nKey="approvals.subject.pattern" components={{ value: <Literal>{value}</Literal> }} />
+  );
+}
+
+function Literal({ children }: { children?: string }) {
+  return <span {...stylex.props(face.mono)}>{children}</span>;
 }

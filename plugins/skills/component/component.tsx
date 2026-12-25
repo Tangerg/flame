@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import * as stylex from "@stylexjs/stylex";
 import {
   SnapshotStatus,
   useTranslator,
@@ -7,6 +6,7 @@ import {
 } from "@flame/component-sdk";
 import { BookOpen } from "@flame/icons/react";
 import {
+  Announcement,
   Button,
   EmptyState,
   FilterBar,
@@ -17,7 +17,6 @@ import {
   SearchField,
   SegmentedControl,
   selectAllInReader,
-  vocab,
 } from "@flame/ui";
 import { ProposalDocument, SkillDocument } from "./document";
 import { Available, Library, matches, Proposals } from "./lists";
@@ -164,9 +163,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
       }
       feedback={
         <>
-          <p role="status" {...stylex.props(vocab.spoken)}>
-            {skills.said}
-          </p>
+          <Announcement>{skills.said}</Announcement>
           <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
           {(opened || !beside) && feedback}
         </>

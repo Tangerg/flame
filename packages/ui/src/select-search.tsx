@@ -61,6 +61,7 @@ export function SearchedSelect<Value extends string | number>({
     else if (!query) setHeight(popup.current?.offsetHeight);
     setQuery(next);
   }
+  const chosen = options.find((option) => option.value === value);
   return (
     <Combobox.Root<Choice>
       {...retirement}
@@ -73,7 +74,7 @@ export function SearchedSelect<Value extends string | number>({
       inputValue={query}
       onInputValueChange={seek}
       isItemEqualToValue={(option, chosen) => option.value === chosen.value}
-      value={options.find((option) => option.value === value) ?? null}
+      value={chosen ?? null}
       onValueChange={(option) => {
         if (option) onValueChange(option.value as Value);
       }}
@@ -96,6 +97,7 @@ export function SearchedSelect<Value extends string | number>({
             disabled={undefined}
             aria-disabled={state.disabled || undefined}
           >
+            {chosen?.preview}
             <span className={slots.value(state.placeholder)}>
               <Combobox.Value placeholder={placeholder} />
             </span>

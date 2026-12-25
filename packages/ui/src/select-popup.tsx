@@ -23,6 +23,10 @@ export interface SelectOption<
   description?: ReactNode;
   /** A short fact at the end of the line, such as a count. */
   detail?: ReactNode;
+  /** Shows what the choice looks like, before its label and in the trigger. */
+  preview?: ReactNode;
+  /** The font family a typeface shows its own name in. */
+  fontFamily?: string;
   disabled?: boolean;
 }
 
@@ -32,6 +36,8 @@ export function useSelectOption({
   description,
   detail,
   disabled,
+  fontFamily,
+  preview,
 }: SelectOption<string | number>) {
   const id = useId();
   const press = usePressFeedback({});
@@ -51,8 +57,11 @@ export function useSelectOption({
       state: BaseSelect.Item.State,
     ) => (
       <div {...item}>
+        {preview}
         <span className={selectListClasses.copy}>
-          <span id={`${id}-label`}>{label}</span>
+          <span id={`${id}-label`} style={{ fontFamily }}>
+            {label}
+          </span>
           {description && (
             <span
               id={`${id}-description`}

@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
 import {
   SnapshotStatus,
@@ -7,13 +6,13 @@ import {
 } from "@flame/component-sdk";
 import { Eye } from "@flame/icons/react";
 import {
+  Announcement,
   Button,
   DialogPresence,
   EmptyState,
   Notice,
   Panel,
   PanelHeader,
-  vocab,
 } from "@flame/ui";
 import { RuleEditor } from "./editor";
 import { History } from "./history";
@@ -89,9 +88,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
 
   return (
     <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
-      <p role="status" {...stylex.props(vocab.spoken)}>
-        {watch.said}
-      </p>
+      <Announcement>{watch.said}</Announcement>
       <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
       {!task && feedback}
       {read &&

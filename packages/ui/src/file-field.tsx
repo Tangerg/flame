@@ -10,14 +10,12 @@ import { Icon } from "./font-scale";
 import type { ControlProps } from "./retained-focus";
 import { selectVariants, type SelectVariants } from "./select.styles";
 import { useFieldVariant } from "./surface-context";
-import { color, layout, type } from "./tokens.stylex";
+import { color, type } from "./tokens.stylex";
 
 const styles = stylex.create({
   root: { position: "relative", minWidth: 0 },
   trigger: {
     width: "100%",
-    alignItems: "center",
-    gap: layout.controlGap,
     paddingInlineEnd: "0.75rem",
   },
   clearable: { paddingInlineEnd: "2.125rem" },

@@ -35,7 +35,7 @@ const m = stylex.create({
   },
   name: { color: color.foreground, fontWeight: weight.medium, minWidth: "7rem" },
   muted: { color: color.muted, lineHeight: leading.body },
-  heading: { width: "fit-content", maxWidth: "100%" },
+  heading: { "--ghost-hang": 1, width: "fit-content", maxWidth: "100%" },
 });
 
 export function ModeSection({ approval }: { approval: Policy | undefined }) {

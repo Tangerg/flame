@@ -435,7 +435,6 @@ export interface CustomThemeColors {
 }
 
 export interface CustomThemeEditorInput {
-  readonly labelId: string;
   readonly colors: CustomThemeColors;
   readonly defaults: CustomThemeColors;
   readonly minimumContrast: number;

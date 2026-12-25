@@ -1,16 +1,15 @@
-import * as stylex from "@stylexjs/stylex";
 import {
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import {
+  Announcement,
   DialogPresence,
   Notice,
   Panel,
   PanelHeader,
   useFocusReturn,
-  vocab,
 } from "@flame/ui";
 import { Controls } from "./controls";
 import { MemoryDeletion, MemoryEditor } from "./dialogs";
@@ -82,9 +81,7 @@ export function Memory({ context, locale }: PluginComponentProps) {
         />
       }
     >
-      <p role="status" {...stylex.props(vocab.spoken)}>
-        {memory.said}
-      </p>
+      <Announcement>{memory.said}</Announcement>
       <SnapshotStatus
         snapshot={{ ...reading, value: items }}
         failed={t("read.failed")}

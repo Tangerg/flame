@@ -59,7 +59,8 @@ other attribute belong to the element that takes focus.
 
 Give a `Select` whose options grow with what the user has, such as models or
 projects, the wording of a `search`. A long list then opens with a search field
-above it, which also finds an option by its `keywords`.
+above it, which also finds an option by its `keywords`. An option that is known
+by its looks brings a `preview`, or the `fontFamily` its name is set in.
 
 A `SuggestField` offers texts that are already known, such as folders, and
 takes any other. A `TimeField` offers the half hours that way. It reads what is
@@ -81,7 +82,7 @@ promise settles.
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
 | Find a file by its name | `FileFilter` around the files it looks through | Query, results and what stands in for them |
 | Find text on a page | `FindBar`, floating over the page's top corner | Matches, the one that is shown and where focus returns |
-| Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure | Bounds, precision and names for the step buttons |
+| Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds | Bounds, precision and names for the step buttons |
 | Write what is often the same | `SuggestField`, or `TimeField` for a time of day | The texts to offer |
 | Take a file from the disk | `FileField` | Accepted types, checks on the file and wording |
 | Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
@@ -116,7 +117,9 @@ the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
 
 In a list of settings that apply at once, a `SettingField` puts the name and
-what the setting is for beside its control.
+what the setting is for beside its control. A `SettingGroup` does so for
+several controls that keep their own names. Both take the messages of a
+`FormField`.
 
 Wrap the fields of a page in a `form` whose primary action is the submit
 button, so Enter saves. A view has one `primary` action. Its others are
@@ -128,7 +131,7 @@ top of the dialog, beside the row or above the list. Its `status` decides how
 it is announced. Give it a title only when the text explains it further, and
 the way forward as its `action`: a command, or an `href` that opens in the
 browser. Keep what was entered. A success the view already shows needs no
-notice; announce it with `vocab.spoken`.
+notice; read it out with an `Announcement`.
 
 ## Dialogs
 

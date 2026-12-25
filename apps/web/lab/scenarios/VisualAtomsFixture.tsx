@@ -20,7 +20,6 @@ import {
   SegmentedControl,
   ProgressBar,
 } from "@flame/ui";
-import { SelectTrigger } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import { Well } from "@/ui/index";
@@ -367,14 +366,7 @@ function AtomsGallery() {
           <TextArea placeholder="Write a note" aria-label="Note" />
         </div>
       </Specimen>
-      <Specimen name="select-trigger">
-        <SelectTrigger
-          label="gpt-5 · high"
-          purpose="Model"
-          leading={<Icon name="spark" size="sm" />}
-        />
-        <SelectTrigger label="Disabled selection" purpose="Model" disabled />
-        <SelectTrigger label="Pending selection" purpose="Model" isPending />
+      <Specimen name="select">
         <Select
           aria-label="Disabled status"
           disabled

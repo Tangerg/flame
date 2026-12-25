@@ -392,7 +392,9 @@ function visualAgentRuntimeGateway(
       };
     },
     setApprovalMode: (request) => runtimeClient().approval.setMode(request),
-    forgetApprovalRule: async () => undefined,
+    forgetApprovalRule: async (ruleId, version) => {
+      await runtimeClient().rules.remove({ ruleId, version });
+    },
   };
 }
 

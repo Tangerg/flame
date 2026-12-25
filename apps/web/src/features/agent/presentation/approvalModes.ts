@@ -46,26 +46,15 @@ export function describeApprovalMode(mode: ApprovalMode, t: Translate): string {
   return t(`approvals.mode.${mode}.detail`);
 }
 
-// A rule over all arguments and a built-in tool are the defaults, so only a narrower subject
-// or an MCP source has anything to say. The label stays: an exact value may contain glob characters.
-export function describeApprovalSubject(
-  subject: Rule["subject"],
-  t: Translate,
-): { label: string; value: string } | undefined {
+/** What a rule is limited to, when people can read it. A digest of arguments says nothing. */
+export function approvalSubjectValue(subject: Rule["subject"]): string | undefined {
   if (subject.kind === "all") return undefined;
-  const value =
-    subject.kind === "glob"
-      ? subject.value
-      : (subject.names?.join(", ") ?? subject.digest ?? subject.value);
-  if (!value) throw new Error("approval subject has no matching value");
-  return { label: t(`approvals.subject.${subject.kind}`), value };
+  return (subject.kind === "exact" && subject.names?.join(", ")) || subject.value;
 }
 
+/** The MCP server a tool comes from. Its ID ends in the name the user gave it. */
 export function describeApprovalRuleTool(tool: Rule["tool"]): string | undefined {
-  switch (tool.origin) {
-    case "builtin":
-      return undefined;
-    case "mcp":
-      return tool.serverId;
-  }
+  return tool.origin === "mcp"
+    ? tool.serverId.slice(tool.serverId.lastIndexOf(":") + 1)
+    : undefined;
 }

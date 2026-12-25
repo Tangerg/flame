@@ -1,6 +1,7 @@
 import type { Slider } from "@base-ui/react/slider";
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
+import { color, type } from "./tokens.stylex";
 import { thumbPress } from "./thumb-press.stylex";
 
 const motionOff =
@@ -8,6 +9,19 @@ const motionOff =
 
 const styles = stylex.create({
   root: { "@layer components": { width: "100%" } },
+  rootWithValue: {
+    "@layer components": {
+      display: "grid",
+      gridTemplateColumns: "minmax(0,1fr) minmax(3ch,auto)",
+      alignItems: "center",
+      gap: "0.75rem",
+    },
+  },
+  value: {
+    color: color.muted,
+    fontVariantNumeric: "tabular-nums",
+    textAlign: "end",
+  },
   // The borders give the thumb room at each end of the bar: filled where the
   // range starts, open where it stops.
   control: {
@@ -92,8 +106,13 @@ const styles = stylex.create({
 });
 
 export const sliderClasses = {
-  root: ({ disabled }: Slider.Root.State) =>
-    stylex.props(styles.root, disabled && controlStyles.disabled).className,
+  root: ({ disabled }: Slider.Root.State, showsValue: boolean) =>
+    stylex.props(
+      styles.root,
+      showsValue && styles.rootWithValue,
+      disabled && controlStyles.disabled,
+    ).className,
+  value: stylex.props(styles.value, type.uiMd).className,
   control: stylex.props(styles.control).className,
   track: stylex.props(styles.track).className,
   fill: stylex.props(styles.fill).className,

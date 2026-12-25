@@ -111,6 +111,7 @@ function PlainSelect<Value extends string | number>({
           />
         )}
       >
+        {options.find((option) => option.value === value)?.preview}
         <BaseSelect.Value
           placeholder={placeholder}
           className={(state) => slots.value(state.placeholder)}

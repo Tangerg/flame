@@ -1,12 +1,11 @@
-import { ButtonPrimitive, ColorPickerInput } from "@flame/ui";
+import { ButtonPrimitive, ColorPickerInput, SettingGroup } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
-import { type Ref, useId } from "react";
+import { type Ref } from "react";
 import { useT } from "@/lib/i18n/index";
 import { ACCENT } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { solidInk, solidFill } from "@/features/theme/kit/scale";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
-import { SettingRow } from "@/ui/settings/SettingRow";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { Icon } from "@/ui/index";
 
@@ -113,14 +112,13 @@ export function AccentSection() {
   const selectedColor = accent.toLowerCase();
   const isSelected = (color: string) => color.toLowerCase() === selectedColor;
   const selectedPreset = accents.find((preset) => isSelected(preset.color));
-  const labelId = useId();
   const bindFocus = (control: HTMLElement | null) => {
     field.ref.current = control;
   };
 
   return (
-    <SettingRow label={field.label} labelId={labelId}>
-      <div role="group" aria-labelledby={labelId} {...stylex.props(a.swatchRow)}>
+    <SettingGroup label={field.label}>
+      <div {...stylex.props(a.swatchRow)}>
         {accents.map((swatch) => {
           const fill = solidFill(swatch.color);
           const selected = isSelected(swatch.color);
@@ -152,6 +150,6 @@ export function AccentSection() {
           label={t("settings.accent.custom")}
         />
       </div>
-    </SettingRow>
+    </SettingGroup>
   );
 }

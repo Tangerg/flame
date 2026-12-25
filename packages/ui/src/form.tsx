@@ -86,21 +86,41 @@ const styles = stylex.create({
       marginBlockStart: `calc(${layout.fieldGap} - ${layout.labelGap})`,
     },
   },
-  // Beside each other as long as both have room. The name stands on the line of
-  // the control's own text.
-  settingField: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,12rem),1fr))",
-    alignItems: "first baseline",
+  setting: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "start",
     columnGap: layout.fieldGap,
     rowGap: layout.labelGap,
     minWidth: 0,
   },
-  settingCopy: { display: "grid", gap: space.s1, minWidth: 0 },
-  settingLabel: {
-    justifySelf: "start",
-    color: color.foreground,
-    fontWeight: weight.medium,
+  // All but the last of what is left goes to the control, so the controls of a
+  // list share an edge. Where both do not fit, the name takes a line of its own.
+  settingCopy: { flex: "1 1 14rem", minWidth: 0 },
+  settingControl: { flex: "999 1 16rem", minWidth: 0 },
+  // Name and control share a line however tall the control is.
+  settingName: {
+    display: "flex",
+    alignItems: "center",
+    minHeight: "var(--control-height-md)",
+  },
+  settingLabel: { color: color.foreground, fontWeight: weight.medium },
+  // A control that fills its line stays near its name. One that needs more for
+  // what it shows, such as a row of segments, takes it.
+  settingLine: {
+    display: "grid",
+    gridTemplateColumns: "minmax(min(100%,20rem),max-content)",
+    alignContent: "center",
+    minHeight: "var(--control-height-md)",
+  },
+  settingControls: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: layout.controlGap,
+    minHeight: "var(--control-height-md)",
+    minWidth: 0,
+    maxWidth: "20rem",
   },
   formSection: { margin: 0, padding: 0, borderWidth: 0, minWidth: 0 },
   legend: {
@@ -315,6 +335,13 @@ function FieldBody({
   );
 }
 
+interface SettingProps extends FieldMessages {
+  label: string;
+  /** What the setting is for. */
+  description?: ReactNode;
+  children: ReactNode;
+}
+
 /** A `FormField` in a list of settings: each applies at once, beside its name. */
 export function SettingField({
   label,
@@ -322,36 +349,65 @@ export function SettingField({
   hint,
   error,
   children,
-}: FieldMessages & {
-  label: string;
-  /** What the setting is for. */
-  description?: ReactNode;
-  children: ReactNode;
-}) {
+}: SettingProps) {
   return (
     <BaseField.Root
       data-slot="form-field"
       invalid={Boolean(error)}
-      {...stylex.props(styles.settingField)}
+      {...stylex.props(styles.setting)}
     >
       <div {...stylex.props(styles.settingCopy)}>
-        <BaseField.Label
-          nativeLabel={false}
-          render={<span />}
-          {...stylex.props(styles.settingLabel, type.uiMd)}
-        >
-          {label}
-        </BaseField.Label>
+        <div {...stylex.props(styles.settingName)}>
+          <BaseField.Label
+            nativeLabel={false}
+            render={<span />}
+            {...stylex.props(styles.settingLabel, type.uiMd)}
+          >
+            {label}
+          </BaseField.Label>
+        </div>
         {description && (
           <BaseField.Description render={<Metadata />}>
             {description}
           </BaseField.Description>
         )}
       </div>
-      <FieldBody hint={hint} error={error}>
-        {children}
-      </FieldBody>
+      <div {...stylex.props(styles.settingControl)}>
+        <FieldBody hint={hint} error={error}>
+          <div {...stylex.props(styles.settingLine)}>{children}</div>
+        </FieldBody>
+      </div>
     </BaseField.Root>
+  );
+}
+
+/** A `FormGroup` in a list of settings: several controls beside one name. */
+export function SettingGroup({
+  label,
+  description,
+  hint,
+  error,
+  children,
+}: SettingProps) {
+  const group = useGroupMessages(error || hint, Boolean(error));
+  return (
+    <div {...group.root} {...stylex.props(styles.setting)}>
+      <div {...stylex.props(styles.settingCopy)}>
+        <div {...stylex.props(styles.settingName)}>
+          <span
+            {...group.label}
+            {...stylex.props(styles.settingLabel, type.uiMd)}
+          >
+            {label}
+          </span>
+        </div>
+        {description && <Metadata>{description}</Metadata>}
+      </div>
+      <div {...stylex.props(styles.settingControl, styles.fieldBody)}>
+        <div {...stylex.props(styles.settingControls)}>{children}</div>
+        {group.message}
+      </div>
+    </div>
   );
 }
 
@@ -365,29 +421,36 @@ export function FormGroup({
   label: string;
   children: ReactNode;
 }) {
-  const labelId = useId();
-  const messageId = useId();
-  const message = error || hint;
+  const group = useGroupMessages(error || hint, Boolean(error));
   return (
-    <div
-      role="group"
-      aria-labelledby={labelId}
-      aria-describedby={message ? messageId : undefined}
-      data-slot="form-field"
-      data-invalid={error ? "" : undefined}
-      {...stylex.props(styles.field)}
-    >
-      <span id={labelId} {...stylex.props(styles.fieldLabel, type.uiSm)}>
+    <div {...group.root} {...stylex.props(styles.field)}>
+      <span {...group.label} {...stylex.props(styles.fieldLabel, type.uiSm)}>
         {label}
       </span>
       <div {...stylex.props(styles.fieldBody)}>
         {children}
-        {message && (
-          <div id={messageId} {...(error ? errorProps() : hintProps())}>
-            {message}
-          </div>
-        )}
+        {group.message}
       </div>
     </div>
   );
+}
+
+function useGroupMessages(message: ReactNode, invalid: boolean) {
+  const labelId = useId();
+  const messageId = useId();
+  return {
+    root: {
+      role: "group",
+      "aria-labelledby": labelId,
+      "aria-describedby": message ? messageId : undefined,
+      "data-slot": "form-field",
+      "data-invalid": invalid ? "" : undefined,
+    },
+    label: { id: labelId },
+    message: message && (
+      <div id={messageId} {...(invalid ? errorProps() : hintProps())}>
+        {message}
+      </div>
+    ),
+  } as const;
 }

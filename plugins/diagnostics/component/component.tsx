@@ -10,6 +10,7 @@ import {
 } from "@flame/component-sdk";
 import { Bug, ListX, Refresh } from "@flame/icons/react";
 import {
+  Announcement,
   Button,
   EmptyState,
   FilterBar,
@@ -184,12 +185,12 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
         </>
       }
     >
-      <p role="status" className="sr-only">
+      <Announcement>
         {found &&
           SIGNALS.map(
             (name) => `${t(`signal.${name}`)} ${fmt.count(found[name].length)}`,
           ).join(", ")}
-      </p>
+      </Announcement>
       {snapshot && found && (
         <Records
           signal={signal}

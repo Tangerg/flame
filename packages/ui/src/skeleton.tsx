@@ -2,7 +2,6 @@ import type { ComponentPropsWithRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { skeleton } from "./skeleton.styles";
-import { vocab } from "./vocabulary";
 
 export type SkeletonProps = ComponentPropsWithRef<"div">;
 
@@ -30,7 +29,7 @@ export function SkeletonGroup({
       {...props}
       className={clsx(stylex.props(skeleton.group).className, className)}
     >
-      <span {...stylex.props(vocab.spoken)}>{label}</span>
+      <span className="sr-only">{label}</span>
       {children}
     </div>
   );

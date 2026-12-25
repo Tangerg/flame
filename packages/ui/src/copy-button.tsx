@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Check, Copy } from "@flame/icons/react";
 import { useEffect, useState } from "react";
+import { Announcement } from "./announcement";
 import { useCopy } from "./clipboard";
 import { Icon } from "./font-scale";
 import type { Placement } from "./overlay-placement";
@@ -77,9 +78,7 @@ export function CopyButton({
           )}
         />
       </Tooltip.Button>
-      <span className="sr-only" role="status">
-        {copied && copiedLabel}
-      </span>
+      <Announcement>{copied && copiedLabel}</Announcement>
     </>
   );
 }

@@ -1,15 +1,11 @@
-import * as stylex from "@stylexjs/stylex";
-import { Switch } from "@flame/ui";
+import { PanelSection, SettingField, Switch } from "@flame/ui";
 import { BEHAVIOR_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import {
   STREAM_REVEALS,
   useAppearance,
   useAppearanceEdit,
 } from "@/features/theme/public/appearance";
-import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 import { SettingChoice } from "@/ui/settings/SettingChoice";
-import { SettingRow } from "@/ui/settings/SettingRow";
-import { settingStyles } from "@/ui/settings/settingStyles";
 
 const STREAM_REVEAL_OPTIONS = STREAM_REVEALS.map((mode) => ({
   value: mode,
@@ -24,15 +20,14 @@ export function BehaviorPane() {
   const { setShowActivitySteps, setStreamReveal } = useAppearanceEdit();
 
   return (
-    <SettingsGroup className={stylex.props(settingStyles.alignedRows).className}>
-      <SettingRow label={activitySteps.label}>
+    <PanelSection>
+      <SettingField label={activitySteps.label}>
         <Switch
           ref={activitySteps.ref}
-          aria-label={activitySteps.label}
           checked={showActivitySteps}
           onCheckedChange={setShowActivitySteps}
         />
-      </SettingRow>
+      </SettingField>
       <SettingChoice
         ref={streaming.ref}
         label={streaming.label}
@@ -40,6 +35,6 @@ export function BehaviorPane() {
         value={streamReveal}
         onValueChange={setStreamReveal}
       />
-    </SettingsGroup>
+    </PanelSection>
   );
 }

@@ -61,10 +61,12 @@ import connectionSettings from "@/features/connection/settings/index";
 import { createInstalledPluginLoader, pluginManagementPane } from "@/features/plugins/index";
 import {
   WORKSPACE_FILES_CHANGED_KEY,
+  WORKSPACE_FOLDERS_KEY,
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
   type WorkspaceFileContent,
   type WorkspaceFileEntry,
+  type WorkspaceFolderSummary,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
 } from "@/features/workspace/application/workspaceQueries";
@@ -569,6 +571,17 @@ function workspaceDataPlugin(
         visualTaskEntry(visualEntry(TaskWorktrees, sources)),
       );
 
+      ctx.contributions.add(DATA_PROVIDER, {
+        key: WORKSPACE_FOLDERS_KEY,
+        fetcher: async (): Promise<WorkspaceFolderSummary[]> => [
+          {
+            id: VISUAL_WORKSPACE_ID,
+            path: VISUAL_WORKSPACE_PATH,
+            name: "scope",
+            sessionCount: 1,
+          },
+        ],
+      });
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_FILES_CHANGED_KEY,
         fetcher: async (_, signal) => {

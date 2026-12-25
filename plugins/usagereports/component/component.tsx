@@ -5,8 +5,8 @@ import {
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import { Trash } from "@flame/icons/react";
-import * as stylex from "@stylexjs/stylex";
 import {
+  Announcement,
   Button,
   DialogPresence,
   EmptyState,
@@ -19,7 +19,6 @@ import {
   Toolbar,
   Tooltip,
   useFocusReturn,
-  vocab,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import {
@@ -163,9 +162,7 @@ function Archive({
       }
       feedback={
         <>
-          <p role="status" {...stylex.props(vocab.spoken)}>
-            {archive.said}
-          </p>
+          <Announcement>{archive.said}</Announcement>
           {!removing && feedback}
         </>
       }

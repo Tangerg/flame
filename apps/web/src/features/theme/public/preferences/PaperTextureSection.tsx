@@ -1,15 +1,11 @@
-import * as stylex from "@stylexjs/stylex";
-import { Slider } from "@flame/ui";
+import { SettingField, Slider } from "@flame/ui";
 import {
   PAPER_TEXTURES,
   useAppearance,
   useAppearanceEdit,
 } from "@/features/theme/public/appearance";
 import { SettingChoice } from "@/ui/settings/SettingChoice";
-import { SettingRow } from "@/ui/settings/SettingRow";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
-import { settingStyles as ss } from "@/ui/settings/settingStyles";
 
 const TEXTURE_OPTIONS = PAPER_TEXTURES.map((texture) => ({
   value: texture,
@@ -37,21 +33,18 @@ export function PaperTextureSection() {
         onValueChange={setPaperTexture}
       />
       {hasTexture && (
-        <SettingRow label={strengthField.label}>
-          <div {...stylex.props(ss.range)}>
-            <Slider
-              ref={(input) => {
-                strengthField.ref.current = input;
-              }}
-              aria-label={strengthField.label}
-              value={strength}
-              min={1}
-              max={5}
-              onValueChange={setPaperTextureStrength}
-            />
-            <span {...stylex.props(ss.readout, typeStep.uiMd)}>{strength}</span>
-          </div>
-        </SettingRow>
+        <SettingField label={strengthField.label}>
+          <Slider
+            ref={(input) => {
+              strengthField.ref.current = input;
+            }}
+            value={strength}
+            min={1}
+            max={5}
+            onValueChange={setPaperTextureStrength}
+            showValue
+          />
+        </SettingField>
       )}
     </>
   );

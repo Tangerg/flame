@@ -143,7 +143,7 @@ function ColorEditor({
   };
 
   return (
-    <div role="group" aria-labelledby={input.labelId} style={styles.grid}>
+    <div style={styles.grid}>
       <style>{rowBackground}</style>
       <ColorRow
         label={t("bg")}

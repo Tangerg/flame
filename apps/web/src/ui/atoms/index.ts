@@ -11,7 +11,6 @@ export { Loader } from "@/ui/atoms/loader";
 export { Gauge } from "@/ui/atoms/gauge";
 export { ScrollArea } from "@/ui/atoms/scroll-area";
 export { SectionLabel } from "@/ui/atoms/section-label";
-export { SelectTrigger } from "@/ui/atoms/select-trigger";
 
 export { CodeArtifact } from "@/ui/atoms/code-artifact";
 export { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";

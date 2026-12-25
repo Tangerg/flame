@@ -171,7 +171,7 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
   const source = previous && splitPath(previous.path);
   return (
     <>
-      <span {...stylex.props(vocab.spoken)}>
+      <span className="sr-only">
         <bdi dir="ltr">{path}</bdi>
         {previous && (
           <>

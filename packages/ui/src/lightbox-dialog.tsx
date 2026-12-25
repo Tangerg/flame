@@ -17,7 +17,6 @@ import { scrollReaderWithLocalArrow } from "./reader-selection";
 import { useContentVisible } from "./content-visibility";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
 import { CloseButton } from "./close-button";
-import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   figure: {
@@ -192,7 +191,7 @@ export function LightboxDialog(props: LightboxDialogProps) {
             </>
           ) : (
             <>
-              <DialogPrimitive.Title {...stylex.props(vocab.spoken)}>
+              <DialogPrimitive.Title className="sr-only">
                 {title}
               </DialogPrimitive.Title>
               {children}

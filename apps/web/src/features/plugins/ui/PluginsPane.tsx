@@ -1,6 +1,6 @@
 import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import * as stylex from "@stylexjs/stylex";
 import {
+  Announcement,
   Button,
   ConfirmDialog,
   DialogPresence,
@@ -19,7 +19,6 @@ import {
   SkeletonList,
   useContentVisible,
   useFocusReturn,
-  vocab,
 } from "@flame/ui";
 import { usePluginErrorStore } from "@/extensions/errors";
 import { useRuntime, useRuntimeProcess } from "@/features/connection/public/runtime";
@@ -254,9 +253,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
           />
         }
       >
-        <p role="status" {...stylex.props(vocab.spoken)}>
-          {said}
-        </p>
+        <Announcement>{said}</Announcement>
         {task?.kind !== "install" &&
           (installing?.phase === "running" ? (
             <Notice>{t("plugins.installing")}</Notice>

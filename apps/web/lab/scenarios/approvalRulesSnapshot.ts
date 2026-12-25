@@ -1,4 +1,5 @@
 import { type RuleSet } from "@flame/runtime-client/wire";
+import { VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
 
 export const VISUAL_APPROVAL_RULES: RuleSet = {
   version: "visual-rules",
@@ -14,7 +15,7 @@ export const VISUAL_APPROVAL_RULES: RuleSet = {
       subject: {
         kind: "exact",
         field: "command",
-        workspaceId: "workspace_visual",
+        workspaceId: VISUAL_WORKSPACE_ID,
         value: "git status",
       },
       stale: false,
@@ -22,7 +23,7 @@ export const VISUAL_APPROVAL_RULES: RuleSet = {
     {
       id: "rule-folder-edit",
       scope: "workspace",
-      scopeId: "workspace_visual",
+      scopeId: VISUAL_WORKSPACE_ID,
       decision: "allow",
       version: "visual-1",
       createdAt: "2026-12-01T10:00:00Z",
@@ -40,7 +41,7 @@ export const VISUAL_APPROVAL_RULES: RuleSet = {
       subject: {
         kind: "exact",
         field: "command",
-        workspaceId: "workspace_visual",
+        workspaceId: VISUAL_WORKSPACE_ID,
         value: "git push --force",
       },
       stale: false,

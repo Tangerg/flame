@@ -1,20 +1,17 @@
 import { SYSTEM_THEME } from "@/features/theme/kit/appearance";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { type ReactNode } from "react";
 import { type Scheme } from "@/lib/appearance";
 import { type ColorThemeSpec } from "@/features/theme/public/types";
-import { SelectTrigger } from "@/ui/index";
-import { vocab, Dropdown } from "@flame/ui";
+import { Select, SettingField } from "@flame/ui";
 import { labelText, useT } from "@/lib/i18n/index";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { DEFAULT_ACCENT } from "@/features/theme/public/appearance";
 import { solidFill } from "@/features/theme/kit/scale";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
-import { SettingRow } from "@/ui/settings/SettingRow";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
-import { color, corner, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { corner, radius, space } from "@flame/ui/tokens.stylex";
 // A theme paints over its scheme's built-in theme, the one the System choice paints.
 function schemeTokens(themes: readonly ColorThemeSpec[], scheme: Scheme) {
   return themes.find((spec) => spec.id === scheme)?.tokens;
@@ -56,7 +53,6 @@ const th = stylex.create({
   half: { position: "absolute", insetBlock: 0, width: "50%" },
   halfStart: { left: 0 },
   halfEnd: { right: 0 },
-  name: { color: color.foreground },
 });
 
 function ThemeSwatch({
@@ -94,16 +90,6 @@ function SystemSwatch({ themes }: { themes: readonly ColorThemeSpec[] }) {
   );
 }
 
-function ThemeItem({ swatch, label, value }: { swatch: ReactNode; label: string; value: string }) {
-  return (
-    <Dropdown.Item id={value} textValue={label}>
-      {swatch}
-      <span {...stylex.props(th.name, vocab.truncate, typeStep.uiMd)}>{label}</span>
-      <Dropdown.ItemIndicator />
-    </Dropdown.Item>
-  );
-}
-
 export function ThemeSection() {
   const t = useT();
   const field = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.theme);
@@ -111,50 +97,26 @@ export function ThemeSection() {
   const theme = useAppearance((s) => s.theme);
   const { setTheme } = useAppearanceEdit();
 
-  const isSystem = theme === SYSTEM_THEME;
-  const activeSpec = themes.find((s) => s.id === theme);
-  const triggerLabel =
-    isSystem || !activeSpec ? t("settings.theme.system") : labelText(activeSpec.label, t);
-  const triggerSwatch =
-    isSystem || !activeSpec ? (
-      <SystemSwatch themes={themes} />
-    ) : (
-      <ThemeSwatch {...previewTokens(activeSpec, themes)} />
-    );
-
   return (
-    <SettingRow label={field.label}>
-      <Dropdown>
-        <SelectTrigger
-          ref={field.ref}
-          label={triggerLabel}
-          leading={triggerSwatch}
-          purpose={field.label}
-        />
-        <Dropdown.Popover placement="bottom start">
-          <Dropdown.Menu>
-            <Dropdown.Section
-              selectionMode="single"
-              selectedKeys={[theme]}
-              onSelectionChange={([id]) => id !== undefined && setTheme(id)}
-            >
-              <ThemeItem
-                swatch={<SystemSwatch themes={themes} />}
-                label={t("settings.theme.system")}
-                value={SYSTEM_THEME}
-              />
-              {themes.map((spec) => (
-                <ThemeItem
-                  key={spec.id}
-                  swatch={<ThemeSwatch {...previewTokens(spec, themes)} />}
-                  label={labelText(spec.label, t)}
-                  value={spec.id}
-                />
-              ))}
-            </Dropdown.Section>
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
-    </SettingRow>
+    <SettingField label={field.label}>
+      <Select
+        ref={field.ref}
+        value={themes.some(({ id }) => id === theme) ? theme : SYSTEM_THEME}
+        onValueChange={setTheme}
+        options={[
+          {
+            value: SYSTEM_THEME,
+            label: t("settings.theme.system"),
+            preview: <SystemSwatch themes={themes} />,
+          },
+          ...themes.map((spec) => ({
+            value: spec.id,
+            label: labelText(spec.label, t),
+            preview: <ThemeSwatch {...previewTokens(spec, themes)} />,
+          })),
+        ]}
+        search={{ label: t("settings.theme.search"), empty: t("settings.theme.search.none") }}
+      />
+    </SettingField>
   );
 }

@@ -11,7 +11,7 @@ export {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
   describeApprovalModeGates,
+  approvalSubjectValue,
   describeApprovalRuleTool,
-  describeApprovalSubject,
 } from "@/features/agent/presentation/approvalModes";
 export type { Rule } from "@/features/agent/application/approvalPolicyQueries";

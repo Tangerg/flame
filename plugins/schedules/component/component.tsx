@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import {
   SnapshotStatus,
@@ -9,12 +8,12 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
+  Announcement,
   DialogPresence,
   Notice,
   Panel,
   PanelHeader,
   useFocusReturn,
-  vocab,
 } from "@flame/ui";
 import { Controls } from "./controls";
 import { ScheduleDeletion, ScheduleEditor } from "./dialogs";
@@ -146,9 +145,7 @@ function SchedulesPanel({
         <Controls filters={filters} disabled={unanswered} onAdd={add} t={t} />
       }
     >
-      <p role="status" {...stylex.props(vocab.spoken)}>
-        {schedules.said}
-      </p>
+      <Announcement>{schedules.said}</Announcement>
       <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
       {!inDialog && !beside && notice}
       {items && shown && (

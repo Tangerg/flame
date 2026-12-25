@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useEffectEvent,
@@ -16,6 +15,7 @@ import type { Provider } from "@flame/runtime-client/wire";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { Server } from "@flame/icons/react";
 import {
+  Announcement,
   Button,
   ConfirmDialog,
   DialogPresence,
@@ -27,7 +27,6 @@ import {
   RecordGroup,
   SearchField,
   useFocusReturn,
-  vocab,
 } from "@flame/ui";
 import { ConnectionDialog } from "./connectionDialog";
 import { CommandFeedback } from "./feedback";
@@ -176,9 +175,7 @@ function ProvidersPane({
         />
       }
     >
-      <p role="status" {...stylex.props(vocab.spoken)}>
-        {said}
-      </p>
+      <Announcement>{said}</Announcement>
       <SnapshotStatus
         snapshot={{
           value: listed,

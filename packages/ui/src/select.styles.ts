@@ -28,6 +28,8 @@ const styles = stylex.create({
       position: "relative",
       isolation: "isolate",
       display: "flex",
+      alignItems: "center",
+      gap: "0.5rem",
       minHeight:
         "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       borderRadius: "var(--field-radius)",

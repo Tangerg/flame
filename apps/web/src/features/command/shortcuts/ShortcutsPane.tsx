@@ -1,6 +1,7 @@
 import { Icon, iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -9,14 +10,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { TextButton } from "@/ui/index";
 import {
   Button,
   EmptyState,
   FilterBar,
   Kbd,
+  ListRow,
   PanelSection,
   PinnedList,
+  RecordGroup,
+  RecordHeading,
+  RecordMeta,
   SearchField,
   useContentVisible,
   Input,
@@ -36,10 +40,8 @@ import {
 import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { SettingRow } from "@/ui/settings/SettingRow";
-import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 const sc = stylex.create({
-  rows: { "--setting-row-padding": space.s1 },
+  rows: { "--layout-row-padding": space.s1 },
   // Off the baseline, the keycaps leave the button's line at its own height.
   keys: {
     display: "inline-flex",
@@ -55,12 +57,9 @@ const sc = stylex.create({
   },
   alternative: { display: "inline-flex", alignItems: "center", gap: space.s2 },
   alternativeLead: { color: color.muted },
-  change: {
-    marginInlineEnd: "calc(-1 * var(--button-inset))",
-    whiteSpace: "nowrap",
-  },
+  // The last button's text ends where the keycaps of the other rows end.
+  last: { marginInlineEnd: "calc(-1 * var(--button-inset))" },
   recorder: { width: "12em", maxWidth: "100%" },
-  warn: { color: color.warningSoftForeground },
 });
 
 interface Row {
@@ -173,18 +172,20 @@ function ShortcutRow({
   }, [active, startRecording, stopRecording]);
 
   return (
-    <SettingRow
+    <ShortcutLine
       label={row.label}
-      sub={
+      status={
         conflict ? (
-          <span role="alert" id={statusId} {...stylex.props(sc.warn)}>
-            {t("shortcuts.conflict", {
-              action: owner?.label === undefined ? t("shortcuts.app") : labelText(owner.label, t),
-            })}
+          <span key="conflict" role="alert" id={statusId}>
+            <RecordMeta tone="warning">
+              {t("shortcuts.conflict", {
+                action: owner?.label === undefined ? t("shortcuts.app") : labelText(owner.label, t),
+              })}
+            </RecordMeta>
           </span>
         ) : mine ? (
-          <span role="status" id={statusId}>
-            {t("shortcuts.recording")}
+          <span key="recording" role="status" id={statusId}>
+            <RecordMeta>{t("shortcuts.recording")}</RecordMeta>
           </span>
         ) : undefined
       }
@@ -205,15 +206,15 @@ function ShortcutRow({
           {...stylex.props(sc.controls)}
         >
           {!mine && row.overridden && (
-            <TextButton
+            <Button
               ref={restore}
-              tone="muted"
+              variant="ghost"
               size="sm"
               disabled={locked}
               onClick={() => applyEdit({ kind: "restore" })}
             >
               {t("shortcuts.reset")}
-            </TextButton>
+            </Button>
           )}
           {!mine && (
             <Button
@@ -224,7 +225,7 @@ function ShortcutRow({
               onClick={beginRecording}
               variant="ghost"
               size="sm"
-              {...stylex.props(sc.change)}
+              {...stylex.props(sc.last)}
             >
               {row.combo && <Keys combo={row.combo} id={keysId} />}
               <Icon name={row.combo ? "edit" : "plus"} size="sm" />
@@ -242,31 +243,47 @@ function ShortcutRow({
             />
           )}
           {review && owner?.kind === "command" && (
-            <TextButton
-              tone="accent"
+            <Button
+              variant="primary"
               size="sm"
               onClick={() =>
                 applyEdit(review.edit, { commandId: owner.commandId, combo: review.conflict.combo })
               }
             >
               {t("shortcuts.replace")}
-            </TextButton>
+            </Button>
           )}
           {review?.edit.kind === "assign" && (
-            <TextButton tone="muted" size="sm" onClick={beginRecording}>
+            <Button variant="ghost" size="sm" onClick={beginRecording}>
               {t("shortcuts.recordAgain")}
-            </TextButton>
+            </Button>
           )}
           {mine && (
-            <TextButton tone="muted" size="sm" onClick={cancelEditing}>
+            <Button variant="ghost" size="sm" onClick={cancelEditing} {...stylex.props(sc.last)}>
               {t("common.cancel")}
-            </TextButton>
+            </Button>
           )}
         </div>
       ) : (
         row.combo && <Keys combo={row.combo} />
       )}
-    </SettingRow>
+    </ShortcutLine>
+  );
+}
+
+function ShortcutLine({
+  label,
+  status,
+  children,
+}: {
+  label: string;
+  status?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <ListRow>
+      <RecordHeading title={label} status={status} actions={children} />
+    </ListRow>
   );
 }
 
@@ -406,9 +423,9 @@ export function ShortcutsPane() {
     >
       {shownComposer.length > 0 && (
         <PanelSection title={t("composer.input.label")}>
-          <SettingsGroup>
+          <RecordGroup variant="list">
             {shownComposer.map(({ id, label, combos }) => (
-              <SettingRow label={label} key={id}>
+              <ShortcutLine label={label} key={id}>
                 <span {...stylex.props(sc.controls)}>
                   {combos.map((combo, index) => (
                     <span key={combo} {...stylex.props(sc.alternative)}>
@@ -421,14 +438,14 @@ export function ShortcutsPane() {
                     </span>
                   ))}
                 </span>
-              </SettingRow>
+              </ShortcutLine>
             ))}
-          </SettingsGroup>
+          </RecordGroup>
         </PanelSection>
       )}
       {shown.length > 0 && (
         <PanelSection title={t("shortcuts.app")}>
-          <SettingsGroup>
+          <RecordGroup variant="list">
             {shown.map((row) => (
               <ShortcutRow
                 key={row.id}
@@ -440,13 +457,13 @@ export function ShortcutsPane() {
                 }}
               />
             ))}
-          </SettingsGroup>
+          </RecordGroup>
         </PanelSection>
       )}
       {shown.length === 0 && shownComposer.length === 0 && (
-        <SettingsGroup>
+        <RecordGroup variant="list">
           <EmptyState icon={iconGlyph("search")} title={t("shortcuts.empty")} />
-        </SettingsGroup>
+        </RecordGroup>
       )}
     </PinnedList>
   );

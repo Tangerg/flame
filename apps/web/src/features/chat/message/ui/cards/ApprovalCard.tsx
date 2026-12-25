@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { runtimeFailure } from "@flame/runtime-client";
 import type { ApprovalPreview } from "@flame/runtime-client/wire";
-import { describeApprovalSubject } from "@/features/agent/public/approvalPolicy";
+import { approvalSubjectValue } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalRequest } from "@/features/agent/public/hitl";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n/index";
@@ -47,18 +47,18 @@ function ApprovalScope({ review, id }: { review: ApprovalPreview; id: string }) 
   if (subject) {
     if (subject.kind === "all") details.push(t("approval.preview.all"));
     else {
-      const match = describeApprovalSubject(subject, t);
+      const value = approvalSubjectValue(subject);
       details.push(
         subject.kind === "glob"
           ? t("approvals.subject.glob")
           : t(`approval.preview.${subject.field}`),
       );
       if (
-        match &&
+        value &&
         subject.field !== "arguments" &&
-        (subject.kind === "glob" || match.value !== proposal.targetLabel)
+        (subject.kind === "glob" || value !== proposal.targetLabel)
       )
-        details.push(match.value);
+        details.push(value);
       if (rule.scope === "global" && subject.workspaceId)
         details.push(t("approval.preview.folderOnly"));
     }

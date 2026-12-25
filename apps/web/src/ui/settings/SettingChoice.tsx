@@ -1,7 +1,6 @@
 import type { Ref } from "react";
-import { SegmentedControl } from "@flame/ui";
+import { SegmentedControl, SettingField } from "@flame/ui";
 import { useT, type MessageKey } from "@/lib/i18n/index";
-import { SettingRow } from "@/ui/settings/SettingRow";
 
 export function SettingChoice<Value extends string | number>({
   label,
@@ -19,8 +18,8 @@ export function SettingChoice<Value extends string | number>({
 }) {
   const t = useT();
   return (
-    <SettingRow label={label}>
-      <SegmentedControl aria-label={label} value={value} onValueChange={onValueChange}>
+    <SettingField label={label}>
+      <SegmentedControl value={value} onValueChange={onValueChange}>
         {options.map((option) => (
           <SegmentedControl.Item
             key={option.value}
@@ -31,6 +30,6 @@ export function SettingChoice<Value extends string | number>({
           </SegmentedControl.Item>
         ))}
       </SegmentedControl>
-    </SettingRow>
+    </SettingField>
   );
 }
