@@ -57,7 +57,7 @@ for (const file of sources) {
   await writeFile(
     target,
     result.code.replace(
-      /(from\s+["']|import\s+["'])(\.[^"']+)(["'])/g,
+      /(from\s+["']|import\s+["']|import\(["'])(\.[^"']+)(["'])/g,
       (_, prefix, specifier, quote) =>
         `${prefix}${specifier.endsWith(".js") ? specifier : specifier + ".js"}${quote}`,
     ) + "\n",

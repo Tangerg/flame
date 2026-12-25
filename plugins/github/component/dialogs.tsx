@@ -5,9 +5,9 @@ import {
   FormField,
   FormRow,
   Input,
+  Markdown,
   Notice,
   NumberField,
-  RecordBody,
   SegmentedControl,
   TextArea,
   TextEditorDialog,
@@ -157,7 +157,9 @@ function DecisionDialog({
         if (!problem) onDecide(disposition, reason.trim());
       }}
     >
-      <RecordBody>{summary}</RecordBody>
+      <Markdown size="sm" breaks>
+        {summary}
+      </Markdown>
       <FormField
         label={t("decide.choice")}
         hint={t(`${word(disposition)}.hint`)}

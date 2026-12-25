@@ -10,9 +10,9 @@ import {
   Disclosure,
   Facts,
   Link,
+  Markdown,
   Metadata,
   PanelSection,
-  RecordBody,
   RecordGroup,
   RecordMeta,
   type Fact,
@@ -181,7 +181,11 @@ function FindingRow({
   ];
   return (
     <QuotableRow
-      head={<RecordBody>{summary}</RecordBody>}
+      head={
+        <Markdown size="sm" breaks>
+          {summary}
+        </Markdown>
+      }
       onQuote={onQuote}
       t={t}
     >

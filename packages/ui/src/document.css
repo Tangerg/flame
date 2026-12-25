@@ -316,6 +316,11 @@
 :where([data-prose][data-han]) {
   --prose-measure: none;
 }
+/* A text within a record keeps to the size of the record. */
+:where([data-prose-size="sm"]) {
+  --fs-prose: var(--fs-ui-md);
+  --leading-prose: var(--leading-body);
+}
 /* Han lines break between any two characters; evening them out only pulls the edge in. */
 :where([data-prose][data-han], [data-prose][data-han] :is(p, li, blockquote)) {
   font-family: var(--font-reading-han, inherit);
@@ -341,7 +346,7 @@
   color: inherit;
   letter-spacing: inherit;
 }
-:where([data-prose]) > :where(* + *) {
+:where([data-prose], [data-prose] details) > :where(* + *) {
   margin-block-start: calc(var(--prose-space) * 4);
 }
 :where([data-prose]) :where(h1, h2, h3, h4, h5, h6) {
@@ -352,7 +357,8 @@
   text-wrap: balance;
   line-height: 1.3;
 }
-:where([data-prose]) > :where(:is(h1, h2, h3, h4, h5, h6) + *) {
+:where([data-prose], [data-prose] details)
+  > :where(:is(h1, h2, h3, h4, h5, h6) + *) {
   margin-block-start: 0;
 }
 :where([data-prose])
@@ -391,6 +397,59 @@
   :where(h6:not([data-prose-level]), [data-prose-level="6"]) {
   color: var(--muted);
 }
+/* There its titles stay below that of the record. */
+:where([data-prose-size="sm"])
+  :where([data-prose-level="1"], [data-prose-level="2"]) {
+  margin-block-start: calc(var(--prose-space) * 6);
+  margin-block-end: calc(var(--prose-space) * 1.5);
+  font-size: round(calc(var(--fs-prose) * 1.125), 1px);
+}
+:where([data-prose-size="sm"])
+  :where(
+    [data-prose-level="3"],
+    [data-prose-level="4"],
+    [data-prose-level="5"],
+    [data-prose-level="6"]
+  ) {
+  margin-block-start: calc(var(--prose-space) * 5);
+  margin-block-end: var(--prose-space);
+  font-size: var(--fs-prose);
+}
+:where([data-prose]) :where([data-literal]) {
+  white-space: pre-wrap;
+}
+:where([data-prose]) :where(summary) {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--shape-2xs);
+  font-weight: var(--fw-medium);
+  list-style: none;
+  cursor: var(--cursor-interactive);
+}
+:where([data-prose]) :where(summary)::-webkit-details-marker {
+  display: none;
+}
+:where([data-prose]) :where(summary) > :where(svg) {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: rotate var(--dur-color) var(--ease-state);
+}
+:where([data-prose]) :where(details[open] > summary) > :where(svg) {
+  rotate: -180deg;
+}
+:where([data-prose]) :where(details:not(:last-child)) {
+  margin-block-end: calc(var(--prose-space) * 4);
+}
+:where([data-prose]) :where(dt) {
+  font-weight: var(--fw-medium);
+}
+:where([data-prose]) :where(dd) {
+  margin: 0 0 calc(var(--prose-space) * 2);
+  padding-inline-start: calc(var(--fs-prose) * 1.625);
+}
 :where([data-prose]) :where(ul, ol) {
   margin: 0;
   padding-inline-start: calc(var(--fs-prose) * 1.625);
@@ -405,10 +464,11 @@
 :where([data-prose]) :where(ol) {
   list-style-type: decimal;
 }
-:where([data-prose]) > :where(p + :is(ul, ol)) {
+:where([data-prose], [data-prose] details) > :where(p + :is(ul, ol)) {
   margin-block-start: calc(var(--prose-space) * 2);
 }
-:where([data-prose]) > :where(:is(ul, ol):not(:last-child)) {
+:where([data-prose], [data-prose] details)
+  > :where(:is(ul, ol):not(:last-child)) {
   margin-block-end: calc(var(--prose-space) * 4);
 }
 :where([data-prose]) :where(ul ul) {
@@ -713,7 +773,8 @@
   --cell-inset: calc(var(--fs-prose) * 0.75);
 }
 /* Cell text keeps the prose edges; row fills reach past them. */
-:where([data-slot="document-body"] > :has(> table)) {
+:where([data-slot="document-body"], [data-slot="document-body"] details)
+  > :where(:has(> table)) {
   margin-inline: calc(-1 * var(--cell-inset));
 }
 :where([data-slot="document-body"], [data-slot="prose-table"]) :is(th, td) {

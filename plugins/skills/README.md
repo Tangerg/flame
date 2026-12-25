@@ -16,9 +16,10 @@ selected provider. The host binds these operations to the personal root,
 directory, reviewed document and lifecycle state. Switching proposal
 queues does not reassign an existing file or change its version.
 **Proposals** lists the open ones. Open a proposal to read its provenance,
-target and complete instructions, and to approve or reject it there. Its
-revision is the originating command ID. A fork preserves the original proposal
-and source Session.
+target and complete instructions, and to approve or reject it there. A
+proposal shows the source of its instructions first, because their formatted
+view leaves out unused link definitions. Its revision is the originating
+command ID. A fork preserves the original proposal and source Session.
 
 The page follows the Runtime's `skills` topic, which also reports edits to the
 watched `SKILL.md` files. It needs no refresh.

@@ -1,5 +1,4 @@
 import * as token from "@flame/ui/tokens.stylex";
-import ReactMarkdown from "react-markdown";
 import { createElement, Fragment, useLayoutEffect, useState } from "react";
 import {
   createComponentImplementation,
@@ -33,6 +32,7 @@ import {
   Disclosure,
   TextDiff,
   Icon,
+  InlineMarkdown,
   Metadata,
   Modal,
   RecordBody,
@@ -111,11 +111,6 @@ function useChildren(
     );
   });
 }
-const inlineElements = ["p", "strong", "em", "code", "del", "br"];
-function InlineParagraph({ children }: { children?: React.ReactNode }) {
-  return <>{children}</>;
-}
-const inlineComponents = { p: InlineParagraph };
 const justification = {
   start: "flex-start",
   end: "flex-end",
@@ -288,14 +283,7 @@ const components = createReactComponents(trustedComponentApis, {
         color: props.variant === "caption" ? token.color.muted : undefined,
       }}
     >
-      <ReactMarkdown
-        skipHtml
-        unwrapDisallowed
-        allowedElements={inlineElements}
-        components={inlineComponents}
-      >
-        {text(props.text)}
-      </ReactMarkdown>
+      <InlineMarkdown>{text(props.text)}</InlineMarkdown>
     </span>
   ),
   row: ({ props, buildChild }) => (

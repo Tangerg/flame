@@ -54,8 +54,9 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
+import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import assert from 'node:assert/strict';
 const h = createElement;
@@ -66,7 +67,7 @@ function Visibility() { return h('output', null, useContentVisible() ? 'content-
 const imageLabels = {fit: 'Fit image', actualSize: 'Center at actual size', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
 console.log(renderToStaticMarkup(h(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
-console.log(renderToStaticMarkup(h(CalloutLabelsProvider, {labels: {note: '宿主说明', tip: 'Host tip', important: 'Host important', warning: 'Host warning', caution: 'Host caution'}}, h(Callout, {kind: 'note'}, 'Independent Callout body'))));
+console.log(renderToStaticMarkup(h(MarkdownLabelsProvider, {labels: {callout: {note: '宿主说明'}}}, h(MarkdownDocument, null, '> [!NOTE]\\n> Written with **emphasis**'))));
 console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
@@ -105,7 +106,7 @@ console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
     assert.match(html, /Expanded captured page/);
     assert.match(html, /captured-page\.png/);
     assert.match(html, /宿主说明/);
-    assert.match(html, /Independent Callout body/);
+    assert.match(html, /Written with <strong>emphasis<\/strong>/);
     assert.match(html, /Open details/);
     assert.match(html, /data-diff-file="work\/production\/current\/index\.ts"/);
     assert.match(html, />production\/current<\/span>/);

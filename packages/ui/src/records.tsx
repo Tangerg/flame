@@ -483,15 +483,19 @@ export function RecordBody({
 }
 export function DocumentBody({
   han,
+  size = "md",
   children,
 }: {
   han?: boolean;
+  /** `sm` is for a text within a record, `md` for a page to read. */
+  size?: "sm" | "md";
   children: ReactNode;
 }) {
   return (
     <article
       data-slot="document-body"
       data-prose=""
+      data-prose-size={size === "sm" ? "sm" : undefined}
       data-han={han ? "" : undefined}
       {...stylex.props(styles.document, type.prose)}
     >

@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
   formatMoment,
+  HeadingLevel,
+  Markdown,
   Metadata,
   PanelSection,
-  RecordBody,
   RecordGroup,
   RecordHeading,
   RecordMeta,
@@ -75,7 +76,11 @@ export function Discussion({
               onQuote={onQuote && (() => onQuote(commentQuote(work, comment)))}
               t={t}
             >
-              <RecordBody>{comment.body}</RecordBody>
+              <HeadingLevel>
+                <Markdown size="sm" breaks html>
+                  {comment.body}
+                </Markdown>
+              </HeadingLevel>
             </QuotableRow>
           ))}
         </RecordGroup>

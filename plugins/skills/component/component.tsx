@@ -41,7 +41,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLocaleLowerCase();
   const field = useRef<HTMLInputElement>(null);
-  const instructions = useRef<HTMLElement>(null);
+  const instructions = useRef<HTMLDivElement>(null);
   const waiting = lists?.proposals.items?.length ?? 0;
 
   const feedback = skills.unanswered ? (

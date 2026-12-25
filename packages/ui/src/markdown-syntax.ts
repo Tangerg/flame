@@ -8,6 +8,7 @@ import {
 import type { Blockquote, Root } from "mdast";
 import { visit } from "unist-util-visit";
 import { readCalloutMarker } from "./callout";
+
 function authoredMarker(quote: Blockquote, source: string) {
   const lead = quote.children[0];
   if (lead?.type !== "paragraph") return null;
@@ -37,6 +38,62 @@ export function remarkCallouts() {
     const source = String(file.value);
     visit(tree, "blockquote", (quote) => claimCallout(quote, source));
   };
+}
+
+const HOLDS_BLOCKS = new Set([
+  "root",
+  "blockquote",
+  "listItem",
+  "footnoteDefinition",
+]);
+
+/** What a fence says after its language would be lost where HTML is parsed again. */
+export function remarkFenceNotes() {
+  return (tree: Root): void => {
+    visit(tree, "code", (code) => {
+      if (code.meta)
+        code.data = { ...code.data, hProperties: { dataNote: code.meta } };
+    });
+  };
+}
+
+/** A block of HTML that is read as text keeps its lines. */
+export function remarkLiteralHtml() {
+  return (tree: Root): void => {
+    visit(tree, "html", (html, index, parent) => {
+      if (!parent || index === undefined || !HOLDS_BLOCKS.has(parent.type))
+        return;
+      parent.children[index] = {
+        type: "paragraph",
+        position: html.position,
+        data: { hProperties: { dataLiteral: "" } },
+        children: [
+          { type: "text", value: html.value, position: html.position },
+        ],
+      };
+    });
+  };
+}
+
+/** One line has no blocks, so a number or a dash at its start is part of it, and so is HTML. */
+export function remarkOneLine(this: { data(): object }) {
+  const syntax = this.data() as { micromarkExtensions?: object[] };
+  (syntax.micromarkExtensions ??= []).push({
+    disable: {
+      null: [
+        "blockQuote",
+        "codeFenced",
+        "codeIndented",
+        "definition",
+        "headingAtx",
+        "htmlFlow",
+        "htmlText",
+        "list",
+        "setextUnderline",
+        "thematicBreak",
+      ],
+    },
+  });
 }
 
 export function visibleText(children: ReactNode): string {

@@ -34,6 +34,8 @@ export const foundationViews = {
   cards: { id: "cards", title: { en: "Cards", "zh-CN": "卡片" } },
   short: { id: "short", title: { en: "Short source", "zh-CN": "短源码" } },
   long: { id: "long", title: { en: "Long source", "zh-CN": "长源码" } },
+  document: { id: "document", title: { en: "Page to read", "zh-CN": "整页阅读" } },
+  record: { id: "record", title: { en: "In a record", "zh-CN": "记录正文" } },
   note: { id: "note", title: { en: "Note", "zh-CN": "备注" } },
   tip: { id: "tip", title: { en: "Tip", "zh-CN": "提示" } },
   important: { id: "important", title: { en: "Important", "zh-CN": "重要" } },

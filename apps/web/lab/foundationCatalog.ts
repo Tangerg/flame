@@ -568,6 +568,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationReading").then((module) => ({ default: module.CodeExample })),
   },
   {
+    id: "markdown",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Markdown", "zh-CN": "Markdown 正文" },
+    summary: {
+      en: "Read a text that somebody wrote in Markdown, as a page or within a record.",
+      "zh-CN": "阅读用 Markdown 写成的文字，可以是整页，也可以是一条记录的正文。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/markdown.tsx",
+    width: READING_WIDTH,
+    height: 900,
+    variants: [views.document, views.record],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.MarkdownExample })),
+  },
+  {
     id: "callout",
     kind: "component",
     panel: "foundation",

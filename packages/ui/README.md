@@ -23,8 +23,8 @@ import "@flame/ui/styles.css";
 
 The application supplies theme, locale, font scale and motion preferences.
 Install the stylesheet once in the host. Installed components share the
-host's React and UI providers. Supply translated callout titles through
-`CalloutLabelsProvider` and clipboard feedback through `ClipboardReceiptProvider`.
+host's React and UI providers. Supply the words around Markdown texts through
+`MarkdownLabelsProvider` and clipboard feedback through `ClipboardReceiptProvider`.
 
 Use `FileIcon` for workspace entries. Pass the entry type for folders and
 symbolic links, and `expanded` for an open folder. The host supplies its path
@@ -101,6 +101,7 @@ promise settles.
 | Look back on what happened | `DaySections`, each record a `Disclosure` | The records in their order and how earlier ones are reached |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
+| Show what somebody wrote in Markdown | `Markdown`, or `InlineMarkdown` for a line | Whether its line breaks count and whether its HTML is layout or text |
 | Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
 | Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
 | Review two versions | `TextDiff` | Original and revised text, language extension for code, localized labels |
@@ -278,6 +279,15 @@ Use `data-reading-focus="follow"` on the status that replaces the form.
 Focus on the status preserves automatic scrolling until it leaves the
 viewport, when focus returns to the reader. Focusing a control inside
 the status pauses following as usual.
+
+`Markdown` lays out a text as its author meant it: pass `breaks` for messages,
+where every line break counts, and `html` for a text written for GitHub or a
+similar reader. Such HTML is limited to what GitHub allows. Without `html` it
+stays part of the text, as do the tags in a prompt. Use `size="sm"` within a
+record. The author's titles take the level of their place. A remote image is a
+link to it, because loading it would tell its server who reads the text. A
+layout leaves out unused link definitions, and comments where `html` is set, so
+show the source where somebody has to approve all of a text.
 
 [Document styles](src/document.css) define shared prose, tables and code.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and

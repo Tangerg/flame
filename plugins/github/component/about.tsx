@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { DiffStat, Disclosure, RecordBody, RecordMeta } from "@flame/ui";
+import { DiffStat, Disclosure, Markdown, RecordMeta } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
 import { ExternalLink } from "./checks";
 import type { Pull, Version } from "./operations";
@@ -73,7 +73,9 @@ export function About({
           </Disclosure.Heading>
           <Disclosure.Content>
             <Disclosure.Body>
-              <RecordBody>{pull.body.trim()}</RecordBody>
+              <Markdown size="sm" breaks html>
+                {pull.body}
+              </Markdown>
             </Disclosure.Body>
           </Disclosure.Content>
         </Disclosure>

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import {
   SnapshotStatus,
   useRuntimeSnapshot,
@@ -8,19 +8,23 @@ import {
 } from "@flame/component-sdk";
 import {
   Disclosure,
-  DocumentBody,
   Facts,
   Link,
+  Markdown,
   Notice,
+  PanelSection,
   RecordBody,
   RecordMeta,
+  SegmentedControl,
   type Fact,
 } from "@flame/ui";
 import type { Skill, SkillProposal } from "@flame/runtime-client/wire";
 
+type View = "formatted" | "source";
+
 interface TextProps {
   /** The part that is copied as a whole. */
-  instructionsRef: Ref<HTMLElement>;
+  instructionsRef: Ref<HTMLDivElement>;
   t: Translate;
 }
 
@@ -31,6 +35,7 @@ function SkillText({
   instructions,
   meta,
   facts,
+  shownAs,
   instructionsRef,
   t,
 }: TextProps & {
@@ -39,21 +44,42 @@ function SkillText({
   instructions: string;
   meta: ReactNode;
   facts: readonly Fact[];
+  shownAs: View;
 }) {
+  const [view, setView] = useState(shownAs);
   return (
     <>
       <div>
         <RecordBody>{description}</RecordBody>
         <RecordMeta>{meta}</RecordMeta>
       </div>
-      <section
-        ref={instructionsRef}
-        aria-label={t("instructions.for", { name })}
+      <PanelSection
+        title={t("instructions")}
+        actions={
+          <SegmentedControl
+            size="sm"
+            aria-label={t("instructions.for", { name })}
+            value={view}
+            onValueChange={setView}
+          >
+            {(["formatted", "source"] as const).map((value) => (
+              <SegmentedControl.Item key={value} value={value}>
+                {t(`instructions.${value}`)}
+              </SegmentedControl.Item>
+            ))}
+          </SegmentedControl>
+        }
       >
-        <DocumentBody>
-          <RecordBody>{instructions}</RecordBody>
-        </DocumentBody>
-      </section>
+        <div ref={instructionsRef}>
+          {view === "source" ? (
+            <RecordBody>
+              <code>{instructions}</code>
+            </RecordBody>
+          ) : (
+            <Markdown>{instructions}</Markdown>
+          )}
+        </div>
+      </PanelSection>
       <Disclosure>
         <Disclosure.Heading>
           <Disclosure.Trigger>
@@ -102,6 +128,7 @@ export function SkillDocument({
           {...value}
           {...text}
           t={t}
+          shownAs="formatted"
           meta={t(`scope.${value.scope}`)}
           facts={[
             [t("fact.path"), value.path],
@@ -130,6 +157,8 @@ export function ProposalDocument({
         {...proposal}
         {...text}
         t={t}
+        // Whoever approves it has to see all of it. A layout leaves parts out.
+        shownAs="source"
         meta={
           <>
             <span>{t(`scope.${proposal.scope}`)}</span>

@@ -1,7 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
 import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
-import { Callout, CodeBlock, EvidenceImage, ImageViewport, type CalloutKind } from "@flame/ui";
+import {
+  Callout,
+  CodeBlock,
+  EvidenceImage,
+  ImageViewport,
+  Markdown,
+  type CalloutKind,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -15,6 +22,85 @@ const LONG_CODE = [
   "  return `${preview.id}: ${preview.title} (${preview.state}) — this intentionally long source line demonstrates the shared reader and its wrap control.`;",
   "}",
 ].join("\n");
+
+const MARKDOWN: Record<LabExampleProps["locale"], string> = {
+  en: `# Keep the totals
+
+Exported reports lost their totals when a report used **more than one currency**. The [finance team](https://example.com/finance) found it.[^1]
+
+## What changed
+
+- \`totals\` adds amounts as decimals
+  1. one total for each currency
+  2. in the order they first appear
+- the file states its *encoding*
+
+- [x] Exported a report with three currencies
+- [ ] Opened it in the spreadsheet
+
+> The old total was never right.
+
+> [!WARNING]
+> The importer reads the last line as a payment.
+
+\`\`\`ts title=totals.ts
+export const total = amounts.reduce(add, ZERO);
+\`\`\`
+
+| File | Before | After |
+| --- | ---: | ---: |
+| \`csv.js\` | 3.1 kB | 3.6 kB |
+| \`totals.js\` | 0.9 kB | 1.2 kB |
+| \`legacy.js\` | 0.1 kB | – |
+
+<details>
+<summary>How it was checked</summary>
+
+Press <kbd>⌘</kbd> <kbd>E</kbd> to export, then compare each line. ![The exported file](https://example.com/export.png)
+
+</details>
+
+[^1]: Their importer stops at the first wrong total.
+`,
+  "zh-CN": `# 保留总计
+
+报表用到**不止一种货币：**导出后总计就会丢失。这是[财务团队](https://example.com/finance)发现的。[^1]
+
+## 改了什么
+
+- \`totals\` 改用十进制相加
+  1. 每种货币一个总计
+  2. 按首次出现的顺序排列
+- 文件写明了*编码*
+
+- [x] 导出一份包含三种货币的报表
+- [ ] 用财务团队的表格软件打开
+
+> 原来的总计从来就不对。
+
+> [!WARNING]
+> 导入程序会把最后一行当成一笔付款。
+
+\`\`\`ts title=totals.ts
+export const total = amounts.reduce(add, ZERO);
+\`\`\`
+
+| 文件 | 改动前 | 改动后 |
+| --- | ---: | ---: |
+| \`csv.js\` | 3.1 kB | 3.6 kB |
+| \`totals.js\` | 0.9 kB | 1.2 kB |
+| \`legacy.js\` | 0.1 kB | – |
+
+<details>
+<summary>如何验证</summary>
+
+按 <kbd>⌘</kbd> <kbd>E</kbd> 导出，然后逐行对比。![导出的文件](https://example.com/export.png)
+
+</details>
+
+[^1]: 导入程序遇到第一个错误的总计就会停下。
+`,
+};
 
 function calloutKind(value: string): CalloutKind {
   const { note, tip, important, warning, caution } = views;
@@ -40,6 +126,14 @@ export function CodeExample({ variant, locale }: LabExampleProps) {
     >
       {variant === views.long.id ? LONG_CODE : SHORT_CODE}
     </CodeBlock>
+  );
+}
+
+export function MarkdownExample({ variant, locale }: LabExampleProps) {
+  return (
+    <Markdown html size={variant === views.record.id ? "sm" : "md"}>
+      {MARKDOWN[locale]}
+    </Markdown>
   );
 }
 

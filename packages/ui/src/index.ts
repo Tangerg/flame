@@ -304,12 +304,9 @@ export {
   type QuoteSource,
 } from "./quote-source";
 export { TaskListItem } from "./task-list-item";
-export {
-  Callout,
-  CalloutLabelsProvider,
-  type CalloutKind,
-  type CalloutLabels,
-} from "./callout";
+export { Callout, type CalloutKind } from "./callout";
+export { InlineMarkdown, Markdown, type MarkdownProps } from "./markdown";
+export { MarkdownLabelsProvider, type MarkdownLabels } from "./markdown-labels";
 export { DiffStat } from "./diff-stat";
 export { vocab, gap } from "./vocabulary";
 export { toneInk } from "./tone-ink";
@@ -319,7 +316,11 @@ export { selectionTransition } from "./selection-motion";
 export { ContentVisibility, useContentVisible } from "./content-visibility";
 export { Placed, usePlacement, type Placement } from "./placement";
 
-export { remarkCallouts, taskListContent, visibleText } from "./markdown";
+export {
+  remarkCallouts,
+  taskListContent,
+  visibleText,
+} from "./markdown-syntax";
 export {
   isMarkdownFragment,
   rehypeFootnoteLabels,
