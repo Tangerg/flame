@@ -108,7 +108,11 @@ func (s *Handler) verifyComponentContext(ctx context.Context, installation strin
 }
 
 func (s *Handler) sealRealm(ctx context.Context, in protocol.SealRealmRequest) (*protocol.RealmClosure, error) {
-	outstanding, err := s.pluginBrowser.Seal(ctx, framehost.RealmID(in.RealmID))
+	end := s.pluginBrowser.Seal
+	if in.DocumentDestroyed {
+		end = s.pluginBrowser.DocumentDestroyed
+	}
+	outstanding, err := end(ctx, framehost.RealmID(in.RealmID))
 	if err != nil {
 		return nil, browserError(err)
 	}

@@ -4637,6 +4637,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["calls", "output", "status"]),
   ScriptStatus: enumOf(["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"]),
   SealRealmRequest: object({
+    documentDestroyed: flag(),
     realmId: allOf([text(), minLength(1)]),
   }, ["realmId"]),
   Search: object({

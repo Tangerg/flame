@@ -57,6 +57,9 @@ type Use struct {
 
 type SealRealmRequest struct {
 	RealmID PluginBrowserRealmID `json:"realmId"`
+	// DocumentDestroyed says that the browser is taking the document away. What it
+	// still ran ends with it, and it will not prove any exit itself.
+	DocumentDestroyed bool `json:"documentDestroyed,omitempty"`
 }
 
 type RealmClosure struct {

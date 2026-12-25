@@ -37,6 +37,7 @@ export function createInstalledPlugins(
   return {
     access,
     prepareWindowExit: () => modules.close(),
+    leave: () => modules.leave(),
     reload: () => modules.reload(),
     reloadRequired: modules.reloadRequired,
     orphaned: modules.orphaned,

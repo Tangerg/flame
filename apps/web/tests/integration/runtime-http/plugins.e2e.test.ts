@@ -1437,6 +1437,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       { ...pendingExecution, status: "closing" },
     ]);
     expect(await retention()).toEqual(obligations("active"));
+    // A page the browser takes away says so, and leaves nothing for later windows to wait on.
+    const reloaded = await openComponentRealm(
+      fixture,
+      asset(installation.id),
+      capture(installation.id),
+    );
+    const { id: realmId } = reloaded.session;
+    expect(await retention(realmId)).toHaveLength(2);
+    await expect(
+      fixture.client.host.seal(
+        { realmId, documentDestroyed: true },
+        { credential: reloaded.credential, idempotencyKey: crypto.randomUUID() },
+      ),
+    ).resolves.toEqual({ realmId, sealed: true, outstanding: 0 });
+    expect(await retention(realmId)).toEqual([]);
+    await reloaded.vanish();
     await window.vanish();
     expect(await retention()).toEqual(obligations("closing"));
     await fixture.client.close();

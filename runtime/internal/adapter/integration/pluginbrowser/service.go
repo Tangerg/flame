@@ -171,6 +171,19 @@ func (s *Service) Seal(ctx context.Context, realm framehost.RealmID) (int, error
 	if err := s.config.Bridge.SealRealm(ctx, pluginbrowser.FromContext(ctx).Realm); err != nil {
 		return 0, consumerError(err)
 	}
+	return s.outstanding(ctx, realm)
+}
+
+// DocumentDestroyed ends what the document still ran. A document that only seals
+// its Realm has to prove every exit itself, and it is gone before it can.
+func (s *Service) DocumentDestroyed(ctx context.Context, realm framehost.RealmID) (int, error) {
+	if err := s.config.Bridge.DocumentDestroyed(ctx, realm); err != nil {
+		return 0, consumerError(err)
+	}
+	return s.outstanding(ctx, realm)
+}
+
+func (s *Service) outstanding(ctx context.Context, realm framehost.RealmID) (int, error) {
 	s.changed()
 	rows, err := s.config.Bridge.Retained(ctx)
 	if err != nil {

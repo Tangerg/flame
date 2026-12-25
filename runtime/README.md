@@ -762,7 +762,9 @@ acquired `Flame-Use`. Resolve a lost reply of `host.openRealm` or `host.seal`
 with its original key. `host.acquire` names the `command` that the page's
 Frame Runtime issued for it. Do not repeat an acquisition that failed: Frame
 withdraws its command, and with it a Use whose reply was lost. Sealing ends
-access to that realm. An acquired component cannot retarget its captured
+access to that realm. A sealed page still proves each exit itself. Set
+`documentDestroyed` only while the browser discards the document, which ends
+everything it ran at once. An acquired component cannot retarget its captured
 source. `host.acquire` returns the Use and its effective context after parent
 restrictions. Observe `runtime.describe` on that Use to discover its method
 set.

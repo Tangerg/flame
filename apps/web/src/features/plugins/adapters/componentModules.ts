@@ -155,6 +155,7 @@ export class ComponentModules {
   #runtime?: RealmSession;
   #connection?: Promise<void>;
   #retiring?: Promise<void>;
+  #left?: Promise<void>;
   #phase: DocumentPhase = "active";
   readonly #reloadListeners = new Set<() => void>();
 
@@ -652,6 +653,21 @@ export class ComponentModules {
     return { component, signal: scope.lifetime.signal, reload: () => this.reload() };
   }
 
+  // The browser is taking the document away, and what still runs in it ends with it. Proving that
+  // exit by exit takes answers this document will not live to read.
+  leave(): void {
+    const rpc = this.#rpc;
+    const opened = this.#session;
+    if (!rpc || !opened || this.#bootstrap.signal.aborted || this.#addressDisplaced(rpc.generation))
+      return;
+    this.#left ??= rpc.client.host
+      .seal(
+        { realmId: opened.realm.id, documentDestroyed: true },
+        { credential: opened.credential, idempotencyKey: crypto.randomUUID() },
+      )
+      .then(() => {});
+  }
+
   close(): Promise<void> {
     this.#retiring ??= Promise.resolve()
       .then(() => this.#close())
@@ -673,6 +689,8 @@ export class ComponentModules {
   }
 
   async #close(): Promise<void> {
+    // Closing this client now would take the goodbye back.
+    if (this.#left) return this.#left;
     if (this.#connection) await this.#connection;
     await this.#runtime?.close();
     const outcome = await this.#bootstrap.close();

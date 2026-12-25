@@ -253,11 +253,18 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     });
   };
 
-  const unbindPageLifecycle = bindClientPageLifecycle(window, teardown, () => {
-    void connection.access.status.refresh().catch((error: unknown) => {
-      console.error("[desktop] runtime refresh failed:", error);
-    });
-  });
+  const unbindPageLifecycle = bindClientPageLifecycle(
+    window,
+    () => {
+      installedPlugins.leave();
+      teardown();
+    },
+    () => {
+      void connection.access.status.refresh().catch((error: unknown) => {
+        console.error("[desktop] runtime refresh failed:", error);
+      });
+    },
+  );
   const stopDraftWarning = bindDraftExitWarning(window, composer);
   const { endpoint } = connection.access;
   const stopUnseenReload = bindUnseenReload(

@@ -280,9 +280,9 @@ func (r *frameworkRecovery) restore(ctx context.Context) error {
 		return errors.Join(framehost.ErrRecoveryRequired, err)
 	}
 	// Browser executions of an earlier process may stay unproven: their Realms
-	// resume with cleanup-only credentials and cannot admit work, and a
-	// reloaded or closed window never sends their original proofs. Their execution
-	// protection still retains the release content they were planned from.
+	// resume with cleanup-only credentials and cannot admit work, and a window
+	// that crashed never sends their original proofs. Their execution protection
+	// still retains the release content they were planned from.
 	err = r.stores.Admission.Recover(ctx, func(ctx context.Context) error {
 		attempts, err := r.stores.Frame.PendingAttempts(ctx)
 		if err != nil {

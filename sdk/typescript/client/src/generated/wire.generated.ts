@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.13a8f6cfaf01e3d4f492c2226de9389557a967d700864422909ab8451ff883f0";
+export const PROTOCOL_VERSION = "flame.rpc.02779b2c96dbda53f52b3f27df3fc0c4b1927e30eae1eed67d3c52a434f9935e";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -3142,6 +3142,7 @@ export interface ScriptResult {
 export type ScriptStatus = "completed" | "failed" | "timedOut" | "callLimitExceeded" | "outputLimitExceeded" | "resultLimitExceeded" | "canceled";
 
 export interface SealRealmRequest {
+  documentDestroyed?: boolean;
   realmId: string;
 }
 

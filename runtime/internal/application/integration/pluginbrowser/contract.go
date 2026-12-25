@@ -48,6 +48,7 @@ type Service interface {
 	Open(context.Context, OpenRequest) (Session, error)
 	Acquire(context.Context, ComponentRequest, *Binding) (Binding, error)
 	Seal(context.Context, framehost.RealmID) (int, error)
+	DocumentDestroyed(context.Context, framehost.RealmID) (int, error)
 }
 
 var (
