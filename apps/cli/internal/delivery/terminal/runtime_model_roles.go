@@ -49,8 +49,7 @@ func (m *modelConfigScreens) SetModelRole(kind models.RoleKind, argument string)
 	if err != nil {
 		return err
 	}
-	m.tell("changing the " + string(kind) + " model")
-	started := m.tasks.admissionMutation(modelConfigOperation,
+	started := m.tasks.announcing(m, "changing the "+string(kind)+" model").admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (models.Role, error) { return m.service.SetRole(ctx, role) },
 		func(updated models.Role, err error) {
 			if err != nil {

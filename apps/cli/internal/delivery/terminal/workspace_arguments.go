@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -16,18 +15,11 @@ const (
 	baseOption       = "--base"
 	rawOption        = "--raw"
 	limitOption      = "--limit"
-	linesOption      = "--lines"
 	pathOption       = "--path"
-	scanAllOption    = "--scan-all"
 	recursiveOption  = "--recursive"
 	ignoredOption    = "--ignored"
 	globOption       = "--glob"
-	startOption      = "--start"
-	endOption        = "--end"
-	maxBytesOption   = "--max-bytes"
 )
-
-const defaultPreviewLines = 80
 
 type commandOptionCursor struct {
 	remaining string
@@ -138,170 +130,55 @@ func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error
 	return selection, nil
 }
 
-type workspacePreviewSelection struct {
-	path  string
-	lines int
-}
-
-func parseWorkspacePreviewSelection(argument string) (workspacePreviewSelection, error) {
-	selection := workspacePreviewSelection{lines: defaultPreviewLines}
+func parseSearchRequest(root, argument string) (workspace.SearchRequest, error) {
+	request := workspace.SearchRequest{Workspace: root}
 	cursor := newCommandOptionCursor(argument)
 	for {
 		option, ok, err := cursor.Next()
 		if err != nil {
-			return workspacePreviewSelection{}, err
+			return workspace.SearchRequest{}, err
 		}
 		if !ok {
 			break
 		}
-		if option != linesOption {
-			return workspacePreviewSelection{}, errCommandUsage
+		if option != pathOption {
+			return workspace.SearchRequest{}, errCommandUsage
 		}
-		selection.lines, err = cursor.PositiveInt(option)
-		if err != nil {
-			return workspacePreviewSelection{}, err
+		if request.Path, err = cursor.Value(option); err != nil {
+			return workspace.SearchRequest{}, err
 		}
 	}
-	selection.path = cursor.Rest()
-	if selection.path == "" {
-		return workspacePreviewSelection{}, errCommandUsage
+	request.Query = cursor.Rest()
+	if request.Query == "" {
+		return workspace.SearchRequest{}, errCommandUsage
 	}
-	return selection, nil
+	return request, nil
 }
 
-type workspaceSearchSelection struct {
-	query   string
-	path    string
-	limit   workspace.SearchResultLimit
-	scanAll bool
-}
-
-func parseWorkspaceSearchSelection(argument string) (workspaceSearchSelection, error) {
-	selection := workspaceSearchSelection{limit: workspace.DefaultSearchResultLimit()}
+func parseFilesRequest(root, argument string) (workspace.FilesRequest, error) {
+	request := workspace.FilesRequest{Workspace: root}
 	cursor := newCommandOptionCursor(argument)
 	for {
 		option, ok, err := cursor.Next()
 		if err != nil {
-			return workspaceSearchSelection{}, err
-		}
-		if !ok {
-			break
-		}
-		switch option {
-		case pathOption:
-			selection.path, err = cursor.Value(option)
-		case scanAllOption:
-			selection.scanAll = true
-		case limitOption:
-			matches, parseErr := cursor.PositiveInt(option)
-			if parseErr != nil {
-				return workspaceSearchSelection{}, parseErr
-			}
-			selection.limit, err = workspace.NewSearchResultLimit(matches)
-		default:
-			return workspaceSearchSelection{}, errCommandUsage
-		}
-		if err != nil {
-			return workspaceSearchSelection{}, err
-		}
-	}
-	selection.query = cursor.Rest()
-	if selection.query == "" {
-		return workspaceSearchSelection{}, errCommandUsage
-	}
-	return selection, nil
-}
-
-type workspaceFilesSelection struct {
-	path           string
-	glob           string
-	recursive      bool
-	includeIgnored bool
-}
-
-func parseWorkspaceFilesSelection(argument string) (workspaceFilesSelection, error) {
-	selection := workspaceFilesSelection{}
-	cursor := newCommandOptionCursor(argument)
-	for {
-		option, ok, err := cursor.Next()
-		if err != nil {
-			return workspaceFilesSelection{}, err
+			return workspace.FilesRequest{}, err
 		}
 		if !ok {
 			break
 		}
 		switch option {
 		case recursiveOption:
-			selection.recursive = true
+			request.Recursive = true
 		case ignoredOption:
-			selection.includeIgnored = true
+			request.IncludeIgnored = true
 		case globOption:
-			selection.glob, err = cursor.Value(option)
-			if err != nil {
-				return workspaceFilesSelection{}, err
+			if request.Glob, err = cursor.Value(option); err != nil {
+				return workspace.FilesRequest{}, err
 			}
 		default:
-			return workspaceFilesSelection{}, errCommandUsage
+			return workspace.FilesRequest{}, errCommandUsage
 		}
 	}
-	selection.path = cursor.Rest()
-	return selection, nil
-}
-
-type workspaceReadSelection struct {
-	path      string
-	lineRange workspace.ReadLineRange
-	byteLimit workspace.ReadByteLimit
-}
-
-func parseWorkspaceReadSelection(argument string) (workspaceReadSelection, error) {
-	selection := workspaceReadSelection{
-		lineRange: workspace.WholeFileReadRange(),
-		byteLimit: workspace.DefaultReadByteLimit(),
-	}
-	cursor := newCommandOptionCursor(argument)
-	startLine, endLine, err := parseWorkspaceReadOptions(cursor, &selection)
-	if err != nil {
-		return workspaceReadSelection{}, err
-	}
-	selection.path = cursor.Rest()
-	if selection.path == "" {
-		return workspaceReadSelection{}, errCommandUsage
-	}
-	switch {
-	case startLine == nil && endLine != nil:
-		return workspaceReadSelection{}, errors.New("option --end requires --start")
-	case startLine != nil && endLine == nil:
-		selection.lineRange, err = workspace.NewReadTailRange(*startLine)
-	case startLine != nil && endLine != nil:
-		selection.lineRange, err = workspace.NewReadLineRange(*startLine, *endLine)
-	}
-	if err != nil {
-		return workspaceReadSelection{}, err
-	}
-	return selection, nil
-}
-
-func parseWorkspaceReadOptions(cursor *commandOptionCursor, selection *workspaceReadSelection) (startLine, endLine *int, err error) {
-	for {
-		option, ok, err := cursor.Next()
-		if err != nil || !ok {
-			return startLine, endLine, err
-		}
-		value, err := cursor.PositiveInt(option)
-		switch {
-		case option != startOption && option != endOption && option != maxBytesOption:
-			return nil, nil, errCommandUsage
-		case err != nil:
-			return nil, nil, err
-		case option == startOption:
-			startLine = &value
-		case option == endOption:
-			endLine = &value
-		default:
-			if selection.byteLimit, err = workspace.NewReadByteLimit(value); err != nil {
-				return nil, nil, err
-			}
-		}
-	}
+	request.Path = cursor.Rest()
+	return request, nil
 }

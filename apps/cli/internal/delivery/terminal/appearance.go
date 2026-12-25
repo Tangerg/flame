@@ -57,6 +57,13 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 	return appearance, nil
 }
 
+// searchedTheme makes the current match of a search stand out from the others.
+// They have the band of a selection, and it would only get another text color.
+func searchedTheme(theme kit.Theme) kit.Theme {
+	theme.Accent = theme.Selection.Merge(theme.Accent).Merge(grid.Style{Attr: grid.Bold | grid.Underline})
+	return theme
+}
+
 // Quieter text is mixed from the terminal's own two colors until it has this
 // contrast. One share for every terminal would read well on a dark background
 // and vanish on a light one. Where the two colors are too close for that, the

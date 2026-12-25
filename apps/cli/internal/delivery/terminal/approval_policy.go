@@ -334,8 +334,7 @@ func ruleEffect(rule protocol.Rule) string {
 func (p *approvalScreens) ShowRules(identity string) error {
 	identity = strings.TrimSpace(identity)
 	sessionID := p.session.current.ID
-	p.tell("loading the approval rules")
-	if !p.tasks.session(approvalRuleOperation,
+	if !p.tasks.announcing(p, "loading the approval rules").session(approvalRuleOperation,
 		func(ctx context.Context) ([]protocol.Rule, error) {
 			set, err := p.service.ListRules(ctx, sessionID)
 			return set.Data, err
@@ -376,8 +375,7 @@ func (p *approvalScreens) confirmForget(rule protocol.Rule) {
 
 func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest) {
 	sessionID := p.session.current.ID
-	p.tell("forgetting the rule")
-	if !p.tasks.admissionMutation(approvalRuleOperation,
+	if !p.tasks.announcing(p, "forgetting the rule").admissionMutation(approvalRuleOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, p.service.RemoveRule(ctx, request)
 		},
@@ -403,8 +401,7 @@ func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) error
 	action := "global " + string(request.Spec.Decision)
 	p.confirm("Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
 		rule := action + " for " + source
-		p.tell("remembering " + rule)
-		if !p.tasks.admissionMutation(approvalRuleOperation,
+		if !p.tasks.announcing(p, "remembering "+rule).admissionMutation(approvalRuleOperation,
 			func(ctx context.Context) (struct{}, error) {
 				return struct{}{}, p.service.PutRule(ctx, request)
 			},

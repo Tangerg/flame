@@ -73,9 +73,8 @@ func (r *agentReview) abortRun(reason string) {
 func (r *agentReview) resumeInterrupts(review *interruptReview) {
 	b := r.browser
 	b.closeAgentReview()
-	r.tell("sending your decisions")
 	slot := agentReviewOperation.forTarget(r.sessionID)
-	if !b.tasks.application(slot, func(ctx context.Context) (struct{}, error) {
+	if !b.tasks.announcing(r, "sending your decisions").application(slot, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, r.submit(ctx, review)
 	}, func(_ struct{}, err error) {
 		if err != nil {

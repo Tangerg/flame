@@ -56,6 +56,8 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.prompt.approvals = a.screens.approvals
 	a.screens.inspection = &workspaceScreens{screenHost: host, service: a.runtime}
 	a.screens.inspection.buildChangeList()
+	a.screens.inspection.buildFileList()
+	a.screens.inspection.buildMatchList()
 	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options, header: a.header}
 	a.screens.modelConfig = &modelConfigScreens{screenHost: host, service: a.runtime}
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}

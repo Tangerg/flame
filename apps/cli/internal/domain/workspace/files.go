@@ -9,7 +9,11 @@ import (
 )
 
 type FileListing struct {
-	Entries []protocol.FileEntry
+	// Directory is relative to the workspace, and empty for the workspace itself.
+	Directory string
+	Entries   []protocol.FileEntry
+	// More reports that there are entries which the listing leaves out.
+	More bool
 }
 
 func (f FileListing) Validate() error {
@@ -41,8 +45,8 @@ func (f FilesRequest) Validate() error {
 type ReadRequest struct {
 	Workspace string
 	Path      string
-	Range     ReadLineRange
-	ByteLimit ReadByteLimit
+	// FirstLine is where to start. Zero means the start of the file.
+	FirstLine int
 }
 
 func (r ReadRequest) Validate() error {
@@ -56,40 +60,30 @@ func (r ReadRequest) Validate() error {
 	}
 }
 
+// FileContent is one window of a file.
 type FileContent struct {
-	Content string
-
-	Truncated bool
-	StartLine int
-	EndLine   int
+	Path string
+	// Text goes without the last line ending. It has no lines, and FirstLine is
+	// zero, when not even one fits in the window.
+	Text      string
+	FirstLine int
+	// More reports that the file goes on after the last line.
+	More bool
 }
 
 func (f FileContent) Validate() error {
-	switch {
-	case (f.StartLine == 0) != (f.EndLine == 0):
-		return errors.New("file content window is incomplete")
-	case f.StartLine == 0 && f.Content != "":
+	if f.FirstLine == 0 && f.Text != "" {
 		return errors.New("file content omitted its served window")
-	case f.EndLine > 0 && f.EndLine < f.StartLine:
-		return errors.New("file content window is reversed")
-	default:
-		return nil
 	}
+	return nil
 }
 
-func (f FileContent) Window() string {
-	if f.StartLine == 0 {
-		return "no complete lines"
-	}
-	return fmt.Sprintf("lines %d-%d", f.StartLine, f.EndLine)
-}
+func (f FileContent) LastLine() int { return f.FirstLine + strings.Count(f.Text, "\n") }
 
 type SearchRequest struct {
 	Workspace string
 	Query     string
 	Path      string
-	Limit     SearchResultLimit
-	ScanAll   bool
 }
 
 func (s SearchRequest) Validate() error {

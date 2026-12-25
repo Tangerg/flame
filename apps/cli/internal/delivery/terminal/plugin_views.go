@@ -455,8 +455,7 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 		return
 	}
 	slot := pluginViewSlot(view, action, key)
-	p.tell(strings.ToLower(action.Title) + format.Separator + view.Title)
-	started := p.tasks.application(pluginViewOperation,
+	started := p.tasks.announcing(p, strings.ToLower(action.Title)+format.Separator+view.Title).application(pluginViewOperation,
 		func(ctx context.Context) (struct{}, error) {
 			request, err := view.ActionRequest(action, here, row, form)
 			if err != nil {

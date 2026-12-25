@@ -108,7 +108,6 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 }
 
 func (l *sessionLifecycle) loadWorkspaceChoices() {
-	l.sessions.tell("loading the workspaces")
 	currentWorkspace := l.state.current.Workspace.Path
 	var dashboard *agentDashboard
 	if l.sessions.dashboardOpen() {
@@ -116,7 +115,7 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 		currentWorkspace = dashboard.workspace
 	}
 	recentWorkspaces := l.workbench.Workspaces()
-	l.tasks.session(workspaceQueryOperation,
+	l.tasks.announcing(l.sessions, "loading the workspaces").session(workspaceQueryOperation,
 		func(ctx context.Context) ([]workspaceChoice, error) {
 			known, err := l.runtime.List(ctx)
 			if err != nil {

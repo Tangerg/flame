@@ -99,7 +99,7 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktre
 	location, target := d.workspace, d.target
 	draft := d.editor.Controller().Text()
 	retained := b.pendingWorktree != nil && b.pendingWorktree.commandID == creation.commandID
-	if !b.tasks.application(worktreeCreationOperation, func(ctx context.Context) (workspace.TaskDirectory, error) {
+	if !b.tasks.announcing(b, "creating a worktree from HEAD").application(worktreeCreationOperation, func(ctx context.Context) (workspace.TaskDirectory, error) {
 		mode, err := b.replayPolicy.Delivery(creation.guard, retained)
 		if err != nil {
 			return workspace.TaskDirectory{}, err
@@ -126,7 +126,5 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktre
 		b.tell("worktree ready · " + task.Workspace.Path)
 	}) {
 		b.warn(worktreeCreationOperation.busy().Error())
-		return
 	}
-	b.tell("creating worktree from HEAD…")
 }

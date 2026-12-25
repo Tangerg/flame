@@ -22,8 +22,7 @@ func (m *modelConfigScreens) TestConfiguredProvider(providerID string) error {
 	if err := flamemodel.ValidateProviderIdentity(providerID); err != nil {
 		return fmt.Errorf("provider test: %w", err)
 	}
-	m.tell("testing the provider " + providerID)
-	started := m.tasks.admissionMutation(modelConfigOperation,
+	started := m.tasks.announcing(m, "testing the provider "+providerID).admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (protocol.ProbeState, error) {
 			return m.service.TestProvider(ctx, providerID)
 		},
@@ -46,8 +45,7 @@ func (m *modelConfigScreens) ConfigureProvider(providerID string) error {
 		return fmt.Errorf("provider configuration: %w", err)
 	}
 	presentation := m.session.context
-	m.tell("loading the provider " + providerID)
-	started := m.tasks.application(modelConfigOperation,
+	started := m.tasks.announcing(m, "loading the provider "+providerID).application(modelConfigOperation,
 		func(ctx context.Context) (protocol.Provider, error) {
 			return m.service.Provider(ctx, providerID)
 		},
@@ -220,8 +218,7 @@ func providerUpdate(provider protocol.Provider, baseMode formChange, baseURL str
 }
 
 func (m *modelConfigScreens) updateProvider(update protocol.UpdateProviderRequest) {
-	m.tell("saving the provider " + update.Provider)
-	started := m.tasks.admissionMutation(modelConfigOperation,
+	started := m.tasks.announcing(m, "saving the provider "+update.Provider).admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (protocol.Provider, error) {
 			return m.service.UpdateProvider(ctx, update)
 		},

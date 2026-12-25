@@ -81,7 +81,7 @@ func (t *transcriptView) resetWindow() {
 			Key: "conversation-window", KeepCompleted: t.retain,
 			Retired: t.retire, Gesture: t.handleGesture,
 		},
-		Scope: t.theme.Scope(),
+		Scope: searchedTheme(t.theme).Scope(),
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()

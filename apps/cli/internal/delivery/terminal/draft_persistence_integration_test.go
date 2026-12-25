@@ -39,10 +39,10 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 	}
 	replaceDraft := func() {
 		t.Helper()
-		if !host.Send(input.Key{Code: input.Character, Rune: 'a', Mods: input.Alt}) || !host.Type("/preview ") {
+		if !host.Send(input.Key{Code: input.Character, Rune: 'a', Mods: input.Alt}) || !host.Type("/browse ") {
 			t.Fatal("terminal refused to replace the selected draft")
 		}
-		host.Shows(t, "/preview")
+		host.Shows(t, "/browse")
 	}
 	replaceDraft()
 	const writeFailure = "could not save the draft"
@@ -56,7 +56,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 	replaceDraft()
 	host.Until(t, "the same draft to be saved after the write failure", func() bool {
 		draft, _ := currentStore().Draft(source.ID)
-		return draft.Text == "/preview "
+		return draft.Text == "/browse "
 	})
 	host.Hides(t, writeFailure)
 }

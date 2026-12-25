@@ -649,7 +649,7 @@ also works. `/worktree` opens the Git worktree picker and `/resume` searches
 the loaded agents. Use `/group`, `/pending`, `/shortcuts` and `/vim-mode`
 from either input.
 
-`/browse`, `/grep`, `/preview`, `/read`, `/diff` and `/changes` use the target
+`/browse`, `/grep`, `/read`, `/diff` and `/changes` use the target
 workspace. `/usage [days]` shows Runtime totals and includes the selected
 session when replying. In a reply, use `/queue` to inspect waiting prompts,
 `/copy-last` to copy the last answer, or `/open`, `/pin`, `/rename <title>`,
@@ -662,8 +662,8 @@ in this dashboard. Choose another worktree to isolate the next task. Closing
 the dashboard leaves created worktrees in place.
 
 Relative attachment paths start in the CLI's local directory (`--cwd`).
-`/attach @` completes paths there. In `/read @`, `/preview @` and `/diff @`,
-the same key completes a path in the target Runtime workspace.
+`/attach @` completes paths there. In `/read @` and `/diff @`, the same key
+completes a path in the target Runtime workspace.
 Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. A submitted command reuses its captured files on replay.
@@ -702,8 +702,10 @@ session. An answer that never left opens again in its form for you to submit.
   with the merge base instead of `HEAD`, `--raw` shows the original patch and
   `--limit N` stops after that many rows. A copy of them, or of a patch in the
   conversation, is text that `git apply` accepts.
-  `/preview [--lines N] <path>` reads the first 80 lines by default.
-  `/grep --scan-all` continues through the catalog within Runtime's source budget.
+- `/browse [path]` lists a folder and `/grep <text>` the lines that contain a
+  text, in any letter case. `Enter` opens the folder, or the file at that line,
+  and `b` goes back to the list. `/read <path>:<line>` opens a file at a line.
+  A long file opens in parts, and its title names the command for the next one.
 - `/mcp-tools` lists tools by server and `/mcp-tools <server>` reads their full
   descriptions and schemas. MCP commands accept a server name while it is unique.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default

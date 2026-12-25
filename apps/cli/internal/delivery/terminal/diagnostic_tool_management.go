@@ -48,8 +48,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 		return err
 	}
 	bound := d.session.current.Workspace
-	d.tell("running the diagnostic tool " + identity)
-	started := d.tasks.session(diagnosticToolOperation,
+	started := d.tasks.announcing(d, "running the diagnostic tool "+identity).session(diagnosticToolOperation,
 		func(ctx context.Context) (diagnosticInvocationResult, error) {
 			tools, err := d.service.ListDiagnosticTools(ctx)
 			if err != nil {

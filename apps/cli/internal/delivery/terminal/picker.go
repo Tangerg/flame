@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -36,6 +37,36 @@ type candidateRow struct {
 	// Without it a detail ends at the right edge, which otherwise is for aside.
 	column int
 	aside  text.Line
+	// paths reports that the labels are places in files. A long one loses its
+	// start, and a detail is what stands there rather than a list of labels.
+	paths bool
+}
+
+func (r candidateRow) shorten(label text.Line, width int, ellipsis string) text.Line {
+	if r.paths {
+		return pathEnd(label, width, ellipsis)
+	}
+	return label.Truncate(width, ellipsis)
+}
+
+// pathEnd leaves out the folders that do not fit.
+func pathEnd(path text.Line, width int, ellipsis string) text.Line {
+	total := path.Width()
+	if total <= width {
+		return path
+	}
+	room := width - text.Width(ellipsis)
+	if room <= 0 {
+		return nil
+	}
+	from := path.OffsetAt(total - room)
+	if path.ColumnOf(from) < total-room {
+		from = path.NextCluster(from)
+	}
+	if folder := strings.IndexByte(path.String()[from:], '/'); folder > 0 {
+		from += folder
+	}
+	return append(text.Of(ellipsis, path[0].Style), path.Slice(from, path.ByteLen())...)
 }
 
 func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
@@ -60,12 +91,21 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 	}
 	label := text.Highlight(item.DisplayLabel(), item.LabelMatches, band, marked)
 	detail := func(width int) text.Line {
-		return text.Highlight(fitStatusLabels(item.Detail, width), item.DetailMatches, muted, marked).Truncate(width, look.Ellipsis)
+		shown := item.Detail
+		if !r.paths {
+			shown = fitStatusLabels(shown, width)
+		}
+		return text.Highlight(shown, item.DetailMatches, muted, marked).Truncate(width, look.Ellipsis)
 	}
 	room := right - left
 	if r.column > 0 {
-		used := label.Truncate(room, look.Ellipsis).Draw(view.View, left, 0)
-		column := left + max(used+columnGap, min(r.column, width/3))
+		column, limit := min(r.column, width/3), room
+		if r.paths {
+			column = min(r.column, room/2)
+			limit = column - columnGap
+		}
+		used := r.shorten(label, limit, look.Ellipsis).Draw(view.View, left, 0)
+		column = left + max(used+columnGap, column)
 		detail(right-column).Draw(view.View, column, 0)
 		return
 	}
@@ -75,7 +115,7 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		shown.Draw(view.View, right-shown.Width(), 0)
 		room -= shown.Width() + columnGap
 	}
-	label.Truncate(room, look.Ellipsis).Draw(view.View, left, 0)
+	r.shorten(label, room, look.Ellipsis).Draw(view.View, left, 0)
 }
 
 // picker finds one of many choices with a search field above them.
@@ -97,10 +137,11 @@ type pickerConfig[T any] struct {
 	source func(context.Context, string, func(base.Matches[T]))
 	// key names a choice, so the selection follows it through a refresh.
 	key func(T) string
-	// label, detail and aside are drawn as in [candidateRow].
+	// label, detail, aside, column and paths are as in [candidateRow].
 	label, detail func(T) string
 	aside         func(T) text.Line
 	column        int
+	paths         bool
 	indicator     func(T) text.Line
 	// matched marks what source has found.
 	matched func(T) (label, detail []int)
@@ -339,7 +380,7 @@ func (p *picker[T]) row(view base.RowView, row base.Row[T]) {
 			candidate.DetailMatches = append(candidate.DetailMatches, at-start)
 		}
 	}
-	painter := candidateRow{theme: p.theme, column: p.column, aside: aside}
+	painter := candidateRow{theme: p.theme, column: p.column, aside: aside, paths: p.paths}
 	if p.indicator != nil {
 		painter.lead = p.indicator(row.Item)
 	}

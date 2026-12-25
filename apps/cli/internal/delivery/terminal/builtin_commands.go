@@ -149,12 +149,9 @@ func workspaceCommands(root func(*app) string) []localCommand {
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspaces", Title: "inspect runtime-known workspaces"}, Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaces(); return nil }},
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "changes", Title: "list changed files"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, _ string) error { a.screens.inspection.ShowWorkspaceChanges(root(a)); return nil }},
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "diff", Title: "read the workspace diff", Arguments: extensions.Optional("[--base] [--raw] [--limit N] [path]")}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(a *app, argument string) error { return a.screens.inspection.ShowWorkspaceDiff(root(a), argument) }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "preview", Title: "preview a file", Arguments: extensions.Required("[--lines N] <path>")}, Run: func(a *app, argument string) error {
-			return a.screens.inspection.PreviewWorkspaceFile(root(a), argument)
-		}},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "find literal text in files", Arguments: extensions.Required("[--path PATH] [--limit N] [--scan-all] <text>")}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "find literal text in files", Arguments: extensions.Required("[--path PATH] <text>")}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "browse", Title: "browse files", Arguments: extensions.Optional("[--recursive] [--ignored] [--glob PATTERN] [path]")}, Run: func(a *app, argument string) error { return a.screens.inspection.BrowseWorkspace(root(a), argument) }},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "read a file", Arguments: extensions.Required("[--start N] [--end N] [--max-bytes N] <path>")}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "read a file", Arguments: extensions.Required("<path>[:line]")}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(root(a), argument) }},
 	)
 }
 

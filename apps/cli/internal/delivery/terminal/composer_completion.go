@@ -20,9 +20,9 @@ const commandDetailColumn = 20
 // candidateRow lists commands in columns and leaves the details of files at the
 // right edge.
 func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Candidate]) {
-	painter := candidateRow{theme: c.theme}
+	painter := candidateRow{theme: c.theme, paths: true}
 	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
-		painter.column, painter.aside = commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
+		painter.paths, painter.column, painter.aside = false, commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
 		// A Run can start or end while the suggestions are open.
 		if detail := c.detail(name); detail != row.Item.Detail {
 			row.Item.Detail, row.Item.DetailMatches = detail, nil

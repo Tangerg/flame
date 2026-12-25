@@ -54,7 +54,7 @@ func (d *agentDashboard) fileCompletion(runtime Workspaces) fileCompletion {
 	switch name {
 	case "attach":
 		return d.editor.localFiles("local files", "path", d.insertPath)
-	case "read", "preview", "diff":
+	case "read", "diff":
 		files.hint, files.accept = "path", d.insertPath
 	}
 	return files

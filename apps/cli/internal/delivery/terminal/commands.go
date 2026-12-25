@@ -234,12 +234,11 @@ func isAllArgument(argument string) bool { return strings.EqualFold(argument, al
 
 func (e *localExtensions) executeCommand(pluginID string, command extensions.SlashCommand, argument string, accept func()) {
 	name := command.Descriptor.Name
-	e.status.tell("running /" + name)
 	request := extensions.CommandRequest{
 		Argument: strings.TrimLeftFunc(argument, unicode.IsSpace), Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
 		LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),
 	}
-	started := e.tasks.session(pluginCommandSlot(pluginID),
+	started := e.tasks.announcing(e.status, "running /"+name).session(pluginCommandSlot(pluginID),
 		func(ctx context.Context) (extensions.CommandResult, error) {
 			return executeCommandSafely(ctx, command, request)
 		},

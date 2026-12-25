@@ -46,8 +46,7 @@ func (l *sessionLifecycle) reviewRollback(question string, target conversation.R
 		previews []session.RollbackPreview
 		withheld error
 	}
-	l.status.tell("loading the rollback preview")
-	if !l.tasks.session(sessionOutputOperation,
+	if !l.tasks.announcing(l.status, "loading the rollback preview").session(sessionOutputOperation,
 		func(ctx context.Context) (review, error) {
 			var result review
 			for _, scope := range scopes {

@@ -75,16 +75,18 @@ const (
 )
 
 type toolSection struct {
-	Title     string
-	Style     toolSectionStyle
-	Language  string
-	Text      string
-	Change    workspace.FileDiff
-	Steps     []protocol.PlanStep
-	Table     factTable
-	Facts     []fact
-	FirstLine int
-	Links     bool
+	Title    string
+	Style    toolSectionStyle
+	Language string
+	Text     string
+	Change   workspace.FileDiff
+	Steps    []protocol.PlanStep
+	Table    factTable
+	Facts    []fact
+	// FirstLine numbers the lines of the text, and MarkedLine is the number that
+	// stands out, if any.
+	FirstLine, MarkedLine int
+	Links                 bool
 }
 
 // heading keeps the size of a change beside the file it names.

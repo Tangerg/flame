@@ -42,10 +42,10 @@ func (c changeChoice) path() string {
 
 func (w *workspaceScreens) buildChangeList() {
 	w.changes = newPickerDialog(pickerDialogConfig[changeChoice]{
-		stack: w.stack, title: "Workspace changes", verb: always[changeChoice]("read diff"),
+		stack: w.stack, title: "Workspace changes", verb: always[changeChoice]("read diff"), stays: true, dismissed: w.forgetChoice,
 		pickerConfig: pickerConfig[changeChoice]{
-			placeholder: "search changed files",
-			key:         changeChoice.path,
+			placeholder: "search changed files", paths: true,
+			key: changeChoice.path,
 			label: func(files changeChoice) string {
 				if len(files) > 1 {
 					return "All " + countedNoun(len(files), "file")
@@ -70,7 +70,7 @@ func (w *workspaceScreens) buildChangeList() {
 			choose: func(files changeChoice) {
 				w.showDiff(workspace.DiffRequest{
 					Workspace: w.changed, Path: files.path(), Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
-				}, func() { w.changes.dialog.Show() })
+				}, w.changes.dialog)
 			},
 		},
 	})
@@ -79,8 +79,7 @@ func (w *workspaceScreens) buildChangeList() {
 const readWorkspaceChanges = "read the workspace changes"
 
 func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
-	w.tell("reading the workspace changes")
-	w.tasks.session(workspaceQueryOperation,
+	w.tasks.announcing(w, "reading the workspace changes").session(workspaceQueryOperation,
 		func(ctx context.Context) ([]workspace.Change, error) { return w.service.Changes(ctx, path) },
 		func(changes []workspace.Change, err error) {
 			switch {

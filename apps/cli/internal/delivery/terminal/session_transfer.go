@@ -23,8 +23,7 @@ func availableWithSessionTransfer(a *app) extensions.CommandAvailability {
 func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() bool) error {
 	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
 	workspaceID := l.state.current.Workspace.ID
-	l.status.tell("checking the session archive")
-	started := l.tasks.session(sessionOutputOperation,
+	started := l.tasks.announcing(l.status, "checking the session archive").session(sessionOutputOperation,
 		func(ctx context.Context) (session.ImportChoices, error) {
 			artifact, err := sessionartifact.Store{}.Load(ctx, workspace, path)
 			if err != nil {

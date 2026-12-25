@@ -172,12 +172,11 @@ func (r *runs) detachBlocker() error {
 }
 
 func (l *sessionLifecycle) runSessionChangeStep[T any](doing string, work func(context.Context) (T, error), apply func(T, error)) {
-	l.status.tell(doing)
 	settle := func(result T, err error) {
 		l.status.tell("")
 		apply(result, err)
 	}
-	if !l.tasks.sessionFence(sessionChangeOperation, work, settle) {
+	if !l.tasks.announcing(l.status, doing).sessionFence(sessionChangeOperation, work, settle) {
 		var zero T
 		settle(zero, sessionChangeOperation.busy())
 	}

@@ -128,8 +128,7 @@ func (s *skillScreens) changeSkillState(text wording, name string, state protoco
 	if name == "" {
 		return errors.New("a skill name is required")
 	}
-	s.tell(text.doing + name)
-	started := s.tasks.admissionMutation(skillOperation,
+	started := s.tasks.announcing(s, text.doing+name).admissionMutation(skillOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, s.service.SetSkillState(ctx, name, state)
 		},
@@ -186,8 +185,7 @@ func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict ski
 		return errors.New("a proposal name, scope/name or scope/name@version is required")
 	}
 	bound := s.session.current.Workspace
-	s.tell("loading the skill proposal " + identity)
-	started := s.tasks.session(skillOperation,
+	started := s.tasks.announcing(s, "loading the skill proposal "+identity).session(skillOperation,
 		func(ctx context.Context) (protocol.SkillProposal, error) {
 			proposals, err := s.service.Proposals(ctx, bound.ID)
 			if err != nil {
@@ -239,8 +237,7 @@ func (s *skillScreens) confirmSkillProposalDecision(decision protocol.SkillPropo
 
 func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verdict skillProposalVerdict) {
 	text := verdict.wording(proposal.Name)
-	s.tell(text.doing)
-	started := s.tasks.admissionMutation(skillOperation,
+	started := s.tasks.announcing(s, text.doing).admissionMutation(skillOperation,
 		func(ctx context.Context) (protocol.Publication, error) {
 			return s.service.ReviewSkill(ctx, proposal, protocol.SkillDecision(verdict))
 		},

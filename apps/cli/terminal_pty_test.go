@@ -1382,6 +1382,40 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveFilesOpenFromTheirLists(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	lines := slices.Repeat([]string{"filler"}, 300)
+	lines[249] = "the needle"
+	for name, contents := range map[string]string{"docs/guide.md": "GUIDE_TEXT", "long.txt": strings.Join(lines, "\n")} {
+		path := filepath.Join(hosted.workspace, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/browse\r")
+	waitForVisibleTerminalText(t, session, "search files", "docs/", "long.txt")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Files in docs", "guide.md")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "GUIDE_TEXT", "b list")
+	writeTerminalInput(t, session, "b")
+	waitForVisibleTerminalText(t, session, "Files in docs", "guide.md")
+	writeTerminalInput(t, session, "\x1b")
+	waitForVisibleTerminalText(t, session, "Quick actions")
+	writeTerminalInput(t, session, "/grep NEEDLE\r")
+	waitForVisibleTerminalText(t, session, `1 match for "NEEDLE"`, "long.txt:250")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "250│ the needle")
+	writeTerminalInput(t, session, "b")
+	waitForVisibleTerminalText(t, session, `1 match for "NEEDLE"`)
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	project := filepath.Join(hosted.workspace, "mobile")
@@ -1401,10 +1435,10 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "the workspace is missing", "New agent in ")
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
-	writeTerminalInput(t, session, "/preview @pl")
+	writeTerminalInput(t, session, "/read @pl")
 	waitForVisibleTerminalText(t, session, "files · mobile", "@plan.md", "tab path")
 	writeTerminalInput(t, session, "\t\r")
-	waitForVisibleTerminalText(t, session, "File preview", "MOBILE_VERSION")
+	waitForVisibleTerminalText(t, session, "plan.md", "1 line", "MOBILE_VERSION")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
 	writeTerminalInput(t, session, "/rename Wrong target\r")
@@ -1418,7 +1452,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "\ta:Mobile run")
 	waitForVisibleTerminalText(t, session, "❯ a:Mobile run")
 	writeTerminalInput(t, session, "\t/read plan.md\r")
-	waitForVisibleTerminalText(t, session, "Workspace file", "MOBILE_VERSION")
+	waitForVisibleTerminalText(t, session, "plan.md", "1 line", "MOBILE_VERSION")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "Reply to ")
 	writeTerminalInput(t, session, "/help\r")

@@ -211,18 +211,18 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 		return workspace.Diff{}, err
 	}
 	query := protocol.GetDiffRequest{WorkspaceID: workspaceID, Mode: cmp.Or(request.Mode, protocol.CompareAll), Format: cmp.Or(request.Format, protocol.DiffFormatRows)}
-	if request.Path != "" {
-		path := filepath.ToSlash(filepath.Clean(request.Path))
-		if !filepath.IsLocal(path) {
-			return workspace.Diff{}, classifyError(protocol.ErrPathForbidden)
-		}
+	path, err := workspacePath(request.Workspace, request.Path)
+	if err != nil {
+		return workspace.Diff{}, err
+	}
+	if path != "" {
 		list, err := r.changes(ctx, workspaceID, query.Mode)
 		if err != nil {
 			return workspace.Diff{}, err
 		}
 		query.Revision, query.ChangeIDs = list.Comparison.Revision, []string{}
 		for _, file := range list.Data {
-			if path == "." || file.Path == path || file.OldPath == path || strings.HasPrefix(file.Path, path+"/") {
+			if file.Path == path || file.OldPath == path || strings.HasPrefix(file.Path, path+"/") {
 				query.ChangeIDs = append(query.ChangeIDs, file.ID)
 			}
 		}
@@ -271,13 +271,13 @@ func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest
 	if err := request.Validate(); err != nil {
 		return protocol.Search{}, err
 	}
-	root, err := r.Resolve(ctx, request.Workspace)
+	root, path, err := r.locate(ctx, request.Workspace, request.Path)
 	if err != nil {
 		return protocol.Search{}, err
 	}
 	value, err := r.client.SearchFiles(ctx, protocol.SearchFilesRequest{
-		WorkspaceID: root.ID, Query: request.Query, In: protocol.SearchContent, Directory: request.Path,
-		PageQuery: protocol.PageQuery{Limit: protocolOptionalPositiveInt(request.Limit.Matches())}, ScanAll: request.ScanAll,
+		WorkspaceID: root.ID, Query: request.Query, In: protocol.SearchContent, Directory: path,
+		PageQuery: protocol.PageQuery{Limit: new(pagination.MaximumPageSize)},
 	})
 	if err != nil {
 		return protocol.Search{}, classifyError(err)
@@ -291,6 +291,35 @@ func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest
 		}
 	}
 	return *value, nil
+}
+
+func (r *Connection) locate(ctx context.Context, root, name string) (workspace.Workspace, string, error) {
+	target, err := r.Resolve(ctx, root)
+	if err != nil {
+		return workspace.Workspace{}, "", err
+	}
+	path, err := workspacePath(target.Path, name)
+	return target, path, err
+}
+
+// workspacePath turns a path as people type it into the form that Runtime takes:
+// relative to the workspace, and empty for the workspace itself.
+func workspacePath(root, name string) (string, error) {
+	path := filepath.Clean(name)
+	if filepath.IsAbs(path) {
+		relative, err := filepath.Rel(root, path)
+		if err != nil {
+			return "", classifyError(protocol.ErrPathForbidden)
+		}
+		path = relative
+	}
+	switch {
+	case path == ".":
+		return "", nil
+	case !filepath.IsLocal(path):
+		return "", classifyError(protocol.ErrPathForbidden)
+	}
+	return filepath.ToSlash(path), nil
 }
 
 func validateFilePage(page *protocol.Files, cursor string, limit int) error {
@@ -336,18 +365,18 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 	if err := request.Validate(); err != nil {
 		return workspace.FileListing{}, err
 	}
-	root, err := r.Resolve(ctx, request.Workspace)
+	root, path, err := r.locate(ctx, request.Workspace, request.Path)
 	if err != nil {
 		return workspace.FileListing{}, err
 	}
-	result := workspace.FileListing{}
+	result := workspace.FileListing{Directory: path}
 	var pages pagination.Traversal
 	for {
 		if err := context.Cause(ctx); err != nil {
 			return workspace.FileListing{}, err
 		}
 		page, err := r.client.ListFiles(ctx, protocol.ListFilesRequest{
-			WorkspaceID: root.ID, Directory: request.Path, Glob: request.Glob,
+			WorkspaceID: root.ID, Directory: path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
 			PageQuery: protocol.PageQuery{Limit: new(workspaceFilePageLimit), Cursor: pages.Cursor()},
 		})
@@ -361,11 +390,9 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		if err := pages.Advance(page.NextCursor); err != nil {
 			return workspace.FileListing{}, runtimeContractViolation("list workspace files: %v", err)
 		}
-		if pages.Cursor() == "" {
+		result.More = pages.Cursor() != ""
+		if !result.More || pages.Pages() >= maximumWorkspaceFilePageRequests {
 			break
-		}
-		if pages.Pages() >= maximumWorkspaceFilePageRequests {
-			return workspace.FileListing{}, runtimeContractViolation("list workspace files exceeded its %d-page traversal capacity", maximumWorkspaceFilePageRequests)
 		}
 	}
 	if err := result.Validate(); err != nil {
@@ -378,18 +405,13 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	if err := request.Validate(); err != nil {
 		return workspace.FileContent{}, err
 	}
-	start, end := request.Range.Bounds()
-	root, err := r.Resolve(ctx, request.Workspace)
+	root, path, err := r.locate(ctx, request.Workspace, request.Path)
 	if err != nil {
 		return workspace.FileContent{}, err
 	}
-	var count *int
-	if end != 0 {
-		count = new(end - start + 1)
-	}
 	value, err := r.client.ReadFile(ctx, protocol.ReadFileRequest{
-		WorkspaceID: root.ID, Path: request.Path, Mode: protocol.ReadText,
-		FirstLine: protocolOptionalPositiveInt(start), LineCount: count, ByteLimit: protocolOptionalPositiveInt(request.ByteLimit.Bytes()),
+		WorkspaceID: root.ID, Path: path, Mode: protocol.ReadText,
+		FirstLine: protocolOptionalPositiveInt(request.FirstLine),
 	})
 	if err != nil {
 		return workspace.FileContent{}, classifyError(err)
@@ -397,7 +419,10 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	if value == nil || value.Text == nil {
 		return workspace.FileContent{}, runtimeContractViolation("text read returned no text")
 	}
-	result := workspace.FileContent{Content: *value.Text, Truncated: value.Truncated, StartLine: value.FirstLine, EndLine: value.LastLine}
+	result := workspace.FileContent{
+		Path: value.Path, Text: strings.TrimSuffix(strings.TrimSuffix(*value.Text, "\n"), "\r"),
+		FirstLine: value.FirstLine, More: value.Range.End != value.Bytes,
+	}
 	if err := result.Validate(); err != nil {
 		return workspace.FileContent{}, runtimeContractViolation("read workspace file returned an unreadable window: %v", err)
 	}

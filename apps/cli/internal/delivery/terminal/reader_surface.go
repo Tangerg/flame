@@ -20,8 +20,18 @@ type readerQuery struct {
 	read      func(context.Context) (readerDocument, error)
 	follows   func(protocol.CatalogEvent) bool
 	available func() bool
-	// list shows the choices again that the document was opened from.
-	list func()
+	// list is the one that the document is opened from, and that is there again
+	// after it.
+	list *dialogFrame
+}
+
+// place is where to say what became of the query. A list stays until there is a
+// document to read.
+func (q *readerQuery) place(page notices) notices {
+	if q.list != nil && q.list.Open() {
+		return q.list
+	}
+	return page
 }
 
 func followsTopic(topics ...protocol.TopicName) func(protocol.CatalogEvent) bool {
@@ -108,18 +118,21 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 }
 
 func (r *readerSurface) show(query *readerQuery) {
-	r.notices.tell("loading " + query.subject)
-	r.tasks.session(r.documentOperation, query.read, func(document readerDocument, err error) {
+	place := query.place(r.notices)
+	r.tasks.announcing(place, "loading "+query.subject).session(r.documentOperation, query.read, func(document readerDocument, err error) {
 		switch {
 		case err != nil:
-			warnFailed(r.notices, "load "+query.subject, err)
+			warnFailed(place, "load "+query.subject, err)
 		case query.available != nil && !query.available():
-			r.notices.warn(query.subject + " is no longer available")
+			place.warn(query.subject + " is no longer available")
 		default:
 			r.open(query, document)
 		}
 	})
 }
+
+// forget gives up a document that is still on its way.
+func (r *readerSurface) forget() { r.tasks.operations.Cancel(r.documentOperation) }
 
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
@@ -129,12 +142,14 @@ func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	if document.details != nil {
 		r.enableDetails(document, *document.details)
 	}
+	r.pane.startAt(document.start)
+	if query != nil && query.list != nil {
+		query.list.Dismiss()
+		r.returnTo(func() { query.list.Show() })
+	}
 	r.dialog.Show()
 	if query == nil {
 		return
-	}
-	if query.list != nil {
-		r.returnTo(query.list)
 	}
 	if query.watch != nil {
 		r.followCatalog(query)
@@ -256,7 +271,7 @@ func (r *readerSurface) reload() {
 
 func (r *readerSurface) releaseDocument() {
 	r.pane.find.dismiss()
-	r.tasks.operations.Cancel(r.documentOperation)
+	r.forget()
 	r.tasks.operations.Cancel(r.watchOperation)
 	r.shown = nil
 	if r.shell != nil && r.shell.cancelDetails != nil {

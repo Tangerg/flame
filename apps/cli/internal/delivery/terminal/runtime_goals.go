@@ -167,8 +167,7 @@ func (g *goalScreens) ResumeGoal() error {
 }
 
 func (g *goalScreens) changeGoal(text wording, change func(context.Context) error) error {
-	g.tell(text.doing)
-	started := g.tasks.admissionMutation(goalOperation, func(ctx context.Context) (struct{}, error) {
+	started := g.tasks.announcing(g, text.doing).admissionMutation(goalOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, change(ctx)
 	}, func(_ struct{}, err error) {
 		if err != nil {

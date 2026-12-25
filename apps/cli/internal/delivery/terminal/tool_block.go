@@ -632,12 +632,32 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		case toolSectionCode:
 			code := kit.NewCode(sectionLines(p, section, detail, value))
 			if section.FirstLine > 0 && !truncated {
-				code.Gutter = kit.LineNumbers{First: section.FirstLine, Style: p.theme.Subtle, Separator: p.theme.Glyphs.Vertical.String()}
+				numbers := kit.LineNumbers{First: section.FirstLine, Style: p.theme.Subtle, Separator: p.theme.Glyphs.Vertical.String()}
+				code.Gutter = markedLineNumbers{LineNumbers: numbers, line: section.MarkedLine, style: p.theme.Strong.Merge(p.theme.Accent)}
 			}
 			blocks = append(blocks, code)
 		}
 	}
 	return blocks
+}
+
+// markedLineNumbers point out the line that a page was opened for.
+type markedLineNumbers struct {
+	kit.LineNumbers
+	line  int
+	style grid.Style
+}
+
+func (m markedLineNumbers) Draw(view grid.View, rows []text.Row) {
+	m.LineNumbers.Draw(view, rows)
+	marked := slices.IndexFunc(rows, func(row text.Row) bool { return row.SourceLine > 0 && m.First+row.SourceLine-1 == m.line })
+	if marked < 0 {
+		return
+	}
+	width, _ := view.Size()
+	numbers := m.LineNumbers
+	numbers.Style = m.style
+	numbers.Draw(view.Sub(grid.Area(0, marked, width, 1)), rows[marked:marked+1])
 }
 
 func sectionLines(p blockPresentation, section toolSection, detail toolDetail, value string) []text.Line {

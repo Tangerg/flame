@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"cmp"
+
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 )
@@ -14,8 +16,13 @@ type pickerDialogConfig[T any] struct {
 	pickerConfig[T]
 	stack *workspaceScene
 	title string
+	// columns is the width of the frame, unless the usual one will do.
+	columns int
 	// verb says what choosing does.
 	verb func(T) string
+	// stays keeps the dialog until the choice has something to show in its
+	// place, and steady its height while its choices change.
+	stays, steady bool
 	// hints name the keys that run do before the search field reads them.
 	hints     func() []keyHint
 	keys      *keymap.Map
@@ -27,10 +34,13 @@ func newPickerDialog[T any](config pickerDialogConfig[T]) *pickerDialog[T] {
 	d := &pickerDialog[T]{}
 	choose := config.choose
 	config.choose = func(item T) {
-		if d.dialog.Open() {
-			d.dialog.Dismiss()
-			choose(item)
+		if !d.dialog.Open() {
+			return
 		}
+		if !config.stays {
+			d.dialog.Dismiss()
+		}
+		choose(item)
 	}
 	d.picker = newPicker(config.stack.theme, config.pickerConfig)
 	content := d.picker.Element()
@@ -38,7 +48,7 @@ func newPickerDialog[T any](config pickerDialogConfig[T]) *pickerDialog[T] {
 		content = base.NewShortcuts(base.ShortcutsConfig{Content: content, Keys: config.keys, Do: config.do, First: true}).Element()
 	}
 	d.dialog = config.stack.dialog(dialogConfig{
-		title: config.title, content: content, columns: dialogColumns, rows: dialogRows, fitted: config.source == nil,
+		title: config.title, content: content, columns: cmp.Or(config.columns, dialogColumns), rows: dialogRows, fitted: config.source == nil && !config.steady,
 		hints: func() []keyHint {
 			hints := d.picker.hints(config.verb)
 			if config.hints != nil {

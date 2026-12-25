@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/Tangerg/oolong/ui/core/program"
 )
@@ -320,6 +321,19 @@ type taskRunner struct {
 	operations *operationOwner
 	dispatch   program.Dispatcher
 	settled    func()
+	// announce runs once the work takes longer than momentary.
+	announce func()
+}
+
+// momentary is a wait so short that a notice of it would only flash.
+const momentary = 200 * time.Millisecond
+
+// announcing takes the last notice away. The work of the runner it returns gets
+// one of its own when it lasts.
+func (r taskRunner) announcing(to notices, doing string) taskRunner {
+	to.tell("")
+	r.announce = func() { to.tell(doing) }
+	return r
 }
 
 func (r taskRunner) deliver(ctx context.Context, apply func()) error {
@@ -377,6 +391,9 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 			return discardTaskResult(value, err)
 		},
 	})
+	if err == nil && r.announce != nil {
+		_, err = scope.After(momentary, r.announce)
+	}
 	if err != nil {
 		if r.operations.Release(lease) || !errors.Is(err, program.ErrScopeClosed) {
 			r.operations.failDelivery(err)

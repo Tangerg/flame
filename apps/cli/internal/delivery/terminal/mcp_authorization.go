@@ -36,7 +36,11 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 		original = mcpAuthorizationStart{commandID: mutation.NewCommandID(), replay: guard}
 	}
 	presentation := m.session.context
-	started := m.tasks.admissionMutation(mcpAuthorizationOperation,
+	doing := "starting the sign-in to " + label
+	if recovering {
+		doing = "checking the sign-in to " + label
+	}
+	started := m.tasks.announcing(m, doing).admissionMutation(mcpAuthorizationOperation,
 		func(ctx context.Context) (mcp.AuthorizationReference, error) {
 			mode, err := m.replayPolicy.Delivery(original.replay, recovering)
 			if err != nil {
@@ -82,11 +86,6 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 	)
 	if !started {
 		return mcpAuthorizationOperation.busy()
-	}
-	if recovering {
-		m.tell("checking the sign-in to " + label)
-	} else {
-		m.tell("starting the sign-in to " + label)
 	}
 	return nil
 }

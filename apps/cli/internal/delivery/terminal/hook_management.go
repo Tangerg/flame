@@ -13,8 +13,7 @@ type hookScreens struct {
 
 func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 	workspaceID := h.session.current.Workspace.ID
-	h.tell("reading the trust in the repository's hooks")
-	if !h.tasks.session(hookOperation,
+	if !h.tasks.announcing(h, "reading the trust in the repository's hooks").session(hookOperation,
 		func(ctx context.Context) (workspace.RepositoryHookTrust, error) {
 			return h.service.RepositoryTrust(ctx, workspaceID)
 		},
@@ -51,8 +50,7 @@ func hookTrust(trusted bool) string {
 }
 
 func (h *hookScreens) setHookTrust(current workspace.RepositoryHookTrust, trusted bool) {
-	h.tell("changing the trust in the repository's hooks")
-	if !h.tasks.admissionMutation(hookOperation,
+	if !h.tasks.announcing(h, "changing the trust in the repository's hooks").admissionMutation(hookOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, h.service.SetRepositoryTrust(ctx, current, trusted)
 		},

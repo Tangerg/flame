@@ -26,6 +26,16 @@ type readerDocument struct {
 	live        bool
 	alternate   string
 	shellAction keymap.Action
+	start       readingStart
+}
+
+// readingStart is the place in its first section at which a document opens.
+type readingStart struct {
+	// line counts from 0.
+	line int
+	// query is what to search for, from the match with this ordinal on.
+	query   string
+	ordinal int
 }
 
 type readerTarget interface {
@@ -181,6 +191,19 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 	r.resetContent(blocks, *placement)
 }
 
+// linesAbove is how much of the text before its start a document shows.
+const linesAbove = 5
+
+func (r *readerPane) startAt(start readingStart) {
+	if line := start.line - linesAbove; line > 0 {
+		r.content.RestoreReading(base.ReadingAnchor{Point: base.TextPoint{Position: text.Position{Line: line}}}, r.content.FirstBlock())
+	}
+	if start.query != "" {
+		r.Find(start.query)
+		r.search.Step(r.content, start.ordinal)
+	}
+}
+
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
 	r.sections = make(map[readerSectionKey]base.BlockID, len(blocks))
 	r.changes = make(map[base.BlockID]workspace.FileDiff)
@@ -192,7 +215,7 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys,
 			Gesture: r.handleGesture,
 		},
-		Scope: r.theme.Scope(),
+		Scope: searchedTheme(r.theme).Scope(),
 	})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
