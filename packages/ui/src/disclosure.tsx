@@ -16,10 +16,10 @@ import { color, fontSize, layout, space, weight } from "./tokens.stylex";
 
 const slots = disclosureVariants();
 
-// One among the content of another, or below the text of a record, is a detail
-// of it, not its equal.
+// One among the content of another, in a request, or below the text of a record
+// is a detail of it, not its equal.
 const DETAIL =
-  ":is([data-slot='disclosure-body'] *, [data-slot='record-list'] > * > :not(:first-child) > *)";
+  ":is([data-slot='disclosure-body'] *, [data-slot='request'] *, [data-slot='record-list'] > * > :not(:first-child) > *)";
 
 // HeroUI leaves the heading and trigger unstyled for a Button to fill; its end-aligned indicator
 // implies the row these lay out, with any heading actions after the trigger.

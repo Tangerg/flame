@@ -41,6 +41,8 @@ export const MENU_SURFACE = stylex.create({
 // HeroUI's card: its radius and surface shadow on the host's card plane, without an edge.
 export const CARD_SURFACE = stylex.create({
   face: {
+    // In the dark a card has the shade that sets code apart from the page.
+    "--source-face": "color-mix(in oklab, var(--foreground) 6%, transparent)",
     borderRadius: radius.card,
     backgroundColor: surface.card,
     boxShadow: "var(--surface-shadow)",

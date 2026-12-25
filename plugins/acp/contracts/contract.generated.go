@@ -2,6 +2,104 @@
 
 package contracts
 
+import framevalue "github.com/Tangerg/frame/sdk/go/value"
+
+type CancelV1OutputTurnStatus string
+
+const (
+	CancelV1OutputTurnStatusRunning     CancelV1OutputTurnStatus = "running"
+	CancelV1OutputTurnStatusFinished    CancelV1OutputTurnStatus = "finished"
+	CancelV1OutputTurnStatusFailed      CancelV1OutputTurnStatus = "failed"
+	CancelV1OutputTurnStatusUnconfirmed CancelV1OutputTurnStatus = "unconfirmed"
+)
+
+func (CancelV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(CancelV1OutputTurnStatusRunning), string(CancelV1OutputTurnStatusFinished), string(CancelV1OutputTurnStatusFailed), string(CancelV1OutputTurnStatusUnconfirmed)}
+}
+
+type CancelV1OutputTurnStopReason string
+
+const (
+	CancelV1OutputTurnStopReasonEndTurn         CancelV1OutputTurnStopReason = "end_turn"
+	CancelV1OutputTurnStopReasonMaxTokens       CancelV1OutputTurnStopReason = "max_tokens"
+	CancelV1OutputTurnStopReasonMaxTurnRequests CancelV1OutputTurnStopReason = "max_turn_requests"
+	CancelV1OutputTurnStopReasonRefusal         CancelV1OutputTurnStopReason = "refusal"
+	CancelV1OutputTurnStopReasonCancelled       CancelV1OutputTurnStopReason = "cancelled"
+)
+
+func (CancelV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(CancelV1OutputTurnStopReasonEndTurn), string(CancelV1OutputTurnStopReasonMaxTokens), string(CancelV1OutputTurnStopReasonMaxTurnRequests), string(CancelV1OutputTurnStopReasonRefusal), string(CancelV1OutputTurnStopReasonCancelled)}
+}
+
+type CreateV1OutputTurnStatus string
+
+const (
+	CreateV1OutputTurnStatusRunning     CreateV1OutputTurnStatus = "running"
+	CreateV1OutputTurnStatusFinished    CreateV1OutputTurnStatus = "finished"
+	CreateV1OutputTurnStatusFailed      CreateV1OutputTurnStatus = "failed"
+	CreateV1OutputTurnStatusUnconfirmed CreateV1OutputTurnStatus = "unconfirmed"
+)
+
+func (CreateV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(CreateV1OutputTurnStatusRunning), string(CreateV1OutputTurnStatusFinished), string(CreateV1OutputTurnStatusFailed), string(CreateV1OutputTurnStatusUnconfirmed)}
+}
+
+type CreateV1OutputTurnStopReason string
+
+const (
+	CreateV1OutputTurnStopReasonEndTurn         CreateV1OutputTurnStopReason = "end_turn"
+	CreateV1OutputTurnStopReasonMaxTokens       CreateV1OutputTurnStopReason = "max_tokens"
+	CreateV1OutputTurnStopReasonMaxTurnRequests CreateV1OutputTurnStopReason = "max_turn_requests"
+	CreateV1OutputTurnStopReasonRefusal         CreateV1OutputTurnStopReason = "refusal"
+	CreateV1OutputTurnStopReasonCancelled       CreateV1OutputTurnStopReason = "cancelled"
+)
+
+func (CreateV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(CreateV1OutputTurnStopReasonEndTurn), string(CreateV1OutputTurnStopReasonMaxTokens), string(CreateV1OutputTurnStopReasonMaxTurnRequests), string(CreateV1OutputTurnStopReasonRefusal), string(CreateV1OutputTurnStopReasonCancelled)}
+}
+
+type EventKind string
+
+const (
+	EventKindUser         EventKind = "user"
+	EventKindAgent        EventKind = "agent"
+	EventKindThought      EventKind = "thought"
+	EventKindTool         EventKind = "tool"
+	EventKindFailure      EventKind = "failure"
+	EventKindDisconnected EventKind = "disconnected"
+)
+
+func (EventKind) JSONSchemaEnum() []string {
+	return []string{string(EventKindUser), string(EventKindAgent), string(EventKindThought), string(EventKindTool), string(EventKindFailure), string(EventKindDisconnected)}
+}
+
+type GetV1OutputTurnStatus string
+
+const (
+	GetV1OutputTurnStatusRunning     GetV1OutputTurnStatus = "running"
+	GetV1OutputTurnStatusFinished    GetV1OutputTurnStatus = "finished"
+	GetV1OutputTurnStatusFailed      GetV1OutputTurnStatus = "failed"
+	GetV1OutputTurnStatusUnconfirmed GetV1OutputTurnStatus = "unconfirmed"
+)
+
+func (GetV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(GetV1OutputTurnStatusRunning), string(GetV1OutputTurnStatusFinished), string(GetV1OutputTurnStatusFailed), string(GetV1OutputTurnStatusUnconfirmed)}
+}
+
+type GetV1OutputTurnStopReason string
+
+const (
+	GetV1OutputTurnStopReasonEndTurn         GetV1OutputTurnStopReason = "end_turn"
+	GetV1OutputTurnStopReasonMaxTokens       GetV1OutputTurnStopReason = "max_tokens"
+	GetV1OutputTurnStopReasonMaxTurnRequests GetV1OutputTurnStopReason = "max_turn_requests"
+	GetV1OutputTurnStopReasonRefusal         GetV1OutputTurnStopReason = "refusal"
+	GetV1OutputTurnStopReasonCancelled       GetV1OutputTurnStopReason = "cancelled"
+)
+
+func (GetV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(GetV1OutputTurnStopReasonEndTurn), string(GetV1OutputTurnStopReasonMaxTokens), string(GetV1OutputTurnStopReasonMaxTurnRequests), string(GetV1OutputTurnStopReasonRefusal), string(GetV1OutputTurnStopReasonCancelled)}
+}
+
 type OpenV1InputMode string
 
 const (
@@ -11,6 +109,172 @@ const (
 
 func (OpenV1InputMode) JSONSchemaEnum() []string {
 	return []string{string(OpenV1InputModeLoad), string(OpenV1InputModeResume)}
+}
+
+type OpenV1OutputTurnStatus string
+
+const (
+	OpenV1OutputTurnStatusRunning     OpenV1OutputTurnStatus = "running"
+	OpenV1OutputTurnStatusFinished    OpenV1OutputTurnStatus = "finished"
+	OpenV1OutputTurnStatusFailed      OpenV1OutputTurnStatus = "failed"
+	OpenV1OutputTurnStatusUnconfirmed OpenV1OutputTurnStatus = "unconfirmed"
+)
+
+func (OpenV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(OpenV1OutputTurnStatusRunning), string(OpenV1OutputTurnStatusFinished), string(OpenV1OutputTurnStatusFailed), string(OpenV1OutputTurnStatusUnconfirmed)}
+}
+
+type OpenV1OutputTurnStopReason string
+
+const (
+	OpenV1OutputTurnStopReasonEndTurn         OpenV1OutputTurnStopReason = "end_turn"
+	OpenV1OutputTurnStopReasonMaxTokens       OpenV1OutputTurnStopReason = "max_tokens"
+	OpenV1OutputTurnStopReasonMaxTurnRequests OpenV1OutputTurnStopReason = "max_turn_requests"
+	OpenV1OutputTurnStopReasonRefusal         OpenV1OutputTurnStopReason = "refusal"
+	OpenV1OutputTurnStopReasonCancelled       OpenV1OutputTurnStopReason = "cancelled"
+)
+
+func (OpenV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(OpenV1OutputTurnStopReasonEndTurn), string(OpenV1OutputTurnStopReasonMaxTokens), string(OpenV1OutputTurnStopReasonMaxTurnRequests), string(OpenV1OutputTurnStopReasonRefusal), string(OpenV1OutputTurnStopReasonCancelled)}
+}
+
+type OptionKind string
+
+const (
+	OptionKindAllowOnce    OptionKind = "allow_once"
+	OptionKindAllowAlways  OptionKind = "allow_always"
+	OptionKindRejectOnce   OptionKind = "reject_once"
+	OptionKindRejectAlways OptionKind = "reject_always"
+)
+
+func (OptionKind) JSONSchemaEnum() []string {
+	return []string{string(OptionKindAllowOnce), string(OptionKindAllowAlways), string(OptionKindRejectOnce), string(OptionKindRejectAlways)}
+}
+
+type PermissionV1OutputTurnStatus string
+
+const (
+	PermissionV1OutputTurnStatusRunning     PermissionV1OutputTurnStatus = "running"
+	PermissionV1OutputTurnStatusFinished    PermissionV1OutputTurnStatus = "finished"
+	PermissionV1OutputTurnStatusFailed      PermissionV1OutputTurnStatus = "failed"
+	PermissionV1OutputTurnStatusUnconfirmed PermissionV1OutputTurnStatus = "unconfirmed"
+)
+
+func (PermissionV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(PermissionV1OutputTurnStatusRunning), string(PermissionV1OutputTurnStatusFinished), string(PermissionV1OutputTurnStatusFailed), string(PermissionV1OutputTurnStatusUnconfirmed)}
+}
+
+type PermissionV1OutputTurnStopReason string
+
+const (
+	PermissionV1OutputTurnStopReasonEndTurn         PermissionV1OutputTurnStopReason = "end_turn"
+	PermissionV1OutputTurnStopReasonMaxTokens       PermissionV1OutputTurnStopReason = "max_tokens"
+	PermissionV1OutputTurnStopReasonMaxTurnRequests PermissionV1OutputTurnStopReason = "max_turn_requests"
+	PermissionV1OutputTurnStopReasonRefusal         PermissionV1OutputTurnStopReason = "refusal"
+	PermissionV1OutputTurnStopReasonCancelled       PermissionV1OutputTurnStopReason = "cancelled"
+)
+
+func (PermissionV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(PermissionV1OutputTurnStopReasonEndTurn), string(PermissionV1OutputTurnStopReasonMaxTokens), string(PermissionV1OutputTurnStopReasonMaxTurnRequests), string(PermissionV1OutputTurnStopReasonRefusal), string(PermissionV1OutputTurnStopReasonCancelled)}
+}
+
+type PromptV1OutputTurnStatus string
+
+const (
+	PromptV1OutputTurnStatusRunning     PromptV1OutputTurnStatus = "running"
+	PromptV1OutputTurnStatusFinished    PromptV1OutputTurnStatus = "finished"
+	PromptV1OutputTurnStatusFailed      PromptV1OutputTurnStatus = "failed"
+	PromptV1OutputTurnStatusUnconfirmed PromptV1OutputTurnStatus = "unconfirmed"
+)
+
+func (PromptV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(PromptV1OutputTurnStatusRunning), string(PromptV1OutputTurnStatusFinished), string(PromptV1OutputTurnStatusFailed), string(PromptV1OutputTurnStatusUnconfirmed)}
+}
+
+type PromptV1OutputTurnStopReason string
+
+const (
+	PromptV1OutputTurnStopReasonEndTurn         PromptV1OutputTurnStopReason = "end_turn"
+	PromptV1OutputTurnStopReasonMaxTokens       PromptV1OutputTurnStopReason = "max_tokens"
+	PromptV1OutputTurnStopReasonMaxTurnRequests PromptV1OutputTurnStopReason = "max_turn_requests"
+	PromptV1OutputTurnStopReasonRefusal         PromptV1OutputTurnStopReason = "refusal"
+	PromptV1OutputTurnStopReasonCancelled       PromptV1OutputTurnStopReason = "cancelled"
+)
+
+func (PromptV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(PromptV1OutputTurnStopReasonEndTurn), string(PromptV1OutputTurnStopReasonMaxTokens), string(PromptV1OutputTurnStopReasonMaxTurnRequests), string(PromptV1OutputTurnStopReasonRefusal), string(PromptV1OutputTurnStopReasonCancelled)}
+}
+
+type RegisteredV1OutputTurnStatus string
+
+const (
+	RegisteredV1OutputTurnStatusRunning     RegisteredV1OutputTurnStatus = "running"
+	RegisteredV1OutputTurnStatusFinished    RegisteredV1OutputTurnStatus = "finished"
+	RegisteredV1OutputTurnStatusFailed      RegisteredV1OutputTurnStatus = "failed"
+	RegisteredV1OutputTurnStatusUnconfirmed RegisteredV1OutputTurnStatus = "unconfirmed"
+)
+
+func (RegisteredV1OutputTurnStatus) JSONSchemaEnum() []string {
+	return []string{string(RegisteredV1OutputTurnStatusRunning), string(RegisteredV1OutputTurnStatusFinished), string(RegisteredV1OutputTurnStatusFailed), string(RegisteredV1OutputTurnStatusUnconfirmed)}
+}
+
+type RegisteredV1OutputTurnStopReason string
+
+const (
+	RegisteredV1OutputTurnStopReasonEndTurn         RegisteredV1OutputTurnStopReason = "end_turn"
+	RegisteredV1OutputTurnStopReasonMaxTokens       RegisteredV1OutputTurnStopReason = "max_tokens"
+	RegisteredV1OutputTurnStopReasonMaxTurnRequests RegisteredV1OutputTurnStopReason = "max_turn_requests"
+	RegisteredV1OutputTurnStopReasonRefusal         RegisteredV1OutputTurnStopReason = "refusal"
+	RegisteredV1OutputTurnStopReasonCancelled       RegisteredV1OutputTurnStopReason = "cancelled"
+)
+
+func (RegisteredV1OutputTurnStopReason) JSONSchemaEnum() []string {
+	return []string{string(RegisteredV1OutputTurnStopReasonEndTurn), string(RegisteredV1OutputTurnStopReasonMaxTokens), string(RegisteredV1OutputTurnStopReasonMaxTurnRequests), string(RegisteredV1OutputTurnStopReasonRefusal), string(RegisteredV1OutputTurnStopReasonCancelled)}
+}
+
+type ToolAnswer string
+
+const (
+	ToolAnswerAllowOnce    ToolAnswer = "allow_once"
+	ToolAnswerAllowAlways  ToolAnswer = "allow_always"
+	ToolAnswerRejectOnce   ToolAnswer = "reject_once"
+	ToolAnswerRejectAlways ToolAnswer = "reject_always"
+)
+
+func (ToolAnswer) JSONSchemaEnum() []string {
+	return []string{string(ToolAnswerAllowOnce), string(ToolAnswerAllowAlways), string(ToolAnswerRejectOnce), string(ToolAnswerRejectAlways)}
+}
+
+type ToolKind string
+
+const (
+	ToolKindRead       ToolKind = "read"
+	ToolKindEdit       ToolKind = "edit"
+	ToolKindDelete     ToolKind = "delete"
+	ToolKindMove       ToolKind = "move"
+	ToolKindSearch     ToolKind = "search"
+	ToolKindExecute    ToolKind = "execute"
+	ToolKindThink      ToolKind = "think"
+	ToolKindFetch      ToolKind = "fetch"
+	ToolKindSwitchMode ToolKind = "switch_mode"
+	ToolKindOther      ToolKind = "other"
+)
+
+func (ToolKind) JSONSchemaEnum() []string {
+	return []string{string(ToolKindRead), string(ToolKindEdit), string(ToolKindDelete), string(ToolKindMove), string(ToolKindSearch), string(ToolKindExecute), string(ToolKindThink), string(ToolKindFetch), string(ToolKindSwitchMode), string(ToolKindOther)}
+}
+
+type ToolStatus string
+
+const (
+	ToolStatusPending    ToolStatus = "pending"
+	ToolStatusInProgress ToolStatus = "in_progress"
+	ToolStatusCompleted  ToolStatus = "completed"
+	ToolStatusFailed     ToolStatus = "failed"
+)
+
+func (ToolStatus) JSONSchemaEnum() []string {
+	return []string{string(ToolStatusPending), string(ToolStatusInProgress), string(ToolStatusCompleted), string(ToolStatusFailed)}
 }
 
 type Agent struct {
@@ -34,110 +298,47 @@ type CancelV1Input struct {
 }
 
 type CancelV1Output struct {
-	Agent        string                             `json:"agent"`
-	AgentId      *string                            `json:"agentId,omitzero"`
-	Capabilities *CancelV1OutputCapabilities        `json:"capabilities,omitzero"`
-	Connected    bool                               `json:"connected"`
-	Cwd          string                             `json:"cwd"`
-	Events       []*CancelV1OutputEvent             `json:"events"`
-	Id           string                             `json:"id"`
-	Machine      string                             `json:"machine"`
-	NativeId     string                             `json:"nativeId"`
-	Permissions  []*CancelV1OutputPermissionRequest `json:"permissions"`
-	Turn         *CancelV1OutputTurn                `json:"turn,omitzero"`
-}
-
-type CancelV1OutputCapabilities struct {
-	List   bool `json:"list"`
-	Load   bool `json:"load"`
-	Resume bool `json:"resume"`
-}
-
-type CancelV1OutputEvent struct {
-	Kind   string  `json:"kind"`
-	Status *string `json:"status,omitzero"`
-	Text   *string `json:"text,omitzero"`
-	ToolId *string `json:"toolId,omitzero"`
-}
-
-type CancelV1OutputOption struct {
-	Id   string `json:"id"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
-type CancelV1OutputPermissionRequest struct {
-	Id       string                  `json:"id"`
-	Options  []*CancelV1OutputOption `json:"options"`
-	Preview  *string                 `json:"preview,omitzero"`
-	Selected *string                 `json:"selected,omitzero"`
-	Status   string                  `json:"status"`
-	Title    string                  `json:"title"`
-	ToolId   string                  `json:"toolId"`
-	TurnId   string                  `json:"turnId"`
+	Id   string              `json:"id"`
+	Turn *CancelV1OutputTurn `json:"turn,omitzero"`
 }
 
 type CancelV1OutputTurn struct {
-	CancelRequested bool    `json:"cancelRequested"`
-	Id              string  `json:"id"`
-	Status          string  `json:"status"`
-	StopReason      *string `json:"stopReason,omitzero"`
+	CancelRequested bool                          `json:"cancelRequested"`
+	Id              string                        `json:"id"`
+	Status          CancelV1OutputTurnStatus      `json:"status"`
+	StopReason      *CancelV1OutputTurnStopReason `json:"stopReason,omitzero"`
 }
 
 type CreateV1Input struct {
 	AgentId *string `json:"agentId,omitzero"`
 	Cwd     string  `json:"cwd"`
+	Text    string  `json:"text"`
 }
 
 type CreateV1Output struct {
-	Agent        string                             `json:"agent"`
-	AgentId      *string                            `json:"agentId,omitzero"`
-	Capabilities *CreateV1OutputCapabilities        `json:"capabilities,omitzero"`
-	Connected    bool                               `json:"connected"`
-	Cwd          string                             `json:"cwd"`
-	Events       []*CreateV1OutputEvent             `json:"events"`
-	Id           string                             `json:"id"`
-	Machine      string                             `json:"machine"`
-	NativeId     string                             `json:"nativeId"`
-	Permissions  []*CreateV1OutputPermissionRequest `json:"permissions"`
-	Turn         *CreateV1OutputTurn                `json:"turn,omitzero"`
-}
-
-type CreateV1OutputCapabilities struct {
-	List   bool `json:"list"`
-	Load   bool `json:"load"`
-	Resume bool `json:"resume"`
-}
-
-type CreateV1OutputEvent struct {
-	Kind   string  `json:"kind"`
-	Status *string `json:"status,omitzero"`
-	Text   *string `json:"text,omitzero"`
-	ToolId *string `json:"toolId,omitzero"`
-}
-
-type CreateV1OutputOption struct {
-	Id   string `json:"id"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
-type CreateV1OutputPermissionRequest struct {
-	Id       string                  `json:"id"`
-	Options  []*CreateV1OutputOption `json:"options"`
-	Preview  *string                 `json:"preview,omitzero"`
-	Selected *string                 `json:"selected,omitzero"`
-	Status   string                  `json:"status"`
-	Title    string                  `json:"title"`
-	ToolId   string                  `json:"toolId"`
-	TurnId   string                  `json:"turnId"`
+	Id   string              `json:"id"`
+	Turn *CreateV1OutputTurn `json:"turn,omitzero"`
 }
 
 type CreateV1OutputTurn struct {
-	CancelRequested bool    `json:"cancelRequested"`
-	Id              string  `json:"id"`
-	Status          string  `json:"status"`
-	StopReason      *string `json:"stopReason,omitzero"`
+	CancelRequested bool                          `json:"cancelRequested"`
+	Id              string                        `json:"id"`
+	Status          CreateV1OutputTurnStatus      `json:"status"`
+	StopReason      *CreateV1OutputTurnStopReason `json:"stopReason,omitzero"`
+}
+
+type Event struct {
+	Kind      EventKind         `json:"kind"`
+	Place     framevalue.Number `json:"place"`
+	Text      *string           `json:"text,omitzero"`
+	Tool      *Tool             `json:"tool,omitzero"`
+	Truncated *bool             `json:"truncated,omitzero"`
+}
+
+type FileChange struct {
+	After  string  `json:"after"`
+	Before *string `json:"before,omitzero"`
+	Path   string  `json:"path"`
 }
 
 type GetV1Input struct {
@@ -145,17 +346,20 @@ type GetV1Input struct {
 }
 
 type GetV1Output struct {
-	Agent        string                          `json:"agent"`
-	AgentId      *string                         `json:"agentId,omitzero"`
-	Capabilities *GetV1OutputCapabilities        `json:"capabilities,omitzero"`
-	Connected    bool                            `json:"connected"`
-	Cwd          string                          `json:"cwd"`
-	Events       []*GetV1OutputEvent             `json:"events"`
-	Id           string                          `json:"id"`
-	Machine      string                          `json:"machine"`
-	NativeId     string                          `json:"nativeId"`
-	Permissions  []*GetV1OutputPermissionRequest `json:"permissions"`
-	Turn         *GetV1OutputTurn                `json:"turn,omitzero"`
+	Agent        string                   `json:"agent"`
+	AgentId      string                   `json:"agentId"`
+	Capabilities *GetV1OutputCapabilities `json:"capabilities,omitzero"`
+	Connected    bool                     `json:"connected"`
+	Cwd          string                   `json:"cwd"`
+	Events       []*Event                 `json:"events"`
+	Id           string                   `json:"id"`
+	Machine      string                   `json:"machine"`
+	NativeId     string                   `json:"nativeId"`
+	Permissions  []*PermissionRequest     `json:"permissions"`
+	Title        *string                  `json:"title,omitzero"`
+	Turn         *GetV1OutputTurn         `json:"turn,omitzero"`
+	UpdatedAt    string                   `json:"updatedAt"`
+	Waiting      bool                     `json:"waiting"`
 }
 
 type GetV1OutputCapabilities struct {
@@ -164,35 +368,11 @@ type GetV1OutputCapabilities struct {
 	Resume bool `json:"resume"`
 }
 
-type GetV1OutputEvent struct {
-	Kind   string  `json:"kind"`
-	Status *string `json:"status,omitzero"`
-	Text   *string `json:"text,omitzero"`
-	ToolId *string `json:"toolId,omitzero"`
-}
-
-type GetV1OutputOption struct {
-	Id   string `json:"id"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
-type GetV1OutputPermissionRequest struct {
-	Id       string               `json:"id"`
-	Options  []*GetV1OutputOption `json:"options"`
-	Preview  *string              `json:"preview,omitzero"`
-	Selected *string              `json:"selected,omitzero"`
-	Status   string               `json:"status"`
-	Title    string               `json:"title"`
-	ToolId   string               `json:"toolId"`
-	TurnId   string               `json:"turnId"`
-}
-
 type GetV1OutputTurn struct {
-	CancelRequested bool    `json:"cancelRequested"`
-	Id              string  `json:"id"`
-	Status          string  `json:"status"`
-	StopReason      *string `json:"stopReason,omitzero"`
+	CancelRequested bool                       `json:"cancelRequested"`
+	Id              string                     `json:"id"`
+	Status          GetV1OutputTurnStatus      `json:"status"`
+	StopReason      *GetV1OutputTurnStopReason `json:"stopReason,omitzero"`
 }
 
 type ListV1Input struct {
@@ -216,9 +396,10 @@ type ListV1OutputCapabilities struct {
 }
 
 type NativeSession struct {
-	Cwd   string  `json:"cwd"`
-	Id    string  `json:"id"`
-	Title *string `json:"title,omitzero"`
+	Cwd       string  `json:"cwd"`
+	Id        string  `json:"id"`
+	Title     *string `json:"title,omitzero"`
+	UpdatedAt *string `json:"updatedAt,omitzero"`
 }
 
 type OpenV1Input struct {
@@ -230,54 +411,30 @@ type OpenV1Input struct {
 }
 
 type OpenV1Output struct {
-	Agent        string                           `json:"agent"`
-	AgentId      *string                          `json:"agentId,omitzero"`
-	Capabilities *OpenV1OutputCapabilities        `json:"capabilities,omitzero"`
-	Connected    bool                             `json:"connected"`
-	Cwd          string                           `json:"cwd"`
-	Events       []*OpenV1OutputEvent             `json:"events"`
-	Id           string                           `json:"id"`
-	Machine      string                           `json:"machine"`
-	NativeId     string                           `json:"nativeId"`
-	Permissions  []*OpenV1OutputPermissionRequest `json:"permissions"`
-	Turn         *OpenV1OutputTurn                `json:"turn,omitzero"`
-}
-
-type OpenV1OutputCapabilities struct {
-	List   bool `json:"list"`
-	Load   bool `json:"load"`
-	Resume bool `json:"resume"`
-}
-
-type OpenV1OutputEvent struct {
-	Kind   string  `json:"kind"`
-	Status *string `json:"status,omitzero"`
-	Text   *string `json:"text,omitzero"`
-	ToolId *string `json:"toolId,omitzero"`
-}
-
-type OpenV1OutputOption struct {
-	Id   string `json:"id"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
-type OpenV1OutputPermissionRequest struct {
-	Id       string                `json:"id"`
-	Options  []*OpenV1OutputOption `json:"options"`
-	Preview  *string               `json:"preview,omitzero"`
-	Selected *string               `json:"selected,omitzero"`
-	Status   string                `json:"status"`
-	Title    string                `json:"title"`
-	ToolId   string                `json:"toolId"`
-	TurnId   string                `json:"turnId"`
+	Id   string            `json:"id"`
+	Turn *OpenV1OutputTurn `json:"turn,omitzero"`
 }
 
 type OpenV1OutputTurn struct {
-	CancelRequested bool    `json:"cancelRequested"`
-	Id              string  `json:"id"`
-	Status          string  `json:"status"`
-	StopReason      *string `json:"stopReason,omitzero"`
+	CancelRequested bool                        `json:"cancelRequested"`
+	Id              string                      `json:"id"`
+	Status          OpenV1OutputTurnStatus      `json:"status"`
+	StopReason      *OpenV1OutputTurnStopReason `json:"stopReason,omitzero"`
+}
+
+type Option struct {
+	Id   string     `json:"id"`
+	Kind OptionKind `json:"kind"`
+	Name string     `json:"name"`
+}
+
+type PermissionRequest struct {
+	Changes   *[]*FileChange `json:"changes,omitzero"`
+	Id        string         `json:"id"`
+	Input     *string        `json:"input,omitzero"`
+	Options   []*Option      `json:"options"`
+	ToolId    string         `json:"toolId"`
+	Truncated *bool          `json:"truncated,omitzero"`
 }
 
 type PermissionV1Input struct {
@@ -287,54 +444,15 @@ type PermissionV1Input struct {
 }
 
 type PermissionV1Output struct {
-	Agent        string                                 `json:"agent"`
-	AgentId      *string                                `json:"agentId,omitzero"`
-	Capabilities *PermissionV1OutputCapabilities        `json:"capabilities,omitzero"`
-	Connected    bool                                   `json:"connected"`
-	Cwd          string                                 `json:"cwd"`
-	Events       []*PermissionV1OutputEvent             `json:"events"`
-	Id           string                                 `json:"id"`
-	Machine      string                                 `json:"machine"`
-	NativeId     string                                 `json:"nativeId"`
-	Permissions  []*PermissionV1OutputPermissionRequest `json:"permissions"`
-	Turn         *PermissionV1OutputTurn                `json:"turn,omitzero"`
-}
-
-type PermissionV1OutputCapabilities struct {
-	List   bool `json:"list"`
-	Load   bool `json:"load"`
-	Resume bool `json:"resume"`
-}
-
-type PermissionV1OutputEvent struct {
-	Kind   string  `json:"kind"`
-	Status *string `json:"status,omitzero"`
-	Text   *string `json:"text,omitzero"`
-	ToolId *string `json:"toolId,omitzero"`
-}
-
-type PermissionV1OutputOption struct {
-	Id   string `json:"id"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
-type PermissionV1OutputPermissionRequest struct {
-	Id       string                      `json:"id"`
-	Options  []*PermissionV1OutputOption `json:"options"`
-	Preview  *string                     `json:"preview,omitzero"`
-	Selected *string                     `json:"selected,omitzero"`
-	Status   string                      `json:"status"`
-	Title    string                      `json:"title"`
-	ToolId   string                      `json:"toolId"`
-	TurnId   string                      `json:"turnId"`
+	Id   string                  `json:"id"`
+	Turn *PermissionV1OutputTurn `json:"turn,omitzero"`
 }
 
 type PermissionV1OutputTurn struct {
-	CancelRequested bool    `json:"cancelRequested"`
-	Id              string  `json:"id"`
-	Status          string  `json:"status"`
-	StopReason      *string `json:"stopReason,omitzero"`
+	CancelRequested bool                              `json:"cancelRequested"`
+	Id              string                            `json:"id"`
+	Status          PermissionV1OutputTurnStatus      `json:"status"`
+	StopReason      *PermissionV1OutputTurnStopReason `json:"stopReason,omitzero"`
 }
 
 type PromptV1Input struct {
@@ -345,57 +463,56 @@ type PromptV1Input struct {
 }
 
 type PromptV1Output struct {
-	Agent        string                             `json:"agent"`
-	AgentId      *string                            `json:"agentId,omitzero"`
-	Capabilities *PromptV1OutputCapabilities        `json:"capabilities,omitzero"`
-	Connected    bool                               `json:"connected"`
-	Cwd          string                             `json:"cwd"`
-	Events       []*PromptV1OutputEvent             `json:"events"`
-	Id           string                             `json:"id"`
-	Machine      string                             `json:"machine"`
-	NativeId     string                             `json:"nativeId"`
-	Permissions  []*PromptV1OutputPermissionRequest `json:"permissions"`
-	Turn         *PromptV1OutputTurn                `json:"turn,omitzero"`
-}
-
-type PromptV1OutputCapabilities struct {
-	List   bool `json:"list"`
-	Load   bool `json:"load"`
-	Resume bool `json:"resume"`
-}
-
-type PromptV1OutputEvent struct {
-	Kind   string  `json:"kind"`
-	Status *string `json:"status,omitzero"`
-	Text   *string `json:"text,omitzero"`
-	ToolId *string `json:"toolId,omitzero"`
-}
-
-type PromptV1OutputOption struct {
-	Id   string `json:"id"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
-type PromptV1OutputPermissionRequest struct {
-	Id       string                  `json:"id"`
-	Options  []*PromptV1OutputOption `json:"options"`
-	Preview  *string                 `json:"preview,omitzero"`
-	Selected *string                 `json:"selected,omitzero"`
-	Status   string                  `json:"status"`
-	Title    string                  `json:"title"`
-	ToolId   string                  `json:"toolId"`
-	TurnId   string                  `json:"turnId"`
+	Id   string              `json:"id"`
+	Turn *PromptV1OutputTurn `json:"turn,omitzero"`
 }
 
 type PromptV1OutputTurn struct {
-	CancelRequested bool    `json:"cancelRequested"`
-	Id              string  `json:"id"`
-	Status          string  `json:"status"`
-	StopReason      *string `json:"stopReason,omitzero"`
+	CancelRequested bool                          `json:"cancelRequested"`
+	Id              string                        `json:"id"`
+	Status          PromptV1OutputTurnStatus      `json:"status"`
+	StopReason      *PromptV1OutputTurnStopReason `json:"stopReason,omitzero"`
 }
 
-const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"List the approved ACP agent profiles on the Runtime machine.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/agents.v1\",\"output\":{\"$defs\":{\"Agent\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"registry\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/Agent\"},\"type\":\"array\"},\"defaultAgentId\":{\"type\":\"string\"}},\"required\":[\"agents\",\"defaultAgentId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Request cancellation of the original prompt and await its stop reason.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/cancel.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Create one native ACP session and retain its original acknowledgement.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/create.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read the captured session, progress, permissions and turn settlement.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/get.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List native sessions in the canonical workspace.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/list.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"NativeSession\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"cwd\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"machine\":{\"type\":\"string\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/NativeSession\"},\"type\":\"array\"}},\"required\":[\"machine\",\"agent\",\"capabilities\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Restore the original native session through an advertised ACP operation.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"mode\":{\"enum\":[\"load\",\"resume\"],\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/open.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Select an option from the original pending permission.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"optionId\":{\"type\":\"string\"},\"permissionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"permissionId\",\"optionId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/permission.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Accept one prompt for the bound native session.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"continue\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"previousTurn\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/prompt.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.acp.v1\",\"scope\":\"installation\"}"
+type RegisteredV1Input struct {
+}
+
+type RegisteredV1Output struct {
+	Sessions []*SessionSummary `json:"sessions"`
+}
+
+type RegisteredV1OutputTurn struct {
+	CancelRequested bool                              `json:"cancelRequested"`
+	Id              string                            `json:"id"`
+	Status          RegisteredV1OutputTurnStatus      `json:"status"`
+	StopReason      *RegisteredV1OutputTurnStopReason `json:"stopReason,omitzero"`
+}
+
+type SessionSummary struct {
+	Agent     string                  `json:"agent"`
+	AgentId   string                  `json:"agentId"`
+	Connected bool                    `json:"connected"`
+	Cwd       string                  `json:"cwd"`
+	Id        string                  `json:"id"`
+	Machine   string                  `json:"machine"`
+	NativeId  string                  `json:"nativeId"`
+	Title     *string                 `json:"title,omitzero"`
+	Turn      *RegisteredV1OutputTurn `json:"turn,omitzero"`
+	UpdatedAt string                  `json:"updatedAt"`
+	Waiting   bool                    `json:"waiting"`
+}
+
+type Tool struct {
+	Answer *ToolAnswer       `json:"answer,omitzero"`
+	Id     string            `json:"id"`
+	Kind   *ToolKind         `json:"kind,omitzero"`
+	Others framevalue.Number `json:"others,omitzero"`
+	Path   *string           `json:"path,omitzero"`
+	Status *ToolStatus       `json:"status,omitzero"`
+	Title  *string           `json:"title,omitzero"`
+}
+
+const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"List the approved ACP agent profiles on the Runtime machine.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/agents.v1\",\"output\":{\"$defs\":{\"Agent\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"registry\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/Agent\"},\"type\":\"array\"},\"defaultAgentId\":{\"type\":\"string\"}},\"required\":[\"agents\",\"defaultAgentId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Request cancellation of the original prompt and await its stop reason.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/cancel.v1\",\"output\":{\"$defs\":{\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Create one native ACP session and accept its first prompt.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"cwd\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/create.v1\",\"output\":{\"$defs\":{\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read the captured session, its history, permissions and turn settlement.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/get.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"enum\":[\"user\",\"agent\",\"thought\",\"tool\",\"failure\",\"disconnected\"],\"type\":\"string\"},\"place\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"text\":{\"type\":\"string\"},\"tool\":{\"$ref\":\"#/$defs/Tool\"},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"place\",\"kind\"],\"type\":\"object\"},\"FileChange\":{\"additionalProperties\":false,\"properties\":{\"after\":{\"type\":\"string\"},\"before\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"}},\"required\":[\"path\",\"after\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"allow_once\",\"allow_always\",\"reject_once\",\"reject_always\"],\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"changes\":{\"items\":{\"$ref\":\"#/$defs/FileChange\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"input\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"toolId\":{\"type\":\"string\"},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"toolId\",\"options\"],\"type\":\"object\"},\"Tool\":{\"additionalProperties\":false,\"properties\":{\"answer\":{\"enum\":[\"allow_once\",\"allow_always\",\"reject_once\",\"reject_always\"],\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"read\",\"edit\",\"delete\",\"move\",\"search\",\"execute\",\"think\",\"fetch\",\"switch_mode\",\"other\"],\"type\":\"string\"},\"others\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"status\":{\"enum\":[\"pending\",\"in_progress\",\"completed\",\"failed\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"title\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"waiting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"agentId\",\"updatedAt\",\"connected\",\"waiting\",\"permissions\",\"events\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Ask an agent for its native sessions in the canonical workspace.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/list.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"NativeSession\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"cwd\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"machine\":{\"type\":\"string\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/NativeSession\"},\"type\":\"array\"}},\"required\":[\"machine\",\"agent\",\"capabilities\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Restore the original native session through an advertised ACP operation.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"mode\":{\"enum\":[\"load\",\"resume\"],\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/open.v1\",\"output\":{\"$defs\":{\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Select an option from the original pending permission.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"optionId\":{\"type\":\"string\"},\"permissionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"permissionId\",\"optionId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/permission.v1\",\"output\":{\"$defs\":{\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Accept one prompt for the bound native session.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"continue\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"previousTurn\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/prompt.v1\",\"output\":{\"$defs\":{\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List the sessions that were created or opened here, the latest first, without starting an agent.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/registered.v1\",\"output\":{\"$defs\":{\"SessionSummary\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"waiting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"agentId\",\"updatedAt\",\"connected\",\"waiting\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"running\",\"finished\",\"failed\",\"unconfirmed\"],\"type\":\"string\"},\"stopReason\":{\"enum\":[\"end_turn\",\"max_tokens\",\"max_turn_requests\",\"refusal\",\"cancelled\"],\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"sessions\":{\"items\":{\"$ref\":\"#/$defs/SessionSummary\"},\"type\":\"array\"}},\"required\":[\"sessions\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.acp.v1\",\"scope\":\"installation\"}"
 
 const AgentsV1Method = "flame.acp/agents.v1"
 
@@ -412,3 +529,5 @@ const OpenV1Method = "flame.acp/open.v1"
 const PermissionV1Method = "flame.acp/permission.v1"
 
 const PromptV1Method = "flame.acp/prompt.v1"
+
+const RegisteredV1Method = "flame.acp/registered.v1"

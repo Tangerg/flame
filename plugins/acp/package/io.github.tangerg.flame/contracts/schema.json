@@ -66,157 +66,15 @@
     "CancelV1Output": {
       "additionalProperties": false,
       "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/CancelV1OutputCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/CancelV1OutputEvent"
-          },
-          "type": "array"
-        },
         "id": {
           "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/CancelV1OutputPermissionRequest"
-          },
-          "type": "array"
         },
         "turn": {
           "$ref": "#/$defs/CancelV1OutputTurn"
         }
       },
       "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "CancelV1OutputCapabilities": {
-      "additionalProperties": false,
-      "properties": {
-        "list": {
-          "type": "boolean"
-        },
-        "load": {
-          "type": "boolean"
-        },
-        "resume": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "list",
-        "load",
-        "resume"
-      ],
-      "type": "object"
-    },
-    "CancelV1OutputEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CancelV1OutputOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CancelV1OutputPermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/CancelV1OutputOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
+        "id"
       ],
       "type": "object"
     },
@@ -230,9 +88,22 @@
           "type": "string"
         },
         "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
           "type": "string"
         },
         "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
           "type": "string"
         }
       },
@@ -251,167 +122,29 @@
         },
         "cwd": {
           "type": "string"
+        },
+        "text": {
+          "type": "string"
         }
       },
       "required": [
-        "cwd"
+        "cwd",
+        "text"
       ],
       "type": "object"
     },
     "CreateV1Output": {
       "additionalProperties": false,
       "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/CreateV1OutputCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/CreateV1OutputEvent"
-          },
-          "type": "array"
-        },
         "id": {
           "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/CreateV1OutputPermissionRequest"
-          },
-          "type": "array"
         },
         "turn": {
           "$ref": "#/$defs/CreateV1OutputTurn"
         }
       },
       "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "CreateV1OutputCapabilities": {
-      "additionalProperties": false,
-      "properties": {
-        "list": {
-          "type": "boolean"
-        },
-        "load": {
-          "type": "boolean"
-        },
-        "resume": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "list",
-        "load",
-        "resume"
-      ],
-      "type": "object"
-    },
-    "CreateV1OutputEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CreateV1OutputOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CreateV1OutputPermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/CreateV1OutputOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
+        "id"
       ],
       "type": "object"
     },
@@ -425,9 +158,22 @@
           "type": "string"
         },
         "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
           "type": "string"
         },
         "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
           "type": "string"
         }
       },
@@ -435,6 +181,60 @@
         "id",
         "status",
         "cancelRequested"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "user",
+            "agent",
+            "thought",
+            "tool",
+            "failure",
+            "disconnected"
+          ],
+          "type": "string"
+        },
+        "place": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/Tool"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "place",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "FileChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "after"
       ],
       "type": "object"
     },
@@ -470,7 +270,7 @@
         },
         "events": {
           "items": {
-            "$ref": "#/$defs/GetV1OutputEvent"
+            "$ref": "#/$defs/Event"
           },
           "type": "array"
         },
@@ -485,12 +285,22 @@
         },
         "permissions": {
           "items": {
-            "$ref": "#/$defs/GetV1OutputPermissionRequest"
+            "$ref": "#/$defs/PermissionRequest"
           },
           "type": "array"
         },
+        "title": {
+          "type": "string"
+        },
         "turn": {
           "$ref": "#/$defs/GetV1OutputTurn"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "waiting": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -499,9 +309,12 @@
         "cwd",
         "machine",
         "agent",
+        "agentId",
+        "updatedAt",
         "connected",
-        "events",
-        "permissions"
+        "waiting",
+        "permissions",
+        "events"
       ],
       "type": "object"
     },
@@ -525,88 +338,6 @@
       ],
       "type": "object"
     },
-    "GetV1OutputEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "GetV1OutputOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "GetV1OutputPermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/GetV1OutputOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
-      ],
-      "type": "object"
-    },
     "GetV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
@@ -617,9 +348,22 @@
           "type": "string"
         },
         "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
           "type": "string"
         },
         "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
           "type": "string"
         }
       },
@@ -709,6 +453,10 @@
         },
         "title": {
           "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -745,157 +493,15 @@
     "OpenV1Output": {
       "additionalProperties": false,
       "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/OpenV1OutputCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/OpenV1OutputEvent"
-          },
-          "type": "array"
-        },
         "id": {
           "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/OpenV1OutputPermissionRequest"
-          },
-          "type": "array"
         },
         "turn": {
           "$ref": "#/$defs/OpenV1OutputTurn"
         }
       },
       "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "OpenV1OutputCapabilities": {
-      "additionalProperties": false,
-      "properties": {
-        "list": {
-          "type": "boolean"
-        },
-        "load": {
-          "type": "boolean"
-        },
-        "resume": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "list",
-        "load",
-        "resume"
-      ],
-      "type": "object"
-    },
-    "OpenV1OutputEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "OpenV1OutputOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "OpenV1OutputPermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/OpenV1OutputOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
+        "id"
       ],
       "type": "object"
     },
@@ -909,9 +515,22 @@
           "type": "string"
         },
         "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
           "type": "string"
         },
         "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
           "type": "string"
         }
       },
@@ -919,6 +538,67 @@
         "id",
         "status",
         "cancelRequested"
+      ],
+      "type": "object"
+    },
+    "Option": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "allow_once",
+            "allow_always",
+            "reject_once",
+            "reject_always"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "PermissionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/FileChange"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/Option"
+          },
+          "type": "array"
+        },
+        "toolId": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "toolId",
+        "options"
       ],
       "type": "object"
     },
@@ -945,157 +625,15 @@
     "PermissionV1Output": {
       "additionalProperties": false,
       "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/PermissionV1OutputCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/PermissionV1OutputEvent"
-          },
-          "type": "array"
-        },
         "id": {
           "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/PermissionV1OutputPermissionRequest"
-          },
-          "type": "array"
         },
         "turn": {
           "$ref": "#/$defs/PermissionV1OutputTurn"
         }
       },
       "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "PermissionV1OutputCapabilities": {
-      "additionalProperties": false,
-      "properties": {
-        "list": {
-          "type": "boolean"
-        },
-        "load": {
-          "type": "boolean"
-        },
-        "resume": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "list",
-        "load",
-        "resume"
-      ],
-      "type": "object"
-    },
-    "PermissionV1OutputEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "PermissionV1OutputOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "PermissionV1OutputPermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/PermissionV1OutputOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
+        "id"
       ],
       "type": "object"
     },
@@ -1109,9 +647,22 @@
           "type": "string"
         },
         "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
           "type": "string"
         },
         "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
           "type": "string"
         }
       },
@@ -1147,157 +698,15 @@
     "PromptV1Output": {
       "additionalProperties": false,
       "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/PromptV1OutputCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/PromptV1OutputEvent"
-          },
-          "type": "array"
-        },
         "id": {
           "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/PromptV1OutputPermissionRequest"
-          },
-          "type": "array"
         },
         "turn": {
           "$ref": "#/$defs/PromptV1OutputTurn"
         }
       },
       "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "PromptV1OutputCapabilities": {
-      "additionalProperties": false,
-      "properties": {
-        "list": {
-          "type": "boolean"
-        },
-        "load": {
-          "type": "boolean"
-        },
-        "resume": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "list",
-        "load",
-        "resume"
-      ],
-      "type": "object"
-    },
-    "PromptV1OutputEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "PromptV1OutputOption": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "PromptV1OutputPermissionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "options": {
-          "items": {
-            "$ref": "#/$defs/PromptV1OutputOption"
-          },
-          "type": "array"
-        },
-        "preview": {
-          "type": "string"
-        },
-        "selected": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "toolId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId",
-        "toolId",
-        "title",
-        "options",
-        "status"
+        "id"
       ],
       "type": "object"
     },
@@ -1311,9 +720,22 @@
           "type": "string"
         },
         "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
           "type": "string"
         },
         "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
           "type": "string"
         }
       },
@@ -1321,6 +743,169 @@
         "id",
         "status",
         "cancelRequested"
+      ],
+      "type": "object"
+    },
+    "RegisteredV1Input": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "RegisteredV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/SessionSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sessions"
+      ],
+      "type": "object"
+    },
+    "RegisteredV1OutputTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "cancelRequested": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "finished",
+            "failed",
+            "unconfirmed"
+          ],
+          "type": "string"
+        },
+        "stopReason": {
+          "enum": [
+            "end_turn",
+            "max_tokens",
+            "max_turn_requests",
+            "refusal",
+            "cancelled"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "cancelRequested"
+      ],
+      "type": "object"
+    },
+    "SessionSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "turn": {
+          "$ref": "#/$defs/RegisteredV1OutputTurn"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "waiting": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "agentId",
+        "updatedAt",
+        "connected",
+        "waiting"
+      ],
+      "type": "object"
+    },
+    "Tool": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "enum": [
+            "allow_once",
+            "allow_always",
+            "reject_once",
+            "reject_always"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "read",
+            "edit",
+            "delete",
+            "move",
+            "search",
+            "execute",
+            "think",
+            "fetch",
+            "switch_mode",
+            "other"
+          ],
+          "type": "string"
+        },
+        "others": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     }

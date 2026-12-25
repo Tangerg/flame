@@ -11,6 +11,7 @@ import type { Translate } from "@flame/component-sdk";
 import {
   EmptyState,
   Notice,
+  PanelCenter,
   ReviewBody,
   ReviewLoading,
   ReviewNote,
@@ -337,10 +338,7 @@ export const Alone = ({
   title: string;
   action?: ReactNode;
 }) => (
-  <div
-    role="status"
-    style={{ display: "grid", flex: 1, placeContent: "center", minHeight: 0 }}
-  >
+  <PanelCenter role="status">
     <EmptyState icon={FileDiff} title={title} action={action} />
-  </div>
+  </PanelCenter>
 );

@@ -155,6 +155,7 @@ export {
   Hang,
   PanelTitle,
   PanelSection,
+  PanelCenter,
   PanelFooter,
   ListRow,
   Metadata,
@@ -167,6 +168,17 @@ export {
   type RecordPanelProps,
 } from "./record-panel";
 export { PinnedList } from "./pinned-list";
+export {
+  Conversation,
+  SentMessage,
+  Transcript,
+  TranscriptLoading,
+  type TranscriptPart,
+  type TranscriptProps,
+} from "./conversation";
+export { ActivityLine, type ActivityLineProps } from "./activity-line";
+export { MessageField, type MessageFieldProps } from "./message-field";
+export { RequestCard } from "./request-card";
 export { DaySections } from "./day-sections";
 export {
   FormRow,
@@ -214,6 +226,7 @@ export {
 export { ScrollFrame } from "./scroll-frame";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { TextDiff, type TextDiffProps } from "./text-diff";
+export { FileEdit, type FileEditProps } from "./file-edit";
 export { Plot, type PlotProps } from "./plot";
 export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";
 export {

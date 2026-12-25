@@ -105,12 +105,11 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatalf("native list did not find the existing session: %s", list.Output)
 	}
 	openInput := map[string]string{"cwd": cwd, "nativeId": native}
-	got := call("open", fixtureCommandKey("open-original"), openInput)
+	got := r.read(call("open", fixtureCommandKey("open-original"), openInput).ID)
 	if !got.Connected || got.NativeID != native || got.CWD != cwd || got.Machine == "" || !strings.HasPrefix(got.Agent, "OpenCode") {
 		t.Fatalf("incorrect native binding: %+v", got)
 	}
-	ref := map[string]string{"id": got.ID}
-	read := func() nativeACPSession { return call("get", "", ref) }
+	read := func() nativeACPSession { return r.read(got.ID) }
 	await := func(label string, condition func(nativeACPSession) bool) nativeACPSession {
 		t.Helper()
 		return waitACP(t, read, label, condition)
@@ -119,21 +118,11 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Helper()
 		return call("prompt", key, map[string]string{"id": got.ID, "previousTurn": previous, "text": text})
 	}
-	pending := func(current nativeACPSession) bool {
-		return slices.ContainsFunc(current.Permissions, func(permission nativePermission) bool { return permission.Status == "requested" })
-	}
-	currentPermission := func(current nativeACPSession) nativePermission {
-		t.Helper()
-		i := slices.IndexFunc(current.Permissions, func(permission nativePermission) bool { return permission.Status == "requested" })
-		if i < 0 {
-			t.Fatal("the original permission is missing")
-		}
-		return current.Permissions[i]
-	}
+	pending := func(current nativeACPSession) bool { return current.Waiting }
 	first := openTurn(fixtureCommandKey("prompt-for-edit"), "", "first edit")
 	parked := await("native write permission", pending)
-	permission := currentPermission(parked)
-	if observed := currentPermission(read()); observed.ID != permission.ID {
+	permission := parked.Permissions[0]
+	if observed := read(); !observed.Waiting || observed.Permissions[0].ID != permission.ID {
 		t.Fatal("a new observer did not reopen the original permission")
 	}
 	choice := slices.IndexFunc(permission.Options, func(option struct{ ID, Kind string }) bool { return option.Kind == "allow_once" })
@@ -166,7 +155,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	})
 
 	third := openTurn("prompt-before-disconnect", second.Turn.ID, "third edit")
-	lost := currentPermission(await("permission before disconnect", pending)).ID
+	lost := await("permission before disconnect", pending).Permissions[0]
 	raw, err := os.ReadFile(pidFile)
 	if err != nil {
 		t.Fatal(err)
@@ -190,15 +179,19 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	if !offline.Turn.CancelRequested || offline.Turn.StopReason != "" {
 		t.Fatalf("offline cancel invented a remote confirmation: %+v", offline.Turn)
 	}
+	refusal := r.pluginRefusal(r.request("flame.acp/permission.v1", map[string]string{
+		"id": got.ID, "permissionId": lost.ID, "optionId": lost.Options[0].ID,
+	}), "answer-lost-permission")
+	if refusal.Code != "permission_closed" {
+		t.Fatalf("a permission was answered after its agent was lost: %+v", refusal)
+	}
 	r.restart()
-	recovered := call("open", fixtureCommandKey("reopen-original"), openInput)
-	if recovered.ID != got.ID || recovered.NativeID != native || !recovered.Connected ||
+	call("open", fixtureCommandKey("reopen-original"), openInput)
+	recovered := read()
+	if recovered.NativeID != native || !recovered.Connected || recovered.Waiting ||
 		recovered.Turn == nil || recovered.Turn.ID != third.Turn.ID || !recovered.Turn.CancelRequested ||
-		recovered.Turn.StopReason != "" ||
-		!slices.ContainsFunc(recovered.Permissions, func(entry nativePermission) bool {
-			return entry.ID == lost && entry.Status == "unconfirmed"
-		}) {
-		t.Fatalf("restart did not preserve the original permission and uncertain cancellation: %+v", recovered)
+		recovered.Turn.Status != "unconfirmed" || recovered.Turn.StopReason != "" {
+		t.Fatalf("restart did not preserve the uncertain cancellation: %+v", recovered)
 	}
 }
 
@@ -298,7 +291,7 @@ func (m nativeFixtureModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	chunk := map[string]any{"role": "assistant", "content": "Applied the approved workspace edit."}
 	if hasWrite && !alreadyWrote {
 		finish = "tool_calls"
-		arguments, _ := json.Marshal(map[string]string{"filePath": m.path, "content": "OpenCode ACP acceptance\n"})
+		arguments, _ := json.Marshal(map[string]string{"path": m.path, "content": "OpenCode ACP acceptance\n"})
 		chunk = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{
 			"index": 0, "id": "call_" + strconv.Itoa(latestUser), "type": "function",
 			"function": map[string]any{"name": "write", "arguments": string(arguments)},

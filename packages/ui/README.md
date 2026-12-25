@@ -106,7 +106,11 @@ promise settles.
 | Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
 | Review two versions | `TextDiff` | Original and revised text, language extension for code, localized labels |
 | Review many files on one page | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor` | Patches, folds, what each note is about and its text |
+| Show an edit before it is made | `FileEdit` | The path, both texts and the words for a new or rewritten file |
 | Inspect an image | `EvidenceImage` and `ImageViewport` | Source, dimensions, alt text and labels |
+| Talk with an agent | `Conversation` with a `Transcript` and a `MessageField` | What was said and done, the draft and its commands |
+| Say what an agent did on the way | `ActivityLine` | What was done, to which file or by which command, and how it stands |
+| Ask before the work goes on | `RequestCard` | The question, what it is about and the answers |
 
 ## Forms and feedback
 
@@ -182,7 +186,8 @@ takes over. An `EmptyState` gives way like that to what its command brings.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and
-the way back in one bar, and returns the focus to the row. The commands go in
+the way back in one bar, and returns the focus to the row. The record takes the
+focus, or the `initialFocus` where its reader goes on. The commands go in
 `RecordActions`, inside whichever part of the record knows them. Put notices
 that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
@@ -198,6 +203,22 @@ record starts.
 
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there.
+
+## Conversations
+
+`Conversation` fills an `edgeToEdge` panel with a talk over the dock where its
+reader answers. The `Transcript` opens at its end and follows what comes until
+the reader goes up. Its `partOf` tells a message of the reader, a reply and an
+activity apart, which spaces them. Show a message as a `SentMessage`, a reply as
+`Markdown` and an activity as an `ActivityLine`. An activity without an `icon`
+is going on. Its `status` says only what is out of the ordinary. What the talk
+led to, such as the changed files, takes its place through `instead` and leaves
+it where it was.
+
+The dock holds what waits for the reader over a `MessageField`. A `RequestCard`
+keeps its question and answers in view while what is asked about scrolls. Code
+in it always wraps, so that nobody allows a command they saw in part. The next
+message can be written at any time; `isHeld` says that it cannot be sent yet.
 
 ## Tables
 
@@ -264,7 +285,8 @@ read, keep the name of the one on screen.
 Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
 a review. Its text starts at `layout.edgeGutter`, in line with other panels.
 Where such content alternates with a page, give the page
-`edgeToEdge="controls"`, so that the controls keep their place.
+`edgeToEdge="controls"`, so that the controls keep their place. An `EmptyState`
+in place of such content stands in a `PanelCenter`.
 
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let

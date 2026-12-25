@@ -34,23 +34,29 @@ machine, agent profile and native identifier identify the stored Session. Its
 first binding retains the physical workspace and executable authority,
 including the approved arguments. Reopening requires that original binding. [ACP Registry](https://agentclientprotocol.com/get-started/registry)
 
-Pick an agent and workspace, then create a native Session or open an existing
-one from its list. Agents without listing can accept an original ID and
-workspace you supply. The view displays the native ID, machine, working
-directory and agent version. The connector negotiates ACP v1 over stdio
-on the first action. It uses `session/load` for replay when advertised and
-`session/resume` to reopen an agent that offers resume alone. It keeps prompt, permission and
-cancellation records in private plugin storage and announces each committed
-change, so the view rereads the Session instead of polling. Only a terminal stop reason
-from the original prompt confirms cancellation. If the process is lost, the
-original permission and requested cancellation stay visible as unconfirmed.
-Reconnect selects the same stored native Session. The user may explicitly
-start a fresh turn after inspecting an unconfirmed result.
+The view lists the Sessions opened in Flame, the latest first. **New session**
+starts one with its first message, in the folder and with the agent chosen
+above the message field. **Open an existing session** lists what the agent
+keeps for a folder. For an agent without listing, enter the original ID.
+**Chat** shows what was said and done and asks for the permissions the agent
+needs. **Changes** shows the uncommitted changes of the folder through the
+Runtime's read-only Git projection.
+
+The connector starts the agent with the first action that needs it and
+negotiates ACP v1 over stdio. It uses `session/load` for replay when advertised
+and `session/resume` to reopen an agent that offers resume alone. It stores the
+history in private plugin storage and announces its changes, so the view reads
+it again instead of polling. Of a history over 1 MiB it keeps the latest part.
+
+A permission request lives as long as the connection that made it. Its answer
+stays with the step it was about. Only a terminal stop reason from the original
+prompt confirms cancellation. If the process is lost, its running turn becomes
+unconfirmed. Reconnect opens the same native Session, and the next message then
+goes on from there.
 
 Creation retains the native Session and command receipt together.
 Recover a pending command using its original
-installation release and contract. Diff reads use the Runtime's read-only
-Git projection of the exact workspace, including pending workspace changes.
+installation release and contract.
 
 To exercise the installed OpenCode with a temporary workspace and a loopback
 model fixture, set `FLAME_OPENCODE_NATIVE_EXECUTABLE` to its absolute executable

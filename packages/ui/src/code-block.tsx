@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx as cn } from "clsx";
 import { WrapText } from "@flame/icons/react";
 import {
+  createContext,
+  use,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -54,8 +56,13 @@ function subscribeWrap(listener: () => void): () => void {
 
 const readWrap = () => wrapCode;
 
+/** Set around code that must not be read in part, such as a command to allow. */
+export const WholeCodeContext = createContext(false);
+
 export function useCodeWrap(): boolean {
-  return useSyncExternalStore(subscribeWrap, readWrap, readWrap);
+  const isWhole = use(WholeCodeContext);
+  const isWrapped = useSyncExternalStore(subscribeWrap, readWrap, readWrap);
+  return isWhole || isWrapped;
 }
 
 export function setCodeWrap(next: boolean): void {
@@ -90,7 +97,7 @@ const styles = stylex.create({
   wrap: { opacity: "var(--code-wrap-opacity, 1)" },
   literalFrame: {
     minHeight: 0,
-    maxHeight: "min(36rem, 80dvh)",
+    maxHeight: "var(--code-max-height, min(36rem, 80dvh))",
     fontFamily: font.mono,
     fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
@@ -133,7 +140,7 @@ const styles = stylex.create({
     minHeight: 0,
     minWidth: 0,
     maxWidth: "100%",
-    maxHeight: "min(28rem,60vh)",
+    maxHeight: "var(--code-max-height, min(28rem, 60vh))",
     overflow: "auto",
     overscrollBehavior: "contain auto",
     borderWidth: SOURCE_EDGE,
@@ -190,6 +197,7 @@ export function CodeWrapButton({
 }) {
   const wrapped = useCodeWrap();
   const label = wrapped ? labels.unwrap : labels.wrap;
+  if (use(WholeCodeContext)) return null;
   return (
     <Tooltip>
       <ToggleButton

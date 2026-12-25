@@ -70,6 +70,7 @@ import {
 import {
   VISUAL_FILE_WATCH_BINDING,
   VISUAL_MEMORY_BINDING,
+  VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
@@ -93,6 +94,7 @@ import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
+import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
 import { VisualWorktrees } from "./worktreeSnapshot";
 import {
   VISUAL_FOLLOWED_SESSION,
@@ -424,6 +426,7 @@ export function createVisualRuntimeTransport(
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
+    nativeSessions?: VisualNativeSessionState;
     background?: VisualBackgroundState;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
@@ -493,6 +496,9 @@ export function createVisualRuntimeTransport(
   const pullRequests = new VisualPullRequests(configuration.pullRequests, () =>
     publish("contribution", VISUAL_PULL_REQUESTS_BINDING),
   );
+  const nativeSessions = new VisualNativeSessions(configuration.nativeSessions, () =>
+    publish("contribution", VISUAL_NATIVE_SESSIONS_BINDING),
+  );
   const memory = new VisualMemory(configuration.memory ?? {}, () =>
     publish("contribution", VISUAL_MEMORY_BINDING),
   );
@@ -510,10 +516,11 @@ export function createVisualRuntimeTransport(
     [VISUAL_MEMORY_BINDING.installationId, memory],
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
     [VISUAL_PULL_REQUESTS_BINDING.installationId, pullRequests],
+    [VISUAL_NATIVE_SESSIONS_BINDING.installationId, nativeSessions],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
-  const answer = (request: TransportRequest, signal?: AbortSignal): unknown => {
+  const answer = async (request: TransportRequest, signal?: AbortSignal): Promise<unknown> => {
     if (
       refuseSevenDayRead &&
       request.method === "usage.report" &&
@@ -531,7 +538,7 @@ export function createVisualRuntimeTransport(
       const call = request.params as CallPluginRequest;
       const backend = backends.get(call.source.installationId);
       if (!backend) throw new Error(`Visual plugin has no response for "${call.operation}"`);
-      return { output: backend.call(call) };
+      return { output: await backend.call(call) };
     }
     if (fileWatch && request.method === "runs.list") {
       const { sessionId } = request.params as ListRunsRequest;

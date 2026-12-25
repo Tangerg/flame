@@ -103,7 +103,7 @@ func (c *connector) agents() wire.AgentsResponse {
 func (c *connector) program(target agentTarget) (agentProgram, error) {
 	profile, known := c.profiles[target.agent]
 	if !known {
-		return agentProgram{}, refuse("the ACP agent profile is unavailable")
+		return agentProgram{}, refuse(agentUnavailable, "the ACP agent profile is unavailable")
 	}
 	c.mu.Lock()
 	link := c.links[target]
@@ -116,26 +116,26 @@ func (c *connector) program(target agentTarget) (agentProgram, error) {
 		var err error
 		path, err = exec.LookPath(defaultAgent)
 		if err != nil {
-			return agentProgram{}, refuse("configure the absolute path to the OpenCode executable")
+			return agentProgram{}, refuse(agentUnavailable, "configure the absolute path to the OpenCode executable")
 		}
 	}
 	if !filepath.IsAbs(path) {
-		return agentProgram{}, refuse("the ACP executable must be an absolute path")
+		return agentProgram{}, refuse(agentUnavailable, "the ACP executable must be an absolute path")
 	}
 	path, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return agentProgram{}, refuse("the configured ACP executable is unavailable")
+		return agentProgram{}, refuse(agentUnavailable, "the configured ACP executable is unavailable")
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return agentProgram{}, refuse("the configured ACP executable is unavailable")
+		return agentProgram{}, refuse(agentUnavailable, "the configured ACP executable is unavailable")
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	self, selfErr := os.Executable()
 	own, ownErr := os.Stat(self)
 	if err != nil || !info.Mode().IsRegular() || selfErr != nil || ownErr != nil || os.SameFile(info, own) {
-		return agentProgram{}, refuse("the configured ACP executable is unavailable")
+		return agentProgram{}, refuse(agentUnavailable, "the configured ACP executable is unavailable")
 	}
 	digest := sha256.New()
 	if _, err := io.Copy(digest, file); err != nil {

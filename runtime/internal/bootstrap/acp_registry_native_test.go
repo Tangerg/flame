@@ -4,6 +4,7 @@ package bootstrap
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,25 +24,30 @@ import (
 const piRegistryVersion = "0.0.35"
 
 type nativePermission struct {
-	ID      string
-	Status  string
-	Options []struct {
-		ID   string
-		Kind string
+	ID, ToolID string
+	Changes    []struct {
+		Path, After string
+		Before      *string
 	}
+	Options []struct{ ID, Kind string }
+}
+
+type nativeACPEvent struct {
+	Kind, Text string
+	Tool       *struct{ ID, Path, Status, Answer string }
 }
 
 type nativeACPSession struct {
-	ID, NativeID, Agent, Machine, CWD string
-	Connected                         bool
-	Turn                              *struct {
+	ID, NativeID, Agent, Machine, CWD, Title string
+	Connected, Waiting                       bool
+	Turn                                     *struct {
 		ID, Status, StopReason string
 		CancelRequested        bool
 	}
 	Permissions  []nativePermission
 	AgentID      string
 	Capabilities *struct{ List, Load, Resume bool }
-	Events       []struct{ Kind, Text string }
+	Events       []nativeACPEvent
 }
 
 type acpHost struct {
@@ -95,6 +101,11 @@ func (h *acpHost) call(method, key string, input any) nativeACPSession {
 	return out
 }
 
+func (h *acpHost) read(id string) nativeACPSession {
+	h.t.Helper()
+	return h.call("get", "", map[string]string{"id": id})
+}
+
 func TestACPCancellationSurvivesABlockedPromptWrite(t *testing.T) {
 	cwd := t.TempDir()
 	node, err := exec.LookPath("node")
@@ -133,21 +144,141 @@ reply(next, {stopReason:"end_turn"})`
 	}
 	profile := fmt.Sprintf(`[{"id":"pipe","executable":%q,"args":[%q,%q]}]`, node, script, gate.URL)
 	r := installACP(t, cwd, "agents", profile)
-	session := r.call("create", fixtureCommandKey("create"), map[string]string{"cwd": cwd, "agentId": "pipe"})
-	read := func() nativeACPSession { return r.call("get", "", map[string]string{"id": session.ID}) }
-	first := r.call("prompt", fixtureCommandKey("blocked"), map[string]string{"id": session.ID, "text": strings.Repeat("\x01", 63*1024)})
-	request := r.call("cancel", fixtureCommandKey("cancel"), map[string]string{"id": session.ID, "turnId": first.Turn.ID})
+	session := r.call("create", fixtureCommandKey("blocked"), map[string]string{"cwd": cwd, "agentId": "pipe", "text": strings.Repeat("\x01", 63*1024)})
+	read := func() nativeACPSession { return r.read(session.ID) }
+	request := r.call("cancel", fixtureCommandKey("cancel"), map[string]string{"id": session.ID, "turnId": session.Turn.ID})
 	close(release)
 	if !request.Turn.CancelRequested || request.Turn.StopReason != "" {
 		t.Fatalf("premature cancellation outcome: %+v", request.Turn)
 	}
 	waitACP(t, read, "original cancellation", func(s nativeACPSession) bool {
-		return s.Turn != nil && s.Turn.ID == first.Turn.ID && s.Turn.StopReason == "cancelled"
+		return s.Turn != nil && s.Turn.ID == session.Turn.ID && s.Turn.StopReason == "cancelled"
 	})
-	next := r.call("prompt", fixtureCommandKey("next"), map[string]string{"id": session.ID, "previousTurn": first.Turn.ID, "text": "next"})
+	next := r.call("prompt", fixtureCommandKey("next"), map[string]string{"id": session.ID, "previousTurn": session.Turn.ID, "text": "next"})
 	waitACP(t, read, "successor", func(s nativeACPSession) bool {
 		return s.Turn != nil && s.Turn.ID == next.Turn.ID && s.Turn.StopReason == "end_turn"
 	})
+}
+
+func TestACPSessionShowsWhatWasSaidAskedAndDecided(t *testing.T) {
+	cwd := t.TempDir()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starting, release := make(chan struct{}), make(chan struct{})
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(starting)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(gate.Close)
+	const peer = `import {createInterface} from "node:readline"
+if (process.argv[2]) {
+  await fetch(process.argv[2])
+  process.exit(1)
+}
+const lines = createInterface({input: process.stdin})[Symbol.asyncIterator]()
+const read = async () => JSON.parse((await lines.next()).value)
+const write = (message) => console.log(JSON.stringify({jsonrpc:"2.0", ...message}))
+const update = (update) => write({method:"session/update", params:{sessionId:"original", update}})
+const say = (sessionUpdate, messageId, text) => update({sessionUpdate, messageId, content:{type:"text", text}})
+write({id:(await read()).id, result:{protocolVersion:1, agentCapabilities:{}}})
+write({id:(await read()).id, result:{sessionId:"original"}})
+const first = await read()
+say("user_message_chunk", "question", first.params.prompt[0].text)
+say("agent_thought_chunk", "thought", "The greeting ")
+say("agent_thought_chunk", "thought", "is wrong.")
+for (let word = 0; word < 5000; word++) say("agent_message_chunk", "plan", word + " ")
+const path = "/work/greeting.txt"
+update({sessionUpdate:"tool_call", toolCallId:"edit", title:"edit", kind:"edit", status:"pending"})
+write({id:"ask", method:"session/request_permission", params:{sessionId:"original",
+  toolCall:{toolCallId:"edit", locations:[{path}], content:[{type:"diff", path, oldText:"Helo", newText:"Hello"}]},
+  options:[{optionId:"yes", name:"Allow once", kind:"allow_once"}, {optionId:"no", name:"Reject", kind:"reject_once"}]}})
+if ((await read()).result.outcome.optionId !== "yes") process.exit(1)
+update({sessionUpdate:"tool_call_update", toolCallId:"edit", status:"completed"})
+update({sessionUpdate:"session_info_update", title:"Greeting corrected"})
+say("agent_message_chunk", "result", "Done.")
+write({id:first.id, result:{stopReason:"end_turn"}})
+write({id:(await read()).id, error:{code:-32603, message:"the model is unavailable"}})
+write({id:(await read()).id, result:{stopReason:"end_turn"}})
+await read()`
+	script := filepath.Join(cwd, "peer.mjs")
+	if err := os.WriteFile(script, []byte(peer), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r := installACP(t, cwd, "agents", fmt.Sprintf(
+		`[{"id":"peer","executable":%q,"args":[%q]},{"id":"slow","executable":%q,"args":[%q,%q]}]`,
+		node, script, node, script, gate.URL,
+	))
+	session := r.call("create", fixtureCommandKey("create"), map[string]string{"cwd": cwd, "agentId": "peer", "text": "Correct the greeting."})
+	read := func() nativeACPSession { return r.read(session.ID) }
+	prompt := func(key, previous, text string) nativeACPSession {
+		return r.call("prompt", fixtureCommandKey(key), map[string]string{"id": session.ID, "previousTurn": previous, "text": text})
+	}
+	settled := func(turn nativeACPSession) func(nativeACPSession) bool {
+		return func(s nativeACPSession) bool { return s.Turn.ID == turn.Turn.ID && s.Turn.Status != "running" }
+	}
+
+	asked := waitACP(t, read, "permission", func(s nativeACPSession) bool { return s.Waiting }).Permissions[0]
+	if len(asked.Changes) != 1 || asked.Changes[0].Before == nil || *asked.Changes[0].Before != "Helo" || asked.Changes[0].After != "Hello" {
+		t.Fatalf("the permission does not show the change that it would allow: %+v", asked)
+	}
+	var registered struct{ Sessions []nativeACPSession }
+	decodeACP(t, r.invoke("registered", "", struct{}{}), &registered)
+	if len(registered.Sessions) != 1 || registered.Sessions[0].ID != session.ID || !registered.Sessions[0].Waiting {
+		t.Fatalf("the waiting session is not among the registered ones: %+v", registered)
+	}
+
+	// An agent that is slow to start must not hold up the answer.
+	slow := make(chan protocol.OperationResult, 1)
+	request := r.request("flame.acp/create.v1", map[string]string{"cwd": cwd, "agentId": "slow", "text": "Start."})
+	go func() {
+		slow <- r.poMCPRuntime.invoke(delivery.PluginsCall, request, fixtureCommandKey("create-slow"))
+	}()
+	<-starting
+	r.call("permission", fixtureCommandKey("allow"), map[string]string{"id": session.ID, "permissionId": asked.ID, "optionId": "yes"})
+	done := waitACP(t, read, "first turn", settled(session))
+	select {
+	case <-slow:
+		t.Fatal("the answer waited for the agent that is slow to start")
+	default:
+	}
+	close(release)
+	if result := <-slow; !errors.Is(result.Failure, protocol.ErrPluginRefused) || result.Failure.Problem().Plugin.Code != "agent_unavailable" {
+		t.Fatalf("an agent that did not start was not reported: %+v", result)
+	}
+
+	var reply strings.Builder
+	for word := range 5000 {
+		fmt.Fprint(&reply, word, " ")
+	}
+	want := []nativeACPEvent{
+		{Kind: "user", Text: "Correct the greeting."},
+		{Kind: "thought", Text: "The greeting is wrong."},
+		{Kind: "agent", Text: reply.String()},
+		{Kind: "tool"},
+		{Kind: "agent", Text: "Done."},
+	}
+	same := func(a, b nativeACPEvent) bool { return a.Kind == b.Kind && a.Text == b.Text }
+	if done.Title != "Greeting corrected" || len(done.Permissions) != 0 || !slices.EqualFunc(done.Events, want, same) {
+		t.Fatalf("the session does not read as it went: %+v", done)
+	}
+	if tool := done.Events[3].Tool; tool == nil || tool.ID != asked.ToolID || tool.Path != "/work/greeting.txt" || tool.Status != "completed" || tool.Answer != "allow_once" {
+		t.Fatalf("the tool call lost what happened to it: %+v", tool)
+	}
+
+	second := prompt("second", session.Turn.ID, "Go on.")
+	failed := waitACP(t, read, "second turn", settled(second))
+	if last := failed.Events[len(failed.Events)-1]; failed.Turn.Status != "failed" || !strings.Contains(last.Text, "the model is unavailable") {
+		t.Fatalf("the agent's own failure is not shown: %+v", failed)
+	}
+	third := prompt("third", second.Turn.ID, "Try again.")
+	if next := waitACP(t, read, "third turn", settled(third)); next.Turn.StopReason != "end_turn" {
+		t.Fatalf("the session did not go on after the failure: %+v", next.Turn)
+	}
 }
 
 func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.T) {
@@ -167,23 +298,21 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 2 || catalog.Agents[0].ID != "opencode" || catalog.Agents[1].ID != "pi" || catalog.Agents[1].Version != piRegistryVersion {
 		t.Fatalf("native ACP agent catalogue omitted a configured profile: %+v", catalog)
 	}
-	target := map[string]string{"cwd": cwd, "agentId": "pi"}
-	created := call("create", fixtureCommandKey("create-pi"), target)
+	start := map[string]string{"cwd": cwd, "agentId": "pi", "text": "Read the fixture after permission."}
+	begin := call("create", fixtureCommandKey("create-pi"), start)
+	created := r.read(begin.ID)
 	if created.ID == "" || created.NativeID == "" || !created.Connected || created.AgentID != "pi" ||
 		created.Capabilities == nil || !created.Capabilities.List || !created.Capabilities.Load ||
 		created.Capabilities.Resume {
 		t.Fatalf("Pi receipt does not retain native identity and advertised capabilities: %+v", created)
 	}
-	if replay := call("create", fixtureCommandKey("create-pi"), target); replay.ID != created.ID || replay.NativeID != created.NativeID {
+	if replay := call("create", fixtureCommandKey("create-pi"), start); replay.ID != created.ID {
 		t.Fatalf("native creation replay allocated another session: %+v", replay)
 	}
 	ref := map[string]string{"id": created.ID}
 
-	read := func() nativeACPSession { return call("get", "", ref) }
-	begin := call("prompt", "pi-read-with-permission", map[string]string{"id": created.ID, "text": "Read the fixture after permission."})
-	waiting := waitACP(t, read, "Pi native permission", func(value nativeACPSession) bool {
-		return len(value.Permissions) > 0 && value.Permissions[0].Status == "requested"
-	})
+	read := func() nativeACPSession { return r.read(created.ID) }
+	waiting := waitACP(t, read, "Pi native permission", func(value nativeACPSession) bool { return value.Waiting })
 	permission := waiting.Permissions[0]
 	choice := slices.IndexFunc(permission.Options, func(option struct{ ID, Kind string }) bool { return option.Kind == "allow_once" })
 	if choice < 0 {
@@ -193,11 +322,13 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	finished := waitACP(t, read, "authorized Pi prompt", func(value nativeACPSession) bool {
 		return value.Turn != nil && value.Turn.ID == begin.Turn.ID && value.Turn.StopReason == "end_turn"
 	})
-	if finished.Permissions[0].ID != permission.ID || finished.Permissions[0].Status != "closed" {
-		t.Fatalf("the original permission failed to settle with its turn: %+v", finished.Permissions)
+	if len(finished.Permissions) != 0 || !slices.ContainsFunc(finished.Events, func(event nativeACPEvent) bool {
+		return event.Tool != nil && event.Tool.ID == permission.ToolID && event.Tool.Answer == "allow_once"
+	}) {
+		t.Fatalf("the original permission failed to settle with its turn: %+v", finished)
 	}
 	var listed struct{ Rows []struct{ ID string } }
-	decodeACP(t, invoke("list", "", target), &listed)
+	decodeACP(t, invoke("list", "", map[string]string{"cwd": cwd, "agentId": "pi"}), &listed)
 	if len(listed.Rows) != 1 || listed.Rows[0].ID != created.NativeID {
 		t.Fatalf("the Pi process did not retain exactly the native session: %+v", listed)
 	}
@@ -216,16 +347,17 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		return value.Turn != nil && value.Turn.ID == cancelling.Turn.ID && value.Turn.StopReason == "cancelled"
 	})
 	r.restart()
-	rebound := call("open", "reopen-pi-by-original-id", map[string]string{"id": created.ID, "mode": "load"})
+	call("open", "reopen-pi-by-original-id", map[string]string{"id": created.ID, "mode": "load"})
+	rebound := read()
 	if rebound.ID != created.ID || rebound.NativeID != created.NativeID || rebound.CWD != cwd ||
 		!rebound.Connected || rebound.Turn == nil || rebound.Turn.ID != cancelling.Turn.ID || rebound.Turn.StopReason != "cancelled" ||
-		!slices.ContainsFunc(rebound.Events, func(event struct{ Kind, Text string }) bool {
+		!slices.ContainsFunc(rebound.Events, func(event nativeACPEvent) bool {
 			return strings.Contains(event.Text, "Pi inspected the approved fixture.")
 		}) {
 		t.Fatalf("Pi did not restore the native history and original receipt after restart: %+v", rebound)
 	}
 	refusal := r.pluginRefusal(r.request("flame.acp/open.v1", map[string]string{"cwd": t.TempDir(), "agentId": "pi", "nativeId": created.NativeID}), "pi-refuse-other-workspace")
-	if refusal.Code != "native_session_unavailable" {
+	if refusal.Code != "session_unavailable" {
 		t.Fatalf("the same native identity attached to another workspace: %+v", refusal)
 	}
 	program, err := os.ReadFile(launcher)
@@ -237,7 +369,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	}
 	r.restart()
 	changed := r.pluginRefusal(r.request("flame.acp/open.v1", ref), "pi-refuse-replaced-program")
-	if changed.Code != "native_session_unavailable" {
+	if changed.Code != "agent_changed" {
 		t.Fatalf("the original Session attached to a replaced executable: %+v", changed)
 	}
 }

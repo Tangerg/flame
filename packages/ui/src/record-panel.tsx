@@ -21,7 +21,7 @@ import {
   Toolbar,
   type PanelProps,
 } from "./panel";
-import { layout } from "./tokens.stylex";
+import { layout, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({
   list: {
@@ -32,6 +32,31 @@ const styles = stylex.create({
   },
   behind: { display: "none" },
   actions: { display: "contents" },
+  heading: {
+    display: "flex",
+    alignItems: "start",
+    gap: layout.controlGap,
+    flex: "1 1 0",
+    minWidth: "min-content",
+  },
+  // The first line of a long name stands in line with the buttons on both sides.
+  name: {
+    flex: 1,
+    paddingBlock:
+      "calc((max(var(--control-height-sm), var(--control-target-min)) - 1lh) / 2)",
+    fontWeight: weight.semibold,
+    // Holds room for the first words. Where they do not fit beside the commands,
+    // those go below, which no width or container query can tell from the name.
+    "::before": {
+      content: "attr(data-name)",
+      display: "block",
+      height: 0,
+      maxWidth: "12rem",
+      overflow: "hidden",
+      whiteSpace: "nowrap",
+      visibility: "hidden",
+    },
+  },
 });
 
 interface Opened {
@@ -70,6 +95,8 @@ export interface OpenedRecord {
   view?: string;
   backLabel: string;
   onBack(): void;
+  /** Takes the focus instead of the record's body, such as the field of a conversation. */
+  initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
@@ -114,7 +141,8 @@ export function RecordPanel({
     if (opened) {
       openedFrom(opened.row ?? region);
       // Whoever opened the panel with the record decides where the focus goes.
-      if (before) region.focus({ preventScroll: true });
+      if (before)
+        (opened.initialFocus?.current ?? region).focus({ preventScroll: true });
     } else if (before?.id !== undefined) {
       // An answer can close the record after its reader has gone elsewhere.
       const { activeElement, body: page } = region.ownerDocument;
@@ -153,16 +181,17 @@ export function RecordPanel({
             label={opened.title}
             actions={<div ref={setBar} {...stylex.props(styles.actions)} />}
           >
-            <BackButton label={opened.backLabel} onClick={opened.onBack} />
-            <PanelTitle
-              id={title}
-              size="sm"
-              aria-level={2}
-              // The title shares its line with the way back however long it is.
-              style={{ flexBasis: 0 }}
-            >
-              {opened.title}
-            </PanelTitle>
+            <div {...stylex.props(styles.heading)}>
+              <BackButton label={opened.backLabel} onClick={opened.onBack} />
+              <div
+                data-name={opened.title}
+                {...stylex.props(styles.name, type.displaySm)}
+              >
+                <PanelTitle id={title} size="sm" aria-level={2}>
+                  {opened.title}
+                </PanelTitle>
+              </div>
+            </div>
           </Toolbar>
         ) : (
           controls

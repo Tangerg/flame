@@ -18,6 +18,8 @@ import { Schedules } from "../../../../plugins/schedules/component/component";
 import { FileWatch } from "../../../../plugins/filewatch/component/component";
 import { ProjectBackground } from "../../../../plugins/project-background/component/component";
 import backgroundDeclaration from "../../../../plugins/project-background/package/io.github.tangerg.flame/declaration.json";
+import { ACPSessions } from "../../../../plugins/acp/component/component";
+import acpDeclaration from "../../../../plugins/acp/package/io.github.tangerg.flame/declaration.json";
 import { GitHubReviews } from "../../../../plugins/github/component/component";
 import gitHubDeclaration from "../../../../plugins/github/package/io.github.tangerg.flame/declaration.json";
 import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.github.tangerg.flame/declaration.json";
@@ -94,6 +96,7 @@ import {
 import {
   VISUAL_FILE_WATCH_BINDING,
   VISUAL_MEMORY_BINDING,
+  VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
@@ -142,6 +145,7 @@ const VIEW_BINDINGS: Readonly<Record<string, Source>> = {
   "usage-reports": VISUAL_USAGE_REPORTS_BINDING,
   filewatch: VISUAL_FILE_WATCH_BINDING,
   "github-reviews": VISUAL_PULL_REQUESTS_BINDING,
+  "acp-sessions": VISUAL_NATIVE_SESSIONS_BINDING,
 };
 
 // A view finds its own target under the ID the product would give it.
@@ -178,6 +182,7 @@ const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
   "dock-agent-memory-recorded": viewId("memory"),
   "dock-schedules": viewId("schedules"),
   "dock-schedules-models": viewId("schedules"),
+  "dock-acp": viewId("acp-sessions"),
   "dock-file-watch": viewId("filewatch"),
   "dock-worktrees": viewId("tasks"),
   "dock-usage": viewId("usage"),
@@ -649,6 +654,7 @@ function workspaceDataPlugin(
       addView(skillsDeclaration, "skills", () => Skills);
       addView(fileWatchDeclaration, "filewatch", () => FileWatch);
       addView(gitHubDeclaration, "github-reviews", () => GitHubReviews);
+      addView(acpDeclaration, "acp-sessions", () => ACPSessions);
       addView(backgroundDeclaration, "background", () => ProjectBackground);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>
         visualTaskEntry(visualEntry(TaskWorktrees, sources)),
@@ -817,7 +823,7 @@ export interface VisualWorkspaceConfig {
   sidebarOpen: boolean;
   pane?: VisualSettingsPane;
   fullViewId?: string;
-  /** What the view of a Project shows. */
+  /** What the view that the state opens shows. */
   target?: string;
   directoryState?: VisualDirectoryState;
 }
@@ -886,7 +892,7 @@ export async function installVisualWorkspaceFixture(
     sidebarOpen,
     pane = "appearance",
     fullViewId = FULL_VIEW_ID,
-    target = VISUAL_PROJECTS[0]!.id,
+    target,
     directoryState,
   }: VisualWorkspaceConfig,
 ): Promise<void> {
@@ -943,7 +949,7 @@ export async function installVisualWorkspaceFixture(
     view:
       projectView ??
       (state === "settings" ? "settings" : state === "full-view" ? fullViewId : null),
-    target: projectView && target,
+    target: target ?? (projectView ? VISUAL_PROJECTS[0]!.id : null),
     settings: state === "settings" ? pane : null,
   });
   visual.theme.store.setState({ theme, visualStyle: "flame" });

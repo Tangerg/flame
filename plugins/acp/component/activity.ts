@@ -1,0 +1,96 @@
+import type { Translate } from "@flame/component-sdk";
+import {
+  ArrowRight,
+  Brain,
+  FileEdit,
+  FileText,
+  Globe,
+  Search,
+  SlidersHorizontal,
+  Terminal,
+  Trash,
+  Wrench,
+} from "@flame/icons/react";
+import type { IconGlyph } from "@flame/ui";
+import { pathWithin } from "./sessions";
+import type { ToolCall } from "./useTalk";
+
+type Kind = NonNullable<ToolCall["kind"]>;
+
+const ICONS: Record<Kind, IconGlyph> = {
+  read: FileText,
+  edit: FileEdit,
+  delete: Trash,
+  move: ArrowRight,
+  search: Search,
+  execute: Terminal,
+  think: Brain,
+  fetch: Globe,
+  switch_mode: SlidersHorizontal,
+  other: Wrench,
+};
+
+const ON_FILES = new Set<Kind>(["read", "edit", "delete", "move"]);
+
+export const toolIcon = ({ kind = "other" }: ToolCall) => ICONS[kind];
+
+export const isSettled = ({ status }: ToolCall) =>
+  status === "completed" || status === "failed";
+
+/** The files a call is about: the one, or the first and how many more. */
+function filesOf({ path, others }: ToolCall, cwd: string, t: Translate) {
+  if (!path) return;
+  const file = pathWithin(cwd, path);
+  if (others === 0) return { path: file };
+  const name = file.slice(file.lastIndexOf("/") + 1);
+  return { detail: t("tool.files", { file: name, count: others }) };
+}
+
+/** The same in words. */
+export function filesNamed(tool: ToolCall, cwd: string, t: Translate) {
+  const { path, detail } = filesOf(tool, cwd, t) ?? {};
+  return path ?? detail;
+}
+
+/** The agent's own words for a call. Some agents only repeat its kind. */
+export function ownTitle({ title, kind }: ToolCall) {
+  const words = title?.trim();
+  return words && words.toLowerCase() !== kind ? words : undefined;
+}
+
+/**
+ * One line for a call: what is done, by its kind, and to what. A call of no known
+ * kind goes by the agent's words.
+ */
+export function toolLine(
+  tool: ToolCall,
+  {
+    cwd,
+    isWaiting,
+    isOver,
+    t,
+  }: { cwd: string; isWaiting: boolean; isOver: boolean; t: Translate },
+) {
+  const { kind = "other", status, answer } = tool;
+  const isDone = isSettled(tool);
+  const title = ownTitle(tool);
+  const files = filesOf(tool, cwd, t);
+  const verb = t(isDone || isOver ? `tool.did.${kind}` : `tool.does.${kind}`);
+  const isOther = kind === "other";
+  return {
+    label: isOther && title ? title : verb,
+    ...(title && !isOther && !(files && ON_FILES.has(kind))
+      ? { detail: title }
+      : files),
+    isCode: kind === "execute",
+    ...(answer?.startsWith("reject")
+      ? { status: t("tool.rejected") }
+      : status === "failed"
+        ? { status: t("tool.failed"), tone: "danger" as const }
+        : isOver && !isDone
+          ? { status: t("tool.unfinished") }
+          : isWaiting
+            ? { status: t("state.waiting"), tone: "warning" as const }
+            : {}),
+  };
+}

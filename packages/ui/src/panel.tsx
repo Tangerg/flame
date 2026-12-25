@@ -99,6 +99,14 @@ const styles = stylex.create({
     "--toolbar-end": "calc((1rem - var(--control-height-sm)) / 2)",
   },
   edgeBody: { flex: 1, minHeight: 0, gap: 0 },
+  center: {
+    display: "grid",
+    flex: 1,
+    alignContent: "safe center",
+    minWidth: 0,
+    minHeight: 0,
+    overflowY: "auto",
+  },
   // The scroller reaches the edges and keeps the page's measure inside. Where the
   // page fills the pane, its text starts in line with the controls.
   edgePage: {
@@ -905,6 +913,11 @@ export function PanelSection({
       <HeadingLevel>{children}</HeadingLevel>
     </section>
   );
+}
+
+/** The middle of an `edgeToEdge` body, for what stands there alone. */
+export function PanelCenter(props: ComponentPropsWithRef<"div">) {
+  return <div {...props} {...stylex.props(styles.center)} />;
 }
 
 export function PanelFooter({ children }: { children: ReactNode }) {

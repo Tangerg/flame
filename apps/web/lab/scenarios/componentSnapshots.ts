@@ -6,6 +6,7 @@ import {
   type Source,
   type Release,
 } from "@flame/runtime-client/wire";
+import { CAPABILITY as NATIVE_SESSIONS_CAPABILITY } from "../../../../plugins/acp/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as FILE_WATCH_CAPABILITY } from "../../../../plugins/filewatch/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as PULL_REQUESTS_CAPABILITY } from "../../../../plugins/github/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
@@ -45,6 +46,14 @@ export const VISUAL_PULL_REQUESTS_BINDING: Source = {
   contributionId: "github-operations",
   contract: PULL_REQUESTS_CAPABILITY.reference,
   contractDigest: PULL_REQUESTS_CAPABILITY.contract,
+};
+
+export const VISUAL_NATIVE_SESSIONS_BINDING: Source = {
+  installationId: "77777777-7777-4777-8777-777777777777",
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "native-sessions",
+  contract: NATIVE_SESSIONS_CAPABILITY.reference,
+  contractDigest: NATIVE_SESSIONS_CAPABILITY.contract,
 };
 
 export const VISUAL_USAGE_REPORTS_BINDING: Source = {
@@ -213,6 +222,7 @@ const sources = [
   [VISUAL_USAGE_REPORTS_BINDING, "usagereports", USAGE_REPORTS_CAPABILITY],
   [VISUAL_FILE_WATCH_BINDING, "filewatch", FILE_WATCH_CAPABILITY],
   [VISUAL_PULL_REQUESTS_BINDING, "github", PULL_REQUESTS_CAPABILITY],
+  [VISUAL_NATIVE_SESSIONS_BINDING, "acp", NATIVE_SESSIONS_CAPABILITY],
 ] as const;
 
 export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>

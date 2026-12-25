@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -14,6 +15,8 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/google/uuid"
 )
+
+const maximumPromptBytes = 64 << 10
 
 type turnHandle struct {
 	id   string
@@ -30,287 +33,329 @@ func (t *turnHandle) cancel(ctx context.Context) {
 	}
 }
 
-type sessionAction[P any] func(context.Context, P, string) (nativeSession, func(), error)
-
-func localCommand[P any](c *connector, ctx context.Context, invocation frame.Invocation, prepare sessionAction[P]) (wire.Session, error) {
-	id := invocation.CommandID()
-	c.actions.Lock()
-	defer c.actions.Unlock()
-	var after func()
-	result, err := pluginstorage.Command(ctx, c.db, invocation.Member(), id, invocation.Input(), classify, func(tx context.Context, input P) (pluginstorage.CommandPlan[wire.Session], error) {
-		value, action, err := prepare(tx, input, id)
-		if err != nil {
-			return pluginstorage.CommandPlan[wire.Session]{}, err
-		}
-		after = action
-		return pluginstorage.NewCommandPlan(value.Session, func(tx context.Context) error { return c.saveHistory(tx, value) })
-	})
-	if err == nil && after != nil {
-		after()
-	}
-	return result, err
+// question is a permission that the agent waits for. Closing decided withdraws
+// it.
+type question struct {
+	wire.PermissionRequest
+	decided chan acp.RequestPermissionOutcome
 }
 
-func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command string) (nativeSession, func(), error) {
-	value, err := c.get(ctx, wire.SessionRequest{ID: in.ID})
-	if err != nil {
-		return value, nil, err
+func (s *attachedSession) withdrawQuestions() {
+	for _, asked := range s.questions {
+		close(asked.decided)
 	}
-	if strings.TrimSpace(in.Text) == "" || len(in.Text) > 64*1024 {
-		return value, nil, refuse("enter a prompt up to 64 KiB")
+	s.questions = nil
+}
+
+// decision is what an accepted command changes. Its effect follows once the
+// change is stored, before anybody can read the session.
+type decision struct {
+	session  nativeSession
+	observed []entry
+	effect   func()
+}
+
+type sessionAction[P any] func(context.Context, P, string) (decision, error)
+
+func localCommand[P any](c *connector, ctx context.Context, invocation frame.Invocation, decide sessionAction[P]) (wire.SessionReceipt, error) {
+	id := invocation.CommandID()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.saveReports(ctx)
+	var effect func()
+	receipt, err := pluginstorage.Command(ctx, c.db, invocation.Member(), id, invocation.Input(), nil, func(tx context.Context, input P) (pluginstorage.CommandPlan[wire.SessionReceipt], error) {
+		decided, err := decide(tx, input, id)
+		if err != nil {
+			return pluginstorage.CommandPlan[wire.SessionReceipt]{}, err
+		}
+		effect = decided.effect
+		return pluginstorage.NewCommandPlan(decided.session.receipt(), func(tx context.Context) error {
+			if err := c.saveState(tx, decided.session); err != nil {
+				return err
+			}
+			return c.record(tx, decided.session.ID, decided.observed...)
+		})
+	})
+	if err == nil && effect != nil {
+		effect()
+	}
+	return receipt, err
+}
+
+func checkPrompt(text string) error {
+	if strings.TrimSpace(text) == "" || len(text) > maximumPromptBytes {
+		return refuse(invalidPrompt, "enter a prompt up to 64 KiB")
+	}
+	return nil
+}
+
+func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command string) (decision, error) {
+	value, bound, err := c.current(ctx, in.ID)
+	if err != nil {
+		return decision{}, err
+	}
+	if err := checkPrompt(in.Text); err != nil {
+		return decision{}, err
 	}
 	prior := ""
 	if value.Turn != nil {
 		prior = value.Turn.ID
-		if value.Turn.Status == "running" {
-			return value, nil, refuse("the original prompt is still running")
+		if value.Turn.Status == wire.TurnRunning {
+			return decision{}, refuse(turnConflict, "the original prompt is still running")
 		}
-		if value.Turn.Status == "unconfirmed" && !in.Continue {
-			return value, nil, refuse("acknowledge the unsettled turn before starting a new one")
+		if value.Turn.Status == wire.TurnUnconfirmed && !in.Continue {
+			return decision{}, refuse(turnConflict, "acknowledge the unsettled turn before starting a new one")
 		}
 	}
 	if in.PreviousTurn != prior {
-		return value, nil, refuse("the native turn changed after it was read")
+		return decision{}, refuse(turnConflict, "the native turn changed after it was read")
 	}
-	c.mu.Lock()
-	_, bound := c.live(value)
-	c.mu.Unlock()
 	if bound == nil {
-		return value, nil, refuse("reopen the original native session before prompting")
+		return decision{}, refuse(sessionDisconnected, "reopen the original native session before prompting")
 	}
-	value.Turn = &wire.Turn{ID: command, Status: "running"}
-	return value, func() {
-		turn := &turnHandle{id: command, sent: make(chan *acp.PromptTurn, 1)}
-		c.mu.Lock()
-		bound.turn = turn
-		c.mu.Unlock()
-		c.goLive(func() {
-			var response *acp.PromptResponse
-			sent, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: in.Text}}})
-			if err != nil {
-				close(turn.sent)
-			} else {
-				turn.sent <- sent
-				response, err = sent.Wait(c.ctx)
-			}
-			c.reconcilePrompt(in.ID, turn.id, response, err)
-			c.mu.Lock()
-			if bound.turn == turn {
-				bound.turn = nil
-			}
-			c.mu.Unlock()
-		})
-	}, nil
+	return c.begin(value, bound, command, in.Text), nil
 }
 
-func (c *connector) reconcilePrompt(id, turn string, response *acp.PromptResponse, cause error) {
+// begin decides on the turn that a prompt starts.
+func (c *connector) begin(value nativeSession, bound *attachedSession, id, text string) decision {
+	value.Title = cmp.Or(value.Title, titleFrom(text))
+	value.UpdatedAt = time.Now()
+	value.Turn = &wire.Turn{ID: id, Status: wire.TurnRunning}
+	return decision{
+		session:  value,
+		observed: []entry{{Entry: wire.Entry{Kind: wire.UserMessage, Text: text}}},
+		effect: func() {
+			turn := &turnHandle{id: id, sent: make(chan *acp.PromptTurn, 1)}
+			bound.turn = turn
+			c.goLive(func() {
+				var response *acp.PromptResponse
+				sent, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: text}}})
+				if err != nil {
+					close(turn.sent)
+				} else {
+					turn.sent <- sent
+					response, err = sent.Wait(c.ctx)
+				}
+				c.settleTurn(bound, response, err)
+			})
+		},
+	}
+}
+
+func (c *connector) settleTurn(bound *attachedSession, response *acp.PromptResponse, cause error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), 5*time.Second)
 	defer cancel()
-	err := c.change(ctx, id, func(value *nativeSession) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	turn := bound.turn.id
+	bound.turn = nil
+	bound.withdrawQuestions()
+	c.saveReports(ctx)
+	c.warn(ctx, c.change(ctx, bound.id, func(value *nativeSession) []entry {
 		if value.Turn == nil || value.Turn.ID != turn {
-			return
+			return nil
 		}
-		if response == nil || cause != nil {
-			value.Turn.Status = "unconfirmed"
-			if cause != nil {
-				value.Events = appendEvent(value.Events, wire.Event{Kind: "connection", Text: bounded(cause.Error(), 2048)})
-			}
-			return
+		value.UpdatedAt = time.Now()
+		if response != nil {
+			value.Turn.Status, value.Turn.StopReason = wire.TurnFinished, string(response.StopReason)
+			return nil
 		}
-		value.Turn.Status, value.Turn.StopReason = "finished", string(response.StopReason)
-		for i := range value.Permissions {
-			item := &value.Permissions[i]
-			if item.TurnID == turn && (item.Status == "requested" || item.Status == "submitted") {
-				item.Status = "closed"
-			}
+		if answer, failed := errors.AsType[*acp.Error](cause); failed {
+			value.Turn.Status = wire.TurnFailed
+			return []entry{{Entry: wire.Entry{Kind: wire.Failure, Text: agentWords(answer)}}}
 		}
-	})
-	c.report(ctx, err)
+		value.Turn.Status = wire.TurnUnconfirmed
+		lost := wire.Entry{Kind: wire.Disconnected}
+		if c.ctx.Err() == nil {
+			lost.Text = bounded(cause.Error(), maximumTitleBytes)
+		}
+		return []entry{{Entry: lost}}
+	}))
+	c.announce()
 }
 
-func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (nativeSession, func(), error) {
-	value, err := c.get(ctx, wire.SessionRequest{ID: in.ID})
+func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (decision, error) {
+	value, bound, err := c.current(ctx, in.ID)
 	if err != nil {
-		return value, nil, err
+		return decision{}, err
 	}
-	if value.Turn == nil || value.Turn.ID != in.TurnID || in.TurnID == "" {
-		return value, nil, refuse("the native turn changed after it was read")
+	if value.Turn == nil || value.Turn.ID != in.TurnID {
+		return decision{}, refuse(turnConflict, "the native turn changed after it was read")
 	}
-	if value.Turn.CancelRequested || value.Turn.Status == "finished" {
-		return value, nil, nil
+	if value.Turn.CancelRequested || value.Turn.Status == wire.TurnFinished || value.Turn.Status == wire.TurnFailed {
+		return decision{session: value}, nil
 	}
 	value.Turn.CancelRequested = true
-	c.mu.Lock()
-	_, bound := c.live(value)
-	var after func()
-	if bound != nil && bound.turn != nil && bound.turn.id == in.TurnID {
-		original := bound.turn
+	accepted := decision{session: value}
+	if value.Turn.Status == wire.TurnRunning {
 		// The durable request may precede the prompt write. Only this turn
 		// can consume it, even if the session advances before delivery.
-		after = func() { c.goLive(func() { original.cancel(c.ctx) }) }
+		original := bound.turn
+		accepted.effect = func() {
+			bound.withdrawQuestions()
+			c.goLive(func() { original.cancel(c.ctx) })
+		}
 	}
-	c.mu.Unlock()
-	return value, after, nil
+	return accepted, nil
 }
 
-func (c *connector) answer(ctx context.Context, in wire.AnswerRequest, _ string) (nativeSession, func(), error) {
-	value, err := c.get(ctx, wire.SessionRequest{ID: in.ID})
+func (c *connector) answer(ctx context.Context, in wire.AnswerRequest, _ string) (decision, error) {
+	value, bound, err := c.current(ctx, in.ID)
 	if err != nil {
-		return value, nil, err
+		return decision{}, err
 	}
-	index := slices.IndexFunc(value.Permissions, func(item wire.PermissionRequest) bool { return item.ID == in.PermissionID })
-	if index < 0 || value.Turn == nil || value.Turn.CancelRequested || value.Permissions[index].Status != "requested" ||
-		value.Turn.ID != value.Permissions[index].TurnID {
-		return value, nil, refuse("the original permission is no longer answerable")
-	}
-	permission := &value.Permissions[index]
-	if !slices.ContainsFunc(permission.Options, func(option wire.Option) bool { return option.ID == in.OptionID }) {
-		return value, nil, refuse("choose an option offered by the agent")
-	}
-	c.mu.Lock()
-	_, bound := c.live(value)
-	var destination chan acp.RequestPermissionOutcome
+	index := -1
 	if bound != nil {
-		destination = bound.permissions[in.PermissionID]
+		index = slices.IndexFunc(bound.questions, func(asked *question) bool { return asked.ID == in.PermissionID })
 	}
-	c.mu.Unlock()
-	if destination == nil {
-		return value, nil, refuse("the original permission connection is unavailable")
+	if index < 0 {
+		return decision{}, refuse(permissionClosed, "the original permission is no longer answerable")
 	}
-	permission.Status, permission.Selected = "submitted", in.OptionID
-	return value, func() {
-		destination <- &acp.SelectedPermissionOutcome{OptionID: acp.PermissionOptionID(in.OptionID)}
+	asked := bound.questions[index]
+	choice := slices.IndexFunc(asked.Options, func(option wire.Option) bool { return option.ID == in.OptionID })
+	if choice < 0 {
+		return decision{}, refuse(permissionClosed, "choose an option offered by the agent")
+	}
+	answered := &wire.Tool{ID: asked.ToolID, Answer: asked.Options[choice].Kind}
+	return decision{
+		session:  value,
+		observed: []entry{{Entry: wire.Entry{Kind: wire.ToolCall, Tool: answered}}},
+		effect: func() {
+			bound.questions = slices.Delete(bound.questions, index, index+1)
+			asked.decided <- &acp.SelectedPermissionOutcome{OptionID: acp.PermissionOptionID(in.OptionID)}
+		},
 	}, nil
 }
 
 func (c *connector) onPermission(ctx context.Context, connection *acp.ClientConn, request *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {
-	c.mu.Lock()
-	bound := c.nativeBinding(connection, request.SessionID)
-	if bound == nil || bound.turn == nil {
-		c.mu.Unlock()
-		return nil, errors.New("acp: permission arrived outside the attached prompt")
+	asked := &question{
+		PermissionRequest: wire.PermissionRequest{ID: uuid.NewString(), ToolID: string(request.ToolCall.ToolCallID), Options: []wire.Option{}},
+		decided:           make(chan acp.RequestPermissionOutcome, 1),
 	}
-	turn := bound.turn.id
-	id := uuid.NewString()
-	decision := make(chan acp.RequestPermissionOutcome, 1)
-	bound.permissions[id] = decision
-	c.mu.Unlock()
-	defer func() {
-		c.mu.Lock()
-		delete(bound.permissions, id)
-		c.mu.Unlock()
-	}()
-	title, _ := request.ToolCall.Title.Get()
-	title = bounded(title, 2048)
-	if title == "" {
-		title = string(request.ToolCall.ToolCallID)
-	}
-	preview := ""
-	if body, present := request.ToolCall.RawInput.Get(); present {
-		preview = bounded(string(body), 8192)
-	}
-	options := make([]wire.Option, 0, len(request.Options))
+	asked.Input, asked.Changes, asked.Truncated = proposal(request.ToolCall)
 	for _, option := range request.Options {
-		options = append(options, wire.Option{ID: string(option.OptionID), Name: option.Name, Kind: string(option.Kind)})
+		asked.Options = append(asked.Options, wire.Option{ID: string(option.OptionID), Name: option.Name, Kind: string(option.Kind)})
 	}
-	req := wire.PermissionRequest{
-		ID: id, TurnID: turn, ToolID: string(request.ToolCall.ToolCallID),
-		Title: title, Preview: preview, Options: options, Status: "requested",
-	}
-	if err := c.change(ctx, bound.id, func(value *nativeSession) {
-		value.Permissions = append(value.Permissions, req)
-		if len(value.Permissions) > 64 {
-			value.Permissions = slices.DeleteFunc(value.Permissions, func(item wire.PermissionRequest) bool {
-				return item.TurnID != turn && item.Status == "closed"
-			})
-		}
-	}); err != nil {
+	bound, err := c.ask(ctx, connection, request, asked)
+	if err != nil {
 		return nil, err
 	}
 	select {
-	case outcome := <-decision:
+	case outcome, answered := <-asked.decided:
+		if !answered {
+			outcome = &acp.RequestPermissionOutcomeCancelled{}
+		}
 		return &acp.RequestPermissionResponse{Outcome: outcome}, nil
 	case <-ctx.Done():
+		c.mu.Lock()
+		bound.questions = slices.DeleteFunc(bound.questions, func(open *question) bool { return open == asked })
+		c.mu.Unlock()
+		c.announce()
 		return &acp.RequestPermissionResponse{Outcome: &acp.RequestPermissionOutcomeCancelled{}}, nil
 	}
 }
 
-func (c *connector) onUpdate(ctx context.Context, connection *acp.ClientConn, notification *acp.SessionNotification) {
-	event := wire.Event{}
-	switch update := notification.Update.(type) {
-	case *acp.UserMessageChunk:
-		event.Kind = "user"
-		event.Text = text(update.Content)
-	case *acp.AgentMessageChunk:
-		event.Kind = "agent"
-		event.Text = text(update.Content)
-	case *acp.ToolCall:
-		event.Kind, event.ToolID, event.Text = "tool", string(update.ToolCallID), update.Title
-		status, _ := update.Status.Get()
-		event.Status = string(status)
-	case *acp.ToolCallUpdate:
-		event.Kind, event.ToolID = "tool", string(update.ToolCallID)
-		event.Text, _ = update.Title.Get()
-		status, _ := update.Status.Get()
-		event.Status = string(status)
-	default:
-		return
+func (c *connector) ask(ctx context.Context, connection *acp.ClientConn, request *acp.RequestPermissionRequest, asked *question) (*attachedSession, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	bound := c.nativeBinding(connection, request.SessionID)
+	if bound == nil || bound.turn == nil {
+		return nil, errors.New("acp: permission arrived outside the attached prompt")
 	}
-	event.Text = bounded(event.Text, 8192)
-	if event.Text == "" && event.ToolID == "" {
+	// The call that asks may not have been reported yet.
+	bound.observe(toolEntry(request.ToolCall))
+	bound.questions = append(bound.questions, asked)
+	c.saveReports(ctx)
+	c.announce()
+	return bound, nil
+}
+
+const (
+	maximumInputBytes   = 16 << 10
+	maximumChangedBytes = 512 << 10
+)
+
+// proposal is what a call wants to do. It says when a part was too large to
+// show, because somebody decides on the strength of it.
+func proposal(call acp.ToolCallUpdate) (input string, changes []wire.FileChange, truncated bool) {
+	raw, _ := call.RawInput.Get()
+	input = bounded(string(raw), maximumInputBytes)
+	truncated = len(input) < len(raw)
+	contents, _ := call.Content.Get()
+	room := maximumChangedBytes
+	for _, content := range contents {
+		change, isChange := content.(*acp.Diff)
+		if !isChange {
+			continue
+		}
+		before, existed := change.OldText.Get()
+		size := len(before) + len(change.NewText)
+		if size > room {
+			truncated = true
+			continue
+		}
+		room -= size
+		proposed := wire.FileChange{Path: change.Path, After: change.NewText}
+		if existed {
+			proposed.Before = &before
+		}
+		changes = append(changes, proposed)
+	}
+	return input, changes, truncated
+}
+
+func (c *connector) onUpdate(_ context.Context, connection *acp.ClientConn, notification *acp.SessionNotification) {
+	observed, seen := observation(notification.Update)
+	title := ""
+	if info, isInfo := notification.Update.(*acp.SessionInfoUpdate); isInfo {
+		title, _ = info.Title.Get()
+	}
+	if !seen && title == "" {
 		return
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	bound := c.nativeBinding(connection, notification.SessionID)
 	if bound == nil {
-		c.mu.Unlock()
 		return
 	}
-	if bound.handle == nil {
-		bound.replay = appendEvent(bound.replay, event)
-		c.mu.Unlock()
+	bound.title = cmp.Or(bounded(title, maximumTitleBytes), bound.title)
+	// A prompt is recorded when it is accepted, and the agent may echo it.
+	if seen && !(observed.Kind == wire.UserMessage && bound.turn != nil) {
+		bound.observe(observed)
+	}
+	c.announce()
+}
+
+func (s *attachedSession) observe(next entry) {
+	if last := len(s.unsaved) - 1; last >= 0 && next.continues(s.unsaved[last]) {
+		s.unsaved[last].extend(next)
 		return
 	}
-	turn := ""
-	if bound.turn != nil {
-		turn = bound.turn.id
-	}
-	c.mu.Unlock()
-	c.report(ctx, c.change(ctx, bound.id, func(value *nativeSession) {
-		value.Events = appendEvent(value.Events, event)
-		if turn == "" || value.Turn == nil || value.Turn.ID != turn ||
-			event.ToolID == "" || event.Status == "" || event.Status == "pending" {
-			return
-		}
-		for i := range value.Permissions {
-			permission := &value.Permissions[i]
-			if permission.TurnID == turn && permission.ToolID == event.ToolID && permission.Status == "submitted" {
-				permission.Status = "closed"
+	s.unsaved = append(s.unsaved, next)
+}
+
+// saveReports stores what the agents reported. The caller holds mu.
+func (c *connector) saveReports(ctx context.Context) {
+	for _, link := range c.links {
+		for _, bound := range link.bound {
+			if bound.handle == nil || bound.unsaved == nil && bound.title == "" {
+				continue
 			}
+			err := c.change(ctx, bound.id, func(value *nativeSession) []entry {
+				value.Title = cmp.Or(bound.title, value.Title)
+				return bound.unsaved
+			})
+			if err == nil {
+				bound.unsaved, bound.title = nil, ""
+			}
+			c.warn(ctx, err)
 		}
-	}))
-}
-
-func (c *connector) report(ctx context.Context, err error) {
-	if err != nil && c.ctx.Err() == nil {
-		slog.WarnContext(ctx, "ACP observation could not be saved", "error", err)
 	}
 }
 
-func appendEvent(events []wire.Event, event wire.Event) []wire.Event {
-	if len(events) == 160 {
-		events = events[1:]
+func (c *connector) warn(ctx context.Context, err error) {
+	if err != nil {
+		slog.WarnContext(ctx, "ACP session could not be saved", "error", err)
 	}
-	return append(events, event)
-}
-
-func bounded(s string, size int) string {
-	return strings.ToValidUTF8(s[:min(len(s), size)], "")
-}
-
-func text(block acp.ContentBlock) string {
-	if value, ok := block.(*acp.TextContent); ok {
-		return value.Text
-	}
-	return ""
 }

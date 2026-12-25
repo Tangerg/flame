@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
+	"github.com/google/uuid"
 )
 
 type connector struct {
@@ -26,13 +28,16 @@ type connector struct {
 	db       framesqlite.Database
 	machine  string
 	profiles map[string]agentProfile
-	actions  sync.Mutex
-	mu       sync.Mutex
-	client   *acp.Client
-	links    map[agentTarget]*agentLink
-	joined   sync.WaitGroup
-	// changed holds at most one pending announcement; one notice covers every
-	// change committed before the session view rereads.
+	// requests admits one request at a time that may start an agent or that asks
+	// it for sessions. These can take long, so turns do not wait for them.
+	requests sync.Mutex
+	// mu guards what is live, so that nobody reads it apart from what is stored.
+	// It is locked before a transaction starts.
+	mu     sync.Mutex
+	client *acp.Client
+	links  map[agentTarget]*agentLink
+	joined sync.WaitGroup
+	// changed holds at most one notice, which covers everything before it.
 	changed chan struct{}
 }
 
@@ -46,22 +51,20 @@ type agentLink struct {
 	program      agentProgram
 	capabilities wire.Capabilities
 	name         string
+	signIn       string
 	closed       atomic.Bool
 	bound        map[acp.SessionID]*attachedSession
 }
 
+// attachedSession has no handle while the agent restores it.
 type attachedSession struct {
-	id          string
-	handle      *acp.ClientSession
-	replay      []wire.Event
-	turn        *turnHandle
-	permissions map[string]chan acp.RequestPermissionOutcome
-}
-
-type nativeCreation struct {
-	nativeSession
-	link   *agentLink
+	id     string
 	handle *acp.ClientSession
+	// unsaved and title are what the agent reported since the session was stored.
+	unsaved   []entry
+	title     string
+	turn      *turnHandle
+	questions []*question
 }
 
 func openConnector(ctx context.Context, database string, profiles map[string]agentProfile) (*connector, error) {
@@ -69,7 +72,7 @@ func openConnector(ctx context.Context, database string, profiles map[string]age
 	if err != nil || machine == "" {
 		return nil, errors.New("acp: could not identify the execution machine")
 	}
-	db, err := framesqlite.OpenSchema(ctx, database, []string{pluginstorage.CommandsSchema, sessionSchema})
+	db, err := framesqlite.OpenSchema(ctx, database, []string{pluginstorage.CommandsSchema, sessionSchema, historySchema})
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +84,8 @@ func openConnector(ctx context.Context, database string, profiles map[string]age
 	c.client, err = acp.NewClient(&acp.ClientConfig{
 		Info:          &acp.Implementation{Name: "Flame", Version: "1"},
 		SessionUpdate: c.onUpdate, RequestPermission: c.onPermission,
+		// Agents replay a whole session at once, and a full queue ends the connection.
+		Limits: acp.Limits{QueuedDeliveries: 1 << 16},
 	})
 	if err != nil {
 		stop()
@@ -102,6 +107,9 @@ func (c *connector) close() error {
 		err = errors.Join(err, link.conn.Close())
 	}
 	c.joined.Wait()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.saveReports(context.WithoutCancel(c.ctx))
 	return errors.Join(err, c.db.Close())
 }
 
@@ -120,15 +128,22 @@ func (c *connector) connect(ctx context.Context, target agentTarget, program age
 	link := &agentLink{program: program, bound: make(map[acp.SessionID]*attachedSession)}
 	connection, err := c.client.Connect(ready, acp.NewCommandTransport(&acp.CommandConfig{Command: cmd}))
 	if err != nil {
-		return nil, observedFailure(err)
+		return nil, refuse(agentUnavailable, "the agent did not start: "+err.Error())
 	}
 	negotiated := connection.Negotiated()
 	info, _ := negotiated.AgentInfo.Get()
-	if program.NativeName != "" && !strings.EqualFold(info.Name, program.NativeName) {
-		return nil, errors.Join(refuse("the ACP executable reported a different agent identity"), connection.Close())
+	mismatch := ""
+	switch {
+	case program.NativeName != "" && !strings.EqualFold(info.Name, program.NativeName):
+		mismatch = "the ACP executable reported a different agent identity"
+	case program.Version != "" && info.Version != program.Version:
+		mismatch = "the ACP executable reported a different pinned version"
 	}
-	if program.Version != "" && info.Version != program.Version {
-		return nil, errors.Join(refuse("the ACP executable reported a different pinned version"), connection.Close())
+	if mismatch != "" {
+		if err := connection.Close(); err != nil {
+			slog.WarnContext(ctx, "ACP connection did not close", "agent", program.ID, "error", err)
+		}
+		return nil, refuse(agentChanged, mismatch)
 	}
 	_, list := negotiated.AgentCapabilities.SessionCapabilities.List.Get()
 	_, resume := negotiated.AgentCapabilities.SessionCapabilities.Resume.Get()
@@ -139,6 +154,7 @@ func (c *connector) connect(ctx context.Context, target agentTarget, program age
 	link.capabilities = wire.Capabilities{
 		List: list, Load: negotiated.AgentCapabilities.LoadSession, Resume: resume,
 	}
+	link.signIn = signInAdvice(negotiated.AuthMethods)
 	c.mu.Lock()
 	c.links[target] = link
 	c.mu.Unlock()
@@ -163,15 +179,15 @@ func (c *connector) announce() {
 
 func physicalWorkspace(path string) (string, error) {
 	if !filepath.IsAbs(path) || len(path) > 4096 {
-		return "", refuse("select an absolute workspace path")
+		return "", refuse(workspaceUnavailable, "select an absolute workspace path")
 	}
 	physical, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", refuse("the workspace is unavailable")
+		return "", refuse(workspaceUnavailable, "the workspace is unavailable")
 	}
 	info, err := os.Stat(physical)
 	if err != nil || !info.IsDir() {
-		return "", refuse("the workspace is unavailable")
+		return "", refuse(workspaceUnavailable, "the workspace is unavailable")
 	}
 	return physical, nil
 }
@@ -180,27 +196,27 @@ func validNativeID(value string) bool {
 	return value != "" && len(value) <= 256 && !strings.ContainsFunc(value, unicode.IsControl)
 }
 
-func (c *connector) list(ctx context.Context, in wire.ListRequest) (wire.Sessions, error) {
+func (c *connector) list(ctx context.Context, in wire.ListRequest) (wire.NativeSessions, error) {
 	path, err := physicalWorkspace(in.CWD)
 	if err != nil {
-		return wire.Sessions{}, err
+		return wire.NativeSessions{}, err
 	}
-	c.actions.Lock()
-	defer c.actions.Unlock()
+	c.requests.Lock()
+	defer c.requests.Unlock()
 	target := agentTarget{agentID(in.AgentID), path}
 	program, err := c.program(target)
 	if err != nil {
-		return wire.Sessions{}, err
+		return wire.NativeSessions{}, err
 	}
 	link, err := c.connect(ctx, target, program)
 	if err != nil {
-		return wire.Sessions{}, err
+		return wire.NativeSessions{}, err
 	}
 	return c.listConnected(ctx, link, path, in.Cursor)
 }
 
-func (c *connector) listConnected(ctx context.Context, link *agentLink, cwd, cursor string) (wire.Sessions, error) {
-	out := wire.Sessions{Machine: c.machine, Agent: link.name, Capabilities: link.capabilities, Rows: []wire.NativeSession{}}
+func (c *connector) listConnected(ctx context.Context, link *agentLink, cwd, cursor string) (wire.NativeSessions, error) {
+	out := wire.NativeSessions{Machine: c.machine, Agent: link.name, Capabilities: link.capabilities, Rows: []wire.NativeSession{}}
 	if !link.capabilities.List {
 		return out, nil
 	}
@@ -210,7 +226,7 @@ func (c *connector) listConnected(ctx context.Context, link *agentLink, cwd, cur
 	}
 	list, err := link.conn.ListSessions(ctx, params)
 	if err != nil {
-		return wire.Sessions{}, observedFailure(err)
+		return wire.NativeSessions{}, link.unavailable(err)
 	}
 	out.NextCursor, _ = list.NextCursor.Get()
 	for _, row := range list.Sessions {
@@ -219,84 +235,112 @@ func (c *connector) listConnected(ctx context.Context, link *agentLink, cwd, cur
 			continue
 		}
 		title, _ := row.Title.Get()
-		out.Rows = append(out.Rows, wire.NativeSession{ID: string(row.SessionID), CWD: cwd, Title: title})
+		listed := wire.NativeSession{ID: string(row.SessionID), CWD: cwd, Title: bounded(title, maximumTitleBytes)}
+		if updated, known := row.UpdatedAt.Get(); known {
+			if at, err := time.Parse(time.RFC3339, updated); err == nil {
+				listed.UpdatedAt = &at
+			}
+		}
+		out.Rows = append(out.Rows, listed)
 	}
 	return out, nil
 }
 
-func (c *connector) checkNativeOrigin(ctx context.Context, link *agentLink, cwd, native string) error {
+// listedOrigin finds the session among those that the agent lists for the
+// workspace.
+func (c *connector) listedOrigin(ctx context.Context, link *agentLink, cwd, native string) (wire.NativeSession, error) {
 	ctx, stop := context.WithTimeout(ctx, 15*time.Second)
 	defer stop()
 	var pages pagination.Traversal
 	for {
 		page, err := c.listConnected(ctx, link, cwd, pages.Cursor())
 		if err != nil {
-			return err
+			return wire.NativeSession{}, err
 		}
 		for _, item := range page.Rows {
 			if item.ID == native {
-				return nil
+				return item, nil
 			}
 		}
 		if page.NextCursor == "" {
-			return refuse("the agent did not list this native session in the chosen workspace")
+			return wire.NativeSession{}, refuse(sessionUnavailable, "the agent did not list this native session in the chosen workspace")
 		}
 		if err := pages.Advance(page.NextCursor); err != nil {
-			return refuse("list native sessions: " + err.Error())
+			return wire.NativeSession{}, refuse(agentFailed, "list native sessions: "+err.Error())
 		}
 	}
 }
 
-func (c *connector) open(ctx context.Context, in wire.OpenRequest) (nativeSession, error) {
+// acquisition is a session that an agent restored or created.
+type acquisition struct {
+	session nativeSession
+	// store and attach complete a session that is not registered yet.
+	store  func(context.Context) error
+	attach func()
+}
+
+func (c *connector) open(ctx context.Context, in wire.OpenRequest) (acquisition, error) {
 	var original nativeSession
 	var err error
 	target := agentTarget{agentID(in.AgentID), in.CWD}
 	native := in.NativeID
 	if in.ID != "" {
 		if in.CWD != "" || in.NativeID != "" || in.AgentID != "" {
-			return nativeSession{}, refuse("reopen a stored session by its original ID")
+			return acquisition{}, refuse(sessionUnavailable, "reopen a stored session by its original ID")
 		}
 		original, err = c.stored(ctx, in.ID)
 		if err != nil {
-			return nativeSession{}, err
+			return acquisition{}, err
 		}
 		target = agentTarget{original.AgentID, original.CWD}
 		native = original.NativeID
 	}
 	if !validNativeID(native) {
-		return nativeSession{}, refuse("select an existing native session")
+		return acquisition{}, refuse(sessionUnavailable, "select an existing native session")
 	}
 	target.cwd, err = physicalWorkspace(target.cwd)
 	if err != nil {
-		return nativeSession{}, err
+		return acquisition{}, err
 	}
 	if original.ID == "" {
 		original, err = c.findSession(ctx, sessionID(c.machine, target.agent, native))
 		if err != nil {
-			return nativeSession{}, err
+			return acquisition{}, err
 		}
 	}
 	program, err := c.program(target)
 	if err != nil {
-		return nativeSession{}, err
+		return acquisition{}, err
 	}
-	if original.ID != "" && (original.Machine != c.machine || original.CWD != target.cwd ||
-		original.authority != program.authority) {
-		return nativeSession{}, refuse("the original native session belongs to a different workspace or program")
+	known := original.ID != ""
+	if known && (original.Machine != c.machine || original.CWD != target.cwd) {
+		return acquisition{}, refuse(sessionUnavailable, "the original native session belongs to a different workspace")
+	}
+	if known && original.authority != program.authority {
+		return acquisition{}, refuse(agentChanged, "the original native session belongs to a different program")
 	}
 	link, err := c.connect(ctx, target, program)
 	if err != nil {
-		return nativeSession{}, err
+		return acquisition{}, err
 	}
-	if original.ID == "" && link.capabilities.List {
-		if err := c.checkNativeOrigin(ctx, link, target.cwd, native); err != nil {
-			return nativeSession{}, err
+	if !known {
+		original = newSession(c.machine, native, target.cwd, link)
+		if link.capabilities.List {
+			listed, err := c.listedOrigin(ctx, link, target.cwd, native)
+			if err != nil {
+				return acquisition{}, err
+			}
+			original.Title = listed.Title
+			if listed.UpdatedAt != nil {
+				original.UpdatedAt = *listed.UpdatedAt
+			}
 		}
 	}
-	return c.restore(ctx, link, native, target.cwd, in.Mode, original)
+	value, err := c.restore(ctx, link, original, known, in.Mode)
+	return acquisition{session: value}, err
 }
 
-func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, mode string, original nativeSession) (nativeSession, error) {
+func (c *connector) restore(ctx context.Context, link *agentLink, original nativeSession, known bool, mode string) (nativeSession, error) {
 	if mode == "" {
 		if link.capabilities.Load {
 			mode = "load"
@@ -305,87 +349,138 @@ func (c *connector) restore(ctx context.Context, link *agentLink, native, cwd, m
 		}
 	}
 	if !(mode == "load" && link.capabilities.Load || mode == "resume" && link.capabilities.Resume) {
-		return nativeSession{}, refuse("the ACP agent did not advertise this restore operation")
+		return nativeSession{}, refuse(sessionUnavailable, "the ACP agent did not advertise this restore operation")
 	}
-	initial := original
-	if original.ID == "" {
-		initial = emptySession(c.machine, native, cwd, link)
-	}
-	key := acp.SessionID(native)
+	key := acp.SessionID(original.NativeID)
 	c.mu.Lock()
-	existing := link.bound[key]
-	if existing != nil {
-		c.mu.Unlock()
-		if initial.ID != existing.id {
-			return nativeSession{}, refuse("the native session belongs to a different workspace")
-		}
-		return c.get(ctx, wire.SessionRequest{ID: existing.id})
+	if bound := link.bound[key]; bound != nil {
+		defer c.mu.Unlock()
+		original.compareWith(bound)
+		return original, nil
 	}
-	bound := &attachedSession{id: initial.ID, replay: []wire.Event{}, permissions: make(map[string]chan acp.RequestPermissionOutcome)}
+	bound := &attachedSession{id: original.ID}
 	link.bound[key] = bound
 	c.mu.Unlock()
 
 	var handle *acp.ClientSession
 	var err error
 	if mode == "load" {
-		handle, _, err = link.conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: key, Cwd: cwd, McpServers: []acp.McpServer{}})
+		handle, _, err = link.conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: key, Cwd: original.CWD, McpServers: []acp.McpServer{}})
 	} else {
-		handle, _, err = link.conn.ResumeSession(ctx, &acp.ResumeSessionRequest{SessionID: key, Cwd: cwd, McpServers: []acp.McpServer{}})
+		handle, _, err = link.conn.ResumeSession(ctx, &acp.ResumeSessionRequest{SessionID: key, Cwd: original.CWD, McpServers: []acp.McpServer{}})
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err != nil {
 		delete(link.bound, key)
-		return nativeSession{}, observedFailure(err)
+		return nativeSession{}, link.unavailable(err)
 	}
-	if mode == "resume" {
-		for _, event := range bound.replay {
-			initial.Events = appendEvent(initial.Events, event)
+	restored := original
+	err = c.db.RunInTx(ctx, func(tx context.Context) error {
+		if known {
+			var err error
+			if restored, err = c.stored(tx, original.ID); err != nil {
+				return err
+			}
+		} else if err := c.registerSession(tx, restored); err != nil {
+			return err
 		}
-	} else {
-		initial.Events = bound.replay
-	}
-	if err := c.db.RunInTx(ctx, func(tx context.Context) error {
-		if original.ID == "" {
-			return c.registerSession(tx, initial)
+		if mode == "load" {
+			if err := c.forgetHistory(tx, restored.ID); err != nil {
+				return err
+			}
 		}
-		return c.saveHistory(tx, initial)
-	}); err != nil {
+		if err := c.record(tx, restored.ID, bound.unsaved...); err != nil {
+			return err
+		}
+		restored.Title = cmp.Or(bound.title, restored.Title, firstPrompt(bound.unsaved))
+		restored.compareWith(bound)
+		return c.saveState(tx, restored)
+	})
+	if err != nil {
 		delete(link.bound, key)
 		return nativeSession{}, err
 	}
-	bound.replay, bound.handle = nil, handle
-	return presentSession(initial, link, bound), nil
+	bound.unsaved, bound.title, bound.handle = nil, "", handle
+	return restored, nil
 }
 
-func (c *connector) get(ctx context.Context, req wire.SessionRequest) (nativeSession, error) {
-	value, err := c.stored(ctx, req.ID)
-	if err != nil {
-		return value, err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	link, bound := c.live(value)
-	return presentSession(value, link, bound), nil
-}
-
-func presentSession(value nativeSession, link *agentLink, bound *attachedSession) nativeSession {
-	value.Connected = bound != nil
-	if link != nil {
-		value.Capabilities = new(link.capabilities)
-	}
-	if value.Turn != nil && value.Turn.Status == "running" && (bound == nil || bound.turn == nil || bound.turn.id != value.Turn.ID) {
-		value.Turn.Status = "unconfirmed"
-	}
-	for i := range value.Permissions {
-		permission := &value.Permissions[i]
-		if (permission.Status == "requested" || permission.Status == "submitted") &&
-			(bound == nil || bound.turn == nil || permission.TurnID != bound.turn.id ||
-				permission.Status == "requested" && bound.permissions[permission.ID] == nil) {
-			permission.Status = "unconfirmed"
+func firstPrompt(replay []entry) string {
+	for _, replayed := range replay {
+		if replayed.Kind == wire.UserMessage {
+			return titleFrom(replayed.Text)
 		}
 	}
-	return value
+	return ""
+}
+
+func (c *connector) registered(ctx context.Context) (wire.RegisteredSessions, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	values, err := c.latestSessions(ctx)
+	if err != nil {
+		return wire.RegisteredSessions{}, err
+	}
+	out := wire.RegisteredSessions{Sessions: make([]wire.SessionSummary, 0, len(values))}
+	for _, value := range values {
+		_, bound := c.live(value)
+		value.compareWith(bound)
+		out.Sessions = append(out.Sessions, value.summary(bound))
+	}
+	return out, nil
+}
+
+func (c *connector) get(ctx context.Context, req wire.SessionRequest) (wire.Session, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	value, bound, err := c.current(ctx, req.ID)
+	if err != nil {
+		return wire.Session{}, err
+	}
+	events, err := c.history(ctx, value.ID)
+	if err != nil {
+		return wire.Session{}, err
+	}
+	out := wire.Session{SessionSummary: value.summary(bound), Permissions: []wire.PermissionRequest{}, Events: events}
+	if link, _ := c.live(value); link != nil {
+		out.Capabilities = &link.capabilities
+	}
+	if bound != nil {
+		for _, asked := range bound.questions {
+			out.Permissions = append(out.Permissions, asked.PermissionRequest)
+		}
+	}
+	return out, nil
+}
+
+// current is a stored session as its connection knows it. The caller holds mu.
+func (c *connector) current(ctx context.Context, id string) (nativeSession, *attachedSession, error) {
+	value, err := c.stored(ctx, id)
+	if err != nil {
+		return value, nil, err
+	}
+	_, bound := c.live(value)
+	value.compareWith(bound)
+	return value, bound, nil
+}
+
+// compareWith finds a turn that was running when its connection was lost.
+func (s *nativeSession) compareWith(bound *attachedSession) {
+	if s.Turn != nil && s.Turn.Status == wire.TurnRunning &&
+		(bound == nil || bound.turn == nil || bound.turn.id != s.Turn.ID) {
+		s.Turn.Status = wire.TurnUnconfirmed
+	}
+}
+
+func (s *nativeSession) summary(bound *attachedSession) wire.SessionSummary {
+	return wire.SessionSummary{
+		SessionOrigin: s.SessionOrigin, SessionState: s.SessionState,
+		Connected: bound != nil, Waiting: bound != nil && len(bound.questions) != 0,
+	}
+}
+
+func (s *nativeSession) receipt() wire.SessionReceipt {
+	return wire.SessionReceipt{ID: s.ID, Turn: s.Turn}
 }
 
 // live is only read with mu held. The ACP handle is a lease on one connection.
@@ -410,50 +505,60 @@ func (c *connector) nativeBinding(connection *acp.ClientConn, native acp.Session
 	return nil
 }
 
-func (c *connector) create(ctx context.Context, in wire.CreateRequest) (nativeCreation, error) {
+func (c *connector) create(ctx context.Context, in wire.CreateRequest) (acquisition, error) {
+	if err := checkPrompt(in.Text); err != nil {
+		return acquisition{}, err
+	}
 	cwd, err := physicalWorkspace(in.CWD)
 	if err != nil {
-		return nativeCreation{}, err
+		return acquisition{}, err
 	}
 	target := agentTarget{agentID(in.AgentID), cwd}
 	program, err := c.program(target)
 	if err != nil {
-		return nativeCreation{}, err
+		return acquisition{}, err
 	}
 	link, err := c.connect(ctx, target, program)
 	if err != nil {
-		return nativeCreation{}, err
+		return acquisition{}, err
 	}
 	handle, _, err := link.conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
 	if err != nil {
-		return nativeCreation{}, nativeCreateFailure(err)
+		return acquisition{}, cmp.Or(link.refusal(err), err)
 	}
-	return c.acceptCreation(ctx, link, handle, cwd)
+	return c.acceptCreation(ctx, link, handle, cwd, in.Text)
 }
 
-func nativeCreateFailure(err error) error {
-	if errors.Is(err, acp.ErrAuthRequired) {
-		return refuse("authenticate the ACP agent on the execution machine")
-	}
-	return observedFailure(err)
-}
-
-func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle *acp.ClientSession, cwd string) (nativeCreation, error) {
+func (c *connector) acceptCreation(ctx context.Context, link *agentLink, handle *acp.ClientSession, cwd, text string) (acquisition, error) {
 	native := string(handle.ID())
 	if !validNativeID(native) {
-		return nativeCreation{}, errors.New("acp: creation acknowledgement omitted a native session ID")
+		return acquisition{}, errors.New("acp: creation acknowledgement omitted a native session ID")
 	}
 	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	original, err := c.findSession(settle, sessionID(c.machine, link.program.ID, native))
 	if err != nil {
-		return nativeCreation{}, err
+		return acquisition{}, err
 	}
 	if original.ID != "" {
-		return nativeCreation{}, errors.New("acp: creation acknowledgement reused a known native session ID")
+		return acquisition{}, errors.New("acp: creation acknowledgement reused a known native session ID")
 	}
-	value := emptySession(c.machine, native, cwd, link)
-	value.Capabilities = new(link.capabilities)
-	value.Connected = true
-	return nativeCreation{nativeSession: value, link: link, handle: handle}, nil
+	value := newSession(c.machine, native, cwd, link)
+	bound := &attachedSession{id: value.ID, handle: handle}
+	first := c.begin(value, bound, uuid.NewString(), text)
+	return acquisition{
+		session: first.session,
+		store: func(tx context.Context) error {
+			if err := c.registerSession(tx, first.session); err != nil {
+				return err
+			}
+			return c.record(tx, first.session.ID, first.observed...)
+		},
+		attach: func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			link.bound[handle.ID()] = bound
+			first.effect()
+		},
+	}, nil
 }

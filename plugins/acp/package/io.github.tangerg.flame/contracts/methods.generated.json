@@ -19,7 +19,7 @@
     "name": "flame.acp/create.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Create one native ACP session and retain its original acknowledgement.",
+    "description": "Create one native ACP session and accept its first prompt.",
     "input": "schema.json#/$defs/CreateV1Input",
     "output": "schema.json#/$defs/CreateV1Output"
   },
@@ -27,7 +27,7 @@
     "name": "flame.acp/get.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read the captured session, progress, permissions and turn settlement.",
+    "description": "Read the captured session, its history, permissions and turn settlement.",
     "input": "schema.json#/$defs/GetV1Input",
     "output": "schema.json#/$defs/GetV1Output"
   },
@@ -35,7 +35,7 @@
     "name": "flame.acp/list.v1",
     "kind": "query",
     "target": "installation",
-    "description": "List native sessions in the canonical workspace.",
+    "description": "Ask an agent for its native sessions in the canonical workspace.",
     "input": "schema.json#/$defs/ListV1Input",
     "output": "schema.json#/$defs/ListV1Output"
   },
@@ -62,5 +62,13 @@
     "description": "Accept one prompt for the bound native session.",
     "input": "schema.json#/$defs/PromptV1Input",
     "output": "schema.json#/$defs/PromptV1Output"
+  },
+  {
+    "name": "flame.acp/registered.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "List the sessions that were created or opened here, the latest first, without starting an agent.",
+    "input": "schema.json#/$defs/RegisteredV1Input",
+    "output": "schema.json#/$defs/RegisteredV1Output"
   }
 ]
