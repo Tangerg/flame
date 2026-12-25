@@ -131,6 +131,10 @@ export async function openComponentRealm(
       options,
     );
     const access = componentRuntime(client, opened.context);
+    const disconnect = async () => {
+      lifetime.abort();
+      await client.close();
+    };
     const delegated = await client.runtime.describe();
     expect(client.componentMethods).toEqual(delegated.methods);
     expect(delegated.scope).not.toEqual(fixture.discovery.scope);
@@ -196,9 +200,16 @@ export async function openComponentRealm(
         }
       },
       async vanish() {
-        lifetime.abort();
-        await client.close();
+        await disconnect();
         await expect(realm.close()).rejects.toThrow();
+      },
+      // The browser ends every connection of a page it takes away, except the goodbye.
+      async unload() {
+        await disconnect();
+        return fixture.client.host.seal(
+          { realmId: session.id, documentDestroyed: true },
+          { credential, idempotencyKey: crypto.randomUUID() },
+        );
       },
       finishClose: () => realm.close(),
     };
