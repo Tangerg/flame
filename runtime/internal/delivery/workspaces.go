@@ -23,8 +23,11 @@ func (s *Handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorks
 			return nil, protocol.ErrInvalidParams
 		}
 	case protocol.LocatorHostPath:
-		if locator.RootID != "" || !filepath.IsAbs(locator.Path) {
-			return nil, protocol.ErrWorkspaceUnavailable
+		if locator.RootID != "" {
+			return nil, protocol.ErrInvalidParams
+		}
+		if !filepath.IsAbs(locator.Path) {
+			return nil, protocol.NewFailure(protocol.ErrWorkspaceUnavailable, "the path has to be absolute")
 		}
 	case protocol.LocatorRoot:
 		if locator.RootID == "" {

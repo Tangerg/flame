@@ -60,7 +60,7 @@ func (c *Coordinator) RequireWorkspace(bound session.Workspace) error {
 		return err
 	}
 	if observed != bound {
-		return workspaceapp.ErrCWDUnavailable
+		return workspaceapp.ErrCWDReplaced
 	}
 	return nil
 }
@@ -277,7 +277,7 @@ func (c *Coordinator) claimWorkspace(bound session.Workspace) (func(), error) {
 	}
 	if current != bound {
 		release()
-		return nil, workspaceapp.ErrCWDUnavailable
+		return nil, workspaceapp.ErrCWDReplaced
 	}
 	return release, nil
 }

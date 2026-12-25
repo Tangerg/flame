@@ -2,12 +2,14 @@ package workspace
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/samber/lo"
 )
 
 var (
 	ErrCWDUnavailable       = errors.New("workspace: cwd is unavailable")
+	ErrCWDReplaced          = fmt.Errorf("%w: another directory took its place", ErrCWDUnavailable)
 	ErrPathRequired         = errors.New("workspace: path required")
 	ErrPathOutsideRoot      = errors.New("workspace: path outside root")
 	ErrInvalidFileRange     = errors.New("the file has no such lines")

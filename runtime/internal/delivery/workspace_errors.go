@@ -2,9 +2,12 @@ package delivery
 
 import (
 	"errors"
+	"io/fs"
+	"syscall"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -22,7 +25,7 @@ func workspaceFailure(err error) (error, bool) {
 	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge):
 		return protocol.NewFailure(protocol.ErrPromptSourceTooLarge, "AGENTS.md instructions exceed the supported document or complete guidance budget; shorten the source documents before retrying", err), true
 	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
-		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, "workspace is unavailable", err), true
+		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, folderProblem(err), err), true
 	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):
 		return protocol.ErrPathForbidden, true
 	case errors.Is(err, workspaceapp.ErrPageCursor):
@@ -55,11 +58,31 @@ func workspaceFailure(err error) (error, bool) {
 	}
 }
 
+// folderProblem leaves out the path, which a restricted client must not see.
+func folderProblem(err error) string {
+	switch {
+	case errors.Is(err, workspaceapp.ErrCWDReplaced):
+		return "another folder has taken its place"
+	case errors.Is(err, fs.ErrNotExist):
+		return "the folder does not exist"
+	case errors.Is(err, filesystem.ErrNotDirectory), errors.Is(err, syscall.ENOTDIR):
+		return "it is not a folder"
+	case errors.Is(err, fs.ErrPermission):
+		return "permission denied"
+	default:
+		return "the folder cannot be opened"
+	}
+}
+
 // The same missing or replaced root invalidates different claims. Only
 // classify a failed address check, never an unrelated storage or I/O error.
 func workspaceTargetError(err, unavailable error) error {
-	if errors.Is(err, workspaceapp.ErrCWDUnavailable) || errors.Is(err, workspaceapp.ErrPathOutsideRoot) {
+	switch {
+	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
+		return protocol.NewFailure(unavailable, folderProblem(err))
+	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):
 		return unavailable
+	default:
+		return err
 	}
-	return err
 }
