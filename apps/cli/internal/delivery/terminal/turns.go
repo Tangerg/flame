@@ -120,7 +120,7 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 func (a *app) showTurns() {
 	choices := a.transcript.turns()
 	if len(choices) == 0 {
-		a.message("no user turns in the live transcript · " + firstKey(a.keys.application, showTimeline) + " for saved runs")
+		a.status.tell("there are no prompts on this page · " + firstKey(a.keys.application, showTimeline) + " for saved runs")
 		return
 	}
 	slices.Reverse(choices)
@@ -134,14 +134,14 @@ func (a *app) goToTurn(origin entryOrigin) {
 	for _, turn := range t.turns() {
 		if turn.origin == origin {
 			if err := a.shell.FocusTranscript(); err != nil {
-				a.message("could not focus the transcript: " + err.Error())
+				warnFailed(a.status, "focus the conversation", err)
 				return
 			}
 			t.alignTurn(turn.id)
 			return
 		}
 	}
-	a.message("turn left the live transcript · " + firstKey(a.keys.application, showTimeline) + " for saved runs")
+	a.status.tell("that prompt has left this page · " + firstKey(a.keys.application, showTimeline) + " for saved runs")
 }
 
 func (t *transcriptView) alignTurn(id base.BlockID) {

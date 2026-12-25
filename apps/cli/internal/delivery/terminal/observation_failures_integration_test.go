@@ -180,7 +180,7 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	first, closeFirst, store := runUIFromConfig(t, cfg)
 	first.Shows(t, "Ask flame")
 	create(first, "first schedule")
-	first.Shows(t, "Create schedule unconfirmed")
+	first.Shows(t, "Create schedule is not confirmed")
 	pending := store().PendingInstalledCommands()
 	if len(pending) != 1 {
 		t.Fatalf("got %d unresolved commands, want one", len(pending))
@@ -198,7 +198,7 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	second, _, reopened := runUIFromConfig(t, cfg)
 	second.Shows(t, "Ask flame")
 	invokeTerminalAction(t, second, "/schedules create")
-	second.Shows(t, "previous Create schedule unconfirmed")
+	second.Shows(t, "Create schedule is not confirmed")
 	if writes.Load() != 1 || !slices.Equal(reopened().PendingInstalledCommands(), pending) {
 		t.Fatal("a new form consumed the pending command")
 	}
@@ -213,7 +213,7 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	}
 	disabled := toggle(schedules.Version, false)
 	invokeTerminalAction(t, second, "/plugins check "+key)
-	second.Shows(t, "confirmed original plugin command")
+	second.Shows(t, "confirmed the plugin command")
 	if writes.Load() != 1 || len(reopened().PendingInstalledCommands()) != 0 {
 		t.Fatal("receipt inspection dispatched a new write or left the original pending")
 	}
@@ -319,7 +319,7 @@ func TestTerminalGitFailuresCannotEndRuntimeObservation(t *testing.T) {
 		next.ServeHTTP(w, req)
 	})
 	host := openSessionNavigationTerminal(t, connection, source)
-	host.Shows(t, "workspace changes unavailable")
+	host.Shows(t, "could not read the workspace changes")
 	rename := func(title string) {
 		t.Helper()
 		next, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: source.ID, Version: source.Version, Title: &title})
@@ -339,6 +339,6 @@ func TestTerminalGitFailuresCannotEndRuntimeObservation(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("workspace changes were no longer observed after the first failed read")
 	}
-	host.Shows(t, "workspace changes unavailable")
+	host.Shows(t, "could not read the workspace changes")
 	rename("After hot failure")
 }

@@ -90,7 +90,6 @@ func (r *runs) reopenReview(review *interruptReview, reason string) {
 func (r *runs) settleAcknowledgedResume(commandID authoring.CommandID) {
 	if err := r.retireAcknowledgedResume(commandID); err != nil {
 		r.report(workbenchResumeOutbox, err)
-		r.link.message("could not settle acknowledged interrupt decisions: " + err.Error())
 		r.retryAuthoringSettlement(
 			resumeSettlementOperation,
 			func() error { return r.retireAcknowledgedResume(commandID) },
@@ -166,9 +165,9 @@ func (e approvalPreviewError) Unwrap() error { return e.cause }
 
 func (e approvalPreviewError) Error() string {
 	if errors.Is(e.cause, protocol.ErrEditForbidden) {
-		return "edit rejected · change only values in editable fields"
+		return "only the values in the editable fields can be changed"
 	}
-	return "approval preview failed · " + statusLineText(e.cause.Error())
+	return "could not preview this decision: " + statusLineText(e.cause.Error())
 }
 
 func approvalPreviewContent(preview *protocol.ApprovalPreview, edited bool, err error) (string, error) {

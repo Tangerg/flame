@@ -22,10 +22,10 @@ func (p *pluginScreens) checkCommand(args string) error {
 		},
 		func(_ struct{}, err error) {
 			if err != nil {
-				p.message("plugin command " + key + " · " + err.Error())
+				warnFailed(p, "check the plugin command "+key, err)
 				return
 			}
-			p.message("confirmed original plugin command " + key)
+			p.tell("confirmed the plugin command " + key)
 			p.reader.reload()
 		},
 	) {
@@ -36,7 +36,7 @@ func (p *pluginScreens) checkCommand(args string) error {
 
 func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable bool) {
 	p.reader.show(&readerQuery{
-		status: "loading plugins", follows: followsTopic(protocol.TopicPlugins),
+		subject: "the plugins", follows: followsTopic(protocol.TopicPlugins),
 		read: func(ctx context.Context) (readerDocument, error) {
 			sections := localPluginSections(local)
 			if p.workbench != nil {

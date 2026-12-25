@@ -12,13 +12,13 @@ import (
 
 func (a *app) chooseCommand(item base.Candidate) {
 	name := item.Text
-	if availability := a.commands.availability(name, a); !availability.Enabled() {
-		a.message("/" + name + " unavailable: " + availability.Reason())
+	if err := a.commands.refusal(name, a); err != nil {
+		a.status.warn(err.Error())
 		return
 	}
 	if a.commands.arguments(name).Required() {
 		if !a.composer.Controller().Empty() {
-			a.message("stash the current draft before entering /" + name + " arguments")
+			a.status.warn("/" + name + " needs arguments, stash or send the draft first")
 			return
 		}
 		a.composer.Controller().SetText("/" + name + " ")

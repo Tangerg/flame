@@ -161,6 +161,10 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 		return nil, fmt.Errorf("%w at %s, check that it is running and verify --runtime-url: %w",
 			conversation.ErrDisconnected, target.Endpoint, reason)
 	}
+	refusal, refused := errors.AsType[*runtimeclient.TransportError](err)
+	if refused && refusal.Problem == nil || errors.Is(err, protocol.ErrInvalidResponse) {
+		return nil, fmt.Errorf("%s does not answer like a Flame Runtime, verify --runtime-url: %w", target.Endpoint, err)
+	}
 	if err != nil {
 		return nil, err
 	}

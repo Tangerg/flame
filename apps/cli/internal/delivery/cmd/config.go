@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/keybinding"
 
 	"github.com/spf13/cobra"
@@ -86,12 +87,12 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 	if source != nil {
 		content, err := readConfigFile(source.path)
 		if err != nil {
-			return fmt.Errorf("read configuration %q: %w", source.path, err)
+			return fmt.Errorf("could not read the configuration %s: %w", source.path, localfile.Unusable(err))
 		}
 		v.SetConfigType("yaml")
 		v.SetConfigFile(source.path)
 		if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
-			return fmt.Errorf("read configuration %q: %w", source.path, err)
+			return fmt.Errorf("could not read the configuration %s: %w", source.path, err)
 		}
 		// Workspace preferences cannot select executables, reroute a bearer or turn typing into microphone access.
 		// Validate the already-read bytes, not a second read of a mutable file.
@@ -118,7 +119,7 @@ func selectConfigSource(cmd *cobra.Command, explicitPath string) (*selectedConfi
 	}
 	workspace, err := resolveLocalDirectory(cmd)
 	if err != nil {
-		return nil, fmt.Errorf("resolve workspace configuration directory: %w", err)
+		return nil, err
 	}
 	workspaceConfig := filepath.Join(workspace, ".flame.yaml")
 	_, err = os.Stat(workspaceConfig)
@@ -191,7 +192,7 @@ func readSettings(v *viper.Viper) (settings.Config, error) {
 }
 
 func newConfigCommand(v *viper.Viper) *cobra.Command {
-	config := &cobra.Command{Use: "config", Short: "Inspect the effective configuration", Args: cobra.NoArgs}
+	config := &cobra.Command{Use: "config", Short: "Inspect the effective configuration"}
 	config.AddCommand(&cobra.Command{
 		Use:          "show",
 		Short:        "Print the merged, validated configuration as JSON",

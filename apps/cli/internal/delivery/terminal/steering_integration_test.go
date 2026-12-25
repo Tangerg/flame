@@ -62,7 +62,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 		t.Fatal("terminal refused the following draft")
 	}
 	host.Shows(t, draft)
-	host.Shows(t, "workbench: commit workbench state")
+	host.Shows(t, "could not save the draft")
 	close(release)
 	waitForTerminalState(t, ctx, "the accepted steer to leave the Workbench journal", func() (bool, error) {
 		_, pending := currentStore().PendingSteer(source.ID)

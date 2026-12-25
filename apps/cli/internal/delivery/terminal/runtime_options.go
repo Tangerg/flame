@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/dustin/go-humanize"
 )
 
 type runOptionScreens struct {
@@ -82,7 +83,7 @@ func (a *app) refreshModels() {
 		a.presentOptions()
 		a.screens.options.presentModels()
 		if err != nil {
-			a.screens.options.modelProblem("could not load models: " + statusLineText(err.Error()))
+			a.screens.options.warnModels(err)
 		}
 	})
 }
@@ -94,7 +95,7 @@ func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
 
 func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 	target := o.lifecycle.state.current
-	o.lifecycle.runSessionChange("selecting model", editSession,
+	o.lifecycle.runSessionChange(wording{doing: "changing the model", do: "change the model"}, editSession,
 		func(ctx context.Context) (conversation.Session, error) {
 			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
 				SessionID: target.ID, Version: target.DefaultsVersion,
@@ -106,7 +107,8 @@ func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 			// outrank it here and follow the user into every other Session.
 			o.options.Provider, o.options.Model, o.options.ReasoningEffort = "", "", ""
 			o.lifecycle.setActiveSession(updated)
-			o.syncOptions("model · " + updated.Provider + "/" + updated.Model)
+			o.presentOptions()
+			o.tell("the model is now " + updated.Provider + "/" + updated.Model)
 			return nil
 		},
 	)
@@ -114,7 +116,7 @@ func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 
 func (o *runOptionScreens) ChooseModel() {
 	if o.observing() {
-		o.message("model changes apply between runs")
+		o.warn(errRunFirst.Error())
 		return
 	}
 	o.models.show(o.offered())
@@ -140,12 +142,12 @@ func (o *runOptionScreens) presentModels() {
 	}
 }
 
-func (o *runOptionScreens) modelProblem(problem string) {
+func (o *runOptionScreens) warnModels(err error) {
+	var place notices = o
 	if o.models.dialog.Open() {
-		o.models.dialog.warn(problem)
-		return
+		place = o.models.dialog
 	}
-	o.message(problem)
+	warnFailed(place, "load the models", err)
 }
 
 func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
@@ -156,7 +158,7 @@ func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 			document := readerDocument{Title: "Status", Sections: []toolSection{{Title: "Session", Style: toolSectionParagraph, Text: sessionID}}}
 			if warning := outcomeWarning(outcome); warning != "" {
 				document.Sections = append(document.Sections, toolSection{
-					Title: "Last run · " + string(outcome.Kind), Style: toolSectionParagraph, Text: warning + "\n" + outcome.Explanation(),
+					Title: "Last run · " + conversation.Ending(outcome.Kind), Style: toolSectionParagraph, Text: warning + "\n" + outcome.Diagnostic(),
 				})
 			}
 			if err != nil {
@@ -188,32 +190,15 @@ func runtimeStatusSections(profile RuntimeProfile, options authoring.RunOptions,
 			{"Build", "flame " + discovery.Build},
 			{"Caller", string(discovery.Actor.Kind) + " " + discovery.Actor.ID},
 			{"Workspace access", string(discovery.WorkspaceAccess.Mode)},
-			{"Limits", fmt.Sprintf("%d concurrent streams, %s per request", limits.MaxStreams, formatRuntimeBytes(limits.RequestBytes))},
+			{"Limits", fmt.Sprintf("%d concurrent streams, %s per request", limits.MaxStreams, humanize.IBytes(uint64(limits.RequestBytes)))},
 			{"Protocol", discovery.Revision},
 			{"Features", strings.Join(discovery.Features, ", ")},
 		}},
 	}
 }
 
-func formatRuntimeBytes(value int) string {
-	const unit = 1024
-	switch {
-	case value >= unit*unit && value%(unit*unit) == 0:
-		return fmt.Sprintf("%d MiB", value/(unit*unit))
-	case value >= unit && value%unit == 0:
-		return fmt.Sprintf("%d KiB", value/unit)
-	default:
-		return fmt.Sprintf("%d B", value)
-	}
-}
-
 func resolveApprovalRule(rules []protocol.Rule, identity string) (protocol.Rule, error) {
 	return resolveByID(rules, identity, "approval rule", func(rule protocol.Rule) string { return rule.ID })
-}
-
-func (o *runOptionScreens) syncOptions(message string) {
-	o.presentOptions()
-	o.message(message)
 }
 
 func approvalModeTitle[T ~string](mode T) string {

@@ -39,9 +39,6 @@ func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input wor
 	}
 	catalog, err := scope.openCatalog(ctx, b.repository(ctx), "", input.IncludeIgnored)
 	if err != nil {
-		if errors.Is(err, workspaceapp.ErrFileListTooLarge) {
-			return workspaceapp.GrepResult{}, errors.Join(workspaceapp.ErrGrepResultTooLarge, err)
-		}
 		return workspaceapp.GrepResult{}, err
 	}
 	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
@@ -50,7 +47,7 @@ func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input wor
 	index := 0
 	if position := input.Position; position != nil {
 		if !scope.directory {
-			return workspaceapp.GrepResult{}, workspaceapp.ErrInvalidFileListPath
+			return workspaceapp.GrepResult{}, workspaceapp.ErrNotDirectory
 		}
 		entries, revision, err = catalog.snapshot(ctx)
 		if err != nil {

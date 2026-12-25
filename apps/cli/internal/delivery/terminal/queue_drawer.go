@@ -17,6 +17,11 @@ const queueEditorMaxRows = 4
 const queueDrawerVisibleRows = 3
 
 const (
+	sendPromptAction = "send the prompt"
+	leaveQueuedEdit  = "put the prompt back into the queue"
+)
+
+const (
 	queueSend    keymap.Action = "queue-send"
 	queueEdit    keymap.Action = "queue-edit"
 	queueRemove  keymap.Action = "queue-remove"
@@ -43,13 +48,13 @@ type queueDrawer struct {
 	editingEntry *authoring.QueueEntry
 	clipboard    base.Clipboard
 	editor       *kit.Editor
-	notice       string
+	notices      notices
 	group        *scene.Group
 	frame, hints image.Rectangle
 }
 
-func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, actions queueDrawerActions) *queueDrawer {
-	drawer := &queueDrawer{theme: theme, keys: keys, clipboard: clipboard, actions: actions}
+func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, to notices, actions queueDrawerActions) *queueDrawer {
+	drawer := &queueDrawer{theme: theme, keys: keys, clipboard: clipboard, notices: to, actions: actions}
 	drawer.list = base.NewList(base.ListConfig[authoring.QueueEntry]{RowsConfig: base.RowsConfig[authoring.QueueEntry]{
 		Key: func(entry authoring.QueueEntry) string { return string(entry.ID) },
 		Row: drawer.drawEntry, Look: theme.Look(), FollowSelection: true,
@@ -62,7 +67,7 @@ func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, a
 			return scene.Applied, nil
 		},
 	}})
-	hints := newKeyHintRow(theme, drawer.keyHints, func() keyHint { return keyHint{label: drawer.notice} }, func(action keymap.Action) {
+	hints := newKeyHintRow(theme, drawer.keyHints, nil, func(action keymap.Action) {
 		drawer.handleAction(action)
 	})
 	drawer.group = scene.NewGroup(scene.GroupConfig{
@@ -106,11 +111,9 @@ func (q *queueDrawer) Set(snapshot authoring.QueueSnapshot) {
 		}
 	}
 	if err := q.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
-		q.notice = err.Error()
+		warnFailed(q.notices, leaveQueuedEdit, err)
 	}
 }
-
-func (q *queueDrawer) ResetNotice() { q.notice = "" }
 
 func (q *queueDrawer) Editing() bool { return q.editingEntry != nil }
 
@@ -155,43 +158,36 @@ func (q *queueDrawer) perform(entry authoring.QueueEntry, action keymap.Action) 
 		q.beginEdit(entry)
 	case queueSend:
 		if err := q.actions.SendNow(entry.ID); err != nil {
-			q.notice = err.Error()
-			return
+			warnFailed(q.notices, sendPromptAction, err)
 		}
-		q.notice = promoteNow.notice()
 	case queueRemove:
 		if err := q.actions.Remove(entry.ID); err != nil {
-			q.notice = err.Error()
-			return
+			warnFailed(q.notices, "remove the prompt", err)
 		}
-		q.notice = "queued prompt removed"
 	}
 }
 
 func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
 	if err := q.actions.BeginEdit(entry); err != nil {
-		q.notice = err.Error()
+		warnFailed(q.notices, "edit the prompt", err)
 		return
 	}
 	q.editingEntry = new(entry)
 	q.editor = kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			Session: newDraftSession(func(message string) { q.notice = message }), MaxRows: queueEditorMaxRows,
+			Session: newDraftSession(q.notices), MaxRows: queueEditorMaxRows,
 			Keys: q.keys.text, Clipboard: q.clipboard, Placeholder: "Edit queued prompt",
 		},
 		Scope: q.theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
 	installMessage(q.editor.Controller(), entry.Message)
 	q.showBody(q.editor.Element())
-	q.notice = ""
 }
 
 func (q *queueDrawer) cancelEdit() {
 	if err := q.releaseEdit(); err != nil {
-		q.notice = err.Error()
-		return
+		warnFailed(q.notices, leaveQueuedEdit, err)
 	}
-	q.notice = "edit discarded"
 }
 
 func (q *queueDrawer) releaseEdit() error {
@@ -216,28 +212,18 @@ const (
 	promoteNow
 )
 
-func (d queuedEditDisposition) notice() string {
-	if d == promoteNow {
-		return "queued prompt promoted for immediate send"
-	}
-	return "queued prompt updated"
-}
-
 func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 	if !q.Editing() {
 		return
 	}
 	entry := *q.editingEntry
 	message, err := contentMessage(q.editor.Controller().Snapshot().Content)
+	if err == nil {
+		err = q.actions.SaveEdit(entry, message, disposition)
+	}
 	if err != nil {
-		q.notice = err.Error()
-		return
+		warnFailed(q.notices, "save the prompt", err)
 	}
-	if err := q.actions.SaveEdit(entry, message, disposition); err != nil {
-		q.notice = err.Error()
-		return
-	}
-	q.notice = disposition.notice()
 }
 
 func (q *queueDrawer) moveSelected(offset int) {
@@ -245,11 +231,7 @@ func (q *queueDrawer) moveSelected(offset int) {
 	if !ok {
 		return
 	}
-	if err := q.actions.Move(entry.ID, offset); err != nil {
-		if !errors.Is(err, authoring.ErrMoveUnavailable) {
-			q.notice = err.Error()
-		}
-		return
+	if err := q.actions.Move(entry.ID, offset); err != nil && !errors.Is(err, authoring.ErrMoveUnavailable) {
+		warnFailed(q.notices, "move the prompt", err)
 	}
-	q.notice = "queued prompt reordered"
 }

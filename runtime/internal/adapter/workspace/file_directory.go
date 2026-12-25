@@ -24,7 +24,7 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, 
 		return workspaceapp.DirectoryPage{}, err
 	}
 	if !scope.directory {
-		return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, plan.Path)
+		return workspaceapp.DirectoryPage{}, workspaceapp.ErrNotDirectory
 	}
 	if insideGitMetadata(scope.physical) {
 		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPathOutsideRoot

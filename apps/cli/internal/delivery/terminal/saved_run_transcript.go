@@ -15,7 +15,7 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 	presentation := a.transcript.blockPresentation.passive()
 	width := a.transcript.readerWidth()
 	a.reader.show(&readerQuery{
-		status: "loading saved run transcript",
+		subject: "the saved run",
 		read: func(ctx context.Context) (readerDocument, error) {
 			blocks, err := a.runtime.ReadRunTranscript(ctx, protocol.SessionKey{SessionID: run.SessionID, HistoryID: run.HistoryID}, run.ID)
 			if err != nil {
@@ -30,7 +30,7 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 // and complete results stay one key away.
 func savedRunDocument(run conversation.Run, blocks []conversation.Block, presentation blockPresentation, width int) (readerDocument, error) {
 	facts := func(last string) string {
-		state := cmp.Or(string(run.Outcome.Kind), string(run.Status))
+		state := cmp.Or(conversation.Ending(run.Outcome.Kind), string(run.Status))
 		return strings.Join(nonEmptyStrings([]string{state, run.Model, last}), format.Separator)
 	}
 	history := newTranscriptHistory()

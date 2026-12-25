@@ -14,7 +14,7 @@ type agentDocumentScreens struct {
 
 func (c *agentDocumentScreens) ShowAgentDocuments() {
 	workspace := c.session.current.Workspace
-	c.reader.show(&readerQuery{status: "loading agent documents", read: func(ctx context.Context) (readerDocument, error) {
+	c.reader.show(&readerQuery{subject: "the agent documents", read: func(ctx context.Context) (readerDocument, error) {
 		documents, err := c.service.ListAgentDocuments(ctx, workspace.ID)
 		if err != nil {
 			return readerDocument{}, err

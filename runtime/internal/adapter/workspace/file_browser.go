@@ -37,7 +37,7 @@ func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, pl
 		return workspaceapp.FilePage{}, err
 	}
 	if !scope.directory {
-		return workspaceapp.FilePage{}, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, plan.Path)
+		return workspaceapp.FilePage{}, workspaceapp.ErrNotDirectory
 	}
 	catalog, err := scope.openCatalog(ctx, b.repository(ctx), "", plan.IncludeIgnored)
 	if err != nil {
@@ -47,12 +47,12 @@ func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, pl
 	return catalog.listEntries(ctx, b.repository(ctx), plan)
 }
 
-func openFailure(path string, err error) error {
+func openFailure(err error) error {
 	switch {
 	case errors.Is(err, filesystem.ErrNotRegular):
-		return fmt.Errorf("%w: %s: %w", workspaceapp.ErrUnsupportedFile, path, err)
+		return workspaceapp.ErrNotRegularFile
 	case errors.Is(err, filesystem.ErrFileTooLarge):
-		return fmt.Errorf("%w: %s: %w", workspaceapp.ErrFileReadTooLarge, path, err)
+		return workspaceapp.ErrFileReadTooLarge
 	default:
 		return err
 	}
@@ -64,12 +64,14 @@ func scanFailure(path string, err error) error {
 	}
 	switch {
 	case errors.Is(err, textread.ErrInputTooLarge):
-		return fmt.Errorf("%w: %s grew while reading: %w", workspaceapp.ErrFileReadTooLarge, path, err)
+		return workspaceapp.ErrFileReadTooLarge
 	case errors.Is(err, textread.ErrLineTooLarge):
-		return fmt.Errorf("%w: %s line %d exceeds the %d MiB limit: %w",
-			workspaceapp.ErrFileReadTooLarge, path, textread.LineNumber(err), workspaceapp.MaxFileReadLineBytes/filesystem.MiB, err)
+		return fmt.Errorf("%w: line %d is longer than %d MiB",
+			workspaceapp.ErrFileReadTooLarge, textread.LineNumber(err), workspaceapp.MaxFileReadLineBytes/filesystem.MiB)
 	case errors.Is(err, textread.ErrInvalidText):
-		return fmt.Errorf("%w: %s: %w", workspaceapp.ErrUnsupportedFile, path, err)
+		return workspaceapp.ErrUnsupportedFile
+	case errors.Is(err, workspaceapp.ErrInvalidFileRange):
+		return workspaceapp.ErrInvalidFileRange
 	default:
 		return fmt.Errorf("workspace: scan %s: %w", path, err)
 	}
@@ -108,7 +110,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 		workspaceapp.MaxFileReadSourceBytes,
 	)
 	if err != nil {
-		return workspaceapp.FileReadResult{}, openFailure(input.Path, err)
+		return workspaceapp.FileReadResult{}, openFailure(err)
 	}
 	defer func() {
 		err = errors.Join(err, file.Close())

@@ -44,7 +44,7 @@ func TestDraftClearCommitsHistoryAndRetirementTogether(t *testing.T) {
 		}
 	}
 	clearDraft()
-	host.Shows(t, "workbench: commit workbench state")
+	host.Shows(t, "could not clear the draft")
 	host.Shows(t, draftText)
 	if history := currentStore().History(); len(history) != 0 {
 		t.Fatalf("failed clear recorded a history entry: %+v", history)

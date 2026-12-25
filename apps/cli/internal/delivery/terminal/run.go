@@ -123,14 +123,15 @@ func startApp(
 	if activated.Rollback != nil {
 		rollbackNotice = rollbackRecoveryNotice(*activated.Rollback)
 	}
-	active.announceStartup(append(prepared.opened.recoveryNotices(),
+	notices := append(prepared.opened.unconfirmed,
 		rollbackNotice,
 		unloadedPluginsNotice(results, pluginIssues),
 		pendingInstalledCommandsNotice(prepared.workbench),
-	)...)
+	)
 	for _, problem := range prepared.pluginViews.Problems {
-		active.message(problem.Error())
+		notices = append(notices, problem.Error())
 	}
+	active.announceStartup(notices...)
 	if cfg.Dashboard && !active.stack.hasModal() {
 		active.showDashboard()
 	}
@@ -244,7 +245,7 @@ func (a *app) announceStartup(notices ...string) {
 	switch len(notices) {
 	case 0:
 	case 1:
-		a.message(notices[0])
+		a.status.tell(notices[0])
 	default:
 		a.transcript.Append(newNoteBlock(a.transcript.theme, "startup", strings.Join(notices, "\n"), a.transcript.theme.Text))
 	}

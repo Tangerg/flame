@@ -84,6 +84,38 @@ func TestWorkspaceFileWindowsAndRawSnapshot(t *testing.T) {
 	}
 }
 
+func TestMissingFileIsNotAMissingWorkspace(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "project")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	id := testWorkspaceID(t, r.api, root)
+	read := func() error {
+		_, err := r.api.query[*protocol.FileRead](t.Context(), "files.read", protocol.ReadFileRequest{WorkspaceID: id, Path: "notes.txt", Mode: protocol.ReadText})
+		return err
+	}
+	list := func() error {
+		_, err := r.api.query[*protocol.Files](t.Context(), "files.list", protocol.ListFilesRequest{WorkspaceID: id, Directory: "docs"})
+		return err
+	}
+	search := func() error {
+		_, err := r.api.query[*protocol.Search](t.Context(), "files.search", protocol.SearchFilesRequest{WorkspaceID: id, Directory: "docs", In: protocol.SearchContent, Query: "x"})
+		return err
+	}
+	for name, request := range map[string]func() error{"read": read, "list": list, "search": search} {
+		if err := request(); !errors.Is(err, protocol.ErrNotFound) {
+			t.Errorf("%s of a missing path: %v", name, err)
+		}
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(); !errors.Is(err, protocol.ErrWorkspaceUnavailable) {
+		t.Errorf("read in a missing workspace: %v", err)
+	}
+}
+
 func TestWorkspaceFileSearchResumesAtTheFirstUnservedLine(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "match.x")

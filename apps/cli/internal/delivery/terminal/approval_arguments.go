@@ -19,7 +19,7 @@ func (p *interruptPrompts) reviewArguments(override *conversation.ToolArgumentOv
 	p.setApprovalPreview()
 	p.setApprovalForm(p.defaultApprovalAction(), p.approvalPane.reason.Text())
 	if err := p.approvalPane.form.Element().RequestFocusFirst(); err != nil {
-		p.run.message("could not focus the updated decision: " + err.Error())
+		warnFailed(p.notices, "focus the updated decision", err)
 	}
 	description := p.approval.Title
 	if override != nil {

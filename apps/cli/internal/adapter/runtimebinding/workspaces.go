@@ -214,7 +214,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 	if request.Path != "" {
 		path := filepath.ToSlash(filepath.Clean(request.Path))
 		if !filepath.IsLocal(path) {
-			return workspace.Diff{}, protocol.ErrPathForbidden
+			return workspace.Diff{}, classifyError(protocol.ErrPathForbidden)
 		}
 		list, err := r.changes(ctx, workspaceID, query.Mode)
 		if err != nil {

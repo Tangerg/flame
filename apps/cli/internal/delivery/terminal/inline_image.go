@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/dustin/go-humanize"
 )
 
 const maxInlineImagePixels = 32 << 20
@@ -63,5 +64,5 @@ func (t *transcriptView) prepareImage(id base.BlockID, pending *inlineImage) {
 }
 
 func inlineImageLabel(image conversation.InlineImage) string {
-	return fmt.Sprintf("@ %s (%s, %d bytes)", image.Name, image.MIMEType, len(image.Data))
+	return fmt.Sprintf("@ %s (%s, %s)", image.Name, image.MIMEType, humanize.IBytes(uint64(len(image.Data))))
 }

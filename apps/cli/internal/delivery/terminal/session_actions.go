@@ -20,7 +20,7 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 		if !ok || pending.Restoration != nil {
 			return errors.New("no unconfirmed rollback for this session")
 		}
-		l.runSessionChange("retrying the original rollback", editSession, func(ctx context.Context) (rollbackSettlement, error) {
+		l.runSessionChange(wording{doing: "checking the rollback", do: "check the rollback"}, editSession, func(ctx context.Context) (rollbackSettlement, error) {
 			result, err := session.RecoverRollback(ctx, l.runtime, l.workbench, pending, l.replayPolicy)
 			return rollbackSettlement{result: result, err: err}, nil
 		}, l.applyRollbackSettlement)
@@ -46,7 +46,7 @@ func (l *sessionLifecycle) reviewRollback(question string, target conversation.R
 		previews []session.RollbackPreview
 		withheld error
 	}
-	l.status.notify("loading rollback preview")
+	l.status.tell("loading the rollback preview")
 	if !l.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (review, error) {
 			var result review
@@ -66,7 +66,7 @@ func (l *sessionLifecycle) reviewRollback(question string, target conversation.R
 		},
 		func(result review, err error) {
 			if err != nil {
-				l.root.message("could not review the rollback: " + err.Error())
+				warnFailed(l.status, "review the rollback", err)
 				return
 			}
 			var actions []confirmAction
@@ -122,7 +122,7 @@ func (a *app) newRollbackPicker() *pickerDialog[timelineEntry] {
 					scopes = append(scopes, protocol.RollbackHistoryAndFiles, protocol.RollbackFiles)
 				}
 				if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", target, scopes...); err != nil {
-					a.message(err.Error())
+					a.status.warn(err.Error())
 				}
 			},
 		},
@@ -140,13 +140,15 @@ func (a *app) rollBack(argument string) error {
 	return nil
 }
 
+const rollBackSession = "roll back the session"
+
 type rollbackSettlement struct {
 	result session.RollbackResult
 	err    error
 }
 
 func (l *sessionLifecycle) rollbackSession(preview session.RollbackPreview) {
-	l.runSessionChange("rolling back session", editSession,
+	l.runSessionChange(wording{doing: "rolling back the session", do: rollBackSession}, editSession,
 		func(ctx context.Context) (rollbackSettlement, error) {
 			result, err := session.Rollback(
 				ctx, l.runtime, l.workbench, preview,
@@ -167,10 +169,10 @@ func (l *sessionLifecycle) applyRollbackSettlement(settlement rollbackSettlement
 	result := settlement.result
 	switch result.Outcome {
 	case mutation.Rejected:
-		l.root.message("rollback refused · " + errors.Join(result.Refusal, settlement.err).Error())
+		warnFailed(l.status, rollBackSession, errors.Join(result.Refusal, settlement.err))
 		return nil
 	case mutation.Unknown:
-		l.root.message(rollbackOutcomeNotice(settlement.err))
+		l.status.warn(rollbackOutcomeNotice(settlement.err))
 		return nil
 	case mutation.Confirmed:
 	default:
@@ -178,12 +180,12 @@ func (l *sessionLifecycle) applyRollbackSettlement(settlement rollbackSettlement
 	}
 
 	if settlement.err != nil {
-		l.root.message("rollback committed. Local recovery is pending. " + settlement.err.Error())
+		l.warnOutdatedRollback(settlement.err)
 		return nil
 	}
 	installation, err := l.prepareSessionInstallation(result.Snapshot)
 	if err != nil {
-		l.root.message("rollback committed. The Session could not be refreshed. " + err.Error())
+		l.warnOutdatedRollback(err)
 		return nil
 	}
 	l.install(installation)
@@ -191,8 +193,12 @@ func (l *sessionLifecycle) applyRollbackSettlement(settlement rollbackSettlement
 	if recovery == nil {
 		return errors.New("confirmed rollback did not produce local recovery state")
 	}
-	l.root.message(describeRollbackDraft("rolled back", *recovery))
+	l.status.tell(describeRollbackDraft("rolled back", *recovery))
 	return nil
+}
+
+func (l *sessionLifecycle) warnOutdatedRollback(err error) {
+	l.status.warn("rolled back the session, but could not update this page: " + err.Error())
 }
 
 func rollbackRecoveryNotice(recovery workbench.SessionRollbackRecovery) string {
@@ -200,7 +206,11 @@ func rollbackRecoveryNotice(recovery workbench.SessionRollbackRecovery) string {
 }
 
 func rollbackOutcomeNotice(cause error) string {
-	return "rollback outcome is unknown. The original command remains saved. " + cause.Error()
+	notice := "the rollback of this session is not confirmed, check it with /rollback retry"
+	if cause != nil {
+		notice += ": " + cause.Error()
+	}
+	return notice
 }
 
 func describeRollbackDraft(action string, recovery workbench.SessionRollbackRecovery) string {

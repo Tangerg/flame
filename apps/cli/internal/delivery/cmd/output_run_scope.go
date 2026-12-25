@@ -48,6 +48,13 @@ func (r *outputRunScope) contains(runID string) bool {
 	return exists
 }
 
+func (r *outputRunScope) rootOf(block conversation.Block) string {
+	if r.isChild(block.RunID) {
+		return r.members[block.RunID].RootRunID()
+	}
+	return block.RunID
+}
+
 func (r *outputRunScope) isChild(runID string) bool {
 	lineage, exists := r.members[runID]
 	return exists && !lineage.IsRoot()

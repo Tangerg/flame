@@ -25,11 +25,11 @@ func (m *mcpScreens) openMCPServerForm(mode mcpFormMode, server protocol.MCPServ
 	presentation := m.session.context
 	if !m.tasks.application(mcpOperation, m.service.Executables, func(programs []protocol.Executable, err error) {
 		if err != nil {
-			m.message("Load host executables failed · " + err.Error())
+			warnFailed(m, "list the programs that the host allows", err)
 			return
 		}
 		if !m.session.context.current(presentation) {
-			m.message("The active session changed. Open the form again.")
+			m.warn(repeatInSession)
 			return
 		}
 		flow := newMCPFormFlow(mode, server)
@@ -37,7 +37,7 @@ func (m *mcpScreens) openMCPServerForm(mode mcpFormMode, server protocol.MCPServ
 		flow.workspaceID = m.session.current.Workspace.ID
 		m.showMCPFormStep(flow)
 	}) {
-		m.message(mcpOperation.busy().Error())
+		m.warn(mcpOperation.busy().Error())
 	}
 }
 
@@ -129,51 +129,49 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 	}
 	if submission == nil {
 		m.closeMCPForm(flow)
-		m.message("MCP server configuration unchanged")
+		m.tell("nothing to change")
 		return
 	}
 	apply := func(result mcpFormResult, err error) {
 		if flow.state == mcpFormClosed {
 			return
 		}
+		if err == nil && flow.mode == mcpFormProbe && result.probe != protocol.ProbeReachable {
+			flow.edit()
+			m.showMCPFormStep(flow)
+			tellServerProbe(flow.dialog, result.probeName, result.probe)
+			return
+		}
 		flow.settle(err)
 		if err != nil {
-			message := submission.label + " failed: " + err.Error()
 			if flow.state == mcpFormEditing {
 				m.showMCPFormStep(flow)
-				flow.dialog.warn(message)
+				warnFailed(flow.dialog, submission.text.do, err)
 			} else {
-				message = submission.label + " outcome unknown: " + err.Error()
-				m.showMCPFormSubmission(flow, message)
+				m.showMCPFormSubmission(flow)
+				flow.dialog.warn(err.Error())
 			}
-			m.message(message)
 			return
 		}
 		m.closeMCPForm(flow)
 		if flow.mode == mcpFormProbe {
-			message, err := mcpProbeMessage(result.probeName, result.probe)
-			if err != nil {
-				m.message(submission.label + " returned an invalid result: " + err.Error())
-				return
-			}
-			m.message(message)
+			tellServerProbe(m, result.probeName, result.probe)
 			return
 		}
-		m.message(submission.label + " complete")
+		m.tell(submission.text.done)
 	}
 	retained := flow.state == mcpFormUncertain
 	started := m.tasks.admissionMutation(mcpOperation, func(ctx context.Context) (mcpFormResult, error) { return submission.work(ctx, retained) }, apply)
 	if !started {
 		flow.dialog.warn(mcpOperation.busy().Error())
-		m.message(mcpOperation.busy().Error())
 		return
 	}
 	flow.admitted(submission)
-	m.status.notify(submission.label)
-	m.showMCPFormSubmission(flow, submission.label)
+	m.showMCPFormSubmission(flow)
+	flow.dialog.tell(submission.text.doing)
 }
 
-func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
+func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow) {
 	flow.dialog.Dismiss()
 	var dialog *dialogFrame
 	current := func() bool { return m.form == flow && flow.dialog == dialog }
@@ -196,7 +194,6 @@ func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow, message string) {
 		return scene.Applied, nil
 	}
 	dialog = m.stack.form(config)
-	dialog.tell(message)
 	flow.dialog = dialog
 	dialog.Show()
 }

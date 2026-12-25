@@ -12,6 +12,16 @@ const (
 	workbenchConcernCount
 )
 
+// unsaved names what a crash of this terminal would lose.
+var unsaved = [workbenchConcernCount]string{
+	workbenchCancellationOwnership: "record that the run was stopped",
+	workbenchResumeOutbox:          "record your answers",
+	workbenchRunOutbox:             "record your prompt",
+	workbenchSteerOutbox:           "record your message to the run",
+	workbenchSessionFork:           "record the fork",
+	workbenchDraft:                 "save the draft",
+}
+
 type workbenchHealth struct {
 	problems [workbenchConcernCount]string
 }
@@ -19,7 +29,7 @@ type workbenchHealth struct {
 func (w *workbenchHealth) update(concern workbenchConcern, err error) bool {
 	problem := ""
 	if err != nil {
-		problem = "workbench: " + err.Error()
+		problem = "could not " + unsaved[concern] + ": " + err.Error()
 	}
 	if w.problems[concern] == problem {
 		return false

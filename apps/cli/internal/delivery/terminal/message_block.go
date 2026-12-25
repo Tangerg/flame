@@ -360,8 +360,9 @@ type noteBlock struct {
 }
 
 func newNoteBlock(theme kit.Theme, label, message string, style grid.Style) *noteBlock {
-	return &noteBlock{label: label, Stack: kit.Stack{
-		kit.Label{Text: label, Style: theme.Muted},
-		kit.Indent{Body: kit.NewParagraph(message, style), Left: toolContentInset},
-	}}
+	note := &noteBlock{label: label, Stack: kit.Stack{kit.Label{Text: label, Style: theme.Muted}}}
+	if message != "" {
+		note.Stack = append(note.Stack, kit.Indent{Body: kit.NewParagraph(message, style), Left: toolContentInset})
+	}
+	return note
 }

@@ -30,7 +30,7 @@ const (
 	queueMaxRows  = 3
 )
 
-var errQueuedPromptDispatching = errors.New("queued prompt is already being sent")
+var errQueuedPromptDispatching = errors.New("it is already being sent")
 
 type queueView struct {
 	theme    kit.Theme
@@ -323,7 +323,6 @@ func (r *runs) reportQueuedDispatchSettlementFailure(sessionID string, commandID
 		return
 	}
 	r.report(workbenchRunOutbox, err)
-	r.link.message("could not settle acknowledged run start: " + err.Error())
 	r.retryQueuedDispatchSettlement(sessionID, commandID)
 }
 

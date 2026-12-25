@@ -31,11 +31,11 @@ func (a *app) chooseAgentWorktree(d *agentDashboard) {
 			return
 		}
 		if err != nil {
-			b.catalogNotice(err.Error())
+			warnFailed(b, "list the worktrees", err)
 			return
 		}
 		if catalog.Source.ID == "" {
-			b.catalogNotice("choose a Git workspace with ctrl+l first")
+			b.warn("choose a Git workspace with ctrl+l first")
 			return
 		}
 		a.showAgentWorktrees(d, catalog)
@@ -52,7 +52,7 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 			a.confirm.ask("Create a worktree from HEAD?", "Create", content, func() {
 				guard, err := b.replayPolicy.NewGuard()
 				if err != nil {
-					b.catalogNotice(err.Error())
+					warnFailed(b, "create the worktree", err)
 					return
 				}
 				b.createAgentWorktree(d, worktreeCreation{
@@ -109,24 +109,24 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktre
 		b.pendingWorktree = nil
 		if mutation.OutcomeUnknown(err) {
 			b.pendingWorktree = &creation
-			b.catalogNotice("worktree creation unconfirmed · ctrl+w to review · " + err.Error())
+			warnFailed(b, "confirm the new worktree, ctrl+w to review it", err)
 			return
 		}
 		if err != nil {
-			b.catalogNotice(err.Error())
+			warnFailed(b, "create the worktree", err)
 			return
 		}
 		if !task.Workspace.IsAvailable() {
-			b.catalogNotice("created worktree unavailable · " + task.Workspace.Path)
+			b.warn("the new worktree cannot be opened: " + task.Workspace.Path)
 			return
 		}
 		if b.dashboardOpen() && b.pane.dashboard == d && location == d.workspace && target == d.target && draft == d.editor.Controller().Text() {
 			d.dispatchIn(task.Workspace.Path)
 		}
-		b.catalogNotice("worktree ready · " + task.Workspace.Path)
+		b.tell("worktree ready · " + task.Workspace.Path)
 	}) {
-		b.catalogNotice(worktreeCreationOperation.busy().Error())
+		b.warn(worktreeCreationOperation.busy().Error())
 		return
 	}
-	b.catalogNotice("creating worktree from HEAD…")
+	b.tell("creating worktree from HEAD…")
 }

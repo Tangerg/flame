@@ -14,7 +14,6 @@ import (
 )
 
 type sessionRoot interface {
-	message(label string)
 	presentSession(session conversation.Session, changed bool)
 	currentTranscript() *transcriptView
 	newTranscript() *transcriptView
@@ -62,7 +61,7 @@ func (l *sessionLifecycle) continueHeld(proceed func()) {
 	held := l.state.current
 	admitted := func() bool { return l.state.current.Held() }
 	l.confirm.askWhile(format.ContinueHeld, "Continue", format.Unresolved(held.Unresolved), admitted, func() {
-		l.runSessionChange("continuing session", editSession,
+		l.runSessionChange(wording{doing: "continuing the session", do: "continue the session"}, editSession,
 			func(ctx context.Context) (conversation.Session, error) {
 				return l.runtime.AcknowledgeEffects(ctx, held)
 			},
@@ -86,7 +85,8 @@ func (l *sessionLifecycle) forkSessionFromRun(runID, label string) {
 }
 
 func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
-	l.runSessionMutation(sessionChangeText{working: "forking session", committed: "forked session"}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
+	text := wording{doing: "forking the session", done: "forked the session", do: "fork the session"}
+	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		forked, err := session.Fork(ctx, l.runtime, l.workbench, request, l.replayPolicy)
 		return sessionMutationResult{session: forked.Session, cleanupErr: forked.LocalCleanupError}, err
 	})
@@ -97,10 +97,10 @@ func (l *sessionLifecycle) switchSession(id string) {
 		return
 	}
 	if err := l.sessions.checkAgentTransfer(id); err != nil {
-		l.root.message(err.Error())
+		l.status.warn(err.Error())
 		return
 	}
-	l.runSessionChange("loading session", attachSession,
+	l.runSessionChange(wording{doing: "opening the session", do: "open the session"}, attachSession,
 		func(ctx context.Context) (openedSession, error) {
 			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")
 		},
@@ -108,8 +108,8 @@ func (l *sessionLifecycle) switchSession(id string) {
 			if err := l.installSnapshot(opened.snapshot); err != nil {
 				return err
 			}
-			for _, notice := range opened.recoveryNotices() {
-				l.root.message(notice)
+			if len(opened.unconfirmed) > 0 {
+				l.status.warn(strings.Join(opened.unconfirmed, format.Separator))
 			}
 			return nil
 		},
@@ -229,7 +229,7 @@ func (l *sessionLifecycle) installSessionDraft(activated workbench.ActivatedSess
 	if parked && activated.Rollback == nil {
 		saved, err := editorDraft(draft.editor.Controller())
 		if err != nil {
-			l.root.message("read suspended draft: " + err.Error())
+			warnFailed(l.status, "restore the edits of the draft", err)
 		} else if saved.Equal(activated.Draft) {
 			l.prompt.showEditor(draft)
 			return
@@ -255,7 +255,7 @@ func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot
 	}
 	l.install(installation)
 	if l.state.change != nil && l.runs.conversation().Phase() == conversation.Idle {
-		l.root.message(l.state.change.acknowledgement())
+		l.status.tell(l.state.change.acknowledgement())
 	}
 	var notices []string
 	if recovery := installation.authoring.Rollback; recovery != nil {
@@ -265,7 +265,7 @@ func (l *sessionLifecycle) installSnapshot(snapshot conversation.SessionSnapshot
 		notices = append(notices, fmt.Sprintf("discarded %s from the deleted session", countedNoun(discarded, "queued prompt")))
 	}
 	if len(notices) != 0 {
-		l.root.message(strings.Join(notices, " · "))
+		l.status.tell(strings.Join(notices, format.Separator))
 	}
 	return nil
 }

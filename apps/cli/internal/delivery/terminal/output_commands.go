@@ -8,7 +8,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (a *app) copyLastAssistant(key protocol.SessionKey, notify func(string)) error {
+func (a *app) copyLastAssistant(key protocol.SessionKey, to notices) error {
+	const action = "copy the last reply"
 	started := a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (string, error) {
 			for reply, err := range a.runtime.RecentAssistantReplies(ctx, key) {
@@ -19,18 +20,18 @@ func (a *app) copyLastAssistant(key protocol.SessionKey, notify func(string)) er
 					return reply.Text, nil
 				}
 			}
-			return "", errors.New("the session has no assistant response to copy")
+			return "", errors.New("the session has none")
 		},
 		func(text string, err error) {
 			if err != nil {
-				notify("copy last response failed: " + err.Error())
+				warnFailed(to, action, err)
 				return
 			}
 			if err := a.loop.Clipboard().Copy(text); err != nil {
-				notify("could not copy the last assistant response: " + err.Error())
+				warnFailed(to, action, err)
 				return
 			}
-			notify("copied the last assistant response")
+			to.tell("copied the last reply")
 		},
 	)
 	if !started {

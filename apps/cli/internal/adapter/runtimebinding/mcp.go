@@ -2,6 +2,7 @@ package runtimebinding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"iter"
 
@@ -97,7 +98,7 @@ func (r *Connection) PublishedMCPTool(ctx context.Context, workspaceID, serverID
 			return tool, nil
 		}
 	}
-	return protocol.ToolID{}, fmt.Errorf("MCP tool %q is unavailable", name)
+	return protocol.ToolID{}, errors.New("the server does not offer this tool")
 }
 
 func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring.CommandID, request protocol.MCPServerTarget, mode mutation.Delivery) (mcp.AuthorizationReference, error) {

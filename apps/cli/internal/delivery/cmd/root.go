@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/acp"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -187,6 +188,28 @@ func addRootCommands(root *cobra.Command, provider runtimeProvider, v *viper.Vip
 	commands := newCommandsCommand(provider)
 	commands.GroupID = groupManage
 	root.AddCommand(run, agent, sessions, runs, approvals, plugins, commands, runtimeCommand, config, completion)
+	for _, command := range root.Commands() {
+		if command.HasSubCommands() {
+			refuseUnknownSubcommands(command)
+		}
+	}
+}
+
+// Cobra answers an unknown subcommand with the help and success, which a
+// script would take for a result.
+func refuseUnknownSubcommands(group *cobra.Command) {
+	group.Args = cobra.NoArgs
+	group.DisableFlagsInUseLine = true
+	group.Annotations = map[string]string{configIndependentAnnotation: annotationSet}
+	group.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
+}
+
+// about names the object of a refusal. The Runtime only gives the reason.
+func about(kind, id string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s %s: %w", kind, id, err)
 }
 
 func runInteractive(
@@ -229,10 +252,17 @@ func resolveLocalDirectory(cmd *cobra.Command) (string, error) {
 		var err error
 		cwd, err = os.Getwd()
 		if err != nil {
-			return "", fmt.Errorf("resolve working directory: %w", err)
+			return "", fmt.Errorf("could not tell the current folder: %w", err)
 		}
 	}
-	return canonicalWorkspacePath(cwd)
+	directory, err := canonicalWorkspacePath(cwd)
+	if err == nil {
+		directory, err = (filesystem.DirectoryResolver{}).ResolveExistingDir(directory)
+	}
+	if err != nil {
+		return "", fmt.Errorf("could not use the folder %s: %w", cwd, localfile.Unusable(err))
+	}
+	return directory, nil
 }
 
 func canonicalWorkspacePath(path string) (string, error) {

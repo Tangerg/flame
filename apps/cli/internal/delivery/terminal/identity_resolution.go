@@ -1,23 +1,19 @@
 package terminal
 
 import (
-	"errors"
+	"fmt"
 	"strings"
 )
 
 func resolveByID[T any](items []T, identity, noun string, key func(T) string) (T, error) {
-	return resolveUnique(items, identity, key,
-		noun+" not found: "+identity,
-		noun+" identity is ambiguous; use the full id")
+	return resolveUnique(items, identity, noun, "ID", key)
 }
 
 func resolveByName[T any](items []T, identity, noun string, key func(T) string) (T, error) {
-	return resolveUnique(items, identity, key,
-		noun+" not found: "+identity,
-		noun+" name is ambiguous; use the full name")
+	return resolveUnique(items, identity, noun, "name", key)
 }
 
-func resolveUnique[T any](items []T, identity string, key func(T) string, missing, ambiguous string) (T, error) {
+func resolveUnique[T any](items []T, identity, noun, field string, key func(T) string) (T, error) {
 	var zero T
 	for _, item := range items {
 		if key(item) == identity {
@@ -32,10 +28,10 @@ func resolveUnique[T any](items []T, identity string, key func(T) string, missin
 	}
 	switch len(matches) {
 	case 0:
-		return zero, errors.New(missing)
+		return zero, fmt.Errorf("there is no %s %s", noun, identity)
 	case 1:
 		return matches[0], nil
 	default:
-		return zero, errors.New(ambiguous)
+		return zero, fmt.Errorf("%d %ss start with %s, use the full %s", len(matches), noun, identity, field)
 	}
 }

@@ -76,18 +76,19 @@ func (w *workspaceScreens) buildChangeList() {
 	})
 }
 
+const readWorkspaceChanges = "read the workspace changes"
+
 func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
-	w.status.notify("reading workspace changes")
+	w.tell("reading the workspace changes")
 	w.tasks.session(workspaceQueryOperation,
 		func(ctx context.Context) ([]workspace.Change, error) { return w.service.Changes(ctx, path) },
 		func(changes []workspace.Change, err error) {
 			switch {
 			case err != nil:
-				w.message("could not read the workspace changes: " + err.Error())
+				warnFailed(w, readWorkspaceChanges, err)
 			case len(changes) == 0:
-				w.message("nothing has changed in this workspace")
+				w.tell("nothing has changed in this workspace")
 			default:
-				w.status.notify("")
 				w.changed = path
 				w.changes.show(changeChoices(changedFiles(changes)))
 			}

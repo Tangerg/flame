@@ -2,9 +2,9 @@ package runtimebinding
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -81,7 +81,7 @@ func (r *Connection) Provider(ctx context.Context, id string) (protocol.Provider
 		return protocol.Provider{}, classifyError(err)
 	}
 	if len(page.Data) == 0 {
-		return protocol.Provider{}, fmt.Errorf("provider not found: %s", id)
+		return protocol.Provider{}, conversation.ErrNotFound
 	}
 	if len(page.Data) != 1 || page.Data[0].ID != id || page.NextCursor != "" {
 		return protocol.Provider{}, runtimeContractViolation("provider lookup for %q returned a different selection", id)

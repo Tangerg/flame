@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"path"
@@ -20,6 +21,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -290,7 +292,7 @@ func (a *activityView) Reset() { a.Set(nil) }
 
 func (a *app) showPlan() {
 	if len(a.activity.items) == 0 {
-		a.message("no plan for this session")
+		a.status.tell("there is no plan in this session")
 		return
 	}
 	a.reader.open(&a.activity.plan, a.activity.document())
@@ -426,7 +428,7 @@ func centeredWindow(total, capacity, active int) (start, end int) {
 type statusView struct {
 	theme              kit.Theme
 	doing              string
-	notice             string
+	notice             notice
 	problem            string
 	offline            bool
 	elapsed            string
@@ -495,49 +497,66 @@ func (a *app) statusPanel() scene.Element {
 		area image.Rectangle
 	}
 	var shown scene.Snapshot[[]statusControl]
+	finding := func() bool { return a.search.bar.Alive() }
 	canStop := func() bool {
 		current := a.runs.conversation()
 		return current.CancelCondition() != "" && (a.runs.following() || current.Phase() == conversation.Waiting) &&
 			!a.runs.stopping() && !a.operations.Active(inputPreparationOperation)
 	}
+	type keyControl struct {
+		statusControl
+		line text.Line
+	}
+	// keys stand at the right end. The state keeps some cells beside each.
+	keys := func(width int) (placed []keyControl, room int) {
+		room = width
+		place := func(hint keyHint, state int, target statusTarget) {
+			line := hint.line(a.status.theme)
+			used := line.Width()
+			if used == 0 || used+controlGap+state > room {
+				return
+			}
+			target.session = a.lifecycle.state.context
+			placed = append(placed, keyControl{statusControl{target, grid.Area(room-used, 0, used, 1)}, line})
+			room -= used + controlGap
+		}
+		current := a.runs.conversation()
+		if a.runs.stoppable() {
+			place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
+			if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
+				place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
+			}
+		}
+		if running := a.shellPicker.running(); running > 0 {
+			place(keyHint{label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
+		}
+		return placed, room
+	}
 	return scene.NewElement(scene.ElementConfig{
+		Measure: layout.MeasureRows(func(width int) int {
+			_, room := keys(width)
+			return a.status.rows(width, room, finding())
+		}),
 		Paint: func(frame scene.Frame) {
-			w, _ := frame.Size()
 			var controls []statusControl
 			add := func(area image.Rectangle, target statusTarget) {
 				target.session = a.lifecycle.state.context
 				controls = append(controls, statusControl{target, area})
 			}
-			// The state keeps some cells beside each control.
-			place := func(hint keyHint, state int, target statusTarget) {
-				line := hint.line(a.status.theme)
-				used := line.Width()
-				if used == 0 || used+controlGap+state > w {
-					return
-				}
-				line.Draw(frame.View, w-used, 0)
-				add(grid.Area(w-used, 0, used, 1), target)
-				w -= used + controlGap
+			width, _ := frame.Size()
+			placed, room := keys(width)
+			for _, key := range placed {
+				key.line.Draw(frame.View, key.area.Min.X, 0)
+				controls = append(controls, key.statusControl)
 			}
-			current := a.runs.conversation()
-			if a.runs.stoppable() {
-				place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
-				if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
-					place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
-				}
-			}
-			if running := a.shellPicker.running(); running > 0 {
-				place(keyHint{label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
-			}
-			finding := a.search.bar.Alive()
-			used, cost := a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), finding, a.transcript.rowsBelow == 0)
+			used, cost := a.status.draw(frame.View, room, finding(), a.transcript.rowsBelow == 0)
 			add(cost, statusTarget{action: openUsage})
-			if stopped := a.activity.stoppedAt(); stopped != "" && !finding && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
+			if stopped := a.activity.stoppedAt(); stopped != "" && !finding() && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
 				at := statusTextColumn
 				if used > 0 {
 					at = used + controlGap
 				}
-				line := text.Of(stopped, a.status.theme.Muted).Truncate(max(w-at, 0), a.status.theme.Glyphs.Ellipsis)
+				line := text.Of(stopped, a.status.theme.Muted).Truncate(max(room-at, 0), a.status.theme.Glyphs.Ellipsis)
 				add(grid.Area(at, 0, line.Draw(frame.View, at, 0), 1), statusTarget{action: showPlan})
 			}
 			shown.Stage(frame, controls)
@@ -584,19 +603,52 @@ func (a *app) statusPanel() scene.Element {
 // statusTextColumn leaves room for the mark before a state.
 const statusTextColumn = 2
 
-// draw returns how much of the row it took and the cells of the turn's cost.
-// Every line starts on the text column, and only a mark stands before it. At
-// the end of the conversation the last entry already tells of a turn without
-// its answer.
-func (s *statusView) draw(view grid.View, finding, atEnd bool) (used int, cost image.Rectangle) {
+// live reports a state that a notice must not cover.
+func (s *statusView) live() bool { return s.offline || s.phase == statusActive }
+
+// said is the notice, or else the problem that lasts. The search bar reports
+// its own count, so it stands in for a notice as well.
+func (s *statusView) said(finding bool) (markedText, bool) {
+	latest := s.notice
+	if latest.empty() || finding {
+		latest = newWarning(s.problem)
+	}
+	return latest.paragraph(s.theme, "  ", s.theme.Muted), !latest.empty()
+}
+
+// rows are those of the state and of a notice, which stands below a live state
+// and in the place of any other.
+func (s *statusView) rows(width, room int, finding bool) int {
+	said, noticed := s.said(finding)
+	switch {
+	case !noticed:
+		return 1
+	case s.live():
+		return 1 + said.HeightForWidth(width)
+	default:
+		return said.HeightForWidth(room)
+	}
+}
+
+// draw leaves the cells after the room to the keys. It returns how much of the
+// first row it took and the cells of the turn's cost. Every line starts on the
+// text column, and only a mark stands before it. At the end of the conversation
+// the last entry already tells of a turn without its answer.
+func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used int, cost image.Rectangle) {
 	width, height := view.Size()
-	if width <= 0 || height <= 0 {
+	if room <= 0 || height <= 0 {
 		return 0, cost
 	}
+	if said, noticed := s.said(finding); noticed {
+		if !s.live() {
+			drawNotice(view.Sub(grid.Area(0, 0, room, height)), said)
+			return room, cost
+		}
+		drawNotice(view.Sub(grid.Area(0, 1, width, height-1)), said)
+	}
+	view, width = view.Sub(grid.Area(0, 0, room, 1)), room
 	ellipsis := s.theme.Glyphs.Ellipsis
 	switch {
-	case s.problem != "":
-		used = text.Of("! "+statusLineText(s.problem), s.theme.Danger).Truncate(width, ellipsis).Draw(view, 0, 0)
 	case s.offline:
 		retrying := ", trying again"
 		if s.stopping() {
@@ -613,10 +665,7 @@ func (s *statusView) draw(view grid.View, finding, atEnd bool) (used int, cost i
 		if label := runningDescendantsLabel(s.runningDescendants); label != "" && used+controlGap+text.Width(label) <= width {
 			used += controlGap + view.Text(used+controlGap, 0, label, s.theme.Subtle)
 		}
-	case s.notice != "" && !finding:
-		// The search bar reports its own count, so it replaces notices as well.
-		used = text.Of("  "+statusLineText(s.notice), s.theme.Muted).Truncate(width, ellipsis).Draw(view, 0, 0)
-	case atEnd && (unanswered(s.outcome) || s.phase == statusFailed):
+	case atEnd && (s.outcome.Unanswered() || s.phase == statusFailed):
 	default:
 		used = s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
 		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
@@ -687,7 +736,7 @@ func (s *statusView) unreachable() { s.offline = true }
 // reached drops them, because whatever they were about is read again.
 func (s *statusView) reached() {
 	if s.offline {
-		s.offline, s.notice = false, ""
+		s.offline, s.notice = false, notice{}
 	}
 }
 
@@ -754,6 +803,9 @@ func (s *statusView) tick(elapsed time.Duration) {
 }
 
 func (s *statusView) settled(run conversation.Run) {
+	if s.phase == statusActive {
+		s.dropReadNotice()
+	}
 	s.observeRun(run)
 	s.outcome, s.elapsed = run.Outcome.Clone(), ""
 	s.phase = statusIdle
@@ -769,18 +821,7 @@ func outcomeWarning(outcome conversation.Outcome) string {
 }
 
 func outcomeActivity(outcome conversation.Outcome) string {
-	switch outcome.Kind {
-	case runoutcome.Completed:
-		return "completed"
-	case runoutcome.Canceled:
-		return "canceled"
-	case runoutcome.TimedOut:
-		return "timed out"
-	case runoutcome.Failed, runoutcome.Lost:
-		return string(outcome.Kind)
-	default:
-		return idleActivity
-	}
+	return cmp.Or(conversation.Ending(outcome.Kind), idleActivity)
 }
 
 func (s *statusView) beginRun(label string) {
@@ -798,28 +839,36 @@ func (s *statusView) observeRun(run conversation.Run) {
 }
 
 func (s *statusView) active(label string) {
-	s.doing, s.notice = label, ""
+	s.doing = label
 	s.outcome = conversation.Outcome{}
 	s.phase = statusActive
 }
 
 func (s *statusView) stopping() bool { return s.phase == statusActive && s.doing == statusStopping }
 
-// note replaces the state of the Run. Anything else the user asked for reports
-// through notify.
+// note replaces the state of the Run. Anything else the user asked for tells
+// about itself.
 func (s *statusView) note(label string) {
-	s.doing, s.notice = label, ""
+	s.doing, s.notice = label, notice{}
 	s.outcome = conversation.Outcome{}
 	s.phase = statusIdle
 }
 
-// notify covers the last outcome only until the next key, so that opening a
-// picker or renaming a session cannot erase how the turn ended.
-func (s *statusView) notify(label string) { s.notice = label }
+func (s *statusView) tell(message string) { s.notice = newNotice(message) }
+
+func (s *statusView) warn(message string) { s.notice = newWarning(message) }
+
+// dropReadNotice keeps a notice from covering an outcome for longer than it is
+// news.
+func (s *statusView) dropReadNotice() {
+	if s.notice.read() {
+		s.notice = notice{}
+	}
+}
 
 // fail leaves the reason to the conversation.
 func (s *statusView) fail(busy bool) {
-	s.doing, s.notice = "failed", ""
+	s.doing, s.notice = "failed", notice{}
 	s.outcome = conversation.Outcome{}
 	s.elapsed = ""
 	s.phase = statusFailed

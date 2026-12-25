@@ -2,11 +2,12 @@ package workspace
 
 import "errors"
 
+// A client shows what a refused file request says.
 var (
-	ErrFileListTooLarge     = errors.New("workspace: file listing too large")
-	ErrInvalidFileListPath  = errors.New("workspace: invalid file listing path")
-	ErrInvalidFileNameQuery = errors.New("workspace: file name query exceeds its byte limit")
-	ErrInvalidFileGlob      = errors.New("workspace: invalid file glob")
+	ErrFileListTooLarge     = errors.New("the folder has too many files to list")
+	ErrNotDirectory         = errors.New("it is not a folder")
+	ErrInvalidFileNameQuery = errors.New("the name to search for is too long")
+	ErrInvalidFileGlob      = errors.New("the file pattern is not valid")
 	ErrPageCursor           = errors.New("workspace: page cursor invalid")
 	ErrVCSUnavailable       = errors.New("workspace: VCS unavailable")
 	ErrVCSBaseUnknown       = errors.New("workspace: VCS base unknown")

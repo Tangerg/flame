@@ -33,13 +33,14 @@ type sessionCenterPane struct {
 	picker     *picker[conversation.Session]
 	catalog    sessionCatalog
 	// untouched reports a session with nothing to return to.
-	untouched      func(conversation.Session) bool
-	previewID      string
-	preview        *sessionPreview
-	previewFailure string
-	refreshing     bool
-	rowsChanged    func()
-	tell           func(string)
+	untouched     func(conversation.Session) bool
+	previewID     string
+	preview       *sessionPreview
+	previewFailed error
+	refreshing    bool
+	rowsChanged   func()
+	// sheet is the dialog around the list. The dashboard is a page.
+	sheet *dialogFrame
 
 	dashboard *agentDashboard
 	group     *scene.Group
@@ -50,6 +51,19 @@ type sessionCenterPane struct {
 	toggleFavorite func(conversation.Session)
 	rename         func(conversation.Session)
 	delete         func(conversation.Session)
+}
+
+func (s *sessionCenterPane) tell(message string) { s.show(newNotice(message)) }
+
+func (s *sessionCenterPane) warn(message string) { s.show(newWarning(message)) }
+
+func (s *sessionCenterPane) show(latest notice) {
+	if s.dashboard == nil {
+		s.sheet.setNotice(latest)
+		return
+	}
+	s.dashboard.said = latest
+	s.group.Element().Invalidate()
 }
 
 func sessionKeys() *keymap.Map {
@@ -306,7 +320,7 @@ func (s *sessionCenterPane) standing(session conversation.Session) protocol.Sess
 
 func agentState(session conversation.Session) string {
 	if session.Status == protocol.SessionStatusIdle && session.LastRootOutcome != "" {
-		return string(session.LastRootOutcome)
+		return conversation.Ending(session.LastRootOutcome)
 	}
 	return string(session.Status)
 }

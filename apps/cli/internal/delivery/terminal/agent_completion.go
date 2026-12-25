@@ -17,7 +17,7 @@ func (d *agentDashboard) targetWorkspace() string {
 func (d *agentDashboard) configureCompletion(a *app) {
 	d.completion = newPromptCompletion(promptCompletionConfig{
 		editor: &d.editor, keys: d.keys, tasks: a.tasks, commands: &d.commands,
-		theme: a.sessions.theme, notify: d.notice,
+		theme: a.sessions.theme, notices: d.notices,
 		search: func(query string) commandMatches { return d.commands.search(query, a, commandDetail) },
 		detail: func(name string) string { return d.commands.detail(name, a) },
 		files:  func() fileCompletion { return d.fileCompletion(a.runtime) },

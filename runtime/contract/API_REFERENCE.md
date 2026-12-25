@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.02779b2c96dbda53f52b3f27df3fc0c4b1927e30eae1eed67d3c52a434f9935e` · 135 methods
+Protocol `flame.rpc.eb4cb21085e62afc7e2860e98d467cb712250aea92a7309f1ab51886cb57cba1` · 135 methods
 
 ## Methods
 
@@ -72,9 +72,9 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `workspaces.checkout` | query | unary | none | none | — | `git` | `workspace_unavailable`, `capability_unavailable` |
 | `changes.list` | query | unary | none | cursor | — | `git` | `vcs_unavailable`, `workspace_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `changes.diff` | query | unary | none | none | — | `git` | `vcs_unavailable`, `workspace_changed`, `change_invalid`, `capability_unavailable` |
-| `files.search` | query | unary | none | cursor | — | — | `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `files.list` | query | unary | none | cursor | — | — | `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `files.read` | query | unary | none | none | — | — | `path_forbidden`, `workspace_changed`, `workspace_unavailable`, `media_unsupported` |
+| `files.search` | query | unary | none | cursor | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `files.list` | query | unary | none | cursor | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `files.read` | query | unary | none | none | — | — | `not_found`, `workspace_unavailable`, `workspace_changed`, `path_forbidden`, `media_unsupported` |
 | `runtime.watch` | subscription | stream | none | none | — | — | `topic_invalid`, `path_forbidden` |
 | `skills.discover` | query | unary | none | cursor | — | `skills` | `workspace_unavailable`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `skills.get` | query | unary | none | none | — | `skills` | `source_changed`, `path_forbidden`, `capability_unavailable` |

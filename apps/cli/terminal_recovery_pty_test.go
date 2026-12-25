@@ -94,7 +94,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 		t.Fatalf("sessions after opening another one = %+v", catalog.Items)
 	}
 	selected := openTerminal("--session", original.ID)
-	waitForVisibleTerminalText(t, selected, "rollback outcome is unknown")
+	waitForVisibleTerminalText(t, selected, "the rollback of this session is not confirmed")
 	quitInteractiveSession(t, selected)
 
 	retained, found := openWorkbench().PendingSessionRollback(original.ID)

@@ -10,7 +10,7 @@ import (
 
 var ErrDispatchCanceling = errors.New("queued prompt is awaiting cancellation")
 
-var errEntryDispatching = errors.New("prompt queue: entry is being dispatched")
+var errEntryDispatching = errors.New("the prompt is being sent")
 
 type Queue struct {
 	store *Store
@@ -181,7 +181,7 @@ func (q *Queue) Hold(sessionID string, id authoring.QueueEntryID) error {
 		return err
 	}
 	if pending[index].claim == editingPrompt {
-		return errors.New("prompt queue: entry is already held")
+		return errors.New("the prompt is already being edited")
 	}
 	pending[index].claim = editingPrompt
 	return nil

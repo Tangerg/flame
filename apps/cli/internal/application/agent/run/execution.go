@@ -234,12 +234,7 @@ func cancelRequestedRun(
 
 type OutcomeError struct{ Outcome conversation.Outcome }
 
-func (o *OutcomeError) Error() string {
-	if detail := o.Outcome.Explanation(); detail != "" {
-		return "run " + string(o.Outcome.Kind) + ": " + detail
-	}
-	return "run " + string(o.Outcome.Kind)
-}
+func (o *OutcomeError) Error() string { return "run " + o.Outcome.String() }
 
 func errorForOutcome(outcome conversation.Outcome) error {
 	if outcome.Kind == runoutcome.Completed {

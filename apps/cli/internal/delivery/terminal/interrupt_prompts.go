@@ -19,11 +19,11 @@ type interruptRun interface {
 	resumeInterrupts(review *interruptReview)
 	abortRun(reason string)
 	fail(err error)
-	message(label string)
 }
 
 type interruptPrompts struct {
 	run      interruptRun
+	notices  notices
 	remember func() settings.RememberPreference
 	preview  func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	runs     func() *transcriptHistory
@@ -56,6 +56,7 @@ type interruptPrompts struct {
 
 type interruptPromptsConfig struct {
 	run         interruptRun
+	notices     notices
 	remember    func() settings.RememberPreference
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	runs        func() *transcriptHistory
@@ -70,7 +71,7 @@ type interruptPromptsConfig struct {
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
-		run: cfg.run, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember, held: cfg.held,
+		run: cfg.run, notices: cfg.notices, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember, held: cfg.held,
 		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, terminalAppearance: cfg.appearance, clipboard: cfg.clipboard,
 	}
@@ -78,7 +79,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.keys.SetPressOnly(reviewDetails, true)
 	p.approvalPane = approvalPane{
 		theme: p.theme, detail: kit.NewParagraph("", p.theme.Text),
-		inspect: p.showReviewDetails, notify: p.run.message,
+		inspect: p.showReviewDetails, notices: p.notices,
 	}
 	p.approvalPane.initialize()
 	p.approvalDialog = p.newDecisionSheet(decisionSheetConfig{
@@ -124,7 +125,7 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 	dialog.Pause()
 	if !p.stack.hasModal() && p.shell.PromptFocused() && p.shell.promptIdle() {
 		if err := p.shell.FocusTranscript(); err != nil {
-			p.run.message("could not focus the conversation: " + err.Error())
+			warnFailed(p.notices, "focus the conversation", err)
 		}
 	}
 }
@@ -204,7 +205,7 @@ func (p *interruptPrompts) restoreDraftFocus() {
 		return
 	}
 	if err := p.shell.FocusPrompt(); err != nil {
-		p.run.message("could not restore prompt focus: " + err.Error())
+		warnFailed(p.notices, "focus the prompt", err)
 	}
 }
 

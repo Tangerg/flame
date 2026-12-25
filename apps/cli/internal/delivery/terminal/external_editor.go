@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/oolong/ui/core/program"
@@ -34,7 +35,7 @@ func configuredDraftEditor() (*draftEditor, error) {
 	}
 	command, err := shellwords.Parse(configured)
 	if err != nil {
-		return nil, fmt.Errorf("parse editor command: %w", err)
+		return nil, fmt.Errorf("could not read the editor command: %w", err)
 	}
 	if len(command) == 0 || strings.TrimSpace(command[0]) == "" {
 		return nil, errors.New("editor command is empty")
@@ -42,132 +43,83 @@ func configuredDraftEditor() (*draftEditor, error) {
 	return &draftEditor{command: command}, nil
 }
 
-func (d *draftEditor) Edit(ctx context.Context, session program.Session, workspace, original string) (edited string, err error) {
-	if len(original) > workbench.MaxStateRecordBytes {
-		return "", fmt.Errorf("editor draft exceeds %d bytes", workbench.MaxStateRecordBytes)
-	}
+// Edit leaves its copy behind when it cannot take it back, for the text is
+// nowhere else. A copy that cannot be removed does not hold back the text.
+func (d *draftEditor) Edit(ctx context.Context, session program.Session, workspace, original string) (string, error) {
+	editor := d.command[0]
 	path, err := writeEditorDraft(original)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("could not hand the draft to %s: %w", editor, localfile.Unusable(err))
 	}
-	defer func() {
-		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			edited = ""
-			err = errors.Join(err, fmt.Errorf("remove editor draft: %w", removeErr))
-		}
-	}()
 	arguments := append(slices.Clone(d.command[1:]), path)
-	command := exec.CommandContext(ctx, d.command[0], arguments...) //nolint:gosec // The user explicitly configures their editor command.
+	command := exec.CommandContext(ctx, editor, arguments...) //nolint:gosec // The user explicitly configures their editor command.
 	command.Dir = workspace
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if handErr := session.Hand(command.Run); handErr != nil {
-		return "", fmt.Errorf("run external editor: %w", handErr)
+	if err := session.Hand(command.Run); err != nil {
+		if missing, ok := errors.AsType[*exec.Error](err); ok {
+			err = missing.Err
+		}
+		return "", errors.Join(fmt.Errorf("could not edit the draft in %s: %w", editor, localfile.Unusable(err)), removeEditorDraft(path))
 	}
-	return readEditedDraft(path)
+	edited, err := readEditedDraft(ctx, path)
+	if err != nil {
+		return "", fmt.Errorf("could not take the draft back from %s: %w. It is still in %s", editor, err, path)
+	}
+	return edited, removeEditorDraft(path)
 }
 
 func writeEditorDraft(original string) (_ string, err error) {
 	temporary, err := os.CreateTemp("", "flame-prompt-*.md")
 	if err != nil {
-		return "", fmt.Errorf("create editor draft: %w", err)
+		return "", err
 	}
 	path := temporary.Name()
 	defer func() {
-		if err != nil {
-			_ = os.Remove(path)
+		if err = errors.Join(err, temporary.Close()); err != nil {
+			err = errors.Join(err, removeEditorDraft(path))
 		}
 	}()
 	if err := temporary.Chmod(filesystem.PrivateFileMode); err != nil {
-		_ = temporary.Close()
-		return "", fmt.Errorf("protect editor draft: %w", err)
+		return "", err
 	}
 	if _, err := io.WriteString(temporary, original); err != nil {
-		_ = temporary.Close()
-		return "", fmt.Errorf("write editor draft: %w", err)
-	}
-	if err := temporary.Sync(); err != nil {
-		_ = temporary.Close()
-		return "", fmt.Errorf("sync editor draft: %w", err)
-	}
-	if err := temporary.Close(); err != nil {
-		return "", fmt.Errorf("close editor draft: %w", err)
-	}
-	return path, nil
-}
-
-func readEditedDraft(path string) (string, error) {
-	source, err := os.Lstat(path)
-	if err != nil {
-		return "", fmt.Errorf("inspect edited draft: %w", err)
-	}
-	if err := validateEditedDraft(source); err != nil {
 		return "", err
 	}
-	file, opened, err := filesystem.OpenFileExpected(path, source, workbench.MaxStateRecordBytes)
-	if err != nil {
-		return "", openedDraftError(err)
-	}
-	defer func() { _ = file.Close() }()
-	if err := validateEditedDraft(opened); err != nil {
-		return "", err
-	}
-	content, err := io.ReadAll(io.LimitReader(file, workbench.MaxStateRecordBytes+1))
-	if err != nil {
-		return "", fmt.Errorf("read edited draft: %w", err)
-	}
-	if len(content) > workbench.MaxStateRecordBytes {
-		return "", fmt.Errorf("edited draft exceeds %d bytes", workbench.MaxStateRecordBytes)
-	}
-	if err := filesystem.VerifyPathVersion(file, opened, path); err != nil {
-		if errors.Is(err, filesystem.ErrChanged) {
-			return "", errors.New("edited draft changed while it was being read")
-		}
-		return "", fmt.Errorf("verify edited draft after reading: %w", err)
-	}
-	if !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0 {
-		return "", errors.New("edited draft is not valid text")
-	}
-	return string(content), nil
+	return path, temporary.Sync()
 }
 
-func openedDraftError(err error) error {
-	switch {
-	case errors.Is(err, filesystem.ErrChanged):
-		return errors.New("edited draft changed while it was being opened")
-	case errors.Is(err, filesystem.ErrNotRegular):
-		return errors.New("edited draft is not a regular file")
-	case errors.Is(err, filesystem.ErrFileTooLarge):
-		return fmt.Errorf("edited draft exceeds %d bytes", workbench.MaxStateRecordBytes)
-	default:
-		return fmt.Errorf("open edited draft: %w", err)
-	}
-}
-
-func validateEditedDraft(info os.FileInfo) error {
-	if !info.Mode().IsRegular() {
-		return errors.New("edited draft is not a regular file")
-	}
-	if info.Size() > workbench.MaxStateRecordBytes {
-		return fmt.Errorf("edited draft exceeds %d bytes", workbench.MaxStateRecordBytes)
+func removeEditorDraft(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("could not remove the copy of the draft: %w", err)
 	}
 	return nil
 }
 
+func readEditedDraft(ctx context.Context, path string) (string, error) {
+	content, err := localfile.Read(ctx, path, workbench.MaxStateRecordBytes)
+	if err != nil {
+		return "", err
+	}
+	if !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0 {
+		return "", errors.New("it is not valid UTF-8 text")
+	}
+	return string(content), nil
+}
+
 func (c *promptComposer) editExternally() error {
 	if c.busy() {
-		return errors.New("finish or cancel the active run before opening an external editor")
+		return errRunFirst
 	}
 	message, err := c.message()
 	if err != nil {
 		return err
 	}
 	edited, err := c.editor.Edit(c.ctx, c.terminal, authoringDirectory(c.localDirectory, c.session.current.Workspace.Path), message.Text)
-	if err != nil {
+	if err != nil && edited == "" {
 		return err
 	}
-	if err := c.recoverDraft(message.WithText(edited)); err != nil {
-		return fmt.Errorf("prompt updated in external editor, but save session draft: %w", err)
+	if c.recoverDraft(message.WithText(edited)) == nil && err == nil {
+		c.notices.tell("updated prompt from external editor")
 	}
-	c.notify("updated prompt from external editor")
-	return nil
+	return err
 }

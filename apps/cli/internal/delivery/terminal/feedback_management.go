@@ -20,14 +20,14 @@ func (a *app) recordLatestFeedback(source protocol.Source, argument string) erro
 		},
 		func(itemID string, err error) {
 			if err != nil {
-				a.message("record feedback failed: " + err.Error())
+				warnFailed(a.status, "record the feedback", err)
 				return
 			}
-			a.message("feedback recorded")
+			a.status.tell("recorded the feedback")
 		},
 	) {
 		return feedbackOperation.busy()
 	}
-	a.status.notify("recording feedback")
+	a.status.tell("recording the feedback")
 	return nil
 }

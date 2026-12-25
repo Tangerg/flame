@@ -2,12 +2,14 @@ package terminal
 
 import (
 	"context"
-	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/sessionartifact"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -21,10 +23,10 @@ func availableWithSessionTransfer(a *app) extensions.CommandAvailability {
 func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() bool) error {
 	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
 	workspaceID := l.state.current.Workspace.ID
-	l.root.message("checking session archive")
+	l.status.tell("checking the session archive")
 	started := l.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (session.ImportChoices, error) {
-			artifact, err := sessionartifact.Store{}.Load(workspace, path)
+			artifact, err := sessionartifact.Store{}.Load(ctx, workspace, path)
 			if err != nil {
 				return session.ImportChoices{}, err
 			}
@@ -32,33 +34,33 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 		},
 		func(prepared session.ImportChoices, err error) {
 			if err != nil {
-				l.root.message("import session failed: " + err.Error())
+				warnFailed(l.status, "import "+path, err)
 				return
 			}
 			if !admitted() {
-				l.root.message("import canceled because its plugin view was withdrawn")
+				l.status.warn("not imported, its plugin view is gone")
 				return
 			}
 			current := prepared.Current
-			detail := fmt.Sprintf("Session %s in workspace %s from %s. %d runs, %d items, %d unresolved effects.", current.SessionID, current.WorkspaceID, path, prepared.Roots, prepared.Items, prepared.Unresolved)
+			title := displayTitle(conversation.Session{ID: current.SessionID, Title: prepared.Title})
+			detail := title + "\n" + countedNoun(prepared.Turns, "turn") + format.Separator + "exported " + format.Ago(prepared.ExportedAt)
 			var actions []confirmAction
 			for _, original := range prepared.Originals {
-				target := "create"
-				if original.Existing != nil {
-					target = "replace history " + original.Existing.HistoryID
-				}
-				actions = append(actions, confirmAction{"Recover original import " + string(original.Original) + " (" + target + ")", func() { l.importSession(original) }})
+				actions = append(actions, confirmAction{"Check the earlier import", func() { l.importSession(original) }})
 			}
-			if len(prepared.BlockedBy) > 0 {
-				detail += " New import blocked by " + strings.Join(prepared.BlockedBy, ", ")
-			} else {
-				action := "Import"
-				if current.Existing != nil {
-					action = "Import and replace history " + current.Existing.HistoryID
-				}
-				actions = append(actions, confirmAction{action, func() { l.importSession(current) }})
+			if len(actions) > 0 {
+				detail += "\n\nAn earlier import of this file is not confirmed."
 			}
-			l.confirm.chooseWhile("Import this session?", detail, admitted, actions)
+			switch {
+			case prepared.Refusal != nil:
+				detail += "\n\nIt cannot be imported again: " + prepared.Refusal.Error() + "."
+			case current.Existing != nil:
+				detail += "\n\nYou already have this session. The exported one replaces it."
+				actions = append(actions, confirmAction{"Replace the session", func() { l.importSession(current) }})
+			default:
+				actions = append(actions, confirmAction{"Import", func() { l.importSession(current) }})
+			}
+			l.confirm.chooseWhile("Import "+filepath.Base(path)+"?", detail, admitted, actions)
 		},
 	)
 	if !started {
@@ -67,9 +69,14 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 	return nil
 }
 
+const (
+	importSession = "import the session"
+	exportSession = "export the session"
+)
+
 func (l *sessionLifecycle) importSession(preview session.ImportReview) {
-	text := sessionChangeText{working: "importing session", committed: "imported session"}
-	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
+	text := wording{doing: "importing the session", done: "imported the session", do: importSession}
+	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		imported, err := l.runtime.ImportSession(ctx, preview)
 		return sessionMutationResult{session: imported}, err
 	})
@@ -89,11 +96,11 @@ func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) 
 		},
 		func(document session.Document, err error) {
 			if err != nil {
-				l.root.message("export session failed: " + err.Error())
+				warnFailed(l.status, exportSession, err)
 				return
 			}
 			if !admitted() {
-				l.root.message("export canceled because its plugin view was withdrawn")
+				l.status.warn("not exported, its plugin view is gone")
 				return
 			}
 			l.publishSession(workspace, title, filename, document)
@@ -111,26 +118,26 @@ func (l *sessionLifecycle) publishSession(workspace, title, filename string, doc
 			return sessionartifact.Store{}.Publish(workspace, title, filename, document), nil
 		},
 		func(result sessionartifact.Publication, _ error) {
-			l.root.message(sessionPublicationMessage(result))
+			tellPublication(l.status, result)
 		},
 	)
 	if !started {
-		l.root.message(sessionOutputOperation.busy().Error())
+		l.status.warn(sessionOutputOperation.busy().Error())
 	}
 }
 
-func sessionPublicationMessage(result sessionartifact.Publication) string {
-	if !result.Committed() {
-		return "export session failed: " + result.Err.Error()
+func tellPublication(to notices, result sessionartifact.Publication) {
+	exported := "exported the session to " + result.Path
+	switch {
+	case !result.Committed():
+		warnFailed(to, exportSession, result.Err)
+	case result.State == sessionartifact.Visible:
+		to.warn(exported + ", but the disk may not keep it: " + result.Err.Error())
+	case result.Err != nil:
+		to.warn(exported + ", but could not clean up: " + result.Err.Error())
+	default:
+		to.tell(exported)
 	}
-	message := "exported session · " + result.Path
-	if result.State == sessionartifact.Visible {
-		return message + " · durability unconfirmed: " + result.Err.Error()
-	}
-	if result.Err != nil {
-		return message + " · cleanup failed: " + result.Err.Error()
-	}
-	return message
 }
 
 func parseExportArgument(argument string) (protocol.ExportFormat, string, error) {

@@ -1,9 +1,9 @@
 package sessionartifact
 
 import (
+	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/fileflow"
 	"github.com/spf13/pathologize"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -48,7 +49,7 @@ func (p Publication) Committed() bool {
 
 func (Store) Publish(workspace, title, requestedName string, document session.Document) (result Publication) {
 	if err := document.Validate(); err != nil {
-		result.Err = fmt.Errorf("publish session document: %w", err)
+		result.Err = err
 		return result
 	}
 	root, err := existingDirectory(workspace)
@@ -64,12 +65,12 @@ func (Store) Publish(workspace, title, requestedName string, document session.Do
 	destination := pathologize.Join(root, name)
 	staged, err := stage(root, document.Bytes())
 	if err != nil {
-		result.Err = err
+		result.Err = fmt.Errorf("cannot write to %s: %w", root, err)
 		return result
 	}
 	defer func() {
 		if err := os.Remove(staged); err != nil && !errors.Is(err, os.ErrNotExist) {
-			result.Err = errors.Join(result.Err, fmt.Errorf("remove session staging file: %w", err))
+			result.Err = errors.Join(result.Err, err)
 		}
 	}()
 	flow := fileflow.Flow{FindAvailableName: fileflow.FindAvailableNameAuto, NoCreateDirs: true}
@@ -86,84 +87,34 @@ func publishStaged(publish func() (string, error), confirm func(string) error) P
 	}
 	result.State = Visible
 	if err := confirm(path); err != nil {
-		result.Err = errors.Join(publishErr, fmt.Errorf("confirm session document durability: %w", err))
+		result.Err = errors.Join(publishErr, err)
 		return result
 	}
 	result.State = Durable
 	return result
 }
 
-func (Store) Load(workspace, selectedPath string) (session.Document, error) {
+func (Store) Load(ctx context.Context, workspace, selectedPath string) (session.Document, error) {
 	path, err := resolveInputPath(workspace, selectedPath)
 	if err != nil {
 		return session.Document{}, err
 	}
-	source, err := os.Lstat(path)
+	body, err := localfile.Read(ctx, path, session.MaximumDocumentBytes)
 	if err != nil {
-		return session.Document{}, fmt.Errorf("inspect session artifact: %w", err)
-	}
-	if err := validateDocumentSource(source); err != nil {
 		return session.Document{}, err
 	}
-	file, info, err := filesystem.OpenFileExpected(path, source, int64(session.MaximumDocumentBytes))
-	if err != nil {
-		switch {
-		case errors.Is(err, filesystem.ErrChanged):
-			return session.Document{}, errors.New("session artifact changed while it was being opened")
-		case errors.Is(err, filesystem.ErrNotRegular):
-			return session.Document{}, errors.New("session artifact is not a regular file")
-		case errors.Is(err, filesystem.ErrFileTooLarge):
-			return session.Document{}, fmt.Errorf("session artifact exceeds %d bytes", session.MaximumDocumentBytes)
-		default:
-			return session.Document{}, fmt.Errorf("open session artifact: %w", err)
-		}
-	}
-	defer func() { _ = file.Close() }()
-	if err := validateDocumentSource(info); err != nil {
-		return session.Document{}, err
-	}
-	body, err := io.ReadAll(io.LimitReader(file, session.MaximumDocumentBytes+1))
-	if err != nil {
-		return session.Document{}, fmt.Errorf("read session artifact: %w", err)
-	}
-	if len(body) > session.MaximumDocumentBytes {
-		return session.Document{}, fmt.Errorf("session artifact exceeds %d bytes", session.MaximumDocumentBytes)
-	}
-	if err := filesystem.VerifyPathVersion(file, info, path); err != nil {
-		if errors.Is(err, filesystem.ErrChanged) {
-			return session.Document{}, errors.New("session artifact changed while it was being read")
-		}
-		return session.Document{}, fmt.Errorf("verify session artifact after reading: %w", err)
-	}
-	document, err := session.NewDocument(protocol.ExportArchive, body)
-	if err != nil {
-		return session.Document{}, fmt.Errorf("read session artifact: %w", err)
-	}
-	return document, nil
-}
-
-func validateDocumentSource(info os.FileInfo) error {
-	if !info.Mode().IsRegular() {
-		return errors.New("session artifact is not a regular file")
-	}
-	if info.Size() > int64(session.MaximumDocumentBytes) {
-		return fmt.Errorf("session artifact exceeds %d bytes", session.MaximumDocumentBytes)
-	}
-	return nil
+	return session.NewDocument(protocol.ExportArchive, body)
 }
 
 func existingDirectory(path string) (string, error) {
 	root, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(path)
 	if err != nil {
-		return "", fmt.Errorf("resolve session document workspace: %w", err)
+		return "", fmt.Errorf("could not use the folder %s: %w", path, localfile.Unusable(err))
 	}
 	return root, nil
 }
 
 func resolveInputPath(workspace, selected string) (string, error) {
-	if strings.TrimSpace(selected) == "" {
-		return "", errors.New("import path is empty")
-	}
 	root := ""
 	if !filepath.IsAbs(selected) {
 		var err error
@@ -174,7 +125,7 @@ func resolveInputPath(workspace, selected string) (string, error) {
 	}
 	resolved, err := filesystem.ResolvePath(root, selected)
 	if err != nil {
-		return "", fmt.Errorf("resolve session artifact: %w", err)
+		return "", localfile.Unusable(err)
 	}
 	return resolved, nil
 }
@@ -186,7 +137,7 @@ func documentName(title, requested, desiredExtension string) (string, error) {
 	}
 	maximumStemBytes := portableFilenameByteLimit - maximumConflictSuffixBytes - len(extension)
 	if maximumStemBytes <= 0 {
-		return "", errors.New("export filename extension leaves no room for a name")
+		return "", errors.New("the end of the file name is too long")
 	}
 	stem = pathologize.Clean(stem)
 	if stem == "_" {
@@ -195,7 +146,7 @@ func documentName(title, requested, desiredExtension string) (string, error) {
 	stem = truncateUTF8(stem, maximumStemBytes)
 	cleaned := stem + extension
 	if !pathologize.IsClean(cleaned) {
-		return "", errors.New("export filename is not portable after normalization")
+		return "", errors.New("the file name does not work on every system")
 	}
 	return cleaned, nil
 }
@@ -208,14 +159,14 @@ func documentStem(title, requested, desiredExtension string) (stem, extension st
 		return stem, desiredExtension, nil
 	}
 	if strings.ContainsAny(requested, `/\`) || filepath.Base(requested) != requested || requested == "." || requested == ".." {
-		return "", "", errors.New("export name must be a filename, not a path")
+		return "", "", errors.New("the file name must not contain a folder")
 	}
 	extension = filepath.Ext(requested)
 	if extension == "" {
 		return requested, desiredExtension, nil
 	}
 	if !strings.EqualFold(extension, desiredExtension) {
-		return "", "", fmt.Errorf("export filename must end in %s", desiredExtension)
+		return "", "", fmt.Errorf("the file name must end in %s", desiredExtension)
 	}
 	return strings.TrimSuffix(requested, extension), extension, nil
 }
@@ -234,24 +185,24 @@ func truncateUTF8(value string, maximumBytes int) string {
 func stage(root string, body []byte) (path string, err error) {
 	temporary, err := os.CreateTemp(root, ".flame-session-*")
 	if err != nil {
-		return "", fmt.Errorf("create session document staging file: %w", err)
+		return "", localfile.Unusable(err)
 	}
 	path = temporary.Name()
 	defer func() {
 		if closeErr := temporary.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close session document staging file: %w", closeErr))
+			err = errors.Join(err, localfile.Unusable(closeErr))
 		}
 		if err != nil {
 			if removeErr := os.Remove(temporary.Name()); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-				err = errors.Join(err, fmt.Errorf("remove session document staging file: %w", removeErr))
+				err = errors.Join(err, removeErr)
 			}
 		}
 	}()
 	if _, err = temporary.Write(body); err != nil {
-		return "", fmt.Errorf("write session document staging file: %w", err)
+		return "", localfile.Unusable(err)
 	}
 	if err = temporary.Sync(); err != nil {
-		return "", fmt.Errorf("sync session document staging file: %w", err)
+		return "", localfile.Unusable(err)
 	}
 	return path, nil
 }

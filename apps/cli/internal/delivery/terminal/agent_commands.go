@@ -11,6 +11,8 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 )
 
+var errNoAgentSelected = errors.New("select an agent first")
+
 func (a *app) registerAgentCommands(d *agentDashboard) error {
 	b := a.sessions
 	actions := map[string]func(string) error{
@@ -31,9 +33,9 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			a.toggleVimMode()
 			d.vim = a.settings.UI.VimMode
 			if d.vim {
-				d.notice("Vim mode on · j/k move · i reply")
+				d.notices.tell("Vim mode on · j/k move · i reply")
 			} else {
-				d.notice("Vim mode off")
+				d.notices.tell("Vim mode off")
 			}
 			return nil
 		},
@@ -49,9 +51,9 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 				return err
 			}
 			if name == "" {
-				d.notice("removed all attachments")
+				d.notices.tell("removed all attachments")
 			} else {
-				d.notice("detached " + name)
+				d.notices.tell("detached " + name)
 			}
 			return nil
 		},
@@ -100,14 +102,15 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 	)...)
 	commands = append(commands, a.selectedAgentCommands(d)...)
 	for _, command := range commands {
-		if err := d.commands.addLocal(command, "", a, d.notice); err != nil {
+		if err := d.commands.addLocal(command, "", a, d.notices); err != nil {
 			return err
 		}
 	}
 	d.runCommand = func(name, argument string, accept func()) {
+		d.notices.tell("")
 		command, err := d.commands.invocation(name, argument, a)
 		if err != nil {
-			d.notice(err.Error())
+			d.notices.warn(err.Error())
 			return
 		}
 		command.run(argument, accept)
@@ -156,7 +159,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "copy-last", Title: "copy the selected agent's last response"}, func(session conversation.Session, _ string) error {
-			return a.copyLastAssistant(session.Key(), d.notice)
+			return a.copyLastAssistant(session.Key(), d.notices)
 		}},
 		{extensions.CommandDescriptor{Name: "queue", Title: "inspect the selected agent's waiting replies"}, func(session conversation.Session, _ string) error {
 			var rows []string
@@ -177,14 +180,14 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			Descriptor: action.descriptor,
 			Available: func(*app) extensions.CommandAvailability {
 				if _, ok := selected(); !ok {
-					return extensions.CommandUnavailable("select an agent to reply")
+					return extensions.CommandUnavailable(errNoAgentSelected.Error())
 				}
 				return extensions.CommandAvailable()
 			},
 			Run: func(_ *app, argument string) error {
 				session, ok := selected()
 				if !ok {
-					return errors.New("select an agent to reply")
+					return errNoAgentSelected
 				}
 				return action.run(session, argument)
 			},
@@ -200,12 +203,12 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 	current := a.agentDraftCurrent(d)
 	palette := a.newCommandPalette("Agent commands", &d.commands, func(item base.Candidate) {
 		if !current() {
-			d.notice("agent selection changed · reopen commands")
+			d.notices.warn("another agent is selected now, open the commands again")
 			return
 		}
 		name := item.Text
-		if availability := d.commands.availability(name, a); !availability.Enabled() {
-			d.notice("/" + name + " unavailable: " + availability.Reason())
+		if err := d.commands.refusal(name, a); err != nil {
+			d.notices.warn(err.Error())
 			return
 		}
 		if !d.commands.arguments(name).Required() {
@@ -214,11 +217,11 @@ func (a *app) showAgentPalette(d *agentDashboard) {
 		}
 		message, err := d.editor.message()
 		if err != nil {
-			d.notice(err.Error())
+			d.notices.warn(err.Error())
 			return
 		}
 		if message.Text != "" {
-			d.notice("finish the current draft before entering /" + name + " arguments")
+			d.notices.warn("finish the current draft before you use /" + name)
 			return
 		}
 		if !d.focusEditor() {

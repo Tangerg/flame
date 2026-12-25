@@ -39,7 +39,7 @@ func (r *runs) cancel() {
 	}
 	pending, err := r.stageOpeningCancellation()
 	if err != nil {
-		r.link.message("could not stop: " + err.Error())
+		warnFailed(r.status, "stop the run", err)
 		return
 	}
 	r.dropStream()
@@ -183,7 +183,7 @@ func (r *runs) handleRuntimeCancellation(
 	}
 	r.execution.opening = nil
 	if err != nil {
-		r.link.message("could not stop the run: " + err.Error())
+		warnFailed(r.status, "stop the run", err)
 		if observed {
 			r.showRunProgress(active)
 		}
@@ -208,9 +208,7 @@ func (r *runs) releaseCancellation(pending *pendingCancellation) bool {
 		return false
 	}
 	if err := r.retireCanceledRuntimeOwnership(pending.request.RunID, pending.openingCommandID); err != nil {
-		failure := fmt.Errorf("retire canceled runtime ownership: %w", err)
-		r.report(workbenchCancellationOwnership, failure)
-		r.link.message("could not " + failure.Error())
+		r.report(workbenchCancellationOwnership, err)
 		r.retryCanceledRuntimeOwnership(pending.request.RunID, pending.openingCommandID)
 	} else {
 		r.report(workbenchCancellationOwnership, nil)

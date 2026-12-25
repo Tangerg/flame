@@ -13,7 +13,6 @@ import (
 )
 
 type runLink interface {
-	message(label string)
 	terminalClosed() bool
 	raiseAttention(signal attentionSignal)
 	refreshOpenTimeline()
@@ -49,8 +48,6 @@ type runs struct {
 	queueEditor *queueEditor
 	composer    *promptComposer
 }
-
-func (r *runs) message(label string) { r.link.message(label) }
 
 func (r *runs) conversation() *conversation.Conversation { return r.execution.conversation }
 

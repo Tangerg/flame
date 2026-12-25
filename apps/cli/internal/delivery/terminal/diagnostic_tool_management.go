@@ -15,7 +15,7 @@ type diagnosticScreens struct {
 }
 
 func (d *diagnosticScreens) ShowDiagnosticTools() {
-	d.reader.show(&readerQuery{status: "loading diagnostic tools", read: func(ctx context.Context) (readerDocument, error) {
+	d.reader.show(&readerQuery{subject: "the diagnostic tools", read: func(ctx context.Context) (readerDocument, error) {
 		tools, err := d.service.ListDiagnosticTools(ctx)
 		if err != nil {
 			return readerDocument{}, err
@@ -48,7 +48,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 		return err
 	}
 	bound := d.session.current.Workspace
-	d.status.notify("invoking diagnostic tool " + identity)
+	d.tell("running the diagnostic tool " + identity)
 	started := d.tasks.session(diagnosticToolOperation,
 		func(ctx context.Context) (diagnosticInvocationResult, error) {
 			tools, err := d.service.ListDiagnosticTools(ctx)
@@ -66,14 +66,13 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 		},
 		func(invocation diagnosticInvocationResult, err error) {
 			if err != nil {
-				d.message("invoke diagnostic tool failed: " + err.Error())
+				warnFailed(d, "run the diagnostic tool "+identity, err)
 				return
 			}
 			d.reader.open(nil, readerDocument{
 				Title: "Diagnostic · " + invocation.tool.Name, Detail: bound.Path,
 				Sections: []toolSection{jsonSection(resultSection, prettyJSON(invocation.result.JSON))},
 			})
-			d.status.notify("diagnostic complete · " + invocation.tool.Name)
 		},
 	)
 	if !started {

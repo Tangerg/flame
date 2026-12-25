@@ -76,7 +76,8 @@ func (c *promptComposer) toggleStash() error {
 	}
 	if !found {
 		c.scheduleDraftPersistence()
-		return errors.New("there are no prompt stashes")
+		c.notices.tell("there are no stashed drafts")
+		return nil
 	}
 	c.restoreDraft(stash.Draft())
 	c.flash("restored stashed prompt")
@@ -89,7 +90,7 @@ func (a *app) showPromptHistory() {
 	target := editor.Target()
 	ready := func() bool {
 		if !target.Current(editor) {
-			a.message("draft changed · reopen history")
+			a.status.warn("the draft has changed, open the history again")
 			return false
 		}
 		return a.focusPrompt()
@@ -110,7 +111,7 @@ func (a *app) showPromptHistory() {
 		}
 	})
 	if err != nil {
-		a.message(err.Error())
+		a.status.tell(err.Error())
 		return
 	}
 	a.inputDialog = dialog
@@ -119,7 +120,7 @@ func (a *app) showPromptHistory() {
 func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), insert func(string)) (modal, error) {
 	history := a.workbench.History()
 	if len(history) == 0 {
-		return nil, errors.New("prompt history is empty")
+		return nil, errors.New("the prompt history is empty")
 	}
 	cursor := base.BrowseHistory(history, draft)
 	entries := make([]historyEntry, 0, len(history))
@@ -190,7 +191,7 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 			key: func(stash workbench.Stash) string { return stash.ID },
 			choose: func(stash workbench.Stash) {
 				if err := a.composer.applyStash(stash); err != nil {
-					a.message(err.Error())
+					a.status.warn(err.Error())
 					return
 				}
 				a.focusPrompt()
@@ -207,7 +208,7 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 			}
 			a.confirm.ask("Delete this draft?", "Delete permanently", promptSummary(stash.Message), func() {
 				if err := a.composer.deleteStash(stash); err != nil {
-					a.message(err.Error())
+					a.status.warn(err.Error())
 				}
 				stashes := a.workbench.Stashes()
 				picker.picker.List().SetItems(stashes)
@@ -224,7 +225,7 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 func (a *app) showPromptStashes() {
 	stashes := a.workbench.Stashes()
 	if len(stashes) == 0 {
-		a.message("there are no prompt stashes")
+		a.status.tell("there are no stashed drafts")
 		return
 	}
 	a.stashes.show(stashes)

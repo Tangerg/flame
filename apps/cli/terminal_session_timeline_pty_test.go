@@ -150,7 +150,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, "\x1b")
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/feedback {\"rating\":\"positive\"}\r")
-	waitForVisibleTerminalText(t, terminal, "feedback recorded")
+	waitForVisibleTerminalText(t, terminal, "recorded the feedback")
 
 	trajectory, err := client.ListTrajectory(ctx, protocol.ListTrajectoryRequest{SessionKey: imported.Session.Key(), Kind: "item", ItemID: "item_timeline_first_answer"})
 	if err != nil {
@@ -160,7 +160,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatalf("feedback did not reach the saved reply: %+v", trajectory.Data)
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
-	waitForVisibleTerminalText(t, terminal, "copied the last assistant response")
+	waitForVisibleTerminalText(t, terminal, "copied the last reply")
 	writeTerminalInput(t, terminal, "/rollback\r")
 	waitForVisibleTerminalText(t, terminal, "Go back to before", middleRequest)
 	writeTerminalInput(t, terminal, "long run")

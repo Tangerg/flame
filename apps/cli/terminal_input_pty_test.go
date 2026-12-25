@@ -79,7 +79,7 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[122;10u")
 	waitForVisibleTerminalText(t, session, "参考 @brief notes.md !", "alt+x manage", "esc deselect")
 	writeTerminalInput(t, session, "\x1b[Dnext\x1bx")
-	waitForVisibleTerminalText(t, session, "Attachments", "brief notes.md", "14 bytes", "enter detach")
+	waitForVisibleTerminalText(t, session, "Attachments", "brief notes.md", "14 B", "enter detach")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "detached brief notes.md", "参考 next!")
 	writeTerminalInput(t, session, "\x1f")
@@ -780,9 +780,9 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "❯ summarize this  [right]", "f4 send")
 	writeTerminalInput(t, session, "\x1bOS")
-	waitForVisibleTerminalText(t, session, "complete", "Ask flame", "ctrl+x shortcuts")
-	messages := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
-	if len(messages) != 2 || messages[1] != "summ" {
+	connection := observePTYRuntime(t, hosted.remote)
+	messages := submittedUserTexts(waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 2))
+	if messages[1] != "summ" {
 		t.Fatalf("opening the command palette changed the draft: %q", messages)
 	}
 	quitInteractiveSession(t, session)

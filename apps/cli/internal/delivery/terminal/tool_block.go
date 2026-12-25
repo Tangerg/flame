@@ -226,8 +226,11 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		// What the user wrote has the mark of a prompt.
 		mark := text.Of(t.theme.Glyphs.Marker+" ", t.theme.Accent)
 		return excerpt(append(mark, text.Of(feedback, t.theme.Muted)...))
-	case call.Problem != nil && (call.Status == conversation.ToolError || call.Status == conversation.ToolUnknown):
+	case call.Problem != nil && call.Status == conversation.ToolError:
 		return excerpt(text.Of(statusLineText(call.Reply()), t.theme.Muted))
+	case call.Status == conversation.ToolUnknown:
+		// The reason opens with what the status says.
+		return nil
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil

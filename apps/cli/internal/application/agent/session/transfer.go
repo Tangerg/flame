@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -23,7 +24,7 @@ const (
 func ParseDocumentFormat(value string) (protocol.ExportFormat, error) {
 	format := protocol.ExportFormat(strings.ToLower(strings.TrimSpace(value)))
 	if documentExtension(format) == "" {
-		return "", fmt.Errorf("export format %q is unsupported. Use archive, markdown or trajectory", strings.TrimSpace(value))
+		return "", fmt.Errorf("the export format %q is not supported, use archive, markdown or trajectory", strings.TrimSpace(value))
 	}
 	return format, nil
 }
@@ -56,19 +57,19 @@ func validateDocumentBody(format protocol.ExportFormat, body []byte) ([]byte, er
 	switch format {
 	case protocol.ExportMarkdown, protocol.ExportArchive, protocol.ExportTrajectory:
 	default:
-		return nil, fmt.Errorf("session document format %q is invalid", format)
+		return nil, fmt.Errorf("the document format %q is not supported", format)
 	}
 	if len(body) > MaximumDocumentBytes {
-		return nil, fmt.Errorf("session document exceeds %d bytes", MaximumDocumentBytes)
+		return nil, fmt.Errorf("the document is larger than %d MiB", MaximumDocumentBytes>>20)
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
-		return nil, errors.New("session document is empty")
+		return nil, errors.New("the document is empty")
 	}
 	if !utf8.Valid(body) {
-		return nil, errors.New("session document is not valid UTF-8")
+		return nil, errors.New("the document is not valid UTF-8")
 	}
 	if format != protocol.ExportMarkdown && !jsontext.Value(body).IsValid() {
-		return nil, errors.New("session artifact is not valid JSON")
+		return nil, errors.New("the document is not valid JSON")
 	}
 	return body, nil
 }
@@ -92,10 +93,14 @@ type ImportReview struct {
 }
 
 type ImportChoices struct {
-	Current                  ImportReview
-	Roots, Items, Unresolved int
-	BlockedBy                []string
-	Originals                []ImportReview
+	Title      string
+	ExportedAt time.Time
+	Turns      int
+	Current    ImportReview
+	// Originals are earlier imports of the same document without an answer. A
+	// refusal of the current one leaves only these.
+	Originals []ImportReview
+	Refusal   error
 }
 
 type TransferService interface {

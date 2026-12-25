@@ -17,21 +17,19 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
+	"github.com/dustin/go-humanize"
 )
 
 const (
 	completionResultLimit = 50
 	maxVisitedEntries     = 100_000
-)
-
-var (
-	errTooLarge = errors.New("attachment is too large")
 )
 
 type Resolver struct {
@@ -49,7 +47,7 @@ type PathMatch struct {
 func New(root string) (*Resolver, error) {
 	abs, err := filesystem.CanonicalPath(root)
 	if err != nil {
-		return nil, fmt.Errorf("attachment: resolve workspace: %w", err)
+		return nil, fmt.Errorf("could not use the folder %s: %w", root, localfile.Unusable(err))
 	}
 	return &Resolver{root: abs, maxBytes: authoring.MaxAttachmentBytes}, nil
 }
@@ -58,11 +56,18 @@ func (r *Resolver) Resolve(ctx context.Context, input string) (authoring.Attachm
 	if err := context.Cause(ctx); err != nil {
 		return authoring.Attachment{}, err
 	}
+	if strings.TrimSpace(input) == "" {
+		return authoring.Attachment{}, errors.New("name a file to attach")
+	}
 	canonical, info, header, err := r.inspect(input)
 	if err != nil {
-		return authoring.Attachment{}, err
+		return authoring.Attachment{}, fmt.Errorf("could not attach %s: %w", input, localfile.Unusable(err))
 	}
-	return r.project(canonical, info, header)
+	file, ok := r.project(canonical, info, header)
+	if !ok {
+		return authoring.Attachment{}, fmt.Errorf("could not attach %s: only text and images can be attached", input)
+	}
+	return file, nil
 }
 
 func (r *Resolver) inspect(input string) (string, fs.FileInfo, []byte, error) {
@@ -72,59 +77,36 @@ func (r *Resolver) inspect(input string) (string, fs.FileInfo, []byte, error) {
 	}
 	file, info, err := filesystem.OpenFile(canonical, r.maxBytes)
 	if err != nil {
-		return "", nil, nil, attachmentOpenError(input, r.maxBytes, err)
+		return "", nil, nil, err
 	}
 	defer func() { _ = file.Close() }()
-	header, err := readAttachmentHeader(file, input)
+	header, err := readAttachmentHeader(file)
 	if err != nil {
 		return "", nil, nil, err
 	}
 	if err := filesystem.VerifyPathVersion(file, info, canonical); err != nil {
-		if errors.Is(err, filesystem.ErrChanged) {
-			return "", nil, nil, fmt.Errorf("attachment: %q changed while it was being inspected", input)
-		}
-		return "", nil, nil, fmt.Errorf("attachment: verify %q after inspection: %w", input, err)
+		return "", nil, nil, err
 	}
 	return canonical, info, header, nil
-}
-
-func attachmentOpenError(input string, maximumBytes int64, err error) error {
-	switch {
-	case errors.Is(err, filesystem.ErrChanged):
-		return fmt.Errorf("attachment: %q changed while it was being opened", input)
-	case errors.Is(err, filesystem.ErrNotRegular):
-		return fmt.Errorf("attachment is not a regular file: %s", input)
-	case errors.Is(err, filesystem.ErrFileTooLarge):
-		var limit filesystem.FileSizeLimitError
-		if errors.As(err, &limit) {
-			return fmt.Errorf(
-				"%w: %s is %s (limit %s)",
-				errTooLarge, input, formatByteSize(limit.Size), formatByteSize(maximumBytes),
-			)
-		}
-		return fmt.Errorf("%w: %s exceeds %s", errTooLarge, input, formatByteSize(maximumBytes))
-	default:
-		return fmt.Errorf("attachment: open %q: %w", input, err)
-	}
 }
 
 // http.DetectContentType considers at most this many leading bytes.
 const contentSniffBytes = 512
 
-func readAttachmentHeader(file io.Reader, input string) ([]byte, error) {
+func readAttachmentHeader(file io.Reader) ([]byte, error) {
 	header := make([]byte, contentSniffBytes)
 	n, err := io.ReadFull(file, header)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return nil, fmt.Errorf("attachment: inspect content of %q: %w", input, err)
+		return nil, err
 	}
 	return header[:n], nil
 }
 
-func (r *Resolver) project(canonical string, info fs.FileInfo, header []byte) (authoring.Attachment, error) {
+func (r *Resolver) project(canonical string, info fs.FileInfo, header []byte) (authoring.Attachment, bool) {
 	format := attachmentFormatFor(canonical, header)
 	mimeType, kind := format.mime, format.kind
 	if kind == "" {
-		return authoring.Attachment{}, fmt.Errorf("attachment must be text or an image: %s (%s)", canonical, mimeType)
+		return authoring.Attachment{}, false
 	}
 	name := filepath.Base(canonical)
 	if relative, ok := r.relative(canonical); ok {
@@ -138,7 +120,7 @@ func (r *Resolver) project(canonical string, info fs.FileInfo, header []byte) (a
 	return authoring.Attachment{
 		ID: "att_" + hex.EncodeToString(digest[:8]), Kind: kind, Name: filepath.ToSlash(name),
 		Path: canonical, MimeType: mimeType, Size: info.Size(),
-	}, nil
+	}, true
 }
 
 type attachmentIdentity struct {
@@ -181,7 +163,7 @@ func (r *Resolver) Complete(ctx context.Context, query string) ([]PathMatch, err
 	}
 	err := search.walk()
 	if err != nil {
-		return nil, fmt.Errorf("attachment: search workspace: %w", err)
+		return nil, fmt.Errorf("could not search the folder %s: %w", r.root, localfile.Unusable(err))
 	}
 	slices.SortStableFunc(search.matches, func(a, b PathMatch) int {
 		if a.score != b.score {
@@ -288,7 +270,7 @@ func (c *completionSearch) visitFile(relative string, entry os.DirEntry) {
 	match, matched := fuzzy.Score(c.query, relative)
 	if matched {
 		c.matches = append(c.matches, PathMatch{
-			Path: relative, Detail: formatByteSize(info.Size()),
+			Path: relative, Detail: humanize.IBytes(uint64(info.Size())),
 			Matched: match.At, score: match.Score,
 		})
 	}
@@ -303,13 +285,10 @@ func completionFileInfo(entry fs.DirEntry, maxBytes int64) (fs.FileInfo, bool) {
 }
 
 func (r *Resolver) canonicalPath(input string) (string, error) {
-	if strings.TrimSpace(input) == "" {
-		return "", errors.New("attachment: path is empty")
-	}
 	if input == "~" || strings.HasPrefix(input, "~/") {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("attachment: resolve home directory: %w", err)
+			return "", err
 		}
 		if input == "~" {
 			input = home
@@ -386,18 +365,4 @@ func ignoredDirectory(name string) bool {
 	default:
 		return false
 	}
-}
-
-func formatByteSize(value int64) string {
-	const unit = 1024
-	if value < unit {
-		return strconv.FormatInt(value, 10) + " B"
-	}
-	divisor, suffix := int64(unit), "KiB"
-	if value >= unit*unit*unit {
-		divisor, suffix = unit*unit*unit, "GiB"
-	} else if value >= unit*unit {
-		divisor, suffix = unit*unit, "MiB"
-	}
-	return strconv.FormatFloat(float64(value)/float64(divisor), 'f', 1, 64) + " " + suffix
 }

@@ -8,7 +8,7 @@ func DefaultSearchResultLimit() SearchResultLimit { return SearchResultLimit{} }
 
 func NewSearchResultLimit(matches int) (SearchResultLimit, error) {
 	if matches <= 0 {
-		return SearchResultLimit{}, errors.New("workspace search result limit must be positive")
+		return SearchResultLimit{}, errors.New("the number of matches must be positive")
 	}
 	return SearchResultLimit{matches: matches}, nil
 }
@@ -21,7 +21,7 @@ func DefaultReadByteLimit() ReadByteLimit { return ReadByteLimit{} }
 
 func NewReadByteLimit(bytes int) (ReadByteLimit, error) {
 	if bytes <= 0 {
-		return ReadByteLimit{}, errors.New("workspace read byte limit must be positive")
+		return ReadByteLimit{}, errors.New("the number of bytes must be positive")
 	}
 	return ReadByteLimit{bytes: bytes}, nil
 }
@@ -37,14 +37,14 @@ func WholeFileReadRange() ReadLineRange { return ReadLineRange{} }
 
 func NewReadTailRange(start int) (ReadLineRange, error) {
 	if start <= 0 {
-		return ReadLineRange{}, errors.New("workspace read start line must be positive")
+		return ReadLineRange{}, errors.New("the first line must be positive")
 	}
 	return ReadLineRange{start: start}, nil
 }
 
 func NewReadLineRange(start, end int) (ReadLineRange, error) {
 	if start <= 0 || end < start {
-		return ReadLineRange{}, errors.New("workspace read line range is invalid")
+		return ReadLineRange{}, errors.New("the last line comes before the first")
 	}
 	return ReadLineRange{start: start, end: end}, nil
 }

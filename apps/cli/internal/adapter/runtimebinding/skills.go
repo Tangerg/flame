@@ -2,8 +2,8 @@ package runtimebinding
 
 import (
 	"context"
-	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -47,7 +47,7 @@ func (r *Connection) InspectSkill(ctx context.Context, workspaceID, name string)
 		}
 		return *detail, nil
 	}
-	return protocol.SkillDetail{}, fmt.Errorf("skill %q not found", name)
+	return protocol.SkillDetail{}, conversation.ErrNotFound
 }
 
 func (r *Connection) Proposals(ctx context.Context, workspaceID string) ([]protocol.SkillProposal, error) {
@@ -70,7 +70,7 @@ func (r *Connection) SetSkillState(ctx context.Context, name string, state proto
 		_, err := r.submit(ctx, "skills.setState", protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, State: state}, r.client.SetSkillState)
 		return classifyError(err)
 	}
-	return fmt.Errorf("managed skill %q not found", name)
+	return conversation.ErrNotFound
 }
 
 func (r *Connection) ReviewSkill(ctx context.Context, proposal protocol.SkillProposal, decision protocol.SkillDecision) (protocol.Publication, error) {

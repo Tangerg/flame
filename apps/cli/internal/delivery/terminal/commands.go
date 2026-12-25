@@ -183,7 +183,15 @@ func (c *commandCatalog) availability(name string, host *app) extensions.Command
 	return command.availability(host)
 }
 
-func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *app, notify func(string)) error {
+// refusal says why a command cannot run now.
+func (c *commandCatalog) refusal(name string, host *app) error {
+	if availability := c.availability(name, host); !availability.Enabled() {
+		return fmt.Errorf("/%s is not available: %s", name, availability.Reason())
+	}
+	return nil
+}
+
+func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *app, to notices) error {
 	if err := command.validate(); err != nil {
 		return err
 	}
@@ -197,7 +205,7 @@ func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *a
 			err = command.Descriptor.Arguments.UsageError(command.Descriptor.Name)
 		}
 		if err != nil {
-			notify(err.Error())
+			to.warn(err.Error())
 		}
 	}, command.Available)
 }
@@ -209,8 +217,8 @@ func (a *app) registerCommands() {
 		if command.Shortcut != "" {
 			shortcut = firstKey(a.keys.application, command.Shortcut)
 		}
-		if err := a.commands.addLocal(command, shortcut, a, a.message); err != nil {
-			a.message(err.Error())
+		if err := a.commands.addLocal(command, shortcut, a, a.status); err != nil {
+			a.status.warn(err.Error())
 		}
 	}
 	a.extensions.registerCommands(&a.commands)
@@ -226,7 +234,7 @@ func isAllArgument(argument string) bool { return strings.EqualFold(argument, al
 
 func (e *localExtensions) executeCommand(pluginID string, command extensions.SlashCommand, argument string, accept func()) {
 	name := command.Descriptor.Name
-	e.status.notify("running /" + name)
+	e.status.tell("running /" + name)
 	request := extensions.CommandRequest{
 		Argument: strings.TrimLeftFunc(argument, unicode.IsSpace), Workspace: e.session.current.Workspace.Path, SessionID: e.session.current.ID,
 		LocalDirectory: authoringDirectory(e.localDirectory, e.session.current.Workspace.Path),
@@ -240,18 +248,14 @@ func (e *localExtensions) executeCommand(pluginID string, command extensions.Sla
 				return
 			}
 			if err != nil {
-				e.notify(err.Error())
+				warnFailed(e.status, "run /"+name, err)
 				return
 			}
-			message := strings.TrimSpace(result.Message)
-			if message == "" {
-				message = "completed /" + name
-			}
-			e.notify(message)
+			e.status.tell(cmp.Or(strings.TrimSpace(result.Message), "completed /"+name))
 		},
 	)
 	if !started {
-		e.notify("could not start /" + name)
+		e.status.warn("could not start /" + name)
 		return
 	}
 	accept()
@@ -280,10 +284,10 @@ func (c *commandCatalog) invocation(name, argument string, host *app) (registere
 	if !ok {
 		return registeredCommand{}, fmt.Errorf("unknown command: /%s", name)
 	}
-	if availability := registration.availability(host); !availability.Enabled() {
-		return registeredCommand{}, fmt.Errorf("/%s unavailable: %s", command.Name, availability.Reason())
+	if err := c.refusal(name, host); err != nil {
+		return registeredCommand{}, err
 	}
-	if err := registration.arguments.ValidateInvocation(command.Name, argument); err != nil {
+	if err := registration.arguments.ValidateInvocation(name, argument); err != nil {
 		return registeredCommand{}, err
 	}
 	c.used(command.Name)
@@ -291,9 +295,10 @@ func (c *commandCatalog) invocation(name, argument string, host *app) (registere
 }
 
 func (a *app) runCommand(name, argument string, accept func()) {
+	a.status.tell("")
 	registration, err := a.commands.invocation(name, argument, a)
 	if err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	registration.run(argument, accept)

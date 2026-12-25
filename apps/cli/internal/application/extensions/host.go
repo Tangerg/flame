@@ -8,8 +8,6 @@ import (
 	"sync"
 )
 
-var ErrPluginNotFound = errors.New("extensions: plugin not found")
-
 type LifecyclePhase string
 
 const (
@@ -161,7 +159,7 @@ func (h *Host) Unload(id string) error {
 
 func (h *Host) dependentClosure(id string) (map[string]bool, error) {
 	if _, found := h.plugins[id]; !found {
-		return nil, fmt.Errorf("%w: %s", ErrPluginNotFound, id)
+		return nil, errors.New("there is no such plugin")
 	}
 	closure := map[string]bool{id: true}
 	for changed := true; changed; {

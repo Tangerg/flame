@@ -22,7 +22,7 @@ type findConfig struct {
 	clipboard base.Clipboard
 	target    func() (*readingSearch, *base.Transcript)
 	accept    func()
-	notify    func(string)
+	notices   notices
 	reader    *base.Layers
 	bounds    func(image.Point) image.Rectangle
 }
@@ -101,7 +101,7 @@ func (p *findBar) show() {
 	p.layers.Show(p.bar)
 	if err := p.field.Element().RequestFocus(); err != nil {
 		p.dismiss()
-		p.config.notify("could not focus search: " + err.Error())
+		warnFailed(p.config.notices, "focus the search", err)
 	}
 }
 
@@ -174,7 +174,7 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	case search.Pending(view):
 		status = "Searching" + theme.Glyphs.Ellipsis
 	case search.problem != nil:
-		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger
+		status, style = "could not search: "+statusLineText(search.problem.Error()), theme.Danger
 	case search.Query() != "":
 		matches = content.MatchCount(view)
 		if matches > 0 {

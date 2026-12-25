@@ -3,10 +3,11 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/dustin/go-humanize"
 )
 
 func (a *app) attachFile(path string) error {
@@ -20,14 +21,14 @@ func (a *app) attachFile(path string) error {
 	target := a.composer.Controller().Target()
 	a.inputDialog = a.attachmentDialog(resolver, func(path string) {
 		if !target.Current(a.composer.Controller()) {
-			a.message("draft changed · choose the file again")
+			a.status.warn("the draft has changed, choose the file again")
 			return
 		}
 		if !a.focusPrompt() {
 			return
 		}
 		if err := a.composer.addAttachment(path, nil); err != nil {
-			a.message(err.Error())
+			a.status.warn(err.Error())
 		}
 	})
 	return nil
@@ -59,7 +60,8 @@ func (a *app) showAttachments() error {
 	editor := a.composer.Controller()
 	files := composerAttachments(editor.Elements())
 	if len(files) == 0 {
-		return errors.New("the composer has no attachments")
+		a.status.tell("the draft has no attachments")
+		return nil
 	}
 	picker := newPickerDialog(pickerDialogConfig[composerAttachment]{
 		stack: a.stack, title: "Attachments", verb: always[composerAttachment]("detach"),
@@ -67,14 +69,14 @@ func (a *app) showAttachments() error {
 			placeholder: "search attached files",
 			label:       func(file composerAttachment) string { return file.item.Name },
 			detail: func(file composerAttachment) string {
-				return fmt.Sprintf("%s · %d bytes", file.item.MimeType, file.item.Size)
+				return file.item.MimeType + format.Separator + humanize.IBytes(uint64(file.item.Size))
 			},
 			choose: func(file composerAttachment) {
 				if !a.focusPrompt() {
 					return
 				}
 				if !a.composer.Controller().RemoveElement(file.element.ID) {
-					a.message("draft changed · reopen attachments")
+					a.status.warn("the draft has changed, open the attachments again")
 					return
 				}
 				a.flashPrompt("detached " + file.item.Name)

@@ -42,7 +42,7 @@ const (
 
 func (b *sessionBrowser) loadMoreSessions() {
 	if b.pane.catalog.traversal.Cursor() == "" {
-		b.catalogNotice("all sessions are already loaded")
+		b.tell("all sessions are already loaded")
 		return
 	}
 	b.loadSessionCatalog(extendSessionCatalog)
@@ -82,7 +82,7 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 		if intent == refreshSessionCatalog {
 			b.catalogRefreshPending = true
 		} else {
-			b.catalogNotice(sessionCatalogOperation.busy().Error())
+			b.warn(sessionCatalogOperation.busy().Error())
 		}
 		return
 	}
@@ -119,7 +119,7 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 				return
 			}
 			if err != nil {
-				b.catalogNotice("could not load sessions: " + err.Error())
+				warnFailed(b, "load the sessions", err)
 				return
 			}
 			if intent == openSessionCatalog {
@@ -127,7 +127,7 @@ func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCata
 			}
 			b.pane.replaceCatalogRows(catalog)
 			if intent == openSessionCatalog && b.dashboardOpen() && len(b.pendingOpenings()) > 0 {
-				b.catalogNotice("pending new agents · ctrl+y review")
+				b.tell("pending new agents · ctrl+y review")
 			}
 		},
 	)

@@ -15,7 +15,7 @@ import (
 )
 
 type readerQuery struct {
-	status    string
+	subject   string
 	watch     *protocol.Topic
 	read      func(context.Context) (readerDocument, error)
 	follows   func(protocol.CatalogEvent) bool
@@ -50,8 +50,7 @@ type readerSurface struct {
 	documentOperation operationSlot
 	watchOperation    operationSlot
 	catalog           CatalogChanges
-	status            *statusView
-	message           func(string)
+	notices           notices
 }
 
 type readerSurfaceConfig struct {
@@ -62,12 +61,11 @@ type readerSurfaceConfig struct {
 	followShell  func(string, string)
 	confirmShell func(keymap.Action)
 	tasks        taskRunner
-	status       *statusView
-	message      func(string)
+	notices      notices
 }
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
-	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
+	r := &readerSurface{tasks: cfg.tasks, notices: cfg.notices, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
 	r.pane = newReaderPane(cfg.presentation, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
 	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element})
@@ -99,7 +97,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	})
 	r.pane.title, r.pane.close = r.dialog.Title, r.dismiss
 	r.pane.find = newFindBar(cfg.stack, cfg.presentation.theme, findConfig{
-		title: "Find in the reader", clipboard: r.pane.clipboard, notify: cfg.message, reader: layers,
+		title: "Find in the reader", clipboard: r.pane.clipboard, notices: cfg.notices, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {
 			return &r.pane.search, r.pane.content
 		},
@@ -110,32 +108,22 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 }
 
 func (r *readerSurface) show(query *readerQuery) {
-	r.load(query, query.read, func(document readerDocument) {
-		r.open(query, document)
-	})
-}
-
-func (r *readerSurface) load(query *readerQuery, read func(context.Context) (readerDocument, error), present func(readerDocument)) {
-	r.status.notify(query.status)
-	r.tasks.session(r.documentOperation, read, func(document readerDocument, err error) {
-		if query.available != nil && !query.available() {
-			return
+	r.notices.tell("loading " + query.subject)
+	r.tasks.session(r.documentOperation, query.read, func(document readerDocument, err error) {
+		switch {
+		case err != nil:
+			warnFailed(r.notices, "load "+query.subject, err)
+		case query.available != nil && !query.available():
+			r.notices.warn(query.subject + " is no longer available")
+		default:
+			r.open(query, document)
 		}
-		if err != nil {
-			message := query.status + " failed: " + err.Error()
-			if r.showing(query) {
-				r.pane.RefreshFailed(message)
-			}
-			r.message(message)
-			return
-		}
-		present(document)
-		r.status.notify("")
 	})
 }
 
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
+	r.notices.tell("")
 	r.shown = query
 	r.replace(document, &readerPlacement{})
 	if document.details != nil {
@@ -255,8 +243,14 @@ func (r *readerSurface) reload() {
 		return
 	}
 	query := r.shown
-	r.load(query, retry.UntilReached(query.read), func(document readerDocument) {
-		r.update(query, document)
+	r.tasks.session(r.documentOperation, retry.UntilReached(query.read), func(document readerDocument, err error) {
+		switch {
+		case !r.showing(query), query.available != nil && !query.available():
+		case err != nil:
+			r.pane.RefreshFailed("could not refresh this page: " + err.Error())
+		default:
+			r.replace(document, nil)
+		}
 	})
 }
 
@@ -328,7 +322,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	}
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
-		a.status.notify("nothing to read here")
+		a.status.tell("there is nothing to read here")
 		return
 	}
 	selected := a.transcript.entries[a.transcript.selectedID()] == entry
@@ -411,7 +405,7 @@ func (r *readerSurface) followCatalog(query *readerQuery) {
 					return
 				}
 				if err != nil {
-					r.pane.RefreshFailed("watch failed: " + err.Error())
+					r.pane.RefreshFailed("this page is no longer kept up to date: " + err.Error())
 					return
 				}
 				r.reload()

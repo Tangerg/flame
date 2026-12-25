@@ -45,7 +45,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 		host.Shows(t, "/preview")
 	}
 	replaceDraft()
-	const writeFailure = "workbench: commit workbench state"
+	const writeFailure = "could not save the draft"
 	host.Shows(t, writeFailure)
 	if draft, _ := currentStore().Draft(source.ID); draft.Text != baseline {
 		t.Fatalf("failed autosave changed the stored draft to %q", draft.Text)

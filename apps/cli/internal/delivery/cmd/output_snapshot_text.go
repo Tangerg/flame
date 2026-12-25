@@ -16,8 +16,17 @@ func writeSessionTranscript(w io.Writer, snapshot conversation.SessionSnapshot) 
 	for _, run := range snapshot.Runs {
 		renderer.scope.members[run.ID] = run.Lineage
 	}
-	for _, block := range conversation.Readable(snapshot.Transcript) {
+	transcript := conversation.Readable(snapshot.Transcript)
+	for i, block := range transcript {
 		renderer.finish(block)
+		turn := renderer.scope.rootOf(block)
+		if i+1 < len(transcript) && renderer.scope.rootOf(transcript[i+1]) == turn {
+			continue
+		}
+		if run, known := snapshot.RunByID(turn); known && run.Outcome.Unanswered() {
+			renderer.blank()
+			renderer.block("! ", "run "+run.Outcome.String())
+		}
 	}
 	for _, interrupt := range snapshot.Interrupts {
 		renderer.showInterrupt(interrupt)

@@ -104,7 +104,7 @@ func (b *sessionBrowser) refreshPreview() {
 	}
 	changed := pane.previewID != selected.ID
 	if changed {
-		pane.previewID, pane.preview, pane.previewFailure = selected.ID, nil, ""
+		pane.previewID, pane.preview, pane.previewFailed = selected.ID, nil, nil
 	}
 	if pane.dashboard != nil {
 		pane.selectAgent(selected, changed)
@@ -132,12 +132,12 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 				}
 			}
 		}
-		pane.previewFailure = ""
 		if err == nil {
 			pane.preview, err = previewSession(snapshot, b.presentation())
 		}
+		pane.previewFailed = err
 		if err != nil {
-			pane.preview, pane.previewFailure = nil, "Preview unavailable · "+statusLineText(err.Error())
+			pane.preview = nil
 		} else if draft, ok := b.workbench.Draft(sessionID); ok && sessionID != pane.currentID {
 			pane.preview.attend(b.theme, "Draft · "+promptSummary(draft.Message), b.theme.Text)
 		}
@@ -162,8 +162,8 @@ func (s *sessionCenterPane) previewLine(value string, style grid.Style) kit.Spli
 
 // activity is what the current session last did. gap sets its parts apart.
 func (s *sessionCenterPane) activity(gap kit.Gap) kit.Stack {
-	if s.previewFailure != "" {
-		return kit.Stack{s.previewLine(s.previewFailure, s.theme.Warning)}
+	if s.previewFailed != nil {
+		return kit.Stack{newWarning("could not load the preview: "+s.previewFailed.Error()).paragraph(s.theme, "", s.theme.Text)}
 	}
 	if s.preview == nil {
 		return nil

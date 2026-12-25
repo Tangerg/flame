@@ -97,7 +97,7 @@ func (r *runs) promptActions() promptActions {
 		canSteer:   current.SteerCondition() != "",
 		held:       r.session.current.Held(),
 		due:        r.nextPromptDue(),
-		unanswered: unanswered(current.Outcome()),
+		unanswered: current.Outcome().Unanswered(),
 	}
 }
 

@@ -27,7 +27,7 @@ func (s *skillScreens) ShowDiscoveredSkills(name string) {
 
 func (s *skillScreens) skillDetailReaderQuery(name string) *readerQuery {
 	bound := s.session.current.Workspace
-	return &readerQuery{status: "loading skill detail", follows: followsTopic(protocol.TopicSkills), read: func(ctx context.Context) (readerDocument, error) {
+	return &readerQuery{subject: "the skill " + name, follows: followsTopic(protocol.TopicSkills), read: func(ctx context.Context) (readerDocument, error) {
 		detail, err := s.service.InspectSkill(ctx, bound.ID, name)
 		if err != nil {
 			return readerDocument{}, err
@@ -42,7 +42,7 @@ func (s *skillScreens) skillDetailReaderQuery(name string) *readerQuery {
 func (s *skillScreens) discoveredSkillsReaderQuery() *readerQuery {
 	bound := s.session.current.Workspace
 	return &readerQuery{
-		status:  "loading discovered skills",
+		subject: "the skills",
 		follows: followsTopic(protocol.TopicSkills),
 		read: func(ctx context.Context) (readerDocument, error) {
 			discovered, err := s.service.Discover(ctx, bound.ID)
@@ -82,7 +82,7 @@ func (s *skillScreens) ShowSkillProposals() {
 func (s *skillScreens) skillProposalsReaderQuery() *readerQuery {
 	bound := s.session.current.Workspace
 	return &readerQuery{
-		status:  "loading skill proposals",
+		subject: "the skill proposals",
 		follows: followsTopic(protocol.TopicSkills),
 		read: func(ctx context.Context) (readerDocument, error) {
 			proposals, err := s.service.Proposals(ctx, bound.ID)
@@ -116,32 +116,29 @@ func skillProposalsDocument(proposals []protocol.SkillProposal) readerDocument {
 }
 
 func (s *skillScreens) ArchiveSkill(name string) error {
-	return s.changeSkillLifecycle("archiving skill", name, protocol.SkillArchived)
+	return s.changeSkillState(wording{doing: "archiving the skill ", done: "archived the skill ", do: "archive the skill "}, name, protocol.SkillArchived)
 }
 
 func (s *skillScreens) RestoreSkill(name string) error {
-	return s.changeSkillLifecycle("restoring skill", name, protocol.SkillActive)
+	return s.changeSkillState(wording{doing: "restoring the skill ", done: "restored the skill ", do: "restore the skill "}, name, protocol.SkillActive)
 }
 
-func (s *skillScreens) changeSkillLifecycle(
-	status, name string,
-	state protocol.SkillState,
-) error {
+func (s *skillScreens) changeSkillState(text wording, name string, state protocol.SkillState) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return errors.New("a skill name is required")
 	}
-	s.status.notify(status + " " + name)
+	s.tell(text.doing + name)
 	started := s.tasks.admissionMutation(skillOperation,
-		func(ctx context.Context) (string, error) {
-			return name, s.service.SetSkillState(ctx, name, state)
+		func(ctx context.Context) (struct{}, error) {
+			return struct{}{}, s.service.SetSkillState(ctx, name, state)
 		},
-		func(changed string, err error) {
+		func(_ struct{}, err error) {
 			if err != nil {
-				s.message(status + " failed: " + err.Error())
+				warnFailed(s, text.do+name, err)
 				return
 			}
-			s.message(status + " complete · " + changed)
+			s.tell(text.done + name)
 		},
 	)
 	if !started {
@@ -175,11 +172,12 @@ func (v skillProposalVerdict) confirmation() string {
 	return "Reject permanently"
 }
 
-func (v skillProposalVerdict) progress() string {
+func (v skillProposalVerdict) wording(name string) wording {
+	proposal := "the skill proposal " + name
 	if v == approveSkillProposal {
-		return "approving"
+		return wording{doing: "approving " + proposal, done: "approved " + proposal, do: "approve " + proposal}
 	}
-	return "rejecting"
+	return wording{doing: "rejecting " + proposal, done: "rejected " + proposal, do: "reject " + proposal}
 }
 
 func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict skillProposalVerdict) error {
@@ -188,7 +186,7 @@ func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict ski
 		return errors.New("a proposal name, scope/name or scope/name@version is required")
 	}
 	bound := s.session.current.Workspace
-	s.status.notify("loading skill proposal " + identity)
+	s.tell("loading the skill proposal " + identity)
 	started := s.tasks.session(skillOperation,
 		func(ctx context.Context) (protocol.SkillProposal, error) {
 			proposals, err := s.service.Proposals(ctx, bound.ID)
@@ -199,7 +197,7 @@ func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict ski
 		},
 		func(decision protocol.SkillProposal, err error) {
 			if err != nil {
-				s.message("load skill proposal failed: " + err.Error())
+				warnFailed(s, "load the skill proposal "+identity, err)
 				return
 			}
 			s.confirmSkillProposalDecision(decision, verdict)
@@ -220,11 +218,11 @@ func resolveSkillProposal(proposals []protocol.SkillProposal, identity string) (
 	}
 	switch len(matches) {
 	case 0:
-		return protocol.SkillProposal{}, errors.New("skill proposal not found: " + identity)
+		return protocol.SkillProposal{}, errors.New("there is no such proposal")
 	case 1:
 		return matches[0], nil
 	default:
-		return protocol.SkillProposal{}, errors.New("skill proposal name is ambiguous; use scope/name@version from /skill-proposals")
+		return protocol.SkillProposal{}, errors.New("several proposals have this name, use scope/name@version from /skill-proposals")
 	}
 }
 
@@ -240,28 +238,28 @@ func (s *skillScreens) confirmSkillProposalDecision(decision protocol.SkillPropo
 }
 
 func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verdict skillProposalVerdict) {
-	verb := verdict.progress()
-	s.status.notify(verb + " skill proposal " + proposal.Name)
+	text := verdict.wording(proposal.Name)
+	s.tell(text.doing)
 	started := s.tasks.admissionMutation(skillOperation,
 		func(ctx context.Context) (protocol.Publication, error) {
 			return s.service.ReviewSkill(ctx, proposal, protocol.SkillDecision(verdict))
 		},
 		func(result protocol.Publication, err error) {
 			if err != nil {
-				s.message(verb + " skill proposal failed: " + err.Error())
+				warnFailed(s, text.do, err)
 				return
 			}
-			message := string(result.Decision) + " · " + string(proposal.Scope) + "/" + proposal.Name
-			if result.Decision == protocol.PublicationApproved {
-				message += " · publication " + string(result.State)
+			switch {
+			case result.Problem != nil:
+				s.warn(text.done + ", but could not publish it: " + result.Problem.Message)
+			case result.Decision == protocol.PublicationApproved && result.State != protocol.PublicationPublished:
+				s.tell(text.done + ", its publication is " + string(result.State))
+			default:
+				s.tell(text.done)
 			}
-			if result.Problem != nil {
-				message += " · " + result.Problem.Message
-			}
-			s.message(message)
 		},
 	)
 	if !started {
-		s.message(skillOperation.busy().Error())
+		s.warn(skillOperation.busy().Error())
 	}
 }

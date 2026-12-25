@@ -110,9 +110,11 @@ func (d *shellCatalog) hints() []keyHint {
 	return append(hints, hint(toggleRunningShells, "running only"))
 }
 
+const noShells = "there are no shells in this session"
+
 func (a *app) showShells() {
 	if a.lifecycle.state.current.ID == "" {
-		a.message("no session shells yet")
+		a.status.tell(noShells)
 		return
 	}
 	d := a.shellPicker
@@ -169,7 +171,7 @@ func (a *app) refreshShells() {
 			if d.dialog.Open() {
 				d.dialog.Dismiss()
 			}
-			a.message("list session shells: " + statusLineText(err.Error()))
+			warnFailed(a.status, "list the shells", err)
 			return
 		}
 		slices.SortStableFunc(shells, func(x, y protocol.Shell) int {
@@ -191,7 +193,7 @@ func (a *app) refreshShells() {
 		}
 		if len(shells) == 0 {
 			d.dialog.Dismiss()
-			a.message("no retained shells in this session")
+			a.status.tell(noShells)
 			return
 		}
 		d.display()

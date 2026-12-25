@@ -87,7 +87,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	host.Shows(t, "Ask flame")
 	start := "/" + mcpAuthorizationCommand + " " + name
 	command(start)
-	host.Shows(t, "repeat "+start)
+	host.Shows(t, "the sign-in to "+name+" is not confirmed")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	readReference := func() mcp.AuthorizationReference {

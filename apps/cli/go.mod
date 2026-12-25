@@ -15,6 +15,7 @@ require (
 	github.com/Tangerg/scope/httpguard v0.87.0
 	github.com/Tangerg/scope/tools v0.87.0
 	github.com/bluekeyes/go-gitdiff v0.9.0
+	github.com/dustin/go-humanize v1.1.0
 	github.com/mattn/go-shellwords v1.0.18
 	github.com/muesli/cancelreader v0.2.2
 	github.com/spf13/cobra v1.10.2
@@ -41,7 +42,6 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/dlclark/regexp2/v2 v2.16.1 // indirect
-	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/faustbrian/go-ecma-regexp/v2 v2.0.2 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect

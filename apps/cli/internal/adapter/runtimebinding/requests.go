@@ -122,7 +122,7 @@ func projectRequest(req protocol.Request, block conversation.Block) (conversatio
 		if p == nil || block.Tool == nil || p.Tool.Name != block.Tool.Name || p.Tool.Origin != block.Tool.Origin || !bytes.Equal(p.Arguments, block.Tool.ArgumentsJSON) {
 			return nil, runtimeContractViolation("approval %s does not match the displayed invocation", req.ID)
 		}
-		title := "Approve " + p.Tool.Name
+		title := "Approve " + conversation.ToolLabel(p.Tool)
 		if block.Tool.Builtin().Category() == builtin.CategoryEdit {
 			title = "Approve edit"
 		}

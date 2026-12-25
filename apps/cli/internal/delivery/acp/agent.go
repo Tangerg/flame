@@ -193,7 +193,7 @@ func runtimeError(err error) error {
 		return &acp.Error{Code: acp.ErrorCodeRequestCancelled, Message: "request cancelled"}
 	default:
 		if outcome, ok := errors.AsType[*runworkflow.OutcomeError](err); ok {
-			return &acp.Error{Code: acp.ErrorCodeInternalError, Message: "run " + string(outcome.Outcome.Kind)}
+			return &acp.Error{Code: acp.ErrorCodeInternalError, Message: outcome.Error()}
 		}
 		return &acp.Error{Code: acp.ErrorCodeInternalError, Message: "runtime operation failed"}
 	}

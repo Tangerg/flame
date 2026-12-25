@@ -67,7 +67,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	press(input.Enter)
 	host.Shows(t, "3 of 3")
 	press(input.Enter)
-	host.Shows(t, "creating MCP server "+name+" complete")
+	host.Shows(t, "created the MCP server "+name)
 	typeText("/mcp")
 	press(input.Enter)
 	host.Shows(t, name)
@@ -104,7 +104,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	const timeoutMS = 7351
 	replaceText(strconv.Itoa(timeoutMS))
 	press(input.Enter)
-	host.Shows(t, "updating MCP server "+name+" complete")
+	host.Shows(t, "changed the MCP server "+name)
 	updated := readConfigured()
 	if updated.Version == created.Version || updated.HandshakeMS != timeoutMS ||
 		!slices.Equal(updated.Connection.Args, created.Connection.Args) || updated.Connection.Executable == nil || *updated.Connection.Executable != *created.Connection.Executable ||

@@ -22,21 +22,17 @@ func (m *modelConfigScreens) TestConfiguredProvider(providerID string) error {
 	if err := flamemodel.ValidateProviderIdentity(providerID); err != nil {
 		return fmt.Errorf("provider test: %w", err)
 	}
-	m.status.notify("testing provider " + providerID)
+	m.tell("testing the provider " + providerID)
 	started := m.tasks.admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (protocol.ProbeState, error) {
 			return m.service.TestProvider(ctx, providerID)
 		},
 		func(outcome protocol.ProbeState, err error) {
-			if err == nil {
-				var message string
-				message, err = providerProbeMessage(providerID, outcome)
-				if err == nil {
-					m.message(message)
-					return
-				}
+			if err != nil {
+				warnFailed(m, "test the provider "+providerID, err)
+				return
 			}
-			m.message("provider test failed: " + err.Error())
+			tellProviderProbe(m, providerID, outcome)
 		},
 	)
 	if !started {
@@ -50,18 +46,18 @@ func (m *modelConfigScreens) ConfigureProvider(providerID string) error {
 		return fmt.Errorf("provider configuration: %w", err)
 	}
 	presentation := m.session.context
-	m.status.notify("loading provider " + providerID)
+	m.tell("loading the provider " + providerID)
 	started := m.tasks.application(modelConfigOperation,
 		func(ctx context.Context) (protocol.Provider, error) {
 			return m.service.Provider(ctx, providerID)
 		},
 		func(provider protocol.Provider, err error) {
 			if err != nil {
-				m.message("configure provider failed: " + err.Error())
+				warnFailed(m, "load the provider "+providerID, err)
 				return
 			}
 			if !m.session.context.current(presentation) {
-				m.message("provider loaded after the active session changed; reopen configuration to continue")
+				m.warn(repeatInSession)
 				return
 			}
 			m.openProviderConfig(provider)
@@ -101,7 +97,7 @@ func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 			}
 			dismiss()
 			if update.BaseURL.IsZero() && update.Credential == nil && update.Enabled == nil {
-				m.message("provider configuration unchanged")
+				m.tell("nothing to change")
 				return scene.Unchanged, nil
 			}
 			m.updateProvider(update)
@@ -224,20 +220,20 @@ func providerUpdate(provider protocol.Provider, baseMode formChange, baseURL str
 }
 
 func (m *modelConfigScreens) updateProvider(update protocol.UpdateProviderRequest) {
-	m.status.notify("updating provider " + update.Provider)
+	m.tell("saving the provider " + update.Provider)
 	started := m.tasks.admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (protocol.Provider, error) {
 			return m.service.UpdateProvider(ctx, update)
 		},
 		func(provider protocol.Provider, err error) {
 			if err != nil {
-				m.message("update provider failed: " + err.Error())
+				warnFailed(m, "save the provider "+update.Provider, err)
 				return
 			}
-			m.message("provider updated · " + provider.ID)
+			m.tell("saved the provider " + provider.ID)
 		},
 	)
 	if !started {
-		m.message(modelConfigOperation.busy().Error())
+		m.warn(modelConfigOperation.busy().Error())
 	}
 }

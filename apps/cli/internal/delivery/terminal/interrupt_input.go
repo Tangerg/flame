@@ -167,7 +167,7 @@ func chooseNumber(options choiceRows, index int) {
 
 func (p *interruptPrompts) focusWords(words *base.Editor) bool {
 	if err := words.Element().RequestFocusFirst(); err != nil {
-		p.run.message("could not focus the answer: " + err.Error())
+		warnFailed(p.notices, "focus the answer", err)
 		return false
 	}
 	return true
@@ -199,7 +199,7 @@ func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, ev
 	}
 	dialog.Pause()
 	if err := p.shell.FocusPrompt(); err != nil {
-		p.run.message("could not focus the prompt: " + err.Error())
+		warnFailed(p.notices, "focus the prompt", err)
 		return true
 	}
 	if pasted {
@@ -223,7 +223,7 @@ func (p *interruptPrompts) leaveWords(choices *wordedChoices, key input.Key) boo
 		return false
 	}
 	if err := choices.choiceRows.Element().RequestFocus(); err != nil {
-		p.run.message("could not focus the choices: " + err.Error())
+		warnFailed(p.notices, "focus the choices", err)
 		return true
 	}
 	choices.Move(step)

@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 )
 
@@ -14,26 +13,22 @@ type hookScreens struct {
 
 func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 	workspaceID := h.session.current.Workspace.ID
-	h.status.notify("loading repository hook trust")
+	h.tell("reading the trust in the repository's hooks")
 	if !h.tasks.session(hookOperation,
 		func(ctx context.Context) (workspace.RepositoryHookTrust, error) {
 			return h.service.RepositoryTrust(ctx, workspaceID)
 		},
 		func(current workspace.RepositoryHookTrust, err error) {
 			if err != nil {
-				h.message("load repository hooks failed: " + err.Error())
+				warnFailed(h, "read the trust in the repository's hooks", err)
 				return
 			}
 			if current.RepositoryRoot == "" {
-				h.message("this workspace has no repository root to trust")
+				h.tell("this workspace is not in a repository")
 				return
 			}
 			if current.Trusted == trusted {
-				state := "revoked"
-				if trusted {
-					state = "trusted"
-				}
-				h.message("repository hooks are already " + state + format.Separator + current.RepositoryRoot)
+				h.tell("the hooks of " + current.RepositoryRoot + " are already " + hookTrust(trusted))
 				return
 			}
 			question, action := "Disable the hooks of this repository?", "Revoke trust"
@@ -48,20 +43,27 @@ func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 	return nil
 }
 
+func hookTrust(trusted bool) string {
+	if trusted {
+		return "trusted"
+	}
+	return "not trusted"
+}
+
 func (h *hookScreens) setHookTrust(current workspace.RepositoryHookTrust, trusted bool) {
-	h.status.notify("updating repository hook trust")
+	h.tell("changing the trust in the repository's hooks")
 	if !h.tasks.admissionMutation(hookOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, h.service.SetRepositoryTrust(ctx, current, trusted)
 		},
 		func(_ struct{}, err error) {
 			if err != nil {
-				h.message("update repository hook trust failed: " + err.Error())
+				warnFailed(h, "change the trust in the repository's hooks", err)
 				return
 			}
-			h.status.notify("repository hook trust updated")
+			h.tell("the hooks of this repository are now " + hookTrust(trusted))
 		},
 	) {
-		h.message(hookOperation.busy().Error())
+		h.warn(hookOperation.busy().Error())
 	}
 }

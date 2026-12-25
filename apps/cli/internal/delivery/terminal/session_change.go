@@ -9,7 +9,10 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
-var errSessionRequiredForPrompt = errors.New("open a session before sending a prompt")
+var (
+	errSessionRequiredForPrompt = errors.New("open a session before sending a prompt")
+	errRunFirst                 = errors.New("finish or stop the current run first")
+)
 
 type sessionChange struct {
 	baseline workbench.Draft
@@ -24,8 +27,7 @@ func (c *sessionChange) acknowledgement() string {
 }
 
 type sessionChangeText struct {
-	working   string
-	committed string
+	wording
 	// The opened page shows an evident change without an acknowledgement.
 	evident bool
 }
@@ -64,16 +66,16 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 	if source == openCreatedSession {
 		kind = attachSession
 	}
-	if !l.beginSessionChange(text.working, kind) {
+	if !l.beginSessionChange(text.do, kind) {
 		return
 	}
-	l.runSessionChangeStep(text.working, command, func(committed sessionMutationResult, err error) {
+	l.runSessionChangeStep(text.doing, command, func(committed sessionMutationResult, err error) {
 		if err != nil {
-			l.root.message(text.working + " failed: " + err.Error())
+			warnFailed(l.status, text.do, err)
 			l.settleSessionChange(err)
 			return
 		}
-		receipt := &sessionChangeReceipt{session: committed.session, action: text.committed, evident: text.evident}
+		receipt := &sessionChangeReceipt{session: committed.session, action: text.done, evident: text.evident}
 		l.state.change.receipt = receipt
 		if source == openCreatedSession {
 			l.finishSessionOpening(conversation.SessionSnapshot{Session: receipt.session}, nil)
@@ -94,48 +96,50 @@ func (l *sessionLifecycle) finishSessionOpening(snapshot conversation.SessionSna
 		err = l.installSnapshot(snapshot)
 	}
 	if err != nil {
-		l.abandonSessionOpening("could not open: " + err.Error())
+		l.abandonSessionOpening()
+		l.status.warn(l.state.change.receipt.summary() + " · could not open it: " + err.Error())
 	}
 	l.settleSessionChange(err)
 }
 
-func (l *sessionLifecycle) runSessionChange[T any](label string, kind sessionChangeKind, work func(context.Context) (T, error), apply func(T) error) {
-	if !l.beginSessionChange(label, kind) {
+func (l *sessionLifecycle) runSessionChange[T any](text wording, kind sessionChangeKind, work func(context.Context) (T, error), apply func(T) error) {
+	if !l.beginSessionChange(text.do, kind) {
 		return
 	}
-	l.runSessionChangeStep(label, work, func(result T, err error) {
+	l.runSessionChangeStep(text.doing, work, func(result T, err error) {
 		if err == nil {
 			err = apply(result)
 		}
 		if err != nil {
-			l.root.message(label + " failed: " + err.Error())
+			warnFailed(l.status, text.do, err)
 		}
 		l.settleSessionChange(err)
 	})
 }
 
-func (l *sessionLifecycle) beginSessionChange(label string, kind sessionChangeKind) bool {
+func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeKind) bool {
 	if kind == editSession && l.runs.observing() {
-		l.root.message("finish or cancel the current run before changing sessions")
+		l.status.warn(errRunFirst.Error())
 		return false
 	}
 	if err := l.runs.detachBlocker(); err != nil {
-		l.root.message(err.Error())
+		l.status.warn(err.Error())
 		return false
 	}
 	if l.tasks.operations.Active(sessionChangeOperation) {
-		l.root.message(sessionChangeOperation.busy().Error())
+		l.status.warn(sessionChangeOperation.busy().Error())
 		return false
 	}
 	l.tasks.operations.Cancel(runtimeStatusOperation)
 	l.sessions.dismissCatalog()
 	baseline, err := l.composer.unsentDraft()
 	if err != nil {
-		l.root.message(label + " failed: " + err.Error())
+		warnFailed(l.status, action, err)
 		return false
 	}
 	if err := l.composer.saveDraft(baseline); err != nil {
-		l.report(workbenchDraft, fmt.Errorf("draft not saved · retry the session change · %w", err))
+		l.report(workbenchDraft, err)
+		warnFailed(l.status, action, fmt.Errorf("the draft cannot be saved: %w", err))
 		return false
 	}
 	l.report(workbenchDraft, nil)
@@ -167,11 +171,15 @@ func (r *runs) detachBlocker() error {
 	return nil
 }
 
-func (l *sessionLifecycle) runSessionChangeStep[T any](label string, work func(context.Context) (T, error), apply func(T, error)) {
-	l.root.message(label)
-	if !l.tasks.sessionFence(sessionChangeOperation, work, apply) {
+func (l *sessionLifecycle) runSessionChangeStep[T any](doing string, work func(context.Context) (T, error), apply func(T, error)) {
+	l.status.tell(doing)
+	settle := func(result T, err error) {
+		l.status.tell("")
+		apply(result, err)
+	}
+	if !l.tasks.sessionFence(sessionChangeOperation, work, settle) {
 		var zero T
-		apply(zero, sessionChangeOperation.busy())
+		settle(zero, sessionChangeOperation.busy())
 	}
 }
 
@@ -179,21 +187,22 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 	if !l.tasks.operations.Cancel(sessionChangeOperation) {
 		return false
 	}
-	if l.state.change.receipt == nil {
-		l.root.message("stopped waiting for session change")
+	if receipt := l.state.change.receipt; receipt == nil {
+		l.status.tell("stopped waiting for the session change")
 	} else {
-		l.abandonSessionOpening("opening canceled")
+		l.abandonSessionOpening()
+		l.status.tell(receipt.summary() + " · not opened")
 	}
 	l.settleSessionChange(nil)
 	return true
 }
 
-func (l *sessionLifecycle) abandonSessionOpening(reason string) {
-	receipt := l.state.change.receipt
-	if receipt.session.ID == l.state.current.ID {
+// abandonSessionOpening leaves the last snapshot on the page, which a change of
+// the same session has outdated.
+func (l *sessionLifecycle) abandonSessionOpening() {
+	if l.state.change.receipt.session.ID == l.state.current.ID {
 		l.state.invalidate()
 	}
-	l.root.message(receipt.summary() + " · " + reason)
 }
 
 func (l *sessionLifecycle) settleSessionChange(err error) {

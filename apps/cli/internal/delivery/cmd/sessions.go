@@ -3,7 +3,6 @@ package cmd
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"text/tabwriter"
 	"time"
 
@@ -20,7 +19,6 @@ func newSessionsCommand(provider runtimeProvider) *cobra.Command {
 		Use:     "sessions",
 		Short:   "Inspect and manage sessions",
 		Aliases: []string{"session"},
-		Args:    cobra.NoArgs,
 	}
 	sessions.AddCommand(
 		newSessionsListCommand(provider),
@@ -56,7 +54,7 @@ func newSessionsFavoriteCommand(provider runtimeProvider) *cobra.Command {
 			}
 			updated, err := runtime.SetFavorite(cmd.Context(), args[0], version, args[1] == "on")
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			return writeSessionJSON(cmd.OutOrStdout(), updated)
 		},
@@ -105,7 +103,7 @@ func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
 			}
 			updated, err := runtime.SetSessionDefaults(cmd.Context(), request)
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			return writeSessionJSON(cmd.OutOrStdout(), updated)
 		},
@@ -151,7 +149,7 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 			}
 			updated, err := runtime.UpdateSession(cmd.Context(), update)
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			return writeSessionJSON(cmd.OutOrStdout(), updated)
 		},
@@ -198,7 +196,7 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 				if title == "" {
 					title = "(untitled)"
 				}
-				if _, fprintfErr := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", session.ID, relativeAge(session.LastActivityAt), title, sessionWorkspaceLabel(session)); fprintfErr != nil {
+				if _, fprintfErr := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", session.ID, format.Ago(session.LastActivityAt), title, sessionWorkspaceLabel(session)); fprintfErr != nil {
 					return fprintfErr
 				}
 			}
@@ -240,7 +238,7 @@ func newSessionsShowCommand(provider runtimeProvider) *cobra.Command {
 			}
 			snapshot, err := runtime.ReadSessionTranscript(cmd.Context(), args[0])
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			if err := snapshot.Validate(); err != nil {
 				return fmt.Errorf("show session: %w", err)
@@ -280,7 +278,7 @@ func newSessionsRenameCommand(provider runtimeProvider) *cobra.Command {
 				SessionID: args[0], Title: &title, Version: version,
 			})
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\n", updated.ID, updated.Version, updated.Title)
 			return err
@@ -319,7 +317,7 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 				SessionID: args[0], FromRunID: fromRun, Title: title,
 			}, policy)
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			if cleanupErr := forked.LocalCleanupError; cleanupErr != nil {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session forked. Local state cleanup is pending (%v)\n", cleanupErr)
@@ -348,7 +346,7 @@ func newSessionsAcknowledgeCommand(provider runtimeProvider) *cobra.Command {
 			}
 			snapshot, err := runtime.GetSession(cmd.Context(), args[0])
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			held := snapshot.Session
 			if len(held.Unresolved) == 0 {
@@ -361,7 +359,7 @@ func newSessionsAcknowledgeCommand(provider runtimeProvider) *cobra.Command {
 				return errors.New("refusing to continue without --yes")
 			}
 			_, err = runtime.AcknowledgeEffects(cmd.Context(), held)
-			return err
+			return about("session", args[0], err)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm that the actions are checked")
@@ -399,7 +397,7 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 				replayPolicy,
 			)
 			if err != nil {
-				return err
+				return about("session", args[0], err)
 			}
 			if cleanupErr := result.LocalCleanupError; cleanupErr != nil {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session deleted. Local state cleanup is pending (%v)\n", cleanupErr)
@@ -442,15 +440,4 @@ func completeSessionIDs(provider runtimeProvider) cobra.CompletionFunc {
 		}
 		return items, cobra.ShellCompDirectiveNoFileComp
 	}
-}
-
-func relativeAge(t time.Time) string {
-	if t.IsZero() {
-		return "-"
-	}
-	amount, unit, recent := format.Elapsed(time.Since(t))
-	if recent {
-		return "just now"
-	}
-	return strconv.Itoa(amount) + unit + " ago"
 }

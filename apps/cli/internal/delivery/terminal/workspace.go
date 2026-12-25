@@ -52,7 +52,7 @@ func (a *app) buildWorkspacePicker() {
 
 func (l *sessionLifecycle) chooseWorkspaceChoice(choice workspaceChoice) {
 	if !choice.available {
-		l.sessions.catalogNotice("workspace is no longer available · " + choice.workspace.Path)
+		l.sessions.warn("the workspace is missing: " + choice.workspace.Path)
 		return
 	}
 	if l.sessions.dashboardOpen() {
@@ -92,11 +92,11 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 		}
 		switch {
 		case errors.Is(err, protocol.ErrWorkspaceUnavailable), err == nil && !resolved.IsAvailable():
-			d.notice("workspace unavailable · " + location)
+			d.notices.warn("the workspace is missing: " + location)
 		case err != nil:
-			d.notice("could not resolve workspace: " + err.Error())
+			warnFailed(d.notices, "find the workspace", err)
 		case d.target != target || d.targetWorkspace() != root:
-			d.notice("agent selection changed · choose the workspace again")
+			d.notices.warn("the chosen agent has changed, choose the workspace again")
 		default:
 			d.dispatchIn(resolved.Path)
 		}
@@ -108,7 +108,7 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 }
 
 func (l *sessionLifecycle) loadWorkspaceChoices() {
-	l.status.notify("loading runtime workspaces")
+	l.sessions.tell("loading the workspaces")
 	currentWorkspace := l.state.current.Workspace.Path
 	var dashboard *agentDashboard
 	if l.sessions.dashboardOpen() {
@@ -129,13 +129,14 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 				return
 			}
 			if err != nil {
-				l.sessions.catalogNotice("could not load workspaces: " + err.Error())
+				warnFailed(l.sessions, "load the workspaces", err)
 				return
 			}
 			if len(choices) == 0 {
-				l.sessions.catalogNotice("there are no known workspaces")
+				l.sessions.tell("there are no known workspaces")
 				return
 			}
+			l.sessions.tell("")
 			l.workspaceChoices.show(choices)
 		},
 	)
@@ -185,12 +186,12 @@ func (l *sessionLifecycle) RelocateSession(path string) error {
 		return err
 	}
 	if path == l.state.current.Workspace.Path {
-		l.root.message("session already uses " + path)
+		l.status.tell("the session is already in " + path)
 		return nil
 	}
 	target := l.state.current
-	text := sessionChangeText{working: "relocating session", committed: "relocated session"}
-	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
+	text := wording{doing: "relocating the session", done: "relocated the session", do: "relocate the session"}
+	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		updated, err := l.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: target.ID, Workspace: &path, Version: target.Version,
 		})
@@ -200,9 +201,10 @@ func (l *sessionLifecycle) RelocateSession(path string) error {
 }
 
 func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
-	text := sessionChangeText{working: "creating session in " + workspace, committed: "created session", evident: true}
+	const create = "create a session"
+	text := sessionChangeText{wording: wording{doing: "creating a session in " + workspace, done: "created a session", do: create}, evident: true}
 	if l.state.freshness == sessionMissing {
-		text = sessionChangeText{working: "current session missing · creating a replacement", committed: "created replacement session"}
+		text = sessionChangeText{wording: wording{doing: "this session is gone, creating another", done: "created another session", do: create}}
 	}
 	l.runSessionMutation(text, openCreatedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		created, err := l.runtime.CreateSession(ctx, workspace)

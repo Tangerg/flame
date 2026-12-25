@@ -123,13 +123,11 @@ func toolLabel(call conversation.ToolCall) string {
 		return joinActions(editActions(call))
 	case builtin.CategoryRead, builtin.CategorySearch:
 		return joinActions([]toolAction{lookup(call)})
-	case builtin.CategoryTask:
+	default:
 		if call.Builtin() == builtin.AskUser {
 			return "Question"
 		}
 		return toolPrimary(call.Summary, call.Name)
-	default:
-		return toolKindLabel(call.Name, strings.TrimSpace(call.Summary))
 	}
 }
 
@@ -423,7 +421,7 @@ func toolSections(call conversation.ToolCall, preview []toolSection, detail tool
 	case call.Problem != nil:
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
 		if err != nil {
-			encoded = []byte(failure.String(call.Problem))
+			encoded = []byte(failure.Diagnostic(call.Problem))
 		}
 		sections = append(sections, jsonSection(problemSection, prettyJSON(encoded)))
 	}
@@ -453,11 +451,4 @@ func toolPrimary(specific, fallback string) string {
 		return specific
 	}
 	return strings.TrimSpace(fallback)
-}
-
-func toolKindLabel(kind, primary string) string {
-	if primary == "" || primary == kind {
-		return kind
-	}
-	return kind + format.Separator + primary
 }

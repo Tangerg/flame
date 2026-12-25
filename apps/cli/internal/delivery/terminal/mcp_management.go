@@ -34,8 +34,12 @@ func (m *mcpScreens) server(ctx context.Context, label string) (protocol.MCPServ
 
 func (m *mcpScreens) ShowMCPTools(argument string) {
 	label := strings.TrimSpace(argument)
+	subject := "the MCP tools"
+	if label != "" {
+		subject += " of " + label
+	}
 	m.reader.show(&readerQuery{
-		status: "loading MCP tools", follows: followsTopic(protocol.TopicMCP),
+		subject: subject, follows: followsTopic(protocol.TopicMCP),
 		read: func(ctx context.Context) (readerDocument, error) {
 			servers, err := m.service.Servers(ctx)
 			if err != nil {
@@ -140,22 +144,22 @@ func (m *mcpScreens) EditMCPServer(argument string) error {
 
 func (m *mcpScreens) loadEditableMCPServer(label string, apply func(protocol.MCPServer)) error {
 	presentation := m.session.context
-	m.status.notify("loading MCP server " + label)
+	m.tell("loading the MCP server " + label)
 	started := m.tasks.application(mcpOperation,
 		func(ctx context.Context) (protocol.MCPServer, error) {
 			return m.server(ctx, label)
 		},
 		func(server protocol.MCPServer, err error) {
 			if err != nil {
-				m.message("load MCP server failed: " + err.Error())
+				warnFailed(m, "load the MCP server "+label, err)
 				return
 			}
 			if !m.session.context.current(presentation) {
-				m.message("MCP server loaded after the active session changed; repeat the command to continue")
+				m.warn(repeatInSession)
 				return
 			}
 			if !server.Editable {
-				m.message("Use flame plugins configure to change this installation’s connection")
+				m.warn("a plugin provides this server, change it with flame plugins configure")
 				return
 			}
 			apply(server)
@@ -172,7 +176,8 @@ func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
 		target := mcp.Target(server)
 		label := mcp.ServerLabel(server)
 		m.confirm("Delete this MCP server and its live connection?", "Delete permanently", label, func() {
-			m.runMCPAck("deleting MCP server "+label, func(ctx context.Context) error {
+			server := "the MCP server " + label
+			m.runMCPChange(wording{doing: "deleting " + server, done: "deleted " + server, do: "delete " + server}, func(ctx context.Context) error {
 				return m.service.DeleteServer(ctx, target)
 			})
 		})
@@ -181,7 +186,8 @@ func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
 
 func (m *mcpScreens) ReconnectMCPServer(argument string) error {
 	label := strings.TrimSpace(argument)
-	m.runMCPAck("requesting MCP reconnect "+label, func(ctx context.Context) error {
+	named := "the MCP server " + label
+	m.runMCPChange(wording{doing: "asking " + named + " to reconnect", done: named + " is reconnecting", do: "reconnect " + named}, func(ctx context.Context) error {
 		server, err := m.server(ctx, label)
 		if err != nil {
 			return err
@@ -191,20 +197,20 @@ func (m *mcpScreens) ReconnectMCPServer(argument string) error {
 	return nil
 }
 
-func (m *mcpScreens) runMCPAck(label string, command func(context.Context) error) {
-	m.status.notify(label)
+func (m *mcpScreens) runMCPChange(change wording, command func(context.Context) error) {
+	m.tell(change.doing)
 	started := m.tasks.admissionMutation(mcpOperation,
 		func(ctx context.Context) (struct{}, error) { return struct{}{}, command(ctx) },
 		func(_ struct{}, err error) {
 			if err != nil {
-				m.message(label + " failed: " + err.Error())
+				warnFailed(m, change.do, err)
 				return
 			}
-			m.message(label + " accepted")
+			m.tell(change.done)
 		},
 	)
 	if !started {
-		m.message(mcpOperation.busy().Error())
+		m.warn(mcpOperation.busy().Error())
 	}
 }
 
@@ -222,7 +228,12 @@ func (m *mcpScreens) ConfigureMCPTool(arguments string) error {
 	name, action := parts[1], parts[2]
 	switch action {
 	case mcpToolEnable, mcpToolDisable:
-		m.runMCPAck("setting tool exposure "+label+"/"+name, func(ctx context.Context) error {
+		tool := label + "/" + name
+		change := wording{doing: "enabling " + tool, done: "enabled " + tool, do: "enable " + tool}
+		if action == mcpToolDisable {
+			change = wording{doing: "disabling " + tool, done: "disabled " + tool, do: "disable " + tool}
+		}
+		m.runMCPChange(change, func(ctx context.Context) error {
 			server, err := m.server(ctx, label)
 			if err != nil {
 				return err
@@ -236,7 +247,7 @@ func (m *mcpScreens) ConfigureMCPTool(arguments string) error {
 					return m.service.SetToolExposure(ctx, protocol.SetMCPToolExposureRequest{ServerID: server.ID, ToolID: entry.ID, Version: entry.Exposure.Version, Enabled: action == mcpToolEnable})
 				}
 			}
-			return fmt.Errorf("MCP tool %q is unavailable", name)
+			return errors.New("the server does not offer this tool")
 		})
 	case string(protocol.ApprovalRuleDecisionAllow), string(protocol.ApprovalRuleDecisionDeny):
 		workspaceID := m.session.current.Workspace.ID
@@ -263,11 +274,11 @@ func (m *mcpScreens) ConfigureMCPTool(arguments string) error {
 			return request, nil
 		}, func(request protocol.PutRuleRequest, err error) {
 			if err != nil {
-				m.message(err.Error())
+				warnFailed(m, "remember global "+action+" for "+label+"/"+name, err)
 				return
 			}
 			if err := m.setApprovalRule(request); err != nil {
-				m.message(err.Error())
+				m.warn(err.Error())
 			}
 		}) {
 			return approvalRuleOperation.busy()

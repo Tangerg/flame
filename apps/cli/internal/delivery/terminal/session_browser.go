@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -46,7 +47,7 @@ type sessionBrowser struct {
 	clipboard    program.Clipboard
 	presentation func() blockPresentation
 
-	notify       func(string)
+	notices      notices
 	adoptCurrent func(conversation.Session)
 	switchTo     func(string)
 	// awaited gets the away sessions that have come to wait since the last read.
@@ -70,10 +71,6 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	})
 	if dashboard != nil {
 		pane.picker = newPicker(b.theme, rows)
-		pane.tell = func(notice string) {
-			dashboard.told = statusLineText(notice)
-			pane.group.Element().Invalidate()
-		}
 		b.dialog = b.stack.page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(), Dismissed: b.stopCatalogReads})
 	} else {
 		rows.preview, rows.previewRows = pane.caption, sessionPreviewRows
@@ -81,7 +78,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 			pickerConfig: rows, stack: b.stack, title: "Sessions", verb: always[conversation.Session]("open"),
 			hints: pane.hints, keys: pane.keys, do: pane.act, dismissed: b.stopCatalogReads,
 		})
-		pane.picker, pane.tell, b.dialog = sessions.picker, sessions.dialog.tell, sessions.dialog
+		pane.picker, pane.sheet, b.dialog = sessions.picker, sessions.dialog, sessions.dialog
 	}
 	pane.watch()
 	b.loadSessionCatalog(openSessionCatalog)
@@ -116,12 +113,15 @@ func (b *sessionBrowser) dismiss() {
 	}
 }
 
-func (b *sessionBrowser) catalogNotice(label string) {
+func (b *sessionBrowser) tell(message string) { b.place().tell(message) }
+
+func (b *sessionBrowser) warn(message string) { b.place().warn(message) }
+
+func (b *sessionBrowser) place() notices {
 	if b.dialog != nil && b.dialog.Open() {
-		b.pane.tell(label)
-		return
+		return b.pane
 	}
-	b.notify(label)
+	return b.notices
 }
 
 func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
@@ -134,7 +134,7 @@ func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
 			return current.Session, nil
 		}
 		return b.runtime.SetFavorite(ctx, session.ID, current.Session.PreferencesVersion, !session.Favorite)
-	}, "updating favorite", nil)
+	}, "change the favorite", nil)
 }
 
 func (b *sessionBrowser) renameFromCenter(session conversation.Session, title string, settled func(error)) bool {
@@ -142,7 +142,7 @@ func (b *sessionBrowser) renameFromCenter(session conversation.Session, title st
 		return b.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: session.ID, Title: &title, Version: session.Version,
 		})
-	}, "renaming session", settled)
+	}, "rename the session", settled)
 }
 
 func (b *sessionBrowser) openSessionRename(session conversation.Session) {
@@ -155,19 +155,21 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 		}
 	}
 	settled := func(err error) {
-		if b.renameDialog != dialog {
+		const action = "rename the session"
+		switch {
+		case b.renameDialog != dialog:
+			if err != nil {
+				warnFailed(b, action, err)
+			}
 			return
-		}
-		if err == nil {
+		case err == nil:
 			b.renameDialog = nil
 			return
-		}
-		problem := err.Error()
-		if errors.Is(err, conversation.ErrRevisionConflict) {
-			problem += ". Close this edit and reopen Sessions to load the current title."
+		case errors.Is(err, conversation.ErrRevisionConflict):
+			err = fmt.Errorf("%w, open the list again to edit the current title", err)
 		}
 		dialog.Show()
-		dialog.warn(problem)
+		warnFailed(dialog, action, err)
 	}
 	submit := func(base.SubmissionID) (scene.ActionState, error) {
 		trimmed := strings.TrimSpace(title.Text())
@@ -194,24 +196,25 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 
 func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 	if session.ID == b.session.current.ID {
-		b.catalogNotice("switch away before deleting the current session")
+		b.warn("open another session before you delete this one")
 		return
 	}
 	if b.deliveries[session.ID] != nil {
-		b.catalogNotice("wait for pending replies before deleting this session")
+		b.warn("wait for the replies on their way before you delete this session")
 		return
 	}
 	b.confirm.ask("Delete this session permanently?", "Delete", displayTitle(session), func() { b.deleteSessionFromCenter(session) })
 }
 
-func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(context.Context) (conversation.Session, error), label string, settled func(error)) bool {
+func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(context.Context) (conversation.Session, error), action string, settled func(error)) bool {
 	started := b.tasks.application(slot, write,
 		func(updated conversation.Session, err error) {
 			if err != nil {
 				if settled != nil {
 					settled(err)
+				} else {
+					warnFailed(b, action, err)
 				}
-				b.catalogNotice(label + " failed: " + err.Error())
 				return
 			}
 			if updated.ID == b.session.current.ID {
@@ -224,7 +227,7 @@ func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(
 		},
 	)
 	if !started {
-		b.catalogNotice(slot.busy().Error())
+		b.warn(slot.busy().Error())
 	}
 	return started
 }
@@ -240,7 +243,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 		},
 		func(result session.ConfirmedDeletion, err error) {
 			if err != nil {
-				b.catalogNotice(err.Error())
+				warnFailed(b, "delete the session", err)
 				return
 			}
 			delete(b.agentDrafts, agentTarget{sessionID: id})
@@ -248,12 +251,12 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 			delete(b.away, id)
 			b.refreshOpenCatalog()
 			if result.LocalCleanupError != nil {
-				b.catalogNotice("session deleted. Local state cleanup is pending (" + result.LocalCleanupError.Error() + ")")
+				b.warn("the session is deleted, but its local drafts are not: " + result.LocalCleanupError.Error())
 			}
 		},
 	)
 	if !started {
-		b.catalogNotice(slot.busy().Error())
+		b.warn(slot.busy().Error())
 	}
 }
 

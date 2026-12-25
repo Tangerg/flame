@@ -32,7 +32,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	invokeTerminalAction(t, host, "/rename "+original)
 	host.Shows(t, "Flame  "+original)
 	invokeTerminalAction(t, host, "/export archive original.json")
-	host.Shows(t, "exported session")
+	host.Shows(t, "exported the session to")
 	data, err := os.ReadFile(filepath.Join(localDirectory, "original.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -48,14 +48,14 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	host.Shows(t, "Flame  "+changed)
 
 	invokeTerminalAction(t, host, "/import original.json")
-	host.Shows(t, "Import and replace")
+	host.Shows(t, "Replace the session")
 	disabled, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
 		ReleaseID: protocol.ReleaseID{InstallationID: trajectory.ID, Release: trajectory.Selected.Digest}, Version: trajectory.Version, Enabled: false,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	host.Hides(t, "Import and replace")
+	host.Hides(t, "Replace the session")
 	invokeTerminalAction(t, host, "/export archive withdrawn.json")
 	host.Shows(t, "unknown command: /export")
 	if _, err := os.Stat(filepath.Join(localDirectory, "withdrawn.json")); !os.IsNotExist(err) {
@@ -80,11 +80,11 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	if !host.Type(" original.json") || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the restored import command")
 	}
-	host.Shows(t, "Import and replace")
+	host.Shows(t, "Replace the session")
 	if !host.Press(input.Down) || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the import confirmation")
 	}
-	host.Shows(t, "imported session · "+original)
+	host.Shows(t, "imported the session · "+original)
 	snapshot, err = connection.GetSession(t.Context(), source.ID)
 	if err != nil || snapshot.Session.Title != original {
 		t.Fatalf("confirmed import did not restore the original archive: %q, %v", snapshot.Session.Title, err)
@@ -132,7 +132,7 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	reply := snapshot.Transcript[index]
 	const note = "The terminal vote kept its original reply"
 	invokeTerminalAction(t, host, `/feedback {"rating":"positive","text":"`+note+`"}`)
-	host.Shows(t, "feedback recorded")
+	host.Shows(t, "recorded the feedback")
 	close(notifications)
 
 	request, err := json.Marshal(protocol.ListTrajectoryRequest{SessionKey: protocol.SessionKey{SessionID: source.ID, HistoryID: source.HistoryID}, ItemID: reply.ID, Kind: "item"})

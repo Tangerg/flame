@@ -77,7 +77,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	}
 	host.Shows(t, baseline+edit)
 	close(release)
-	host.Shows(t, "loading session failed")
+	host.Shows(t, "could not open the session")
 	assertUnchanged := func(store *workbench.Store) {
 		t.Helper()
 		if draft, _ := store.Draft(source.ID); draft.Text != baseline+edit {

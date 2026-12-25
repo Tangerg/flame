@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/dustin/go-humanize"
 )
 
 const fileElement base.ElementKind = 1
@@ -40,7 +41,7 @@ type promptComposer struct {
 
 	after   func(time.Duration, func()) func()
 	closed  func() bool
-	notify  func(string)
+	notices notices
 	flash   func(string)
 	report  func(workbenchConcern, error)
 	cleared func()
@@ -206,7 +207,7 @@ func filepathBase(path string) string {
 func attachmentLines(message authoring.Message) []string {
 	lines := make([]string, 0, len(message.Attachments))
 	for i, item := range message.Attachments {
-		lines = append(lines, fmt.Sprintf("%d. %s · %s · %d bytes", i+1, item.Name, item.MimeType, item.Size))
+		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", i+1, item.Name, item.MimeType, humanize.IBytes(uint64(item.Size))))
 	}
 	return lines
 }
@@ -215,10 +216,10 @@ func (c *composerContent) message() (authoring.Message, error) {
 	return contentMessage(c.Controller().Snapshot().Content)
 }
 
-func newDraftSession(notify func(string)) *base.EditSession {
+func newDraftSession(to notices) *base.EditSession {
 	return base.NewEditSession(base.EditSessionConfig{AcceptElements: func(content base.EditContent) bool {
 		if _, err := contentMessage(content); err != nil {
-			notify(err.Error())
+			to.warn(err.Error())
 			return false
 		}
 		return true

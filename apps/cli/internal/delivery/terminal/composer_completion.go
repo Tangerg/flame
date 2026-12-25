@@ -53,7 +53,7 @@ type promptCompletionConfig struct {
 	tasks    taskRunner
 	commands *commandCatalog
 	theme    kit.Theme
-	notify   func(string)
+	notices  notices
 	search   func(query string) commandMatches
 	detail   func(name string) string
 }
@@ -90,7 +90,7 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 		Accept: func(candidate base.Candidate, token base.Token) {
 			if token.Trigger.Prefix == fileCompletionPrefix {
 				if err := c.files().accept(candidate.Text, token); err != nil {
-					c.notify(err.Error())
+					c.notices.warn(err.Error())
 				}
 				return
 			}
@@ -114,7 +114,7 @@ func (c *promptCompletion) lookup(ctx context.Context, token base.Token, deliver
 		}, func(candidates []base.Candidate, err error) {
 			if err != nil {
 				candidates = nil
-				c.notify(err.Error())
+				warnFailed(c.notices, "search the files", err)
 			}
 			deliver(candidates)
 		})

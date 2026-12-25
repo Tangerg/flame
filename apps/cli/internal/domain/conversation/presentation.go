@@ -17,10 +17,11 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 var (
-	ErrNotFound             = errors.New("resource not found")
+	ErrNotFound             = errors.New("not found")
 	ErrRequestClosed        = errors.New("request closed")
 	ErrRunWaiting           = errors.New("run is waiting")
 	ErrSessionBusy          = errors.New("session is busy")
@@ -326,10 +327,39 @@ func (o Outcome) Equal(other Outcome) bool {
 	return reflect.DeepEqual(o, other)
 }
 
+// Unanswered reports a turn that ended without its answer.
+func (o Outcome) Unanswered() bool {
+	return o.Kind != "" && o.Kind != runoutcome.Completed
+}
+
+// String says how a Run ended and why.
+func (o Outcome) String() string {
+	if explanation := o.Explanation(); explanation != "" {
+		return Ending(o.Kind) + ": " + explanation
+	}
+	return Ending(o.Kind)
+}
+
+// Ending words the way a Run ended.
+func Ending(kind runoutcome.Kind) string {
+	if kind == runoutcome.TimedOut {
+		return "timed out"
+	}
+	return string(kind)
+}
+
+// Diagnostic keeps the words of the provider and the Runtime.
+func (o Outcome) Diagnostic() string {
+	if o.Problem != nil {
+		return failure.Diagnostic(o.Problem)
+	}
+	return o.Explanation()
+}
+
 func (o Outcome) Explanation() string {
 	switch {
 	case o.Problem != nil:
-		return failure.String(o.Problem)
+		return failure.Explain(o.Problem)
 	case o.LossReason != "":
 		return lossExplanation(o.LossReason)
 	default:
@@ -372,6 +402,19 @@ func ApprovalSubject(subject protocol.MatchSubject) string {
 		value = subject.Digest
 	}
 	return string(subject.Kind) + ":" + string(subject.Field) + ":" + value
+}
+
+// ToolLabel names a tool. An external one comes after its server.
+func ToolLabel(tool protocol.ToolID) string {
+	if tool.Origin == protocol.ToolMCP {
+		return MCPServerName(tool.ServerID) + " · " + tool.Name
+	}
+	return tool.Name
+}
+
+// MCPServerName is what the user calls a server. The ID ends with it.
+func MCPServerName(serverID string) string {
+	return serverID[strings.LastIndexByte(serverID, ':')+1:]
 }
 
 func RuleToolLabel(tool protocol.ToolID) string {

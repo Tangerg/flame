@@ -74,7 +74,7 @@ func (a *app) followCatalog(name string, topics []protocol.Topic, active workspa
 					a.operations.Cancel(gitReadOperation)
 					a.header.SetWorkspaceChanges(nil)
 				}
-				a.message(name + " change observation stopped: " + err.Error())
+				warnFailed(a.status, "go on following the "+name+" changes", err)
 			})
 		}
 	})
@@ -93,7 +93,7 @@ func (a *app) refreshWorkspaceChanges(active workspace.Workspace) {
 			if err != nil {
 				a.header.SetWorkspaceChanges(nil)
 				if !errors.Is(err, workspace.ErrVersionControlUnavailable) {
-					a.message("workspace changes unavailable: " + err.Error())
+					warnFailed(a.status, readWorkspaceChanges, err)
 				}
 				return
 			}

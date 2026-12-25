@@ -8,12 +8,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/dustin/go-humanize"
+
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 const maxToolOutputLines = 12
@@ -104,7 +105,8 @@ func (t *textRenderer) Update(update conversation.SessionUpdate) error {
 		t.showUsage(target.Usage)
 	}
 	if target.Status == protocol.RunStatusFinished && !t.settled {
-		t.finished(target)
+		t.blank()
+		t.showUsage(target.Usage)
 		t.settled = true
 	}
 	return t.err
@@ -147,7 +149,7 @@ func (t *textRenderer) userBlock(block conversation.Block, text string) {
 		t.block("› ", text)
 	}
 	for _, attachment := range block.Attachments {
-		t.line("  @ " + attachment.Name + " (" + attachment.MimeType + ", " + strconv.FormatInt(attachment.Size, 10) + " bytes)")
+		t.line("  @ " + attachment.Name + " (" + attachment.MimeType + ", " + humanize.IBytes(uint64(attachment.Size)) + ")")
 	}
 }
 
@@ -163,7 +165,7 @@ func (t *textRenderer) proseBlock(block conversation.Block, text string) {
 
 func (t *textRenderer) showImages(images []conversation.InlineImage) {
 	for _, image := range images {
-		t.line("  @ " + image.Name + " (" + image.MIMEType + ", " + strconv.Itoa(len(image.Data)) + " bytes)")
+		t.line("  @ " + image.Name + " (" + image.MIMEType + ", " + humanize.IBytes(uint64(len(image.Data))) + ")")
 	}
 }
 
@@ -182,7 +184,12 @@ func (t *textRenderer) tool(b conversation.Block) {
 }
 
 func (t *textRenderer) toolHeader(call *conversation.ToolCall) {
-	head := "● " + textToolName(call)
+	category := string(call.Builtin().Category())
+	if category == "" {
+		t.line("● " + cmp.Or(call.Summary, call.Name))
+		return
+	}
+	head := "● " + category
 	primary := textToolPrimary(call)
 	if primary != "" {
 		head += format.Separator + primary
@@ -227,13 +234,6 @@ func (t *textRenderer) toolVerdict(call *conversation.ToolCall) {
 	t.line(status)
 }
 
-func textToolName(call *conversation.ToolCall) string {
-	if category := call.Builtin().Category(); category != "" {
-		return string(category)
-	}
-	return call.Name
-}
-
 func textToolPrimary(call *conversation.ToolCall) string {
 	var value string
 	switch call.Builtin().Category() {
@@ -243,13 +243,8 @@ func textToolPrimary(call *conversation.ToolCall) string {
 		value = call.Path
 	case builtin.CategorySearch:
 		value = call.Query
-	case "", builtin.CategoryTask:
-	default:
 	}
-	if value != "" {
-		return value
-	}
-	return call.Summary
+	return cmp.Or(value, call.Summary)
 }
 
 func (t *textRenderer) plan(items []protocol.PlanStep) {
@@ -300,18 +295,6 @@ func (t *textRenderer) answered(record conversation.QuestionRecord) {
 	if verdict := record.Verdict(); verdict != "" {
 		t.block("! ", verdict)
 	}
-}
-
-func (t *textRenderer) finished(run conversation.Run) {
-	t.blank()
-	if run.Outcome.Kind != runoutcome.Completed {
-		msg := string(run.Outcome.Kind)
-		if detail := run.Outcome.Explanation(); detail != "" {
-			msg += ": " + detail
-		}
-		t.line(msg)
-	}
-	t.showUsage(run.Usage)
 }
 
 func (t *textRenderer) showUsage(u conversation.Usage) {

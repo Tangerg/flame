@@ -46,7 +46,7 @@ type approvalPane struct {
 	scrolls  bool
 	gap      int
 	inspect  func()
-	notify   func(string)
+	notices  notices
 	leave    func()
 }
 
@@ -245,7 +245,7 @@ func (a *approvalPane) clickDecision(event scene.Event) scene.EventResult {
 		return event.Result(true)
 	}
 	if err := a.choice.Element().RequestFocusFirst(); err != nil {
-		a.notify("could not focus the approval decision: " + err.Error())
+		warnFailed(a.notices, "focus the approval decision", err)
 		return event.Result(true)
 	}
 	a.choice.choose(offer.action)

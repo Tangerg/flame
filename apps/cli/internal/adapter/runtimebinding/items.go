@@ -210,7 +210,7 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 	case protocol.BodyNotice:
 		b.Kind, b.Text = conversation.BlockNotice, body.Message
 	case protocol.BodyRestricted:
-		b.Kind, b.Text = conversation.BlockNotice, body.Reason
+		b.Kind, b.Title = conversation.BlockNotice, withheld(body.Reason)
 	default:
 		return conversation.Block{}, runtimeContractViolation("unsupported item body %q", body.Type)
 	}
@@ -218,6 +218,18 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 		return conversation.Block{}, fmt.Errorf("project item %s: %w", item.ID, err)
 	}
 	return b, nil
+}
+
+// withheld says why the Runtime leaves a part of the conversation out.
+func withheld(reason string) string {
+	switch reason {
+	case "unknown_tool":
+		return "The agent called a tool that is not available"
+	case "reference_unavailable":
+		return "A source of this message is not available"
+	default:
+		return strings.ReplaceAll(reason, "_", " ")
+	}
 }
 
 func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, parts []protocol.Block) error {
@@ -261,7 +273,7 @@ func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 		case protocol.BlockExcerpt:
 			notes = append(notes, part.Text)
 		case protocol.BlockRestricted:
-			notes = append(notes, part.Reason)
+			notes = append(notes, withheld(part.Reason)+".")
 		default:
 			return runtimeContractViolation("unsupported block %q", part.Kind)
 		}
@@ -285,6 +297,9 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 	tool := conversation.ToolCall{
 		Name: body.Tool.Name, Origin: body.Tool.Origin, Summary: body.Title, StartedAt: item.CreatedAt, FinishedAt: item.FinishedAt,
 		ArgumentsJSON: bytes.Clone(body.Arguments),
+	}
+	if tool.Origin == protocol.ToolMCP {
+		tool.Summary = conversation.ToolLabel(*body.Tool)
 	}
 	if !item.FinishedAt.IsZero() {
 		tool.Duration = item.FinishedAt.Sub(item.CreatedAt)

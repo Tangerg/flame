@@ -371,14 +371,18 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	if planRows > 0 {
 		planRows += gap
 	}
-	statusRows, covered := 1+textGap, s.covered
+	budget := space.Y - headerRows - queueRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
+	// A notice takes the gap below the state, then text, but nothing from the composer.
+	stateRows := items[status].Element.Measure(layout.Down, inner)
+	statusRows := max(1+textGap, min(stateRows, budget-max(promptPaneMinRows, s.drawer)))
+	budget -= statusRows
+	covered := s.covered
 	if finding || space.Y-covered < headerRows+gap+textGap+chatGap+conversationMinRows {
 		covered = 0
 	}
 	if covered > 0 {
 		queueRows, planRows, statusRows, hintRows = 0, 0, 0, 0
 	}
-	budget := space.Y - headerRows - queueRows - statusRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
 	planRows = max(0, min(planRows, budget-max(promptPaneMinRows, s.drawer)))
 	var editor layout.Sizing
 	switch {
@@ -409,9 +413,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	}
 	areas[chat].Min.Y += textGap
 	areas[chat].Max.Y -= chatGap
-	if statusRows > 0 {
-		areas[status].Max.Y -= textGap
-	}
+	areas[status].Max.Y = min(areas[status].Min.Y+stateRows, areas[status].Max.Y)
 	if queueRows > 0 {
 		areas[queue].Max.Y -= gap
 	}

@@ -52,7 +52,7 @@ func (e timelineEntry) detail() string {
 	if e.Run.Outcome.Kind == runoutcome.Completed {
 		return age
 	}
-	return cmp.Or(string(e.Run.Outcome.Kind), string(e.Run.Status)) + format.Separator + age
+	return cmp.Or(conversation.Ending(e.Run.Outcome.Kind), string(e.Run.Status)) + format.Separator + age
 }
 
 func buildTimelineEntries(runs []conversation.Run, prompts map[string]string) []timelineEntry {
@@ -162,7 +162,7 @@ func (a *app) buildTimeline() {
 		func(entry timelineEntry) {
 			if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {
 				if err := a.shell.FocusTranscript(); err != nil {
-					a.message("could not focus the transcript: " + err.Error())
+					warnFailed(a.status, "focus the conversation", err)
 				}
 				return
 			}
@@ -170,7 +170,7 @@ func (a *app) buildTimeline() {
 		},
 		func(entry timelineEntry) {
 			if a.runs.blocksAdmission() {
-				a.message("finish or cancel the current run before forking")
+				a.timeline.dialog.warn(errRunFirst.Error())
 				return
 			}
 			a.timeline.dialog.Dismiss()
@@ -202,17 +202,17 @@ func (a *app) readTimeline(show func(timelineHistory)) {
 		},
 		func(history timelineHistory, err error) {
 			if err != nil {
-				a.message("could not read the session timeline: " + err.Error())
+				warnFailed(a.status, "read the timeline", err)
 				return
 			}
 			if len(history.runs) == 0 {
-				a.message("the current session has no runs")
+				a.status.tell("this session has no runs yet")
 				return
 			}
 			show(history)
 		},
 	) {
-		a.message(sessionOutputOperation.busy().Error())
+		a.status.warn(sessionOutputOperation.busy().Error())
 	}
 }
 

@@ -280,7 +280,7 @@ func outcomeNotification(outcome conversation.Outcome) string {
 	case runoutcome.Canceled:
 		return "flame run canceled"
 	case runoutcome.TimedOut:
-		return "flame run stopped: " + string(outcome.Kind)
+		return "flame run " + conversation.Ending(outcome.Kind)
 	case runoutcome.Failed, runoutcome.Lost:
 		return "flame run failed"
 	default:

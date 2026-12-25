@@ -39,10 +39,10 @@ type agentDashboard struct {
 	reviewOpenings  func()
 	review          func()
 	stopRun         func(conversation.Session, string)
-	notice          func(string)
+	notices         notices
 
 	theme            kit.Theme
-	told             string
+	said             notice
 	previewWorkspace string
 	activeRunID      string
 	waiting          []conversation.Interrupt
@@ -56,7 +56,7 @@ func (a *app) showDashboard() {
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
 		openingLabels: make(map[string]string), waitingRuns: newTranscriptHistory(),
 		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
-		reviewOpenings: a.reviewAgentOpenings, notice: b.catalogNotice,
+		reviewOpenings: a.reviewAgentOpenings, notices: b,
 		editor: composerContent{ctx: a.ctx, attachments: a.composer.attachments, validate: a.validateMessageCapabilities},
 	}
 	d.configureCompletion(a)
@@ -89,7 +89,7 @@ func (a *app) showDashboard() {
 		})
 	}
 	if err := a.registerAgentCommands(d); err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	b.showCatalog(d)
@@ -122,7 +122,7 @@ func (s *sessionCenterPane) selectAgent(selected conversation.Session, changed b
 		}
 		if lostTarget {
 			s.focusOverview()
-			d.notice("selection changed · previous reply draft kept")
+			d.notices.tell("selection changed · previous reply draft kept")
 		}
 	}
 }

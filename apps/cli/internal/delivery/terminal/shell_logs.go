@@ -176,9 +176,9 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	case reconnecting:
 		status = "reconnecting"
 	case errors.Is(err, protocol.ErrOutputReleased):
-		status = "retained log unavailable"
+		status = "the log is no longer kept"
 	case err != nil:
-		status = "read failed · " + statusLineText(err.Error())
+		status = "could not read on: " + statusLineText(err.Error())
 	case page.Exit != nil && page.Exit.Problem != nil:
 		status = "incomplete · " + statusLineText(page.Exit.Problem.Message)
 	}
@@ -213,7 +213,7 @@ func (a *app) confirmShell(action keymap.Action) {
 	r, d := a.reader, a.shellPicker
 	var ref protocol.ShellKey
 	var available func() bool
-	dialog, problem := r.dialog, r.pane.RefreshFailed
+	dialog, problem := r.dialog, r.pane.warn
 	if d.dialog.Foreground() {
 		sh, ok := d.picker.List().PresentedCurrent()
 		if !ok || shellAction(sh) != action {
@@ -251,7 +251,7 @@ func (a *app) confirmShell(action keymap.Action) {
 				return sh, nil
 			}
 		}
-		return protocol.Shell{}, errors.New("shell state changed · reopen /shells")
+		return protocol.Shell{}, errors.New("it has changed, open /shells again")
 	}
 	slot := shellControlSlot(ref, action)
 	if !a.tasks.session(slot, check, func(sh protocol.Shell, err error) {
@@ -259,7 +259,7 @@ func (a *app) confirmShell(action keymap.Action) {
 			return
 		}
 		if err != nil {
-			problem("check shell: " + statusLineText(err.Error()))
+			problem("could not check the shell: " + err.Error())
 			return
 		}
 		question, label, effect := "Stop this process?", "Stop process", "Its log stays available."
@@ -288,24 +288,26 @@ func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.
 	}
 	reading := func() bool { return a.reader.shell != nil && a.reader.shell.ref == ref }
 	problem := func(message string) {
-		if reading() {
-			a.reader.pane.RefreshFailed(message)
-		} else if a.shellPicker.dialog.Open() {
+		switch {
+		case reading():
+			a.reader.pane.warn(message)
+		case a.shellPicker.dialog.Open():
 			a.shellPicker.dialog.warn(message)
+		default:
+			a.status.warn(message)
 		}
-		a.message(message)
 	}
 	slot := shellControlSlot(ref, action)
 	if !a.tasks.session(slot, run, func(_ struct{}, err error) {
 		if err != nil {
-			problem(string(action) + ": " + statusLineText(err.Error()))
+			problem("could not " + string(action) + ": " + err.Error())
 			return
 		}
 		if action == releaseShell {
 			if reading() {
 				a.reader.dismiss()
 			}
-			a.message("released shell log")
+			a.status.tell("discarded the log")
 		}
 	}) {
 		problem(slot.busy().Error())

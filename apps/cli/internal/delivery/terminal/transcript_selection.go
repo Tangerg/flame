@@ -172,7 +172,7 @@ func (a *app) quoteSelection() {
 	t.ensureSelection()
 	value, err := t.selectedText()
 	if err != nil {
-		a.message("could not read selection: " + err.Error())
+		warnFailed(a.status, "read the selection", err)
 		return
 	}
 	a.insertQuote(value)
@@ -181,7 +181,7 @@ func (a *app) quoteSelection() {
 func (a *app) insertQuote(value string) {
 	value = strings.TrimRight(value, "\n")
 	if strings.TrimSpace(value) == "" {
-		a.message("select text or a message to quote")
+		a.status.warn("select text or a message to quote")
 		return
 	}
 	if !a.focusPrompt() {

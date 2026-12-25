@@ -53,10 +53,10 @@ func (a *app) startVoice() error {
 		}
 	}
 	sessionID := a.lifecycle.state.current.ID
-	return a.captureVoice(a.composer.Controller(), func() bool { return a.lifecycle.state.current.ID == sessionID }, a.message)
+	return a.captureVoice(a.composer.Controller(), func() bool { return a.lifecycle.state.current.ID == sessionID }, a.status)
 }
 
-func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func(string)) error {
+func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices) error {
 	target := editor.Target()
 	finish := make(chan struct{})
 	v := &voiceCapture{finish: finish}
@@ -103,14 +103,13 @@ func (a *app) captureVoice(editor *base.Editor, current func() bool, notify func
 		v.dialog.Dismiss()
 		switch {
 		case err != nil:
-			notify(statusLineText(err.Error()))
+			to.warn(err.Error())
 		case !canInsert:
-			notify("draft changed, dictation discarded")
+			to.warn("the draft has changed, the dictation was discarded")
 		case len(editor.Text())-len(editor.Selected())+len(value) > authoring.MaxMessageTextBytes:
-			notify("dictation would exceed the prompt limit")
+			to.warn("the dictation does not fit into the prompt")
 		default:
 			editor.Insert(text.NormalizeLineEndings(value))
-			notify("voice input added to draft")
 		}
 	})
 	if !started {

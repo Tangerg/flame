@@ -13,8 +13,8 @@ const (
 	openReview   keymap.Action = "review request"
 	readerSelect keymap.Action = "select rows"
 	backToList   keymap.Action = "back to list"
-	stopShell    keymap.Action = "stop shell"
-	releaseShell keymap.Action = "release shell"
+	stopShell    keymap.Action = "stop the shell"
+	releaseShell keymap.Action = "discard the log"
 )
 
 func readerKeys() *keymap.Map {
@@ -50,7 +50,6 @@ func (r *readerPane) handleGesture(gesture base.TranscriptGesture) {
 		r.copy()
 		return
 	}
-	r.copyNotice = ""
 	if gesture.Changed {
 		return
 	}
@@ -89,7 +88,9 @@ func (r *readerPane) clickFooter(event scene.Event) scene.EventResult {
 
 func (r *readerPane) do(action keymap.Action) bool {
 	r.selection.Done()
-	r.copyNotice = ""
+	if r.said.read() {
+		r.tell("")
+	}
 	switch action {
 	case openReview:
 		if shown, ok := r.footer.Presented(r.group.Element()); ok {
@@ -149,7 +150,7 @@ func (r *readerPane) do(action keymap.Action) bool {
 		if r.quote != nil && r.selection.Active() {
 			value, err := r.selection.Text(r.content.Layout())
 			if err != nil {
-				r.copyNotice = "could not read selection: " + statusLineText(err.Error())
+				warnFailed(r, "quote the selection", err)
 			} else if strings.TrimSpace(value) != "" {
 				r.quote(value)
 			}
@@ -162,7 +163,6 @@ func (r *readerPane) do(action keymap.Action) bool {
 
 func (r *readerPane) clearSelection() {
 	r.selection.Clear()
-	r.copyNotice = ""
 	if resume := r.resume; resume != nil {
 		r.resume = nil
 		resume()

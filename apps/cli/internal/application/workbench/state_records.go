@@ -276,10 +276,7 @@ func (s *Store) commit(changes ...RecordChange) error {
 	if err := s.admitWrite(); err != nil {
 		return err
 	}
-	if err := s.persistence.Commit(changes...); err != nil {
-		return fmt.Errorf("commit workbench state: %w", err)
-	}
-	return nil
+	return s.persistence.Commit(changes...)
 }
 
 func (s *Store) save(key string, value any, publish func()) error {

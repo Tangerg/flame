@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -81,6 +82,30 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 	want := []string{argument + "\n\n" + piped, "", mixedText}
 	if !slices.Equal(userText, want) {
 		t.Fatalf("saved user messages = %q; want %q", userText, want)
+	}
+}
+
+func TestScriptLearnsOfAFailedRunAndAMistypedCommand(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(provider.Close)
+	hosted := startTestRuntime(t, provider.URL)
+	environment := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
+	for _, script := range []struct {
+		arguments []string
+		reason    string
+	}{
+		{[]string{"--workspace", hosted.workspace, "run", "inspect"}, "the API key was rejected"},
+		{[]string{"sessions", "delte", "ses_1"}, `unknown command "delte"`},
+	} {
+		command := exec.CommandContext(t.Context(), standaloneBinary(t), script.arguments...)
+		command.Env = environment
+		output, err := command.Output()
+		exit, failed := errors.AsType[*exec.ExitError](err)
+		if !failed || exit.ExitCode() != 1 || strings.Count(string(exit.Stderr), script.reason) != 1 {
+			t.Errorf("flame %q = %v, stdout = %q, exit = %+v", script.arguments, err, output, exit)
+		}
 	}
 }
 

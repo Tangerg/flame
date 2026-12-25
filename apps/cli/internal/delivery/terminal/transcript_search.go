@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -169,17 +168,19 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 	return false
 }
 
+const searchConversation = "search the conversation"
+
 type liveSearch struct {
 	*findBar
 	transcript func() *transcriptView
 	tasks      taskRunner
 }
 
-func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, shell *shellView, notify func(string)) *liveSearch {
+func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, shell *shellView, to notices) *liveSearch {
 	transcript := func() *transcriptView { return shell.transcript }
 	p := &liveSearch{transcript: transcript, tasks: tasks}
 	p.findBar = newFindBar(stack, theme, findConfig{
-		title: "Find in the live transcript", clipboard: transcript().clipboard, notify: notify, bounds: shell.bounds,
+		title: "Find in the live transcript", clipboard: transcript().clipboard, notices: to, bounds: shell.bounds,
 		target: func() (*readingSearch, *base.Transcript) {
 			view := transcript()
 			return &view.search, view.content
@@ -188,9 +189,9 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 			view := transcript()
 			switch {
 			case view.search.Query() == "":
-				notify("search cleared")
+				to.tell("search cleared")
 			case view.search.problem != nil:
-				notify(fmt.Sprintf("search failed: %v", view.search.problem))
+				warnFailed(to, searchConversation, view.search.problem)
 			default:
 				view.selectSearchMatch()
 			}
@@ -207,13 +208,13 @@ func (p *liveSearch) find(query string) {
 func (p *liveSearch) clear() {
 	view := p.transcript()
 	view.search.begin(view.content, "")
-	p.config.notify("search cleared")
+	p.config.notices.tell("search cleared")
 }
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
 	if !view.search.Step(view.content, delta) {
-		p.config.notify("no active search matches")
+		p.config.notices.tell("there are no search matches")
 		return
 	}
 	view.selectSearchMatch()
@@ -239,7 +240,7 @@ func (p *liveSearch) listen() {
 			return
 		}
 		if update.Err != nil {
-			p.config.notify(fmt.Sprintf("search failed: %v", update.Err))
+			warnFailed(p.config.notices, searchConversation, update.Err)
 		} else if navigate {
 			view.selectSearchMatch()
 		}

@@ -35,7 +35,7 @@ type mcpFormResult struct {
 }
 
 type mcpFormSubmission struct {
-	label string
+	text wording
 	// The admitted snapshot outlives UI cleanup; a retry must never read the live
 	// draft or allocate another command identity.
 	work func(context.Context, bool) (mcpFormResult, error)
@@ -138,7 +138,8 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 		if err != nil || !changed {
 			return nil, err
 		}
-		return newMCPFormMutation("updating MCP server "+mcp.ServerLabel(m.server), policy,
+		server := "the MCP server " + mcp.ServerLabel(m.server)
+		return newMCPFormMutation(wording{doing: "changing " + server, done: "changed " + server, do: "change " + server}, policy,
 			func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
 				return mcpFormResult{}, service.UpdateServer(ctx, commandID, update, mode)
 			})
@@ -147,26 +148,27 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 	if err != nil {
 		return nil, err
 	}
+	server := "the MCP server " + candidate.Name
 	if m.mode == mcpFormProbe {
-		return newMCPFormMutation("testing MCP candidate "+candidate.Name, policy, func(ctx context.Context, id authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
+		return newMCPFormMutation(wording{doing: "testing " + server, do: "test " + server}, policy, func(ctx context.Context, id authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
 			state, err := service.TestServer(ctx, id, candidate, mode)
 			return mcpFormResult{probe: state, probeName: candidate.Name}, err
 		})
 	}
-	return newMCPFormMutation("creating MCP server "+candidate.Name, policy,
+	return newMCPFormMutation(wording{doing: "creating " + server, done: "created " + server, do: "create " + server}, policy,
 		func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
 			return mcpFormResult{}, service.CreateServer(ctx, commandID, candidate, mode)
 		})
 }
 
-func newMCPFormMutation(label string, policy mutation.ReplayPolicy, change func(context.Context, authoring.CommandID, mutation.Delivery) (mcpFormResult, error)) (*mcpFormSubmission, error) {
+func newMCPFormMutation(text wording, policy mutation.ReplayPolicy, change func(context.Context, authoring.CommandID, mutation.Delivery) (mcpFormResult, error)) (*mcpFormSubmission, error) {
 	guard, err := policy.NewGuard()
 	if err != nil {
 		return nil, err
 	}
 	commandID := mutation.NewCommandID()
 	return &mcpFormSubmission{
-		label: label,
+		text: text,
 		work: func(ctx context.Context, retained bool) (mcpFormResult, error) {
 			mode, err := policy.Delivery(guard, retained)
 			if err != nil {
@@ -193,9 +195,11 @@ func (m *mcpFormFlow) settle(err error) {
 	case mutation.OutcomeUnknown(err):
 		m.state = mcpFormBlocked
 	default:
-		m.state, m.submission = mcpFormEditing, nil
+		m.edit()
 	}
 }
+
+func (m *mcpFormFlow) edit() { m.state, m.submission = mcpFormEditing, nil }
 
 func (m *mcpFormFlow) close() {
 	m.state, m.submission = mcpFormClosed, nil

@@ -16,7 +16,7 @@ func (a *app) dictateAgentPrompt(d *agentDashboard) error {
 	if err := d.editor.Element().RequestFocusFirst(); err != nil {
 		return err
 	}
-	return a.captureVoice(d.editor.Controller(), a.agentDraftCurrent(d), d.notice)
+	return a.captureVoice(d.editor.Controller(), a.agentDraftCurrent(d), d.notices)
 }
 
 func (a *app) showAgentHistory(d *agentDashboard) error {
@@ -26,7 +26,7 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 	current := a.agentDraftCurrent(d)
 	dialog, err := a.promptHistoryDialog(promptDraft{}, func(entry historyEntry) {
 		if !current() || !d.editor.Controller().Empty() {
-			d.notice("agent draft changed · reopen history")
+			d.notices.warn("the draft has changed, open the history again")
 			return
 		}
 		if d.focusEditor() {
@@ -43,7 +43,7 @@ func (d *agentDashboard) attachFile(path string) error {
 		return err
 	}
 	d.editor.attach(insertion.item, nil)
-	d.notice(insertion.notice())
+	d.notices.tell(insertion.notice())
 	return nil
 }
 
@@ -55,12 +55,12 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	current := a.agentDraftCurrent(d)
 	d.inputDialog = a.attachmentDialog(resolver, func(path string) {
 		if !current() {
-			d.notice("agent selection changed · choose the file again")
+			d.notices.warn("another agent is selected now, choose the file again")
 			return
 		}
 		if d.focusEditor() {
 			if err := d.attachFile(path); err != nil {
-				d.notice(err.Error())
+				d.notices.warn(err.Error())
 			}
 		}
 	})

@@ -39,7 +39,7 @@ func (l *sessionLifecycle) presentRecorded() {
 		Session: l.state.current, Transcript: current.Blocks(), Runs: current.Runs(), Interrupts: current.Interrupts(),
 	}); err != nil {
 		transcript.Close()
-		l.root.message(err.Error())
+		warnFailed(l.status, "show the recorded conversation", err)
 		return
 	}
 	l.reader.restoreSource(transcript.restoreReading(l.root.currentTranscript(), l.reader.source))

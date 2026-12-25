@@ -5,15 +5,16 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -130,13 +131,15 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 		workspaceID = workspace.ID
 	}
 	data := source.Bytes()
-	var header struct {
-		Session struct {
-			ID string `json:"id"`
+	var archive struct {
+		ExportedAt time.Time `json:"exportedAt"`
+		Session    struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
 		} `json:"session"`
 	}
-	if err := json.Unmarshal(data, &header); err != nil || header.Session.ID == "" {
-		return empty, protocol.ErrArchiveInvalid
+	if err := json.Unmarshal(data, &archive); err != nil || archive.Session.ID == "" {
+		return empty, classifyError(protocol.ErrArchiveInvalid)
 	}
 	store, err := r.CommandStore()
 	if err != nil {
@@ -147,7 +150,7 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 		return empty, err
 	}
 	in := protocol.PreviewRestoreRequest{Mode: protocol.RestoreCreate, WorkspaceID: workspaceID}
-	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: header.Session.ID})
+	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: archive.Session.ID})
 	if err == nil {
 		in.Mode = protocol.RestoreReplace
 		in.Existing = &protocol.SessionKey{SessionID: current.ID, HistoryID: current.HistoryID}
@@ -163,23 +166,38 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	if err != nil {
 		return empty, classifyError(err)
 	}
-	if preview == nil || preview.SessionID != header.Session.ID || preview.Mode != in.Mode || preview.SHA256 != in.SHA256 || preview.WorkspaceID != workspaceID {
+	if preview == nil || preview.SessionID != archive.Session.ID || preview.Mode != in.Mode || preview.SHA256 != in.SHA256 || preview.WorkspaceID != workspaceID {
 		return empty, runtimeContractViolation("import preview does not match the selected archive or destination")
 	}
-	choices := session.ImportChoices{Current: session.ImportReview{RestoreSelection: workbench.RestoreSelection{
-		SessionID: preview.SessionID, WorkspaceID: preview.WorkspaceID, SHA256: preview.SHA256,
-		Mode: preview.Mode, Existing: preview.Existing, Preview: preview.Preview,
-	}}, Roots: preview.Roots, Items: preview.Items, Unresolved: len(preview.Unresolved), BlockedBy: preview.BlockedBy}
+	choices := session.ImportChoices{
+		Title: archive.Session.Title, ExportedAt: archive.ExportedAt, Turns: preview.Roots,
+		Current: session.ImportReview{RestoreSelection: workbench.RestoreSelection{
+			SessionID: preview.SessionID, WorkspaceID: preview.WorkspaceID, SHA256: preview.SHA256,
+			Mode: preview.Mode, Existing: preview.Existing, Preview: preview.Preview,
+		}},
+		Refusal: refusedImport(preview.BlockedBy),
+	}
 	for _, entry := range pending {
 		target := entry.Selection.Restore
 		if target != nil && target.SessionID == preview.SessionID && target.WorkspaceID == workspaceID && target.SHA256 == preview.SHA256 {
 			choices.Originals = append(choices.Originals, session.ImportReview{RestoreSelection: *target, Original: entry.CommandID})
 		}
 	}
-	if len(preview.BlockedBy) > 0 && len(choices.Originals) == 0 {
-		return empty, fmt.Errorf("restore blocked by %s", strings.Join(preview.BlockedBy, ", "))
+	if choices.Refusal != nil && len(choices.Originals) == 0 {
+		return empty, choices.Refusal
 	}
 	return choices, nil
+}
+
+func refusedImport(blockedBy []string) error {
+	if len(blockedBy) == 0 {
+		return nil
+	}
+	reasons := make([]string, len(blockedBy))
+	for i, code := range blockedBy {
+		reasons[i] = failure.Explain(&protocol.FailureData{Code: code})
+	}
+	return errors.New(strings.Join(reasons, ", "))
 }
 
 func (r *Connection) ImportSession(ctx context.Context, review session.ImportReview) (conversation.Session, error) {

@@ -1,0 +1,72 @@
+package terminal
+
+import (
+	"time"
+
+	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
+)
+
+const (
+	noticeMaxRows     = 3
+	noticeReadingTime = 3 * time.Second
+)
+
+// notices is where an action says what became of it. The page or the dialog
+// that it was taken on shows this until the user goes on.
+type notices interface {
+	tell(message string)
+	// warn is for an action that did not happen.
+	warn(message string)
+}
+
+// wording names one action while it runs, once it is done, and for a failure to
+// do it.
+type wording struct{ doing, done, do string }
+
+func warnFailed(to notices, action string, err error) {
+	to.warn("could not " + action + ": " + err.Error())
+}
+
+const (
+	repeatInSession   = "the session has changed, repeat the command"
+	copiedToClipboard = "copied to the clipboard"
+)
+
+type notice struct {
+	message string
+	warning bool
+	since   time.Time
+}
+
+func newNotice(message string) notice { return notice{message: message, since: time.Now()} }
+
+func newWarning(message string) notice {
+	return notice{message: message, warning: true, since: time.Now()}
+}
+
+func (n notice) empty() bool { return n.message == "" }
+
+// read reports whether the next key can take the notice away. It can have come
+// from behind while the user was typing.
+func (n notice) read() bool { return time.Since(n.since) >= noticeReadingTime }
+
+// drawNotice ends the text where the view ends, and says so.
+func drawNotice(view grid.View, said markedText) {
+	if _, height := view.Size(); height > 0 {
+		said.MaxRows = min(said.MaxRows, height)
+		said.Draw(view)
+	}
+}
+
+// paragraph marks a warning. Anything else has the lead in place of the mark.
+func (n notice) paragraph(theme kit.Theme, lead string, style grid.Style) markedText {
+	mark := text.Of(lead, style)
+	if n.warning {
+		mark, style = text.Of("! ", theme.Danger), theme.Text
+	}
+	said := newMarkedText(mark, statusLineText(n.message), style)
+	said.MaxRows, said.Ellipsis = noticeMaxRows, theme.Glyphs.Ellipsis
+	return said
+}

@@ -17,7 +17,6 @@ func newRunsCommand(provider runtimeProvider) *cobra.Command {
 		Use:     "runs",
 		Short:   "Inspect and control durable runs",
 		Aliases: []string{"run-history"},
-		Args:    cobra.NoArgs,
 	}
 	command.AddCommand(
 		newRunsListCommand(provider),
@@ -133,7 +132,7 @@ func newRunsShowCommand(provider runtimeProvider) *cobra.Command {
 			target.RunID = args[0]
 			run, err := runtime.GetRun(cmd.Context(), target)
 			if err != nil {
-				return err
+				return about("run", args[0], err)
 			}
 			if asJSON {
 				return writeJSONLine(cmd.OutOrStdout(), run)
@@ -218,7 +217,7 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 			request := conversation.CancelRun{SessionKey: key, RunID: args[0], Reason: reason}
 			result, err := runtime.CancelRun(cmd.Context(), request)
 			if err != nil {
-				return err
+				return about("run", args[0], err)
 			}
 			if asJSON {
 				return writeJSONLine(cmd.OutOrStdout(), result)

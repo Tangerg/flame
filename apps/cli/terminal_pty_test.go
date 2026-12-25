@@ -187,6 +187,54 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 	}
 }
 
+func TestInteractiveEditorKeepsTheTextItCannotReturn(t *testing.T) {
+	hosted := startPTYRuntime(t, nil)
+	location := filepath.Join(t.TempDir(), "location")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 28}, map[string]string{
+		"TERM":                       "xterm-256color",
+		"FLAME_EDITOR":               `sh -c 'printf "an hour of work \377" > "$1"; printf %s "$1" > "$FLAME_TEST_EDITOR_LOCATION"' sh`,
+		"FLAME_TEST_EDITOR_LOCATION": location,
+	})
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "first thought\x05")
+	waitForVisibleTerminalText(t, session, "could not take the draft back", "It is still in", "first thought")
+	quitInteractiveSession(t, session)
+	kept, err := os.ReadFile(location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := os.ReadFile(string(kept))
+	if err != nil || string(written) != "an hour of work \377" {
+		t.Fatalf("the edited text was lost: %q, %v", written, err)
+	}
+}
+
+// A small terminal has less room than the reason of a failure needs.
+func TestInteractiveLongFailureLeavesTheComposerUsable(t *testing.T) {
+	provider, dispatched := runtimefixture.HoldModelCall(t)
+	hosted := startTestRuntime(t, provider)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "inspect this\r")
+	select {
+	case <-dispatched:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the request did not reach the provider")
+	}
+	missing := strings.Repeat("a-folder-that-is-not-there/", 6)
+	writeTerminalInput(t, session, "/attach "+missing+"notes.txt\r")
+	waitForVisibleTerminalText(t, session, "could not attach", "no such file or directory", "ctrl+c stop")
+	for _, size := range []ptytest.Size{{Cols: 60, Rows: 9}, {Cols: 24, Rows: 5}, {Cols: 60, Rows: 9}} {
+		if err := session.Resize(size); err != nil {
+			t.Fatal(err)
+		}
+		waitForVisibleTerminalText(t, session, "❯")
+	}
+	writeTerminalInput(t, session, "\x15follow up")
+	waitForVisibleTerminalText(t, session, "❯ follow up")
+	quitInteractiveSession(t, session)
+}
+
 func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	requirePTY(t)
 	binary := standaloneBinary(t)
@@ -358,7 +406,7 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	clickTerminalLabel(t, session, screen, "review later")
 	waitForVisibleTerminalText(t, session, "Editing queued prompt", "review later")
 	writeTerminalInput(t, session, " today\r")
-	waitForVisibleTerminalText(t, session, "queued prompt updated", "review later today")
+	waitForVisibleTerminalText(t, session, "Queue · 1", "review later today")
 	writeTerminalInput(t, session, "x")
 	screen = waitForVisibleTerminalText(t, session, "[stop]", "❯ unfinished text", "enter queue")
 	clickTerminalLabel(t, session, screen, "[stop]")
@@ -424,7 +472,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	writeTerminalInput(t, session, " discarded")
 	waitForVisibleTerminalText(t, session, "second draft discarded")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "edit discarded", "first draft", "second draft")
+	waitForVisibleTerminalText(t, session, "Queue · 2", "first draft", "second draft")
 	writeTerminalInput(t, session, "\x1b[120;1:2uk")
 	waitForVisibleTerminalText(t, session, "Queue · 2", "❯ 1. first draft", "second draft")
 	writeTerminalInput(t, session, "e")
@@ -434,7 +482,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	writeTerminalInput(t, session, "\x1ba\x7f")
 	waitForVisibleTerminalText(t, session, "Edit queued prompt", "enter save")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "edit discarded", "first draft", "second draft")
+	waitForVisibleTerminalText(t, session, "Queue · 2", "first draft", "second draft")
 	if _, ok := readPTYSession(t, connection).ActiveRun(); !ok {
 		t.Fatal("discarding a queue edit canceled the active run")
 	}
@@ -446,7 +494,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 		t.Fatal("configured newline did not split the queued draft")
 	}
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "queued prompt updated", "first draft saved", "second draft")
+	waitForVisibleTerminalText(t, session, "Queue · 2", "first draft saved", "second draft")
 	quitInteractiveSession(t, session)
 }
 
@@ -1350,7 +1398,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "\x0e/cd missing\r")
-	waitForVisibleTerminalText(t, session, "workspace unavailable", "New agent in ")
+	waitForVisibleTerminalText(t, session, "the workspace is missing", "New agent in ")
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "/preview @pl")
@@ -1360,7 +1408,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile")
 	writeTerminalInput(t, session, "/rename Wrong target\r")
-	waitForVisibleTerminalText(t, session, "/rename unavailable", "/rename Wrong target")
+	waitForVisibleTerminalText(t, session, "/rename is not available", "/rename Wrong target")
 	writeTerminalInput(t, session, "\x15/usage\r")
 	waitForVisibleTerminalText(t, session, "Runtime usage", "Runtime total")
 	writeTerminalInput(t, session, "\x1b")
@@ -1472,7 +1520,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "Review diagram\r")
-	waitForVisibleTerminalText(t, session, "could not start the agent", "ctrl+y to review: read attachment")
+	waitForVisibleTerminalText(t, session, "could not start the agent, ctrl+y to review it", "could not attach diagram.png")
 	if current := readPTYSession(t, connection); current.Session.ID != source.ID || len(current.Runs) != 0 {
 		t.Fatal("dispatched partial input without the required image")
 	}
@@ -1819,7 +1867,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	writeTerminalInput(t, session, f8)
 	waitForVisibleTerminalText(t, session, "Listening", "esc discard")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "voice input added to draft", "Review @brief notes.md 你好 world")
+	waitForVisibleTerminalText(t, session, "Review @brief notes.md 你好 world")
 	writeTerminalInput(t, session, "\t\t/voice\r")
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\x1b[27u")
@@ -1859,7 +1907,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	writeTerminalInput(t, session, f8)
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, f8)
-	waitForVisibleTerminalText(t, session, "❯ before 你好 world!", "voice input added to draft")
+	waitForVisibleTerminalText(t, session, "❯ before 你好 world!")
 	writeTerminalInput(t, session, "\x1f")
 	waitForVisibleTerminalText(t, session, "❯ before !")
 	writeTerminalInput(t, session, "\x00")
@@ -1869,7 +1917,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	writeTerminalInput(t, session, "\x13/voice\r")
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "❯ 你好 world", "voice input added to draft")
+	waitForVisibleTerminalText(t, session, "❯ 你好 world")
 	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Runs) != 0 {
 		t.Fatal("dictation submitted a Run without the user's send gesture")
 	}
@@ -2318,7 +2366,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "rename")
 	waitForVisibleTerminalText(t, session, "❯ rename", "/rename")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "stash the current draft", "saved draft")
+	waitForVisibleTerminalText(t, session, "/rename needs arguments, stash or send the draft first", "saved draft")
 	writeTerminalInput(t, session, "\x13/ren")
 	waitForVisibleTerminalText(t, session, "/rename", "add arguments")
 	writeTerminalInput(t, session, "\tMorning review\r")
@@ -2475,7 +2523,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Forget this rule?", "without asking again in this workspace", "printf edited")
 	writeTerminalInput(t, session, "\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "No remembered approval rules.")
+	waitForVisibleTerminalText(t, session, "there are no remembered approval rules")
 	remaining, err = connection.ListRules(t.Context(), snapshot.Session.ID)
 	if err != nil || len(remaining.Data) != 0 {
 		t.Fatalf("forgotten rules = %v, %v", remaining, err)

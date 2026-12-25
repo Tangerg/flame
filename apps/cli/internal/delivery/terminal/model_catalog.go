@@ -18,7 +18,7 @@ func (o *runOptionScreens) ShowModels() {
 
 func (o *runOptionScreens) modelsReaderQuery() *readerQuery {
 	return &readerQuery{
-		status: "loading model catalog", follows: followsTopic(protocol.TopicModels),
+		subject: "the models", follows: followsTopic(protocol.TopicModels),
 		read: func(ctx context.Context) (readerDocument, error) {
 			models, err := o.service.ListModels(ctx)
 			if err != nil && len(models) == 0 {

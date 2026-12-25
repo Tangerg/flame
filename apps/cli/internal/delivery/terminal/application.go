@@ -179,7 +179,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		heldReviews:    make(heldReviews),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
-	a.stack = newWorkspaceScene(appearance.theme, a.handleKey, a.observeInput, func() { a.status.notify("") })
+	a.stack = newWorkspaceScene(appearance.theme, a.handleKey, a.observeInput, func() { a.sessions.tell("") })
 	a.operations.onFailure = loop.Quit
 	cfg.keyBindings.setResolver(func(delay time.Duration, resolve func()) func() {
 		return a.after(delay, func() {
@@ -203,7 +203,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory,
 		busy:  a.runs.blocksAdmission,
 		after: a.after, closed: func() bool { return a.closed },
-		notify: a.message, flash: a.flashPrompt, report: a.reportWorkbenchIssue,
+		notices: a.status, flash: a.flashPrompt, report: a.reportWorkbenchIssue,
 		cleared: a.confirmation.Reset,
 	}
 	a.composer.drafts.writer = newDraftPersistence(cfg.workbench.SaveDraft, func(result draftPersistenceResult) {
@@ -225,20 +225,21 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.extensions = &localExtensions{
 		host: cfg.pluginHost, issues: cfg.pluginIssues, tasks: a.tasks,
 		session: &a.lifecycle.state, localDirectory: cfg.localDirectory, status: a.status,
-		notify: a.message, commandsChanged: a.registerCommands,
+		commandsChanged: a.registerCommands,
 	}
 	a.configureCompletion(appearance)
 	a.composer.completedEditor = a.newPromptEditor()
 	installDraft(a.composer.Controller(), cfg.initialDraft)
+	a.confirm = &confirmPrompt{stack: a.stack, theme: appearance.theme, session: &a.lifecycle.state}
+	a.buildSessionPicker(appearance.theme, cfg.replayPolicy)
 	a.buildInterface(appearance, cfg.clientVersion)
 	a.prompt.bindEditor()
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
-	a.buildSessionPicker(appearance.theme, cfg.replayPolicy)
 	a.steering = &steerDesk{
 		runtime: a.runtime, workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks, view: a.queueView,
 		options: func() authoring.RunOptions { return a.options },
-		notify:  a.message, report: a.reportWorkbenchIssue,
+		notices: a.status, report: a.reportWorkbenchIssue,
 	}
 	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
@@ -305,7 +306,7 @@ func (a *app) newPromptEditor() completedEditor {
 	appearance := a.appearance
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			Session: newDraftSession(a.message), MaxRows: composerMaxRows,
+			Session: newDraftSession(a.status), MaxRows: composerMaxRows,
 			Placeholder: promptPlaceholder,
 			Gutter:      promptLineNumbers{kit.LineNumbers{Style: appearance.theme.Muted, Separator: appearance.theme.Glyphs.Vertical.String()}},
 			Keys:        a.keys.editor,
@@ -324,15 +325,15 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
 		editor: &a.composer.composerContent, keys: a.keys.application, files: a.composer.localFileCompletion,
 		tasks: a.tasks, commands: &a.commands, theme: appearance.theme,
-		notify: a.message,
-		search: func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
-		detail: func(name string) string { return a.commands.detail(name, a) },
+		notices: a.status,
+		search:  func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
+		detail:  func(name string) string { return a.commands.detail(name, a) },
 	})
 }
 
-func (a *app) interruptForms(run interruptRun, history func() *transcriptHistory, leave func()) *interruptPrompts {
+func (a *app) interruptForms(run interruptRun, to notices, history func() *transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
-		run: run, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
+		run: run, notices: to, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		held: a.heldReviews, stack: a.stack, appearance: a.appearance,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
@@ -363,20 +364,20 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.stack.SetContent(a.stack.layer(a.shell.Element))
 
 	a.queueEditor = newQueueEditor(queueEditorConfig{
-		queue: a.queue, session: &a.lifecycle.state, run: a.runs, view: a.queueView,
+		queue: a.queue, session: &a.lifecycle.state, run: a.runs, notices: a.status, view: a.queueView,
 		stack: a.stack, theme: theme, keys: a.keys.queue, clip: a.loop.Clipboard(),
 		columns: func(space image.Point) int { return a.shell.bounds(space).Dx() },
 	})
 	readerConfig := readerSurfaceConfig{catalog: a.runtime,
 		presentation: a.transcript.blockPresentation, stack: a.stack, loop: a.loop,
-		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
+		tasks: a.tasks, notices: a.sessions,
 		followShell: a.followShell, confirmShell: a.confirmShell,
 	}
 	a.reader = newReaderSurface(readerConfig)
 	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
 	a.activity.working = func() bool { return a.runs.conversation().Busy() }
-	a.prompts = a.interruptForms(a.runs, func() *transcriptHistory { return &a.transcript.history }, nil)
+	a.prompts = a.interruptForms(a.runs, a.status, func() *transcriptHistory { return &a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker()
 	a.buildTimeline()
@@ -385,11 +386,10 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.shellPicker = a.newShellPicker()
 	a.stashes = a.newStashPicker()
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
-	a.search = newLiveSearch(a.stack, theme, a.tasks, a.shell, a.flashPrompt)
+	a.search = newLiveSearch(a.stack, theme, a.tasks, a.shell, a.status)
 	a.search.prompts = a.prompts
 	a.reader.pane.prompts = a.prompts
 	a.reader.pane.find.prompts = a.prompts
-	a.confirm = &confirmPrompt{stack: a.stack, theme: theme, session: &a.lifecycle.state}
 	a.search.listen()
 	a.setWindowTitle()
 }
@@ -405,10 +405,10 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 	a.prompt.transcript = transcript
 	transcript.OnCopy(func(err error) {
 		if err != nil {
-			a.prompt.flash("copy failed: "+statusLineText(err.Error()), 3*time.Second)
+			warnFailed(a.status, "copy", err)
 			return
 		}
-		a.prompt.flash("copied transcript text", 2*time.Second)
+		a.status.tell(copiedToClipboard)
 	})
 }
 
@@ -418,11 +418,11 @@ func (a *app) buildSessionPicker(theme kit.Theme, replayPolicy mutation.ReplayPo
 		promptDrafts: make(map[string]promptDraft), away: make(awaySessions),
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: a.stack, theme: theme,
-		clipboard: a.loop.Clipboard(), notify: a.message, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
+		clipboard: a.loop.Clipboard(), notices: a.status, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo: a.lifecycle.switchSession, awaited: a.announceAway,
 		presentation: func() blockPresentation { return a.transcript.blockPresentation.passive() },
 	}
-	a.sessions.agentEdits = newDraftSession(a.sessions.catalogNotice)
+	a.sessions.agentEdits = newDraftSession(a.sessions)
 }
 
 func (a *app) Element() scene.Element { return a.stack.Element() }
@@ -460,9 +460,10 @@ func (a *app) Close(ctx context.Context) error {
 }
 
 func (a *app) submit() {
+	a.status.tell("")
 	message, err := a.composer.message()
 	if err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	if !message.HasInput() {
@@ -484,15 +485,15 @@ func (a *app) submit() {
 
 func (a *app) dispatchPrompt(message authoring.Message) {
 	if err := a.validateMessageCapabilities(message); err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	if a.operations.Active(sessionChangeOperation) {
-		a.message(sessionChangeOperation.busy().Error())
+		a.status.warn(sessionChangeOperation.busy().Error())
 		return
 	}
 	if a.lifecycle.state.freshness == sessionMissing {
-		a.message(errSessionRequiredForPrompt.Error())
+		a.status.warn(errSessionRequiredForPrompt.Error())
 		return
 	}
 	if a.lifecycle.state.current.Held() {
@@ -507,7 +508,6 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return err
 	}); err != nil {
 		a.reportWorkbenchIssue(workbenchRunOutbox, err)
-		a.message("prompt submission blocked: " + err.Error())
 		return
 	}
 	a.reportWorkbenchIssue(workbenchRunOutbox, nil)
@@ -527,13 +527,13 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 func (a *app) continueWith(message authoring.Message) {
 	draft, err := a.composer.message()
 	if err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	a.lifecycle.continueHeld(func() {
 		current, err := a.composer.message()
 		if err != nil || !current.Equal(draft) {
-			a.message("continued the session, kept the edited draft unsent")
+			a.status.tell("continued the session, kept the edited draft unsent")
 			return
 		}
 		a.dispatchPrompt(message)
@@ -549,16 +549,8 @@ func (a *app) sendNextQueued() {
 		return
 	}
 	if err := a.queueEditor.sendQueuedNow(id); err != nil {
-		a.message(err.Error())
+		warnFailed(a.status, sendPromptAction, err)
 	}
-}
-
-func (a *app) message(label string) {
-	if a.runs.conversation().Phase() == conversation.Running {
-		a.flashPrompt(label)
-		return
-	}
-	a.status.notify(label)
 }
 
 func (a *app) flashPrompt(label string) {
@@ -575,7 +567,7 @@ func (a *app) presentTranscript(transcript *transcriptView) *transcriptView {
 	a.transcript = transcript
 	a.wireTranscript(transcript)
 	if err := a.shell.SetTranscript(transcript); err != nil {
-		a.message("could not focus the prompt: " + err.Error())
+		warnFailed(a.status, "focus the prompt", err)
 	}
 	a.search.listen()
 	return previous

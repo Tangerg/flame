@@ -40,8 +40,8 @@ type steerDesk struct {
 	view         *queueView
 	options      func() authoring.RunOptions
 
-	notify func(string)
-	report func(workbenchConcern, error)
+	notices notices
+	report  func(workbenchConcern, error)
 }
 
 func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, workbench.Draft, error) {
@@ -82,7 +82,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 				err = s.send(request, source.Message, prepared)
 			}
 			if err != nil {
-				s.notify("not sent: " + err.Error())
+				s.notices.warn("not sent: " + err.Error())
 			}
 		},
 	) {
@@ -105,7 +105,7 @@ func (s *steerDesk) send(request authoring.SteerDraft, source authoring.Message,
 		pending, err = runworkflow.StageSteer(s.workbench, s.session.current.ID, request, source, s.replayPolicy, input)
 		return err
 	}); err != nil {
-		s.report(workbenchSteerOutbox, fmt.Errorf("save steer command journal: %w", err))
+		s.report(workbenchSteerOutbox, err)
 		return err
 	}
 	s.report(workbenchSteerOutbox, nil)
@@ -142,7 +142,7 @@ func (s *steerDesk) settle(steer unreadSteer, accepted runworkflow.AcceptedSteer
 	case mutation.OutcomeUnknown(err):
 		s.forget(steer)
 		s.present()
-		s.report(workbenchSteerOutbox, fmt.Errorf("the message to the run is not confirmed: %w", err))
+		s.notices.warn("it is not known whether the run got your message: " + err.Error())
 	default:
 		s.returnUnread([]unreadSteer{steer}, errors.Is(err, protocol.ErrRunStopping) || s.stopped(steer.runID))
 	}
@@ -169,11 +169,7 @@ func (s *steerDesk) acknowledge(steer unreadSteer) {
 	if pending, found := s.workbench.PendingSteer(steer.key.SessionID); !found || pending.CommandID() != steer.commandID {
 		return
 	}
-	err := s.workbench.AcknowledgePendingSteer(steer.key.SessionID, steer.commandID)
-	if err != nil {
-		err = fmt.Errorf("settle accepted steer command: %w", err)
-	}
-	s.report(workbenchSteerOutbox, err)
+	s.report(workbenchSteerOutbox, s.workbench.AcknowledgePendingSteer(steer.key.SessionID, steer.commandID))
 }
 
 // stopped reports that the user ended the Run, so its messages end with it.
@@ -222,7 +218,7 @@ func (s *steerDesk) resolve(steers []unreadSteer) {
 				s.forget(steer)
 			}
 			s.present()
-			s.notify("could not find out whether the run read your message: " + err.Error())
+			warnFailed(s.notices, "find out whether the run read your message", err)
 			s.goOn()
 			return
 		}
@@ -270,7 +266,7 @@ func (s *steerDesk) returnUnread(steers []unreadSteer, stopped bool) {
 	} else {
 		for _, steer := range slices.Backward(steers) {
 			if err := s.queue.EnqueueUnread(steer.key.SessionID, steer.commandID, steer.message, s.options()); err != nil {
-				s.report(workbenchSteerOutbox, fmt.Errorf("keep the unread message: %w", err))
+				s.report(workbenchSteerOutbox, err)
 				continue
 			}
 			s.forget(steer)
@@ -288,12 +284,10 @@ func (s *steerDesk) takeBack(steers []unreadSteer) {
 		s.forget(steer)
 	}
 	if !s.composer.vacant() {
-		s.notify("the agent did not read your last message, it is in the history")
+		s.notices.tell("the agent did not read your last message, it is in the history")
 		return
 	}
-	if err := s.composer.recoverDraft(authoring.Join(messages...)); err != nil {
-		s.report(workbenchDraft, err)
-	}
+	_ = s.composer.recoverDraft(authoring.Join(messages...))
 }
 
 func (s *steerDesk) index(steer unreadSteer) int {

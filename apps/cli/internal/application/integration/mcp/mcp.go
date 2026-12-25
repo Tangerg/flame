@@ -28,7 +28,7 @@ func Resolve(servers []protocol.MCPServer, label string) (protocol.MCPServer, er
 	}
 	switch len(named) {
 	case 0:
-		return protocol.MCPServer{}, fmt.Errorf("MCP server %q not found", label)
+		return protocol.MCPServer{}, errors.New("there is no such MCP server")
 	case 1:
 		return named[0], nil
 	}
@@ -36,7 +36,7 @@ func Resolve(servers []protocol.MCPServer, label string) (protocol.MCPServer, er
 	for i, server := range named {
 		labels[i] = ServerLabel(server)
 	}
-	return protocol.MCPServer{}, fmt.Errorf("%d MCP servers are named %q; use one of %s", len(named), label, strings.Join(labels, ", "))
+	return protocol.MCPServer{}, fmt.Errorf("%d MCP servers have this name, use one of %s", len(named), strings.Join(labels, ", "))
 }
 
 func Target(server protocol.MCPServer) protocol.MCPServerTarget {

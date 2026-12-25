@@ -22,7 +22,7 @@ type workspaceScreens struct {
 }
 
 func (w *workspaceScreens) ShowWorkspaces() {
-	w.runWorkspaceQuery("loading workspaces",
+	w.runWorkspaceQuery("the workspaces",
 		func(ctx context.Context) (readerDocument, error) {
 			values, err := w.service.List(ctx)
 			if err != nil {
@@ -62,7 +62,7 @@ func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 }
 
 func (w *workspaceScreens) showDiff(request workspace.DiffRequest, list func()) {
-	w.reader.show(&readerQuery{status: "loading workspace diff", list: list,
+	w.reader.show(&readerQuery{subject: subjectOf("the diff", " of ", request.Path), list: list,
 		read: func(ctx context.Context) (readerDocument, error) {
 			diff, err := w.service.Diff(ctx, request)
 			if err != nil {
@@ -85,7 +85,7 @@ func (w *workspaceScreens) PreviewWorkspaceFile(root, argument string) error {
 		Workspace: root, Path: selection.path,
 		Range: lineRange, ByteLimit: workspace.DefaultReadByteLimit(),
 	}
-	w.runWorkspaceQuery("loading file preview",
+	w.runWorkspaceQuery("the preview of "+request.Path,
 		func(ctx context.Context) (readerDocument, error) {
 			content, err := w.service.Read(ctx, request)
 			if err != nil {
@@ -109,7 +109,7 @@ func (w *workspaceScreens) SearchWorkspace(root, argument string) error {
 		Workspace: root, Query: selection.query, Path: selection.path, Limit: selection.limit,
 		ScanAll: selection.scanAll,
 	}
-	w.runWorkspaceQuery("searching workspace",
+	w.runWorkspaceQuery(subjectOf("the search results", " in ", request.Path),
 		func(ctx context.Context) (readerDocument, error) {
 			result, err := w.service.Search(ctx, request)
 			if err != nil {
@@ -148,7 +148,7 @@ func (w *workspaceScreens) BrowseWorkspace(root, argument string) error {
 		Workspace: root, Path: selection.path, Glob: selection.glob,
 		Recursive: selection.recursive, IncludeIgnored: selection.includeIgnored,
 	}
-	w.runWorkspaceQuery("browsing workspace",
+	w.runWorkspaceQuery(subjectOf("the files", " in ", request.Path),
 		func(ctx context.Context) (readerDocument, error) {
 			listing, err := w.service.Files(ctx, request)
 			if err != nil {
@@ -201,7 +201,7 @@ func (w *workspaceScreens) ReadWorkspaceFile(root, argument string) error {
 		Workspace: root, Path: selection.path,
 		Range: selection.lineRange, ByteLimit: selection.byteLimit,
 	}
-	w.runWorkspaceQuery("reading workspace file",
+	w.runWorkspaceQuery(request.Path,
 		func(ctx context.Context) (readerDocument, error) {
 			content, err := w.service.Read(ctx, request)
 			if err != nil {
@@ -216,8 +216,16 @@ func (w *workspaceScreens) ReadWorkspaceFile(root, argument string) error {
 	return nil
 }
 
-func (w *workspaceScreens) runWorkspaceQuery(status string, read func(context.Context) (readerDocument, error)) {
-	w.reader.show(&readerQuery{status: status, read: read})
+// subjectOf names the path that the user gave, which may be what is wrong.
+func subjectOf(content, relation, path string) string {
+	if path == "" {
+		return content
+	}
+	return content + relation + path
+}
+
+func (w *workspaceScreens) runWorkspaceQuery(subject string, read func(context.Context) (readerDocument, error)) {
+	w.reader.show(&readerQuery{subject: subject, read: read})
 }
 
 func paragraphDocument(title, detail string, lines []string) readerDocument {

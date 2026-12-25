@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/dustin/go-humanize"
 )
 
 // Folding is a view of one committed edit. The editor keeps the original text,
@@ -67,7 +68,7 @@ func (p *promptView) pasteClipboard() {
 		if err == nil {
 			p.foldPaste(before)
 		} else if err != base.ErrPasteStale {
-			p.composer.notify("paste: " + err.Error())
+			warnFailed(p.composer.notices, "paste", err)
 		}
 	}
 	if err := editor.Paste(p.composer.ctx, complete); err != nil {
@@ -90,11 +91,11 @@ func (p *promptView) foldPaste(before uint64) {
 		if width <= 0 || text.Width(inserted) <= width*composerMaxRows {
 			return
 		}
-		label = formatRuntimeBytes(len(inserted))
+		label = humanize.IBytes(uint64(len(inserted)))
 	}
 	message, err := p.composer.message()
 	if err != nil {
-		p.composer.notify(err.Error())
+		p.composer.notices.warn(err.Error())
 		return
 	}
 	if _, _, command := parseSlashCommand(message.Text); command || !message.HasTextInput() {

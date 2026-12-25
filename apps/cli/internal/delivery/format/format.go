@@ -60,6 +60,18 @@ func Elapsed(d time.Duration) (amount int, unit string, recent bool) {
 	}
 }
 
+// Ago says how long ago something was.
+func Ago(at time.Time) string {
+	if at.IsZero() {
+		return "-"
+	}
+	amount, unit, recent := Elapsed(time.Since(at))
+	if recent {
+		return "just now"
+	}
+	return strconv.Itoa(amount) + unit + " ago"
+}
+
 func Thousands(value int64) string {
 	return Digits(strconv.FormatInt(value, 10))
 }
@@ -135,7 +147,10 @@ func Usage(usage conversation.Usage) string {
 	if usage.Empty() {
 		return ""
 	}
-	parts := []string{Tokens(usage.Tokens)}
+	var parts []string
+	if usage.Tokens.Completeness != protocol.UsageUnknown {
+		parts = append(parts, Tokens(usage.Tokens))
+	}
 	if usage.Steps > 0 {
 		parts = append(parts, "steps "+strconv.Itoa(usage.Steps))
 	}

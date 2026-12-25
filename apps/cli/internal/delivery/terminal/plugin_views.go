@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -53,11 +55,11 @@ func (p *pluginScreens) loadPluginViews() {
 		}),
 		func(result pluginview.ViewCatalog, err error) {
 			if err != nil {
-				p.message(err.Error())
+				warnFailed(p, "read the views of the plugins", err)
 				return
 			}
-			for _, problem := range result.Problems {
-				p.message(problem.Error())
+			if len(result.Problems) > 0 {
+				p.warn(errors.Join(result.Problems...).Error())
 			}
 			p.views = result.Views
 			if p.open != nil && !p.viewAvailable(p.open.view) {
@@ -113,10 +115,10 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 		if err := p.commands.add(view.InstallationID, descriptor, "", func(argument string, accept func()) {
 			accept()
 			if err := run(argument); err != nil {
-				p.message(err.Error())
+				p.warn(err.Error())
 			}
 		}, available); err != nil {
-			p.message(err.Error())
+			p.warn(err.Error())
 		}
 	}
 }
@@ -205,7 +207,7 @@ func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Con
 	}
 	command := p.commandName(view)
 	query := &readerQuery{
-		status: "loading " + strings.ToLower(view.Title), watch: watch,
+		subject: strings.ToLower(view.Title), watch: watch,
 		available: func() bool { return p.viewAvailable(view) },
 		read: func(ctx context.Context) (readerDocument, error) {
 			page, err := p.readPluginView(ctx, view, here, form)
@@ -360,11 +362,11 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 		},
 		func(row pluginview.Row, err error) {
 			if err != nil {
-				p.message(err.Error())
+				warnFailed(p, "find "+key+" in "+view.Title, err)
 				return
 			}
 			if err := p.preparePluginViewAction(view, here, action, row, row.Text(view.List.Key)); err != nil {
-				p.message(err.Error())
+				p.warn(err.Error())
 			}
 		},
 	)
@@ -388,9 +390,9 @@ func selectPluginViewRow(view pluginview.View, rows []pluginview.Row, key string
 	case 1:
 		return prefixed[0], nil
 	case 0:
-		return nil, fmt.Errorf("%s has no %s %s", view.Title, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()), key)
+		return nil, fmt.Errorf("there is no such %s", strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()))
 	default:
-		return nil, fmt.Errorf("%s %s matches %d rows", strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()), key, len(prefixed))
+		return nil, fmt.Errorf("it matches %d rows", len(prefixed))
 	}
 }
 
@@ -434,9 +436,13 @@ func (p *pluginScreens) requireFreeAction(view pluginview.View, action protocol.
 		return workbench.ErrUnavailable
 	}
 	if pending, found := p.workbench.PendingInstalledCommand(pluginViewSlot(view, action, key)); found {
-		return fmt.Errorf("previous %s unconfirmed · /plugins check %s", action.Title, pending.CommandID)
+		return errors.New(unconfirmedAction(action, pending.CommandID))
 	}
 	return nil
+}
+
+func unconfirmedAction(action protocol.PluginTerminalAction, command authoring.CommandID) string {
+	return action.Title + " is not confirmed, check it with /plugins check " + string(command)
 }
 
 func pluginViewSlot(view pluginview.View, action protocol.PluginTerminalAction, key string) string {
@@ -445,11 +451,11 @@ func pluginViewSlot(view pluginview.View, action protocol.PluginTerminalAction, 
 
 func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string, form map[string]string) {
 	if err := p.requireFreeAction(view, action, key); err != nil {
-		p.message(err.Error())
+		p.warn(err.Error())
 		return
 	}
 	slot := pluginViewSlot(view, action, key)
-	p.status.notify(strings.ToLower(action.Title) + format.Separator + view.Title)
+	p.tell(strings.ToLower(action.Title) + format.Separator + view.Title)
 	started := p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (struct{}, error) {
 			request, err := view.ActionRequest(action, here, row, form)
@@ -464,21 +470,21 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 		},
 		func(_ struct{}, err error) {
 			if err != nil {
-				message := action.Title + " failed: " + err.Error()
+				problem := action.Title + " failed"
 				if p.workbench != nil {
 					if pending, found := p.workbench.PendingInstalledCommand(slot); found {
-						message = action.Title + " unconfirmed · /plugins check " + string(pending.CommandID) + " · " + err.Error()
+						problem = unconfirmedAction(action, pending.CommandID)
 					}
 				}
-				p.message(message)
+				p.warn(problem + ": " + err.Error())
 				return
 			}
-			p.message(view.Title + format.Separator + strings.ToLower(action.Title) + " done")
+			p.tell(view.Title + format.Separator + strings.ToLower(action.Title) + " done")
 			p.reader.reload()
 		},
 	)
 	if !started {
-		p.message("another plugin view action is running")
+		p.warn(pluginViewOperation.busy().Error())
 	}
 }
 

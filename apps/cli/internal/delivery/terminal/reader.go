@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"cmp"
 	"fmt"
 	"image"
 	"slices"
@@ -55,23 +54,22 @@ type readerPane struct {
 	clipboard base.Clipboard
 	keys      *keymap.Map
 
-	content        *base.Transcript
-	scroll         *base.Scroll
-	selection      *base.Selection
-	group          *scene.Group
-	surface        *kit.Transcript
-	window         base.TranscriptView
-	rows           int
-	search         readingSearch
-	refreshFailure string
-	mode           readerMode
-	title          func() string
-	detail         string
-	prose          bool
-	live           bool
-	alternate      string
-	shellAction    keymap.Action
-	confirmShell   func(keymap.Action)
+	content      *base.Transcript
+	scroll       *base.Scroll
+	selection    *base.Selection
+	group        *scene.Group
+	surface      *kit.Transcript
+	window       base.TranscriptView
+	rows         int
+	search       readingSearch
+	mode         readerMode
+	title        func() string
+	detail       string
+	prose        bool
+	live         bool
+	alternate    string
+	shellAction  keymap.Action
+	confirmShell func(keymap.Action)
 
 	find         *findBar
 	prompts      *interruptPrompts
@@ -81,8 +79,11 @@ type readerPane struct {
 	quote        func(string)
 	resume       func()
 	metadata     string
-	copyNotice   string
 	footer       scene.Snapshot[readerFooter]
+
+	said notice
+	// outdated says why the page no longer follows its source.
+	outdated string
 }
 
 // readerSelection is what the reader's own actions apply to.
@@ -136,8 +137,10 @@ func (r *readerPane) placement() readerPlacement {
 // A nil placement refreshes the current view. Opening a document or switching
 // between details and output supplies the destination's own reading state.
 func (r *readerPane) replace(document readerDocument, placement *readerPlacement) {
-	r.refreshFailure = ""
-	r.copyNotice = ""
+	r.outdated = ""
+	if placement != nil {
+		r.said = notice{}
+	}
 	r.detail = strings.TrimSpace(document.Detail)
 	r.prose, r.live, r.alternate = document.prose, document.live, document.alternate
 	r.shellAction = document.shellAction
@@ -217,6 +220,7 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 		scene.Item{Element: view.Element(), Paint: r.drawBody},
 		// Paint after the body, whose rows the progress counts.
 		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: r.drawFooter, Handle: r.clickFooter})},
+		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { drawNotice(frame.View, r.notice()) }})},
 	); err != nil {
 		panic(err)
 	}
@@ -230,14 +234,45 @@ func (r *readerPane) layout(space image.Point) []image.Rectangle {
 		gap = 1
 	}
 	page := image.Rect(margin, edge, space.X-margin, space.Y-edge)
-	heading, body, footer := page, page, page
+	heading, body, footer, said := page, page, page, page
 	heading.Max.Y = min(page.Min.Y+r.heading(page.Dx()).HeightForWidth(page.Dx()), page.Max.Y)
 	footer.Min.Y = max(page.Max.Y-1, heading.Max.Y)
-	body.Min.Y, body.Max.Y = heading.Max.Y+gap, footer.Min.Y-gap
+	body.Min.Y = heading.Max.Y + gap
 	if r.find.bar.Alive() {
-		body.Max.Y, footer = page.Max.Y-findBarHeight-gap, image.Rectangle{}
+		body.Max.Y = page.Max.Y - findBarHeight - gap
+		return []image.Rectangle{heading, body, {}, {}}
 	}
-	return []image.Rectangle{heading, body, footer}
+	said.Max.Y = footer.Min.Y
+	rows := r.notice().HeightForWidth(page.Dx())
+	said.Min.Y = max(said.Max.Y-rows, min(body.Min.Y+1, said.Max.Y))
+	if rows <= gap {
+		gap -= rows
+	}
+	body.Max.Y = max(said.Min.Y-gap, min(body.Min.Y+1, said.Min.Y))
+	return []image.Rectangle{heading, body, footer, said}
+}
+
+// notice takes the gap above the keys when it fits there, which keeps the text
+// in place.
+func (r *readerPane) notice() markedText {
+	shown := r.said
+	switch {
+	case !shown.empty():
+	case r.outdated != "":
+		shown = newWarning(r.outdated)
+	case r.search.problem != nil && !r.search.Pending(r.window.Content):
+		shown = newWarning("could not search this page: " + r.search.problem.Error())
+	}
+	return shown.paragraph(r.theme, "", r.theme.Text)
+}
+
+func (r *readerPane) tell(message string) { r.say(newNotice(message)) }
+
+func (r *readerPane) warn(message string) { r.say(newWarning(message)) }
+
+func (r *readerPane) say(latest notice) {
+	r.said = latest
+	r.group.Element().Invalidate()
 }
 
 // Details follow the title until they need rows of their own. Output always
@@ -291,22 +326,13 @@ func (s reviewShortcut) draw(view grid.View, theme kit.Theme, controls *[]footer
 func (r *readerPane) drawFooter(frame scene.Frame) {
 	shown := readerFooter{footerControls{query: r.search.Query(), review: r.prompts.shortcut()}, r.selected(), r.rows}
 	width := shown.review.draw(frame.View, r.theme, &shown.controls)
-	ellipsis := r.theme.Glyphs.Ellipsis
-	problem := r.refreshFailure
-	if problem == "" && r.search.problem != nil && !r.search.Pending(r.window.Content) {
-		problem = "search: " + statusLineText(r.search.problem.Error())
+	progress := text.Of(r.progress(shown), r.theme.Subtle).Truncate(width, r.theme.Glyphs.Ellipsis)
+	progress.Draw(frame.View, width-progress.Width(), 0)
+	if used := progress.Width(); used > 0 {
+		width -= used + controlGap
 	}
-	if problem != "" {
-		text.Of(problem, r.theme.Danger).Truncate(width, ellipsis).Draw(frame.View, 0, 0)
-	} else {
-		progress := text.Of(cmp.Or(r.copyNotice, r.progress(shown)), r.theme.Subtle).Truncate(width, ellipsis)
-		progress.Draw(frame.View, width-progress.Width(), 0)
-		if used := progress.Width(); used > 0 {
-			width -= used + controlGap
-		}
-		keys := frame.View.Sub(grid.Area(0, 0, max(width, 0), 1))
-		shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, r.hints(shown, width), keyHint{})...)
-	}
+	keys := frame.View.Sub(grid.Area(0, 0, max(width, 0), 1))
+	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, r.hints(shown, width), keyHint{})...)
 	r.footer.Stage(frame, shown)
 }
 
@@ -399,7 +425,8 @@ func (r *readerPane) keyPair(one, other keymap.Action) string {
 }
 
 func (r *readerPane) RefreshFailed(message string) {
-	r.refreshFailure = message
+	r.outdated = message
+	r.group.Element().Invalidate()
 }
 
 func (r *readerPane) Find(query string) {
@@ -411,7 +438,7 @@ func (r *readerPane) copy() {
 	layout := r.content.Layout()
 	value, err := r.selection.Text(layout)
 	if err != nil {
-		r.copyNotice = "could not read selection: " + statusLineText(err.Error())
+		warnFailed(r, "copy", err)
 		return
 	}
 	switch {
@@ -439,11 +466,11 @@ func (r *readerPane) changedText(layout base.TranscriptLayout) string {
 
 func (r *readerPane) copyValue(value string) {
 	if value == "" {
-		r.copyNotice = "nothing to copy"
+		r.tell("there is nothing to copy")
 	} else if err := r.clipboard.Copy(value); err != nil {
-		r.copyNotice = "copy failed: " + statusLineText(err.Error())
+		warnFailed(r, "copy", err)
 	} else {
-		r.copyNotice = "copied reader text"
+		r.tell(copiedToClipboard)
 	}
 }
 

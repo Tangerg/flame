@@ -94,16 +94,16 @@ func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {
 	case <-ctx.Done():
 		t.Fatal("terminal did not read the committed fork", context.Cause(ctx))
 	}
-	acknowledgement := "forked session · " + title
+	acknowledgement := "forked the session · " + title
 	host.Shows(t, acknowledgement+" · opening")
 	if cancelOpening {
 		if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
 			t.Fatal("terminal refused to cancel opening the fork")
 		}
-		host.Shows(t, acknowledgement+" · opening canceled")
+		host.Shows(t, acknowledgement+" · not opened")
 	} else {
 		close(release)
-		host.Shows(t, acknowledgement+" · could not open")
+		host.Shows(t, acknowledgement+" · could not open it")
 	}
 	if !host.Type("/sessions") || !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open Sessions")
@@ -177,7 +177,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	}
 	invokeTerminalAction(t, host, "/relocate "+t.TempDir())
 	host.Shows(t, otherWorkspace)
-	host.Shows(t, "relocating session failed:")
+	host.Shows(t, "could not relocate the session:")
 	stored, err := connection.GetSession(t.Context(), source.ID)
 	if err != nil || !stored.Session.Equal(other) {
 		t.Fatalf("stale relocation replaced the committed session: %+v, %v", stored.Session, err)
@@ -204,7 +204,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 		t.Fatal("terminal refused the model selection")
 	}
 	host.Shows(t, title)
-	host.Shows(t, "selecting model failed:")
+	host.Shows(t, "could not change the model:")
 	stored, err = connection.GetSession(t.Context(), source.ID)
 	if err != nil || !stored.Session.Equal(other) {
 		t.Fatalf("stale terminal edits replaced the committed session: %+v, %v", stored.Session, err)
@@ -218,7 +218,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	}
 	close(notifications)
 	host.Shows(t, title)
-	host.Shows(t, "selecting model failed:")
+	host.Shows(t, "could not change the model:")
 }
 
 type delayedSessionNotifications struct {

@@ -45,8 +45,8 @@ func (s *sessionCenterPane) page() scene.Element {
 			Paint:    func(frame scene.Frame) { frame.Fill(frame.Bounds(), grid.Style{}) },
 			Shortcut: onKey(s.handleKey),
 			Preview: func(event scene.Event) scene.EventResult {
-				if key, ok := event.Input().(input.Key); ok && key.Down() {
-					d.told = ""
+				if key, ok := event.Input().(input.Key); ok && key.Down() && d.said.read() {
+					d.said = notice{}
 				}
 				return event.Result(false)
 			},
@@ -66,7 +66,7 @@ func (s *sessionCenterPane) layout(space scene.Space, _ []scene.Item) []image.Re
 	hintRows := hintHeight(space.X, space.Y)
 	overhead, width := s.inputBox().Overhead(), page.Dx()
 	inputRows := overhead.Y + d.editor.HeightForWidth(max(0, width-overhead.X))
-	headerRows, noticeRows := 1+gap, 1
+	headerRows, noticeRows := 1+gap, d.said.paragraph(d.theme, "", d.theme.Text).HeightForWidth(row(0, 1).Dx())
 	if page.Dy() < headerRows+dashboardMinRows+noticeRows+inputRows+hintRows {
 		headerRows = 0
 	}
@@ -120,8 +120,7 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 }
 
 func (d *agentDashboard) drawNotice(view grid.View) {
-	width, _ := view.Size()
-	text.Of(d.told, d.theme.Text).Truncate(width, d.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
+	drawNotice(view, d.said.paragraph(d.theme, "", d.theme.Text))
 }
 
 // drawAgent shows the current agent, or the keys of the dashboard in its place.

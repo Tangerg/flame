@@ -27,8 +27,8 @@ func workspaceFailure(err error) (error, bool) {
 		return protocol.ErrPathForbidden, true
 	case errors.Is(err, workspaceapp.ErrPageCursor):
 		return protocol.ErrCursorInvalid, true
-	case errors.Is(err, workspaceapp.ErrUnsupportedFile):
-		return protocol.NewFailure(protocol.ErrMediaUnsupported, "file is not supported in this mode", err), true
+	case errors.Is(err, workspaceapp.ErrUnsupportedFile), errors.Is(err, workspaceapp.ErrNotRegularFile):
+		return protocol.NewFailure(protocol.ErrMediaUnsupported, err.Error(), err), true
 	case errors.Is(err, workspaceapp.ErrWorkspaceChanged):
 		return protocol.ErrWorkspaceChanged, true
 	case errors.Is(err, workspaceapp.ErrVCSBaseUnknown):
@@ -38,7 +38,7 @@ func workspaceFailure(err error) (error, bool) {
 		errors.Is(err, workspaceapp.ErrWatchLimit),
 		errors.Is(err, workspaceapp.ErrInvalidFileRange),
 		errors.Is(err, workspaceapp.ErrFileReadTooLarge),
-		errors.Is(err, workspaceapp.ErrInvalidFileListPath),
+		errors.Is(err, workspaceapp.ErrNotDirectory),
 		errors.Is(err, workspaceapp.ErrInvalidFileGlob),
 		errors.Is(err, workspaceapp.ErrInvalidFileNameQuery),
 		errors.Is(err, workspaceapp.ErrInvalidGrepQuery),

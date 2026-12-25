@@ -54,7 +54,7 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 
 func (d *agentDashboard) focusEditor() bool {
 	if err := d.editor.Element().RequestFocusFirst(); err != nil {
-		d.notice("focus agent input: " + err.Error())
+		warnFailed(d.notices, "focus the reply", err)
 		return false
 	}
 	return true
@@ -71,7 +71,7 @@ func (s *sessionCenterPane) focusOverview() {
 	d := s.dashboard
 	d.selectTarget(agentTarget{sessionID: s.previewID})
 	if err := s.picker.Query().Element().RequestFocusFirst(); err != nil {
-		d.notice("focus agent list: " + err.Error())
+		warnFailed(d.notices, "focus the list", err)
 	}
 }
 
@@ -95,9 +95,10 @@ func (s *sessionCenterPane) canChooseWorktree() bool {
 
 func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	d := s.dashboard
+	d.notices.tell("")
 	message, err := d.editor.message()
 	if err != nil {
-		d.notice(err.Error())
+		d.notices.warn(err.Error())
 		return
 	}
 	target := d.target
@@ -105,7 +106,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 	if target.workspace == "" {
 		session, ok := s.picker.List().Current()
 		if !ok || session.ID != target.sessionID {
-			d.notice("select an agent to reply")
+			d.notices.warn(errNoAgentSelected.Error())
 			return
 		}
 		if message.IsEmpty() {
@@ -115,7 +116,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if !command && session.Status == protocol.SessionStatusWaiting {
-			d.notice("return to the list to review pending decisions")
+			d.notices.warn("return to the list to review pending decisions")
 			return
 		}
 	}
@@ -129,7 +130,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 		return
 	}
 	if err := d.send(target, message, attach); err != nil {
-		d.notice(err.Error())
+		d.notices.warn(err.Error())
 		return
 	}
 	d.editor.Controller().Restore(base.EditorSnapshot{})

@@ -23,7 +23,7 @@ type projectedError struct {
 func (p projectedError) Error() string {
 	switch {
 	case p.problem != nil:
-		return failure.String(p.problem)
+		return failure.Explain(p.problem)
 	case errors.Is(p.kind, conversation.ErrDisconnected):
 		// The request and the socket are named once, when the CLI connects.
 		return conversation.ErrDisconnected.Error()
@@ -110,13 +110,23 @@ func classifyError(err error) error {
 	if errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || transportFailure {
 		kind = errors.Join(kind, authoring.ErrCommandOutcomeUnknown)
 	}
-	var problem *protocol.FailureData
-	if source, ok := errors.AsType[protocol.Failure](err); ok {
-		data := source.Problem()
-		problem = &data
-	}
+	problem := reportedProblem(err)
 	if kind == nil && problem == nil {
 		return err
 	}
 	return projectedError{kind: kind, source: err, problem: problem}
+}
+
+func reportedProblem(err error) *protocol.FailureData {
+	if source, ok := errors.AsType[protocol.Failure](err); ok {
+		problem := source.Problem()
+		return &problem
+	}
+	if refusal, ok := errors.AsType[*runtimeclient.TransportError](err); ok && refusal.Problem != nil {
+		return &refusal.Problem.Failure
+	}
+	if kind, ok := errors.AsType[protocol.ProblemKind](err); ok {
+		return &protocol.FailureData{Code: kind.Code()}
+	}
+	return nil
 }

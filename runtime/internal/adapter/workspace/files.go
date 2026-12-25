@@ -133,7 +133,7 @@ func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspa
 	case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
 		return nil, false, nil
 	case errors.Is(err, git.ErrResultTooLarge):
-		return nil, false, fmt.Errorf("%w: %w", workspaceapp.ErrFileListTooLarge, err)
+		return nil, false, workspaceapp.ErrFileListTooLarge
 	case err != nil:
 		return nil, false, err
 	}
@@ -178,7 +178,7 @@ func resolveFileSelection(root session.Workspace, sub string) (fileSelection, er
 		sub = ""
 	}
 	if path.IsAbs(sub) {
-		return fileSelection{}, fmt.Errorf("%w: %q is not relative to the workspace", workspaceapp.ErrInvalidFileListPath, sub)
+		return fileSelection{}, workspaceapp.ErrPathOutsideRoot
 	}
 	physicalRoot := root.Path()
 	physicalPath, err := filesystem.ResolvePath(physicalRoot, filepath.FromSlash(sub))
@@ -190,17 +190,14 @@ func resolveFileSelection(root session.Workspace, sub string) (fileSelection, er
 		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
 	}
 	if !inside {
-		return fileSelection{}, fmt.Errorf("%w: %q escapes the workspace", workspaceapp.ErrInvalidFileListPath, sub)
+		return fileSelection{}, workspaceapp.ErrPathOutsideRoot
 	}
 	info, err := os.Stat(physicalPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return fileSelection{}, fmt.Errorf("%w: %q does not exist", workspaceapp.ErrInvalidFileListPath, sub)
-	}
 	if err != nil {
 		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
 	}
 	if !info.IsDir() && !info.Mode().IsRegular() {
-		return fileSelection{}, fmt.Errorf("%w: %q is not a regular file or directory", workspaceapp.ErrInvalidFileListPath, sub)
+		return fileSelection{}, workspaceapp.ErrNotDirectory
 	}
 	physical, err := filepath.Rel(physicalRoot, physicalPath)
 	if err != nil {
@@ -274,7 +271,7 @@ func readDirectoryEntries(root *os.Root, directory string, limit int) (_ []fs.Di
 	dir, _, err := filesystem.OpenDirectoryAt(root, name)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, filesystem.ErrNotDirectory) || errors.Is(err, filesystem.ErrChanged) {
-			return nil, fmt.Errorf("%w: %q: %w", workspaceapp.ErrInvalidFileListPath, directory, err)
+			return nil, fmt.Errorf("%w: %q: %w", workspaceapp.ErrWorkspaceChanged, directory, err)
 		}
 		return nil, fmt.Errorf("list %q: %w", directory, err)
 	}
@@ -292,7 +289,7 @@ func readDirectoryEntries(root *os.Root, directory string, limit int) (_ []fs.Di
 		return nil, fmt.Errorf("list %q: %w", directory, err)
 	}
 	if len(children) > limit {
-		return nil, fmt.Errorf("%w: more than %d entries in %q", workspaceapp.ErrFileListTooLarge, limit, directory)
+		return nil, workspaceapp.ErrFileListTooLarge
 	}
 	return children, nil
 }
@@ -310,7 +307,7 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 		pendingDirectories = pendingDirectories[1:]
 		children, err := readDirectoryEntries(scope.handle, directory, maximumEntries-visitedEntries)
 		if err != nil {
-			return nil, fmt.Errorf("walk %q: %w", scope.physical, err)
+			return nil, err
 		}
 		visitedEntries += len(children)
 		for _, child := range children {

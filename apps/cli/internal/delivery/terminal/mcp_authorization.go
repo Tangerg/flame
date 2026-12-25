@@ -9,12 +9,15 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const mcpAuthorizationCommand = "mcp-auth"
+const (
+	mcpAuthorizationCommand = "mcp-auth"
+	followSignIn            = "follow the sign-in to "
+)
 
 type mcpAuthorizationStart struct {
 	target    protocol.MCPServerTarget
@@ -55,35 +58,35 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 			if original.target.Version != "" && mutation.AcknowledgementUncertain(err) ||
 				(recovering && errors.Is(err, authoring.ErrCommandNotDispatched)) {
 				m.pendingAuthorizationStarts[label] = original
-				m.message("MCP authorization outcome unknown · repeat /" + mcpAuthorizationCommand + " " + label + ": " + err.Error())
+				m.warn("the sign-in to " + label + " is not confirmed, repeat it with /" + mcpAuthorizationCommand + " " + label)
 				return
 			}
 			delete(m.pendingAuthorizationStarts, label)
 			if err != nil {
 				if mutation.OutcomeUnknown(err) {
-					m.message("MCP authorization outcome unknown · could not recover " + label + ": " + err.Error())
+					m.warn("it is not known whether the sign-in to " + label + " has started: " + err.Error())
 				} else {
-					m.message("start MCP authorization failed: " + err.Error())
+					warnFailed(m, "start the sign-in to "+label, err)
 				}
 				return
 			}
-			view := &readerQuery{status: "MCP authorization"}
+			view := &readerQuery{}
 			if m.session.context.current(presentation) {
 				m.reader.open(view, paragraphDocument("MCP authorization", "reading authorization status", []string{
 					"attempt  " + reference.ID,
-					"server   " + reference.Server,
+					"server   " + conversation.MCPServerName(reference.Server),
 				}))
 			}
 			m.observeMCPAuthorization(reference, view, "")
 		},
 	)
 	if !started {
-		return errors.New("another MCP authorization is running")
+		return mcpAuthorizationOperation.busy()
 	}
 	if recovering {
-		m.status.notify("checking original MCP authorization " + label)
+		m.tell("checking the sign-in to " + label)
 	} else {
-		m.status.notify("starting MCP authorization " + label)
+		m.tell("starting the sign-in to " + label)
 	}
 	return nil
 }
@@ -95,7 +98,7 @@ func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReferenc
 		}),
 		func(attempt protocol.MCPAuthDetail, err error) {
 			if err != nil {
-				m.message("observe MCP authorization failed: " + err.Error())
+				warnFailed(m, followSignIn+conversation.MCPServerName(reference.Server), err)
 				return
 			}
 			m.reader.update(view, mcpAuthorizationDocument(attempt))
@@ -103,19 +106,32 @@ func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReferenc
 				m.observeMCPAuthorization(reference, view, attempt.Attempt.Version)
 				return
 			}
-			m.message("MCP authorization " + string(attempt.Attempt.State) + format.Separator + attempt.Attempt.ServerID)
+			m.tellSignIn(attempt.Attempt)
 		},
 	)
 	if !started {
-		m.message("could not observe MCP authorization " + reference.ID)
+		warnFailed(m, followSignIn+conversation.MCPServerName(reference.Server), mcpAuthorizationOperation.busy())
 	}
+}
+
+func (m *mcpScreens) tellSignIn(attempt protocol.MCPAuthorization) {
+	server := conversation.MCPServerName(attempt.ServerID)
+	if attempt.State == protocol.MCPAuthorizationConnected {
+		m.tell("signed in to " + server)
+		return
+	}
+	notice := "the sign-in to " + server + " " + string(attempt.State)
+	if attempt.Problem != nil {
+		notice += ": " + attempt.Problem.Message
+	}
+	m.warn(notice)
 }
 
 func mcpAuthorizationDocument(detail protocol.MCPAuthDetail) readerDocument {
 	attempt := detail.Attempt
 	lines := []string{
 		"attempt  " + attempt.ID,
-		"server   " + attempt.ServerID,
+		"server   " + conversation.MCPServerName(attempt.ServerID),
 		"status   " + string(attempt.State),
 		"started  " + attempt.CreatedAt.Format(time.RFC3339),
 	}

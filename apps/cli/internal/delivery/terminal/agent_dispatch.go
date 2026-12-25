@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -84,7 +83,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		delivery.attach = b.pane.dashboard
 	}
 	if params.Opening != nil {
-		b.catalogNotice("dispatching new agent")
+		b.tell("dispatching new agent")
 		b.startAgentTurn(id)
 	} else {
 		b.checkAgentQueue(id)
@@ -204,7 +203,7 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 			if b.dashboardOpen() {
 				b.pane.showOpening(opened.SessionID, command.Message)
 			}
-			b.catalogNotice("agent dispatched")
+			b.tell("agent dispatched")
 		}
 		b.refreshOpenCatalog()
 		b.leave(opened.SessionID)
@@ -234,11 +233,11 @@ func (b *sessionBrowser) restQueue(id string) {
 
 func (b *sessionBrowser) pauseDelivery(id string, err error) {
 	b.restQueue(id)
-	notice := "could not send the reply, open the session to review: %v"
+	action := "send the reply, open the session to review it"
 	if head, found := b.workbench.Queue().Head(id); found && head.Command.Opening != nil {
-		notice = "could not start the agent, ctrl+y to review: %v"
+		action = "start the agent, ctrl+y to review it"
 	}
-	b.catalogNotice(fmt.Sprintf(notice, err))
+	warnFailed(b, action, err)
 }
 
 // checkAgentTransfer refuses to open a session while its deletion, its answers
@@ -265,11 +264,11 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {
 		if err != nil {
-			b.catalogNotice("could not stop the run: " + err.Error())
+			warnFailed(b, "stop the run", err)
 		}
 		b.refreshOpenCatalog()
 	}) {
-		b.catalogNotice(slot.busy().Error())
+		b.warn(slot.busy().Error())
 	}
 }
 
@@ -284,7 +283,7 @@ func (a *app) reviewAgentOpenings() {
 	b := a.sessions
 	items := b.pendingOpenings()
 	if len(items) == 0 {
-		b.catalogNotice("no pending new agents")
+		b.tell("no pending new agents")
 		return
 	}
 	slices.SortFunc(items, func(left, right workbench.PendingRun) int {
@@ -306,7 +305,7 @@ func (a *app) reviewAgentOpenings() {
 				a.confirm.ask("Send the original prompt again?", "Retry", content, func() {
 					current, ok := a.queue.Head(id)
 					if !ok || current.Command.CommandID != command.CommandID || b.deliveries[id] != nil {
-						b.catalogNotice("pending agent changed")
+						b.warn("the pending agent has changed, open the list again")
 						return
 					}
 					b.deliveries[id] = newAgentDelivery(queueProgress{called: current.EntryID})

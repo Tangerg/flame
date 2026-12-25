@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
-	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -18,7 +17,6 @@ const (
 	compactDialogColumns = 68
 	dialogColumns        = 92
 	dialogRows           = 24
-	noticeMaxRows        = 3
 )
 
 // dialogConfig describes a dialog: its title on a quiet frame, the content, and
@@ -56,7 +54,7 @@ type dialogFrame struct {
 	// gap sets the content apart from the title and the keys on a terminal with
 	// rows to spare.
 	gap    int
-	notice text.Line
+	notice notice
 }
 
 func (w *workspaceScene) dialog(config dialogConfig) *dialogFrame {
@@ -67,7 +65,7 @@ func (w *workspaceScene) dialog(config dialogConfig) *dialogFrame {
 		Content: scene.NewGroup(scene.GroupConfig{
 			Items: []scene.Item{
 				{Element: config.content},
-				{Element: scene.NewElement(scene.ElementConfig{Paint: d.paintNotice})},
+				{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { drawNotice(frame.View, d.said()) }})},
 				{Element: newKeyHintRow(w.theme, d.keys, d.note, d.run)},
 			},
 			Element: scene.ElementConfig{Measure: layout.MeasureRows(d.height), Preview: d.pass},
@@ -93,18 +91,18 @@ func (d *dialogFrame) Show() bool {
 }
 
 // tell shows a notice above the keys. An empty one takes the last away.
-func (d *dialogFrame) tell(message string) { d.setNotice(message, d.theme.Text) }
+func (d *dialogFrame) tell(message string) { d.setNotice(newNotice(message)) }
 
-func (d *dialogFrame) warn(message string) { d.setNotice(message, d.theme.Danger) }
+func (d *dialogFrame) warn(message string) { d.setNotice(newWarning(message)) }
 
-func (d *dialogFrame) setNotice(message string, style grid.Style) {
-	d.notice = text.Of(statusLineText(message), style)
-	d.SetDescription(cmp.Or(message, d.config.description))
+func (d *dialogFrame) setNotice(latest notice) {
+	d.notice = latest
+	d.SetDescription(cmp.Or(latest.message, d.config.description))
 	d.Element().Invalidate()
 }
 
 func (d *dialogFrame) pass(event scene.Event) scene.EventResult {
-	if key, ok := event.Input().(input.Key); ok && key.Down() && d.config.passing && len(d.notice) > 0 {
+	if key, ok := event.Input().(input.Key); ok && key.Down() && d.config.passing && !d.notice.empty() && d.notice.read() {
 		d.tell("")
 	}
 	return event.Result(false)
@@ -142,13 +140,13 @@ func (d *dialogFrame) columns(space image.Point) int {
 }
 
 func (d *dialogFrame) height(width int) int {
-	return d.gap + d.config.content.Measure(layout.Down, width) + max(d.gap, len(d.noticeRows(width))) + 1
+	return d.gap + d.config.content.Measure(layout.Down, width) + d.gap + d.noticeRows(width) + 1
 }
 
 func (d *dialogFrame) arrange(space scene.Space, _ []scene.Item) []image.Rectangle {
 	keys := min(1, max(0, space.Y-2))
-	notice := min(len(d.noticeRows(space.X)), max(0, space.Y-keys-1))
-	content := space.Y - d.gap - max(d.gap, notice) - keys
+	notice := min(d.noticeRows(space.X), max(0, space.Y-keys-1))
+	content := space.Y - 2*d.gap - notice - keys
 	return []image.Rectangle{
 		grid.Area(0, d.gap, space.X, content),
 		grid.Area(0, space.Y-keys-notice, space.X, notice),
@@ -156,18 +154,15 @@ func (d *dialogFrame) arrange(space scene.Space, _ []scene.Item) []image.Rectang
 	}
 }
 
-func (d *dialogFrame) noticeRows(width int) []text.Line {
-	if len(d.notice) == 0 {
-		return nil
-	}
-	return d.notice.Preview(width, noticeMaxRows, d.theme.Glyphs.Ellipsis)
-}
+func (d *dialogFrame) said() markedText { return d.notice.paragraph(d.theme, "", d.theme.Text) }
 
-func (d *dialogFrame) paintNotice(frame scene.Frame) {
-	width, _ := frame.Size()
-	for i, line := range d.noticeRows(width) {
-		line.Draw(frame.View, 0, i)
+// noticeRows is the height of the notice and of the gap that sets it apart from
+// the keys.
+func (d *dialogFrame) noticeRows(width int) int {
+	if d.notice.empty() {
+		return 0
 	}
+	return d.said().HeightForWidth(width) + d.gap
 }
 
 func (d *dialogFrame) keys() []keyHint {

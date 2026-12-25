@@ -109,10 +109,14 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll),
 		ReplayPolicy:     replayPolicy,
 	})
-	if errors.Is(err, conversation.ErrSessionHeld) {
+	switch {
+	case errors.Is(err, conversation.ErrSessionHeld):
 		return fmt.Errorf("%w with: flame sessions acknowledge %s", err, r.sessionID)
+	case r.sessionID != "" && errors.Is(err, conversation.ErrNotFound):
+		return about("session", r.sessionID, err)
+	default:
+		return err
 	}
-	return err
 }
 
 func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.RunDraft, error) {

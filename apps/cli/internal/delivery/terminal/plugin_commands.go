@@ -15,7 +15,6 @@ type localExtensions struct {
 	localDirectory string
 	status         *statusView
 
-	notify          func(string)
 	commandsChanged func()
 }
 
@@ -27,7 +26,7 @@ func (e *localExtensions) registerCommands(catalog *commandCatalog) {
 			},
 			nil,
 		); err != nil {
-			e.notify(err.Error())
+			e.status.warn(err.Error())
 		}
 	}
 }
@@ -51,16 +50,17 @@ func unloadedPluginsNotice(results []extensions.LifecycleResult, issues []error)
 
 func (e *localExtensions) ReloadPlugin(id string) {
 	id = strings.TrimSpace(id)
+	reload := "reload the plugin " + id
 	affected, err := e.host.Affected(id)
 	if err != nil {
-		e.notify(err.Error())
+		warnFailed(e.status, reload, err)
 		return
 	}
 	e.tasks.operations.CancelPluginCommands(affected)
 	results, err := e.host.Reload(id)
 	e.commandsChanged()
 	if err != nil {
-		e.notify(err.Error())
+		warnFailed(e.status, reload, err)
 		return
 	}
 	var failed []extensions.LifecycleResult
@@ -71,27 +71,28 @@ func (e *localExtensions) ReloadPlugin(id string) {
 	}
 	switch len(failed) {
 	case 0:
-		e.notify("reloaded plugin " + id)
+		e.status.tell("reloaded the plugin " + id)
 	case 1:
-		e.notify(fmt.Sprintf("plugin %s · %s · %v", failed[0].PluginID, failed[0].Phase, failed[0].Err))
+		warnFailed(e.status, "reload the plugin "+failed[0].PluginID, failed[0].Err)
 	default:
-		e.notify(fmt.Sprintf("%d plugins did not reload · /plugins for details", len(failed)))
+		e.status.warn(fmt.Sprintf("%d plugins did not reload · /plugins for details", len(failed)))
 	}
 }
 
 func (e *localExtensions) UnloadPlugin(id string) {
 	id = strings.TrimSpace(id)
+	unload := "unload the plugin " + id
 	affected, err := e.host.Affected(id)
 	if err != nil {
-		e.notify(err.Error())
+		warnFailed(e.status, unload, err)
 		return
 	}
 	e.tasks.operations.CancelPluginCommands(affected)
 	err = e.host.Unload(id)
 	e.commandsChanged()
 	if err != nil {
-		e.notify(err.Error())
+		warnFailed(e.status, unload, err)
 		return
 	}
-	e.notify("unloaded plugin " + id)
+	e.status.tell("unloaded the plugin " + id)
 }

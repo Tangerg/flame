@@ -38,16 +38,19 @@ func (s *Handler) fileRoot(ctx context.Context, id, name string) (session.Worksp
 }
 
 func (s *Handler) verifyFileRead(ctx context.Context, id string, err error) error {
+	missing := errors.Is(err, fs.ErrNotExist)
 	switch {
 	case errors.Is(err, filesystem.ErrChanged):
 		return protocol.ErrWorkspaceChanged
-	case errors.Is(err, fs.ErrNotExist):
-		return protocol.ErrWorkspaceUnavailable
-	case err != nil:
+	case err != nil && !missing:
 		return wireWorkspaceError(err)
 	}
+	// A file is only missing from a folder that is still there.
 	if _, err := s.workspaceDiscovery.Require(ctx, id); err != nil {
 		return wireWorkspaceError(err)
+	}
+	if missing {
+		return protocol.ErrNotFound
 	}
 	return nil
 }

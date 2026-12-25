@@ -28,16 +28,15 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	if slot := agentReviewOperation.forTarget(b.pane.previewID); b.tasks.operations.Active(slot) {
-		b.catalogNotice(slot.busy().Error())
+		b.warn(slot.busy().Error())
 		return
 	}
 	if len(d.waiting) == 0 || d.activeRunID == "" {
-		b.catalogNotice("refreshing pending decisions")
 		b.refreshPreview()
 		return
 	}
 	if _, pending := b.workbench.PendingResume(b.pane.previewID); pending {
-		b.catalogNotice("open this session to review your saved answers")
+		b.warn("open this session to review your saved answers")
 		return
 	}
 	session, selected := b.pane.picker.List().PresentedCurrent()
@@ -46,7 +45,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	target := &agentReview{browser: b, sessionID: session.ID, runID: d.activeRunID, cancel: func(runID, reason string) { a.stopAgentRun(session, runID, reason) }}
-	b.review = a.interruptForms(target, func() *transcriptHistory { return &d.waitingRuns }, b.closeAgentReview)
+	b.review = a.interruptForms(target, target, func() *transcriptHistory { return &d.waitingRuns }, b.closeAgentReview)
 	b.review.open(d.waiting)
 }
 
@@ -57,11 +56,13 @@ func (b *sessionBrowser) closeAgentReview() {
 	}
 }
 
-func (r *agentReview) message(label string) { r.browser.catalogNotice(label) }
+func (r *agentReview) tell(message string) { r.browser.tell(message) }
+
+func (r *agentReview) warn(message string) { r.browser.warn(message) }
 
 func (r *agentReview) fail(err error) {
 	r.browser.closeAgentReview()
-	r.message("agent review failed · " + err.Error())
+	warnFailed(r, "review the request", err)
 }
 
 func (r *agentReview) abortRun(reason string) {
@@ -72,19 +73,19 @@ func (r *agentReview) abortRun(reason string) {
 func (r *agentReview) resumeInterrupts(review *interruptReview) {
 	b := r.browser
 	b.closeAgentReview()
-	r.message("submitting decisions")
+	r.tell("sending your decisions")
 	slot := agentReviewOperation.forTarget(r.sessionID)
 	if !b.tasks.application(slot, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, r.submit(ctx, review)
 	}, func(_ struct{}, err error) {
 		if err != nil {
-			r.message("agent review · " + err.Error())
+			warnFailed(r, "send your decisions", err)
 		} else {
-			r.message("")
+			r.tell("")
 		}
 		b.refreshOpenCatalog()
 	}) {
-		r.message(slot.busy().Error())
+		r.warn(slot.busy().Error())
 	}
 }
 

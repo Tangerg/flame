@@ -35,8 +35,8 @@ func registerWorkspace(registry *Registry) {
 		Errors:          []protocol.ProblemKind{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrChangeInvalid},
 		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).GetDiff)
 
-	fileErrors := []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrPathForbidden}
+	fileErrors := []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrWorkspaceUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrPathForbidden}
 	registry.query(MethodMeta{Name: workspaceFilesSearch, GoName: "SearchFiles", Errors: fileErrors}, (*Handler).SearchFiles)
 	registry.query(MethodMeta{Name: workspaceFilesList, GoName: "ListFiles", Errors: fileErrors}, (*Handler).ListFiles)
-	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: []protocol.ProblemKind{protocol.ErrPathForbidden, protocol.ErrWorkspaceChanged, protocol.ErrWorkspaceUnavailable, protocol.ErrMediaUnsupported}}, (*Handler).ReadFile)
+	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: append(fileErrors, protocol.ErrMediaUnsupported)}, (*Handler).ReadFile)
 }

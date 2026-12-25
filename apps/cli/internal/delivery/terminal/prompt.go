@@ -137,7 +137,7 @@ func (p *promptView) showEditor(draft promptDraft) {
 	c.cleared()
 	if focused {
 		if err := c.Element().RequestFocusFirst(); err != nil {
-			c.notify("could not focus the prompt: " + err.Error())
+			warnFailed(c.notices, "focus the prompt", err)
 		}
 	}
 }
@@ -550,7 +550,7 @@ func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
 			return event.Result(true)
 		}
 		if err := p.composer.Controller().Element().RequestFocus(); err != nil {
-			p.composer.notify(err.Error())
+			warnFailed(p.composer.notices, "focus the prompt", err)
 		}
 		return event.Result(true)
 	}

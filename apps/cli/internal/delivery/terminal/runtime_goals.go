@@ -27,7 +27,7 @@ func (g *goalScreens) ShowGoal() {
 func (g *goalScreens) goalReaderQuery() *readerQuery {
 	key := g.session.current.Key()
 	return &readerQuery{
-		status:  "loading session goal",
+		subject: "the goal",
 		follows: func(event protocol.CatalogEvent) bool { return goalInvalidationAffectsSession(event, key.SessionID) },
 		read: func(ctx context.Context) (readerDocument, error) {
 			slot, err := g.service.GetGoal(ctx, key)
@@ -115,7 +115,7 @@ func (g *goalScreens) StartGoal(objective string) error {
 	if selected, ok := g.selectedGoal(); ok {
 		start.Replace = &selected
 	}
-	return g.changeGoal("starting session goal", "Goal started", func(ctx context.Context) error {
+	return g.changeGoal(wording{doing: "starting the goal", done: "started the goal", do: "start the goal"}, func(ctx context.Context) error {
 		slot, err := g.service.GetGoal(ctx, start.SessionKey)
 		if err != nil {
 			return err
@@ -131,17 +131,17 @@ func (g *goalScreens) UpdateGoal(objective string) error {
 		return errNoDisplayedGoal
 	}
 	update := protocol.ReviseGoalRequest{GoalTarget: target, Objective: objective}
-	return g.changeGoal("updating session goal", "Goal updated", func(ctx context.Context) error {
+	return g.changeGoal(wording{doing: "changing the goal", done: "changed the goal", do: "change the goal"}, func(ctx context.Context) error {
 		return g.service.ReviseGoal(ctx, update)
 	})
 }
 
 func (g *goalScreens) ClearGoal() error {
-	return g.acknowledgeGoalChange("clearing session goal", "Goal cleared", g.service.ClearGoal)
+	return g.changeShownGoal(wording{doing: "clearing the goal", done: "cleared the goal", do: "clear the goal"}, g.service.ClearGoal)
 }
 
 func (g *goalScreens) StopGoal() error {
-	return g.acknowledgeGoalChange("stopping session goal", "Goal stopped", g.service.StopGoal)
+	return g.changeShownGoal(wording{doing: "stopping the goal", done: "stopped the goal", do: "stop the goal"}, g.service.StopGoal)
 }
 
 var errNoDisplayedGoal = errors.New("no Goal is displayed for the current session")
@@ -154,28 +154,28 @@ func (g *goalScreens) selectedGoal() (protocol.GoalTarget, bool) {
 	return current.GoalTarget, true
 }
 
-func (g *goalScreens) acknowledgeGoalChange(label, accepted string, change func(context.Context, protocol.GoalTarget) error) error {
+func (g *goalScreens) changeShownGoal(text wording, change func(context.Context, protocol.GoalTarget) error) error {
 	target, ok := g.selectedGoal()
 	if !ok {
 		return errNoDisplayedGoal
 	}
-	return g.changeGoal(label, accepted, func(ctx context.Context) error { return change(ctx, target) })
+	return g.changeGoal(text, func(ctx context.Context) error { return change(ctx, target) })
 }
 
 func (g *goalScreens) ResumeGoal() error {
-	return g.acknowledgeGoalChange("resuming session goal", "Goal resumed", g.service.ResumeGoal)
+	return g.changeShownGoal(wording{doing: "resuming the goal", done: "resumed the goal", do: "resume the goal"}, g.service.ResumeGoal)
 }
 
-func (g *goalScreens) changeGoal(label, accepted string, change func(context.Context) error) error {
-	g.status.notify(label)
+func (g *goalScreens) changeGoal(text wording, change func(context.Context) error) error {
+	g.tell(text.doing)
 	started := g.tasks.admissionMutation(goalOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, change(ctx)
 	}, func(_ struct{}, err error) {
 		if err != nil {
-			g.message(label + " failed: " + err.Error())
+			warnFailed(g, text.do, err)
 			return
 		}
-		g.status.notify(accepted)
+		g.tell(text.done)
 	})
 	if !started {
 		return goalOperation.busy()

@@ -15,13 +15,13 @@ type queueRun interface {
 	drainQueue() bool
 	queueSendBlocked() error
 	dispatchPromoted(authoring.QueueEntryID)
-	message(label string)
 }
 
 type queueEditor struct {
 	queue   *workbench.Queue
 	session *sessionState
 	run     queueRun
+	notices notices
 	view    *queueView
 	drawer  *queueDrawer
 	dialog  *base.Dialog
@@ -31,6 +31,7 @@ type queueEditorConfig struct {
 	queue   *workbench.Queue
 	session *sessionState
 	run     queueRun
+	notices notices
 	view    *queueView
 	stack   *workspaceScene
 	theme   kit.Theme
@@ -41,8 +42,8 @@ type queueEditorConfig struct {
 }
 
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
-	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, view: cfg.view}
-	q.drawer = newQueueDrawer(cfg.theme, cfg.keys, cfg.clip, queueDrawerActions{
+	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, notices: cfg.notices, view: cfg.view}
+	q.drawer = newQueueDrawer(cfg.theme, cfg.keys, cfg.clip, cfg.notices, queueDrawerActions{
 		BeginEdit:  q.holdQueuedPrompt,
 		SaveEdit:   q.saveQueuedPrompt,
 		CancelEdit: q.releaseQueuedPrompt,
@@ -64,7 +65,7 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 		},
 		Dismissed: func() {
 			if err := q.drawer.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
-				q.run.message(err.Error())
+				q.notices.warn(err.Error())
 			}
 		},
 	})
@@ -94,10 +95,9 @@ func (q *queueEditor) sync() authoring.QueueSnapshot {
 func (q *queueEditor) ShowQueue() {
 	snapshot := q.sync()
 	if len(snapshot.Waiting()) == 0 {
-		q.run.message("queue is empty")
+		q.notices.tell("the queue is empty")
 		return
 	}
-	q.drawer.ResetNotice()
 	q.dialog.Show()
 }
 
@@ -114,14 +114,13 @@ func (q *queueEditor) editWaiting(id authoring.QueueEntryID) {
 	// A run can finish and advance the queue between paint and mouse delivery.
 	for index, entry := range q.sync().Waiting() {
 		if entry.ID == id {
-			q.drawer.ResetNotice()
 			q.drawer.list.Select(index)
 			q.dialog.Show()
 			q.drawer.beginEdit(entry)
 			return
 		}
 	}
-	q.run.message("that prompt is no longer waiting")
+	q.notices.tell("that prompt is no longer waiting")
 }
 
 func (q *queueEditor) holdQueuedPrompt(entry authoring.QueueEntry) error {
@@ -175,10 +174,7 @@ func (q *queueEditor) removeQueuedPrompt(id authoring.QueueEntryID) error {
 	if _, err := q.queue.Remove(q.session.current.ID, id); err != nil {
 		return err
 	}
-	snapshot := q.sync()
-	if len(snapshot.Waiting()) == 0 {
-		q.run.message("queue is empty")
-	}
+	q.sync()
 	return nil
 }
 

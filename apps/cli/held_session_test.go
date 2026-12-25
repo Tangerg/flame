@@ -82,8 +82,8 @@ func requireHeldSession(t *testing.T, connection *runtimebinding.Connection) con
 
 func requireContinuedSession(t *testing.T, connection *runtimebinding.Connection) {
 	t.Helper()
-	snapshot := readPTYSession(t, connection)
-	if len(snapshot.Runs) != 2 || snapshot.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Session.Unresolved) != 0 {
+	snapshot := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 2)
+	if snapshot.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Session.Unresolved) != 0 {
 		t.Fatalf("continued session = %+v, runs = %+v", snapshot.Session, snapshot.Runs)
 	}
 	var sent int

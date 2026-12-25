@@ -9,10 +9,9 @@ import (
 )
 
 type screenHost struct {
-	tasks        taskRunner
-	reader       *readerSurface
-	status       *statusView
-	message      func(string)
+	tasks  taskRunner
+	reader *readerSurface
+	notices
 	confirm      func(question, action, content string, run func())
 	session      *sessionState
 	stack        *workspaceScene
@@ -38,7 +37,7 @@ type screens struct {
 
 func (a *app) screenHost(replayPolicy mutation.ReplayPolicy) screenHost {
 	return screenHost{
-		tasks: a.tasks, reader: a.reader, status: a.status, message: a.message,
+		tasks: a.tasks, reader: a.reader, notices: a.sessions,
 		confirm: a.confirm.ask, session: &a.lifecycle.state,
 		stack: a.stack, theme: a.transcript.theme,
 		clipboard: a.loop.Clipboard(), replayPolicy: replayPolicy,

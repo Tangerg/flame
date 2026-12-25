@@ -52,7 +52,7 @@ func builtinCommands() []localCommand {
 			localCommand{Shortcut: toggleDetails, Descriptor: extensions.CommandDescriptor{Name: "details", Title: "expand or collapse tool output and diffs"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "shells", Title: "follow background and retained shell logs in this session"}, Run: func(a *app, _ string) error { a.showShells(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.Key(), a.message) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.Key(), a.status) }},
 		),
 		commandGroup(commandCategoryComposer,
 			localCommand{Shortcut: toggleMultiline, Descriptor: extensions.CommandDescriptor{Name: "multiline", Aliases: []string{"ml"}, Title: "swap send and newline in the main composer"}, Run: func(a *app, _ string) error { a.toggleMultiline(); return nil }},
@@ -202,7 +202,7 @@ func commandGroup(category string, commands ...localCommand) []localCommand {
 
 func availableWithoutActiveRun(a *app) extensions.CommandAvailability {
 	if a.runs.blocksAdmission() {
-		return extensions.CommandUnavailable("a run is active")
+		return extensions.CommandUnavailable(errRunFirst.Error())
 	}
 	return extensions.CommandAvailable()
 }
@@ -246,12 +246,12 @@ func (a *app) toggleVimMode() {
 	a.settings.UI.VimMode = !a.settings.UI.VimMode
 	a.transcript.keys = transcriptKeys(a.settings.UI.VimMode)
 	if a.settings.UI.VimMode {
-		a.message("Vim mode on · Tab to read · i to type")
+		a.status.tell("Vim mode on · Tab to read · i to type")
 	} else {
-		a.message("Vim mode off")
+		a.status.tell("Vim mode off")
 	}
 }
 
 func (a *app) ToggleToolDetails() {
-	a.message(a.transcript.ToggleDetails())
+	a.status.tell(a.transcript.ToggleDetails())
 }

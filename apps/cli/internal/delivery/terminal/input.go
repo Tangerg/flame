@@ -21,7 +21,7 @@ func (a *app) observeInput(event input.Event) {
 
 func (a *app) handleKey(key input.Key) bool {
 	a.observeAttention(key)
-	a.status.notify("")
+	a.status.dropReadNotice()
 	matched, handled := a.matchConfiguredAction(key)
 	if handled {
 		return true
@@ -204,7 +204,7 @@ func (a *app) handlePromptKey(key input.Key) bool {
 
 func (a *app) focusPrompt() bool {
 	if err := a.shell.FocusPrompt(); err != nil {
-		a.message("could not focus the prompt: " + err.Error())
+		warnFailed(a.status, "focus the prompt", err)
 		return false
 	}
 	return true
@@ -336,7 +336,7 @@ func (a *app) handleEscape() bool {
 		if a.shell.TranscriptFocused() {
 			a.focusPrompt()
 		} else if err := a.shell.FocusTranscript(); err != nil {
-			a.message("could not focus the conversation: " + err.Error())
+			warnFailed(a.status, "focus the conversation", err)
 		}
 		return true
 	}
@@ -370,7 +370,7 @@ func (a *app) handleEscape() bool {
 		return true
 	}
 	if err := a.composer.stashPrompt(); err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 	}
 	return true
 }
@@ -397,12 +397,12 @@ func (a *app) handleCancelGesture() {
 	}
 	message, err := a.composer.message()
 	if err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	if !message.IsEmpty() {
 		if err := a.composer.moveDraftToHistory(message); err != nil {
-			a.message("draft clear blocked: " + err.Error())
+			warnFailed(a.status, "clear the draft", err)
 			return
 		}
 		label := "draft cleared"
@@ -463,7 +463,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 		return true
 	case voiceInput:
 		if err := a.startVoice(); err != nil {
-			a.message(err.Error())
+			a.status.warn(err.Error())
 		}
 		return true
 	case approvalMode:
@@ -511,7 +511,7 @@ func (a *app) toggleMultiline() {
 	p := a.prompt
 	send, newline := p.keys.Keys(sendPrompt), p.keys.Keys(insertNewline)
 	if len(send) == 0 || len(newline) == 0 {
-		a.message("bind both send and newline to use multiline mode")
+		a.status.warn("bind both send and newline to use multiline mode")
 		return
 	}
 	p.keys.Rebind(sendPrompt, newline...)
@@ -521,13 +521,13 @@ func (a *app) toggleMultiline() {
 	if p.multiline {
 		label = "Multiline on"
 	}
-	a.message(label + " · " + formatKeyBindings(p.keys, sendPrompt, " or ") + " to send")
+	a.status.tell(label + " · " + formatKeyBindings(p.keys, sendPrompt, " or ") + " to send")
 }
 
 func (a *app) steerDraft() {
 	current := a.runs.conversation()
 	if current.Phase() == conversation.Waiting {
-		a.message("the agent is waiting for your answer · " + firstKey(a.keys.application, sendPrompt) + " queues this message")
+		a.status.warn("the agent is waiting for your answer, " + firstKey(a.keys.application, sendPrompt) + " queues this message")
 		return
 	}
 	if current.SteerCondition() == "" {
@@ -537,11 +537,11 @@ func (a *app) steerDraft() {
 	}
 	message, err := a.composer.message()
 	if err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 		return
 	}
 	if _, _, command := parseSlashCommand(message.Text); command || !message.HasTextInput() {
-		a.message("write an instruction to steer the running turn")
+		a.status.warn("write an instruction to steer the running turn")
 		return
 	}
 	a.runCommand("steer", message.Text, func() {})
@@ -565,12 +565,12 @@ func (a *app) handlePromptAction(action keymap.Action) bool {
 	}
 	if action == stashPrompt {
 		if err := a.composer.toggleStash(); err != nil {
-			a.message(err.Error())
+			a.status.warn(err.Error())
 		}
 		return true
 	}
 	if err := a.composer.editExternally(); err != nil {
-		a.message(err.Error())
+		a.status.warn(err.Error())
 	}
 	return true
 }

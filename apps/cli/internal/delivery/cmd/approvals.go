@@ -14,7 +14,7 @@ import (
 )
 
 func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
-	command := &cobra.Command{Use: "approvals", Short: "Inspect and change approval modes and remembered rules", Args: cobra.NoArgs}
+	command := &cobra.Command{Use: "approvals", Short: "Inspect and change approval modes and remembered rules"}
 	var (
 		asJSON        bool
 		listSession   string
@@ -49,7 +49,7 @@ func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
 			}
 			request := protocol.RemoveRuleRequest{RuleID: strings.TrimSpace(args[0]), Version: expected}
 			if err := runtime.RemoveRule(cmd.Context(), request); err != nil {
-				return err
+				return about("approval rule", request.RuleID, err)
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), args[0])
 			return err
@@ -90,12 +90,12 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 			if session {
 				result, err := runtime.GetSessionApprovalMode(cmd.Context(), sessionID)
 				if err != nil {
-					return err
+					return about("session", sessionID, err)
 				}
 				if planChange {
 					result, err = runtime.SetPlanMode(cmd.Context(), protocol.SetPlanModeRequest{SessionID: sessionID, Version: result.Version, Enabled: args[0] == "plan"})
 					if err != nil {
-						return err
+						return about("session", sessionID, err)
 					}
 				}
 				if asJSON {

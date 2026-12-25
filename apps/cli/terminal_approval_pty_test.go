@@ -414,7 +414,7 @@ func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf rejected","description":"Preview","auto_background_after_seconds":120}`+"\x13")
 	waitForVisibleTerminalText(t, session, "Allow edited once", "printf rejected")
 	writeTerminalInput(t, session, "\r")
-	const editProblem = "edit rejected · change only values in editable fields"
+	const editProblem = "only the values in the editable fields can be changed"
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "printf rejected", "ctrl+r restore original", editProblem)
 	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
 		t.Fatalf("a rejected preview resolved the approval: %+v", got)
@@ -432,7 +432,7 @@ func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
 	}
 	writeTerminalInput(t, session, "\x12\x06")
 	original := waitForVisibleTerminalText(t, session, "esc close", "Pending · Allow once", "printf original")
-	if rows := strings.Join(original.Rows(), "\n"); strings.Contains(rows, "edit rejected") || strings.Contains(rows, "printf rejected") {
+	if rows := strings.Join(original.Rows(), "\n"); strings.Contains(rows, editProblem) || strings.Contains(rows, "printf rejected") {
 		t.Fatalf("restoring the proposal kept the rejected edit:\n%s", rows)
 	}
 	writeTerminalInput(t, session, "\x1b[27u")

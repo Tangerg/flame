@@ -29,7 +29,7 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 		request.From = new(time.Now().UTC().AddDate(0, 0, -days))
 		window = fmt.Sprintf("last %d days", days)
 	}
-	u.reader.show(&readerQuery{status: "loading runtime usage", read: func(ctx context.Context) (readerDocument, error) {
+	u.reader.show(&readerQuery{subject: "the usage", read: func(ctx context.Context) (readerDocument, error) {
 		totals := factTable{columns: append([]factColumn{{}}, usageColumns...)}
 		if sessionID != "" {
 			session, err := u.service.ReportUsage(ctx, protocol.UsageReportRequest{SessionID: sessionID, From: request.From})

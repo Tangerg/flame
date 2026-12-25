@@ -128,7 +128,7 @@ func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error
 				return workspaceDiffSelection{}, err
 			}
 		default:
-			return workspaceDiffSelection{}, fmt.Errorf("unknown workspace diff option %q", option)
+			return workspaceDiffSelection{}, errCommandUsage
 		}
 	}
 	selection.path = cursor.Rest()
@@ -155,7 +155,7 @@ func parseWorkspacePreviewSelection(argument string) (workspacePreviewSelection,
 			break
 		}
 		if option != linesOption {
-			return workspacePreviewSelection{}, fmt.Errorf("unknown file preview option %q", option)
+			return workspacePreviewSelection{}, errCommandUsage
 		}
 		selection.lines, err = cursor.PositiveInt(option)
 		if err != nil {
@@ -199,7 +199,7 @@ func parseWorkspaceSearchSelection(argument string) (workspaceSearchSelection, e
 			}
 			selection.limit, err = workspace.NewSearchResultLimit(matches)
 		default:
-			return workspaceSearchSelection{}, fmt.Errorf("unknown workspace search option %q", option)
+			return workspaceSearchSelection{}, errCommandUsage
 		}
 		if err != nil {
 			return workspaceSearchSelection{}, err
@@ -241,7 +241,7 @@ func parseWorkspaceFilesSelection(argument string) (workspaceFilesSelection, err
 				return workspaceFilesSelection{}, err
 			}
 		default:
-			return workspaceFilesSelection{}, fmt.Errorf("unknown workspace browse option %q", option)
+			return workspaceFilesSelection{}, errCommandUsage
 		}
 	}
 	selection.path = cursor.Rest()
@@ -270,7 +270,7 @@ func parseWorkspaceReadSelection(argument string) (workspaceReadSelection, error
 	}
 	switch {
 	case startLine == nil && endLine != nil:
-		return workspaceReadSelection{}, errors.New("workspace read --end requires --start")
+		return workspaceReadSelection{}, errors.New("option --end requires --start")
 	case startLine != nil && endLine == nil:
 		selection.lineRange, err = workspace.NewReadTailRange(*startLine)
 	case startLine != nil && endLine != nil:
@@ -291,7 +291,7 @@ func parseWorkspaceReadOptions(cursor *commandOptionCursor, selection *workspace
 		value, err := cursor.PositiveInt(option)
 		switch {
 		case option != startOption && option != endOption && option != maxBytesOption:
-			return nil, nil, fmt.Errorf("unknown workspace read option %q", option)
+			return nil, nil, errCommandUsage
 		case err != nil:
 			return nil, nil, err
 		case option == startOption:

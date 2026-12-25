@@ -15,7 +15,7 @@ func (m *modelConfigScreens) ShowModelRoles() {
 
 func (m *modelConfigScreens) modelRolesReaderQuery() *readerQuery {
 	return &readerQuery{
-		status: "loading model roles", follows: followsTopic(protocol.TopicModels),
+		subject: "the model roles", follows: followsTopic(protocol.TopicModels),
 		read: func(ctx context.Context) (readerDocument, error) {
 			roles, err := m.service.Roles(ctx)
 			if err != nil {
@@ -49,20 +49,20 @@ func (m *modelConfigScreens) SetModelRole(kind models.RoleKind, argument string)
 	if err != nil {
 		return err
 	}
-	m.status.notify("updating " + string(kind) + " model role")
+	m.tell("changing the " + string(kind) + " model")
 	started := m.tasks.admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (models.Role, error) { return m.service.SetRole(ctx, role) },
 		func(updated models.Role, err error) {
 			if err != nil {
-				m.message("update " + string(kind) + " role failed: " + err.Error())
+				warnFailed(m, "change the "+string(kind)+" model", err)
 				return
 			}
 			label, labelErr := updated.Label()
 			if labelErr != nil {
-				m.message("update " + string(kind) + " role returned invalid state: " + labelErr.Error())
+				warnFailed(m, "read the "+string(kind)+" model", labelErr)
 				return
 			}
-			m.message(string(kind) + " model · " + label)
+			m.tell("the " + string(kind) + " model is now " + label)
 		},
 	)
 	if !started {

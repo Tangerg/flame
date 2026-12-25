@@ -3,9 +3,11 @@ package runtimebinding
 import (
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
 	"os"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -45,22 +47,26 @@ func (r *Connection) ListPluginCatalog(ctx context.Context, catalogID, search st
 func (r *Connection) UploadPackage(ctx context.Context, path string) (protocol.PackageSource, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return protocol.PackageSource{}, err
+		return protocol.PackageSource{}, unreadPackage(path, localfile.Unusable(err))
 	}
 	var data []byte
 	if info.IsDir() {
 		data, err = packagefile.Archive(ctx, path)
 	} else {
-		data, err = readUploadFile(ctx, path, distribution.DefaultLimits().MaxArchiveBytes)
+		data, err = localfile.Read(ctx, path, distribution.DefaultLimits().MaxArchiveBytes)
 	}
 	if err != nil {
-		return protocol.PackageSource{}, err
+		return protocol.PackageSource{}, unreadPackage(path, err)
 	}
 	staged, err := r.stage(ctx, protocol.Upload{Purpose: "package", MediaType: "application/zip", Name: "package.zip", Data: data})
 	if err != nil {
 		return protocol.PackageSource{}, classifyError(err)
 	}
 	return protocol.PackageSource{Kind: protocol.PackageUpload, Ref: staged.Ref, SHA256: staged.SHA256}, nil
+}
+
+func unreadPackage(path string, err error) error {
+	return fmt.Errorf("could not read the plugin %s: %w", path, err)
 }
 
 func (r *Connection) GetPluginRelease(ctx context.Context, request protocol.ReleaseID) (*protocol.Release, error) {

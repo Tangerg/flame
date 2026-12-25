@@ -52,7 +52,7 @@ func Open(directory string) (_ *Store, err error) {
 		return nil, fmt.Errorf("acquire authoring directory: %w", err)
 	}
 	if lease == nil {
-		return nil, errors.New("authoring directory is already in use")
+		return nil, errors.New("another flame terminal or command is working with this Runtime, finish it first")
 	}
 	defer func() {
 		if err != nil {
@@ -191,7 +191,7 @@ func (s *Store) Commit(changes ...workbench.RecordChange) (err error) {
 				ON CONFLICT (key) DO UPDATE SET body = excluded.body`, change.Key, change.Body)
 		}
 		if err != nil {
-			return fmt.Errorf("write authoring record %q: %w", change.Key, err)
+			return err
 		}
 	}
 	return tx.Commit()

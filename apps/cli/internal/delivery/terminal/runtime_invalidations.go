@@ -159,7 +159,7 @@ func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
 		return
 	}
 	l.state.invalidate()
-	l.root.message("refresh session after runtime change failed: " + err.Error())
+	warnFailed(l.status, "refresh the session", err)
 }
 
 func (l *sessionLifecycle) installRefreshedSnapshot(snapshot conversation.SessionSnapshot) error {

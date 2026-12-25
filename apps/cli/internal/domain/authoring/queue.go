@@ -3,8 +3,8 @@ package authoring
 import "errors"
 
 var (
-	ErrEntryNotFound   = errors.New("prompt queue: entry not found")
-	ErrMoveUnavailable = errors.New("prompt queue: move unavailable")
+	ErrEntryNotFound   = errors.New("the prompt is no longer in the queue")
+	ErrMoveUnavailable = errors.New("the prompt cannot move there")
 )
 
 type QueueEntry struct {
