@@ -79,6 +79,8 @@ export const messageStyles = stylex.create({
     flexDirection: "column",
     gap: space.s2,
   },
+  // Where the reply would have started.
+  unanswered: { marginTop: space.s4 },
   columnUser: {
     alignItems: "flex-end",
     containerType: "inline-size",

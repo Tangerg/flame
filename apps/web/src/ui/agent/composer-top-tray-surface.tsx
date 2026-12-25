@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { vocab } from "@flame/ui";
 import { color, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode } from "react";
@@ -39,6 +38,7 @@ const styles = stylex.create({
     paddingInline: space.s2,
     color: color.muted,
   },
+  text: { minWidth: 0, overflowWrap: "anywhere" },
 });
 
 export function AgentComposerTray({ children }: { children: ReactNode }) {
@@ -86,7 +86,7 @@ export function AgentTrayNotice({
       <div data-slot="tray-notice" {...stylex.props(styles.notice)}>
         <span role="status" {...stylex.props(styles.state, typeStep.uiSm)}>
           {mark}
-          <span {...stylex.props(vocab.truncate)}>{children}</span>
+          <span {...stylex.props(styles.text)}>{children}</span>
         </span>
         {action}
       </div>

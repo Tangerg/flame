@@ -19,7 +19,6 @@ import {
 import { Slot } from "@/extensions/host/Slot";
 import { MessageContext } from "@/features/chat/public/messageContext";
 import {
-  canEditMessage,
   editMessageInComposer,
   messageActionsVisibility,
   type HistoryEditScope,
@@ -52,6 +51,7 @@ import { ConfirmDialog, quoteSourceProps, Tooltip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
+import { RunRecovery } from "@/features/chat/message/ui/RunRecovery";
 import { TurnChanges } from "@/features/chat/message/ui/TurnChanges";
 import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 
@@ -309,35 +309,23 @@ function MessageBlockInner({
     : "absent";
 
   const focusReclaim = useStreamFocusReclaim(columnRef);
-  const submittedMessage = terminalRun?.submittedMessage;
-  const footer = (
-    <>
-      {terminalRun && msg.runId && (
-        <RootRunOutcome
-          runId={msg.runId}
-          outcome={terminalRun.outcome}
-          recovery={
-            submittedMessage && canEditMessage(submittedMessage)
-              ? {
-                  message: submittedMessage,
-                  restore: (origin) =>
-                    editMessageInComposer(composer, submittedMessage, (apply) =>
-                      confirmDraftReplacement("draft", apply, origin),
-                    ),
-                }
-              : undefined
-          }
-        />
-      )}
-      {draftReplacement && draftReplacement.status !== "ready" && (
-        <DraftReplacementDialog
-          replacement={draftReplacement}
-          visible={visible}
-          column={columnRef}
-          onChange={setDraftReplacement}
-        />
-      )}
-    </>
+  const outcome = terminalRun && msg.runId && (
+    <RootRunOutcome
+      runId={msg.runId}
+      outcome={terminalRun.outcome}
+      actions={
+        isLast &&
+        !isRunning && <RunRecovery sessionId={sessionId} runId={msg.runId} run={terminalRun} />
+      }
+    />
+  );
+  const dialog = draftReplacement && draftReplacement.status !== "ready" && (
+    <DraftReplacementDialog
+      replacement={draftReplacement}
+      visible={visible}
+      column={columnRef}
+      onChange={setDraftReplacement}
+    />
   );
 
   const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows, {
@@ -353,7 +341,8 @@ function MessageBlockInner({
     return (
       <MessageContext.Provider value={messageContext}>
         <div className={MESSAGE_CONTENT_CLASS}>{content}</div>
-        {footer}
+        {outcome}
+        {dialog}
       </MessageContext.Provider>
     );
   }
@@ -378,7 +367,8 @@ function MessageBlockInner({
     return (
       <>
         {changed}
-        {footer}
+        {outcome}
+        {dialog}
       </>
     );
 
@@ -427,6 +417,7 @@ function MessageBlockInner({
         <>
           {body}
           {changed}
+          {outcome}
           {actions}
         </>
       )}
@@ -442,7 +433,8 @@ function MessageBlockInner({
         <MessageContextMenu msg={msg} label={roleLabel} disabled={!closesReply}>
           {messageColumn}
         </MessageContextMenu>
-        {footer}
+        {isUser && outcome && <div {...stylex.props(messageStyles.unanswered)}>{outcome}</div>}
+        {dialog}
       </MessageVisibleMaterialProvider>
     </MessageContext.Provider>
   );

@@ -1,14 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { isConcealed } from "@flame/ui";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  useActiveConversationRows,
-  useEarlierHistoryCursor,
-} from "@/features/agent/public/conversation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
-import { useActiveHistoryId, useSessionEmpty } from "@/features/agent/public/sessionMaterial";
+import { useSessionEmpty } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
@@ -26,9 +23,7 @@ import {
 } from "@/features/shell/workbench/panel/ComposerQuestion";
 import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurface";
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
-import { CwdMissingBanner } from "@/features/shell/workbench/panel/CwdMissingBanner";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
-import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
 import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
 import {
   TranscriptReadingSurface,
@@ -54,12 +49,6 @@ import {
 import { useHistoryLoading } from "./historyLoading";
 
 const cst = stylex.create({
-  notices: {
-    display: { default: "flex", ":empty": "none" },
-    flexDirection: "column",
-    gap: space.s2,
-    marginBottom: space.s2,
-  },
   queryable: {
     containerType: "inline-size",
     "--transcript-jump-gap": space.s2,
@@ -80,21 +69,10 @@ const cst = stylex.create({
   },
 });
 
-const ChatBanners = memo(function ChatBanners() {
-  return (
-    <div {...stylex.props(cst.notices)}>
-      <CwdMissingBanner />
-      <SessionProblemBanner />
-      <Slot name="chat.banner.top" />
-    </div>
-  );
-});
-
 export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const t = useT();
   const sessionId = useActiveSessionId();
-  const rows = useActiveConversationRows();
-  const historyId = useActiveHistoryId();
+  const { rows, historyId, hasEarlier, readingId } = useActiveTranscript();
 
   const expandedToolIds = useExpandedWorkspaceToolIds();
   const setToolExpanded = useSetWorkspaceToolExpanded();
@@ -108,7 +86,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const goal = useActiveGoalMaterial().value?.current;
   const emptySession = useSessionEmpty(sessionId);
   // A goal starts working without a message.
-  const hasTranscript = rows.length > 0 || beforeItems !== null || root.status === "running";
+  const hasTranscript = rows.length > 0 || hasEarlier || root.status === "running";
   // The first snapshot can still be in flight when a saved Session is selected.
   const welcome = !hasTranscript && !goal && (!sessionId || emptySession);
 
@@ -164,14 +142,13 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const outcomeRowKey = outcomeRow && messageRowKey(outcomeRow.message);
 
   useEffect(() => {
-    const { runId, finishedAt, status, outcome } = root;
+    const { runId, finishedAt, status } = root;
     if (
       !visible ||
       !atEnd ||
       !runId ||
       !finishedAt ||
       status !== "finished" ||
-      outcome?.type !== "completed" ||
       !rows.some(({ message }) => message.runId === runId)
     )
       return;
@@ -342,15 +319,15 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
           fullWidth={fullWidth}
           {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
         >
-          {hasTranscript && historyId && (
+          {hasTranscript && historyId && readingId && (
             <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
               <MessageStream
-                key={tupleKey(sessionId, historyId)}
+                key={tupleKey(sessionId, readingId)}
                 historyId={historyId}
                 rows={rows}
                 ctx={ctx}
                 sessionId={sessionId}
-                hasEarlier={beforeItems !== null}
+                hasEarlier={hasEarlier}
               />
               <Slot
                 name="chat.transcript.rail"
@@ -373,7 +350,6 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
           }
           newSession={welcome}
           waitingForInput={root.status === "waiting"}
-          notices={<ChatBanners />}
         >
           {pendingQuestion && (
             <ComposerQuestion

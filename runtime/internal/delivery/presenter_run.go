@@ -79,6 +79,7 @@ var runFailureKinds = wireVocabulary[rundomain.FailureKind, string]{
 	{rundomain.FailureAgentStuck, protocol.ProblemAgentStuck},
 	{rundomain.FailureRateLimited, protocol.ProblemRateLimited},
 	{rundomain.FailureInvalidCredentials, protocol.ProblemInvalidCredentials},
+	{rundomain.FailureInsufficientBalance, protocol.ProblemInsufficientBalance},
 	{rundomain.FailureTimeout, protocol.ProblemTimeout},
 	{rundomain.FailureProviderUnavailable, protocol.ProblemProviderUnavailable},
 	{rundomain.FailureProviderRejected, protocol.ProblemProviderRejected},

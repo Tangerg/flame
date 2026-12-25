@@ -3,7 +3,7 @@ import { type FlameClient } from "@flame/runtime-client";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { type Contributor, definePlugin } from "@/extensions/definePlugin";
 import { SteerInputs } from "@/features/agent/ui/SteerInputs";
-import { PendingRunOpenings } from "@/features/agent/ui/PendingRunOpenings";
+import { UnconfirmedOpenings } from "@/features/agent/ui/UnconfirmedOpenings";
 import { type AgentOwner } from "@/features/agent/adapters/agent";
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
 import { RUNTIME_STREAM, RUNTIME_SERVER_SCOPE } from "@/features/connection/public/services";
@@ -34,14 +34,14 @@ export function createAgentBootstrapPlugin(agent: AgentOwner, runtimeClient: () 
 
 // The UI lab composes its own Runtime wiring around these same surfaces.
 export function contributeAgentSurfaces(contributions: Contributor) {
-  contributeLayout(contributions, "chat.banner.top", {
-    id: "pending-run-openings",
+  contributeLayout(contributions, "composer.overlay.top", {
+    id: "unconfirmed-openings",
     order: 0,
-    component: PendingRunOpenings,
+    component: UnconfirmedOpenings,
   });
   contributeLayout(contributions, "composer.overlay.top", {
     id: "steer-inputs",
-    order: 0,
+    order: 1,
     component: SteerInputs,
   });
 }

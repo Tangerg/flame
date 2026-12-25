@@ -261,7 +261,7 @@ export function bindAgentSession(
       await refresh();
     };
 
-    const send = (input: DraftPart[]): Promise<AgentInputSettlement> | null => {
+    const send: AgentSessionActions["send"] = (input, rowKey) => {
       if (signal.aborted || runOpening.isStarting()) return null;
       const selected = selectInputTarget(store().sessions[sessionId]);
       if (selected.kind !== "start") return null;
@@ -271,8 +271,8 @@ export function bindAgentSession(
         historyId: selected.historyId,
         condition: selected.condition,
       };
-      const optimistic = createOptimisticUserMessage(input);
-      store().appendLocalMessage(sessionId, optimistic.message);
+      const optimistic = createOptimisticUserMessage(input, rowKey);
+      store().appendLocalMessage(sessionId, optimistic);
       let original: RunStartRecovery | undefined;
       const opening = runOpening.begin(
         () =>
@@ -281,8 +281,8 @@ export function bindAgentSession(
           }),
         {
           onResult: (opening) =>
-            store().reconcileMessageIdentity(sessionId, optimistic.localId, opening.userItemId),
-          releaseProvisional: () => store().dropMessage(sessionId, optimistic.localId),
+            store().reconcileMessageIdentity(sessionId, optimistic.id, opening.userItemId),
+          releaseProvisional: () => store().dropMessage(sessionId, optimistic.id),
           observe: afterAdmission,
         },
       );

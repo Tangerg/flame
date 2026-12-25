@@ -286,6 +286,8 @@ func providerFailure(failure *modelprovider.Failure) error {
 		kind, cause = run.FailureTimeout, context.DeadlineExceeded
 	case modelprovider.InvalidCredentials:
 		kind = run.FailureInvalidCredentials
+	case modelprovider.InsufficientBalance:
+		kind = run.FailureInsufficientBalance
 	case modelprovider.RateLimited:
 		kind = run.FailureRateLimited
 	case modelprovider.ProviderRejected:

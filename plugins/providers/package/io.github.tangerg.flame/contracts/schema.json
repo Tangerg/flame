@@ -1117,6 +1117,7 @@
             "canceled",
             "timeout",
             "invalid_credentials",
+            "insufficient_balance",
             "rate_limited",
             "provider_rejected",
             "provider_unavailable"
@@ -2731,6 +2732,7 @@
             "canceled",
             "timeout",
             "invalid_credentials",
+            "insufficient_balance",
             "rate_limited",
             "provider_rejected",
             "provider_unavailable"
@@ -2855,6 +2857,7 @@
             "canceled",
             "timeout",
             "invalid_credentials",
+            "insufficient_balance",
             "rate_limited",
             "provider_rejected",
             "provider_unavailable"
@@ -5187,6 +5190,7 @@
             "canceled",
             "timeout",
             "invalid_credentials",
+            "insufficient_balance",
             "rate_limited",
             "provider_rejected",
             "provider_unavailable"

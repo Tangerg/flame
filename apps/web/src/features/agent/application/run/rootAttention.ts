@@ -1,14 +1,18 @@
-import { type LossReason } from "@/foundation/protocolValues.generated";
-import { type AgentSessionView } from "@/features/agent/public/sessionView";
+import {
+  type AgentRunFailureOutcome,
+  type AgentSessionView,
+} from "@/features/agent/public/sessionView";
 import {
   isAgentRunFailure,
-  runFailureProblem,
   terminalRunPresentationState,
 } from "@/features/agent/application/view/runOutcome";
 import type { RootRunSettlement as ComponentRootRunSettlement } from "@flame/component-sdk";
-export interface RootRunSettlement extends ComponentRootRunSettlement {
+export interface RootRunSettlement extends Pick<
+  ComponentRootRunSettlement,
+  "sessionId" | "status"
+> {
   runId: string;
-  lossReason?: LossReason;
+  failure?: AgentRunFailureOutcome;
 }
 
 export function projectRootRunSettlement(
@@ -29,13 +33,11 @@ export function projectRootRunSettlement(
   )
     return null;
   const outcome = run.status === "finished" ? run.outcome : null;
-  const problem = isAgentRunFailure(outcome) ? runFailureProblem(outcome) : null;
   const state = terminalRunPresentationState(outcome);
   return {
     sessionId: run.sessionId,
     runId,
     status: run.status === "waiting" ? "needsInput" : state === "unconfirmed" ? "error" : state,
-    errorMessage: problem?.message ?? null,
-    ...(problem?.lossReason ? { lossReason: problem.lossReason } : {}),
+    ...(isAgentRunFailure(outcome) ? { failure: outcome } : {}),
   };
 }

@@ -954,12 +954,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(failedRows).toHaveLength(1);
       expect(failedRows[0]).toMatchObject({
         runOwner: { kind: "owned", runId: first.runId },
-        terminalRun: {
-          submittedMessage: {
-            id: first.userItemId,
-            blocks: [{ kind: "text", text: original }],
-          },
-        },
+        message: { id: first.userItemId, blocks: [{ kind: "text", text: original }] },
+        terminalRun: { worked: false },
       });
       const firstRunRows = rows.filter(
         (row) => row.runOwner.kind === "owned" && row.runOwner.runId === first.runId,

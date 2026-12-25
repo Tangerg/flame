@@ -3,6 +3,7 @@ export {
   editMessageInComposer,
   forkFromMessage,
   regenerateMessage,
+  resendRun,
   restoreCheckpoint,
   type HistoryEditScope,
 } from "@/features/chat/message-actions/application/messageActions";

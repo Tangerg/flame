@@ -7,7 +7,7 @@ import {
 import { readingColumn, type BlockCtx } from "@/features/chat/public/message/rendering";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { MessageTranscript, ReplyWait } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
@@ -40,7 +40,11 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
   const t = useT();
   const root = useCurrentRootMaterial();
   const { running } = root;
-  const [reader, setReader] = useState<TranscriptReader | null>(null);
+  const [following, setFollowing] = useState<Pick<TranscriptReader, "list" | "atEnd">>();
+  const reader = useMemo(
+    () => (following ? { sessionId, historyId, ...following } : null),
+    [sessionId, historyId, following],
+  );
   usePublishTranscriptReader(reader);
   const place = useReadingPlace(sessionId, historyId, root, reader?.list);
   const renderAll = useCompleteTranscriptRequired();
@@ -100,10 +104,8 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
       // Keep the reader's chosen position when the latest reply grows.
       maintainScrollAtEndThreshold={0}
       onFollowChange={(list, atEnd) =>
-        setReader((current) =>
-          current?.list === list && current.atEnd === atEnd
-            ? current
-            : { sessionId, historyId, list, atEnd },
+        setFollowing((current) =>
+          current?.list === list && current.atEnd === atEnd ? current : { list, atEnd },
         )
       }
       ctx={ctx}

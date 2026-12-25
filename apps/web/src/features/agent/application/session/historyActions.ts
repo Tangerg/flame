@@ -1,6 +1,10 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type Message } from "@/features/agent/public/sessionView";
+import {
+  messageRowKey,
+  selectOpeningUserMessage,
+  type Message,
+} from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
 import {
   type RecoveredOpening,
@@ -75,7 +79,12 @@ export function regenerateSessionRun(
   runId: string,
   restoreType: RollbackScope = "history",
 ): Promise<SessionRegenerationResult> {
-  return withSessionRollback<SessionRegenerationResult>(agentAccess, sessionId, async (owner) => {
+  const resend = async (
+    owner: AgentCommandOwner,
+    resent: () => void,
+  ): Promise<SessionRegenerationResult> => {
+    const { messages = [] } = agentAccess.view.getSession(sessionId)?.view ?? {};
+    const message = selectOpeningUserMessage(messages, runId);
     const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType);
     if (rollback.status !== "committed") return rollback;
     const refreshed = await refreshAfterRollback(
@@ -100,7 +109,9 @@ export function regenerateSessionRun(
     if (root && root.status !== "finished") return unsent;
     const send = session.actions.send;
     try {
-      const opening = await owner.run(() => send(userInput));
+      const sent = owner.run(() => send(userInput, message && messageRowKey(message)));
+      resent();
+      const opening = await sent;
       if (opening?.status === "unknown") return { status: "unknown" };
       if (opening?.status !== "accepted") return unsent;
     } catch (error) {
@@ -109,19 +120,21 @@ export function regenerateSessionRun(
     }
     rollback.acknowledge?.();
     return { status: "submitted" };
-  });
+  };
+  return withSessionRollback<SessionRegenerationResult>(agentAccess, sessionId, resend, runId);
 }
 
 async function withSessionRollback<T>(
   agentAccess: AgentDependencies,
   sessionId: string,
-  execute: (owner: AgentCommandOwner) => Promise<T>,
+  execute: (owner: AgentCommandOwner, resent: () => void) => Promise<T>,
+  resendingRunId?: string,
 ): Promise<T | RollbackRefusal> {
   const owner = agentAccess.commands.current();
-  const lease = owner.beginSessionRollback(sessionId);
+  const lease = owner.beginSessionRollback(sessionId, resendingRunId);
   if (!lease) return { status: "inFlight" };
   try {
-    const result = await execute(owner);
+    const result = await execute(owner, lease.resent);
     owner.assertCurrent();
     return result;
   } catch (error) {

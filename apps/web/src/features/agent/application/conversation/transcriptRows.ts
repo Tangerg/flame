@@ -1,5 +1,6 @@
 import type { Request } from "@flame/runtime-client/wire";
 import {
+  selectOpeningUserMessage,
   type AgentRunOutcome,
   type AgentRunStatus,
   type AgentSessionView,
@@ -30,9 +31,17 @@ export interface TurnFacts {
 type TranscriptRunOwner =
   { kind: "unassigned" } | { kind: "owned"; runId: string; status: AgentRunStatus };
 
+/** How a Run ended, on the row it ended with. */
+export interface TerminalRun {
+  outcome: AgentRunOutcome;
+  finishedAt: string | null;
+  /** It said or did something before it ended. */
+  worked: boolean;
+}
+
 export interface TranscriptRow {
   inputFeedback?: SteerInputFeedback;
-  terminalRun?: { outcome: AgentRunOutcome; submittedMessage?: Message };
+  terminalRun?: TerminalRun;
   message: Message;
   runOwner: TranscriptRunOwner;
   facts: TurnFacts;
@@ -88,7 +97,7 @@ export function buildTranscriptRows(
       runOwnerIdentity(runOwner),
       inputFeedback,
       terminalRun?.outcome,
-      terminalRun?.submittedMessage,
+      terminalRun?.worked,
       ...identities,
     ];
     const cached = previous.get(message.id);
@@ -112,6 +121,21 @@ export function buildTranscriptRows(
   }
 
   return { rows, cache };
+}
+
+/** The rows up to the message that opened a Run, which waits for its reply again. */
+export function resentTranscriptRows(
+  rows: readonly TranscriptRow[],
+  runId: string,
+): readonly TranscriptRow[] | null {
+  const message = selectOpeningUserMessage(
+    rows.map((row) => row.message),
+    runId,
+  );
+  if (!message) return null;
+  const index = rows.findIndex((row) => row.message === message);
+  const { facts } = rows[index]!;
+  return [...rows.slice(0, index), { message, facts, runOwner: { kind: "unassigned" } }];
 }
 
 function selectTranscriptMessages(view: AgentSessionView): Message[] {
@@ -146,11 +170,8 @@ function selectTranscriptMessages(view: AgentSessionView): Message[] {
 function terminalRunRows(
   messages: readonly Message[],
   view: AgentSessionView,
-): ReadonlyMap<string, NonNullable<TranscriptRow["terminalRun"]>> {
-  const runs = new Map<
-    string,
-    NonNullable<TranscriptRow["terminalRun"]> & { lastMessageId: string }
-  >();
+): ReadonlyMap<string, TerminalRun> {
+  const runs = new Map<string, TerminalRun & { lastMessageId: string }>();
   for (const message of messages) {
     if (!message.runId) continue;
     const run = view.runsById.get(message.runId);
@@ -158,11 +179,16 @@ function terminalRunRows(
     if (run?.status !== "finished" || !outcome || !hasRunOutcomeDetails(outcome)) continue;
     let entry = runs.get(message.runId);
     if (!entry) {
-      entry = { lastMessageId: message.id, outcome };
+      entry = {
+        lastMessageId: message.id,
+        outcome,
+        finishedAt: run.finishedAt,
+        worked: false,
+      };
       runs.set(message.runId, entry);
     }
     entry.lastMessageId = message.id;
-    if (message.role === "user" && !message.steer) entry.submittedMessage ??= message;
+    if (message.role !== "user") entry.worked = true;
   }
   return new Map(
     Array.from(runs.values(), ({ lastMessageId, ...terminalRun }) => [lastMessageId, terminalRun]),

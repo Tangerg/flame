@@ -13,7 +13,7 @@ export function forkSession(
   const { sessionId, fromRunId, review } = request;
   const key = review?.preview.id ?? (fromRunId ? `${sessionId}:${fromRunId}` : sessionId);
   return owner
-    .runSessionFork(key, async () => {
+    .runSessionFork(sessionId, key, async () => {
       const forkedId = await runtime.forkSession(request);
       owner.assertCurrent();
       state.selectSession(forkedId);

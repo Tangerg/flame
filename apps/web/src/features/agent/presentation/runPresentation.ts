@@ -1,5 +1,6 @@
 import {
   type AgentProblem,
+  type AgentRunFailureOutcome,
   type AgentRunView,
   type ToolCall,
 } from "@/features/agent/public/sessionView";
@@ -40,6 +41,22 @@ export function describeSessionProblem(
   return { headline: named, detail: error.message !== named ? error.message : undefined };
 }
 
+/** Says how a Run failed. Only an error of Flame itself has more to it than that. */
+export function describeRunFailure(
+  t: Translate,
+  outcome: AgentRunFailureOutcome,
+): { headline: string; detail?: string } {
+  if (outcome.type === "timedOut") return { headline: t("agent.runOutcome.timedOut") };
+  const problem = runFailureProblem(outcome);
+  if (
+    problem.code === "provider_unavailable" &&
+    outcome.unresolvedEffects?.some(({ subject }) => subject?.type === "Invocation")
+  )
+    return { headline: t("agent.runOutcome.cutOff") };
+  const { headline, detail } = describeSessionProblem(t, problem);
+  return { headline, detail: problem.code === "internal" ? detail : undefined };
+}
+
 export function agentRunIsRunning(run: Pick<AgentRunView, "status">): boolean {
   return run.status === "running";
 }
@@ -72,8 +89,7 @@ export function agentRunDetail(
     const tool = Object.values(tools).find((t) => t.runId === run.id && t.status === "running");
     return tool ? toolActionLabel(t, tool, "doing").value : null;
   }
-  if (isAgentRunFailure(run.outcome))
-    return describeSessionProblem(t, runFailureProblem(run.outcome)).headline;
+  if (isAgentRunFailure(run.outcome)) return describeRunFailure(t, run.outcome).headline;
   switch (run.outcome?.type) {
     case "canceled":
       return run.outcome.detail ?? null;

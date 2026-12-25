@@ -306,6 +306,7 @@ func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 			}{
 				{"rejected", http.StatusBadRequest, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
 				{"missing-model", http.StatusNotFound, modelprovider.ProviderRejected, coreinvocation.FailureFailed},
+				{"unpaid", http.StatusPaymentRequired, modelprovider.InsufficientBalance, coreinvocation.FailureFailed},
 				{"limited", http.StatusTooManyRequests, modelprovider.RateLimited, coreinvocation.FailureFailed},
 				{"timeout", http.StatusRequestTimeout, modelprovider.Timeout, coreinvocation.FailureFailed},
 				{"overloaded", http.StatusServiceUnavailable, modelprovider.ProviderUnavailable, coreinvocation.FailureFailed},

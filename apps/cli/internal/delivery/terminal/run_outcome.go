@@ -98,6 +98,8 @@ func failureSummary(outcome conversation.Outcome) string {
 		return "Too many requests. Wait before you try again."
 	case protocol.ProblemInvalidCredentials:
 		return "The API key was rejected. Set a new one with /provider-config."
+	case protocol.ProblemInsufficientBalance:
+		return "The account has run out of credit. Add credit, then send this again."
 	case protocol.ProblemTimeout:
 		return "The request to the model service timed out. Check your connection and try again."
 	case protocol.ProblemProviderUnavailable:

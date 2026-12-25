@@ -29,10 +29,9 @@ import {
   useChildFailureReads,
 } from "@/features/agent/public/session";
 import {
-  describeSessionProblem,
+  describeRunFailure,
   hasRunOutcomeDetails,
   isAgentRunFailure,
-  runFailureProblem,
   useCurrentRootMaterial,
   usePendingRunInputs,
 } from "@/features/agent/public/run";
@@ -232,7 +231,7 @@ export function TaskOverview() {
           agentRunPresentationState({ status: "finished", outcome: outcome ?? null }),
         );
   const outcomeReason = isAgentRunFailure(outcome)
-    ? describeSessionProblem(t, runFailureProblem(outcome)).headline
+    ? describeRunFailure(t, outcome).headline
     : outcome?.type === "canceled"
       ? outcome.detail
       : undefined;

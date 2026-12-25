@@ -23,9 +23,13 @@ const styles = stylex.create({
   detail: { paddingBlock: space.s2 },
 });
 
+/** What a Run may have changed outside the conversation, which a call of the model never does. */
+export function unresolvedActions(outcome: AgentRunOutcome | null | undefined): Effect[] {
+  return outcome?.unresolvedEffects?.filter(({ subject }) => subject?.type !== "Invocation") ?? [];
+}
+
 export function EffectDetails({ effect, index }: { effect: Effect; index?: number }) {
   const t = useT();
-  const invocation = effect.subject?.type === "Invocation";
   return (
     <div {...stylex.props(styles.root, styles.detail)}>
       {index !== undefined && (
@@ -43,13 +47,12 @@ export function EffectDetails({ effect, index }: { effect: Effect; index?: numbe
               : effect.problem?.code,
           ],
           [
-            t(invocation ? "agent.unresolved.invocationId" : "agent.unresolved.processId"),
+            t("agent.unresolved.processId"),
             effect.subject?.id && <code {...stylex.props(vocab.mono)}>{effect.subject.id}</code>,
           ],
           [t("agent.unresolved.effectId"), <code {...stylex.props(vocab.mono)}>{effect.id}</code>],
         ]}
       />
-      {invocation && <RecordBody>{t("agent.unresolved.modelCheck")}</RecordBody>}
       {effect.problem?.message && <RecordBody>{effect.problem.message}</RecordBody>}
     </div>
   );
@@ -57,10 +60,10 @@ export function EffectDetails({ effect, index }: { effect: Effect; index?: numbe
 
 export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | null }) {
   const t = useT();
-  const effects = outcome?.unresolvedEffects;
-  if (!effects?.length) return null;
+  const effects = unresolvedActions(outcome);
+  if (effects.length === 0) return null;
   const loss = outcome?.type === "lost" ? outcome.loss.reason : null;
-  const alreadyExplained = loss === "unresolvedEffects" || loss === "unresolvedModelCall";
+  const alreadyExplained = loss === "unresolvedEffects";
   return (
     <div {...stylex.props(styles.root)}>
       {!alreadyExplained && (

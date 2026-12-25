@@ -28,9 +28,7 @@ export function useAgentInputAvailability() {
   const sessionId = useActiveSessionId();
   const opening = useDraftOpening();
   const target = view.useInputTarget();
-  const editing = useSyncExternalStore(commands.subscribeEdits, () =>
-    commands.isEditing(sessionId),
-  );
+  const editing = useSyncExternalStore(commands.subscribe, () => commands.isEditing(sessionId));
   return {
     allowed: sessionId ? !editing && target.kind !== "blocked" : !opening,
     reason: target.kind === "blocked" ? target.reason : undefined,

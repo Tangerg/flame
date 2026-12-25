@@ -38,13 +38,28 @@ export function regenerateMessage(
 ): void {
   const conversation = agentAccess.activeAgentConversation();
   if (!conversation || !canRegenerateMessage(msg, conversation.messages)) return;
-  const recoverDraft = composerAccess.captureDraftRecovery(conversation.sessionId);
-  void agentAccess
-    .regenerateSessionRun(
-      conversation.sessionId,
-      msg.runId,
-      opts?.restoreFiles ? "historyAndFiles" : "history",
-    )
+  void resendRun(
+    notifications,
+    agentAccess,
+    composerAccess,
+    conversation.sessionId,
+    msg.runId,
+    opts?.restoreFiles ? "historyAndFiles" : "history",
+  );
+}
+
+/** Takes the conversation back to before a Run and sends its message again. */
+export function resendRun(
+  notifications: NotificationFeed,
+  agentAccess: AgentAccess,
+  composerAccess: ComposerAccess,
+  sessionId: string,
+  runId: string,
+  restoreType: HistoryEditScope = "history",
+): Promise<void> {
+  const recoverDraft = composerAccess.captureDraftRecovery(sessionId);
+  return agentAccess
+    .regenerateSessionRun(sessionId, runId, restoreType)
     .then((result) => {
       if (result.status === "notReady") {
         recoverDraft(result.userInput, result.draftId, result.acknowledge);

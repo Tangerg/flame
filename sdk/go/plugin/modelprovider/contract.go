@@ -296,13 +296,14 @@ const (
 	Canceled            FailureKind = "canceled"
 	Timeout             FailureKind = "timeout"
 	InvalidCredentials  FailureKind = "invalid_credentials"
+	InsufficientBalance FailureKind = "insufficient_balance"
 	RateLimited         FailureKind = "rate_limited"
 	ProviderRejected    FailureKind = "provider_rejected"
 	ProviderUnavailable FailureKind = "provider_unavailable"
 )
 
 func (FailureKind) JSONSchemaEnum() []string {
-	return []string{string(Internal), string(Canceled), string(Timeout), string(InvalidCredentials), string(RateLimited), string(ProviderRejected), string(ProviderUnavailable)}
+	return []string{string(Internal), string(Canceled), string(Timeout), string(InvalidCredentials), string(InsufficientBalance), string(RateLimited), string(ProviderRejected), string(ProviderUnavailable)}
 }
 
 type Failure struct {

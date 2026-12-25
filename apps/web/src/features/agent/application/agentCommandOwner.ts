@@ -6,6 +6,8 @@ import { tupleKey } from "@/lib/tupleKey";
 const AGENT_COMMAND_OWNER = "agent_command_owner";
 interface SessionRollbackLease {
   isCurrent(): boolean;
+  /** The message of the Run sent again now stands in the rewritten history. */
+  resent(): void;
   release(): void;
 }
 
@@ -15,14 +17,14 @@ interface AgentCommandEffect {
 }
 
 export function createAgentCommands() {
-  const editObservers = new Set<() => void>();
-  function notifyEdits() {
-    for (const observe of editObservers) observe();
+  const observers = new Set<() => void>();
+  function notify() {
+    for (const observe of observers) observe();
   }
 
   class AgentCommandOwner {
-    readonly #forks = new Map<string, Promise<unknown>>();
-    readonly #rollbackSessions = new Set<string>();
+    readonly #forks = new Map<string, { sessionId: string; flight: Promise<unknown> }>();
+    readonly #rollbacks = new Map<string, { resendingRunId: string | null }>();
     readonly #effects = new Set<AgentCommandEffect>();
     readonly #steerRetries = new Map<string, () => void>();
     readonly #retiredError = new GenerationRetiredError(AGENT_COMMAND_OWNER);
@@ -55,31 +57,58 @@ export function createAgentCommands() {
       return this.#cohort.run(start);
     }
 
-    runSessionFork<T>(key: string, execute: () => Promise<T>): Promise<T> {
+    runSessionFork<T>(sessionId: string, key: string, execute: () => Promise<T>): Promise<T> {
       this.assertCurrent();
-      return this.#runSingleFlight(this.#forks, key, execute);
+      const existing = this.#forks.get(key);
+      if (existing) return existing.flight as Promise<T>;
+      const flight = this.#cohort.run(execute).finally(() => {
+        if (this.#forks.get(key)?.flight === flight) this.#forks.delete(key);
+        notify();
+      });
+      this.#forks.set(key, { sessionId, flight });
+      notify();
+      return flight;
     }
 
-    beginSessionRollback(sessionId: string): SessionRollbackLease | null {
+    beginSessionRollback(
+      sessionId: string,
+      resendingRunId: string | null = null,
+    ): SessionRollbackLease | null {
       this.assertCurrent();
-      if (this.#rollbackSessions.has(sessionId)) return null;
-      this.#rollbackSessions.add(sessionId);
-      let released = false;
+      if (this.#rollbacks.has(sessionId)) return null;
+      const rollback = { resendingRunId };
+      this.#rollbacks.set(sessionId, rollback);
+      notify();
       return {
         isCurrent: () => this.isCurrent(),
+        resent: () => {
+          rollback.resendingRunId = null;
+          notify();
+        },
         release: () => {
-          if (released) return;
-          released = true;
-          this.#rollbackSessions.delete(sessionId);
+          if (this.#rollbacks.get(sessionId) !== rollback) return;
+          this.#rollbacks.delete(sessionId);
+          notify();
         },
       };
+    }
+
+    isChangingHistory(sessionId: string): boolean {
+      return (
+        this.#rollbacks.has(sessionId) ||
+        this.#forks.values().some((fork) => fork.sessionId === sessionId)
+      );
+    }
+
+    resendingRunId(sessionId: string): string | null {
+      return this.#rollbacks.get(sessionId)?.resendingRunId ?? null;
     }
 
     serializeSessionEdit<T>(sessionId: string, execute: () => Promise<T>): Promise<T> {
       this.assertCurrent();
       const edit = this.#cohort.runSerial(tupleKey("session-edit", sessionId), execute);
-      notifyEdits();
-      return edit.finally(notifyEdits);
+      notify();
+      return edit.finally(notify);
     }
 
     isEditingSession(sessionId: string): boolean {
@@ -136,27 +165,12 @@ export function createAgentCommands() {
       this.#retire();
     }
 
-    #runSingleFlight<T>(
-      flights: Map<string, Promise<unknown>>,
-      key: string,
-      execute: () => Promise<T>,
-    ): Promise<T> {
-      const existing = flights.get(key) as Promise<T> | undefined;
-      if (existing) return existing;
-      const operation = this.#cohort.run(execute);
-      const tracked = operation.finally(() => {
-        if (flights.get(key) === tracked) flights.delete(key);
-      });
-      flights.set(key, tracked);
-      return tracked;
-    }
-
     #retire(): void {
       if (this.#cohort.retired) return;
       this.#cohort.retire();
-      notifyEdits();
       this.#forks.clear();
-      this.#rollbackSessions.clear();
+      this.#rollbacks.clear();
+      notify();
       this.#steerRetries.clear();
       for (const effect of [...this.#effects]) effect.rollback();
     }
@@ -174,9 +188,15 @@ export function createAgentCommands() {
     isEditing(sessionId: string) {
       return agentCommandPublication.current()?.isEditingSession(sessionId) ?? false;
     },
-    subscribeEdits(observe: () => void) {
-      editObservers.add(observe);
-      return () => editObservers.delete(observe);
+    isChangingHistory(sessionId: string) {
+      return agentCommandPublication.current()?.isChangingHistory(sessionId) ?? false;
+    },
+    resendingRunId(sessionId: string) {
+      return agentCommandPublication.current()?.resendingRunId(sessionId) ?? null;
+    },
+    subscribe(observe: () => void) {
+      observers.add(observe);
+      return () => observers.delete(observe);
     },
     dispose() {
       agentCommandPublication.current()?.dispose();

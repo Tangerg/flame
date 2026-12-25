@@ -15,6 +15,7 @@ const (
 	ProblemAgentStuck          = "agent_stuck"
 	ProblemRateLimited         = "rate_limited"
 	ProblemInvalidCredentials  = "invalid_credentials"
+	ProblemInsufficientBalance = "insufficient_balance"
 	ProblemTimeout             = "timeout"
 	ProblemProviderUnavailable = "provider_unavailable"
 	ProblemProviderRejected    = "provider_rejected"

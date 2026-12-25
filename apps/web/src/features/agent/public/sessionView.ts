@@ -68,6 +68,7 @@ export interface AgentProblem {
   message?: string;
   code?: string;
   lossReason?: LossReason;
+  retryAfterMs?: number;
 }
 
 export type AgentRunFailureOutcome =

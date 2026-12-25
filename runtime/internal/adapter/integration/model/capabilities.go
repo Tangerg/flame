@@ -117,7 +117,7 @@ func providerConnectionError(err error) error {
 			return errors.Join(modelapp.ErrProviderCredentialsRejected, err)
 		case modelprovider.Timeout:
 			return errors.Join(context.DeadlineExceeded, err)
-		case modelprovider.Internal, modelprovider.Canceled, modelprovider.RateLimited, modelprovider.ProviderRejected, modelprovider.ProviderUnavailable:
+		case modelprovider.Internal, modelprovider.Canceled, modelprovider.InsufficientBalance, modelprovider.RateLimited, modelprovider.ProviderRejected, modelprovider.ProviderUnavailable:
 		}
 	}
 	return err

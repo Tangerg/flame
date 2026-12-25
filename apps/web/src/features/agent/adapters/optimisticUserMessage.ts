@@ -4,14 +4,11 @@ import { OPTIMISTIC_USER_MESSAGE_PREFIX } from "@/features/agent/application/vie
 import { ExactSequence } from "@/foundation/exactSequence";
 const optimisticMessageIds = new ExactSequence();
 
-interface OptimisticUserMessage {
-  localId: string;
-  message: Message;
-}
-
-export function createOptimisticUserMessage(input: DraftPart[]): OptimisticUserMessage {
-  const localId = `${OPTIMISTIC_USER_MESSAGE_PREFIX}${optimisticMessageIds.issue()}`;
-  return { localId, message: localUserMessage(localId, input) };
+/** A message sent again takes the row it had. */
+export function createOptimisticUserMessage(input: DraftPart[], rowKey?: string): Message {
+  const id = `${OPTIMISTIC_USER_MESSAGE_PREFIX}${optimisticMessageIds.issue()}`;
+  const message = localUserMessage(id, input);
+  return rowKey ? { ...message, localId: rowKey } : message;
 }
 
 export function localUserMessage(messageId: string, input: DraftPart[]): Message {

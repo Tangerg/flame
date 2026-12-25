@@ -62,6 +62,8 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     forkAgentSession: (sessionId: string, fromRunId?: string) =>
       forkSession(dependencies, { sessionId, fromRunId }),
     pendingHistory(sessionId: string) {
+      // Only what this window is not carrying out itself is left to recover.
+      if (dependencies.commands.isChangingHistory(sessionId)) return [];
       const owner = dependencies.commands.current();
       return dependencies.runtime.pendingHistory(sessionId).map((original) => ({
         ...original,
@@ -79,7 +81,13 @@ export function createAgentAccess(dependencies: AgentDependencies) {
         },
       }));
     },
-    subscribePending: dependencies.runtime.subscribePending.bind(dependencies.runtime),
+    subscribePending(notify: () => void) {
+      const leave = [
+        dependencies.runtime.subscribePending(notify),
+        dependencies.commands.subscribe(notify),
+      ];
+      return () => leave.forEach((stop) => stop());
+    },
     rollbackSessionFromMessage: rollbackSessionFromMessage.bind(undefined, dependencies),
     regenerateSessionRun: regenerateSessionRun.bind(undefined, dependencies),
     synchronizeRewrittenSessionView: synchronizeRewrittenSessionView.bind(undefined, dependencies),

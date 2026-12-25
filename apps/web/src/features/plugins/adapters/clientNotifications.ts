@@ -7,6 +7,7 @@ import {
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { type AgentAccess } from "@/features/agent/public/agent";
+import { describeRunFailure } from "@/features/agent/public/run";
 import { type NotificationAccess } from "@/features/notifications/public/notifier";
 import { t } from "@/lib/i18n/index";
 import { packageId } from "@/features/plugins/adapters/packages";
@@ -87,10 +88,10 @@ export function createComponentSettlementSubscription(
             Object.freeze({
               sessionId: settlement.sessionId,
               status: settlement.status,
-              errorMessage: settlement.lossReason
-                ? t(`agent.loss.${settlement.lossReason}`)
-                : settlement.errorMessage,
-              ...(settlement.lossReason ? { outcomeUnconfirmed: true as const } : {}),
+              errorMessage: settlement.failure
+                ? describeRunFailure(t, settlement.failure).headline
+                : null,
+              ...(settlement.failure?.type === "lost" ? { outcomeUnconfirmed: true as const } : {}),
             }),
             signal,
           );

@@ -164,6 +164,8 @@ func httpFailure(status int) modelprovider.FailureKind {
 	switch {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return modelprovider.InvalidCredentials
+	case status == http.StatusPaymentRequired:
+		return modelprovider.InsufficientBalance
 	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout:
 		return modelprovider.Timeout
 	case status == http.StatusTooManyRequests:

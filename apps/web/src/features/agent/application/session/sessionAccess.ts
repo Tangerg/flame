@@ -93,7 +93,11 @@ export interface RunCancellationAccess {
   subscribe(listener: () => void): () => void;
 }
 
-export type SendAgentInputAction = (input: DraftPart[]) => Promise<AgentInputSettlement> | null;
+/** A message sent again names the row it was drawn in, and stays there. */
+export type SendAgentInputAction = (
+  input: DraftPart[],
+  rowKey?: string,
+) => Promise<AgentInputSettlement> | null;
 
 export type RetryOpeningAction = (
   command: AgentOpeningCommand,

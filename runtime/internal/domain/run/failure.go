@@ -15,6 +15,7 @@ const (
 	FailureAgentStuck          FailureKind = "agent_stuck"
 	FailureRateLimited         FailureKind = "rate_limited"
 	FailureInvalidCredentials  FailureKind = "invalid_credentials"
+	FailureInsufficientBalance FailureKind = "insufficient_balance"
 	FailureTimeout             FailureKind = "timeout"
 	FailureProviderUnavailable FailureKind = "provider_unavailable"
 	FailureProviderRejected    FailureKind = "provider_rejected"
@@ -25,7 +26,7 @@ const (
 func (f FailureKind) Valid() bool {
 	switch f {
 	case FailureInternal, FailureAgentStuck, FailureRateLimited,
-		FailureInvalidCredentials, FailureTimeout, FailureProviderUnavailable,
+		FailureInvalidCredentials, FailureInsufficientBalance, FailureTimeout, FailureProviderUnavailable,
 		FailureProviderRejected, FailureModelCallLimit, FailureIncompleteOutput:
 		return true
 	default:

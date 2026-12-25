@@ -10,8 +10,11 @@ import {
 } from "react";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
+import { ClosedSessionRow } from "@/features/shell/workbench/panel/ClosedSessionRow";
 import { ComposerEnvironment } from "@/features/shell/workbench/panel/ComposerEnvironment";
 import { ConnectionRow } from "@/features/shell/workbench/panel/ConnectionRow";
+import { SessionProblemRow } from "@/features/shell/workbench/panel/SessionProblemRow";
+import { UnfinishedHistoryRows } from "@/features/composer/public/ui";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
@@ -78,11 +81,9 @@ const fc = stylex.create({
 function ComposerNotices({
   newSession,
   waitingForInput,
-  children,
 }: {
   newSession: boolean;
   waitingForInput: boolean;
-  children: ReactNode;
 }) {
   const t = useT();
   const visible = useContentVisible();
@@ -123,9 +124,11 @@ function ComposerNotices({
       data-focus-inset=""
       styles={fc.notices}
     >
-      {children}
       <AgentComposerTray>
         <ConnectionRow />
+        <ClosedSessionRow />
+        <SessionProblemRow />
+        <UnfinishedHistoryRows />
         <Slot name="composer.overlay.top" />
         {!waitingForInput && (
           <div ref={retainStatusFocus}>
@@ -150,14 +153,12 @@ export function FloatingComposer({
   jump,
   newSession,
   waitingForInput,
-  notices,
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
   jump: ReactNode;
   newSession: boolean;
   waitingForInput: boolean;
-  notices: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -165,9 +166,7 @@ export function FloatingComposer({
       <div {...stylex.props(rc.gutter, fc.floor)}>
         {jump}
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder)}>
-          <ComposerNotices newSession={newSession} waitingForInput={waitingForInput}>
-            {notices}
-          </ComposerNotices>
+          <ComposerNotices newSession={newSession} waitingForInput={waitingForInput} />
           {children}
         </div>
       </div>

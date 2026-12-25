@@ -2,10 +2,12 @@ export {
   useActiveConversationMessages,
   useHasPrecedingRootRun,
   useActiveConversationRows,
+  useActiveTranscript,
   useEarlierHistoryCursor,
   useLoadEarlierSessionHistory,
 } from "@/features/agent/application/conversation/readModel";
 export type {
+  TerminalRun,
   TranscriptRow,
   TurnFacts,
 } from "@/features/agent/application/conversation/transcriptRows";

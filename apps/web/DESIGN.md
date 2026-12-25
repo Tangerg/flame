@@ -237,11 +237,14 @@ for steer input.
 | Input is queued or awaiting confirmation | Keep the text and receipt together above the draft. Keep Stop and connection recovery reachable. |
 | A Steer reaches model context | Show the committed user message once. Put definitively unapplied input after its Run with an edit action. Keep unresolved delivery visible. |
 | A command fails | Name the affected work and the available recovery action. Keep earlier failures beside their own Run. |
+| A Run fails | Say why in one line, below its work and above the actions of its reply. Beside the last one, put what fits the cause: Retry before any work, Continue after some, the settings when a key was rejected. Count down a wait the provider asked for. |
+| A Run is sent again | Keep its message where it is and put the wait for the new reply below it at once. Show none of the steps between. |
+| The Runtime refuses, or a send, rollback or fork stays unconfirmed | One row on the composer's tray: what happened, and at most one thing to do. Never the operation's key, state or JSON. |
+| A Session takes no more messages | Say so on the composer's tray and offer a new Session in the same place, with the draft or the unanswered message in its composer. |
 
-Keep diagnostic details collapsed. If a request may already have taken
-effect, offer its original message as an unsent draft in a new session.
-Preserve the original session's draft. When regeneration rewrites history,
-wait for that revision before resubmitting.
+A failure counts as read once it is on screen. Keep diagnostic details
+collapsed, and leave them out when they only repeat the reason. When a retry
+rewrites history, wait for that revision before resubmitting.
 
 ## Settings and review
 

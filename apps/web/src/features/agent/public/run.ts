@@ -13,7 +13,10 @@ export {
   isAgentRunFailure,
   runFailureProblem,
 } from "@/features/agent/application/view/runOutcome";
-export { describeSessionProblem } from "@/features/agent/presentation/runPresentation";
+export {
+  describeRunFailure,
+  describeSessionProblem,
+} from "@/features/agent/presentation/runPresentation";
 export {
   PENDING_RUN_INPUTS_KEY,
   usePendingRunInputs,

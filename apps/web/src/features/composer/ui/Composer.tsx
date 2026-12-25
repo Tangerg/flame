@@ -11,7 +11,6 @@ import {
   ComposerAttachments,
   draftAttachmentNames,
 } from "@/features/composer/ui/ComposerAttachments";
-import { PendingSubmissions } from "./PendingSubmissions";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
@@ -46,9 +45,8 @@ export function Composer({
       : undefined;
   const warning =
     imageWarning ??
-    (reason === "effect_unresolved"
-      ? t("composer.unconfirmed")
-      : (describeFailureCode(reason) ?? reason));
+    // The banner above says that this Session is closed, and where to go on.
+    (reason === "effect_unresolved" ? undefined : (describeFailureCode(reason) ?? reason));
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
@@ -122,7 +120,6 @@ export function Composer({
           }}
         >
           <ComposerPersistenceNotice />
-          {!draftLoading && <PendingSubmissions />}
           <ComposerAttachments
             parts={attachments}
             attachmentNames={attachmentNames}
