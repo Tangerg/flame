@@ -191,6 +191,7 @@ const styles = stylex.create({
   },
   row: {
     display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
     alignContent: "start",
     gap: layout.contentGap,
     borderRadius: radius.row,

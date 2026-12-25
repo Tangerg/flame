@@ -231,24 +231,26 @@ function CopyDisclosure({
               onChange={(event) => setTitle(event.target.value)}
             />
           </FormField>
-          <Button
-            disabled={state.blocked || !title.trim()}
-            onClick={() =>
-              void state.run(
-                METHODS.copy,
-                {
-                  id: document.document.id,
-                  revision: document.revision.id,
-                  title: title.trim(),
-                },
-                (value) =>
-                  state.open({ id: value.documentId, revision: value.id }),
-              )
-            }
-            variant="ghost"
-          >
-            {t("copy.action")}
-          </Button>
+          <FormActions label={t("copy.action")}>
+            <Button
+              disabled={state.blocked || !title.trim()}
+              onClick={() =>
+                void state.run(
+                  METHODS.copy,
+                  {
+                    id: document.document.id,
+                    revision: document.revision.id,
+                    title: title.trim(),
+                  },
+                  (value) =>
+                    state.open({ id: value.documentId, revision: value.id }),
+                )
+              }
+              variant="ghost"
+            >
+              {t("copy.action")}
+            </Button>
+          </FormActions>
         </Disclosure.Body>
       </Disclosure.Content>
     </Disclosure>

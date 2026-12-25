@@ -6,14 +6,7 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import {
-  FormField,
-  FormRow,
-  ListRow,
-  RecordHeading,
-  Select,
-  type SelectOption,
-} from "@flame/ui";
+import { ListRow, Select, type SelectOption, SettingField } from "@flame/ui";
 import { CommandFeedback } from "./feedback";
 import type { ProviderSettings, RoleKind } from "./settings";
 
@@ -63,7 +56,6 @@ export function RoleRow({
   const chosen = setting?.model ?? undefined;
   const saved = chosen ? modelKey(chosen) : UNSET;
   const isListed = choices.some((choice) => modelKey(choice) === saved);
-  const title = t(`providers.${role}`);
 
   const message = () => {
     if (!chosen)
@@ -110,27 +102,25 @@ export function RoleRow({
 
   return (
     <ListRow>
-      <FormRow>
-        <RecordHeading title={title} description={t(`providers.${role}.use`)} />
-        <FormField {...(isRead && message())}>
-          <Select
-            aria-label={title}
-            disabled={!isRead || options.length === 1 || settings.isHeld(role)}
-            placeholder={t(
-              isUnread ? "providers.role.unread" : "common.loading",
-            )}
-            value={
-              isRead ? (command?.phase === "running" && picked) || saved : null
-            }
-            onValueChange={(value) => void pick(value)}
-            options={options}
-            search={{
-              label: t("common.search"),
-              empty: t("common.noMatches"),
-            }}
-          />
-        </FormField>
-      </FormRow>
+      <SettingField
+        label={t(`providers.${role}`)}
+        description={t(`providers.${role}.use`)}
+        {...(isRead && message())}
+      >
+        <Select
+          disabled={!isRead || options.length === 1 || settings.isHeld(role)}
+          placeholder={t(isUnread ? "providers.role.unread" : "common.loading")}
+          value={
+            isRead ? (command?.phase === "running" && picked) || saved : null
+          }
+          onValueChange={(value) => void pick(value)}
+          options={options}
+          search={{
+            label: t("common.search"),
+            empty: t("common.noMatches"),
+          }}
+        />
+      </SettingField>
       <CommandFeedback context={context} command={command} t={t} />
     </ListRow>
   );

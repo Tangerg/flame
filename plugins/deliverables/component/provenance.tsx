@@ -2,6 +2,7 @@ import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Disclosure,
+  FormActions,
   FormField,
   FormRow,
   Metadata,
@@ -119,20 +120,22 @@ export function ProvenanceEditor({
               </Button>
             </RecordGroup>
           ))}
-          <Button
-            disabled={
-              disabled || value.sources.length >= LIMITS.provenanceSources
-            }
-            onClick={() =>
-              change({
-                ...value,
-                sources: [...value.sources, { title: "", uri: "", note: "" }],
-              })
-            }
-            variant="ghost"
-          >
-            {t("source.add")}
-          </Button>
+          <FormActions label={t("source.add")}>
+            <Button
+              disabled={
+                disabled || value.sources.length >= LIMITS.provenanceSources
+              }
+              onClick={() =>
+                change({
+                  ...value,
+                  sources: [...value.sources, { title: "", uri: "", note: "" }],
+                })
+              }
+              variant="ghost"
+            >
+              {t("source.add")}
+            </Button>
+          </FormActions>
           <FormField label={t("provenance.assumptions")}>
             <TextArea
               value={value.assumptions.join("\n")}

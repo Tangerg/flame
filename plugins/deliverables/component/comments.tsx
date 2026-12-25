@@ -4,6 +4,7 @@ import {
   Button,
   Callout,
   Disclosure,
+  FormActions,
   FormField,
   Metadata,
   RecordBody,
@@ -296,26 +297,30 @@ export function Comments({
               onChange={(event) => setBody(event.target.value)}
             />
           </FormField>
-          <Button
-            disabled={state.blocked || !body.trim()}
-            onClick={add}
-            variant="ghost"
-          >
-            {t("comments.add")}
-          </Button>
-          {threads.length > 0 && (
-            <SegmentedControl
-              aria-label={t("comments.filter")}
-              value={all}
-              onValueChange={setAll}
+          <FormActions label={t("comments.add")}>
+            <Button
+              disabled={state.blocked || !body.trim()}
+              onClick={add}
+              variant="ghost"
             >
-              <SegmentedControl.Item value={false}>
-                {t("comments.open")}
-              </SegmentedControl.Item>
-              <SegmentedControl.Item value={true}>
-                {t("comments.all")}
-              </SegmentedControl.Item>
-            </SegmentedControl>
+              {t("comments.add")}
+            </Button>
+          </FormActions>
+          {threads.length > 0 && (
+            <Toolbar label={t("comments.filter")}>
+              <SegmentedControl
+                aria-label={t("comments.filter")}
+                value={all}
+                onValueChange={setAll}
+              >
+                <SegmentedControl.Item value={false}>
+                  {t("comments.open")}
+                </SegmentedControl.Item>
+                <SegmentedControl.Item value={true}>
+                  {t("comments.all")}
+                </SegmentedControl.Item>
+              </SegmentedControl>
+            </Toolbar>
           )}
           {state.threads?.error !== undefined && (
             <Callout kind="warning">

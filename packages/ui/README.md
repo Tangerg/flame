@@ -115,6 +115,9 @@ stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
 
+In a list of settings that apply at once, a `SettingField` puts the name and
+what the setting is for beside its control.
+
 Wrap the fields of a page in a `form` whose primary action is the submit
 button, so Enter saves. A view has one `primary` action. Its others are
 `tertiary`, or `ghost` in a toolbar or a row.
@@ -148,7 +151,8 @@ what the dialog showed last while the dialog leaves. Focus then returns to the
 control that opened it. When a menu item opened it, or the command takes the
 record away, `useFocusReturn` names the control and falls back to the next
 record. A record that moved out of sight meanwhile is scrolled back into it.
-Compose a `Modal` for something to read.
+A dialog that gives way to the next one reports its close too, so `onClose`
+drops only the task it was opened for. Compose a `Modal` for something to read.
 
 ## Lists of records
 

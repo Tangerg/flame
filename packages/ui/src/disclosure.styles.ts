@@ -85,7 +85,6 @@ export function disclosureVariants() {
   return {
     base: () => stylex.props(styles.base).className,
     body: () => stylex.props(styles.body).className,
-    bodyInner: () => stylex.props().className,
     content: ({
       open,
       transitionStatus,

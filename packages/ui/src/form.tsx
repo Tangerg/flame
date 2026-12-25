@@ -6,7 +6,7 @@ import { CARD_SURFACE } from "./control-surface";
 import { descriptionVariants } from "./description.styles";
 import { fieldErrorVariants } from "./field-error.styles";
 import { Metadata } from "./panel";
-import { color, layout, type, weight } from "./tokens.stylex";
+import { color, layout, space, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({
   actions: {
@@ -85,6 +85,22 @@ const styles = stylex.create({
     ":where(*) > *": {
       marginBlockStart: `calc(${layout.fieldGap} - ${layout.labelGap})`,
     },
+  },
+  // Beside each other as long as both have room. The name stands on the line of
+  // the control's own text.
+  settingField: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,12rem),1fr))",
+    alignItems: "first baseline",
+    columnGap: layout.fieldGap,
+    rowGap: layout.labelGap,
+    minWidth: 0,
+  },
+  settingCopy: { display: "grid", gap: space.s1, minWidth: 0 },
+  settingLabel: {
+    justifySelf: "start",
+    color: color.foreground,
+    fontWeight: weight.medium,
   },
   formSection: { margin: 0, padding: 0, borderWidth: 0, minWidth: 0 },
   legend: {
@@ -270,21 +286,71 @@ export function FormField({
           {label}
         </BaseField.Label>
       )}
-      <div {...stylex.props(styles.fieldBody)}>
+      <FieldBody hint={hint} error={error}>
         {children}
-        {error ? (
-          <BaseField.Error match {...errorProps()}>
-            {error}
-          </BaseField.Error>
-        ) : (
-          hint && (
-            <BaseField.Description {...hintProps()}>
-              {hint}
-            </BaseField.Description>
-          )
+      </FieldBody>
+      {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
+    </BaseField.Root>
+  );
+}
+
+function FieldBody({
+  hint,
+  error,
+  children,
+}: FieldMessages & { children: ReactNode }) {
+  return (
+    <div {...stylex.props(styles.fieldBody)}>
+      {children}
+      {error ? (
+        <BaseField.Error match {...errorProps()}>
+          {error}
+        </BaseField.Error>
+      ) : (
+        hint && (
+          <BaseField.Description {...hintProps()}>{hint}</BaseField.Description>
+        )
+      )}
+    </div>
+  );
+}
+
+/** A `FormField` in a list of settings: each applies at once, beside its name. */
+export function SettingField({
+  label,
+  description,
+  hint,
+  error,
+  children,
+}: FieldMessages & {
+  label: string;
+  /** What the setting is for. */
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <BaseField.Root
+      data-slot="form-field"
+      invalid={Boolean(error)}
+      {...stylex.props(styles.settingField)}
+    >
+      <div {...stylex.props(styles.settingCopy)}>
+        <BaseField.Label
+          nativeLabel={false}
+          render={<span />}
+          {...stylex.props(styles.settingLabel, type.uiMd)}
+        >
+          {label}
+        </BaseField.Label>
+        {description && (
+          <BaseField.Description render={<Metadata />}>
+            {description}
+          </BaseField.Description>
         )}
       </div>
-      {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
+      <FieldBody hint={hint} error={error}>
+        {children}
+      </FieldBody>
     </BaseField.Root>
   );
 }

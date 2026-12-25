@@ -52,6 +52,11 @@ const styles = stylex.create({
       ":hover": { default: null, "@media (hover: hover)": color.foreground },
     },
   },
+  body: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+  },
 });
 
 const ExpandedContext = createContext(false);
@@ -158,7 +163,9 @@ function DisclosureBody({
 }: ComponentPropsWithRef<"div">) {
   return (
     <div data-slot="disclosure-body" {...props} className={slots.body()}>
-      <div className={clsx(slots.bodyInner(), className)}>{children}</div>
+      <div className={clsx(stylex.props(styles.body).className, className)}>
+        {children}
+      </div>
     </div>
   );
 }

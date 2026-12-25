@@ -63,7 +63,7 @@ export function TextArea({
           fieldControlClassName(
             { fullWidth, variant: resolvedVariant },
             conditionOf(state, props),
-            true,
+            rows,
           ),
         className,
       )}

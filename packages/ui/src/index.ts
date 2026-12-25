@@ -168,6 +168,7 @@ export {
   Form,
   RecordForm,
   FormField,
+  SettingField,
   FormGroup,
 } from "./form";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
@@ -321,7 +322,13 @@ export {
   type PixelSize,
 } from "./image-dimensions";
 
-export { caretToEnd, handoffFocus, isConcealed, useFocusReturn } from "./focus";
+export {
+  caretToEnd,
+  handoffFocus,
+  isConcealed,
+  reveal,
+  useFocusReturn,
+} from "./focus";
 
 export {
   ReadingList,

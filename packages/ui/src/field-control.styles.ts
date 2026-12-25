@@ -99,6 +99,12 @@ const styles = stylex.create({
       resize: "vertical",
     },
   },
+  // It grows by itself, so one line needs no grip.
+  oneLine: {
+    "@layer components": {
+      resize: { default: null, "@supports (field-sizing: content)": "none" },
+    },
+  },
   fullWidth: {
     "@layer components": {
       width: "100%",
@@ -118,14 +124,16 @@ export function fieldControlClassName(
     disabled?: boolean;
     invalid?: boolean;
   },
-  isTextArea = false,
+  /** Of a text area. */
+  rows?: number,
 ) {
   return stylex.props(
     styles.base,
     variant === "secondary" && styles.secondary,
     invalid && styles.invalid,
     disabled && controlStyles.disabled,
-    isTextArea && styles.textarea,
+    rows !== undefined && styles.textarea,
+    rows === 1 && styles.oneLine,
     fullWidth && styles.fullWidth,
     controlStyles.reduceTransition,
   ).className;
