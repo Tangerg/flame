@@ -98,14 +98,38 @@ func (e *transcriptEntry) compact() bool {
 }
 
 func (e *transcriptEntry) disclosure(width int) entryDisclosure {
-	state := e.foldState()
-	if block, ok := e.content.(*markdownBlock); ok && block.previewRows(max(1, width-e.body(width).Left)) > 0 {
-		return disclosureCollapsed
+	state, room := e.foldState(), max(1, width-e.body(width).Left)
+	switch block := e.content.(type) {
+	case *userMessageBlock:
+		if !block.folds(room) {
+			return disclosureFixed
+		}
+	case *markdownBlock:
+		if block.previewRows(room) > 0 {
+			return disclosureCollapsed
+		}
 	}
 	if state.automatic() || state == disclosureSearching {
 		return disclosureExpanded
 	}
 	return state
+}
+
+// foldRow is the row that a click opens or closes, or -1.
+func (e *transcriptEntry) foldRow(width int) int {
+	room := max(1, width-e.body(width).Left)
+	switch block := e.content.(type) {
+	case *userMessageBlock:
+		return block.foldRow(room)
+	case *markdownBlock:
+		if !block.headed(room) {
+			return -1
+		}
+	}
+	if e.disclosure(width) == disclosureFixed {
+		return -1
+	}
+	return 0
 }
 
 func (e *transcriptEntry) foldState() entryDisclosure {

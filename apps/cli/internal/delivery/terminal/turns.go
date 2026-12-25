@@ -21,7 +21,7 @@ const (
 type turnChoice struct {
 	id     base.BlockID
 	origin entryOrigin
-	source string
+	prompt string
 	at     time.Time
 }
 
@@ -43,7 +43,7 @@ func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
 		id := t.content.ItemAt(i).ID()
 		if user, ok := t.userTurn(id); ok {
 			if id != first || row > t.entries[id].lead.rows()+user.margin {
-				return turnChoice{id: id, origin: t.entries[id].origin, source: user.source, at: user.at}
+				return turnChoice{id: id, origin: t.entries[id].origin, prompt: user.name, at: user.at}
 			}
 			break
 		}
@@ -58,7 +58,7 @@ func (t *transcriptView) turns() []turnChoice {
 	for i := range t.content.Len() {
 		id := t.content.ItemAt(i).ID()
 		if user, ok := t.userTurn(id); ok && t.entries[id].origin.block != "" {
-			turns = append(turns, turnChoice{id: id, origin: t.entries[id].origin, source: user.source, at: user.at})
+			turns = append(turns, turnChoice{id: id, origin: t.entries[id].origin, prompt: user.name, at: user.at})
 		}
 	}
 	return turns
@@ -69,7 +69,7 @@ func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
 		stack: a.stack, title: "Jump to turn", verb: always[turnChoice]("jump"),
 		pickerConfig: pickerConfig[turnChoice]{
 			placeholder: "search recent prompts",
-			label:       func(turn turnChoice) string { return statusLineText(turn.source) },
+			label:       func(turn turnChoice) string { return statusLineText(turn.prompt) },
 			detail:      func(turn turnChoice) string { return compactRelativeAge(turn.at) },
 			preview: func(turn turnChoice, width int) kit.Stack {
 				return a.transcript.previewTurn(turn, width)
@@ -108,8 +108,8 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 		return previewLines([]text.Line{text.Of("Turn no longer in the live transcript", t.theme.Warning)}, t.theme.Glyphs)
 	}
 	var preview kit.Stack
-	if text.Width(statusLineText(turn.source)) > width-turnDetailWidth {
-		preview = append(preview, newPromptExcerpt(t.theme, turn.source))
+	if text.Width(statusLineText(turn.prompt)) > width-turnDetailWidth {
+		preview = append(preview, newPromptExcerpt(t.theme, turn.prompt))
 	}
 	if last != nil {
 		preview = append(preview, last)

@@ -397,6 +397,28 @@ func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveLongPromptKeepsItsQuestionInView(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	var pasted strings.Builder
+	for i := range 20 {
+		fmt.Fprintf(&pasted, "entry %02d of the log\n", i)
+	}
+	writeTerminalInput(t, s, "\x1b[200~"+pasted.String()+"Which entry failed?\x1b[201~")
+	waitForVisibleTerminalText(t, s, "Pasted 21 lines")
+	writeTerminalInput(t, s, "\r")
+	folded := waitForVisibleTerminalText(t, s, "input received", "complete", "entry 00 of the log", "17 more lines", "Which entry failed?")
+	if strings.Contains(strings.Join(folded.Rows(), "\n"), "entry 10 of the log") {
+		t.Fatalf("a long prompt was not folded:\n%s", strings.Join(folded.Rows(), "\n"))
+	}
+	clickTerminalLabel(t, s, folded, "17 more lines")
+	opened := waitForVisibleTerminalText(t, s, "entry 10 of the log", "Which entry failed?", "show less")
+	clickTerminalLabel(t, s, opened, "show less")
+	waitForVisibleTerminalText(t, s, "17 more lines", "Which entry failed?")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveDraftResizeKeepsCaretAcrossReadingAndHistory(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
@@ -493,10 +515,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[200~ANCHOR first\n"+strings.Repeat("padding row\n", 44)+"ANCHOR second\x1b[201~")
 	waitForVisibleTerminalText(t, session, "ANCHOR second")
 	writeTerminalInput(t, session, "\r")
-	preview := waitForVisibleTerminalText(t, session, "input received", "complete", "tab read", "46 lines", "ANCHOR first")
-	if strings.Contains(strings.Join(preview.Rows(), "\n"), "ANCHOR second") {
-		t.Fatal("long prompt obscured the reply instead of showing a preview")
-	}
+	waitForVisibleTerminalText(t, session, "ANCHOR first", "42 more lines", "ANCHOR second", "input received", "complete", "tab read")
 	id := readPTYSession(t, connection).Session.ID
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
@@ -543,10 +562,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "padding row\r\x1bOR")
 	search = waitForVisibleTerminalText(t, session, "Find padding row  2/44", "esc clear")
 	clickTerminalLabel(t, session, search, "esc clear")
-	restored := waitForVisibleTerminalText(t, session, "search cleared", "46 lines", "ANCHOR third")
-	if strings.Contains(strings.Join(restored.Rows(), "\n"), "ANCHOR second") {
-		t.Fatal("clearing search left the long prompt expanded")
-	}
+	waitForVisibleTerminalText(t, session, "search cleared", "42 more lines", "ANCHOR third")
 	quitInteractiveSession(t, session)
 }
 

@@ -50,9 +50,6 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 		for _, content := range rendered {
 			details.Sections = append(details.Sections, savedRunDetails(content, width)...)
 			entry := &transcriptEntry{content: content}
-			if block.Kind == conversation.BlockUser {
-				entry.setDisclosure(disclosureExpanded)
-			}
 			if last := len(document.entries) - 1; last >= 0 {
 				entry.lead = leadAfter(document.entries[last], entry)
 			}
@@ -70,7 +67,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 // passive presents blocks outside the conversation. Nothing unfolds there, so
 // a row must not look as if it did.
 func (p blockPresentation) passive() blockPresentation {
-	p.theme.Glyphs.Collapsed = p.theme.Glyphs.Bullet
+	p.still, p.theme.Glyphs.Collapsed = true, p.theme.Glyphs.Bullet
 	p.image = func(image conversation.InlineImage) grid.Drawable {
 		return newNoteBlock(p.theme, "image", inlineImageLabel(image), p.theme.Text)
 	}

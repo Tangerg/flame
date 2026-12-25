@@ -128,7 +128,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		shown.changes = place(countedNoun(len(s.changes), "change"))
 	}
 	if turn.id != 0 {
-		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
+		first, _, _ := strings.Cut(strings.TrimSpace(turn.prompt), "\n")
 		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
 		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 		shown.pin, shown.origin = grid.Area(0, 0, available, 1), turn.origin

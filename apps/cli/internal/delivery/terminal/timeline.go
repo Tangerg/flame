@@ -150,7 +150,7 @@ func (t *timelineDialog) refresh(runs []conversation.Run, turns []turnChoice, li
 	}
 	for _, turn := range turns {
 		if t.prompts[turn.origin.run] == "" {
-			t.prompts[turn.origin.run] = turn.source
+			t.prompts[turn.origin.run] = turn.prompt
 		}
 	}
 	t.live = live

@@ -13,5 +13,7 @@ type blockPresentation struct {
 	speaker string
 	// promptMargin is the room around a prompt on its surface.
 	promptMargin int
-	image        func(conversation.InlineImage) grid.Drawable
+	// still shows every prompt whole, because nothing unfolds there.
+	still bool
+	image func(conversation.InlineImage) grid.Drawable
 }

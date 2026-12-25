@@ -42,9 +42,7 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 	}
 	entry := t.entries[g.Block]
 	row := g.Row - entry.lead.rows()
-	reply, prose := entry.content.(*markdownBlock)
-	prose = prose && !reply.headed(t.content.Layout().Width())
-	if row == 0 && !prose && t.selectedDisclosure() != disclosureFixed {
+	if fold := entry.foldRow(t.content.Layout().Width()); fold >= 0 && row == fold {
 		t.toggleSelected()
 	} else if row > 0 && t.openOutput != nil {
 		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() && !tool.expanded && row <= len(tool.preview(&tool.rows[0])) {
@@ -145,7 +143,7 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 		next = disclosureExpanded
 	}
 	id := t.selectedID()
-	if entry := t.entries[id]; entry != nil && entry.setDisclosure(next) {
+	if t.selectedDisclosure() != disclosureFixed && t.entries[id].setDisclosure(next) {
 		t.projectEntry(id)
 		t.revealSelected()
 	}
@@ -298,11 +296,10 @@ func readerTargetForBlock(block grid.Drawable, width int) readerTarget {
 	if source, ok := block.(readerTarget); ok {
 		return source
 	}
-	switch block.(type) {
-	case *markdownBlock, *userMessageBlock:
-		expanded := transcriptEntry{content: snapshotTranscriptBlock(block)}
-		expanded.setDisclosure(disclosureExpanded)
-		block = expanded.content
+	if message, ok := block.(*markdownBlock); ok {
+		whole := *message
+		whole.details = disclosureExpanded
+		block = &whole
 	}
 	copyable, ok := block.(text.Projector)
 	if !ok {

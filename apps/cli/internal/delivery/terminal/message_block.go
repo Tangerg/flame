@@ -1,10 +1,12 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,11 +23,15 @@ import (
 )
 
 type userMessageBlock struct {
+	theme                   kit.Theme
 	speaker, prompt, source string
-	marker                  text.Line
-	full, preview           kit.Stack
-	details                 entryDisclosure
-	surface                 grid.Style
+	// name stands for the prompt in lists and in the header.
+	name         string
+	marker       text.Line
+	words, files kit.Stack
+	// brief is the text without its blank lines, and start is how it begins.
+	brief, start *kit.Paragraph
+	details      entryDisclosure
 	// margin is the empty part of the surface above and below the prompt.
 	margin int
 	at     time.Time
@@ -59,37 +65,68 @@ func promptSource(block conversation.Block) string {
 	return source
 }
 
+// promptName leaves out the files unless there is nothing else.
+func promptName(block conversation.Block) string {
+	return cmp.Or(block.UserPrompt, promptSource(block))
+}
+
 func newUserMessageBlock(theme kit.Theme, speaker string, block conversation.Block) *userMessageBlock {
-	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: promptSource(block), surface: theme.Sunken, at: block.CreatedAt}
-	if speaker == selfSpeaker {
-		theme = onSurface(theme, m.surface)
-	}
-	paragraph := kit.NewParagraph(m.source, theme.Text)
+	m := &userMessageBlock{speaker: speaker, prompt: block.UserPrompt, source: promptSource(block), name: promptName(block), at: block.CreatedAt}
 	if speaker != selfSpeaker {
-		m.full = kit.Stack{
+		m.words = kit.Stack{
 			kit.Label{Text: speaker, Style: theme.Muted},
-			kit.Indent{Body: paragraph, Left: 2, Rule: theme.Glyphs.Vertical, RuleStyle: theme.Muted},
+			kit.Indent{Body: kit.NewParagraph(m.source, theme.Text), Left: 2, Rule: theme.Glyphs.Vertical, RuleStyle: theme.Muted},
 		}
 		return m
 	}
-	// The marker matches the composer's, and the prompt starts on the same
-	// column as replies and tools.
-	m.marker = text.Of(theme.Glyphs.Marker+" ", theme.Accent)
-	paragraph.Indent = m.marker.Width()
-	m.full = kit.Stack{paragraph}
-	const previewRows = 3
-	if lines := strings.Count(block.Text, "\n") + 1; lines > composerMaxRows {
-		m.details = disclosureCollapsed
-		head := strings.SplitN(block.Text, "\n", previewRows+1)[:previewRows]
-		short := kit.NewParagraph(strings.Join(head, "\n"), theme.Text)
-		short.MaxRows, short.Indent, short.Ellipsis = previewRows, paragraph.Indent, theme.Glyphs.Ellipsis
-		label := theme.Glyphs.Collapsed + " " + countedNoun(lines, "line")
-		if len(block.Attachments) != 0 {
-			label += " · " + countedNoun(len(block.Attachments), attachmentNoun)
+	m.dress(theme)
+	if block.Text != "" || len(block.Attachments) == 0 {
+		m.words = kit.Stack{m.paragraph(block.Text, m.theme.Text)}
+		brief := strings.Join(filledLines(block.Text), "\n")
+		m.brief, m.start = m.paragraph(brief, m.theme.Text), m.paragraph(brief, m.theme.Text)
+		m.start.MaxRows, m.start.Ellipsis = promptFoldRows, ""
+	}
+	if len(block.Attachments) != 0 {
+		var names []string
+		for _, file := range block.Attachments {
+			names = append(names, "@"+statusLineText(file.Name))
 		}
-		m.preview = kit.Stack{short, kit.Indent{Body: kit.Label{Text: label, Style: theme.Muted}, Left: paragraph.Indent}}
+		m.files = kit.Stack{m.paragraph(strings.Join(names, "  "), m.theme.Muted)}
 	}
 	return m
+}
+
+// promptFoldRows is what a folded prompt keeps of its start and of its end.
+const promptFoldRows = 2
+
+// newPromptExcerpt names the prompt that a preview belongs to by how it starts
+// and, below other lines, how the last one does.
+func newPromptExcerpt(theme kit.Theme, name string) *userMessageBlock {
+	m := &userMessageBlock{speaker: selfSpeaker}
+	m.dress(theme)
+	lines := filledLines(name)
+	last := len(lines) - 1
+	if last < 1 {
+		whole := m.paragraph(strings.Join(lines, ""), m.theme.Text)
+		whole.MaxRows, m.words = 2, kit.Stack{whole}
+		return m
+	}
+	start, end := m.paragraph(strings.Join(lines[:min(last, 2)], "\n"), m.theme.Text), m.paragraph(lines[last], m.theme.Text)
+	start.MaxRows, end.MaxRows, m.words = 1, 1, kit.Stack{start, end}
+	return m
+}
+
+func filledLines(source string) []string {
+	return slices.DeleteFunc(slices.Collect(text.LogicalLines(source)), func(line string) bool {
+		return strings.TrimSpace(line) == ""
+	})
+}
+
+// dress gives the prompt the composer's marker. Its text starts on the same
+// column as replies and tools.
+func (m *userMessageBlock) dress(theme kit.Theme) {
+	m.theme = onSurface(theme, theme.Sunken)
+	m.marker = text.Of(theme.Glyphs.Marker+" ", m.theme.Accent)
 }
 
 func onSurface(theme kit.Theme, surface grid.Style) kit.Theme {
@@ -97,36 +134,85 @@ func onSurface(theme kit.Theme, surface grid.Style) kit.Theme {
 	return theme
 }
 
-const promptExcerptRows = 2
-
-// newPromptExcerpt names the prompt that a preview belongs to.
-func newPromptExcerpt(theme kit.Theme, source string) *userMessageBlock {
-	surface := theme.Sunken
-	theme = onSurface(theme, surface)
-	m := &userMessageBlock{speaker: selfSpeaker, source: source, surface: surface, marker: text.Of(theme.Glyphs.Marker+" ", theme.Accent)}
-	paragraph := kit.NewParagraph(statusLineText(source), theme.Text)
-	paragraph.MaxRows, paragraph.Indent, paragraph.Ellipsis = promptExcerptRows, m.marker.Width(), theme.Glyphs.Ellipsis
-	m.full = kit.Stack{paragraph}
-	return m
+func (m *userMessageBlock) paragraph(source string, style grid.Style) *kit.Paragraph {
+	paragraph := kit.NewParagraph(source, style)
+	paragraph.Indent, paragraph.Ellipsis = m.marker.Width(), m.theme.Glyphs.Ellipsis
+	return paragraph
 }
 
-func (m *userMessageBlock) view() kit.Stack {
-	body := m.full
-	if m.details == disclosureCollapsed {
-		body = m.preview
+// folds reports a prompt that the composer could not have shown at once.
+func (m *userMessageBlock) folds(width int) bool {
+	return m.details != disclosureFixed && m.brief != nil && m.brief.HeightForWidth(width) > composerMaxRows
+}
+
+func (m *userMessageBlock) body(width int) kit.Stack {
+	switch {
+	case !m.folds(width):
+		return m.words
+	case m.details == disclosureCollapsed:
+		hidden := m.words.HeightForWidth(width) - 2*promptFoldRows
+		// Whoever pastes a log asks about it underneath.
+		return kit.Stack{m.start, m.handle(m.theme.Glyphs.Collapsed, countedNoun(hidden, "more line")), lastRows{m.brief, promptFoldRows}}
+	case m.details == disclosureExpanded:
+		return append(slices.Clone(m.words), m.handle(m.theme.Glyphs.Expanded, "show less"))
+	default:
+		return m.words
 	}
-	return kit.Stack{kit.Gap(m.margin), body, kit.Gap(m.margin)}
 }
 
-func (m *userMessageBlock) HeightForWidth(width int) int { return m.view().HeightForWidth(width) }
-func (m *userMessageBlock) Rows(width int) []text.Row    { return m.view().Rows(width) }
+func (m *userMessageBlock) handle(glyph, label string) grid.Drawable {
+	return kit.Indent{Body: kit.Label{Text: glyph + " " + label, Style: m.theme.Muted}, Left: m.marker.Width()}
+}
+
+// foldRow is the row with the handle, or -1.
+func (m *userMessageBlock) foldRow(width int) int {
+	switch {
+	case !m.folds(width):
+		return -1
+	case m.details == disclosureCollapsed:
+		return m.margin + promptFoldRows
+	case m.details == disclosureExpanded:
+		return m.margin + m.words.HeightForWidth(width)
+	default:
+		return -1
+	}
+}
+
+func (m *userMessageBlock) view(width int) kit.Stack {
+	return slices.Concat(kit.Stack{kit.Gap(m.margin)}, m.body(width), m.files, kit.Stack{kit.Gap(m.margin)})
+}
+
+func (m *userMessageBlock) HeightForWidth(width int) int { return m.view(width).HeightForWidth(width) }
+func (m *userMessageBlock) Rows(width int) []text.Row    { return m.view(width).Rows(width) }
 
 func (m *userMessageBlock) Draw(view grid.View) {
 	if m.speaker == selfSpeaker {
-		view.Fill(view.Bounds(), m.surface)
+		view.Fill(view.Bounds(), m.theme.Sunken)
 		m.marker.Draw(view, 0, m.margin)
 	}
-	m.view().Draw(view)
+	width, _ := view.Size()
+	m.view(width).Draw(view)
+}
+
+// lastRows is the end of a paragraph that has more rows.
+type lastRows struct {
+	whole *kit.Paragraph
+	rows  int
+}
+
+func (l lastRows) HeightForWidth(int) int { return l.rows }
+
+func (l lastRows) Rows(width int) []text.Row {
+	rows := l.whole.Rows(width)
+	rows = rows[len(rows)-l.rows:]
+	rows[0].Joined, rows[0].Gap = false, ""
+	return rows
+}
+
+func (l lastRows) Draw(view grid.View) {
+	width, _ := view.Size()
+	height := l.whole.HeightForWidth(width)
+	l.whole.Draw(view.Sub(grid.Area(0, l.rows-height, width, height)))
 }
 
 type markdownBlock struct {

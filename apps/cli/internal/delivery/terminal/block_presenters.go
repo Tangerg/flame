@@ -16,6 +16,9 @@ func presentUser(p blockPresentation, block conversation.Block) []grid.Drawable 
 	prompt := newUserMessageBlock(p.theme, speaker, block)
 	if speaker == selfSpeaker {
 		prompt.margin = p.promptMargin
+		if !p.still {
+			prompt.details = disclosureCollapsed
+		}
 	}
 	return []grid.Drawable{prompt}
 }

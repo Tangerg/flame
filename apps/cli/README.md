@@ -310,10 +310,11 @@ While you read the latest entry, it can keep growing on screen. If a
 different entry starts, the conversation holds your place. Press
 `Ctrl+End` to follow the new output.
 
-Sent prompts over six lines start folded. Replies start expanded so you
-can read earlier paragraphs as they arrive. Folding a reply keeps it
-folded when the Run ends. Streaming reasoning shows the latest five
-rows after wrapping. Expand the entry to read from the start.
+A sent prompt over six lines starts folded to its first two and last two rows.
+Click the row between them to unfold it. Replies start expanded so you can read
+earlier paragraphs as they arrive. Folding a reply keeps it folded when the Run
+ends. Streaming reasoning shows the latest five rows after wrapping. Expand the
+entry to read from the start.
 Reasoning folds on completion unless you are reading, searching or have
 chosen the fold state. The full reader and copy action include the entire entry.
 

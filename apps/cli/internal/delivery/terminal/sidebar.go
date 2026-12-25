@@ -129,7 +129,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 	start, stop := centeredWindow(len(turns), end-y, current)
 	for i := start; i < stop; i++ {
 		turn := turns[i]
-		line, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
+		line, _, _ := strings.Cut(strings.TrimSpace(turn.prompt), "\n")
 		prefix, style := "  ", theme.Muted
 		if i == current {
 			prefix, style = theme.Glyphs.Marker+" ", theme.Accent

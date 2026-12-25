@@ -79,7 +79,7 @@ func previewSession(snapshot conversation.SessionSnapshot, unsent authoring.Mess
 			continue
 		}
 		if block.Kind == conversation.BlockUser {
-			preview.prompt = newPromptExcerpt(theme, promptSource(block))
+			preview.prompt = newPromptExcerpt(theme, promptName(block))
 			break
 		}
 		if preview.activity != nil {
