@@ -3,6 +3,7 @@ import ReactMarkdown, {
   type Components,
   type ExtraProps,
 } from "react-markdown";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import {
   codeLabels,
@@ -19,8 +20,11 @@ import {
   PanelHost,
   ScrollRegion,
   TaskListItem,
+  isHanText,
+  isMarkdownFragment,
   markQuoteLine,
   quoteLineRangeProps,
+  rehypeTypesetting,
   remarkCallouts,
   taskListContent,
   visibleText,
@@ -43,7 +47,8 @@ function blockChildren(children: ReactNode): ReactNode[] {
   );
 }
 
-const remarkPlugins = [remarkGfm, remarkCallouts];
+const remarkPlugins = [remarkGfm, remarkCjkFriendly, remarkCallouts];
+const rehypePlugins = [rehypeTypesetting];
 
 function sourceRange(node: ExtraProps["node"]) {
   const position = node?.position;
@@ -59,9 +64,11 @@ function markdownComponents(t: Translate): Components {
       return (
         <span title={title}>
           {children}
-          {href && visibleText(children) !== href && (
-            <small data-slot="link-destination"> ({href})</small>
-          )}
+          {href &&
+            !isMarkdownFragment(href) &&
+            visibleText(children) !== href && (
+              <small data-slot="link-destination"> ({href})</small>
+            )}
         </span>
       );
     },
@@ -231,9 +238,10 @@ export function Markdown({ context, locale }: FileComponentProps) {
   return (
     <PanelHost density="compact">
       <Panel label={t("panel.label")} style={{ marginInline: 0 }}>
-        <DocumentBody>
+        <DocumentBody han={isHanText(file.content)}>
           <ReactMarkdown
             remarkPlugins={remarkPlugins}
+            rehypePlugins={rehypePlugins}
             components={components}
             urlTransform={(url) => url}
           >

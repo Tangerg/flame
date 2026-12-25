@@ -11,7 +11,13 @@ import type { PluggableList } from "unified";
 import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { isInlineImage } from "@/lib/inlineImage";
-import { isMarkdownFragment, rehypeFootnoteLabels, remarkCallouts } from "@flame/ui";
+import {
+  isHanText,
+  isMarkdownFragment,
+  rehypeFootnoteLabels,
+  rehypeTypesetting,
+  remarkCallouts,
+} from "@flame/ui";
 import { useVisibleTextMaterial } from "../messageVisibleMaterial";
 import { useT } from "@/lib/i18n/index";
 
@@ -42,7 +48,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   const hasFences = !!render?.blocks.size;
   const rehypePlugins = useMemo<PluggableList>(() => {
     const labels: [typeof rehypeFootnoteLabels, string] = [rehypeFootnoteLabels, footnotePrefix];
-    const plugins: PluggableList = [labels, rehypeFileRefs, rehypeKatex];
+    const plugins: PluggableList = [labels, rehypeFileRefs, rehypeTypesetting, rehypeKatex];
     if (hasFences) plugins.push(rehypeAssistantFences);
     if (first !== undefined) plugins.push([rehypeStreamText, first, text]);
     return plugins;
@@ -53,6 +59,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
       {...MARKDOWN_COPY_ROOT}
       className="md"
       data-prose=""
+      data-han={isHanText(text) ? "" : undefined}
       dir="auto"
       aria-busy={pending || undefined}
     >

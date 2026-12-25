@@ -187,7 +187,7 @@ const styles = stylex.create({
   document: {
     minWidth: 0,
     width: "100%",
-    maxWidth: "75ch",
+    maxWidth: "45em",
   },
   facts: {
     display: "grid",
@@ -483,11 +483,18 @@ export function RecordBody({
     </Tag>
   );
 }
-export function DocumentBody({ children }: { children: ReactNode }) {
+export function DocumentBody({
+  han,
+  children,
+}: {
+  han?: boolean;
+  children: ReactNode;
+}) {
   return (
     <article
       data-slot="document-body"
       data-prose=""
+      data-han={han ? "" : undefined}
       {...stylex.props(styles.document, type.prose)}
     >
       {children}

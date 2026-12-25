@@ -100,6 +100,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     root.style.setProperty("-webkit-font-smoothing", fontSmoothing ? "antialiased" : "auto");
 
     root.style.setProperty("--font-sans", uiFont ? fontStack(uiFont, "sans") : "");
+    root.style.setProperty("--font-reading-han", uiFont ? "var(--font-sans)" : "");
     root.style.setProperty("--font-mono", codeFont ? fontStack(codeFont, "mono") : "");
 
     for (const [property, value] of Object.entries({

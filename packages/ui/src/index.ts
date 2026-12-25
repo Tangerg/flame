@@ -316,6 +316,7 @@ export {
   isMarkdownFragment,
   rehypeFootnoteLabels,
 } from "./markdown-references";
+export { isHanText, rehypeTypesetting } from "./typesetting";
 export {
   imageSizeFromBase64,
   imageSizeFromBytes,

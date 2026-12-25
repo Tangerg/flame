@@ -125,8 +125,19 @@ When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for
 copying. Leave ambiguous rows as written so no values disappear.
 
+Give prose, code and the composer one column of 45 Han characters. Han text
+fills it; Latin lines stop at 40 em. Never move a line that is already full
+while the rest of a reply arrives. Set Han emphasis upright and heavier, close
+the gap between neighbouring full-width marks, and keep a quantity with its
+unit. Use proportional figures in prose and tabular ones in number columns.
+Start and end table text on the prose edges and let row fills reach past them.
+
+Use three inks in code: the accent for keywords, its complement for names and
+green for strings. Leave the rest in the text color.
+
 Use a quieter heading scale in replies than in standalone documents.
-Keep list markers, quote rules and inline code neutral. Underline links.
+Keep list markers, checked tasks, quote rules and inline code neutral.
+Underline links.
 Use the workspace file icon and emphasize the filename in detected paths.
 Keep directories and line numbers selectable. Preserve authored link labels.
 

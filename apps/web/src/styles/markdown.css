@@ -30,13 +30,16 @@
   width: 100%;
   max-width: none;
 }
-/* WebKit's pretty wrapping can break lines that fit a content-sized prompt bubble. */
-.msg-content[data-user-message-bubble] [data-slot="message-text"] > .md p {
-  text-wrap: wrap;
+/* A full line keeps its break while the text after it arrives, and a prompt keeps its bubble. */
+[data-slot="message-text"] > .md,
+[data-slot="message-text"] > .md :is(p, li, blockquote) {
+  text-wrap: stable;
 }
 [data-slot="message-text"] > .md {
-  --prose-measure: 72ch;
   --leading-prose: var(--leading-relaxed);
+}
+[data-slot="message-text"] > .md[data-han] {
+  --leading-prose: 1.7;
 }
 [data-slot="message-text"] > .md > p + p,
 [data-slot="message-text"] > .md li > p + p {
@@ -55,13 +58,19 @@
 [data-slot="message-text"] > .md > [data-prose-level]:where(:not(:first-child)) {
   margin-block-start: calc(var(--prose-space) * 6);
 }
-/* A thematic break belongs to the reply, even when the pane is wider than the prose. */
-[data-slot="message-text"] > .md > hr {
-  inline-size: min(3em, 100%);
-  margin-block: calc(var(--prose-space) * 5);
-  margin-inline: 0 auto;
+[data-slot="message-text"]
+  > .md
+  > :is([data-prose-level="1"], [data-prose-level="2"]):where(:not(:first-child)) {
+  margin-block-start: calc(var(--prose-space) * 7);
 }
-[data-slot="message-text"] > .md > :is(hr, [data-prose-level]) + [data-prose-level] {
+[data-slot="message-text"] > .md > hr {
+  margin-block: calc(var(--prose-space) * 6);
+}
+/* The heading after a break already opens a section. */
+[data-slot="message-text"] > .md > hr:has(+ [data-prose-level]) {
+  display: none;
+}
+[data-slot="message-text"] > .md > [data-prose-level] + [data-prose-level] {
   margin-block-start: 0;
 }
 .md .katex-display {
@@ -95,6 +104,13 @@
   min-height: var(--table-min-height, 0px);
   max-height: min(36rem, 80dvh);
   margin-block: calc(var(--prose-space) * 4);
+}
+/* The text of a table starts and ends on the prose edges; its row fills reach past them. */
+:is(.md, .md li) > .md-table-container {
+  --table-bleed: calc(var(--fs-ui-md) / 2);
+  width: calc(100% + 2 * var(--table-bleed));
+  max-width: none;
+  margin-inline: calc(-1 * var(--table-bleed));
 }
 .md-table-container[data-table-actions] {
   grid-template-rows: minmax(0, 1fr);
@@ -180,6 +196,7 @@
   > :is(th, td):not(.md-table-cell-numeric) {
   max-inline-size: var(--table-column-limit, min(40ch, 65cqi));
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .md-table-actions {
   display: flex;

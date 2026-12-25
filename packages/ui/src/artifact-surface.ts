@@ -8,4 +8,5 @@ export const ARTIFACT_SURFACE = stylex.create({
     borderColor: surface.border,
     backgroundColor: surface.card,
   },
+  source: { borderWidth: 0, backgroundColor: surface.surfaceSecondary },
 });

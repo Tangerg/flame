@@ -141,7 +141,7 @@ const styles = stylex.create({
     borderColor: "transparent",
     whiteSpace: "pre",
     paddingInline: `calc(${space.s4} - ${SOURCE_EDGE})`,
-    paddingBlockStart: `calc(${space.s1} - ${SOURCE_EDGE})`,
+    paddingBlockStart: 0,
     paddingBlockEnd: `calc(${space.s4} - ${SOURCE_EDGE})`,
     fontFamily: font.mono,
     fontVariantLigatures: "none",
@@ -366,7 +366,7 @@ export function CodeBlock({
   sourceBodyRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <CodeFrame bounded data-slot="code-block">
+    <CodeFrame bounded data-slot="code-block" styles={ARTIFACT_SURFACE.source}>
       <CodeCaption
         language={caption ?? language}
         code={children}

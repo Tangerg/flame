@@ -7,19 +7,42 @@
   font-weight: 100 900;
   src: url("/fonts/jetbrains-mono.woff2") format("woff2-variations");
 }
+/* Quotes, dashes and ellipses share code points with Latin; Han text takes the Han drawings. */
+@font-face {
+  font-family: "Han Marks";
+  font-weight: 100 450;
+  src: local("PingFangSC-Regular"), local("PingFang SC");
+  unicode-range: U+2014, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "Han Marks";
+  font-weight: 451 900;
+  src: local("PingFangSC-Semibold"), local("PingFang SC");
+  unicode-range: U+2014, U+201C-201D, U+2026;
+}
 .media-edge {
   outline: 1px solid var(--color-media-edge);
   outline-offset: -1px;
 }
 :root {
+  --font-han: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei";
   --font-sans-default:
-    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", system-ui, "Segoe UI",
-    "Microsoft YaHei", sans-serif;
+    -apple-system, BlinkMacSystemFont, "Segoe UI", var(--font-han), system-ui, sans-serif;
   --font-mono-default:
     "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Code", Consolas,
     monospace;
   --font-sans: var(--font-sans-default);
+  --font-reading-han: "Han Marks", var(--font-sans);
   --font-mono: var(--font-mono-default);
+}
+:root:lang(zh-TW) {
+  --font-han: "PingFang TC", "Microsoft JhengHei";
+}
+:root:lang(ja) {
+  --font-han: "Hiragino Sans", "Yu Gothic UI";
+}
+:root:lang(ko) {
+  --font-han: "Apple SD Gothic Neo", "Malgun Gothic";
 }
 :root {
   --color-line-soft: transparent;
@@ -171,7 +194,8 @@
   --app-user-message-surface: var(--surface-secondary);
   --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
   --boundary-emphasis: color-mix(in oklab, var(--foreground) 28%, var(--border-strong));
-  --content-max: 768px;
+  /* Forty-five Han characters at the reading size. */
+  --content-max: 736px;
   --reading-column-max: calc(var(--content-max) + 2 * var(--reading-gutter-wide));
 }
 

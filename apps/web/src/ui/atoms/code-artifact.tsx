@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
+import { ARTIFACT_SURFACE, CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { clsx } from "clsx";
-import { edge, space, surface } from "@flame/ui/tokens.stylex";
+import { edge, space } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { reveal } from "@/ui/atoms/reveal";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
@@ -25,10 +25,6 @@ const previewFocus = `:has(> ${previewButtonFocus})`;
 
 const styles = stylex.create({
   embedded: { marginBlock: 0 },
-  sourceFrame: {
-    borderWidth: 0,
-    backgroundColor: surface.surfaceSecondary,
-  },
   outputFrame: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -134,7 +130,7 @@ export function CodeArtifact({
       data-markdown-copy-text={code}
       styles={[
         artifactFrame.frame,
-        !isPreview && styles.sourceFrame,
+        !isPreview && ARTIFACT_SURFACE.source,
         plainOutput && styles.outputFrame,
         scrollLabel !== undefined && styles.embedded,
       ]}
