@@ -9,7 +9,7 @@ const delegateDescription = "Hand a self-contained task to a sub-agent that work
 // Scope's generated schema is the sole admission contract; limits must not be
 // redefined by a second validator.
 type delegateInput struct {
-	Summary      string `json:"summary" jsonschema:"minLength=1,maxLength=80,pattern=^[^[:space:]](.*[^[:space:]])?$" jsonschema_description:"A 3-5 word label for the task, shown to the user, such as Audit API error handling."`
+	Summary      string `json:"summary" jsonschema:"minLength=1,maxLength=80,pattern=^[^[:space:]](.*[^[:space:]])?$" jsonschema_description:"A 3-5 word label for the task, shown to the user in their language, such as Audit API error handling."`
 	Instructions string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Complete instructions for the sub-agent, with every fact it needs and what to report back. It cannot see this conversation."`
 }
 
