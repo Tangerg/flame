@@ -163,7 +163,7 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	writeTerminalInput(t, session, "2\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 waiting")
 	writeTerminalInput(t, session, "\x0echeck the notes\x13")
-	waitForVisibleTerminalText(t, session, "❯ check the notes", "input received", "tab read")
+	waitForVisibleTerminalText(t, session, "❯ check the notes", "input received", "tab read", "ctrl+\\ 1 session waiting")
 	if waiting, err := connection.GetSession(t.Context(), asked.ID); err != nil || len(waiting.Interrupts) != 1 {
 		t.Fatalf("leaving the session settled its question: %+v, %v", waiting.Interrupts, err)
 	}
@@ -177,7 +177,7 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
 	writeTerminalInput(t, session, "1\r")
-	waitForVisibleTerminalText(t, session, "❯ ship safely", "❯ Darwin", "❯ Unit", "branch completed", "tab read")
+	waitForVisibleTerminalText(t, session, "❯ ship safely", "❯ Darwin", "❯ Unit", "branch completed", "tab read", "ctrl+x shortcuts")
 	answered, err := connection.ReadSessionTranscript(t.Context(), asked.ID)
 	if err != nil {
 		t.Fatal(err)

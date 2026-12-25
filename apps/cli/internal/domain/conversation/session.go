@@ -98,6 +98,7 @@ type SessionQuery struct {
 	Search    string
 	IDPrefix  string
 	Workspace string
+	Status    protocol.SessionStatus
 }
 
 func (s SessionQuery) Normalize() (SessionQuery, error) {
@@ -108,7 +109,7 @@ func (s SessionQuery) Normalize() (SessionQuery, error) {
 	if strings.ContainsRune(s.Search, 0) {
 		return SessionQuery{}, errors.New("session query: search contains NUL")
 	}
-	if err := protocol.ValidateWireTree(protocol.ListSessionsRequest{PageQuery: protocol.PageQuery{Cursor: s.Cursor}, Search: s.Search, IDPrefix: s.IDPrefix}); err != nil {
+	if err := protocol.ValidateWireTree(protocol.ListSessionsRequest{PageQuery: protocol.PageQuery{Cursor: s.Cursor}, Search: s.Search, IDPrefix: s.IDPrefix, Activity: s.Status}); err != nil {
 		return SessionQuery{}, fmt.Errorf("session query: %w", err)
 	}
 	return s, nil

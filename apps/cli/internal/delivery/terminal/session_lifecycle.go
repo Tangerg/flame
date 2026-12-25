@@ -179,7 +179,9 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	if previousSessionID != "" && previousSessionID != s.snapshot.Session.ID && l.state.freshness != sessionMissing {
 		// An empty editor can still undo a deletion or redo an insertion.
 		l.sessions.promptDrafts[previousSessionID] = l.prompt.currentDraft()
+		l.sessions.leave(previousSessionID)
 	}
+	delete(l.sessions.away, s.snapshot.Session.ID)
 	if previousSessionID != s.snapshot.Session.ID || l.state.freshness == sessionMissing {
 		l.state.freshness = sessionObserved
 		previous = nil

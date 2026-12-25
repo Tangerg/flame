@@ -31,6 +31,7 @@ type sessionBrowser struct {
 	catalogRefreshPending bool
 	deliveries            map[string]*agentDelivery
 	promptDrafts          map[string]promptDraft
+	away                  awaySessions
 	agentDrafts           map[agentTarget]base.EditorSnapshot
 	agentEdits            *base.EditSession
 
@@ -48,6 +49,8 @@ type sessionBrowser struct {
 	notify       func(string)
 	adoptCurrent func(conversation.Session)
 	switchTo     func(string)
+	// awaited gets the away sessions that have come to wait since the last read.
+	awaited func([]conversation.Session)
 }
 
 func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
@@ -241,6 +244,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 			}
 			delete(b.agentDrafts, agentTarget{sessionID: id})
 			delete(b.promptDrafts, id)
+			delete(b.away, id)
 			b.refreshOpenCatalog()
 			if result.LocalCleanupError != nil {
 				b.catalogNotice("session deleted. Local state cleanup is pending (" + result.LocalCleanupError.Error() + ")")

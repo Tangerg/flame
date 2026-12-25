@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -99,8 +100,8 @@ func (a *app) raiseAttention(signal attentionSignal) {
 
 func (a *app) setWindowTitle() {
 	title := "flame"
-	if session := a.lifecycle.state.current; session.ID != "" {
-		title += " — " + displayTitle(session)
+	if name := statusLineText(a.lifecycle.state.current.Title); name != "" {
+		title += " — " + name
 	}
 	if marker := a.attention.Marker(); marker != "" {
 		title += format.Separator + marker
@@ -108,6 +109,20 @@ func (a *app) setWindowTitle() {
 	if err := a.loop.Session().SetTitle(title); err != nil && !errors.Is(err, errors.ErrUnsupported) {
 		a.stopWithError(fmt.Errorf("terminal title: %w", err))
 	}
+}
+
+// announceAway tells of sessions behind the one on the page. That one keeps its
+// voice input and its own signals.
+func (a *app) announceAway(asking []conversation.Session) {
+	a.prompt.Element().Invalidate()
+	if len(asking) == 0 {
+		return
+	}
+	message := countedNoun(len(asking), "session") + " need your input"
+	if len(asking) == 1 {
+		message = cmp.Or(statusLineText(asking[0].Title), "1 session") + " needs your input"
+	}
+	a.raiseAttention(attentionSignal{priority: attentionInformational, marker: "action required", notification: message})
 }
 
 func interruptAttention(interrupts []conversation.Interrupt) attentionSignal {

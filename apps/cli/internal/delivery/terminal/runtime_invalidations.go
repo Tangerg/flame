@@ -44,6 +44,9 @@ func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	} else if a.sessions.dashboardOpen() && event.Affects(protocol.TopicRequests, protocol.TopicGoals) {
 		a.sessions.refreshPreview()
 	}
+	if event.Affects(protocol.TopicRequests, protocol.TopicRuns) {
+		a.sessions.followAway(event)
+	}
 	if invalidationAffectsSession(event, a.lifecycle.state.current.ID, a.runs.conversation().RunID()) {
 		a.lifecycle.invalidateCurrentSession()
 	}

@@ -185,6 +185,7 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 		}
 		b.catalogNotice(label)
 		b.refreshOpenCatalog()
+		b.leave(opened.SessionID)
 		if _, more := queue.Head(id); more {
 			b.checkAgentQueue(id)
 		} else {

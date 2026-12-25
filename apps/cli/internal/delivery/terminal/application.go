@@ -346,6 +346,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt = newPromptView(theme, &a.keys, a.composer, a.displayOptions())
 	a.prompt.mouse = a.settings.UI.Mouse
 	a.prompt.actions = a.runs.promptActions
+	a.prompt.awaySessions = func() int { return a.sessions.away.waiting() }
 	a.prompt.newEditor = a.newPromptEditor
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
@@ -416,11 +417,11 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 func (a *app) buildSessionPicker(theme kit.Theme, replayPolicy mutation.ReplayPolicy) {
 	a.sessions = &sessionBrowser{
 		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]base.EditorSnapshot),
-		promptDrafts: make(map[string]promptDraft),
-		runtime:      a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
+		promptDrafts: make(map[string]promptDraft), away: make(awaySessions),
+		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: a.stack, theme: theme,
 		clipboard: a.loop.Clipboard(), notify: a.message, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
-		switchTo:     a.lifecycle.switchSession,
+		switchTo: a.lifecycle.switchSession, awaited: a.announceAway,
 		presentation: func() blockPresentation { return a.transcript.blockPresentation.passive() },
 	}
 	a.sessions.agentEdits = newDraftSession(a.sessions.catalogNotice)

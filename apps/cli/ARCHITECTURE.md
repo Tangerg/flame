@@ -72,7 +72,9 @@ original and cannot authorize a changed request under that key.
 - [Session lifecycle](internal/delivery/terminal/session_lifecycle.go) owns the
   attached Session. The session picker and dashboard share the selected
   session preview. Only attaching changes the active Session.
-  The dashboard can observe other Sessions and submit to
+  [Away sessions](internal/delivery/terminal/away_sessions.go) are the ones
+  this terminal has left or given work. Runtime's catalog says which of them
+  wait for the user. The dashboard can observe other Sessions and submit to
   their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
   advances queues submitted in this terminal. Runtime waits for the previous
   execution to release its Session. If a competing Run wins admission, the

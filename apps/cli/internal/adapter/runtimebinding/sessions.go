@@ -22,6 +22,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		PageQuery: protocol.PageQuery{Limit: &limit, Cursor: query.Cursor},
 		Search:    query.Search,
 		IDPrefix:  query.IDPrefix,
+		Activity:  query.Status,
 	}
 	if query.Workspace != "" {
 		resolved, err := r.Resolve(ctx, query.Workspace)

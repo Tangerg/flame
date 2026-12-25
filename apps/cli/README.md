@@ -573,6 +573,10 @@ You can browse while a Run is active. Switching sessions leaves accepted work
 running in Runtime and a pending decision waiting there. Wait for queued
 prompts or remove them before switching away from an active Run.
 
+When a session you have left or an agent you have dispatched needs a decision,
+the row below the composer says so with the key for the dashboard, as in
+`ctrl+\ 1 session waiting`. An unfocused terminal also sends a notification.
+
 Sessions that were opened and left without a message are not listed, here or
 in the dashboard. A search with `id:` finds them too.
 

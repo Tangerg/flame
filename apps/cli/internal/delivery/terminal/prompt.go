@@ -58,8 +58,10 @@ type promptView struct {
 	queue      *queueView
 	// The panel above the composer carries the queue whenever it has room.
 	queueHidden func() bool
-	notice      string
-	stopNotice  func()
+	// awaySessions counts those behind this one that wait for the user.
+	awaySessions func() int
+	notice       string
+	stopNotice   func()
 
 	suggestion       scene.Snapshot[shownSuggestion]
 	draftPreview     scene.Snapshot[base.EditTarget]
@@ -622,10 +624,15 @@ func hintTheme(theme kit.Theme) kit.Theme {
 type keyHint struct {
 	key, label string
 	action     keymap.Action
+	// awaits tells that the user is waited for there.
+	awaits bool
 }
 
 // line puts the key ahead of its label and both behind the text around them.
 func (h keyHint) line(theme kit.Theme) text.Line {
+	if h.awaits {
+		return text.Of(strings.TrimSpace(h.key+" "+h.label), theme.Accent)
+	}
 	if h.key == "" {
 		return text.Of(h.label, theme.Muted)
 	}
@@ -644,7 +651,9 @@ func (p *promptView) drawHints(view grid.View) promptHints {
 	var shown promptHints
 	var guide keyHint
 	hints, guided := p.contextHints()
-	if key := firstKey(p.keys, showShortcuts); guided && key != "" {
+	if waiting := p.awaySessions(); guided && waiting > 0 {
+		guide = keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
+	} else if key := firstKey(p.keys, showShortcuts); guided && key != "" {
 		guide = keyHint{key: key, label: "shortcuts", action: showShortcuts}
 	}
 	if t := p.transcript; t.Focused() {
