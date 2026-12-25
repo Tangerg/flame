@@ -4,6 +4,7 @@ import {
   CursorPager,
   keepConnected,
   useContextState,
+  type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import { useContentVisible } from "@flame/ui";
@@ -29,6 +30,14 @@ function bind(context: WorkbenchContext) {
 }
 
 export type Operations = ReturnType<typeof bind>;
+
+/** What every part of the view reads and speaks with. */
+export interface View {
+  readonly context: WorkbenchContext;
+  readonly operations: Operations;
+  readonly locale: string;
+  readonly t: Translate;
+}
 
 // Every snapshot is complete, so a connection made again has missed nothing. A
 // hidden view holds none.

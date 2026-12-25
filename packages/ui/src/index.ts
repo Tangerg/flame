@@ -317,7 +317,7 @@ export {
   type QuoteSource,
 } from "./quote-source";
 export { TaskListItem } from "./task-list-item";
-export { Callout, type CalloutKind } from "./callout";
+export { Callout } from "./callout";
 export { InlineMarkdown, Markdown, type MarkdownProps } from "./markdown";
 export { MarkdownLabelsProvider, type MarkdownLabels } from "./markdown-labels";
 export { DiffStat } from "./diff-stat";
@@ -333,6 +333,7 @@ export {
   remarkCallouts,
   taskListContent,
   visibleText,
+  type CalloutKind,
 } from "./markdown-syntax";
 export {
   isMarkdownFragment,

@@ -16,7 +16,8 @@ import { METHODS } from "../contracts/methods";
 import type { EngineTool } from "../contracts/tools";
 import { CommandNotice } from "./control";
 import { JSONSource, OperationDetails, Source } from "./result";
-import type { Session, Snapshot, Surface, View } from "./types";
+import type { Session, Snapshot, Surface } from "./types";
+import type { View } from "./useComputer";
 import { useCommand } from "./useCommand";
 
 function EngineGuide({ worker, view }: { worker: string; view: View }) {

@@ -1,7 +1,8 @@
 import { projectNumber, type JSONNumber } from "@frame/sdk/json";
 import { Facts, formatBytes, formatMoment, Metadata } from "@flame/ui";
 import { TechnicalDetails } from "./result";
-import type { Snapshot, View } from "./types";
+import type { Snapshot } from "./types";
+import type { View } from "./useComputer";
 
 /** What identifies the control, and how much its log has recorded. */
 export function ControlDetails({

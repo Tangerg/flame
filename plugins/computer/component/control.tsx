@@ -19,7 +19,8 @@ import {
 } from "@flame/ui";
 import { LIMITS, remainingReceiptBudget } from "../contracts/limits";
 import { refusalText } from "./refusal";
-import type { Session, Snapshot, View } from "./types";
+import type { Session, Snapshot } from "./types";
+import type { View } from "./useComputer";
 import type { Command } from "./useCommand";
 
 const DURATIONS = [5, 15, 30, 60].map((minutes) => minutes * 60);

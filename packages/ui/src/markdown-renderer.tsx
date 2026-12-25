@@ -23,7 +23,7 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
-import { Callout, CALLOUT_KINDS, type CalloutKind } from "./callout";
+import { Callout } from "./callout";
 import { CodeBlock } from "./code-block";
 import { Icon } from "./font-scale";
 import { useHeadingLevel } from "./heading-level";
@@ -32,12 +32,14 @@ import { Kbd } from "./kbd";
 import { useMarkdownLabels } from "./markdown-labels";
 import { isMarkdownFragment, rehypePlaces } from "./markdown-references";
 import {
+  CALLOUT_KINDS,
   remarkCallouts,
   remarkFenceNotes,
   remarkLiteralHtml,
   remarkOneLine,
   taskListContent,
   visibleText,
+  type CalloutKind,
 } from "./markdown-syntax";
 import { markQuoteLine, quoteLineRangeProps } from "./quote-source";
 import { ScrollRegion } from "./scroll-region";

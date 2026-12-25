@@ -5,7 +5,8 @@ import {
 } from "@flame/component-sdk";
 import type { MutationPromise } from "@flame/runtime-client";
 import type { METHODS, MethodInputs, MethodOutputs } from "./methods.generated";
-import type { Snapshot, View } from "./types";
+import type { Snapshot } from "./types";
+import type { View } from "./useComputer";
 
 type Methods = typeof METHODS;
 type CommandMethod = {

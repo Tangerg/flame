@@ -31,7 +31,8 @@ import {
 import { METHODS } from "../contracts/methods";
 import { formatMinutes } from "./control";
 import { refusalText } from "./refusal";
-import type { OperationRecord, View } from "./types";
+import type { OperationRecord } from "./types";
+import type { View } from "./useComputer";
 
 export function Source({
   value,

@@ -16,7 +16,8 @@ import {
 import { METHODS } from "../contracts/methods";
 import { isControlled } from "./control";
 import { OperationDetails } from "./result";
-import type { HistoryEntry, HistoryPage, Session, View } from "./types";
+import type { HistoryEntry, HistoryPage, Session } from "./types";
+import type { View } from "./useComputer";
 
 const ACTIONS: Record<string, string> = {
   js: "action.js",

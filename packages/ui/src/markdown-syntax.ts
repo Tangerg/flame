@@ -7,7 +7,28 @@ import {
 } from "react";
 import type { Blockquote, Root } from "mdast";
 import { visit } from "unist-util-visit";
-import { readCalloutMarker } from "./callout";
+
+export const CALLOUT_KINDS = [
+  "note",
+  "tip",
+  "important",
+  "warning",
+  "caution",
+] as const;
+
+export type CalloutKind = (typeof CALLOUT_KINDS)[number];
+
+const MARKER = /^\[!([a-z]+)\](?:[ \t]+|\r?\n|$)(?:\r?\n)?/i;
+
+function readCalloutMarker(
+  text: string,
+): { kind: CalloutKind; rest: string } | null {
+  const match = MARKER.exec(text);
+  const kind = CALLOUT_KINDS.find(
+    (known) => known === match?.[1]?.toLowerCase(),
+  );
+  return match && kind ? { kind, rest: text.slice(match[0].length) } : null;
+}
 
 function authoredMarker(quote: Blockquote, source: string) {
   const lead = quote.children[0];

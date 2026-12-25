@@ -30,7 +30,8 @@ import {
 import { METHODS } from "../contracts/methods";
 import { CommandNotice } from "./control";
 import { externalURL, JSONSource, TechnicalDetails } from "./result";
-import type { Approval, Snapshot, View } from "./types";
+import type { Approval, Snapshot } from "./types";
+import type { View } from "./useComputer";
 import { useCommand } from "./useCommand";
 
 type DraftValue = string | boolean | string[];
