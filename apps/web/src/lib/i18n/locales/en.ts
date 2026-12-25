@@ -995,8 +995,8 @@ export const en = {
   "rpcError.outcome_unknown":
     "The outcome is unknown. Check the original command before submitting anything else.",
   "rpcError.parse_error": "The request could not be decoded.",
-  "rpcError.preview_changed": "The preview changed. Review the new version.",
-  "rpcError.preview_expired": "The preview expired. Generate a new preview.",
+  "rpcError.preview_changed": "This just changed. Check it and try again.",
+  "rpcError.preview_expired": "This expired. Try again.",
   "rpcError.quota_exceeded": "Quota reached.",
   "rpcError.scope_mismatch": "Reconnect to the original Runtime and data store.",
   "rpcError.slow_consumer": "Updates fell behind. Refresh this view.",
@@ -1101,7 +1101,7 @@ export const en = {
   "rpcError.command_processing":
     "The command outcome isn’t yet known. Check the session before sending again; a new request could repeat an action that already completed.",
   "rpcError.auth_expired": "This sign-in attempt expired. Start again.",
-  "rpcError.version_conflict": "Someone changed this first — reload and try again.",
+  "rpcError.version_conflict": "This was changed elsewhere. Reload and try again.",
   "rpcError.server_exists": "A server with that name is already configured.",
   "rpcError.server_disabled": "That server is turned off — enable it first.",
   "rpcError.path_forbidden":
@@ -1355,10 +1355,9 @@ export const en = {
   "callout.warning": "Warning",
   "callout.caution": "Caution",
   "session.regenerate.notReady": "Couldn’t resend your message. Check the draft before sending.",
-  "session.regenerate.noInput": "History restored. The original message is unavailable.",
+  "session.regenerate.noInput": "Conversation restored, but the original message wasn’t found.",
   "session.unfinished.rollback": "Going back in this session didn’t finish.",
-  "session.unfinished.draftKept":
-    "History was restored in the original conversation. Your current draft was kept.",
+  "session.unfinished.draftKept": "Conversation restored. Your draft is unchanged.",
   "session.unfinished.fork": "A copy of this session didn’t finish.",
   "session.unfinished.resume": "Finish",
   "session.unfinished.failed": "Couldn’t finish it. Try again.",

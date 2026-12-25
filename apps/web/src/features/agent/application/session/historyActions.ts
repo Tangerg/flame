@@ -28,6 +28,9 @@ type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
 
 type SessionRollbackResult = ({ status: "committed" } & RecoveredOpening) | RollbackRefusal;
 
+/** Takes a message that the conversation no longer has. */
+type HandBack = (input: DraftPart[], draftId?: string, acknowledge?: () => void) => void;
+
 type MessageResendResult =
   | { status: "submitted" | "noInput" }
   | { status: "handedBack"; refusal?: { error: unknown } }
@@ -54,16 +57,18 @@ export function rollbackSessionFromMessage(
   sessionId: string,
   { id, runId }: { id: string; runId: string },
   restoreType: RollbackScope = "history",
+  handBack?: HandBack,
 ): Promise<{ status: "committed" } | RollbackRefusal> {
   const rewrite = restoreType === "files" ? null : { runId, resending: null };
   return withSessionRollback(agentAccess, sessionId, rewrite, async (owner) => {
     const replaced = agentAccess.view.getSession(sessionId)?.view.historyId ?? null;
     const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, {
       openingItemId: id,
-      handoff: false,
+      handoff: handBack !== undefined,
     });
     if (rollback.status !== "committed") return rollback;
-    const { restoredHistoryId: restored } = rollback;
+    const { restoredHistoryId: restored, userInput, draftId, acknowledge } = rollback;
+    if (userInput) handBack?.(userInput, draftId, acknowledge);
     const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restored);
     if (refreshed && rewrite)
       await owner.run((signal) =>
@@ -86,8 +91,8 @@ export function resendRunMessage(
     restoreType?: RollbackScope;
     /** What it says now, if that has changed. */
     input?: DraftPart[];
-    /** Takes a message that could not go out, once the conversation no longer has it. */
-    handBack(input: DraftPart[], draftId?: string, acknowledge?: () => void): void;
+    /** For a message that could not go out. */
+    handBack: HandBack;
   },
 ): Promise<MessageResendResult> {
   const resend = async (

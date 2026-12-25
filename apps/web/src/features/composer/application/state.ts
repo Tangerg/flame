@@ -121,6 +121,7 @@ export interface ComposerStatePort {
   captureAddReference(): (reference: ComposerReference) => boolean;
   captureHeldReferences(): HeldReferences;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
+  hasInput(): boolean;
   useHasInput(): boolean;
   /** Sessions still holding something unsent. */
   useSessionsWithInput(): readonly string[];

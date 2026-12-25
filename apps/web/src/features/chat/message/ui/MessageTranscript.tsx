@@ -253,6 +253,7 @@ export function MessageTranscript({
             if (row.runOwner.kind !== "unassigned") return undefined;
             return motionScale > 0 ? "glide" : "jump";
           }}
+          keepsPlace
           renderItem={renderItem}
         />
       </ToolPathRoot>

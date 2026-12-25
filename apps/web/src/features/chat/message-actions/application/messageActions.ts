@@ -1,4 +1,7 @@
-import { type ComposerAccess } from "@/features/composer/public/composer";
+import {
+  type ComposerAccess,
+  type ComposerDraftRecovery,
+} from "@/features/composer/public/composer";
 import { type MessageDraft } from "@/features/composer/public/draftEditor";
 import { type AgentAccess } from "@/features/agent/public/agent";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
@@ -117,10 +120,15 @@ export function restoreCheckpoint(
 ): void {
   const conversation = agentAccess.activeAgentConversation();
   if (!conversation || !canRollbackMessage(msg, conversation.messages)) return;
-  // The message leaves the page along with the menu that has the focus.
-  if (restoreType !== "files") composerAccess.focus();
+  const { sessionId } = conversation;
+  let handBack: ComposerDraftRecovery | undefined;
+  if (restoreType !== "files") {
+    if (!composerAccess.hasInput()) handBack = composerAccess.captureDraftRecovery(sessionId);
+    // The menu that has the focus leaves the page along with the message.
+    composerAccess.focus();
+  }
   void agentAccess
-    .rollbackSessionFromMessage(conversation.sessionId, msg, restoreType)
+    .rollbackSessionFromMessage(sessionId, msg, restoreType, handBack)
     .then((rollback) => {
       if (rollback.status === "committed") {
         notifications.notify("info", restoreCopy(restoreType), { source: "session" });

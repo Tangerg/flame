@@ -5,10 +5,17 @@ import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
+import { restoreCheckpoint } from "@/features/chat/message-actions/public/messageActions";
+import { DraftContent } from "@/features/composer/domain/draft";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { awaitRun, within } from "./observation";
-import { openWebConversation, openWebSession, resendWebMessage } from "./webSessionFixture";
+import {
+  openWebComposer,
+  openWebConversation,
+  openWebSession,
+  resendWebMessage,
+} from "./webSessionFixture";
 
 describe("Web history actions through Runtime", () => {
   const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
@@ -378,6 +385,53 @@ describe("Web history actions through Runtime", () => {
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
+      web.dispose();
+    }
+  }, 30_000);
+
+  it("gives back the words of the message that a restored conversation no longer has", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    onTestFinished(async () => {
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    });
+    const texts = ["Keep this turn.", "Say it differently.", "Take this one back."];
+    for (const text of texts) {
+      const run = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text }],
+      });
+      await awaitRun(fixture.client, run);
+    }
+    let restored = 0;
+    const web = await openWebConversation(fixture.baseUrl, fixture.client, sessionId, () => {
+      restored += 1;
+    });
+    const { access } = web.agent;
+    const composer = openWebComposer(web, sessionId);
+    const sent = () =>
+      (access.activeAgentConversation()?.messages ?? []).filter(({ role }) => role === "user");
+    const restoreBefore = async (index: number) => {
+      await expect.poll(() => sent().length).toBe(index + 1);
+      const before = restored;
+      restoreCheckpoint(web.notifications, access, composer.access, sent()[index]!, "history");
+      await expect.poll(() => restored).toBe(before + 1);
+      expect(sent()).toHaveLength(index);
+      expect(access.pendingHistory(sessionId)).toEqual([]);
+    };
+    const written = () => composer.access.captureSubmission().draft.value;
+    try {
+      await restoreBefore(2);
+      expect(written()).toBe(texts[2]);
+
+      const unsent = "Something else entirely.";
+      composer.access.checkpoint(DraftContent.fromText(unsent));
+      await restoreBefore(1);
+      expect(written()).toBe(unsent);
+      const { items: runs } = await fixture.client.runs.list({ sessionId });
+      expect(runs).toHaveLength(1);
+    } finally {
+      composer.dispose();
       web.dispose();
     }
   }, 30_000);

@@ -237,6 +237,7 @@ export function createComposer(
       };
     },
     useAttachments: (side) => useComposerStore((state) => state.composer.draft[side]),
+    hasInput: () => useComposerStore.getState().composer.draft.hasInput,
     useHasInput: () => useComposerStore((state) => state.composer.draft.hasInput),
     useSessionsWithInput: () =>
       useComposerStore(useShallow((state) => state.composer.sessionsWithInput())),
