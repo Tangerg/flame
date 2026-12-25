@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/samber/lo"
@@ -36,7 +35,7 @@ type modelDispatch struct {
 func (s modelCallSource) bind(ctx context.Context, id string) (context.Context, error) {
 	return framecall.WithInvocation(ctx, framecall.Invocation{
 		ID: id, Origin: extension.Automatic,
-		Parent: "effect:" + scoperun.ComputeDigest([]byte(s.effect.String())).String(),
+		Parent: callerID("effect", s.effect.String()),
 		Target: framecall.Target{Scope: extension.ScopeCall, Reference: id},
 	})
 }

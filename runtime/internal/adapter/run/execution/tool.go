@@ -147,7 +147,7 @@ func (o *observedInteractionTool) callContext(ctx context.Context, call toolDisp
 	id := call.id.String()
 	ctx = runExecutionContext(ctx, o.session.scope, o.start)
 	ctx = o.session.modelCallContext(ctx, call.member, id)
-	ctx = operation.Adopt(ctx, id, extension.Model, call.member.MemberID)
+	ctx = operation.Adopt(ctx, id, extension.Model, callerID("member", call.member.MemberID))
 	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
 }
 

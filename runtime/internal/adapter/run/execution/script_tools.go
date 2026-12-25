@@ -112,7 +112,7 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 	if err != nil {
 		return toolset.ScriptToolCall{}, err
 	}
-	ctx = operation.Adopt(ctx, id.String(), extension.Model, s.member.MemberID)
+	ctx = operation.Adopt(ctx, id.String(), extension.Model, callerID("member", s.member.MemberID))
 	admitted, err := target.admit(ctx, id.String(), arguments, toolcontract.Admission{})
 	if err != nil {
 		admitted.call = preparedCall{arguments: arguments, failure: neverRan(ctx, err)}

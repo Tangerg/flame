@@ -48,6 +48,12 @@ func logicalToolCallID(
 	return parsedInvocationID(toolInvocationNamespace, digest.Sum(nil), uint64(toolCallIndex))
 }
 
+// callerID names what made a call. The path of an execution grows with every
+// delegation, past what an invocation may carry.
+func callerID(kind, path string) string {
+	return kind + ":" + scoperun.ComputeDigest([]byte(path)).String()
+}
+
 func parsedInvocationID(namespace string, digest []byte, ordinal uint64) (runs.InvocationID, error) {
 	return runs.ParseInvocation(
 		namespace + ":" + hex.EncodeToString(digest) + ":" + strconv.FormatUint(ordinal, 10),
