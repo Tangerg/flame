@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ComponentType } from "react";
-import { Select } from "@flame/ui";
+import { FormField, Select } from "@flame/ui";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useInstalledPlugins } from "@/features/plugins/context";
@@ -62,14 +62,16 @@ function EffectSetting({ group, candidates }: { group: string; candidates: Share
   ];
   if (preferred && !selected) options.push({ value: preferred, label: t("renderer.unavailable") });
   return (
-    <Select
-      aria-label={t("packages.effects.choose", { name: candidates[0]!.title })}
-      value={preferred ?? ""}
-      onValueChange={(id) => choose(id || null)}
-      options={options}
-    />
+    <FormField label={t("plugins.effects.choose", { name: candidates[0]!.title })}>
+      <Select
+        value={preferred ?? ""}
+        onValueChange={(id) => choose(id || null)}
+        options={options}
+      />
+    </FormField>
   );
 }
+
 export function SharedEffectSettings() {
   return [...useSharedEffects()].map(([group, candidates]) => (
     <EffectSetting key={group} group={group} candidates={candidates} />

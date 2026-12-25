@@ -63,6 +63,12 @@ export class PendingPluginCommands {
     if (!this.signal.aborted) this.#publish(this.#read(), this.#snapshot?.observation);
   };
 
+  /** Forgets the last answer once it has been read. */
+  dismiss = (): void => {
+    if (!this.signal.aborted && this.#snapshot?.observation?.type !== "checking")
+      this.#publish(this.#read());
+  };
+
   async observe(key: string, action: "recover" | "retire"): Promise<void> {
     if (this.signal.aborted || this.#snapshot?.observation?.type === "checking") return;
     // Another plugin view can settle the original after this panel lists it.

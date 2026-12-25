@@ -1,7 +1,7 @@
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
+import { parseJSON, prettyJSON } from "@frame/sdk/json";
 import { checkRequest, INSTALLATION_SCOPE } from "@flame/runtime-client";
 import {
   type PluginPoint,
@@ -13,15 +13,15 @@ import {
   CodeBlock,
   FormField,
   FormRow,
-  Metadata,
-  PanelSection,
-  Alert,
-  Icon,
   Input,
+  Metadata,
+  Notice,
+  PanelSection,
   TextArea,
   vocab,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
+import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
 import { type PackageOperations, releaseID } from "@/features/plugins/adapters/packages";
 type Read = {
@@ -102,15 +102,14 @@ function InspectPoint({
           operations,
           accepted: previous?.operations === operations ? previous.accepted : undefined,
           pending: false,
-          error: error instanceof Error ? error.message : t("packages.points.failed"),
+          error: failureText(error, error instanceof Error ? error.message : t("common.failed")),
         }));
     }
   }
 
   return (
     <PanelSection
-      title={`${point.id} · ${t("packages.points.title")}`}
-      description={t("packages.points.readOnly")}
+      title={`${point.id} · ${t("plugins.points.title")}`}
       actions={
         <Button
           disabled={!reference || operations.signal.aborted}
@@ -119,29 +118,28 @@ function InspectPoint({
           size="sm"
           isPending={current?.pending}
         >
-          {t("packages.points.inspect")}
+          {t("plugins.points.inspect")}
         </Button>
       }
     >
       <Metadata>
-        {point.contract} · {point.composition} · {point.scope} · {point.ordering}
+        {[
+          point.contract,
+          point.composition,
+          point.scope,
+          point.ordering,
+          point.optional && t("plugins.requirements.optional"),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </Metadata>
-      <Metadata>
-        {t(point.optional ? "packages.requirements.optional" : "packages.requirements.required")}
-      </Metadata>
-      <FormField label={t("packages.points.target")}>
-        <Input
-          aria-label={t("packages.points.target")}
-          placeholder={t("packages.points.target")}
-          value={reference}
-          onChange={(event) => setReference(event.target.value)}
-        />
+      <FormField label={t("plugins.points.target")}>
+        <Input value={reference} onChange={(event) => setReference(event.target.value)} />
       </FormField>
       <FormRow>
-        <FormField label={t("packages.points.attributes")}>
+        <FormField label={t("plugins.points.attributes")}>
           <TextArea
             rows={3}
-            aria-label={t("packages.points.attributes")}
             value={attributes}
             onChange={(event) => setAttributes(event.target.value)}
             spellCheck={false}
@@ -151,10 +149,9 @@ function InspectPoint({
           />
         </FormField>
         {point.ordering === "explicitList" && (
-          <FormField label={t("packages.points.order")}>
+          <FormField label={t("plugins.points.order")}>
             <TextArea
               rows={3}
-              aria-label={t("packages.points.order")}
               value={order}
               onChange={(event) => setOrder(event.target.value)}
               spellCheck={false}
@@ -165,23 +162,16 @@ function InspectPoint({
           </FormField>
         )}
       </FormRow>
-      {current?.error && (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{current.error}</Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
-      {current?.accepted ? (
-        <>
-          <Metadata>{t("packages.points.lastInspected")}</Metadata>
-          <CodeBlock label={t("packages.points.lastInspected")} language="json" labels={codeLabels}>
-            {stringifyJSON(current.accepted)}
-          </CodeBlock>
-        </>
-      ) : (
-        <Metadata>{t("packages.requirements.unread")}</Metadata>
+      {current?.error && <Notice status="danger">{current.error}</Notice>}
+      {current?.accepted && (
+        <CodeBlock
+          label={t("plugins.points.lastInspected")}
+          caption={t("plugins.points.lastInspected")}
+          language="json"
+          labels={codeLabels}
+        >
+          {prettyJSON(current.accepted)}
+        </CodeBlock>
       )}
     </PanelSection>
   );

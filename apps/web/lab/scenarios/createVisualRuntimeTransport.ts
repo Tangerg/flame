@@ -12,6 +12,16 @@ import {
   type ListChangesRequest,
   type ComparisonMode,
   type CallPluginRequest,
+  type ChooseRoleRequest,
+  type ConfigurePluginRequest,
+  type InstallPluginRequest,
+  type ReleaseID,
+  type SelectPluginRequest,
+  type SetPluginEnablementRequest,
+  type SetPluginManagementRequest,
+  type StagePluginRequest,
+  type SetPluginReleaseTrackingRequest,
+  type UninstallPluginRequest,
   type CommandLookup,
   type GetCommandRequest,
   type Receipt,
@@ -88,6 +98,7 @@ import { visualUsage } from "./usageSnapshot";
 import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VisualSkills, type VisualSkillState } from "./skillArchive";
 import { VisualMcp, type VisualMcpState } from "./mcpArchive";
+import { VisualPlugins, type VisualPluginState } from "./pluginArchive";
 import { VisualMemory, type VisualMemoryState } from "./memoryArchive";
 import {
   type VisualModelFacts,
@@ -103,6 +114,7 @@ interface VisualRuntimeFacts {
   providers: VisualProviders;
   mcp: VisualMcp;
   hooks: VisualHooks;
+  plugins?: VisualPlugins;
   skills: VisualSkills;
   sessionCatalog: readonly SessionCard[];
   worktrees?: VisualWorktrees;
@@ -118,6 +130,11 @@ const KNOWN_FOLDERS = [
 function recordedWorktrees({ worktrees }: VisualRuntimeFacts): VisualWorktrees {
   if (!worktrees) throw new Error("This visual Runtime has no recorded worktrees");
   return worktrees;
+}
+
+function managedPlugins({ plugins }: VisualRuntimeFacts): VisualPlugins {
+  if (!plugins) throw new Error("This visual Runtime has only the plugins of its views");
+  return plugins;
 }
 
 type RecordedResponse = (
@@ -314,9 +331,11 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "mcp.setExposure": (params, { mcp }) => mcp.setExposure(params as SetMCPToolExposureRequest),
   "mcp.authorize": (params, { mcp }) => mcp.authorize(params as MCPServerTarget),
   "mcp.authorization": (params, { mcp }) => mcp.authorization(params as MCPAuthorizationRequest),
-  "plugins.list": () => ({ items: VISUAL_PACKAGES.map((row) => row.installation) }),
-  "plugins.release": (params) => {
-    const selected = params as import("@flame/runtime-client/wire").ReleaseID;
+  "plugins.list": (_, { plugins }) =>
+    plugins?.list() ?? { items: VISUAL_PACKAGES.map((row) => row.installation) },
+  "plugins.release": (params, { plugins }) => {
+    const selected = params as ReleaseID;
+    if (plugins) return plugins.release(selected);
     const record = VISUAL_PACKAGES.find(
       (row) =>
         row.release.installationId === selected.installationId &&
@@ -325,7 +344,25 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     if (!record) throw new Error("unknown fixture release");
     return record.release;
   },
-  "bindings.roles": () => ({ items: VISUAL_PLUGIN_PROVIDERS }),
+  "plugins.catalog": (_, facts) => managedPlugins(facts).catalog(),
+  "plugins.install": (params, facts) =>
+    managedPlugins(facts).install(params as InstallPluginRequest),
+  "plugins.setEnabled": (params, facts) =>
+    managedPlugins(facts).setEnabled(params as SetPluginEnablementRequest),
+  "plugins.configure": (params, facts) =>
+    managedPlugins(facts).configure(params as ConfigurePluginRequest),
+  "plugins.stage": (params, facts) => managedPlugins(facts).stage(params as StagePluginRequest),
+  "plugins.select": (params, facts) => managedPlugins(facts).select(params as SelectPluginRequest),
+  "plugins.track": (params, facts) =>
+    managedPlugins(facts).track(params as SetPluginReleaseTrackingRequest),
+  "plugins.setManagement": (params, facts) =>
+    managedPlugins(facts).setManagement(params as SetPluginManagementRequest),
+  "plugins.uninstall": (params, facts) =>
+    managedPlugins(facts).uninstall(params as UninstallPluginRequest),
+  "bindings.roles": (_, { plugins }) => plugins?.roles() ?? { items: VISUAL_PLUGIN_PROVIDERS },
+  "bindings.choose": (params, facts) => managedPlugins(facts).choose(params as ChooseRoleRequest),
+  "bindings.resolve": (params, facts) =>
+    managedPlugins(facts).requirements((params as { owner: Source }).owner),
   "rules.list": (_, { mcp }) => mcp.rules(),
   "rules.put": (params, { mcp }) => mcp.putRule(params as PutRuleRequest),
   "rules.remove": (params, { mcp }) => mcp.removeRule(params as RemoveRuleRequest),
@@ -364,6 +401,8 @@ export function createVisualRuntimeTransport(
     providers?: VisualProviderState;
     mcp?: VisualMcpState;
     hooks?: VisualHookState;
+    /** What the Plugins page manages. Other pages need only the plugins of their views. */
+    plugins?: { state?: VisualPluginState };
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
     sessionCatalog?: readonly SessionCard[];
@@ -382,7 +421,17 @@ export function createVisualRuntimeTransport(
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
   const publish = (
-    name: "workspace" | "contribution" | "tasks" | "skills" | "mcp" | "policy" | "models" | "hooks",
+    name:
+      | "workspace"
+      | "contribution"
+      | "tasks"
+      | "skills"
+      | "mcp"
+      | "policy"
+      | "models"
+      | "hooks"
+      | "plugins"
+      | "bindings",
     source?: Source,
   ) => {
     for (const [rpcId, watch] of watches) {
@@ -431,6 +480,7 @@ export function createVisualRuntimeTransport(
   const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
   const mcp = new VisualMcp(configuration.mcp, publish);
   const hooks = new VisualHooks(configuration.hooks, () => publish("hooks"));
+  const plugins = configuration.plugins && new VisualPlugins(configuration.plugins.state, publish);
   const providers = new VisualProviders(
     configuration.modelFacts ?? VISUAL_MODEL_FACTS,
     configuration.providers,
@@ -477,6 +527,7 @@ export function createVisualRuntimeTransport(
         providers,
         mcp,
         hooks,
+        plugins,
         skills,
         sessionCatalog:
           configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),

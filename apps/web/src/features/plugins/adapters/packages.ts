@@ -1,14 +1,18 @@
-import { type ProviderSelectionCommands } from "./providerSelectionCommands";
 import { type PendingPluginCommands } from "./pendingPluginCommands";
 import { createPresentationPreferences } from "./presentationPreferences";
+import { type TrackedCommands } from "./trackedCommands";
 import { create } from "zustand";
-import { createDataQuery } from "@/extensions/dataQuery";
+import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
 import { type FlameClient } from "@flame/runtime-client";
 import {
+  type CatalogEntry,
+  type Dependency,
   type PluginClientComponent,
-  type Role,
-  type Release,
   type PluginInstallation,
+  type Release,
+  type ReleaseID,
+  type Role,
+  type Source,
 } from "@flame/runtime-client/wire";
 import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
 // Package ids namespace an installation's contributions, themes and diagnostics
@@ -21,6 +25,12 @@ export function packageId(installationId: string): string {
 
 export function packageScopedId(installationId: string, localId: string): string {
   return `${packageId(installationId)}:${localId}`;
+}
+
+/** The installation that a package's ID, or a name within the package, belongs to. */
+export function installationOf(id: string): string | undefined {
+  if (!id.startsWith(PACKAGE_ID_PREFIX)) return undefined;
+  return id.slice(PACKAGE_ID_PREFIX.length).split(":", 1)[0];
 }
 
 export interface InstalledPackage extends PluginInstallation {
@@ -67,6 +77,23 @@ export const PROVIDERS_KEY = "runtime-plugin-providers";
 
 export const usePluginProviders = createDataQuery<Role[]>(PROVIDERS_KEY);
 
+export const CATALOG_KEY = "runtime-plugin-catalog";
+
+/** What the trusted catalogs offer. */
+export const usePluginCatalog = createDataQuery<CatalogEntry[]>(CATALOG_KEY);
+
+export const RELEASE_KEY = "runtime-plugin-release";
+
+/** One release, which never changes. */
+export const usePluginRelease = createParameterizedDataQuery<ReleaseID, Release>(RELEASE_KEY, {
+  staleTime: Infinity,
+});
+
+export const REQUIREMENTS_KEY = "runtime-plugin-requirements";
+
+/** Who provides what a contribution needs from other plugins. */
+export const useRequirements = createParameterizedDataQuery<Source, Dependency[]>(REQUIREMENTS_KEY);
+
 export interface PackageOperations {
   plugins: Pick<
     FlameClient["plugins"],
@@ -78,17 +105,18 @@ export interface PackageOperations {
     | "configure"
     | "track"
     | "uninstall"
-    | "catalog"
   >;
-  bindings: Pick<FlameClient["bindings"], "point" | "resolve">;
+  bindings: Pick<FlameClient["bindings"], "choose" | "point">;
   content: Pick<FlameClient["content"], "stage">;
   signal: AbortSignal;
   pendingCommands: PendingPluginCommands;
-  providerSelections: ProviderSelectionCommands;
+  commands: TrackedCommands;
   track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
 }
 
 export interface PackageRealizationFailure {
+  /** The one package that failed, or none when all of them did. */
+  readonly name?: string;
   readonly reason: string;
   readonly retry?: () => void;
 }

@@ -79,8 +79,8 @@ const RECOVERY_MESSAGES = {
   disabled: "workspace.view.unavailable.disabled",
   uninstalled: "workspace.view.unavailable.uninstalled",
   removed: "workspace.view.unavailable.removed",
-  unverified: "packages.releaseUnavailable",
-  failed: "packages.module.failed",
+  unverified: "plugins.problem.files",
+  failed: "plugins.view.failed",
 } satisfies Record<Exclude<InstalledViewIssue["kind"], "checking">, MessageKey>;
 
 function WorkspaceViewRecovery({
@@ -191,7 +191,8 @@ export function WorkspaceViewBody({
   const visible = useContentVisible();
   const store = useRuntimeProcess()?.storeNamespace;
   useLayoutEffect(() => {
-    if (visible && store && element.current) restoreWorkspaceViewFocus(element.current, viewId, store);
+    if (visible && store && element.current)
+      restoreWorkspaceViewFocus(element.current, viewId, store);
   }, [visible, store, viewId]);
   useFieldVisibility(element);
   const scrollRef = scroll.ref;

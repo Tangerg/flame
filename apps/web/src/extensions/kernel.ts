@@ -6,7 +6,6 @@ import type { ExtensionPoint } from "@/extensions/contracts";
 type Contributions<T> = ReadonlyArray<ContributionEntry<T>>;
 
 const NOTHING: Contributions<never> = Object.freeze([]);
-const EMPTY_NAMES: ReadonlyArray<string> = Object.freeze([]);
 
 const [kernel, setKernel, latestKernel] = signal<Host | undefined>(undefined);
 
@@ -17,12 +16,6 @@ export function publishKernel(host: Host): void {
 export function retractKernel(host: Host): void {
   if (latestKernel() === host) setKernel(undefined);
 }
-
-const pluginNames = computed<ReadonlyArray<string>>(() => {
-  const installations = kernel.get()?.diagnostics.get().installations;
-  if (!installations) return EMPTY_NAMES;
-  return Object.freeze([...new Set(installations.map(({ pluginName }) => pluginName))].sort());
-});
 
 function sortKey({ value }: ContributionEntry<unknown>): number {
   return (value as { order?: number } | null)?.order ?? 100;
@@ -46,10 +39,6 @@ export function contributionsTo<T>(point: ExtensionPoint<T>): Readable<Contribut
   });
   views.set(point.id, view);
   return view;
-}
-
-export function useLoadedPluginNames(): ReadonlyArray<string> {
-  return useSyncExternalStore(pluginNames.subscribe, pluginNames.get, () => EMPTY_NAMES);
 }
 
 export function useContributions<T>(point: ExtensionPoint<T>): Contributions<T> {

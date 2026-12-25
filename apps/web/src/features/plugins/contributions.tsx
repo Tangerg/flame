@@ -7,8 +7,9 @@ import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
 import { isCancellationReason, type ChildLifetime } from "dougong";
 import { type FlameClient, RpcConnectionError } from "@flame/runtime-client";
+import { type ReleaseID, type Source } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
-import { DATA_PROVIDER } from "@/extensions/dataProvider";
+import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
 import { type WorkbenchContext } from "@flame/component-sdk";
 import { replaceCachedRead } from "@/lib/queryClient";
@@ -19,9 +20,10 @@ import { reportPluginError } from "@/extensions/errors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
 import { type RuntimeProcess, type RuntimeStream } from "@/features/connection/public/services";
-import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerSelectionCommands";
+import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import {
+  CATALOG_KEY,
   type InstalledPackageState,
   type PackageRealizationFailure,
   type PackageRealizationSettlement,
@@ -32,6 +34,8 @@ import {
   operationBinding,
   packageScopedId,
   PROVIDERS_KEY,
+  RELEASE_KEY,
+  REQUIREMENTS_KEY,
 } from "@/features/plugins/adapters/packages";
 import { contributeComponent, contributeThemes, localeSources } from "./contributionKinds";
 
@@ -160,12 +164,6 @@ export function registerPackageContributions(
     client.componentCommands,
     track,
   );
-  const providerSelections = new ProviderSelectionCommands({
-    signal,
-    select: (request) => track((owned) => client.bindings.choose(request, owned)),
-    retry: (original) => track((owned) => original.retry({ signal: owned })),
-    refreshCatalog: () => void replaceCachedRead({ queryKey: [PROVIDERS_KEY] }),
-  });
   signal.addEventListener(
     "abort",
     packages.publishOperations({
@@ -174,31 +172,30 @@ export function registerPackageContributions(
       content: client.content,
       signal,
       track,
-      providerSelections,
+      commands: new TrackedCommands({ signal, track }),
       pendingCommands,
     }),
   );
   const releases = new Map<string, Promise<InstalledPackage["release"]>>();
+  // Declarations are immutable for this exact installation and release.
+  const readRelease = (target: ReleaseID) => {
+    const key = JSON.stringify(target);
+    const known = releases.get(key);
+    if (known) return known;
+    const release = track((signal) => client.plugins.release(target, signal));
+    releases.set(key, release);
+    void release.catch(() => {
+      if (releases.get(key) === release) releases.delete(key);
+    });
+    return release;
+  };
   const readPackages = (caller?: AbortSignal) =>
     track(async (owned) => {
       const rows = await client.plugins.list({}, owned).autoPagingToArray();
       const keep = new Set(rows.map((item) => JSON.stringify(releaseID(item))));
       for (const id of releases.keys()) if (!keep.has(id)) releases.delete(id);
       const results = await Promise.allSettled(
-        rows.map(async (item) => {
-          const target = releaseID(item);
-          const key = JSON.stringify(target);
-          let release = releases.get(key);
-          if (!release) {
-            // Declarations are immutable for this exact installation and release.
-            release = track((signal) => client.plugins.release(target, signal));
-            releases.set(key, release);
-            void release.catch(() => {
-              if (releases.get(key) === release) releases.delete(key);
-            });
-          }
-          return { ...item, release: await release };
-        }),
+        rows.map(async (item) => ({ ...item, release: await readRelease(releaseID(item)) })),
       );
       owned.throwIfAborted();
       const installations: InstalledPackage[] = [];
@@ -207,7 +204,8 @@ export function registerPackageContributions(
         if (result.status === "fulfilled") installations.push(result.value);
         else failures.set(rows[index]!.id, result.reason);
       });
-      return { installations, failures };
+      const names = new Map(rows.map(({ id, selected }) => [id, selected.name]));
+      return { installations, failures, names };
     }, caller);
   scope.add(DATA_PROVIDER, {
     key: PACKAGES_KEY,
@@ -218,15 +216,41 @@ export function registerPackageContributions(
       return installations;
     },
   });
-  const fetchProviders = (_params?: unknown, caller?: AbortSignal) =>
-    track((owned) => client.bindings.roles({}, owned).autoPagingToArray(), caller);
-  scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
+  scope.add(DATA_PROVIDER, {
+    key: PROVIDERS_KEY,
+    fetcher: (_params?: unknown, caller?: AbortSignal) =>
+      track((owned) => client.bindings.roles({}, owned).autoPagingToArray(), caller),
+  });
+  scope.add(DATA_PROVIDER, {
+    key: CATALOG_KEY,
+    fetcher: (_params?: unknown, caller?: AbortSignal) =>
+      track((owned) => client.plugins.catalog({}, owned).autoPagingToArray(), caller),
+  });
+  scope.add(DATA_PROVIDER, {
+    key: RELEASE_KEY,
+    fetcher: (params?: unknown) => readRelease(requiredParams<ReleaseID>(RELEASE_KEY, params)),
+  });
+  scope.add(DATA_PROVIDER, {
+    key: REQUIREMENTS_KEY,
+    fetcher: (params?: unknown, caller?: AbortSignal) => {
+      const owner = requiredParams<Source>(REQUIREMENTS_KEY, params);
+      return track(async (owned) => {
+        const { requirements } = await client.bindings.resolve(
+          { kind: "requirements", owner },
+          owned,
+        );
+        return requirements;
+      }, caller);
+    },
+  });
 
   let pending = Promise.withResolvers<void>();
   const requestRefresh = () => pending.resolve();
   lifetime.defer(
     process.followCatalogs((topics) => {
-      if (topics.includes("bindings")) void replaceCachedRead({ queryKey: [PROVIDERS_KEY] });
+      if (topics.includes("bindings"))
+        for (const key of [PROVIDERS_KEY, REQUIREMENTS_KEY])
+          void replaceCachedRead({ queryKey: [key] });
       if (topics.includes("plugins")) requestRefresh();
     }),
   );
@@ -272,13 +296,17 @@ export function registerPackageContributions(
           });
           if (signal.aborted) return;
           if (!read) continue;
-          const { installations, failures } = read;
+          const { installations, failures, names } = read;
           withdrawSettlement();
           await reconcile(installations, failures);
           if (signal.aborted) return;
           const issues = new Map<string, PackageRealizationFailure>();
           for (const [id, error] of failures) {
-            issues.set(id, { reason: id + " · " + failureMessage(error), retry: requestRefresh });
+            issues.set(id, {
+              name: names.get(id),
+              reason: failureMessage(error),
+              retry: requestRefresh,
+            });
           }
           publishSettlement({ installations, failures: issues, failure: null });
         }

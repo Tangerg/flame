@@ -227,7 +227,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 
 | Inspect | Lab example | Production owner |
 | --- | --- | --- |
-| Separate selection from commands | Foundation `select` and `dropdown` | [Usage periods](../../../plugins/usage/component/component.tsx), [package actions](../src/features/plugins/ui/PackageManager.tsx) |
+| Separate selection from commands | Foundation `select` and `dropdown` | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx) |
 | Read or open a record | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx) |
 | Confirm changes and return focus | Foundation `modal` | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
 | Handle waiting input and streaming changes | Agent `question` and `long-content` fixtures | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx) |

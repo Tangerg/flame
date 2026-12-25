@@ -25,7 +25,7 @@ export const BEHAVIOR_FIELDS = {
   streamReveal: "settings.streamReveal",
 } as const;
 
-export const REQUIRE_ISOLATION_FIELD = "packages.requireIsolation";
+export const REQUIRE_ISOLATION_FIELD = "plugins.requireIsolation";
 export const APPROVAL_FIELDS = {
   mode: "approvals.mode",
   rules: "approvals.rules",

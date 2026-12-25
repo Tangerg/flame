@@ -60,7 +60,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
     return (
       <Alert status="danger">
         <Alert.Description>
-          {rpcErrorText(pending.error) ?? t("packages.commands.failed")}
+          {rpcErrorText(pending.error) ?? t("plugins.commands.unread")}
         </Alert.Description>
       </Alert>
     );
@@ -73,7 +73,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
             <Disclosure.Heading>
               <Disclosure.Trigger>
                 <Disclosure.Indicator />
-                {t("packages.commands.details")}
+                {t("plugins.commands.details")}
                 <code>{operation.key.slice(-8)}</code>
               </Disclosure.Trigger>
               <TextButton
@@ -92,7 +92,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
                     } else if (!result.forkedId)
                       messages.notify("info", t("session.regenerate.noInput"));
                   } catch (error) {
-                    messages.notify("error", rpcErrorText(error) ?? t("packages.commands.unknown"));
+                    messages.notify("error", rpcErrorText(error) ?? t("plugins.commands.unknown"));
                   } finally {
                     setRecovering(undefined);
                   }
@@ -103,7 +103,7 @@ function SubmissionRecovery({ sessionId }: { sessionId: string }) {
             </Disclosure.Heading>
             <Disclosure.Content>
               <Disclosure.Body>
-                <CodeBlock label={t("packages.commands.details")} labels={labels}>
+                <CodeBlock label={t("plugins.commands.details")} labels={labels}>
                   {JSON.stringify(
                     {
                       key: operation.key,

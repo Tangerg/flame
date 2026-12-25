@@ -19,6 +19,7 @@ import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualHookState } from "./hookArchive";
 import { isVisualMcpState } from "./mcpArchive";
+import { isVisualPluginState } from "./pluginArchive";
 import { isVisualProviderState } from "./providerArchive";
 import { isVisualSkillState } from "./skillArchive";
 import { isVisualMemoryState } from "./memoryArchive";
@@ -268,6 +269,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualHookState(requested) ? requested : undefined;
     };
 
+    const requestedPlugins = () => {
+      const requested = query.get("plugins");
+      return { state: isVisualPluginState(requested) ? requested : undefined };
+    };
+
     const requestedProviders = () => {
       const requested = query.get("providers");
       return isVisualProviderState(requested) ? requested : undefined;
@@ -304,6 +310,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         memory: requestedMemory(),
         mcp: requestedMcp(),
         hooks: requestedHooks(),
+        plugins: settingsPane === "plugins" ? requestedPlugins() : undefined,
         providers: requestedProviders(),
       });
       const client = createFlameClient(transport, { capabilities: () => capabilities });

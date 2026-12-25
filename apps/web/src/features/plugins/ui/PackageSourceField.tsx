@@ -1,88 +1,86 @@
-import { useEffect, useRef, useState, type Ref } from "react";
 import type { CatalogEntry } from "@flame/runtime-client/wire";
-import { Button, FormField, Metadata, Select } from "@flame/ui";
-import { useT } from "@/lib/i18n/index";
+import { FileField, FormField, Notice, Select } from "@flame/ui";
+import { usePluginCatalog } from "@/features/plugins/adapters/packages";
+import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
+import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
+import { useLocale, useT } from "@/lib/i18n/index";
+import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
-import { DataError, HiddenFileInput } from "@/ui/index";
-import type { PackageOperations } from "../adapters/packages";
-import type { PackageChoice } from "../adapters/packageSource";
 
-const entryKey = ({ catalogId, entryId, sha256 }: CatalogEntry) =>
+const entryKey = ({ catalogId, entryId, sha256 }: Exclude<PackageChoice, File>) =>
   tupleKey(catalogId, entryId, sha256);
 
+/** One package, from a file or from what the trusted catalogs offer. */
 export function PackageSourceField({
-  operations,
   value,
+  error,
+  offers,
+  isVersion = false,
   disabled,
-  onChange,
-  fileTrigger,
+  onValueChange,
 }: {
-  operations: PackageOperations;
-  value?: PackageChoice;
+  value: PackageChoice | undefined;
+  /** Why the chosen package cannot be used. */
+  error?: string | false;
+  offers(entry: CatalogEntry): boolean;
+  /** All that is offered is one plugin, so its name tells nothing apart. */
+  isVersion?: boolean;
   disabled: boolean;
-  onChange: (value: PackageChoice) => void;
-  fileTrigger?: Ref<HTMLButtonElement>;
+  onValueChange(choice: PackageChoice | undefined): void;
 }) {
   const t = useT();
-  const file = useRef<HTMLInputElement>(null);
-  const [read, setRead] = useState<{
-    operations: PackageOperations;
-    entries?: CatalogEntry[];
-    error?: unknown;
-  }>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([operations.signal, controller.signal]);
-    void operations.track(async () => {
-      try {
-        const entries = await operations.plugins.catalog({}, signal).autoPagingToArray();
-        if (!signal.aborted) setRead({ operations, entries: entries.filter((row) => row.trusted) });
-      } catch (error) {
-        if (!signal.aborted) setRead({ operations, error });
-      }
-    });
-    return () => controller.abort();
-  }, [operations]);
-  const current = read?.operations === operations ? read : undefined;
-  const entries = current?.entries ?? [];
-  const catalog = value && !(value instanceof File) ? value : undefined;
+  const locale = useLocale();
+  const catalog = usePluginCatalog();
+  const entries = catalog.data?.filter(offers) ?? [];
+  const file = value instanceof File ? value : undefined;
+  const entry = value instanceof File ? undefined : value;
   return (
     <>
-      <FormField label={t("packages.source")}>
-        <Select
-          placeholder={t(current ? "packages.source" : "packages.loading")}
-          disabled={disabled || !entries.length}
-          value={catalog ? entryKey(catalog) : null}
-          onValueChange={(id) => {
-            const entry = entries.find((row) => entryKey(row) === id);
-            if (entry) onChange(entry);
+      {catalog.error && (
+        <Notice
+          status="warning"
+          title={t("plugins.catalog.unread")}
+          action={{
+            label: t("common.retry"),
+            onClick: () => void catalog.refetch(),
+            isPending: catalog.isFetching,
           }}
-          options={entries.map((entry) => ({
-            value: entryKey(entry),
-            label: `${entry.name} · ${entry.version} · ${entry.catalogId}`,
-          }))}
+        >
+          {failureText(catalog.error, t("common.failed"))}
+        </Notice>
+      )}
+      <FormField label={t("plugins.file")} error={file && error}>
+        <FileField
+          accept=".zip,application/zip"
+          clearLabel={t("common.removeFile")}
+          locale={locale}
+          placeholder={t("plugins.file.choose")}
+          disabled={disabled}
+          value={file}
+          onValueChange={onValueChange}
         />
       </FormField>
-      {current?.error != null && <DataError failure={current.error} size="compact" />}
-      <HiddenFileInput
-        ref={file}
-        accept=".zip,application/zip"
-        onChange={(event) => {
-          const archive = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (archive) onChange(archive);
-        }}
-      />
-      <Button
-        type="button"
-        variant="tertiary"
-        disabled={disabled}
-        ref={fileTrigger}
-        onClick={() => file.current?.click()}
-      >
-        {t("packages.zip")}
-      </Button>
-      {value && <Metadata>{value instanceof File ? value.name : value.sha256}</Metadata>}
+      {entries.length > 0 && (
+        <FormField label={t("plugins.catalog")} error={entry && error}>
+          <Select
+            placeholder={t(isVersion ? "plugins.catalog.chooseVersion" : "plugins.catalog.choose")}
+            search={{ label: t("plugins.search"), empty: t("plugins.search.none") }}
+            disabled={disabled}
+            value={entry ? entryKey(entry) : null}
+            onValueChange={(key) => onValueChange(entries.find((row) => entryKey(row) === key))}
+            options={entries.map((row) => ({
+              value: entryKey(row),
+              label: [
+                !isVersion && row.name,
+                row.version,
+                row.catalogId !== DISTRIBUTION && row.catalogId,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            }))}
+          />
+        </FormField>
+      )}
     </>
   );
 }

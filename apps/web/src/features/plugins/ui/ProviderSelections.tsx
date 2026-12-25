@@ -1,180 +1,137 @@
-import { sourceKey } from "../application/sourceKey";
 import { useState, useSyncExternalStore } from "react";
-import { type PluginInstallation, type Role, type BindingChoice } from "@flame/runtime-client/wire";
-import { Button, PanelSection, Select, Toolbar, Alert } from "@flame/ui";
-import { DataError, DataView } from "@/ui/index";
-import { SettingRow } from "@/ui/settings/SettingRow";
-import { SettingsGroup } from "@/ui/settings/SettingsGroup";
-import { useT } from "@/lib/i18n/index";
-import { failureText } from "@/lib/rpcErrors";
+import type { BindingChoice, Role } from "@flame/runtime-client/wire";
+import {
+  ListRow,
+  Notice,
+  PanelSection,
+  RecordGroup,
+  Select,
+  SettingField,
+  SkeletonList,
+} from "@flame/ui";
 import { usePluginProviders, type PackageOperations } from "@/features/plugins/adapters/packages";
+import { chooseProvider, roleSubject } from "@/features/plugins/adapters/pluginTasks";
+import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
+import { choiceKey } from "@/features/plugins/application/sourceKey";
+import { isMessageKey, useLocale, useT, type Translate } from "@/lib/i18n/index";
+import { failureText } from "@/lib/rpcErrors";
+import { CommandNotice } from "./CommandNotice";
+import type { ListedPlugin } from "./pluginPresentation";
+
+const NOBODY = "";
+
+/** Flame's own word for a job that it knows. */
+function roleTitle(role: string, t: Translate) {
+  const key = `plugins.role.${role.replace(/^flame\.|\.v\d+$/g, "")}`;
+  return isMessageKey(key) ? t(key) : role;
+}
+
+/** The jobs that only one plugin can do, and which one does each. */
 export function ProviderSelections({
-  installations,
+  plugins,
   operations,
 }: {
-  installations: PluginInstallation[];
+  plugins: readonly ListedPlugin[];
   operations: PackageOperations;
 }) {
   const t = useT();
-  const providers = usePluginProviders();
-  const hasRead = providers.data !== undefined;
-  const roles = providers.data ?? [];
+  const { compare } = new Intl.Collator(useLocale());
+  const roles = usePluginProviders();
+  const { commands } = operations;
+  const states = useSyncExternalStore(commands.subscribe, commands.snapshot);
+  if (roles.data?.length === 0) return null;
   return (
-    <PanelSection
-      title={t("packages.providers.title")}
-      actions={
-        <Button
-          onClick={() => void providers.refetch()}
-          variant="tertiary"
-          size="sm"
-          isPending={providers.isFetching}
+    <PanelSection title={t("plugins.roles")}>
+      {roles.isPending && <SkeletonList variant="label" label={t("common.loading")} />}
+      {roles.error && (
+        <Notice
+          status="danger"
+          action={{
+            label: t("common.retry"),
+            onClick: () => void roles.refetch(),
+            isPending: roles.isFetching,
+          }}
         >
-          {t("packages.providers.refresh")}
-        </Button>
-      }
-    >
-      {roles.length > 0 ? (
-        <>
-          {providers.error != null && (
-            <DataError
-              failure={providers.error}
-              sub={hasRead ? t("packages.providers.stale") : undefined}
-              size="compact"
-            />
-          )}
-          <SettingsGroup>
-            {roles.map((current) => (
-              <ProviderRole
-                key={current.role}
-                current={current}
-                stale={providers.isFetching || providers.error !== null}
-                installations={installations}
-                operations={operations}
-              />
-            ))}
-          </SettingsGroup>
-        </>
-      ) : (
-        <DataView
-          items={providers.data ?? []}
-          isLoading={providers.isPending}
-          failure={providers.error}
-          onRetry={providers.refetch}
-          empty={{ icon: "plug", title: t("packages.providers.none") }}
-        >
-          {() => null}
-        </DataView>
+          {failureText(roles.error, t("common.failed"))}
+        </Notice>
       )}
+      <RecordGroup variant="list">
+        {roles.data
+          ?.map((role) => ({ role, title: roleTitle(role.role, t) }))
+          .sort((a, b) => compare(a.title, b.title))
+          .map(({ role, title }) => (
+            <RoleRow
+              key={role.role}
+              role={role}
+              title={title}
+              plugins={plugins}
+              operations={operations}
+              command={states.get(roleSubject(role.role))}
+            />
+          ))}
+      </RecordGroup>
     </PanelSection>
   );
 }
 
-function ProviderRole({
-  current,
-  stale,
-  installations,
+function RoleRow({
+  role,
+  title,
+  plugins,
   operations,
+  command,
 }: {
-  current: Role;
-  stale: boolean;
-  installations: PluginInstallation[];
+  role: Role;
+  title: string;
+  plugins: readonly ListedPlugin[];
   operations: PackageOperations;
+  command: CommandState | undefined;
 }) {
   const t = useT();
-  const { role, candidates, choice, resolved, version } = current;
-  const name = (source: BindingChoice) =>
-    installations.find((row) => row.id === source.installationId)?.selected.name ??
-    source.installationId;
-  const commands = operations.providerSelections;
-  const state = useSyncExternalStore(commands.subscribe, () => commands.snapshot(role));
-  const [draftChoice, setDraftChoice] = useState<{
-    source: typeof commands;
-    version: string;
-    value: string | null;
-  }>();
-  const draft =
-    draftChoice?.source === commands && draftChoice.version === version ? draftChoice.value : null;
-  const clearDraft = () =>
-    setDraftChoice((previous) => (previous?.source === commands ? undefined : previous));
-  const busy = state?.kind === "observing";
-  const unconfirmed = state?.kind === "unconfirmed" ? state : undefined;
-  const failure =
-    state && state.kind !== "observing"
-      ? failureText(state.error, t("packages.providers.failed"))
-      : undefined;
-  const clear = "none";
-  const candidate = draft === clear ? null : candidates.find((value) => sourceKey(value) === draft);
-  const chosenKey = resolved ? sourceKey(resolved) : choice ? null : clear;
-  async function select() {
-    if (stale || candidate === undefined) return;
-    if (await commands.select({ role, version, selected: candidate })) clearDraft();
-  }
+  const [picked, setPicked] = useState<string>();
+  const { candidates, choice } = role;
+  const held = isHeld(command) || operations.signal.aborted;
+  const chosen = choice ? choiceKey(choice) : NOBODY;
+  const nameOf = ({ installationId }: BindingChoice) =>
+    plugins.find(({ installation }) => installation.id === installationId)?.name ??
+    t("plugins.role.uninstalled");
+  const isGone = choice !== null && !candidates.some((source) => choiceKey(source) === chosen);
+  const offers = (isGone ? [...candidates, choice] : candidates).map((source) => ({
+    value: choiceKey(source),
+    name: nameOf(source),
+    source,
+    disabled: isGone && source === choice,
+  }));
+  const options = [
+    { value: NOBODY, label: t("plugins.role.nobody") },
+    ...offers.map(({ value, name, source, disabled }) => ({
+      value,
+      disabled,
+      label: offers.some((other) => other.value !== value && other.name === name)
+        ? `${name} · ${source.contributionId} · ${source.installationId}`
+        : name,
+    })),
+  ];
   return (
-    <SettingRow
-      label={role}
-      sub={
-        choice && !resolved
-          ? t("packages.providers.unavailable", {
-              name: name(choice),
-              contribution: choice.contributionId,
-            })
-          : undefined
-      }
-    >
-      <Toolbar label={role}>
+    <ListRow tabIndex={-1}>
+      <SettingField
+        label={title}
+        error={isGone && t("plugins.role.unavailable", { name: nameOf(choice) })}
+      >
         <Select
-          aria-label={t("packages.providers.chooseFor", { role })}
-          placeholder={t("packages.providers.choose")}
-          disabled={stale || busy || !!unconfirmed || operations.signal.aborted}
-          value={draft ?? chosenKey}
-          onValueChange={(value) => setDraftChoice({ source: commands, version, value })}
-          options={[
-            { value: clear, label: t("packages.providers.unselected") },
-            ...candidates.map((source) => ({
-              value: sourceKey(source),
-              label: `${name(source)} · ${source.contributionId} · ${source.installationId}`,
-            })),
-          ]}
+          disabled={held}
+          value={(held ? picked : undefined) ?? chosen}
+          onValueChange={(value) => {
+            setPicked(value);
+            const source = candidates.find((candidate) => choiceKey(candidate) === value);
+            void chooseProvider(operations, role, source ?? null).finally(() =>
+              setPicked(undefined),
+            );
+          }}
+          options={options}
         />
-        {candidate !== undefined && draft !== chosenKey && (
-          <Button
-            disabled={stale || !!unconfirmed || operations.signal.aborted}
-            onClick={() => void select()}
-            variant="tertiary"
-            isPending={busy && !unconfirmed}
-          >
-            {t("packages.providers.apply")}
-          </Button>
-        )}
-      </Toolbar>
-      {failure && (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{failure}</Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
-      {unconfirmed && (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              {t("packages.providers.unknown", { id: unconfirmed.idempotencyKey })}
-              <Button
-                disabled={operations.signal.aborted}
-                onClick={async () => {
-                  if (await commands.check(role, unconfirmed)) clearDraft();
-                }}
-                variant="ghost"
-                isPending={busy}
-              >
-                {t("packages.providers.reconcile")}
-              </Button>
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
-    </SettingRow>
+      </SettingField>
+      <CommandNotice command={command} />
+    </ListRow>
   );
 }

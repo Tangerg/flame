@@ -34,12 +34,7 @@ export const pluginManagementPane = definePlugin({
     registerSettingsPane(ctx.contributions, {
       id: PLUGINS_PANE,
       label: "settings.pane.plugins",
-      keywords: [
-        "packages.installTitle",
-        "packages.installedTitle",
-        "packages.providers.title",
-        "plugins.loadedTitle",
-      ],
+      keywords: ["plugins.install", "plugins.updates", "plugins.roles"],
       searchFields: [REQUIRE_ISOLATION_FIELD],
       group: "integrations",
       order: 99,

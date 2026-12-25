@@ -23,7 +23,7 @@ import {
   packageScopedId,
 } from "@/features/plugins/adapters/packages";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerSelectionCommands";
+import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
@@ -241,9 +241,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
           expect(attempts).toBe(1);
         } else {
           await within(retried.promise, "next installed generation");
-          expect(
-            (await installed.access.captureOperations()!.plugins.catalog()).items.length,
-          ).toBeGreaterThan(0);
+          expect(installed.access.captureOperations()).not.toBeNull();
+          const reader = contributionsTo(DATA_PROVIDER)
+            .get()
+            .find(({ key }) => key === PACKAGES_KEY);
+          await expect(reader?.value.fetcher()).resolves.not.toHaveLength(0);
         }
       } finally {
         admit.resolve();
@@ -263,7 +265,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     30_000,
   );
 
-  it("checks one original provider selection and refreshes only after confirmation", async () => {
+  it("checks the original of an unanswered command before it goes on with the task", async () => {
     const [provider] = await fixture.client.bindings.roles({ role: "memory" }).autoPagingToArray();
     if (!provider?.resolved) throw new Error("Runtime did not select its bundled Memory provider");
     const request = { role: provider.role, version: provider.version, selected: provider.resolved };
@@ -272,7 +274,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const commandKeys: (string | null)[] = [];
     const lookupKeys: string[] = [];
     let loseOriginal = true;
-    let refreshes = 0;
+    let continued = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const headers = new Headers(init?.headers);
       const lookup = lookupKey(init);
@@ -290,31 +292,36 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       throw new TypeError("the original provider selection response was lost");
     });
     const owner = new AbortController();
-    const commands = new ProviderSelectionCommands({
+    const commands = new TrackedCommands({
       signal: owner.signal,
-      select: (input) => client.bindings.choose(input, owner.signal),
-      retry: (original) => original.retry({ signal: owner.signal }),
-      refreshCatalog: () => {
-        refreshes++;
-      },
+      track: (operation) => operation(owner.signal),
     });
+    const unanswered = Promise.withResolvers<() => void>();
+    commands.subscribe(() => {
+      const state = commands.snapshot().get(provider.role);
+      if (state?.phase === "unanswered" && !state.isChecking) unanswered.resolve(state.check);
+    });
+    const choose = () =>
+      commands.run(provider.role, async (send) => {
+        await send((signal) => client.bindings.choose(request, signal));
+        continued++;
+      });
     try {
-      await expect(commands.select(request)).resolves.toBe(false);
-      const pending = commands.snapshot(provider.role);
-      if (pending?.kind !== "unconfirmed") throw new Error("original selection was not retained");
-      expect(refreshes).toBe(0);
+      const task = choose();
+      const check = await within(unanswered.promise, "the lost answer being noticed");
+      expect(continued).toBe(0);
       loseOriginal = false;
-      const recovery = commands.check(provider.role, pending);
+      check();
       await within(checking.promise, "the original selection check");
-      await expect(commands.check(provider.role, pending)).resolves.toBe(false);
-      await expect(commands.select(request)).resolves.toBe(false);
+      check();
+      await expect(choose()).resolves.toBe(false);
+      expect(continued).toBe(0);
       releaseCheck.resolve();
-      await expect(within(recovery, "the accepted provider selection")).resolves.toBe(true);
-      await expect(commands.check(provider.role, pending)).resolves.toBe(false);
-      expect(commandKeys).toEqual([pending.idempotencyKey]);
-      expect(lookupKeys).toEqual([pending.idempotencyKey]);
-      expect(commands.snapshot(provider.role)).toBeUndefined();
-      expect(refreshes).toBe(1);
+      await expect(within(task, "the accepted provider selection")).resolves.toBe(true);
+      expect(commandKeys).toEqual([expect.any(String)]);
+      expect(lookupKeys).toEqual(commandKeys);
+      expect(commands.snapshot().has(provider.role)).toBe(false);
+      expect(continued).toBe(1);
       await expect(fixture.client.bindings.roles({ role: request.role })).resolves.toMatchObject({
         items: [expect.objectContaining({ role: request.role, resolved: request.selected })],
       });

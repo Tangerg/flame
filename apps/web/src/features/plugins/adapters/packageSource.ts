@@ -1,7 +1,7 @@
 import type { CatalogEntry, PackageSource } from "@flame/runtime-client/wire";
 import type { PackageOperations } from "./packages";
 
-export type PackageChoice = File | CatalogEntry;
+export type PackageChoice = File | Pick<CatalogEntry, "catalogId" | "entryId" | "sha256">;
 
 export async function preparePackageSource(
   operations: PackageOperations,

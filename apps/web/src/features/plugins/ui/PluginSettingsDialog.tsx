@@ -1,5 +1,5 @@
-import { installationTarget } from "../adapters/packages";
-import type { InstalledPackage } from "@/features/plugins/adapters/packages";
+import { installationTarget, type InstalledPackage } from "@/features/plugins/adapters/packages";
+import { type CommandState } from "@/features/plugins/adapters/trackedCommands";
 import { useState, type ChangeEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { parseJSON } from "@frame/sdk/json";
@@ -19,13 +19,13 @@ import {
   FormSection,
   Input,
   isImeKey,
-  Notice,
   Switch,
   TextArea,
   vocab,
 } from "@flame/ui";
 import { layout, type } from "@flame/ui/tokens.stylex";
 import { useT, type Translate } from "@/lib/i18n/index";
+import { CommandNotice } from "./CommandNotice";
 
 const styles = stylex.create({
   sections: { display: "grid", gap: layout.sectionGap },
@@ -43,12 +43,6 @@ type ConfigurationChanges = Required<Pick<ConfigurePluginRequest, "inputs" | "se
 
 type ConfigurationDraft =
   { kind: "form"; changes: ConfigurationChanges } | { kind: "json"; source: string };
-
-export type PackageConfigurationEdit = {
-  installation: InstalledPackage;
-  runtime: string;
-  draft: ConfigurationDraft;
-};
 
 const emptyChanges: ConfigurationChanges = {
   inputs: {},
@@ -73,13 +67,13 @@ function readJsonChanges(
     value = parseJSON(source);
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    return { error: t("packages.configuration.jsonObject") };
+    return { error: t("plugins.configuration.jsonObject") };
   }
   if (value === null || typeof value !== "object" || Array.isArray(value))
-    return { error: t("packages.configuration.jsonObject") };
+    return { error: t("plugins.configuration.jsonObject") };
 
-  const invalidField = (field: string, reason = t("packages.configuration.declaredField")) => ({
-    error: t("packages.configuration.jsonField", { field, reason }),
+  const invalidField = (field: string, reason = t("plugins.configuration.declaredField")) => ({
+    error: t("plugins.configuration.jsonField", { field, reason }),
   });
   const unexpected = Object.keys(value).find((field) => !Object.hasOwn(emptyChanges, field));
   if (unexpected !== undefined) return invalidField(unexpected);
@@ -113,13 +107,6 @@ function readJsonChanges(
   return { request };
 }
 
-export function packageConfigurationEdit(
-  installation: InstalledPackage,
-  runtime: string,
-): PackageConfigurationEdit {
-  return { installation, runtime, draft: { kind: "form", changes: emptyChanges } };
-}
-
 function getChange<T>(changes: Readonly<Record<string, T>>, name: string): T | undefined {
   return Object.hasOwn(changes, name) ? changes[name] : undefined;
 }
@@ -135,31 +122,40 @@ function updateDraft<T>(
   return next;
 }
 
-export function PackageConfigurationDialog({
-  edit,
-  title,
-  busy,
-  error,
+export function PluginSettingsDialog({
+  installation,
+  name,
+  runtime,
+  enables,
+  command,
   finalFocus,
-  onClose,
-  onChange,
+  onEdit,
   onSave,
+  onClose,
 }: {
-  edit: PackageConfigurationEdit;
-  title: string;
-  busy: boolean;
-  error: string;
+  installation: InstalledPackage;
+  name: string;
+  /** Where the settings are kept, unless that is this computer. */
+  runtime?: string;
+  /** Filled in because the plugin cannot be enabled without them. */
+  enables: boolean;
+  command: CommandState | undefined;
   finalFocus: FormDialogProps["finalFocus"];
-  onClose(): void;
-  onChange(edit: PackageConfigurationEdit): void;
+  /** The last refusal is about something else now. */
+  onEdit(): void;
   onSave(request: ConfigurePluginRequest): void;
+  onClose(): void;
 }) {
   const t = useT();
   const [jsonError, setJsonError] = useState("");
-  const { draft, installation } = edit;
+  const [draft, setDraft] = useState<ConfigurationDraft>({ kind: "form", changes: emptyChanges });
   const { release } = installation;
+  const isRunning = command?.phase === "running";
+  const isHeld = isRunning || command?.phase === "unanswered";
   const form = draft.kind === "form" ? draft.changes : undefined;
   const json = draft.kind === "json" ? draft : undefined;
+
+  const isMixed = !enables && release.servers.length + release.skills.length > 0;
 
   const invalidInputs = new Set<string>();
   for (const [name, change] of Object.entries(form?.inputs ?? {})) {
@@ -173,14 +169,19 @@ export function PackageConfigurationDialog({
     return "request" in result ? result.request : undefined;
   }
 
+  function change(next: ConfigurationDraft) {
+    setDraft(next);
+    onEdit();
+  }
+
   function changeForm(changes: ConfigurationChanges) {
-    onChange({ ...edit, draft: { kind: "form", changes } });
+    change({ kind: "form", changes });
   }
 
   function switchEditor() {
     if (!json) {
       setJsonError("");
-      onChange({ ...edit, draft: { kind: "json", source: JSON.stringify(form, null, 2) } });
+      change({ kind: "json", source: JSON.stringify(form, null, 2) });
       return;
     }
     const request = readJson(json.source);
@@ -188,6 +189,21 @@ export function PackageConfigurationDialog({
     const { inputs = {}, servers = {}, skills = {} } = request;
     changeForm({ inputs, servers, skills });
   }
+
+  const fields = (form: ConfigurationChanges) =>
+    release.inputs.map((input) => (
+      <ConfigurationInput
+        key={input.id}
+        input={input}
+        initial={installation.inputs[input.id]}
+        change={getChange(form.inputs, input.id)}
+        busy={isHeld}
+        invalid={invalidInputs.has(input.id)}
+        onChange={(change) =>
+          changeForm({ ...form, inputs: updateDraft(form.inputs, input.id, change) })
+        }
+      />
+    ));
 
   function submit() {
     if (form) {
@@ -201,74 +217,60 @@ export function PackageConfigurationDialog({
   return (
     <FormDialog
       open
-      title={title}
-      description={t("packages.configuration.scope", { runtime: edit.runtime })}
-      feedback={error && <Notice status="danger">{error}</Notice>}
-      submitLabel={t("packages.save")}
+      title={t(enables ? "plugins.enable.title" : "plugins.configure.title", { name })}
+      description={
+        enables ? t("plugins.enable.needs") : runtime && t("plugins.configure.remote", { runtime })
+      }
+      feedback={<CommandNotice command={command} />}
+      submitLabel={t(enables ? "plugins.enable.submit" : "common.save")}
       cancelLabel={t("common.cancel")}
       secondaryAction={{
-        label: t(
-          json ? "packages.configuration.backToForm" : "packages.configuration.advancedJson",
-        ),
+        label: t(json ? "plugins.configuration.backToForm" : "plugins.configuration.advancedJson"),
         onClick: switchEditor,
       }}
-      isPending={busy}
-      disabled={!json && !formChanged}
+      isPending={isRunning}
+      disabled={isHeld || (!json && !formChanged)}
       finalFocus={finalFocus}
       onSubmit={submit}
       onClose={onClose}
     >
-      {form && (
-        <div {...stylex.props(styles.sections)}>
-          {release.inputs.length > 0 && (
-            <FormSection title={t("packages.configuration.parameters")}>
-              {release.inputs.map((input) => (
-                <ConfigurationInput
-                  key={input.id}
-                  input={input}
-                  initial={installation.inputs[input.id]}
-                  change={getChange(form.inputs, input.id)}
-                  busy={busy}
-                  invalid={invalidInputs.has(input.id)}
-                  onChange={(change) =>
-                    changeForm({
-                      ...form,
-                      inputs: updateDraft(form.inputs, input.id, change),
-                    })
-                  }
-                />
-              ))}
-            </FormSection>
-          )}
-          <ComponentSwitches
-            title={t("packages.configuration.servers")}
-            components={release.servers}
-            disabledNames={installation.disabledServers}
-            changes={form.servers}
-            busy={busy}
-            onChange={(servers) => changeForm({ ...form, servers })}
-          />
-          <ComponentSwitches
-            title={t("tools.family.skills")}
-            components={release.skills}
-            disabledNames={installation.disabledSkills}
-            changes={form.skills}
-            busy={busy}
-            onChange={(skills) => changeForm({ ...form, skills })}
-          />
-        </div>
-      )}
+      {form &&
+        (isMixed ? (
+          <div {...stylex.props(styles.sections)}>
+            {release.inputs.length > 0 && (
+              <FormSection title={t("plugins.contents.settings")}>{fields(form)}</FormSection>
+            )}
+            <ComponentSwitches
+              title={t("plugins.contents.programs")}
+              components={release.servers}
+              disabledNames={installation.disabledServers}
+              changes={form.servers}
+              busy={isHeld}
+              onChange={(servers) => changeForm({ ...form, servers })}
+            />
+            <ComponentSwitches
+              title={t("plugins.contents.skills")}
+              components={release.skills}
+              disabledNames={installation.disabledSkills}
+              changes={form.skills}
+              busy={isHeld}
+              onChange={(skills) => changeForm({ ...form, skills })}
+            />
+          </div>
+        ) : (
+          fields(form)
+        ))}
       {json && (
-        <FormField label={t("packages.configuration.jsonChanges")} error={jsonError}>
+        <FormField label={t("plugins.configuration.jsonChanges")} error={jsonError}>
           <TextArea
             name="configurationChanges"
             rows={12}
             value={json.source}
             onChange={(event) => {
               setJsonError("");
-              onChange({ ...edit, draft: { kind: "json", source: event.target.value } });
+              change({ kind: "json", source: event.target.value });
             }}
-            disabled={busy}
+            disabled={isHeld}
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="none"
@@ -301,12 +303,12 @@ function ConfigurationInput({
   const clearing = change?.op === "clear";
   const value = (change?.op === "set" ? change.value : clearing ? "" : original) ?? "";
   const label = input.required
-    ? t("packages.configuration.requiredInput", { name: input.id })
+    ? t("plugins.configuration.requiredInput", { name: input.id })
     : input.id;
   const placeholder = clearing
-    ? t("packages.configuration.clearedOnSave")
+    ? t("plugins.configuration.clearedOnSave")
     : input.secret && stored
-      ? t("packages.configuration.replaceSecret")
+      ? t("plugins.configuration.replaceSecret")
       : undefined;
   const field = {
     name: input.id,
@@ -322,7 +324,7 @@ function ConfigurationInput({
   return (
     <FormField
       label={label}
-      error={invalid && t("packages.configuration.valueTooLong")}
+      error={invalid && t("plugins.configuration.valueTooLong")}
       action={
         stored && (
           <Button
@@ -330,14 +332,14 @@ function ConfigurationInput({
             disabled={busy}
             aria-label={t(
               clearing
-                ? "packages.configuration.keepValueFor"
-                : "packages.configuration.clearValueFor",
+                ? "plugins.configuration.keepValueFor"
+                : "plugins.configuration.clearValueFor",
               { name: input.id },
             )}
             onClick={() => onChange(clearing ? undefined : { op: "clear" })}
             variant="ghost"
           >
-            {t(clearing ? "packages.configuration.keepValue" : "plugins.clear")}
+            {t(clearing ? "plugins.configuration.keepValue" : "plugins.configuration.clear")}
           </Button>
         )
       }

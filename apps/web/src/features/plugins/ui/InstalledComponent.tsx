@@ -219,7 +219,7 @@ function ComponentRecovery({
     >
       <EmptyState
         align="start"
-        title={t(reloadRequired ? "window.reload.panels" : "packages.module.failed")}
+        title={t(reloadRequired ? "window.reload.panels" : "plugins.view.failed")}
         sub={diagnostics && <FailureDetails diagnostics={diagnostics} />}
         action={
           reload && (
@@ -869,7 +869,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
     return isWorkspaceResolving(selection) || active.pending ? (
       <ComponentLoading />
     ) : (
-      <EmptyState title={t("packages.module.selectWorkspace")} />
+      <EmptyState title={t("plugins.view.selectWorkspace")} />
     );
   // A workspace action must remain a return target when opening a new file focus.
   const changesAction = props.placement === "workspaceChangesAction";
@@ -941,7 +941,7 @@ function SessionComponent(props: InstalledComponentProps) {
   const historyId = useActiveHistoryId();
   if (!sessionId)
     return props.placement === "composerStatus" ? null : (
-      <EmptyState title={t("packages.module.selectSession")} />
+      <EmptyState title={t("plugins.view.selectSession")} />
     );
   if (!historyId) return props.report ? null : <ComponentLoading />;
   return (
