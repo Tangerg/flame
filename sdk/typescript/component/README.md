@@ -175,6 +175,10 @@ through `context.interaction`. Use `context.message` for the original message.
 - For state that must survive closing a view, `defineComponent(source => View)`
   creates a synchronous, I/O-free owner for the acquired component. Release
   retained data when `source.signal` ends. Keep ordinary state in React.
+- A project view closes when its reader goes to a Session. Keep a text they have
+  not sent yet with `useKeptState(context, name, parse)`, which stores it on
+  their device. Another release may have written it, so `parse` drops what it
+  does not recognize.
 - `useRuntimeSnapshot` covers a view's reads. Outside React,
   `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
   reading and returns a disposer. If opening fails, it still requests a read.

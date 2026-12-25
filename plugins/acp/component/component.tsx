@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   contributionTopic,
   SnapshotStatus,
+  useKeptState,
   useRuntimeSnapshot,
   useTranslator,
   type PluginComponentProps,
@@ -28,7 +29,14 @@ import { OriginFields, type Origin } from "./originFields";
 import { refusalCode, refusalText } from "./refusals";
 import { SessionList } from "./sessionList";
 import { SessionPage } from "./sessionPage";
-import { agentNames, FIND, NEW, placeOf, sessionName } from "./sessions";
+import {
+  agentNames,
+  FIND,
+  NEW,
+  parseMessages,
+  placeOf,
+  sessionName,
+} from "./sessions";
 import { useCommand } from "./useCommand";
 import { useTalk } from "./useTalk";
 import { en } from "./locales/en";
@@ -126,9 +134,15 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     ...chosen,
     agentId: chosen?.agentId ?? catalog.value?.defaultAgentId,
   };
-  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
+  const [messages, setMessages] = useKeptState(
+    context,
+    "messages",
+    parseMessages,
+  );
   const write = (of: string, text: string) =>
-    setDrafts((drafts) => ({ ...drafts, [of]: text }));
+    setMessages(({ [of]: _, ...others } = {}) =>
+      text ? { ...others, [of]: text } : others,
+    );
   const [isFolderMissing, setFolderMissing] = useState(false);
   const create = useCommand(context, operations, METHODS.create, "create");
   const isFolderRefused = refusalCode(create.error) === "workspace_unavailable";
@@ -149,7 +163,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       {
         agentId: origin.agentId,
         cwd: origin.cwd.trim(),
-        text: drafts[NEW] ?? "",
+        text: messages?.[NEW] ?? "",
       },
       ({ id }) => {
         write(NEW, "");
@@ -288,7 +302,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                     reading={talk}
                     agent={agent}
                     isAgentShown={isAgentShown}
-                    text={drafts[place] ?? ""}
+                    text={messages?.[place] ?? ""}
                     onText={(text) => write(place, text)}
                     field={message}
                     t={t}

@@ -1,4 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
+import { isJSONObject } from "@frame/sdk/json";
 import type { Agents } from "./operations";
 
 const SESSION_ID = /^[a-f0-9]{64}$/;
@@ -10,6 +11,13 @@ export const FIND = "find";
 export const placeOf = (target: string) =>
   target === NEW || target === FIND || SESSION_ID.test(target)
     ? target
+    : undefined;
+
+/** The messages that are not sent yet, by the place they are written at. */
+export const parseMessages = (kept: unknown) =>
+  isJSONObject(kept) &&
+  Object.values(kept).every((text) => typeof text === "string")
+    ? (kept as Readonly<Record<string, string>>)
     : undefined;
 
 export const sessionName = ({ title }: { title?: string }, t: Translate) =>
