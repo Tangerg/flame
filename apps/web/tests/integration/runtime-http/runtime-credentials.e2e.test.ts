@@ -240,67 +240,96 @@ it("dispatches both commands after the desktop host supplies its local credentia
   }
 }, 30_000);
 
+async function connect(
+  kind: "web" | "desktop",
+  {
+    runtime = { endpoint: "http://127.0.0.1:1" },
+    preferences = new Map(),
+    set = preferences.set.bind(preferences),
+  }: {
+    runtime?: { endpoint: string; localToken?: string };
+    preferences?: Map<string, unknown>;
+    set?: (key: string, value: unknown) => void;
+  } = {},
+) {
+  const connection = createRuntimeConnection(
+    {
+      ...createBrowserHost(),
+      kind,
+      bootstrap: async () => ({ runtime, localFilesystemEndpoint: null }),
+    },
+    new MemoryMutationStorage(),
+  );
+  await connection.initialize();
+  const finalizers: (() => Promise<void>)[] = [];
+  const binding = connection.bind({
+    lifetime: {
+      defer(close) {
+        finalizers.push(async () => {
+          await close();
+        });
+      },
+    },
+    storage: {
+      get: preferences.get.bind(preferences),
+      set,
+      remove: preferences.delete.bind(preferences),
+      clear: preferences.clear.bind(preferences),
+      keys: () => [...preferences.keys()],
+    },
+  });
+  let closed = false;
+  return {
+    ...connection,
+    async close() {
+      if (closed) return;
+      closed = true;
+      binding.dispose();
+      for (const close of finalizers) await close();
+      await connection.dispose();
+    },
+  };
+}
+
+it("tells a window of another release that the versions differ before it sends a request", async () => {
+  const { fetch } = globalThis;
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
+    const { pathname } = new URL(address);
+    asked.push(pathname);
+    if (pathname !== HTTP_ENDPOINTS.info.path) return fetch(address, init);
+    return Response.json({ product: "flame", build: "dev", revision: "another release" });
+  });
+  const { baseUrl: endpoint, localToken } = fixture;
+  const window = await connect("desktop", { runtime: { endpoint, localToken } });
+  try {
+    await window.access.status.refresh();
+    expect(window.access.status.snapshot()).toMatchObject({
+      phase: "unavailable",
+      failure: { reason: "incompatible" },
+    });
+    expect(asked).not.toContain(HTTP_ENDPOINTS.rpc.path);
+  } finally {
+    await window.close();
+  }
+});
+
 it("reconnects Web and Desktop to the same registered Runtime and original approval", async () => {
   const endpoint = fixture.baseUrl;
   const token = fixture.localToken;
   if (!token) throw new Error("the test Runtime has no owner token");
   const webPreferences = new Map<string, unknown>();
   const desktopPreferences = new Map<string, unknown>();
-  const connect = async (
-    kind: "web" | "desktop",
-    preferences: Map<string, unknown>,
-    set: (key: string, value: unknown) => void = preferences.set.bind(preferences),
-  ) => {
-    const connection = createRuntimeConnection(
-      {
-        ...createBrowserHost(),
-        kind,
-        bootstrap: async () => ({
-          runtime: { endpoint: "http://127.0.0.1:1" },
-          localFilesystemEndpoint: null,
-        }),
-      },
-      new MemoryMutationStorage(),
-    );
-    await connection.initialize();
-    const finalizers: (() => Promise<void>)[] = [];
-    const binding = connection.bind({
-      lifetime: {
-        defer(close) {
-          finalizers.push(async () => {
-            await close();
-          });
-        },
-      },
-      storage: {
-        get: preferences.get.bind(preferences),
-        set,
-        remove: preferences.delete.bind(preferences),
-        clear: preferences.clear.bind(preferences),
-        keys: () => [...preferences.keys()],
-      },
-    });
-    let closed = false;
-    return {
-      ...connection,
-      async close() {
-        if (closed) return;
-        closed = true;
-        binding.dispose();
-        for (const close of finalizers) await close();
-        await connection.dispose();
-      },
-    };
-  };
-
   let registrationSaved = false;
   const saveOneRegistration = (key: string, value: unknown) => {
     if (registrationSaved) throw new PluginStorageError("preferences refused another write");
     webPreferences.set(key, value);
     registrationSaved = true;
   };
-  const web = await connect("web", webPreferences, saveOneRegistration);
-  const desktop = await connect("desktop", desktopPreferences);
+  const webProfile = { preferences: webPreferences, set: saveOneRegistration };
+  const desktopProfile = { preferences: desktopPreferences };
+  const web = await connect("web", webProfile);
+  const desktop = await connect("desktop", desktopProfile);
   try {
     await expect(
       web.access.endpoint.trustRuntime(endpoint, "Shared Runtime", "", ""),
@@ -377,7 +406,7 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       .client()
       .runs.respond(response(set, { requestId: original.id, decision: "allow" }));
     await awaitRun(fixture.client, start);
-    const browserAgain = await connect("web", webPreferences, saveOneRegistration);
+    const browserAgain = await connect("web", webProfile);
     try {
       expect(browserAgain.access.endpoint.applyRuntimeEndpoint(endpoint, token).kind).toBe(
         "applied",
@@ -402,7 +431,7 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       await browserAgain.close();
     }
 
-    const reopened = await connect("desktop", desktopPreferences);
+    const reopened = await connect("desktop", desktopProfile);
     try {
       expect(reopened.access.endpoint.trustedRuntime()).toEqual({
         endpoint,

@@ -25,7 +25,13 @@ import { createParser, type EventSourceMessage } from "eventsource-parser";
 import { createPushPullChannel } from "../channel";
 import { validateWire, projectWire } from "../generated/wire.validate.generated";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
-import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
+import {
+  errorMessage,
+  RpcConnectionError,
+  RpcError,
+  RpcProtocolError,
+  RpcTransportError,
+} from "../errors";
 import {
   type Transport,
   type PreparedUpload,
@@ -40,6 +46,7 @@ import {
   type ContentDecision,
   HTTP_ENDPOINTS,
   HTTP_HEADERS,
+  PROBLEM_RECOVERY,
   PROTOCOL_VERSION,
   RPC_HTTP,
 } from "@flame/runtime-client/wire";
@@ -123,14 +130,16 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   const info = createSidecarClient(config);
 
   async function checkRevision(signal: AbortSignal) {
-    const advertised = await info.info(signal);
-    if (advertised.product !== "flame" || advertised.revision !== PROTOCOL_VERSION)
-      throw new RpcProtocolError("Runtime info", [
-        {
-          path: "revision",
-          detail: "The endpoint does not support this build's protocol revision",
-        },
-      ]);
+    const { product, revision } = await info.info(signal);
+    if (product !== "flame")
+      throw new RpcProtocolError("Runtime info", [{ path: "product", detail: "must be flame" }]);
+    if (revision !== PROTOCOL_VERSION)
+      throw new RpcError({
+        code: "revision_mismatch",
+        message: "The endpoint does not support this build's protocol revision",
+        recovery: PROBLEM_RECOVERY.revision_mismatch,
+        recorded: false,
+      });
   }
   const documentLimit = responseDocumentLimit(config.maximumResponseBytes);
   const baseUrl = requireRuntimeEndpoint(config.baseUrl);
