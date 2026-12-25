@@ -63,15 +63,9 @@ function useEvidenceScrollRestoration(
   );
 }
 
-// A tool attempt relates to the call itself, which the record already holds.
 const rawRecord = ({ row, attempts }: RecordEntry) =>
   attempts.length
-    ? {
-        ...row,
-        attempts: attempts.map((attempt) =>
-          attempt.kind === "toolAttempt" ? { trace: attempt.trace } : attempt,
-        ),
-      }
+    ? { ...row, attempts: attempts.map(({ trace }) => trace) }
     : row;
 
 interface ObservationProps {

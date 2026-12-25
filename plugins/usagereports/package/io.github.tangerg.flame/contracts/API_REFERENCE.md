@@ -1,6 +1,6 @@
 # `flame.usage-reports.v3`
 
-Contract digest: `736981b26b2739d928be659d68eb76d77c8327393ddbf74bbaaf67b171d0b1a0`
+Contract digest: `ae1d84ac58b83952a265865940b0df984a694708242b35e795a24c99a6b7dd47`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

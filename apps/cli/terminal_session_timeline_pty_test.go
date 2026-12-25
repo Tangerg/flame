@@ -67,7 +67,6 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		Session: protocol.ArchiveSession{ID: sessionID, Title: "Long timeline", Model: &selection, CreatedAt: createdAt, UpdatedAt: finished},
 		Blobs:   []protocol.ArchiveBlob{{SHA256: hash, MediaType: "image/png", Bytes: strconv.Itoa(len(pixel)), Data: pixel}},
 	}
-	usage := protocol.TokenUsage{Completeness: protocol.UsageUnknown}
 	outcome := protocol.Outcome{Kind: runoutcome.Completed}
 	appendItem := func(id, runID string, kind protocol.ItemKind, created, ended time.Time, body protocol.ItemBody) {
 		artifact.Items = append(artifact.Items, protocol.ArchiveItem{ID: id, RunID: runID, Kind: kind, State: protocol.ItemSettled, CreatedAt: created, FinishedAt: ended, Body: body, Ordinal: strconv.Itoa(len(artifact.Items) + 1), Revision: "1"})
@@ -77,7 +76,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		opening := fmt.Sprintf("item_timeline_%d", index+1)
 		openedAt := createdAt.Add(time.Duration(index) * time.Second)
 		closedAt := openedAt.Add(time.Second)
-		artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: id, RootRunID: id, OpeningItemID: opening, Model: selection, Outcome: outcome, Usage: usage, MessageMark: "0", StartedAt: openedAt, EndedAt: closedAt})
+		artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: id, RootRunID: id, OpeningItemID: opening, Model: selection, Outcome: outcome, MessageMark: "0", StartedAt: openedAt, EndedAt: closedAt})
 		blocks := []protocol.Block{{Kind: protocol.BlockText, Text: request}}
 		if index == 1 {
 			blocks = append(blocks, image, protocol.Block{Kind: protocol.BlockLink, Label: evidenceLabel, URL: "https://example.invalid/evidence"}, image)
@@ -100,7 +99,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	// A child finishing at the root boundary can share the next root's opening timestamp.
 	boundary := createdAt.Add(time.Second)
-	artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID, Model: selection, Outcome: outcome, Usage: usage, StartedAt: boundary, EndedAt: boundary})
+	artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID, Model: selection, Outcome: outcome, StartedAt: boundary, EndedAt: boundary})
 	discovery, err := client.Discover(ctx)
 	if err != nil {
 		t.Fatal(err)

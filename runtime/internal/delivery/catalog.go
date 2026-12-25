@@ -9,6 +9,7 @@ func buildContract() *Registry {
 	registerSessions(registry)
 	registerProjects(registry)
 	registerRuns(registry)
+	registerModelCalls(registry)
 	registerRequests(registry)
 	registerPlan(registry)
 	registerItems(registry)

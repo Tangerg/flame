@@ -30,6 +30,7 @@ func contractSamples() []contractSample {
 		{"run.detail.json", reflect.TypeFor[protocol.RunDetail]()},
 		{"run.waiting.json", reflect.TypeFor[protocol.Run]()},
 		{"run.child.json", reflect.TypeFor[protocol.Run]()},
+		{"modelCall.json", reflect.TypeFor[protocol.ModelCall]()},
 		{"method.runs.start.req.json", reflect.TypeFor[protocol.StartRunRequest]()},
 		{"method.runs.start.resp.json", reflect.TypeFor[protocol.Started]()},
 		{"method.runs.respond.req.json", reflect.TypeFor[protocol.RespondRunRequest]()},

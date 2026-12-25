@@ -32,12 +32,10 @@ func projectWork(value protocol.Run) (conversation.Run, error) {
 	return projected, nil
 }
 
-func projectMetrics(run *conversation.Run, detail *protocol.RunDetail) error {
+func projectDetail(detail *protocol.RunDetail) (*conversation.Work, error) {
 	active, err := time.ParseDuration(detail.ActiveMS + "ms")
 	if err != nil {
-		return fmt.Errorf("run %s active duration: %w", run.ID, err)
+		return nil, fmt.Errorf("run %s active duration: %w", detail.Run.ID, err)
 	}
-	run.ContextTokens = detail.ContextTokens
-	run.Usage = conversation.Usage{Tokens: detail.Usage, Steps: detail.Steps, Duration: active}.Clone()
-	return nil
+	return &conversation.Work{ActiveDuration: active, ContextTokens: detail.ContextTokens, Usage: detail.Usage}, nil
 }

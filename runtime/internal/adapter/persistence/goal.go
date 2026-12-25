@@ -107,14 +107,6 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 	})
 }
 
-func rowsAffected(res sql.Result) (bool, error) {
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("sqlite: goal rows affected: %w", err)
-	}
-	return n == 1, nil
-}
-
 func (g *GoalStore) Clear(ctx context.Context, sessionID identity.SessionID) error {
 	return g.db.write(ctx, func(ctx context.Context) error {
 		if err := validateResource("clear Goal", sessionID); err != nil {
@@ -255,32 +247,26 @@ func (g *GoalStore) restore(ctx context.Context, snapshot goal.Snapshot) (goal.G
 }
 
 func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, incarnationID goalref.IncarnationID) (goal.Usage, error) {
-	rows, err := g.db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+` FROM runs AS r `+runReadJoins+`
-		   JOIN runs AS root ON root.run_id = CASE
-		        WHEN r.root_run_id = '' THEN r.run_id ELSE r.root_run_id END
-		  WHERE root.session_id = ? AND root.goal_incarnation_id = ? AND root.state = ?`, sessionID, incarnationID.String(), string(run.Finished))
-	if err != nil {
-		return goal.Usage{}, fmt.Errorf("sqlite: read goal Runs: %w", err)
+	const charged = `FROM runs AS root WHERE root.session_id = ? AND root.goal_incarnation_id = ? AND root.state = ?`
+	args := []any{sessionID, incarnationID.String(), string(run.Finished)}
+	var used goal.Usage
+	if err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT COUNT(*) `+charged, args...).Scan(&used.Runs); err != nil {
+		return goal.Usage{}, fmt.Errorf("sqlite: count goal Runs: %w", err)
 	}
-	defer rows.Close()
-	var charged []run.Run
-	for rows.Next() {
-		value, err := scanRun(rows)
-		if err != nil {
-			return goal.Usage{}, fmt.Errorf("sqlite: scan goal Run: %w", err)
+	err := g.db.eachRow(ctx, `WITH roots AS (SELECT root.run_id `+charged+`)
+		SELECT `+callResultColumns+` FROM model_calls AS m WHERE m.run_id IN (
+			SELECT run_id FROM roots
+			UNION ALL SELECT child.run_id FROM runs AS child JOIN roots ON child.root_run_id = roots.run_id)`, args, func(row scanRow) error {
+		result, err := scanCallResult(row)
+		if err == nil {
+			used.Summary, err = used.Add(result)
 		}
-		charged = append(charged, value)
-	}
-	if err := rows.Err(); err != nil {
-		return goal.Usage{}, fmt.Errorf("sqlite: read goal Runs: %w", err)
-	}
-
-	usage, err := goal.UsageOf(sessionID, incarnationID, charged)
+		return err
+	})
 	if err != nil {
-		return goal.Usage{}, err
+		return goal.Usage{}, fmt.Errorf("sqlite: add up goal usage: %w", err)
 	}
-	err = g.db.connection(ctx).QueryRowContext(ctx, `SELECT COALESCE(SUM(`+admittedModelCalls+`),0) FROM runs r WHERE r.session_id=? AND r.goal_incarnation_id=? AND r.state=?`, sessionID, incarnationID.String(), run.Finished).Scan(&usage.Calls)
-	return usage, err
+	return used, nil
 }
 
 func (g *GoalStore) recordEnd(ctx context.Context, expected goal.Version, cause goal.EndCause, at time.Time) (bool, error) {

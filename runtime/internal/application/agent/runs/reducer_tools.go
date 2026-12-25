@@ -58,7 +58,7 @@ func (r *reducer) prepareToolCall(prepared ToolCallPrepared) (reduction, error) 
 	return out, nil
 }
 
-func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvocation) error {
+func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OwnedToolAttempt) error {
 	if attempt.CallID != started.CallID || r.resume.callItems[started.CallID].ID() != attempt.ItemID ||
 		attempt.SourceCallID != started.SourceCallID || attempt.Effect != started.Effect ||
 		attempt.SessionID != r.cfg.Opened.SessionID() {

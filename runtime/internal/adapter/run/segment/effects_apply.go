@@ -29,7 +29,7 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 		e.applyToolInvocations,
 		e.applyConversation,
 		e.closeToolRound,
-		e.applyModelInvocations,
+		e.applyInputDispatch,
 		e.applyRun,
 		e.recordRunCommit,
 	} {
@@ -108,11 +108,12 @@ func (e *Effects) recordRunCommit(ctx context.Context, commit runs.EventCommit) 
 	return nil
 }
 
-func (e *Effects) applyModelInvocations(ctx context.Context, commit runs.EventCommit) error {
-	for _, invocation := range commit.ModelInvocations {
-		if err := e.modelInvocations.RecordModelInvocation(ctx, commit.SessionID, commit.RunID, invocation); err != nil {
-			return fmt.Errorf("segment: record model invocation %q: %w", invocation.CallID, err)
-		}
+func (e *Effects) applyInputDispatch(ctx context.Context, commit runs.EventCommit) error {
+	if commit.InputDispatch == nil {
+		return nil
+	}
+	if err := e.transcript.RecordInputDispatch(ctx, commit.RunID, *commit.InputDispatch); err != nil {
+		return fmt.Errorf("segment: record the inputs of model call %q: %w", commit.InputDispatch.CallID, err)
 	}
 	return nil
 }
@@ -138,11 +139,6 @@ func (e *Effects) applyRun(ctx context.Context, commit runs.EventCommit) error {
 		return nil
 	}
 	switch commit.Run.State() {
-	case run.Running:
-		if err := e.runState.UpdateProgress(ctx, *commit.Run, commit.CommitID); err != nil {
-			return fmt.Errorf("segment: update Run progress: %w", err)
-		}
-		return nil
 	case run.Waiting:
 		return e.runState.Suspend(ctx, *commit.Run, commit.SegmentID, commit.CommitID)
 	case run.Finished:

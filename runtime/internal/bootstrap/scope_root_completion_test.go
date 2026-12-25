@@ -13,9 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -159,11 +157,10 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			if run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != want {
 				t.Errorf("recovered original Run: status = %s, outcome = %+v, want %s", run.Run.Status, run.Run.Outcome, want)
 			}
-			calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: original.SessionKey, RunID: original.RunID})
-			if err != nil || len(calls.Data) != 1 || calls.Data[0].ID != originalCall.CallID ||
-				calls.Data[0].SessionKey != original.SessionKey || calls.Data[0].RunID != original.RunID || calls.Data[0].State != protocol.ModelInvocationCompleted ||
-				!calls.Data[0].StartedAt.Equal(originalCall.StartedAt) || !calls.Data[0].EndedAt.Equal(originalCall.FinishedAt) {
-				t.Fatalf("recovery changed the original completed model call: %+v, %v", calls, err)
+			calls := api.modelCalls(t, original.SessionKey, original.RunID)
+			if len(calls) != 1 || calls[0].ID != originalCall.ID || calls[0].RunID != original.RunID || calls[0].State != protocol.ModelCallCompleted ||
+				!calls[0].StartedAt.Equal(originalCall.StartedAt) || !calls[0].EndedAt.Equal(originalCall.FinishedAt) {
+				t.Fatalf("recovery changed the original completed model call: %+v, want %+v", calls, originalCall)
 			}
 			items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: original.SessionKey, RunID: original.RunID, Order: protocol.ItemOrderAsc})
 			if err != nil {
@@ -199,11 +196,15 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 	}
 }
 
-func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.Started, cut string) runs.ModelInvocationCommit {
+func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.Started, cut string) modelcall.Record {
 	t.Helper()
 	committed := cut != rootCompletionTx
 	if got := scopeRootCompleted(readWaitingChildScopeLog(t, home)); got != committed {
 		t.Errorf("original Scope completion committed = %t at %s, want %t", got, cut, committed)
+	}
+	calls := modelCallsAtCrash(t, home, original.SessionID)
+	if len(calls) != 1 || calls[0].State != modelcall.Completed {
+		t.Fatalf("original completed model call at %s: %+v", cut, calls)
 	}
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
@@ -218,10 +219,6 @@ func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.St
 	_, completed := ending.(rundomain.Completed)
 	if completed != committed || run.State().IsTerminal() != committed {
 		t.Errorf("original Run at %s: state = %s, ending = %+v, Scope completion should be committed = %t", cut, run.State(), ending, committed)
-	}
-	calls, err := stores.ModelInvocations.PageModelInvocations(t.Context(), testsupport.MustRunID(original.RunID), sessions.InvocationPosition{}, sessions.InvocationPosition{}, 2)
-	if err != nil || len(calls) != 1 || calls[0].State != modelref.InvocationCompleted {
-		t.Fatalf("original completed model call at %s: %+v, %v", cut, calls, err)
 	}
 	return calls[0]
 }

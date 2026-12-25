@@ -15,7 +15,6 @@ func buildShapes() *Shapes {
 	registerShellConstraints(s)
 	registerRunUnions(s)
 	registerRequestUnions(s)
-	registerTrajectoryObservationConstraints(s)
 	registerItemUnions(s)
 	registerProviderUnions(s)
 	registerMCPUnions(s)
@@ -72,6 +71,8 @@ func registerObjectConstraints(s *Shapes) {
 	registerItemConditions(s)
 	registerMCPConditions(s)
 	registerArchiveConditions(s)
+	registerModelCallConditions(s)
+	registerUsageConditions(s)
 }
 
 func registerCarriedShapes(s *Shapes) {
@@ -89,7 +90,7 @@ func registerValueConstraints(s *Shapes) {
 	registerProjectValues(s)
 	registerArchiveValues(s)
 	registerRunValues(s)
-	registerTrajectoryValues(s)
+	registerModelCallValues(s)
 	registerPlanValues(s)
 	registerWorkspaceValues(s)
 	registerUsageValues(s)

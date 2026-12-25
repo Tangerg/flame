@@ -189,7 +189,7 @@ func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
 			r.fail(errors.New("session snapshot has a running conversation without an active run"))
 			return
 		}
-		r.execution.clock.start(r.execution.conversation.Usage().Duration, time.Now())
+		r.execution.clock.start(active.ActiveDuration(), time.Now())
 		r.showRecoveredRunStatus(statusWorking, active)
 		r.followRecoveredSession()
 	case conversation.Idle:

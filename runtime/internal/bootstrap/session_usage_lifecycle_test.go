@@ -8,14 +8,12 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -29,7 +27,8 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}
-	sessionID := created.Value.(*protocol.SessionInfo).ID
+	session := created.Value.(*protocol.SessionInfo)
+	sessionID := session.ID
 	model := strings.Repeat("模", flamemodel.MaximumModelIdentityCharacters)
 	providers := []string{
 		strings.Repeat("a", flamemodel.MaximumProviderIdentityCharacters),
@@ -42,36 +41,41 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 			t.Fatal(err)
 		}
 		request.Options.Model = "requested"
-		captured, err := modelref.CaptureChatRequest(request)
+		sent, err := modelcall.ChatRequest(request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		id := fmt.Sprintf("usage_model_%d", index)
-		invocation := modelref.EndpointInvocation{ID: "endpoint_" + id, Caller: framecall.Invocation{ID: id, Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}}, Provider: provider, Model: "requested", SessionID: testsupport.MustSessionID(sessionID), StartedAt: now, Request: captured}
-		if err := stores.ModelInvocations.StartEndpointInvocation(t.Context(), invocation, ""); err != nil {
+		call := modelcall.Call{
+			ID: fmt.Sprintf("usage_model_%d", index), Kind: modelcall.Chat, Use: flamemodel.Independent, Origin: extension.Human,
+			Selection: testsupport.MustModelSelection(provider, "requested"), SessionID: testsupport.MustSessionID(sessionID), StartedAt: now,
+		}
+		if err := stores.ModelCalls.Start(t.Context(), call, sent); err != nil {
 			t.Fatal(err)
 		}
 		request.Options.Model = "reused after dispatch"
 		message := chat.NewAssistantMessage(chat.NewTextPart("known"))
-		response := &chat.Response{Message: &message, FinishReason: chat.FinishReasonStop, Metadata: &chat.ResponseMetadata{Model: model, Usage: &chat.Usage{InputTokens: 10}}}
-		outcome := modelref.EndpointOutcome{Response: modelref.ChatEndpointResponse{Chat: response}, FinishedAt: now}
+		answer, err := modelcall.ChatResponse(&chat.Response{Message: &message, FinishReason: chat.FinishReasonStop, Metadata: &chat.ResponseMetadata{Model: model, Usage: &chat.Usage{InputTokens: 10}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		outcome := modelcall.Outcome{Response: &answer, FinishedAt: now}
 		if index == 0 {
-			outcome.Cost, err = accounting.NewCost(0)
+			outcome.Cost, err = modelcall.NewCost(0)
 			if err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := stores.ModelInvocations.SettleEndpointInvocation(t.Context(), invocation, outcome); err != nil {
+		if err := stores.ModelCalls.Settle(t.Context(), call, outcome); err != nil {
 			t.Fatal(err)
 		}
-		physical, err := api.query[*protocol.Page[protocol.Attempt]](t.Context(), "invocations.attempts", protocol.ListAttemptsRequest{CallID: id})
-		if err != nil || len(physical.Data) != 1 || physical.Data[0].Request == nil || physical.Data[0].Actual.Model != model || physical.Data[0].CallID != id {
-			t.Fatalf("physical request after caller reuse = %+v, %v", physical, err)
+		recorded, err := api.query[*protocol.ModelCall](t.Context(), delivery.ModelCallsGet, protocol.GetModelCallRequest{SessionKey: session.Key(), CallID: call.ID})
+		if err != nil || recorded.ID != call.ID || recorded.Served != model || recorded.Request == nil {
+			t.Fatalf("model call after its request was reused = %+v, %v", recorded, err)
 		}
-		original, err := endpoint.ReadContent(t.Context(), physical.Data[0].Request.Ref)
+		original, err := endpoint.ReadContent(t.Context(), recorded.Request.Ref)
 		doc, parseErr := framevalue.ParseJSON(original.Data)
-		if err != nil || parseErr != nil || doc != captured.JSON() || protocol.ContentDigest(original.Data) != physical.Data[0].Request.SHA256 {
-			t.Fatalf("physical request was not fixed at admission: %s, %v", original.Data, err)
+		if err != nil || parseErr != nil || doc != sent.JSON() || protocol.ContentDigest(original.Data) != recorded.Request.SHA256 {
+			t.Fatalf("the request was not fixed when it was sent: %s, %v", original.Data, err)
 		}
 	}
 	report := func(request protocol.UsageReportRequest) *protocol.UsageReport {
@@ -84,11 +88,16 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	}
 	query := protocol.UsageReportRequest{SessionID: sessionID, GroupBy: []protocol.UsageDimension{protocol.UsageProvider, protocol.UsageModel}}
 	usage := report(query)
-	if usage.Totals.Tokens.Input != "20" || len(usage.Data) != 2 {
-		t.Fatalf("session usage = %+v", usage)
+	want := protocol.UsageSummary{
+		Calls: 2, Completed: 2, Reported: 2, Priced: 1,
+		Tokens: &protocol.TokenUsage{Input: "20", Output: "0", CacheRead: "0", CacheWrite: "0", Reasoning: "0"},
+		Cost:   &protocol.Money{Currency: "USD", Amount: "0"},
+	}
+	if !reflect.DeepEqual(usage.Totals, want) || len(usage.Data) != 2 {
+		t.Fatalf("session usage = %+v, want %+v", usage, want)
 	}
 	for index, bucket := range usage.Data {
-		if bucket.Provider != providers[index] || bucket.Model != model || bucket.Tokens.Input != "10" || bucket.Coverage.Possible != 1 {
+		if bucket.Provider != providers[index] || bucket.Model != model || bucket.Calls != 1 || bucket.Tokens == nil || bucket.Tokens.Input != "10" {
 			t.Fatalf("model bucket lost its identity or contribution: %+v", bucket)
 		}
 	}
@@ -97,12 +106,8 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	if !reflect.DeepEqual(usage.Data, summary.Data) || !reflect.DeepEqual(usage.Totals, summary.Totals) {
 		t.Fatalf("session and summary account for different calls: %+v / %+v", usage, summary)
 	}
-	if summary.Totals.Coverage != (protocol.UsageCoverage{Possible: 2, Settled: 2, Reported: 2, Priced: 1}) ||
-		!reflect.DeepEqual(summary.Totals.Tokens.Cost, &protocol.Money{Currency: "USD", Amount: "0"}) {
-		t.Fatalf("one of two calls was priced at zero: %+v", summary.Totals)
-	}
 	if summary.Sessions != 1 || summary.Runs != 0 {
-		t.Fatalf("physical groups = %+v", summary)
+		t.Fatalf("Sessions and Runs of the calls = %+v", summary)
 	}
 	query.Limit = new(1)
 	first := report(query)
@@ -119,14 +124,14 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		t.Fatal("accepted a continuation with different filters")
 	}
 	query.Cursor = ""
-	query.GroupBy = []protocol.UsageDimension{protocol.UsageDay, protocol.UsageOrigin, protocol.UsageSession}
+	query.GroupBy = []protocol.UsageDimension{protocol.UsageDay, protocol.UsageUse, protocol.UsageSession}
 	query.From = &now
 	day := report(query)
-	if len(day.Data) != 1 || day.Data[0].Day != "2026-10-10" || day.Data[0].SessionID != sessionID || day.Data[0].Origin != string(extension.Human) || day.Data[0].Coverage != summary.Totals.Coverage {
-		t.Fatalf("grouped ledger: %+v", day)
+	if len(day.Data) != 1 || day.Data[0].Day != "2026-10-10" || day.Data[0].SessionID != sessionID || day.Data[0].Use != protocol.ModelUseIndependent || !reflect.DeepEqual(day.Data[0].UsageSummary, want) {
+		t.Fatalf("usage by day, purpose and Session: %+v", day)
 	}
 	query.From, query.Until = nil, &now
-	if excluded := report(query); excluded.Totals.Coverage.Possible != 0 || len(excluded.Data) != 0 || excluded.Totals.Tokens.Input != "" {
+	if excluded := report(query); excluded.Totals != (protocol.UsageSummary{}) || len(excluded.Data) != 0 {
 		t.Fatalf("exclusive upper bound: %+v", excluded)
 	}
 }

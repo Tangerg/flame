@@ -72,8 +72,8 @@ func systemInvariants() []invariantEntry {
 		Boundaries: []string{"host.acquire", "runtime.describe", "plugins.contract", "plugins.call", "plugins.stream"},
 	}, {
 		Key:        "model_dispatch_requires_transport_evidence",
-		Why:        "A proven unsent request consumes no physical attempt. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.",
-		Boundaries: []string{"invocations.attempts", "runs.get", boundaryRunsRecovery, boundaryRunsAdmission},
+		Why:        "A proven unsent request is no model call. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.",
+		Boundaries: []string{"modelCalls.get", "runs.get", boundaryRunsRecovery, boundaryRunsAdmission},
 	}, {
 		Key:        "moves_invalidate_previous_and_current_membership",
 		Why:        "A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.",
@@ -87,8 +87,8 @@ func systemInvariants() []invariantEntry {
 		Why:        "The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.",
 		Boundaries: []string{"commands.get", "plugins.call", "plugins.stream"},
 	}, {
-		Key:        "local_model_attempts_are_never_imported",
-		Why:        "History can retain steps and elapsed work across stores. Physical dispatches counted by localCallsUsed remain with their originating store.",
+		Key:        "model_calls_are_never_imported",
+		Why:        "History keeps what its Runs used and how long they worked. The model calls counted by localCallsUsed remain with the store that made them.",
 		Boundaries: []string{"runs.get", boundarySessionsImport, "usage.report"},
 	}, {
 		Key: "session_has_at_most_one_open_run",

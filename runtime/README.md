@@ -23,9 +23,9 @@ Runtime reports its bound address and local token file path on startup. The
 default origin is `http://127.0.0.1:17171`. Follow the
 [client setup](../README.md#connect-to-a-runtime) to attach.
 
-Runtime logs to its standard error. Plugins log to `plugins.log` in the data
-directory, also why one of them did not start. A start of Runtime empties that
-file once it holds more than 8 MiB.
+Runtime logs to its standard error, also why a request failed with `internal`.
+Plugins log to `plugins.log` in the data directory, also why one of them did not
+start. A start of Runtime empties that file once it holds more than 8 MiB.
 
 `FLAME_HOME` selects an absolute product root. The default is `~/.flame`.
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns
@@ -303,9 +303,9 @@ independent identities. Never reinterpret an old artifact as a new format.
   with an `opening` to create the Session and admit the root together.
   For `kind: "existing"` use the Session ID, history ID and the current
   `start.condition.token` from `sessions.get`. Use only allowed actions.
-- A positive `maxModelCalls` bounds physical model calls across the tree.
-  Responding keeps the original budget. Unknown attempts consume a slot.
-  An attempt proved unexecuted frees it.
+- A positive `maxModelCalls` bounds every model call made for the tree, also
+  by its Tools. Responding keeps the original budget. A call whose answer was
+  lost consumes a slot. A call proved unexecuted frees it.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. Use `inputs.get` or `inputs.list` to
   distinguish pending, applied and unapplied input. Check `observation`
@@ -417,15 +417,13 @@ Goal activation, rollback, deletion and replacement by an import with
 The outcome of the calls stays unknown to the user and the model.
 
 A model call that lost its reply has failed for its Run and holds nothing.
-`invocations.attempts` keeps the physical attempt `unknown`, so check the
-provider's records before considering another request. Restart and observation
-never replay a request. An adapter that proves the request never left the
-client can settle it without a physical attempt.
+`modelCalls.get` keeps the call `unknown`, so check the provider's records
+before considering another request. Restart and observation never replay a
+request. A request that an adapter proves never left the client has no record.
 
-`runs.get.localCallsUsed` counts the physical model attempts admitted in this
-store for the Run. Archive restore keeps historical steps, active time and
-token evidence. It imports no provider charges. Read `usage.report` for the
-local accounting ledger.
+`runs.get.localCallsUsed` counts the model calls admitted in this store for
+the Run. Archive restore keeps the historical usage and active time. It imports
+no provider charges. Read `usage.report` for the local accounting ledger.
 
 `sessions.setFavorite` takes `sessionId`, `preferences.version` as `version`
 and the desired `favorite` boolean. The preference and command receipt
@@ -504,14 +502,16 @@ On loss of access, discard the protected projection. An interrupted plugin
 command is resolved through `commands.get` using its original key.
 
 `usage.report` reads a half-open time range. Filter by project, Session,
-Run, provider or model and supply the dimensions in `groupBy`. Daily
-buckets use the requested time zone. Decimal strings preserve token counts
-and charges. Missing measurements stay absent. A continuation refuses
-changed evidence so totals and buckets cannot span two observations.
-The original invocation ledger survives transcript rewrites. Copying or
-restoring a Session preserves historical usage for context without charging
-again. A completed automation keeps the recorded destination of its original
-admission even if that Run later leaves the transcript.
+Run, provider or model and supply the dimensions in `groupBy`. `use` separates
+the conversation, background work and plugins. Daily buckets use the requested
+time zone. Decimal strings preserve token counts and charges. `reported` and
+`priced` say how many of the `calls` the tokens and the cost cover. A
+continuation refuses changed evidence so totals and buckets cannot span two
+observations. The record of a model call survives transcript rewrites, without
+what it sent and received. Copying or restoring a Session preserves historical
+usage for context without charging again. A completed automation keeps the
+recorded destination of its original admission even if that Run later leaves
+the transcript.
 
 `models.role` reads one `utility` or `embedding` selection. `models.setRole`
 requires its current version and an explicit `model`. Use a provider/model
@@ -531,13 +531,14 @@ authorized source separately through `bindings.roles`. A vote advances the annot
 without changing the Item or its evidence digest. `info.annotationCount` and the `feedback`
 invalidation cover changes outside the watched Item page as well.
 
-`invocations.list` reports logical model attempts. A settled unknown is
-an observation of uncertainty. Its timestamps yield neither a provider
-throughput nor a proved provider completion. A reported zero, absent usage,
-and unknown cost are distinct. Physical endpoint evidence and logical attempts
-can overlap, so sum usage from a single accounting owner.
+`trajectory.list` with `kind: "modelCall"` lists the model calls of a Session or
+a Run. `modelCalls.get` reads one of them with references to what it sent and
+received. An `unknown` call is an observation of uncertainty. Its timestamps
+yield neither a provider throughput nor a proved provider completion. A
+reported zero, absent usage, and unknown cost are distinct. The usage of a Run,
+a Goal and a report adds up these calls.
 
-A completed model invocation records the exchange and its usage. A conversation
+A completed model call records the exchange and its usage. A conversation
 Run can still fail with `incomplete_output` when the final candidate has only
 reasoning or whitespace, or ends at a length or content filter boundary.
 Keep any visible partial output. Do not infer success from token counts or

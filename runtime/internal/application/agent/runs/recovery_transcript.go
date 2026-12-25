@@ -43,21 +43,24 @@ func validateRecoveryTranscript(tree recoveryRunTree, items []transcript.Item) e
 	return nil
 }
 
-func validateRecoveryToolInvocationItems(
-	tree recoveryRunTree,
-	items []transcript.Item,
-	invocations []OpenToolInvocation,
-) error {
+func validateOpenToolAttempts(tree recoveryRunTree, items []transcript.Item, attempts []OwnedToolAttempt) error {
 	itemsByID := make(map[identity.ItemID]transcript.Item, len(items))
 	for _, item := range items {
 		itemsByID[item.ID()] = item
 	}
-	for index, invocation := range invocations {
-		if invocation.SessionID != tree.root.SessionID() {
+	for index, invocation := range attempts {
+		owner, active := tree.runsByID[invocation.RunID]
+		if !active {
 			continue
 		}
-		if _, active := tree.runsByID[invocation.RunID]; !active {
-			continue
+		if invocation.SegmentID != owner.ActiveSegmentID() {
+			return fmt.Errorf(
+				"runs: open Tool invocation[%d] belongs to Segment %q, want active Segment %q for Run %q",
+				index,
+				invocation.SegmentID,
+				owner.ActiveSegmentID(),
+				invocation.RunID,
+			)
 		}
 		item, present := itemsByID[invocation.ItemID]
 		if !present {

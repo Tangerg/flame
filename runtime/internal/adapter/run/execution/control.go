@@ -152,7 +152,7 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 		// until a committed model request attributes it or the session is released.
 		if !present && !errors.Is(deliverErr, context.Canceled) &&
 			!errors.Is(deliverErr, context.DeadlineExceeded) {
-			i.removePendingInput(signalID)
+			i.state.removePendingInputs(signalID)
 		}
 		if errors.Is(deliverErr, scoperun.ErrSignalConflict) {
 			return fmt.Errorf("%w: %w", runs.ErrCommandKeyConflict, deliverErr)
@@ -161,15 +161,17 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 	}
 	// An exact duplicate was admitted earlier; its own delivery owns the mapping.
 	if !accepted && !present {
-		i.removePendingInput(signalID)
+		i.state.removePendingInputs(signalID)
 	}
 	return nil
 }
 
-func (i *interactionSession) removePendingInput(signalID scoperun.SignalID) {
-	i.state.mu.Lock()
-	delete(i.state.pendingInputs, signalID)
-	i.state.mu.Unlock()
+func (i *interactionState) removePendingInputs(signals ...scoperun.SignalID) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	for _, signal := range signals {
+		delete(i.pendingInputs, signal)
+	}
 }
 
 func (i *interactionSession) hasPendingInputs() bool {
@@ -195,39 +197,17 @@ func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.Re
 	return nil
 }
 
-func (i *interactionSession) commitAppliedInputs(
-	ctx context.Context,
-	member runs.ExecutorMember,
-	applied []scoperun.SignalID,
-) ([]identity.ItemID, error) {
-	inputs, signals := i.capturePendingInputs(applied)
-	if len(inputs.Inputs) == 0 {
-		return nil, nil
-	}
-	if err := i.commitFact(ctx, member, inputs); err != nil {
-		return nil, fmt.Errorf("execution: commit applied Interaction inputs: %w", err)
-	}
-	ids := make([]identity.ItemID, len(signals))
-	i.state.mu.Lock()
-	for index, signal := range signals {
-		ids[index] = inputs.Inputs[index].ItemID()
-		delete(i.state.pendingInputs, signal)
-	}
-	i.state.mu.Unlock()
-	return ids, nil
-}
-
 // Scope applies steer Signals in mailbox order, so applied inputs follow that
 // order rather than any of their own.
-func (i *interactionSession) capturePendingInputs(applied []scoperun.SignalID) (runs.UserInputsApplied, []scoperun.SignalID) {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	var inputs runs.UserInputsApplied
+func (i *interactionState) queuedInputs(applied []scoperun.SignalID) ([]runs.AppliedUserInput, []scoperun.SignalID) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	var inputs []runs.AppliedUserInput
 	var signals []scoperun.SignalID
 	for _, signal := range applied {
-		if input, queued := i.state.pendingInputs[signal]; queued {
+		if input, queued := i.pendingInputs[signal]; queued {
 			signals = append(signals, signal)
-			inputs.Inputs = append(inputs.Inputs, input)
+			inputs = append(inputs, input)
 		}
 	}
 	return inputs, signals

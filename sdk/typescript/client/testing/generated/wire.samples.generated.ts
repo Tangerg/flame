@@ -22,6 +22,7 @@ export const WIRE_SAMPLES: readonly WireSample[] = [
   { file: "run.detail.json", shape: "RunDetail" },
   { file: "run.waiting.json", shape: "Run" },
   { file: "run.child.json", shape: "Run" },
+  { file: "modelCall.json", shape: "ModelCall" },
   { file: "method.runs.start.req.json", shape: "StartRunRequest" },
   { file: "method.runs.start.resp.json", shape: "Started" },
   { file: "method.runs.respond.req.json", shape: "RespondRunRequest" },

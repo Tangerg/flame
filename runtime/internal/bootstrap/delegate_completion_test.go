@@ -114,7 +114,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			for _, reply := range []protocol.OperationResult{
 				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: session.Key(), RunID: value.ID}, read),
 				endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: value.Key(), RunID: value.ID, Order: protocol.ItemOrderAsc}, read),
-				endpoint.Invoke(ctx, delivery.Name("invocations.list"), protocol.ListInvocationsRequest{SessionKey: value.Key(), RunID: value.ID}, read),
+				endpoint.Invoke(ctx, delivery.TrajectoryList, protocol.ListTrajectoryRequest{SessionKey: value.Key(), RunID: value.ID}, read),
 			} {
 				if reply.Failure != nil || reply.Value == nil {
 					t.Fatalf("child history inaccessible: %+v", reply)
@@ -137,15 +137,15 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if detail.Usage.Input != strconv.FormatInt(wantInput, 10) {
+		if detail.Usage.Tokens == nil || detail.Usage.Tokens.Input != strconv.FormatInt(wantInput, 10) {
 			t.Fatalf("Run usage includes another process: %+v, want %d input tokens", detail.Usage, wantInput)
 		}
 		if detail.Run.Outcome == nil || detail.Run.Outcome.Kind != value.Outcome.Kind {
 			t.Fatalf("run %s has inconsistent outcome: %+v", value.ID, detail.Run)
 		}
 		if value.ID != rootRunID && value.Outcome.Kind == runoutcome.Completed {
-			if detail.Steps != 1 {
-				t.Fatalf("completed child used %d calls, want 1", detail.Steps)
+			if detail.Usage.Calls != 1 {
+				t.Fatalf("completed child used %d calls, want 1", detail.Usage.Calls)
 			}
 			completedChildren++
 			continue

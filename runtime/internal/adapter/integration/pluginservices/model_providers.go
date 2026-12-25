@@ -223,7 +223,7 @@ func (u *providerUse) profiles(ctx context.Context, ids []string) ([]modelprovid
 	if err != nil {
 		return nil, err
 	}
-	profiles, err := providerMethod(ctx, u, method, "", modelprovider.ProfilesRequest{Providers: ids})
+	profiles, err := providerMethod(ctx, u, method, modelprovider.ProfilesRequest{Providers: ids})
 	if err != nil {
 		return nil, err
 	}
@@ -394,14 +394,14 @@ func (p *ModelProviders) Close(ctx context.Context) error {
 }
 
 // providerMethod calls an open provider. It retains nothing of a model call.
-func providerMethod[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
+func providerMethod[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], input P) (R, error) {
 	var zero R
 	ctx, leave, err := use.enter(ctx)
 	if err != nil {
 		return zero, err
 	}
 	defer leave()
-	if ctx, err = providerContext(ctx, use.binding, id); err != nil {
+	if ctx, err = providerContext(ctx, use.binding, uuid.NewString()); err != nil {
 		return zero, err
 	}
 	return borrowProvider(ctx, use, func(lease *backend.Lease) (R, error) {
@@ -447,12 +447,5 @@ func providerContext(ctx context.Context, binding plugins.ContributionBinding, i
 			return nil, err
 		}
 	}
-	if id == "" {
-		id = uuid.NewString()
-	}
-	parent := caller.ID
-	if parent == id {
-		parent = caller.Parent
-	}
-	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: parent, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID().String()}})
+	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: caller.ID, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID().String()}})
 }

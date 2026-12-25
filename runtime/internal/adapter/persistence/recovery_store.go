@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -23,7 +22,6 @@ type RecoveryStore struct {
 	transcript          *TranscriptStore
 	messages            *ConversationStore
 	executorCheckpoints *ExecutorCheckpointStore
-	modelInvocations    *ModelInvocationStore
 	toolInvocations     *ToolInvocationStore
 	childRunStarts      *ChildRunStartReservationStore
 	tx                  Transactor
@@ -37,7 +35,6 @@ func (b *Bundle) Recovery() *RecoveryStore {
 		transcript:          b.Transcript,
 		messages:            b.Conversations,
 		executorCheckpoints: b.ExecutorCheckpoints,
-		modelInvocations:    b.ModelInvocations,
 		toolInvocations:     b.ToolInvocations,
 		childRunStarts:      b.ChildRunStarts,
 		tx:                  b.Transactor,
@@ -56,15 +53,7 @@ func (p *RecoveryStore) ListPendingInterrupts(ctx context.Context) ([]runs.Pendi
 	return p.interrupts.ListOpen(ctx)
 }
 
-func (p *RecoveryStore) ListIndependentEndpoints(ctx context.Context) ([]modelref.EndpointObservation, error) {
-	return p.modelInvocations.ListIndependentEndpoints(ctx)
-}
-
-func (p *RecoveryStore) ListOpenModelInvocations(ctx context.Context) ([]runs.OpenModelInvocation, error) {
-	return p.modelInvocations.ListOpenModelInvocations(ctx)
-}
-
-func (p *RecoveryStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OpenToolInvocation, error) {
+func (p *RecoveryStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
 	return p.toolInvocations.ListOpenToolInvocations(ctx)
 }
 
@@ -92,14 +81,6 @@ func (p *RecoveryStore) CommitRecovery(ctx context.Context, commit runs.Recovery
 }
 
 func (p *RecoveryStore) applyRecovery(ctx context.Context, commit runs.RecoveryCommit) error {
-	for _, source := range commit.IndependentEndpoints() {
-		if err := p.modelInvocations.ValidateIndependentEndpoint(ctx, source); err != nil {
-			return fmt.Errorf("recovery: validate independent source: %w", err)
-		}
-	}
-	if err := p.recoverModelInvocations(ctx, commit); err != nil {
-		return err
-	}
 	if err := p.markToolInvocationsIncomplete(ctx, commit); err != nil {
 		return err
 	}
@@ -111,19 +92,11 @@ func (p *RecoveryStore) applyRecovery(ctx context.Context, commit runs.RecoveryC
 	return p.deleteChildRunStartReservations(ctx, commit)
 }
 
-func (p *RecoveryStore) recoverModelInvocations(ctx context.Context, commit runs.RecoveryCommit) error {
-	for _, invocation := range commit.ModelInvocations() {
-		if err := p.modelInvocations.RecoverModelInvocation(ctx, invocation); err != nil {
-			return fmt.Errorf("recovery: settle abandoned model invocation %q: %w", invocation.CallID, err)
-		}
-	}
-	return nil
-}
-
 func (p *RecoveryStore) markToolInvocationsIncomplete(ctx context.Context, commit runs.RecoveryCommit) error {
-	for _, invocation := range commit.ToolInvocations() {
-		if err := p.toolInvocations.RecordToolInvocation(ctx, invocation.SessionID, invocation.RunID, invocation.Transition()); err != nil {
-			return fmt.Errorf("recovery: mark Tool invocation %q incomplete: %w", invocation.CallID, err)
+	for _, attempt := range commit.ToolAttempts() {
+		ended := runs.ToolInvocationCommit{ToolAttempt: attempt.ToolAttempt}
+		if err := p.toolInvocations.RecordToolInvocation(ctx, attempt.SessionID, attempt.RunID, ended); err != nil {
+			return fmt.Errorf("recovery: mark Tool invocation %q incomplete: %w", attempt.CallID, err)
 		}
 	}
 	return nil

@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/scope/core/content"
 )
 
-const ArchiveRevision = "flame.archive.5"
+const ArchiveRevision = "flame.archive.6"
 const ArchiveFormat = "flame.session"
 
 type Archive struct {
@@ -36,7 +36,6 @@ type ArchiveSession struct {
 }
 
 type ArchiveRun struct {
-	Steps            int          `json:"steps,omitzero"`
 	ActiveMS         string       `json:"activeMs,omitempty"`
 	ID               string       `json:"id"`
 	RootRunID        string       `json:"rootRunId"`
@@ -46,7 +45,7 @@ type ArchiveRun struct {
 	Model            SessionModel `json:"model"`
 	Options          RunSettings  `json:"options"`
 	Outcome          Outcome      `json:"outcome"`
-	Usage            TokenUsage   `json:"usage"`
+	Usage            UsageSummary `json:"usage"`
 	StartedAt        time.Time    `json:"startedAt"`
 	EndedAt          time.Time    `json:"endedAt"`
 	MessageMark      string       `json:"messageMark,omitempty"`

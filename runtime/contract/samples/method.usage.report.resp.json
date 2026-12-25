@@ -3,46 +3,44 @@
     {
       "provider": "anthropic",
       "model": "claude-sonnet-4-5",
+      "calls": 7,
+      "completed": 7,
+      "failed": 0,
+      "unknown": 0,
+      "reported": 7,
+      "priced": 7,
       "tokens": {
         "input": "125000",
         "output": "42000",
         "cacheRead": "60000",
-        "cost": {
-          "currency": "USD",
-          "amount": "1.2345"
-        },
-        "completeness": "complete"
+        "cacheWrite": "0",
+        "reasoning": "0"
       },
-      "coverage": {
-        "possible": 7,
-        "settled": 7,
-        "failed": 0,
-        "unknown": 0,
-        "reported": 7,
-        "priced": 7
+      "cost": {
+        "currency": "USD",
+        "amount": "1.2345"
       }
     }
   ],
   "until": "2026-10-15T00:00:00Z",
   "zone": "UTC",
   "totals": {
+    "calls": 7,
+    "completed": 7,
+    "failed": 0,
+    "unknown": 0,
+    "reported": 7,
+    "priced": 7,
     "tokens": {
       "input": "125000",
       "output": "42000",
       "cacheRead": "60000",
-      "cost": {
-        "currency": "USD",
-        "amount": "1.2345"
-      },
-      "completeness": "complete"
+      "cacheWrite": "0",
+      "reasoning": "0"
     },
-    "coverage": {
-      "possible": 7,
-      "settled": 7,
-      "failed": 0,
-      "unknown": 0,
-      "reported": 7,
-      "priced": 7
+    "cost": {
+      "currency": "USD",
+      "amount": "1.2345"
     }
   },
   "sessions": 1,

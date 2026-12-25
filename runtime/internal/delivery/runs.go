@@ -3,20 +3,15 @@ package delivery
 import "github.com/Tangerg/flame/sdk/go/protocol"
 
 const (
-	RunsStart           Name = "runs.start"
-	RunsRespond         Name = "runs.respond"
-	RunsCancel          Name = "runs.cancel"
-	RunsSteer           Name = "runs.steer"
-	RunsGet             Name = "runs.get"
-	RunsList            Name = "runs.list"
-	InvocationsList     Name = "invocations.list"
-	InvocationsAttempts Name = "invocations.attempts"
+	RunsStart   Name = "runs.start"
+	RunsRespond Name = "runs.respond"
+	RunsCancel  Name = "runs.cancel"
+	RunsSteer   Name = "runs.steer"
+	RunsGet     Name = "runs.get"
+	RunsList    Name = "runs.list"
 )
 
 func registerRuns(registry *Registry) {
-	registry.query(MethodMeta{Name: InvocationsAttempts, GoName: "ListAttempts", Errors: []protocol.ProblemKind{protocol.ErrCapabilityUnavailable}}, (*Handler).ListAttempts)
-	registry.query(MethodMeta{Name: InvocationsList, GoName: "ListInvocations", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrCapabilityUnavailable}}, (*Handler).ListInvocations)
-
 	registry.runCommand(MethodMeta{
 		Name: RunsStart, GoName: "StartRun",
 		Errors: []protocol.ProblemKind{

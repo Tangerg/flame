@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -86,7 +87,7 @@ func (i *InteractionExecutor) assembleInteraction(
 	}
 	var resolved modeladapter.ResolvedChat
 	if checkpoint != nil {
-		resolved, err = i.config.ChatResolver.RestoreChat(ctx, start.ModelSelection, checkpoint.modelProvider)
+		resolved, err = i.config.ChatResolver.RestoreChat(ctx, flamemodel.Interaction, start.ModelSelection, checkpoint.modelProvider)
 	} else {
 		resolved, err = i.resolveChat(ctx, start.ModelSelection)
 	}

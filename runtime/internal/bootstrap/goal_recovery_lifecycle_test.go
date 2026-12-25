@@ -35,7 +35,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	}
 	t.Run("waiting", func(t *testing.T) {
 		before, after := recoverUnsettledGoal(t, attempted, false)
-		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Info.Current.Goal.Used.Runs != "0" {
+		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Info.Current.Goal.Used.Runs != 0 {
 			t.Fatalf("Goal after restart = %s, usage %+v; want awaiting input without charging a Run", after.Info.Current.Goal.Reason.Code, after.Info.Current.Goal.Used)
 		}
 		if after.Info.Current.Active.Status != protocol.RunStatusWaiting ||
@@ -47,7 +47,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	t.Run("canceled", func(t *testing.T) {
 		_, after := recoverUnsettledGoal(t, attempted, true)
 		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonRunNotCompleted ||
-			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != "1" {
+			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != 1 {
 			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Info.Current.Goal.Reason, after.Info.Current.Goal.Used)
 		}
 		if after.Info.Current.Latest.Outcome == nil || after.Info.Current.Latest.Outcome.Kind != runoutcome.Canceled || len(after.Requests.Data) != 0 {

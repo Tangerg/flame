@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -23,9 +24,16 @@ type Run struct {
 	Actions         protocol.RunActions
 	CreatedAt       time.Time
 	FinishedAt      time.Time
-	ContextTokens   string
 	Outcome         Outcome
-	Usage           Usage
+	Work            *Work
+}
+
+// Work is what only a Run's own detail tells, so a listed Run carries none.
+// Copies of a Run share it, and nothing changes it after it was read.
+type Work struct {
+	ActiveDuration time.Duration
+	ContextTokens  string
+	Usage          protocol.UsageSummary
 }
 
 type runLineageKind uint8
@@ -67,8 +75,14 @@ func (r RunLineage) RootRunID() string { return r.rootRunID }
 
 func (r Run) Clone() Run {
 	r.Outcome = r.Outcome.Clone()
-	r.Usage = r.Usage.Clone()
 	return r
+}
+
+func (r Run) ActiveDuration() time.Duration {
+	if r.Work == nil {
+		return 0
+	}
+	return r.Work.ActiveDuration
 }
 
 func (r Run) Equal(other Run) bool {
@@ -77,8 +91,7 @@ func (r Run) Equal(other Run) bool {
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
 		r.Status == other.Status && r.Stopping == other.Stopping && r.Recovering == other.Recovering && r.Actions == other.Actions &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&
-		r.ContextTokens == other.ContextTokens &&
-		r.Outcome.Equal(other.Outcome) && r.Usage.Equal(other.Usage)
+		r.Outcome.Equal(other.Outcome) && reflect.DeepEqual(r.Work, other.Work)
 }
 
 var ErrSteerReceiptUnavailable = errors.New("steer acceptance receipt is unavailable")
@@ -93,28 +106,3 @@ type ReviewTarget struct {
 }
 
 func (t ReviewTarget) Target() ReviewTarget { return t }
-
-// A summary has no metering projection. A detail with unknown counts still
-// carries the Runtime's explicit completeness and active duration.
-type Usage struct {
-	Tokens   protocol.TokenUsage
-	Steps    int
-	Duration time.Duration
-}
-
-func (u Usage) Clone() Usage {
-	if u.Tokens.Cost != nil {
-		u.Tokens.Cost = new(*u.Tokens.Cost)
-	}
-	return u
-}
-
-func (u Usage) Equal(other Usage) bool {
-	if !equalOptional(u.Tokens.Cost, other.Tokens.Cost) {
-		return false
-	}
-	u.Tokens.Cost, other.Tokens.Cost = nil, nil
-	return u == other
-}
-
-func (u Usage) Empty() bool { return u.Tokens.Completeness == "" }

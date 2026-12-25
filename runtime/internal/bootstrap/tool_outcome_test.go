@@ -106,8 +106,9 @@ func (f *callingRuntime) respond(ctx context.Context, request *chat.Request) (*c
 	return toolCallResponse(call), nil
 }
 
-// installTool makes the model call a Tool of an installed backend.
-func (f *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.ReceiptStore) {
+// installTool makes the model call a Tool of an installed backend, whose server
+// it returns.
+func (f *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.ReceiptStore) string {
 	f.t.Helper()
 	const name = "fixture"
 	source := poMCPPackage(f.t, echoPackage(f.t, serveTestBackend(f.t, backend.Unit{Name: name, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
@@ -115,7 +116,9 @@ func (f *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.R
 	}})))
 	authorPluginPackage(f.t, source)
 	f.closeFirst()
-	f.callServer(installedServerKey(poMCPActivate(f.poMCPRuntime, source).ID, name))
+	server := installedServerKey(poMCPActivate(f.poMCPRuntime, source).ID, name)
+	f.callServer(server)
+	return server
 }
 
 type memoryReceipts struct{ replies sync.Map }

@@ -5,6 +5,7 @@ import {
   type SessionInfo,
   type GoalStatus,
   type MCPServerTarget,
+  type ModelCall,
   type GetRunRequest,
   type Started,
   type Run,
@@ -248,6 +249,16 @@ export function sessionKey({ sessionId, historyId }: SessionKey): SessionKey {
 
 export function runKey({ sessionId, historyId, runId }: GetRunRequest): GetRunRequest {
   return { sessionId, historyId, runId };
+}
+
+/** What Runtime recorded about the model calls of a Run, in the order they started. */
+export async function modelCalls(client: FlameClient, run: GetRunRequest): Promise<ModelCall[]> {
+  const traces = await client.trajectory
+    .list({ ...runKey(run), kind: "modelCall" })
+    .autoPagingToArray();
+  return Promise.all(
+    traces.map(({ callId }) => client.modelCalls.get({ ...sessionKey(run), callId: callId! })),
+  );
 }
 
 export function initialView(start: WatchStart) {

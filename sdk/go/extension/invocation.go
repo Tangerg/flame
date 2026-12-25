@@ -19,7 +19,11 @@ func ValidateInvocation(invocation framecall.Invocation) error {
 	if err := invocation.Validate(); err != nil {
 		return err
 	}
-	switch invocation.Origin {
+	return ValidateOrigin(invocation.Origin)
+}
+
+func ValidateOrigin(origin framecall.Origin) error {
+	switch origin {
 	case Human, Model, Automatic:
 		return nil
 	default:

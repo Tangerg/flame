@@ -42,7 +42,7 @@ func newForkPlan(
 	if owned.Session.Revision() != exactint.First().Value() {
 		return ForkPlan{}, errors.New("sessions: fork plan child is not at its initial revision")
 	}
-	boundaries, err := ownForkPlanBoundaries(owned.Runs, material.PlanBoundaries)
+	boundaries, err := ownForkPlanBoundaries(runsOf(owned.Runs), material.PlanBoundaries)
 	if err != nil {
 		return ForkPlan{}, err
 	}

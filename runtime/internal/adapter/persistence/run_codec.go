@@ -11,25 +11,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
-
-type runAccountingRow struct {
-	Partial          bool                    `json:"partial,omitzero"`
-	Total            *runTotalsRow           `json:"total,omitzero"`
-	ByModel          map[string]runTotalsRow `json:"byModel,omitempty"`
-	UnreportedModels []string                `json:"unreportedModels,omitempty"`
-}
-
-type runTotalsRow struct {
-	InputTokens      int64  `json:"inputTokens,omitzero"`
-	OutputTokens     int64  `json:"outputTokens,omitzero"`
-	CacheReadTokens  int64  `json:"cacheReadTokens,omitzero"`
-	CacheWriteTokens int64  `json:"cacheWriteTokens,omitzero"`
-	ReasoningTokens  int64  `json:"reasoningTokens,omitzero"`
-	CostNanoUSD      *int64 `json:"costNanoUsd,omitzero"`
-}
 
 // Interrupt types are stored by canonical name, not ordinal, so inserting a type
 // cannot re-label stored rows.
@@ -84,57 +67,6 @@ type runProblemRow struct {
 	Kind              rundomain.FailureKind `json:"kind"`
 	Detail            string                `json:"detail,omitempty"`
 	RetryAfterSeconds int                   `json:"retryAfterSeconds,omitzero"`
-}
-
-type metricsValues struct {
-	steps      int
-	durationNs int64
-	usage      string
-}
-
-func runMetricsRow(metrics rundomain.Metrics) (metricsValues, error) {
-	encoded, err := encodeRunUsage(metrics)
-	if err != nil {
-		return metricsValues{}, err
-	}
-	return metricsValues{
-		steps:      metrics.Steps(),
-		durationNs: int64(metrics.ActiveDuration()),
-		usage:      encoded,
-	}, nil
-}
-
-func encodeRunUsage(metrics rundomain.Metrics) (string, error) {
-	var row runAccountingRow
-	if usage, reported := metrics.Usage(); reported {
-		row.Partial = metrics.Partial()
-		if parts := usage.ByModel(); parts != nil {
-			row.ByModel = make(map[string]runTotalsRow, len(parts))
-			for model, totals := range parts {
-				row.ByModel[model] = storedRunTotals(totals)
-			}
-		} else {
-			row.Total = new(storedRunTotals(usage.Total()))
-		}
-	} else {
-		row.UnreportedModels = metrics.UnreportedModels()
-		if len(row.UnreportedModels) == 0 {
-			return "", nil
-		}
-	}
-	encoded, err := encodeStoredJSON(row)
-	if err != nil {
-		return "", fmt.Errorf("encode run usage: %w", err)
-	}
-	return string(encoded), nil
-}
-
-func storedRunTotals(t accounting.Totals) runTotalsRow {
-	return runTotalsRow{
-		InputTokens: t.InputTokens, OutputTokens: t.OutputTokens,
-		CacheReadTokens: t.CacheReadTokens, CacheWriteTokens: t.CacheWriteTokens,
-		ReasoningTokens: t.ReasoningTokens, CostNanoUSD: t.Cost.OptionalNanoUSD(),
-	}
 }
 
 type runEndingDetailRow struct {
@@ -248,7 +180,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 		&r.SpawnedByItemID, &r.ParentRunID, &r.RootRunID,
 		&r.ActiveSegmentID, &r.Outcome,
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, &r.Ending,
-		&r.Steps, &r.DurationNs, &r.Usage, &r.ContextTokens,
+		&r.ActiveDurationNS,
 		&r.Capabilities, &r.MaxModelCalls, &r.Generation,
 		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
 	}
@@ -269,6 +201,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 	return value, nil
 }
 
+// runRow is also the form in which a prepared fork keeps the Runs it copies.
 type runRow struct {
 	ID                identity.RunID
 	SessionID         identity.SessionID
@@ -282,29 +215,21 @@ type runRow struct {
 	ReasoningEffort   string
 	GoalIncarnationID string
 	Ending            string
-	Steps             int
-	Usage             string
-	ContextTokens     int64
-
-	MessageMark   sql.NullInt64
-	Capabilities  string
-	MaxModelCalls int64
-	Generation    string
-	DurationNs    int64
-	CreatedAt     int64
-	FinishedAt    int64
-	UpdatedAt     int64
-	HasPending    bool
+	ActiveDurationNS  int64
+	Capabilities      string
+	MaxModelCalls     int64
+	Generation        string
+	MessageMark       sql.NullInt64
+	CreatedAt         int64
+	FinishedAt        int64
+	UpdatedAt         int64
+	HasPending        bool
 }
 
 func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 	ending, finished := value.Ending()
 	if !finished {
 		return runRow{}, fmt.Errorf("sqlite: restore run %q: state is %s, want terminal", value.ID(), value.State())
-	}
-	metrics, err := runMetricsRow(value.Metrics())
-	if err != nil {
-		return runRow{}, fmt.Errorf("sqlite: restore run %q: %w", value.ID(), err)
 	}
 	outcome, encodedEnding, err := encodeRunEnding(ending)
 	if err != nil {
@@ -324,8 +249,7 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 		ParentRunID: lineage.ParentRunID(), RootRunID: lineage.RootRunID(), Outcome: outcome,
 		Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort(),
 		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: encodedEnding,
-		Steps: metrics.steps, DurationNs: metrics.durationNs, Usage: metrics.usage,
-		ContextTokens: value.ContextTokens(), Capabilities: capabilities,
+		ActiveDurationNS: int64(value.ActiveDuration()), Capabilities: capabilities,
 		MaxModelCalls: value.MaxModelCalls(), Generation: string(generation),
 		MessageMark: messageMarkValue(value.MessageMark()),
 		CreatedAt:   value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
@@ -349,10 +273,6 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 	if err != nil {
 		return rundomain.Snapshot{}, fmt.Errorf("decode run %q model selection: %w", r.ID, err)
 	}
-	metrics, err := decodeRunMetrics(r.Usage, r.Steps, time.Duration(r.DurationNs))
-	if err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("decode run %q metrics: %w", r.ID, err)
-	}
 	goalIncarnationID, _, err := goalref.ParseOptionalIncarnation(r.GoalIncarnationID)
 	if err != nil {
 		return rundomain.Snapshot{}, fmt.Errorf("decode run %q goal incarnation: %w", r.ID, err)
@@ -364,7 +284,7 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 	return rundomain.Snapshot{
 		SessionID: r.SessionID, ID: r.ID, Lineage: lineage, ModelSelection: selection,
 		GoalIncarnationID: goalIncarnationID, Lifecycle: lifecycle,
-		Metrics: metrics, ContextTokens: r.ContextTokens, Capabilities: capabilities,
+		ActiveDuration: time.Duration(r.ActiveDurationNS), Capabilities: capabilities,
 		MaxModelCalls: r.MaxModelCalls, Generation: generation,
 		CreatedAt: time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
 	}, nil
@@ -391,58 +311,6 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 		return rundomain.ActiveSegment{ID: r.ActiveSegmentID}, nil
 	}
 	return rundomain.Parked{}, nil
-}
-
-func decodeRunMetrics(encoded string, steps int, duration time.Duration) (rundomain.Metrics, error) {
-	if encoded == "" {
-		return rundomain.RestoreMetrics(nil, false, steps, duration)
-	}
-	var row runAccountingRow
-	if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
-		return rundomain.Metrics{}, err
-	}
-	var usage accounting.Usage
-	var err error
-	switch {
-	case !row.Partial && row.UnreportedModels != nil && row.Total == nil && row.ByModel == nil:
-		return rundomain.RestoreUnreportedMetrics(row.UnreportedModels, steps, duration)
-	case row.Total != nil && row.ByModel == nil && row.UnreportedModels == nil:
-		totals, decodeErr := row.Total.totals()
-		if decodeErr != nil {
-			return rundomain.Metrics{}, decodeErr
-		}
-		usage, err = accounting.NewUsage(totals, nil)
-	case row.ByModel != nil && row.Total == nil && row.UnreportedModels == nil:
-		parts := make(map[string]accounting.Totals, len(row.ByModel))
-		for model, value := range row.ByModel {
-			totals, err := value.totals()
-			if err != nil {
-				return rundomain.Metrics{}, fmt.Errorf("model %q: %w", model, err)
-			}
-			parts[model] = totals
-		}
-		usage, err = accounting.AttributedUsage(parts)
-	default:
-		return rundomain.Metrics{}, errors.New("sqlite: expected one Run accounting variant")
-	}
-	if err != nil {
-		return rundomain.Metrics{}, err
-	}
-	return rundomain.RestoreMetrics(&usage, row.Partial, steps, duration)
-}
-
-func (r runTotalsRow) totals() (accounting.Totals, error) {
-	cost, err := accounting.CostFromOptionalNanoUSD(r.CostNanoUSD)
-	if err != nil {
-		return accounting.Totals{}, err
-	}
-	return accounting.Totals{
-		Tokens: accounting.Tokens{
-			InputTokens: r.InputTokens, OutputTokens: r.OutputTokens,
-			CacheReadTokens: r.CacheReadTokens, CacheWriteTokens: r.CacheWriteTokens,
-			ReasoningTokens: r.ReasoningTokens,
-		}, Cost: cost,
-	}, nil
 }
 
 func (row runProblemRow) failure() (rundomain.Failure, error) {

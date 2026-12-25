@@ -27,7 +27,7 @@ func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, h
 		if out.Messages, err = s.history.Read(tx, id); err != nil {
 			return err
 		}
-		if out.Runs, err = s.runs.ListRuns(tx, id); err != nil {
+		if out.Runs, err = s.runs.History(tx, id); err != nil {
 			return err
 		}
 		if out.ToolResults, err = s.toolResults.List(tx, id); err != nil {

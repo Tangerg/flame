@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties } from "react";
 import type { Translate } from "@flame/component-sdk";
-import type { UsageBucket } from "@flame/runtime-client/wire";
+import type { UsageBucket, UsageSummary } from "@flame/runtime-client/wire";
 import {
   Button,
   EmptyState,
@@ -37,21 +37,14 @@ function identify(
   t: Translate,
   fmt: Formatters,
 ) {
-  const id =
-    bucket.sessionId ?? bucket.projectId ?? bucket.origin ?? bucket.day;
+  const id = bucket.sessionId ?? bucket.projectId ?? bucket.use ?? bucket.day;
   const key = [bucket.provider, bucket.model, id].filter(Boolean).join("/");
   const by = bucket.provider && providerDisplayName(bucket.provider);
   if (bucket.model) return { key, title: bucket.model, by };
   if (by) return { key, title: by };
   if (!id) return { key, title: t("bucket.unattached") };
   if (group === "byDay") return { key, title: fmt.day(id) };
-  if (group === "byOrigin")
-    return {
-      key,
-      title: ["human", "model", "automatic"].includes(id)
-        ? t(`bucket.byOrigin.${id}`)
-        : id,
-    };
+  if (group === "byUse") return { key, title: t(`bucket.byUse.${id}`) };
   return { key, title: names.get(id) || id };
 }
 
@@ -101,8 +94,8 @@ export function Breakdown({
   );
   const cells: Record<Measure, (bucket: UsageBucket) => string> = {
     cost: (bucket) => costText(bucket, fmt),
-    input: ({ tokens }) => (tokens.input ? fmt.count(tokens.input) : ""),
-    output: ({ tokens }) => (tokens.output ? fmt.count(tokens.output) : ""),
+    input: ({ tokens }) => (tokens ? fmt.count(tokens.input) : ""),
+    output: ({ tokens }) => (tokens ? fmt.count(tokens.output) : ""),
   };
   return (
     <PanelSection
@@ -206,31 +199,25 @@ export function Breakdown({
   );
 }
 
-/** What a bucket recorded, to the last digit. */
-export function bucketFacts(
-  bucket: UsageBucket,
-  t: Translate,
-  fmt: Formatters,
-) {
-  const { coverage, tokens } = bucket;
-  const { cost } = tokens;
-  const outOf = (part: number) =>
-    `${fmt.count(part)}/${fmt.count(coverage.possible)}`;
+/** What the calls recorded, to the last digit. */
+export function usageFacts(usage: UsageSummary, t: Translate, fmt: Formatters) {
+  const { calls, cost, tokens } = usage;
+  const outOf = (part: number) => `${fmt.count(part)}/${fmt.count(calls)}`;
   return [
     [
       t("fact.estimatedCost"),
       cost ? fmt.exactMoney(cost.amount, cost.currency) : t("cost.notReported"),
     ] as const,
     ...TOKENS.map((field) => {
-      const value = tokens[field];
+      const value = tokens?.[field];
       return [
-        tokenLabel(field, coverage, t),
+        tokenLabel(field, usage, t),
         value === undefined ? t("cost.notReported") : fmt.count(value),
       ] as const;
     }),
-    [t("fact.attempts"), fmt.count(coverage.possible)] as const,
-    [t("fact.usageRecorded"), outOf(coverage.reported)] as const,
-    [t("fact.pricedAttempts"), outOf(coverage.priced)] as const,
+    [t("fact.calls"), fmt.count(calls)] as const,
+    [t("fact.usageRecorded"), outOf(usage.reported)] as const,
+    [t("fact.pricedCalls"), outOf(usage.priced)] as const,
   ];
 }
 
@@ -243,5 +230,5 @@ function Details({
   t: Translate;
   fmt: Formatters;
 }) {
-  return <Facts values={bucketFacts(bucket, t, fmt)} />;
+  return <Facts values={usageFacts(bucket, t, fmt)} />;
 }

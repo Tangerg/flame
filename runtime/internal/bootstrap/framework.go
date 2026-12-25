@@ -177,7 +177,11 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 			return nil, err
 		}
 	}
-	if err := host.RegisterDriver(profile); err != nil {
+	processes, err := backend.NewProcesses(profile)
+	if err != nil {
+		return nil, err
+	}
+	if err := host.RegisterDriver(processes); err != nil {
 		return nil, err
 	}
 	registry, err := plugins.NewRegistry(host, cfg.stores.Installations, packages, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions)
@@ -207,7 +211,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	}
 	framework.catalogs = packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, bundled)
 	framework.backends, err = backend.NewBackends(backend.Config{
-		Host: host, Catalog: registry, Packages: packages, Grants: grants, Lifetime: owner, Ready: recovery.ready,
+		Host: host, Catalog: registry, Packages: packages, Processes: processes, Grants: grants, Lifetime: owner, Ready: recovery.ready,
 		SelectionResources: pluginservices.SelectionResources, Publish: publish,
 	})
 	if err != nil {

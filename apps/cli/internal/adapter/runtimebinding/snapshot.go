@@ -229,7 +229,7 @@ func (r *Connection) snapshotRuns(ctx context.Context, out *conversation.Session
 			if detail.Run.Status != raw.Status {
 				return errViewAdvanced
 			}
-			if err := projectMetrics(&run, detail); err != nil {
+			if run.Work, err = projectDetail(detail); err != nil {
 				return err
 			}
 		}

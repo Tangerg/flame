@@ -365,48 +365,6 @@ func (u UpdateProjectRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (l ListAttemptsRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("callId", l.CallID),
-		identity("callId", l.CallID),
-		maxLength("callId", l.CallID, 256),
-	)
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *l.Limit),
-			maximumNumber("limit", *l.Limit, 500),
-		)
-	}
-	if object.present("cursor") {
-		violations.add(
-			maxLength("cursor", l.Cursor, 65536),
-		)
-	}
-	return violations
-}
-
-func (l ListInvocationsRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("runId", l.RunID),
-		identity("runId", l.RunID),
-		maxLength("runId", l.RunID, 256),
-	)
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *l.Limit),
-			maximumNumber("limit", *l.Limit, 500),
-		)
-	}
-	if object.present("cursor") {
-		violations.add(
-			maxLength("cursor", l.Cursor, 65536),
-		)
-	}
-	return violations
-}
-
 func (s StartRunRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -524,6 +482,16 @@ func (l ListRunsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	return violations
+}
+
+func (g GetModelCallRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("callId", g.CallID),
+		identity("callId", g.CallID),
+		maxLength("callId", g.CallID, 256),
+	)
 	return violations
 }
 
@@ -2332,47 +2300,6 @@ func (r Resolution) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (i Invocation) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("runId", i.RunID),
-		identity("runId", i.RunID),
-		maxLength("runId", i.RunID, 256),
-	)
-	if object.present("firstOutputMs") {
-		violations.add(
-			nonNegativeNumber("firstOutputMs", *i.FirstOutputMS),
-		)
-	}
-	violations.add(
-		nonEmptyText("id", i.ID),
-		forbiddenWhen(object.equals("state", "started"), "endedAt", object),
-		forbiddenWhen(object.equals("state", "started"), "usage", object),
-		forbiddenWhen(object.equals("state", "started"), "firstOutputMs", object),
-		forbiddenWhen(object.equals("state", "started"), "observedText", object),
-		requiredWhen(object.equals("state", "completed"), "endedAt", object),
-		requiredWhen(object.equals("state", "failed"), "endedAt", object),
-		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
-		forbiddenWhen(object.equals("state", "unknown"), "firstOutputMs", object),
-	)
-	return violations
-}
-
-func (a Attempt) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("callId", a.CallID),
-		nonEmptyText("id", a.ID),
-		forbiddenWhen(object.equals("state", "started"), "endedAt", object),
-		forbiddenWhen(object.equals("state", "started"), "usage", object),
-		forbiddenWhen(object.equals("state", "started"), "response", object),
-		requiredWhen(object.equals("state", "completed"), "endedAt", object),
-		requiredWhen(object.equals("state", "failed"), "endedAt", object),
-		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
-	)
-	return violations
-}
-
 func (c CommandDecision) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2810,6 +2737,51 @@ func (a ArchiveRun) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (m ModelCall) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", m.ID),
+	)
+	if object.present("firstOutputMs") {
+		violations.add(
+			nonNegativeNumber("firstOutputMs", *m.FirstOutputMS),
+		)
+	}
+	violations.add(
+		forbiddenWhen(object.equals("state", "started"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "started"), "served", object),
+		forbiddenWhen(object.equals("state", "started"), "firstOutputMs", object),
+		forbiddenWhen(object.equals("state", "started"), "tokens", object),
+		forbiddenWhen(object.equals("state", "started"), "cost", object),
+		forbiddenWhen(object.equals("state", "started"), "failure", object),
+		forbiddenWhen(object.equals("state", "started"), "response", object),
+		requiredWhen(object.equals("state", "completed"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "completed"), "failure", object),
+		requiredWhen(object.equals("state", "failed"), "endedAt", object),
+		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "unknown"), "served", object),
+		forbiddenWhen(object.equals("state", "unknown"), "tokens", object),
+		forbiddenWhen(object.equals("state", "unknown"), "cost", object),
+		forbiddenWhen(object.equals("state", "unknown"), "response", object),
+		requiredWhen(object.present("cost"), "tokens", object),
+	)
+	return violations
+}
+
+func (u UsageSummary) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonNegativeNumber("calls", u.Calls),
+		nonNegativeNumber("completed", u.Completed),
+		nonNegativeNumber("failed", u.Failed),
+		nonNegativeNumber("unknown", u.Unknown),
+		nonNegativeNumber("reported", u.Reported),
+		nonNegativeNumber("priced", u.Priced),
+		requiredWhen(object.present("cost"), "tokens", object),
+	)
+	return violations
+}
+
 func (s Skill) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3087,7 +3059,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("format", a.Format, "^flame\\.session$"),
-		textPattern("revision", a.Revision, "^flame\\.archive\\.5$"),
+		textPattern("revision", a.Revision, "^flame\\.archive\\.6$"),
 	)
 	return violations
 }
@@ -3095,7 +3067,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 func (t Trajectory) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("revision", t.Revision, "^flame\\.trajectory\\.5$"),
+		textPattern("revision", t.Revision, "^flame\\.trajectory\\.6$"),
 	)
 	return violations
 }
@@ -3364,15 +3336,11 @@ func (u UsageReport) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (u UsageCoverage) validateWire(object wireObject) []FieldError {
+func (t TokenUsage) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonNegativeNumber("possible", u.Possible),
-		nonNegativeNumber("settled", u.Settled),
-		nonNegativeNumber("failed", u.Failed),
-		nonNegativeNumber("unknown", u.Unknown),
-		nonNegativeNumber("reported", u.Reported),
-		nonNegativeNumber("priced", u.Priced),
+		nonEmptyText("input", t.Input),
+		nonEmptyText("output", t.Output),
 	)
 	return violations
 }
@@ -3871,8 +3839,13 @@ func (g Guidance) validateWire(object wireObject) []FieldError {
 func (g GoalUsage) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("runs", g.Runs, "^(0|[1-9][0-9]*)$"),
-		textPattern("calls", g.Calls, "^(0|[1-9][0-9]*)$"),
+		nonNegativeNumber("runs", g.Runs),
+		nonNegativeNumber("calls", g.Calls),
+		nonNegativeNumber("completed", g.Completed),
+		nonNegativeNumber("failed", g.Failed),
+		nonNegativeNumber("unknown", g.Unknown),
+		nonNegativeNumber("reported", g.Reported),
+		nonNegativeNumber("priced", g.Priced),
 	)
 	return violations
 }
@@ -4156,5 +4129,18 @@ func (t TreeCatalog) validateWire(object wireObject) []FieldError {
 			maxLength("next", t.NextCursor, 65536),
 		)
 	}
+	return violations
+}
+
+func (u UsageBucket) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonNegativeNumber("calls", u.Calls),
+		nonNegativeNumber("completed", u.Completed),
+		nonNegativeNumber("failed", u.Failed),
+		nonNegativeNumber("unknown", u.Unknown),
+		nonNegativeNumber("reported", u.Reported),
+		nonNegativeNumber("priced", u.Priced),
+	)
 	return violations
 }

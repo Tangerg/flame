@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
@@ -161,8 +160,7 @@ func mapGoalErr(err error) error {
 }
 
 func presentGoalUsage(used goal.Usage) protocol.GoalUsage {
-	return protocol.GoalUsage{Runs: strconv.Itoa(used.Runs), Calls: strconv.FormatInt(used.Calls, 10),
-		Usage: presentTokenUsage(used.Tokens, used.Cost, usageCompleteness(used.Reported, used.Partial))}
+	return protocol.GoalUsage{Runs: used.Runs, UsageSummary: presentUsage(used.Summary)}
 }
 
 func presentGoalSlot(slot goal.Slot) (*protocol.GoalSlot, error) {

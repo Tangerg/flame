@@ -20,6 +20,7 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -142,12 +143,17 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err != nil || !found {
 				t.Fatalf("recovered Run is missing: %v", err)
 			}
-			steps := 3
+			wantCalls, calls := 3, 0
 			if cut.Inconclusive() {
-				steps = 2
+				wantCalls = 2
 			}
-			if recoveredRun.Metrics().Steps() != steps {
-				t.Fatalf("model steps=%d, want %d", recoveredRun.Metrics().Steps(), steps)
+			if err := stores.ModelCalls.Visit(t.Context(), acceptance.SessionID, time.Time{}, time.Now(), func(call modelcall.Record) error {
+				if call.RunID == recoveredRun.ID() {
+					calls++
+				}
+				return nil
+			}); err != nil || calls != wantCalls {
+				t.Fatalf("the recovered Run made %d model calls, want %d: %v", calls, wantCalls, err)
 			}
 			finalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), originalHead.SessionID, originalHead.RootID)
 			if err != nil {

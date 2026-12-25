@@ -42,6 +42,7 @@ type InterruptStore interface {
 type TranscriptStore interface {
 	AppendItem(ctx context.Context, it transcript.Item) error
 	SettleItem(ctx context.Context, settlement transcript.Replacement) error
+	RecordInputDispatch(ctx context.Context, runID identity.RunID, dispatch runs.InputDispatch) error
 }
 
 type ItemReplacer interface {
@@ -58,16 +59,11 @@ type acceptedContinuationStore interface {
 	Delete(ctx context.Context, rootRunID identity.RunID) error
 }
 
-type modelInvocationJournal interface {
-	RecordModelInvocation(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ModelInvocationCommit) error
-}
-
 type toolInvocationJournal interface {
 	RecordToolInvocation(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error
 }
 
 type RunStore interface {
-	UpdateProgress(ctx context.Context, progressed run.Run, commitID runs.CommitID) error
 	Admit(ctx context.Context, draft run.Draft) error
 	Resume(ctx context.Context, replacement run.Replacement) error
 	RequireActiveSegment(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID) error
@@ -123,7 +119,6 @@ type Config struct {
 	CommandAcceptances    commandAcceptanceStore
 	Transcript            TranscriptStore
 	ItemReplacer          ItemReplacer
-	ModelInvocations      modelInvocationJournal
 	ToolInvocations       toolInvocationJournal
 	Conversation          conversationStore
 	State                 RunStore
@@ -146,7 +141,6 @@ type Effects struct {
 	commandAcceptances    commandAcceptanceStore
 	transcript            TranscriptStore
 	itemReplacer          ItemReplacer
-	modelInvocations      modelInvocationJournal
 	toolInvocations       toolInvocationJournal
 	conversation          conversationStore
 	runState              RunStore
@@ -180,7 +174,6 @@ func New(cfg Config) (*Effects, error) {
 		{"item replacer", cfg.ItemReplacer},
 		{"remembered rule store", cfg.RememberedRules},
 		{"accepted continuation store", cfg.AcceptedContinuations},
-		{"model invocation journal", cfg.ModelInvocations},
 		{"tool invocation journal", cfg.ToolInvocations},
 		{"conversation store", cfg.Conversation},
 		{"compaction store", cfg.Compactions},
@@ -208,7 +201,6 @@ func New(cfg Config) (*Effects, error) {
 		commandAcceptances:    cfg.CommandAcceptances,
 		transcript:            cfg.Transcript,
 		itemReplacer:          cfg.ItemReplacer,
-		modelInvocations:      cfg.ModelInvocations,
 		toolInvocations:       cfg.ToolInvocations,
 		conversation:          cfg.Conversation,
 		runState:              cfg.State,

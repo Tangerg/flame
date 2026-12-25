@@ -6,17 +6,16 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type TrajectoryKind string
 
 const (
-	TrajectoryKindRun      TrajectoryKind = "run"
-	TrajectoryKindEndpoint TrajectoryKind = "attempt"
-	TrajectoryKindModel    TrajectoryKind = "invocation"
-	TrajectoryKindItem     TrajectoryKind = "item"
+	TrajectoryKindRun       TrajectoryKind = "run"
+	TrajectoryKindModelCall TrajectoryKind = "modelCall"
+	TrajectoryKindItem      TrajectoryKind = "item"
 )
 
 type TrajectoryEntry interface {
@@ -25,12 +24,7 @@ type TrajectoryEntry interface {
 
 type TrajectoryRun struct{ RunRecord }
 
-type TrajectoryModel struct {
-	RunID      identity.RunID
-	Invocation runs.ModelInvocationCommit
-}
-
-type TrajectoryEndpoint struct{ Observation modelref.EndpointObservation }
+type TrajectoryModelCall struct{ modelcall.Record }
 
 type TrajectoryItem struct{ Item ItemRecord }
 
@@ -38,13 +32,8 @@ func (s TrajectoryRun) Position() TrajectoryPosition {
 	return TrajectoryPosition{OccurredAt: s.Run.CreatedAt(), Kind: TrajectoryKindRun, ID: s.Run.ID().String()}
 }
 
-func (s TrajectoryModel) Position() TrajectoryPosition {
-	return TrajectoryPosition{OccurredAt: s.Invocation.StartedAt, Kind: TrajectoryKindModel, ID: s.Invocation.CallID}
-}
-
-func (s TrajectoryEndpoint) Position() TrajectoryPosition {
-	call := s.Observation.Snapshot().Invocation
-	return TrajectoryPosition{OccurredAt: call.StartedAt.UTC(), Kind: TrajectoryKindEndpoint, ID: call.ID}
+func (s TrajectoryModelCall) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: s.StartedAt, Kind: TrajectoryKindModelCall, ID: s.ID}
 }
 
 func (s TrajectoryItem) Position() TrajectoryPosition {
@@ -61,7 +50,7 @@ type trajectoryAnnotations interface {
 	ListSession(context.Context, identity.SessionID) ([]annotation.Entry, error)
 }
 type trajectoryTools interface {
-	ListSession(context.Context, identity.SessionID) ([]RecordedToolAttempt, error)
+	ListSession(context.Context, identity.SessionID) ([]runs.OwnedToolAttempt, error)
 }
 
 type TrajectoryFilter struct {
@@ -76,7 +65,7 @@ type TrajectoryFilter struct {
 type TrajectoryBatch struct {
 	Entries     []TrajectoryEntry
 	Annotations []annotation.Entry
-	Tools       []RecordedToolAttempt
+	Tools       []runs.OwnedToolAttempt
 }
 
 func (c *QueryCoordinator) CheckTrajectory(ctx context.Context, f TrajectoryFilter) error {
@@ -95,7 +84,7 @@ func (c *QueryCoordinator) checkTrajectory(ctx context.Context, f TrajectoryFilt
 }
 
 // Visit in bounded batches inside one read transaction so annotation heads,
-// attempt settlements and Item revisions refer to the same evidence.
+// model calls and Item revisions refer to the same evidence.
 func (c *QueryCoordinator) WalkTrajectory(ctx context.Context, f TrajectoryFilter, export bool, visit func(context.Context, TrajectoryBatch) error) error {
 	return c.readSnapshot(ctx, func(tx context.Context) error {
 		if err := c.checkTrajectory(tx, f); err != nil {

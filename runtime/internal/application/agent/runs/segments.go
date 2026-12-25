@@ -54,7 +54,7 @@ type SegmentDependencies struct {
 }
 
 type openToolInvocationReader interface {
-	ListOpenToolInvocations(context.Context) ([]OpenToolInvocation, error)
+	ListOpenToolInvocations(context.Context) ([]OwnedToolAttempt, error)
 }
 
 func NewSegments(deps SegmentDependencies) (*Segments, error) {

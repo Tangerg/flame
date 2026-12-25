@@ -24,9 +24,16 @@ func modelSelectionIdentities() []FieldConstraint {
 	return constraints
 }
 
+func registerUsageConditions(s *Shapes) {
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.UsageSummary](), Rules: []ConditionalRule{
+		{When: whenPresent("cost"), Required: []string{"tokens"}},
+	}})
+}
+
 func registerUsageValues(s *Shapes) {
 	nonNegative[protocol.UsageReport](s, "sessions", "runs")
-	nonNegative[protocol.UsageCoverage](s, "possible", "settled", "failed", "unknown", "reported", "priced")
+	nonNegative[protocol.UsageSummary](s, "calls", "completed", "failed", "unknown", "reported", "priced")
+	nonEmpty[protocol.TokenUsage](s, "input", "output")
 }
 
 func registerProviderValues(s *Shapes) {

@@ -2,15 +2,12 @@ package pluginservices
 
 import (
 	"context"
-	"errors"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -24,22 +21,7 @@ type heldExchange struct {
 
 // exchange performs one model call that belongs to no conversation, with the
 // input transforms and observers installed now.
-func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.SelectedChat, request *chat.Request) (response *chat.Response, returned error) {
-	invocation, found := framecall.InvocationFrom(ctx)
-	if !found {
-		return nil, errInvocationRequired
-	}
-	ctx, finish, err := executionctx.StartIndependentModelCall(ctx, invocation.ID, selected.Selection())
-	if err != nil {
-		return nil, err
-	}
-	outcome := errors.New("model exchange: the call did not return normally")
-	defer func() { returned = errors.Join(returned, finish(ctx, outcome)) }()
-	response, outcome = o.perform(ctx, selected, request)
-	return response, outcome
-}
-
-func (o *CallComposition) perform(ctx context.Context, selected modeladapter.SelectedChat, request *chat.Request) (*chat.Response, error) {
+func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.SelectedChat, request *chat.Request) (*chat.Response, error) {
 	held, err := o.hold(ctx)
 	if err != nil {
 		return nil, err

@@ -188,10 +188,10 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 		t.Fatalf("Goal Runs = %+v, want one completed Run", runs.Data)
 	}
 	assertDeepSeekRun(t, fixture.getCompletedRun(t, session.ID, runs.Data[0].ID))
-	if end == nil || end.GoalID != goal.GoalID || end.Cause != protocol.GoalEndFulfilled || end.Used.Usage.Cost == nil {
+	if end == nil || end.GoalID != goal.GoalID || end.Cause != protocol.GoalEndFulfilled || end.Used.Cost == nil {
 		t.Fatal("Goal completed without exact DeepSeek pricing")
 	}
-	t.Logf("Goal settled after %s calls for %s %s", end.Used.Calls, end.Used.Usage.Cost.Currency, end.Used.Usage.Cost.Amount)
+	t.Logf("Goal settled after %d calls for %s %s", end.Used.Calls, end.Used.Cost.Currency, end.Used.Cost.Amount)
 }
 
 func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
@@ -520,5 +520,5 @@ func TestLiveDeepSeekLongContextCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("13 real turns compacted once: known input=%s, reported %d/%d, estimated cost %+v", usage.Totals.Tokens.Input, usage.Totals.Coverage.Reported, usage.Totals.Coverage.Possible, usage.Totals.Tokens.Cost)
+	t.Logf("13 real turns compacted once: tokens %+v from %d of %d calls, estimated cost %+v", usage.Totals.Tokens, usage.Totals.Reported, usage.Totals.Calls, usage.Totals.Cost)
 }

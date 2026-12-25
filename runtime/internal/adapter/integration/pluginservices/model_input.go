@@ -57,7 +57,7 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 				slog.DebugContext(ctx, "model input diagnostics unavailable", telemetry.ContributionID(string(binding.ContributionID)), telemetry.Error(err))
 			} else {
 				invocation, _ := framecall.InvocationFrom(ctx)
-				slog.DebugContext(ctx, "model input projection change", telemetry.CallerID(invocation.ID),
+				slog.DebugContext(ctx, "model input projection change", telemetry.ModelCallID(invocation.ID),
 					telemetry.InstallationID(binding.InstallationID()), telemetry.ContributionID(string(binding.ContributionID)),
 					telemetry.ScopeRequestProjection(), slog.Any("before.bytes", before.Bytes), slog.Any("after.bytes", after.Bytes),
 					slog.Any("messages.first_changed", before.FirstChangedMessage(after)),

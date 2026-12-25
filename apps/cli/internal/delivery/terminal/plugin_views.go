@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -306,6 +307,10 @@ func pluginViewValue(row pluginview.Row, field string) string {
 	case 'f':
 		return "no"
 	case '{':
+		var problem protocol.FailureData
+		if json.Unmarshal(value, &problem) == nil && problem.Code != "" {
+			return failure.Explain(&problem)
+		}
 		var members map[string]jsontext.Value
 		if json.Unmarshal(value, &members) == nil {
 			return strings.Join(slices.Sorted(maps.Keys(members)), ", ")

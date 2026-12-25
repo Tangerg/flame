@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -21,9 +20,7 @@ type RecoveryStore interface {
 	ToolResultPublications
 	ListRecoveryCandidates(ctx context.Context) ([]rundomain.Run, error)
 	ListPendingInterrupts(ctx context.Context) ([]Pending, error)
-	ListOpenModelInvocations(ctx context.Context) ([]OpenModelInvocation, error)
-	ListIndependentEndpoints(context.Context) ([]modelref.EndpointObservation, error)
-	ListOpenToolInvocations(ctx context.Context) ([]OpenToolInvocation, error)
+	ListOpenToolInvocations(ctx context.Context) ([]OwnedToolAttempt, error)
 	SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error)
 	ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
 	LoadExecutorCheckpoint(ctx context.Context, rootMemberID string) (ExecutorCheckpoint, error)

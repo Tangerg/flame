@@ -128,11 +128,11 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if !attached {
 		return "", fmt.Errorf("%s: no attached Run workspace", builtincontract.Shell)
 	}
-	binding := executionctx.ToolBinding(ctx)
-	if binding.ItemID.IsZero() || binding.RunID.IsZero() {
+	runID, item := executionctx.RunID(ctx), executionctx.ToolItem(ctx)
+	if runID.IsZero() || item.IsZero() {
 		return "", errors.New("shell: launch requires a committed tool item")
 	}
-	origin := session.ShellOrigin{SessionID: executionctx.SessionID(ctx).String(), RunID: binding.RunID.String(), ItemID: binding.ItemID.String(), Title: a.Description}
+	origin := session.ShellOrigin{SessionID: executionctx.SessionID(ctx).String(), RunID: runID.String(), ItemID: item.String(), Title: a.Description}
 	sh, err := c.shells.Launch(ctx, origin, cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
 	if err != nil {
 		return "", err

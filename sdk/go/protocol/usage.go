@@ -9,7 +9,7 @@ const (
 	UsageDay      UsageDimension = "day"
 	UsageProvider UsageDimension = "provider"
 	UsageModel    UsageDimension = "model"
-	UsageOrigin   UsageDimension = "origin"
+	UsageUse      UsageDimension = "use"
 	UsageSession  UsageDimension = "session"
 	UsageProject  UsageDimension = "project"
 )
@@ -27,60 +27,52 @@ type UsageReportRequest struct {
 	GroupBy   []UsageDimension `json:"groupBy,omitempty"`
 }
 
-// UsageCoverage counts the possible model calls behind a figure, how they ended,
-// and how many of them reported their usage and have a price.
-type UsageCoverage struct {
-	Possible int `json:"possible"`
-	Settled  int `json:"settled"`
-	Failed   int `json:"failed"`
-	Unknown  int `json:"unknown"`
-	Reported int `json:"reported"`
-	Priced   int `json:"priced"`
-}
-
+// Money is an estimate from a provider's list prices. No provider reports a bill.
 type Money struct {
 	Currency string `json:"currency"`
 	Amount   string `json:"amount"`
 }
 
-//flame:enum
-type UsageCompleteness string
-
-const (
-	UsageComplete UsageCompleteness = "complete"
-	UsagePartial  UsageCompleteness = "partial"
-	UsageUnknown  UsageCompleteness = "unknown"
-)
-
+// TokenUsage counts tokens. One model call leaves out what its provider does not
+// report.
 type TokenUsage struct {
-	Input      string `json:"input,omitempty"`
-	Output     string `json:"output,omitempty"`
+	Input      string `json:"input"`
+	Output     string `json:"output"`
 	CacheRead  string `json:"cacheRead,omitempty"`
 	CacheWrite string `json:"cacheWrite,omitempty"`
 	Reasoning  string `json:"reasoning,omitempty"`
-	// An estimate from the provider's list prices. No provider reports a bill.
-	Cost         *Money            `json:"cost,omitzero"`
-	Completeness UsageCompleteness `json:"completeness"`
+}
+
+// UsageSummary adds up a set of model calls. Its tokens and its cost cover only
+// the calls that Reported and Priced count.
+type UsageSummary struct {
+	Calls     int64       `json:"calls"`
+	Completed int64       `json:"completed"`
+	Failed    int64       `json:"failed"`
+	Unknown   int64       `json:"unknown"`
+	Reported  int64       `json:"reported"`
+	Priced    int64       `json:"priced"`
+	Tokens    *TokenUsage `json:"tokens,omitzero"`
+	Cost      *Money      `json:"cost,omitzero"`
 }
 
 type UsageBucket struct {
-	Day       string        `json:"day,omitempty"`
-	Provider  string        `json:"provider,omitempty"`
-	Model     string        `json:"model,omitempty"`
-	Origin    string        `json:"origin,omitempty"`
-	SessionID string        `json:"sessionId,omitempty"`
-	ProjectID string        `json:"projectId,omitempty"`
-	Tokens    TokenUsage    `json:"tokens"`
-	Coverage  UsageCoverage `json:"coverage"`
+	Day       string   `json:"day,omitempty"`
+	Provider  string   `json:"provider,omitempty"`
+	Model     string   `json:"model,omitempty"`
+	Use       ModelUse `json:"use,omitempty"`
+	SessionID string   `json:"sessionId,omitempty"`
+	ProjectID string   `json:"projectId,omitempty"`
+	UsageSummary
 }
 
 type UsageReport struct {
 	Page[UsageBucket]
-	From       *time.Time  `json:"from,omitzero"`
-	Until      time.Time   `json:"until"`
-	Zone       string      `json:"zone"`
-	Totals     UsageBucket `json:"totals"`
-	Sessions   int         `json:"sessions"`
-	Runs       int         `json:"runs"`
-	ObservedAt time.Time   `json:"observedAt"`
+	From       *time.Time   `json:"from,omitzero"`
+	Until      time.Time    `json:"until"`
+	Zone       string       `json:"zone"`
+	Totals     UsageSummary `json:"totals"`
+	Sessions   int          `json:"sessions"`
+	Runs       int          `json:"runs"`
+	ObservedAt time.Time    `json:"observedAt"`
 }

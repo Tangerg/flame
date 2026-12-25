@@ -63,7 +63,7 @@ func (t treePublisher) publishCommitted(p routedProjection) {
 	p.route.reducer = p.next
 	commit := p.commit
 	if commit != nil {
-		if len(commit.ModelInvocations) > 0 || len(commit.ToolInvocations) > 0 {
+		if len(commit.ToolInvocations) > 0 {
 			t.publications.invalidations.Notify(invalidation.InSession(invalidation.Usage, commit.SessionID, commit.RunID))
 		}
 		if len(commit.Items) != 0 {

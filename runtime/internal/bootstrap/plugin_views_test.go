@@ -55,7 +55,7 @@ func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 		switch entry.Kind {
 		case "run":
 			runs++
-		case "invocation":
+		case "modelCall":
 			models++
 		case "item":
 			items++
@@ -138,7 +138,7 @@ func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing
 	r.runText(session.ID, "Record zero usage.", fixtureCommandKey("zero"))
 	read.From = new(time.Now().UTC().AddDate(0, 0, -7))
 	recorded := r.must(delivery.UsageReport, read, "").(*protocol.UsageReport)
-	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Totals.Tokens.Input != "0" || recorded.Totals.Coverage.Priced != 0 {
+	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Totals.Tokens == nil || recorded.Totals.Tokens.Input != "0" || recorded.Totals.Priced != 0 || recorded.Totals.Cost != nil {
 		t.Fatalf("usage report differs from recorded zero/unpriced usage: %+v", recorded)
 	}
 	invalid := read

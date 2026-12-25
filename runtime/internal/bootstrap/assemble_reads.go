@@ -57,7 +57,7 @@ func assembleReadServices(
 		Material: sessionStores, Annotations: cfg.stores.Annotations, ToolAttempts: cfg.stores.ToolInvocations,
 		WaitForSettlement: admissions.WaitForSettlement,
 		ReadSnapshot:      cfg.stores.ReadSnapshot,
-		ModelInvocations:  cfg.stores.ModelInvocations,
+		ModelCalls:        cfg.stores.ModelCalls,
 		Transcript:        cfg.stores.Transcript,
 		Interrupts:        cfg.stores.Interrupts,
 		Runs:              cfg.stores.Runs,
@@ -68,7 +68,7 @@ func assembleReadServices(
 		return readServices{}, fmt.Errorf("runtime: construct session queries: %w", err)
 	}
 	usage, err := sessions.NewUsageReporter(sessions.UsageDependencies{
-		Source: cfg.stores.ModelInvocations, Now: time.Now,
+		Source: cfg.stores.ModelCalls, Now: time.Now,
 	})
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct usage reporter: %w", err)

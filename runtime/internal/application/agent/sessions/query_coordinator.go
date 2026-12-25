@@ -60,7 +60,7 @@ type QueryCoordinator struct {
 	toolAttempts      trajectoryTools
 	material          MaterialReader
 	readSnapshot      func(context.Context, func(context.Context) error) error
-	modelInvocations  queryModelInvocationReader
+	modelCalls        modelCallReader
 	transcript        queryTranscriptReader
 	interrupts        QueryInterruptReader
 	runs              queryRunReader
@@ -74,7 +74,7 @@ type QueryDependencies struct {
 	ToolAttempts      trajectoryTools
 	Material          MaterialReader
 	ReadSnapshot      func(context.Context, func(context.Context) error) error
-	ModelInvocations  queryModelInvocationReader
+	ModelCalls        modelCallReader
 	Transcript        queryTranscriptReader
 	Interrupts        QueryInterruptReader
 	Runs              queryRunReader
@@ -92,7 +92,7 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		{"Run reader", deps.Runs},
 		{"session reader", deps.Sessions},
 		{"Plan reader", deps.Plan},
-		{"model invocation reader", deps.ModelInvocations},
+		{"model call reader", deps.ModelCalls},
 		{"snapshot read", deps.ReadSnapshot},
 		{"session settlement", deps.WaitForSettlement},
 		{"session views", deps.Material}, {"annotations", deps.Annotations}, {"tool attempts", deps.ToolAttempts},
@@ -106,12 +106,12 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		readSnapshot:      deps.ReadSnapshot,
 		waitForSettlement: deps.WaitForSettlement,
 		annotations:       deps.Annotations, toolAttempts: deps.ToolAttempts, material: deps.Material,
-		transcript:       deps.Transcript,
-		modelInvocations: deps.ModelInvocations,
-		interrupts:       deps.Interrupts,
-		runs:             deps.Runs,
-		sessions:         deps.Sessions,
-		plan:             deps.Plan,
+		transcript: deps.Transcript,
+		modelCalls: deps.ModelCalls,
+		interrupts: deps.Interrupts,
+		runs:       deps.Runs,
+		sessions:   deps.Sessions,
+		plan:       deps.Plan,
 	}, nil
 }
 
@@ -163,6 +163,7 @@ type RunRecord struct {
 
 type RunDetail struct {
 	RunRecord
+	Usage           RunUsage
 	LocalCallsUsed  int64
 	CallLimit       int64
 	UnknownOutcomes []transcript.Item

@@ -216,11 +216,11 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		// Restored history reuses the original IDs. Even conflicting imported
 		// outcomes cannot settle the same background admission a second time.
 		original := activity().Recent.Data[0]
-		charges := func() protocol.UsageBucket {
+		charges := func() protocol.UsageSummary {
 			return r.must(delivery.UsageReport, protocol.UsageReportRequest{ProjectID: project.ID}, "").(*protocol.UsageReport).Totals
 		}
 		billed := charges()
-		if original.Outcome == nil || original.Outcome.Kind != runoutcome.Completed || billed.Coverage.Possible == 0 {
+		if original.Outcome == nil || original.Outcome.Kind != runoutcome.Completed || billed.Calls == 0 {
 			t.Fatalf("missing project settlement: %+v, %+v", original, billed)
 		}
 		archive, err := r.api.exportArchive(ctx, sessionID)

@@ -1,24 +1,17 @@
 package model
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-
-	coreinvocation "github.com/Tangerg/scope/core/invocation"
-
-	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/scope/core/chat"
+
 	"github.com/Tangerg/scope/core/embedding"
 	corevector "github.com/Tangerg/scope/core/vector"
-	"github.com/google/uuid"
 	"github.com/samber/lo"
 )
 
@@ -27,19 +20,19 @@ import (
 type EmbeddingResolver struct {
 	providers credentialLookup
 	clients   embeddingFactory
-	journal   *EndpointJournal
+	journal   *CallJournal
 }
 
 type embeddingFactory interface {
 	OpenEmbedding(context.Context, flamemodel.Selection, provider.Provider) (ResolvedEmbedding, error)
 }
 
-func NewEmbeddingResolver(providers credentialLookup, clients embeddingFactory, journal *EndpointJournal) (*EmbeddingResolver, error) {
+func NewEmbeddingResolver(providers credentialLookup, clients embeddingFactory, journal *CallJournal) (*EmbeddingResolver, error) {
 	if lo.IsNil(providers) || lo.IsNil(clients) {
 		return nil, errors.New("model: embedding provider credentials and installed adapter are required")
 	}
 	if journal == nil {
-		return nil, errors.New("model: embedding endpoint journal is required")
+		return nil, errors.New("model: embedding call journal is required")
 	}
 	return &EmbeddingResolver{providers: providers, clients: clients, journal: journal}, nil
 }
@@ -56,8 +49,10 @@ func (e *EmbeddingResolver) Resolve(ctx context.Context, selection flamemodel.Se
 	if err != nil {
 		return nil, err
 	}
-	created := &Embedder{id: resolved.space, model: resolved.model, selection: selection, journal: e.journal, pricing: resolved.pricing, close: resolved.close}
-	return created, nil
+	return &Embedder{
+		id: resolved.space, model: resolved.model, close: resolved.close,
+		calls: journaledModel{journal: e.journal, use: flamemodel.Utility, selection: selection, pricing: resolved.pricing},
+	}, nil
 }
 
 func (e *EmbeddingResolver) ValidateEmbeddingModel(ctx context.Context, selection flamemodel.Selection) error {
@@ -65,12 +60,10 @@ func (e *EmbeddingResolver) ValidateEmbeddingModel(ctx context.Context, selectio
 }
 
 type Embedder struct {
-	id        string
-	model     embedding.Model
-	selection flamemodel.Selection
-	journal   *EndpointJournal
-	pricing   accounting.Pricing
-	close     func(context.Context) error
+	id    string
+	model embedding.Model
+	calls journaledModel
+	close func(context.Context) error
 }
 
 func (e *Embedder) ID() string { return e.id }
@@ -82,33 +75,39 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, erro
 	if err != nil {
 		return nil, err
 	}
-	request.Options.Model = e.selection.Model()
-	invocation, err := e.start(ctx, request)
+	request.Options.Model = e.calls.selection.Model()
+	sent, err := modelcall.EmbeddingRequest(request)
 	if err != nil {
 		return nil, err
 	}
-	calling, cause := endpointContext(ctx, invocation)
-	var response *embedding.Response
-	if cause == nil {
-		response, cause = e.model.Call(calling, request.Clone())
-	} else {
-		cause = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: cause}
+	call, err := e.calls.begin(ctx, sent)
+	if err != nil {
+		return nil, err
 	}
-	if response != nil && cause == nil {
-		cause = response.ValidateFor(request)
-	}
-	if response == nil && cause == nil {
-		cause = errors.New("model: embedding returned no response")
-	}
-	var vectors [][]float32
-	if cause == nil {
-		vectors, cause = projectEmbeddingVectors(response)
-	}
-	settleErr := e.finish(ctx, invocation, response, cause)
-	if cause = errors.Join(cause, settleErr); cause != nil {
-		return nil, cause
+	answered, vectors, err := e.ask(ctx, request)
+	if err := e.calls.end(ctx, call, answered, nil, err); err != nil {
+		return nil, err
 	}
 	return vectors, nil
+}
+
+func (e *Embedder) ask(ctx context.Context, request *embedding.Request) (*modelcall.Response, [][]float32, error) {
+	response, err := e.model.Call(ctx, request.Clone())
+	if response == nil {
+		return nil, nil, cmp.Or(err, errors.New("model: embedding returned no response"))
+	}
+	answered, captureErr := modelcall.EmbeddingResponse(response)
+	if captureErr != nil {
+		return nil, nil, errors.Join(err, captureErr)
+	}
+	if err == nil {
+		err = response.ValidateFor(request)
+	}
+	if err != nil {
+		return &answered, nil, err
+	}
+	vectors, err := projectEmbeddingVectors(response)
+	return &answered, vectors, err
 }
 
 func projectEmbeddingVectors(response *embedding.Response) ([][]float32, error) {
@@ -124,46 +123,4 @@ func projectEmbeddingVectors(response *embedding.Response) ([][]float32, error) 
 		vectors[index] = vector
 	}
 	return vectors, nil
-}
-
-func (e *Embedder) start(ctx context.Context, request *embedding.Request) (modelref.EndpointInvocation, error) {
-	caller, found := framecall.InvocationFrom(ctx)
-	if !found {
-		return modelref.EndpointInvocation{}, errCallerRequired
-	}
-	captured, err := modelref.CaptureEmbeddingRequest(request)
-	if err != nil {
-		return modelref.EndpointInvocation{}, err
-	}
-	invocation := modelref.EndpointInvocation{ID: modelref.NewEndpointID(uuid.NewString()), Caller: caller, Provider: e.selection.Provider(), Model: e.selection.Model(), SessionID: executionctx.SessionID(ctx), Request: captured, StartedAt: time.Now().UTC()}
-	if err := invocation.Validate(); err != nil {
-		return modelref.EndpointInvocation{}, err
-	}
-	if err := e.journal.start(ctx, invocation); err != nil {
-		return modelref.EndpointInvocation{}, err
-	}
-	return invocation, nil
-}
-
-func (e *Embedder) finish(ctx context.Context, invocation modelref.EndpointInvocation, response *embedding.Response, cause error) error {
-	if response != nil {
-		if err := response.Validate(); err != nil {
-			cause = errors.Join(cause, err)
-			response = nil
-		}
-	}
-	var cost accounting.Cost
-	var pricingErr error
-	if response != nil && response.Metadata != nil && response.Metadata.Usage != nil {
-		served := response.Metadata.Model
-		if served == "" {
-			served = invocation.Model
-		}
-		cost, pricingErr = e.pricing(invocation.Provider, served, &chat.Usage{InputTokens: response.Metadata.Usage.InputTokens})
-	}
-	outcome := modelref.EndpointOutcome{Cost: cost}
-	if response != nil {
-		outcome.Response = modelref.EmbeddingEndpointResponse{Embedding: response}
-	}
-	return recordEndpointOutcome(ctx, e.journal, invocation, outcome, cause, pricingErr)
 }

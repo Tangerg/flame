@@ -72,8 +72,7 @@ func (s *Server) stageContent(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, protocol.ErrKeyConflict):
 		writeProblem(w, err, "key already used for another command")
 	case err != nil:
-		recordError(r.Context(), "content.stage", err)
-		writeProblem(w, protocol.ErrInternal, "upload could not be confirmed")
+		writeDefect(w, r, "upload could not be confirmed", err)
 	default:
 		w.Header().Set(headerContentType, jsonUTF8MediaType)
 		if created {
@@ -95,8 +94,7 @@ func (s *Server) readContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		recordError(r.Context(), "content.read", err)
-		writeProblem(w, protocol.ErrInternal, "content could not be read")
+		writeDefect(w, r, "content could not be read", err)
 		return
 	}
 	etag := strconv.Quote(content.Ref)

@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 	otelagent "github.com/Tangerg/scope/otel/agent"
@@ -44,7 +45,6 @@ type interactionSession struct {
 	modelFailures      interactionModelFailures
 	composition        interactionComposition
 	selectedChat       modeladapter.SelectedChat
-	modelEvidence      interactionModelEvidence
 	callComposition    interactionCallComposition
 	segmentClock       interactionSegmentClock
 	telemetry          *otelagent.Observer
@@ -132,7 +132,6 @@ func (i *InteractionExecutor) newSession(
 			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
 		},
 		modelFailures:   newInteractionModelFailures(),
-		modelEvidence:   config.ModelEvidence,
 		callComposition: config.CallComposition,
 		calibrations:    newContextCalibrations(),
 		compactionHook:  config.CompactionHook,
@@ -271,11 +270,13 @@ func (i *interactionSession) commitFact(ctx context.Context, member runs.Executo
 	_, err := i.publishFact(ctx, member, fact)
 	return err
 }
+
+// publishFact returns the Item of the Tool call that the fact starts.
 func (i *interactionSession) publishFact(
 	ctx context.Context,
 	member runs.ExecutorMember,
 	fact runs.ExecutionFact,
-) (runs.ToolBinding, error) {
+) (identity.ItemID, error) {
 	owner := i.lifetime.execution
 	switch fact.(type) {
 	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled,
@@ -283,14 +284,14 @@ func (i *interactionSession) publishFact(
 		owner = i.lifetime.releasing
 	}
 	if err := ctx.Err(); err != nil {
-		return runs.ToolBinding{}, err
+		return identity.ItemID{}, err
 	}
 	if err := owner.Err(); err != nil {
-		return runs.ToolBinding{}, err
+		return identity.ItemID{}, err
 	}
 	observer := i.state.observationContext()
 	if observer == nil {
-		return runs.ToolBinding{}, errInteractionReleased
+		return identity.ItemID{}, errInteractionReleased
 	}
 	bound, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(owner, cancel)
@@ -306,11 +307,11 @@ func (i *interactionSession) publishFact(
 	ctx = bound
 	commit, receipt, err := runs.NewExecutionFactCommit(fact)
 	if err != nil {
-		return runs.ToolBinding{}, err
+		return identity.ItemID{}, err
 	}
 	event := runs.ExecutorEvent{Member: member, Payload: commit}
 	if err := i.lifetime.sendAuthoritative(ctx, event); err != nil {
-		return runs.ToolBinding{}, err
+		return identity.ItemID{}, err
 	}
 	return receipt.Await(ctx)
 }

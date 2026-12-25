@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 // The archive promises a verbatim report. Bind its public result to the
-// generated Runtime schema so a price or coverage change has one owner.
+// generated Runtime schema so a change of its figures has one owner.
 export async function publish(repository) {
   const schema = JSON.parse(
     await readFile(join(repository, "runtime/contract/schema.json"), "utf8"),

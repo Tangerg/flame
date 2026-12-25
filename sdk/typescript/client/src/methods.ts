@@ -60,15 +60,13 @@ import { type MutationPromise } from "./mutation";
 import type { WireCallPath, WireCallPathOptions } from "./wireCallPath";
 import type { SessionId } from "./ids";
 import type {
-  Invocation,
-  Attempt,
+  ModelCall,
+  GetModelCallRequest,
   Annotation,
   Changes,
   ListChangesRequest,
   WorkspaceRequest,
   Checkout,
-  ListInvocationsRequest,
-  ListAttemptsRequest,
   SetApprovalModeRequest,
   SetPlanModeRequest,
   Policy,
@@ -360,15 +358,8 @@ export interface Methods {
     list: (query: ListChangesRequest, signal?: AbortSignal) => AutoPagingPromise<Changes>;
     diff: (query: GetDiffRequest, signal?: AbortSignal) => Promise<Diff>;
   };
-  invocations: {
-    attempts: (
-      query: ListAttemptsRequest,
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<Attempt>>;
-    list: (
-      query: ListInvocationsRequest,
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<Invocation>>;
+  modelCalls: {
+    get: (request: GetModelCallRequest, signal?: AbortSignal) => Promise<ModelCall>;
   };
   runs: {
     pendingStarts: ReturnType<typeof createRunCommands>["pendingStarts"];
@@ -741,9 +732,8 @@ export function createMethods(
       list: (query, signal) => call("changes.list", query, { signal }),
       diff: (query, signal) => call("changes.diff", query, { signal }),
     },
-    invocations: {
-      attempts: (query, signal) => call("invocations.attempts", query, { signal }),
-      list: (query, signal) => call("invocations.list", query, { signal }),
+    modelCalls: {
+      get: (request, signal) => call("modelCalls.get", request, { signal }),
     },
     runs: {
       pendingStarts: runCommands.pendingStarts,

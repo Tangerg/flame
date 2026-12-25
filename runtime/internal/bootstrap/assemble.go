@@ -212,7 +212,7 @@ func buildAssemblyCore(
 					pluginCoordinator.RunReleaseTracking(ctx, releaseCheckEvery)
 				},
 			},
-			modelInvocations:           cfg.stores.ModelInvocations,
+			modelCalls:                 cfg.stores.ModelCalls,
 			hostUnits:                  policy.framework.hostUnits,
 			publishedServices:          execution.tools.publishedServices,
 			recoverUncertainExecutions: recoverUncertain,
@@ -306,7 +306,7 @@ func assembleModels(cfg assemblyConfig, policy policyComposition, execution exec
 		Prober:             modelCapabilities,
 		Lister:             modelCapabilities,
 		UtilityRole:        execution.models.utilityRole,
-		UtilityValidator:   execution.models.chatResolver,
+		UtilityValidator:   execution.models.chats,
 		EmbeddingRole:      cfg.stores.EmbeddingRole,
 		EmbeddingValidator: execution.models.embeddingResolver,
 		Invalidations:      policy.invalidations.publish,

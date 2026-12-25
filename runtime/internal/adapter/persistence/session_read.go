@@ -22,7 +22,8 @@ import (
 // tree. Metadata edits never move a session ahead of newer conversations.
 const sessionCatalog = `(
  SELECT sessions.*, p.favorite, p.version AS preferences_version,
-    MAX(created_at, COALESCE((SELECT MAX(updated_at) FROM runs WHERE session_id = sessions.id), created_at)) AS last_activity_at,
+    MAX(created_at, COALESCE((SELECT MAX(updated_at) FROM runs WHERE session_id = sessions.id), created_at),
+        COALESCE((SELECT MAX(started_at) FROM visible_model_calls WHERE session_id = sessions.id AND run_id IS NOT NULL), created_at)) AS last_activity_at,
     COALESCE((SELECT state FROM ` + nonTerminalRuns + ` AND session_id = sessions.id
         ORDER BY state = '` + string(run.Running) + `' DESC LIMIT 1), '` + string(session.ActivityIdle) + `') AS activity,
     (SELECT run_id FROM runs WHERE session_id = sessions.id AND ` + rootRunPredicate + ` ORDER BY state = 'finished', ` + runCatalogOrder + ` LIMIT 1) AS latest_root_id,

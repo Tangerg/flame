@@ -58,7 +58,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await expect(fixture.client.goals.start(staleReplacement)).rejects.toSatisfy(isGoalConflict);
       await expect(other.goals.get(address)).resolves.toMatchObject({
         current: { goalId: replacement.goalId, objective, status: "active" },
-        last: { goalId: original.goalId, cause: "revised", used: { runs: "1" } },
+        last: { goalId: original.goalId, cause: "revised", used: { runs: 1 } },
       });
       await expect(other.goals.clear(replacement)).rejects.toMatchObject({
         data: { code: "goal_locked" },
@@ -101,7 +101,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await within(gate.arrived.promise, "the only permitted model request");
       const stopped = await fixture.client.goals.stop(active);
       await expect(fixture.client.goals.get(key)).resolves.toMatchObject({
-        current: { goalId: active.goalId, maxModelCalls: 1, used: { calls: "1", runs: "1" } },
+        current: { goalId: active.goalId, maxModelCalls: 1, used: { calls: 1, runs: 1 } },
       });
       await expect(fixture.client.goals.resume(stopped)).rejects.toMatchObject({
         data: { code: "budget_exceeded" },
@@ -149,7 +149,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
           slotVersion,
           objective: "E2E_GOAL_SETTLEMENT expose the terminal settlement window.",
         }),
-      ).resolves.toMatchObject({ sessionId, status: "active", used: { runs: "0" } });
+      ).resolves.toMatchObject({ sessionId, status: "active", used: { runs: 0 } });
       await waitForGoal();
 
       await within(gate.arrived.promise, "the post-outcome model request");
@@ -166,7 +166,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await waitForGoal(null);
       await expect(fixture.client.goals.get(address)).resolves.toMatchObject({
         current: null,
-        last: { cause: "fulfilled", used: { runs: "1", calls: "2" } },
+        last: { cause: "fulfilled", used: { runs: 1, calls: 2 } },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
@@ -200,7 +200,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     expect(started).toMatchObject({
       sessionId: session.card.session.id,
       status: "active",
-      used: { runs: "0" },
+      used: { runs: 0 },
     });
 
     const current = await waitForGoal("paused");
@@ -208,7 +208,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       sessionId: session.card.session.id,
       status: "paused",
       reason: { code: "awaitingInput" },
-      used: { runs: "0" },
+      used: { runs: 0 },
     });
 
     const runs = await fixture.client.runs.list({ sessionId });
@@ -267,7 +267,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
         slotVersion,
         objective: "E2E_GOAL_STOP exercise stop and resume.",
       });
-      expect(started).toMatchObject({ status: "active", used: { runs: "0" } });
+      expect(started).toMatchObject({ status: "active", used: { runs: 0 } });
       await within(gate.arrived.promise, "the goal-owned model request");
 
       const paused = await fixture.client.goals.stop(started);
@@ -279,7 +279,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
         sessionId: session.card.session.id,
         status: "paused",
         reason: { code: "stoppedByUser" },
-        used: { runs: "1" },
+        used: { runs: 1 },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
@@ -294,7 +294,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       await expect(fixture.client.goals.resume(paused)).resolves.toMatchObject({
         sessionId: session.card.session.id,
         status: "active",
-        used: { runs: "1" },
+        used: { runs: 1 },
       });
       await waitForGoal(null);
       const runs = await fixture.client.runs.list({ sessionId });

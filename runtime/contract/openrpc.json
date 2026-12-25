@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.0962ac800cdbeae7276a8fa33cde4c33573838d75747a9c74038404613e2eee1",
+    "version": "flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -3322,207 +3322,6 @@
       }
     },
     {
-      "name": "invocations.attempts",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "name": "callId",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^[^\\p{C}\\p{Z}]*$"
-          }
-        },
-        {
-          "name": "limit",
-          "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        },
-        {
-          "name": "cursor",
-          "schema": {
-            "type": "string",
-            "maxLength": 65536
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "schema.json#/$defs/PageOfAttempt"
-        }
-      },
-      "errors": [
-        {
-          "code": -32002,
-          "message": "capability_unavailable",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_invalid",
-          "x-flame-recovery": "fix"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_expired",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32005,
-          "message": "access_changed",
-          "x-flame-recovery": "reauthorize"
-        }
-      ],
-      "x-flame-kind": "unary",
-      "x-flame-operation": "query",
-      "x-flame-idempotency": "none",
-      "x-flame-pagination": "cursor",
-      "x-flame-requestFrame": {
-        "type": "object",
-        "properties": {
-          "callId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^[^\\p{C}\\p{Z}]*$"
-          },
-          "cursor": {
-            "type": "string",
-            "maxLength": 65536
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        },
-        "unevaluatedProperties": false,
-        "required": [
-          "callId"
-        ]
-      }
-    },
-    {
-      "name": "invocations.list",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "name": "sessionId",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "name": "historyId",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "name": "runId",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^[^\\p{C}\\p{Z}]*$"
-          }
-        },
-        {
-          "name": "limit",
-          "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        },
-        {
-          "name": "cursor",
-          "schema": {
-            "type": "string",
-            "maxLength": 65536
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "schema.json#/$defs/PageOfInvocation"
-        }
-      },
-      "errors": [
-        {
-          "code": -32001,
-          "message": "not_found",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32002,
-          "message": "capability_unavailable",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_invalid",
-          "x-flame-recovery": "fix"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_expired",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32005,
-          "message": "access_changed",
-          "x-flame-recovery": "reauthorize"
-        }
-      ],
-      "x-flame-kind": "unary",
-      "x-flame-operation": "query",
-      "x-flame-idempotency": "none",
-      "x-flame-pagination": "cursor",
-      "x-flame-requestFrame": {
-        "type": "object",
-        "properties": {
-          "cursor": {
-            "type": "string",
-            "maxLength": 65536
-          },
-          "historyId": {
-            "type": "string"
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          },
-          "runId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^[^\\p{C}\\p{Z}]*$"
-          },
-          "sessionId": {
-            "type": "string"
-          }
-        },
-        "unevaluatedProperties": false,
-        "required": [
-          "historyId",
-          "runId",
-          "sessionId"
-        ]
-      }
-    },
-    {
       "name": "runs.start",
       "paramStructure": "by-name",
       "params": [
@@ -4476,6 +4275,81 @@
           }
         },
         "unevaluatedProperties": false
+      }
+    },
+    {
+      "name": "modelCalls.get",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "sessionId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "historyId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "callId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\p{C}\\p{Z}]*$"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "schema.json#/$defs/ModelCall"
+        }
+      },
+      "errors": [
+        {
+          "code": -32001,
+          "message": "not_found",
+          "x-flame-recovery": "refresh"
+        },
+        {
+          "code": -32005,
+          "message": "history_changed",
+          "x-flame-recovery": "refresh"
+        }
+      ],
+      "x-flame-kind": "unary",
+      "x-flame-operation": "query",
+      "x-flame-idempotency": "none",
+      "x-flame-pagination": "none",
+      "x-flame-requestFrame": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\p{C}\\p{Z}]*$"
+          },
+          "historyId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "unevaluatedProperties": false,
+        "required": [
+          "callId",
+          "historyId",
+          "sessionId"
+        ]
       }
     },
     {

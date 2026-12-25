@@ -78,7 +78,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	if err != nil {
 		return err
 	}
-	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chatResolver, modelServices.utilityRole, cfg.defaultSelection)
+	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.journaledChats, modelServices.utilityRole, cfg.defaultSelection)
 	if err != nil {
 		return err
 	}

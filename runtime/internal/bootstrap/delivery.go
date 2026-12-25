@@ -24,7 +24,7 @@ type runtimeApplication struct {
 	retirer           *sessions.ResourceRetirer
 	admissions        *ownership.Gate
 	workers           runtimeWorkers
-	modelInvocations  *persistence.ModelInvocationStore
+	modelCalls        *persistence.ModelCallStore
 	hostUnits         *backend.Host
 	publishedServices []frame.Implementation
 	// recoverUncertainExecutions queries live backends, whose host units open
@@ -52,7 +52,7 @@ func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
 	if err := h.sessions.RecoverWorkspaceMutations(ctx); err != nil {
 		return err
 	}
-	return h.modelInvocations.RecoverInterruptedEndpoints(ctx, time.Now().UTC())
+	return h.modelCalls.SettleInterrupted(ctx, time.Now().UTC())
 }
 
 func (h *runtimeApplication) newDeliveryHandler(

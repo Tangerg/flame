@@ -16,7 +16,7 @@ import (
 type ExportSnapshot struct {
 	Info        Info
 	Messages    []chat.Message
-	Runs        []run.Run
+	Runs        []HistoryRun
 	Items       []ItemRecord
 	Inputs      []InputRecord
 	ToolResults []transcript.ToolResultBlob

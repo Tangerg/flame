@@ -7,7 +7,6 @@ import {
   Fold,
   ListChecks,
   MessageQuestion,
-  Server,
   Sparkles,
   User,
   Wrench,
@@ -38,10 +37,8 @@ function glyph(row: ObservationRow): IconGlyph {
   switch (row.kind) {
     case "run":
       return row.run.parentRunId ? Bot : Activity;
-    case "invocation":
+    case "modelCall":
       return Cpu;
-    case "attempt":
-      return Server;
     case "toolAttempt":
       return Wrench;
     case "item":
@@ -55,12 +52,10 @@ function title(row: ObservationRow, t: Translate) {
   switch (row.kind) {
     case "run":
       return t(row.run.parentRunId ? "title.subagent" : "title.run");
-    case "invocation":
+    case "modelCall":
       return t(
-        row.call.origin === "independent" ? "title.auxiliary" : "title.model",
+        row.call.use === "interaction" ? "title.model" : "title.auxiliary",
       );
-    case "attempt":
-      return t("title.endpoint");
     case "toolAttempt":
       return t("title.toolAttempt");
     case "item":
@@ -73,7 +68,7 @@ function title(row: ObservationRow, t: Translate) {
 }
 
 function tokens(usage: TokenUsage | undefined, t: Translate, fmt: Formatters) {
-  if (usage?.input === undefined || usage.output === undefined) return;
+  if (!usage) return;
   return t("usage.tokens", {
     input: fmt.compact(usage.input),
     output: fmt.compact(usage.output),
@@ -84,10 +79,8 @@ function describe(row: ObservationRow, t: Translate, fmt: Formatters) {
   switch (row.kind) {
     case "run":
       return [row.run.taskLabel, modelName(row.run.model)];
-    case "invocation":
-      return [modelName(row.call.requested), tokens(row.call.usage, t, fmt)];
-    case "attempt":
-      return [modelName(row.attempt.actual), tokens(row.attempt.usage, t, fmt)];
+    case "modelCall":
+      return [modelName(row.call.requested), tokens(row.call.tokens, t, fmt)];
     case "toolAttempt":
       return row.item.body.type === "tool"
         ? [row.item.body.tool.name, toolTarget(row.item.body)]

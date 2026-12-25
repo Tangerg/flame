@@ -12,8 +12,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -23,7 +22,7 @@ import (
 var ErrUsageRange = errors.New("sessions: invalid usage range")
 
 type usageSource interface {
-	VisitEndpointUsage(context.Context, identity.SessionID, time.Time, time.Time, func(modelref.EndpointUsage) error) error
+	Visit(context.Context, identity.SessionID, time.Time, time.Time, func(modelcall.Record) error) error
 }
 
 type UsageFilter struct {
@@ -37,34 +36,34 @@ type UsageFilter struct {
 }
 
 type UsageKey struct {
-	Day, Provider, Model, Origin, SessionID, ProjectID string
+	Day, Provider, Model, Use, SessionID, ProjectID string
 }
 
 func (k UsageKey) compare(other UsageKey) int {
 	return cmp.Or(cmp.Compare(k.Day, other.Day), cmp.Compare(k.Provider, other.Provider),
-		cmp.Compare(k.Model, other.Model), cmp.Compare(k.Origin, other.Origin),
+		cmp.Compare(k.Model, other.Model), cmp.Compare(k.Use, other.Use),
 		cmp.Compare(k.SessionID, other.SessionID), cmp.Compare(k.ProjectID, other.ProjectID))
 }
 
-func (f UsageFilter) includes(call modelref.EndpointUsage) bool {
+func (f UsageFilter) includes(call modelcall.Record) bool {
 	return (f.RunID.IsZero() || f.RunID == call.RunID) &&
 		(f.ProjectID.IsZero() || f.ProjectID == call.ProjectID) &&
-		(f.Provider == "" || call.Model.Provider() == f.Provider) &&
-		(f.Model == "" || call.Model.Model() == f.Model)
+		(f.Provider == "" || call.Selection.Provider() == f.Provider) &&
+		(f.Model == "" || call.Model() == f.Model)
 }
 
-func (f UsageFilter) key(call modelref.EndpointUsage, zone *time.Location) UsageKey {
+func (f UsageFilter) key(call modelcall.Record, zone *time.Location) UsageKey {
 	var key UsageKey
 	for _, dim := range f.GroupBy {
 		switch dim {
 		case "day":
 			key.Day = call.StartedAt.In(zone).Format(time.DateOnly)
 		case "provider":
-			key.Provider = call.Model.Provider()
+			key.Provider = call.Selection.Provider()
 		case "model":
-			key.Model = call.Model.Model()
-		case "origin":
-			key.Origin = string(call.Origin)
+			key.Model = call.Model()
+		case "use":
+			key.Use = string(call.Use)
 		case "session":
 			key.SessionID = call.SessionID.String()
 		case "project":
@@ -74,17 +73,14 @@ func (f UsageFilter) key(call modelref.EndpointUsage, zone *time.Location) Usage
 	return key
 }
 
-// UsageBucket sums the model calls of one group. The cost covers the priced ones.
 type UsageBucket struct {
 	UsageKey
-	Possible, Settled, Failed, Unknown, Reported, Priced int
-	Tokens                                               accounting.Tokens
-	Cost                                                 accounting.Cost
+	modelcall.Summary
 }
 
 type UsageReport struct {
 	Page              pagination.Page[UsageBucket]
-	Totals            UsageBucket
+	Totals            modelcall.Summary
 	ObservedAt, Until time.Time
 	Zone              string
 	Sessions, Runs    int
@@ -102,7 +98,7 @@ type UsageReporter struct {
 
 func NewUsageReporter(deps UsageDependencies) (*UsageReporter, error) {
 	if lo.IsNil(deps.Source) {
-		return nil, errors.New("sessions: physical usage source is required")
+		return nil, errors.New("sessions: model calls are required")
 	}
 	if deps.Now == nil {
 		return nil, errors.New("sessions: usage clock is required")
@@ -146,13 +142,13 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 	if !f.From.IsZero() && !f.From.Before(report.Until) {
 		return report, ErrUsageRange
 	}
-	groups := map[UsageKey]*UsageBucket{}
+	groups := map[UsageKey]modelcall.Summary{}
 	sessions := map[identity.SessionID]struct{}{}
 	runs := map[identity.RunID]struct{}{}
 	// A late settlement can change a bucket without moving its start time.
 	// Reject that continuation so one report cannot mix two sets of evidence.
 	digest := sha256.New()
-	err = r.source.VisitEndpointUsage(ctx, f.SessionID, f.From, report.Until, func(call modelref.EndpointUsage) error {
+	err = r.source.Visit(ctx, f.SessionID, f.From, report.Until, func(call modelcall.Record) error {
 		if !f.includes(call) {
 			return nil
 		}
@@ -162,18 +158,14 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		if !call.RunID.IsZero() {
 			runs[call.RunID] = struct{}{}
 		}
-		if err := report.Totals.add(call); err != nil {
+		var err error
+		if report.Totals, err = report.Totals.Add(call.Result); err != nil || len(f.GroupBy) == 0 {
 			return err
-		}
-		if len(f.GroupBy) == 0 {
-			return nil
 		}
 		fmt.Fprintf(digest, "%s:%s\n", call.ID, call.State)
 		k := f.key(call, zone)
-		if groups[k] == nil {
-			groups[k] = &UsageBucket{UsageKey: k}
-		}
-		return groups[k].add(call)
+		groups[k], err = groups[k].Add(call.Result)
+		return err
 	})
 	if err != nil {
 		return report, err
@@ -200,45 +192,7 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		}
 	}
 	for _, k := range keys {
-		report.Page.Rows = append(report.Page.Rows, *groups[k])
+		report.Page.Rows = append(report.Page.Rows, UsageBucket{UsageKey: k, Summary: groups[k]})
 	}
 	return report, nil
-}
-
-func (b *UsageBucket) add(call modelref.EndpointUsage) error {
-	b.Possible++
-	switch call.State {
-	case modelref.InvocationCompleted:
-		b.Settled++
-	case modelref.InvocationFailed:
-		b.Failed++
-	case modelref.InvocationUnknown:
-		b.Unknown++
-	case modelref.InvocationStarted:
-	default:
-		return errors.New("sessions: unknown endpoint outcome")
-	}
-	if call.Tokens != nil {
-		tokens, err := b.Tokens.Add(*call.Tokens)
-		if err != nil {
-			return err
-		}
-		b.Tokens = tokens
-		b.Reported++
-	}
-	// The endpoint records the captured catalog price. No provider currently
-	// reports a bill, including when the estimated price is exactly zero.
-	if _, ok := call.Cost.NanoUSD(); ok {
-		if b.Priced == 0 {
-			b.Cost = call.Cost
-		} else {
-			sum, err := b.Cost.Add(call.Cost)
-			if err != nil {
-				return err
-			}
-			b.Cost = sum
-		}
-		b.Priced++
-	}
-	return nil
 }

@@ -52,6 +52,7 @@ import type {
   GetDiffRequest,
   GetInputRequest,
   GetItemRequest,
+  GetModelCallRequest,
   GetModelRoleRequest,
   GetPlanRequest,
   GetPluginContractRequest,
@@ -74,14 +75,12 @@ import type {
   InstallPluginRequest,
   InvalidateContributionRequest,
   Item,
-  ListAttemptsRequest,
   ListChangesRequest,
   ListCompositionsRequest,
   ListFilePathsRequest,
   ListFilesRequest,
   ListGuidanceRequest,
   ListInputsRequest,
-  ListInvocationsRequest,
   ListItemsRequest,
   ListMCPExposureRequest,
   ListMCPServersRequest,
@@ -115,15 +114,14 @@ import type {
   MCPStatus,
   Maintenance,
   ManagedSkill,
+  ModelCall,
   OpenRealmRequest,
   OpenSetRequest,
-  PageOfAttempt,
   PageOfCatalogEntry,
   PageOfComposition,
   PageOfDelivery,
   PageOfExecutable,
   PageOfGuidance,
-  PageOfInvocation,
   PageOfItem,
   PageOfMCPExposure,
   PageOfMCPServer,
@@ -300,14 +298,13 @@ const METHOD_NAMES = [
   "projects.get",
   "projects.create",
   "projects.update",
-  "invocations.attempts",
-  "invocations.list",
   "runs.start",
   "runs.respond",
   "runs.cancel",
   "runs.steer",
   "runs.get",
   "runs.list",
+  "modelCalls.get",
   "requests.list",
   "requests.get",
   "requests.openSet",
@@ -459,14 +456,13 @@ const VALUE_METHOD_NAMES = [
   "projects.get",
   "projects.create",
   "projects.update",
-  "invocations.attempts",
-  "invocations.list",
   "runs.start",
   "runs.respond",
   "runs.cancel",
   "runs.steer",
   "runs.get",
   "runs.list",
+  "modelCalls.get",
   "requests.list",
   "requests.get",
   "requests.openSet",
@@ -804,20 +800,6 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: true,
     pagination: "none",
   },
-  "invocations.attempts": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "cursor",
-  },
-  "invocations.list": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "cursor",
-  },
   "runs.start": {
     operation: "command",
     response: "unary",
@@ -859,6 +841,13 @@ export const WIRE_METHOD_POLICY = {
     idempotency: "none",
     returnsDecision: false,
     pagination: "cursor",
+  },
+  "modelCalls.get": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
   },
   "requests.list": {
     operation: "query",
@@ -1889,14 +1878,13 @@ export interface WireShapes {
   "projects.get": { params: GetProjectRequest; result: Project };
   "projects.create": { params: CreateProjectRequest; result: Project };
   "projects.update": { params: UpdateProjectRequest; result: Project };
-  "invocations.attempts": { params: ListAttemptsRequest; result: PageOfAttempt };
-  "invocations.list": { params: ListInvocationsRequest; result: PageOfInvocation };
   "runs.start": { params: StartRunRequest; result: Started };
   "runs.respond": { params: RespondRunRequest; result: Responded };
   "runs.cancel": { params: CancelRunRequest; result: Cancellation };
   "runs.steer": { params: SteerRunRequest; result: Delivery };
   "runs.get": { params: GetRunRequest; result: RunDetail };
   "runs.list": { params: ListRunsRequest; result: PageOfRun };
+  "modelCalls.get": { params: GetModelCallRequest; result: ModelCall };
   "requests.list": { params: ListRequestsRequest; result: PageOfRequest };
   "requests.get": { params: GetRequestRequest; result: Request };
   "requests.openSet": { params: OpenSetRequest; result: AnswerSet };

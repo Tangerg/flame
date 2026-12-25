@@ -24,6 +24,7 @@ import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import {
   awaitRun,
+  modelCalls,
   observeInvalidation,
   providerTarget,
   watchCatalog,
@@ -45,7 +46,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     packages: ["providers", "trajectory", "goals"],
   });
 
-  it("does not hold the session or charge a physical attempt after a proven failed dial", async () => {
+  it("does not hold the session or record a model call after a proven failed dial", async () => {
     const socket = createServer().listen(0, "127.0.0.1");
     await once(socket, "listening");
     const address = socket.address();
@@ -70,16 +71,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const terminal = await awaitRun(fixture.client, started);
       expect(terminal.outcome).toMatchObject({ kind: "failed" });
       const run = runKey(started);
-      expect(await fixture.client.runs.get(run)).toMatchObject({ steps: 0, localCallsUsed: 0 });
+      expect(await fixture.client.runs.get(run)).toMatchObject({
+        usage: { calls: 0 },
+        localCallsUsed: 0,
+      });
       expect((await fixture.client.sessions.get(sessionId)).current.start.condition).toBeTruthy();
       await fixture.killRuntimeProcess();
       await fixture.startRuntimeProcess();
-      const calls = await fixture.client.invocations.list(run).autoPagingToArray();
-      expect(calls).toMatchObject([{ state: "failed" }]);
-      const attempts = await fixture.client.invocations
-        .attempts({ callId: calls[0]!.id })
-        .autoPagingToArray();
-      expect(attempts).toEqual([]);
+      expect(await modelCalls(fixture.client, run)).toEqual([]);
       expect((await fixture.client.sessions.get(sessionId)).current.start.condition).toBeTruthy();
     } finally {
       await fixture.client.providers.update({
@@ -124,12 +123,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const detail = await client.runs.get(runKey(started));
     const { run } = detail;
     expect(gate.received).toBe(1);
-    expect(detail).toMatchObject({ localCallsUsed: 1, usage: { completeness: "unknown" } });
-    const calls = await client.invocations.list(runKey(started)).autoPagingToArray();
-    expect(calls).toMatchObject([{ state: "failed" }]);
-    const callId = calls[0]!.id;
-    const attempts = await client.invocations.attempts({ callId }).autoPagingToArray();
-    expect(attempts).toMatchObject([{ state: "unknown", callId }]);
+    expect(detail).toMatchObject({
+      localCallsUsed: 1,
+      usage: { calls: 1, unknown: 1, reported: 0 },
+    });
+    expect(await modelCalls(client, started)).toMatchObject([{ state: "unknown", runId: run.id }]);
 
     const readCLI = async (args: string[]): Promise<unknown> => {
       const command = fixture.startCLI([...args, "--json"]);
@@ -154,11 +152,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     expect(summary).not.toHaveProperty("items.0.usage");
     const snapshot = await readCLI(["sessions", "show", sessionId]);
     expect(snapshot).toMatchObject({ runs: [expected] });
-    expect(snapshot).toHaveProperty("runs.0.usage", {
-      ...detail.usage,
-      steps: detail.steps,
-      activeMs: detail.activeMs,
-    });
+    expect(snapshot).toHaveProperty("runs.0.usage", detail.usage);
+    expect(snapshot).toHaveProperty("runs.0.activeMs", detail.activeMs);
 
     expect((await client.sessions.get(sessionId)).current).toMatchObject({
       unresolved: [],

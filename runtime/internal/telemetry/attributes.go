@@ -39,10 +39,10 @@ const (
 	goalIncarnationIDKey = "goal.incarnation.id"
 	installationIDKey    = "installation.id"
 	contributionIDKey    = "contribution.id"
-	endpointIDKey        = "endpoint.id"
-	callerIDKey          = "caller.id"
+	modelCallIDKey       = "model.call.id"
 	toolNameKey          = "tool.name"
 	toolCallIDKey        = "call.id"
+	requestIDKey         = "request.id"
 	projectionKey        = "projection"
 	errorKey             = "error"
 	panicKey             = "panic"
@@ -75,9 +75,7 @@ func ProviderID(id string) slog.Attr { return slog.String(string(ProviderIDKey),
 
 func Model(model string) slog.Attr { return slog.String(string(ModelKey), model) }
 
-func EndpointID(id string) slog.Attr { return slog.String(endpointIDKey, id) }
-
-func CallerID(id string) slog.Attr { return slog.String(callerIDKey, id) }
+func ModelCallID(id string) slog.Attr { return slog.String(modelCallIDKey, id) }
 
 func ToolName(name string) slog.Attr { return slog.String(toolNameKey, name) }
 
@@ -88,6 +86,8 @@ func ProcessID(id string) slog.Attr { return slog.String(string(ProcessIDKey), i
 func MCPServer(name string) slog.Attr { return slog.String(string(MCPServerKey), name) }
 
 func RPCMethod(method string) slog.Attr { return slog.String(string(RPCMethodKey), method) }
+
+func RequestID(id string) slog.Attr { return slog.String(requestIDKey, id) }
 
 func HTTPRequestMethod(method string) slog.Attr {
 	return slog.String(string(HTTPRequestMethodKey), method)

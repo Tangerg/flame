@@ -102,11 +102,11 @@ func (t *textRenderer) Update(update conversation.SessionUpdate) error {
 		for _, interrupt := range snapshot.Interrupts {
 			t.showInterrupt(interrupt)
 		}
-		t.showUsage(target.Usage)
+		t.showWork(target.Work)
 	}
 	if target.Status == protocol.RunStatusFinished && !t.settled {
 		t.blank()
-		t.showUsage(target.Usage)
+		t.showWork(target.Work)
 		t.settled = true
 	}
 	return t.err
@@ -299,8 +299,15 @@ func (t *textRenderer) answered(record conversation.QuestionRecord) {
 	}
 }
 
-func (t *textRenderer) showUsage(u conversation.Usage) {
-	if summary := format.Usage(u); summary != "" {
+func (t *textRenderer) showWork(work *conversation.Work) {
+	if work == nil {
+		return
+	}
+	summary := format.Usage(work.Usage)
+	if work.ActiveDuration > 0 {
+		summary += "  " + format.Duration(work.ActiveDuration)
+	}
+	if summary = strings.TrimSpace(summary); summary != "" {
 		t.line(summary)
 	}
 }

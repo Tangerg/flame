@@ -128,39 +128,25 @@ func Cost(cost protocol.Money) string {
 	return currencyPrefix(cost.Currency) + strconv.FormatFloat(value, 'f', decimals, 64)
 }
 
-func Tokens(tokens protocol.TokenUsage) string {
+// Partial marks a figure that leaves out some of the calls it stands for.
+const Partial = "partial"
+
+func Usage(usage protocol.UsageSummary) string {
 	var parts []string
-	if tokens.Input != "" {
-		parts = append(parts, "↑"+Digits(tokens.Input))
+	if tokens := usage.Tokens; tokens != nil {
+		parts = append(parts, "↑"+Digits(tokens.Input), "↓"+Digits(tokens.Output))
+		if cached := tokens.CacheRead; cached != "" && cached != "0" {
+			parts = append(parts, "cached "+Digits(cached))
+		}
+		if usage.Reported < usage.Calls {
+			parts = append(parts, Partial)
+		}
 	}
-	if tokens.Output != "" {
-		parts = append(parts, "↓"+Digits(tokens.Output))
-	}
-	if tokens.CacheRead != "" {
-		parts = append(parts, "cached "+Digits(tokens.CacheRead))
-	}
-	if tokens.Completeness != protocol.UsageComplete {
-		parts = append(parts, string(tokens.Completeness))
-	}
-	if cost := tokens.Cost; cost != nil {
+	if cost := usage.Cost; cost != nil {
 		parts = append(parts, Amount(*cost))
 	}
-	return strings.Join(parts, "  ")
-}
-
-func Usage(usage conversation.Usage) string {
-	if usage.Empty() {
-		return ""
-	}
-	var parts []string
-	if usage.Tokens.Completeness != protocol.UsageUnknown {
-		parts = append(parts, Tokens(usage.Tokens))
-	}
-	if usage.Steps > 0 {
-		parts = append(parts, "steps "+strconv.Itoa(usage.Steps))
-	}
-	if usage.Duration > 0 {
-		parts = append(parts, Duration(usage.Duration))
+	if usage.Calls > 0 {
+		parts = append(parts, "calls "+Thousands(usage.Calls))
 	}
 	return strings.Join(parts, "  ")
 }

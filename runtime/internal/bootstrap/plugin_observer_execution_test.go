@@ -30,7 +30,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		refusedPhase string
 		lostResponse bool
 		outcome      runoutcome.Kind
-		endpoint     protocol.ModelInvocationState
+		call         protocol.ModelCallState
 	}
 	var active atomic.Pointer[scenario]
 	active.Store(new(scenario))
@@ -111,9 +111,9 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	for _, test := range []scenario{
 		{name: "provider refused before dispatch", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}, outcome: runoutcome.Failed},
 		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
-		{name: "generation observed", endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Completed},
-		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Failed},
-		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.ModelInvocationUnknown, outcome: runoutcome.Failed},
+		{name: "generation observed", call: protocol.ModelCallCompleted, outcome: runoutcome.Completed},
+		{name: "completion acknowledgement failed", refusedPhase: afterCall, call: protocol.ModelCallCompleted, outcome: runoutcome.Failed},
+		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, call: protocol.ModelCallUnknown, outcome: runoutcome.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			active.Store(&test)
@@ -131,43 +131,31 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if err != nil || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != test.outcome {
 				t.Fatalf("Run = %+v, %v, want %s", settled, err, test.outcome)
 			}
-			var wantSteps, wantAfter int
-			if test.endpoint != "" {
-				wantSteps = 1
+			var wantCalls, wantAfter int
+			if test.call != "" {
+				wantCalls = 1
 			}
 			if test.refusedPhase != beforeCall {
 				wantAfter = 1
 			}
-			if observedBefore, observedAfter, dispatched := before.Swap(0), after.Swap(0), generations.Swap(0); observedBefore != 1 || observedAfter != int32(wantAfter) || dispatched != int32(wantSteps) {
+			if observedBefore, observedAfter, dispatched := before.Swap(0), after.Swap(0), generations.Swap(0); observedBefore != 1 || observedAfter != int32(wantAfter) || dispatched != int32(wantCalls) {
 				t.Fatalf("observer before=%d after=%d, upstream generations=%d", observedBefore, observedAfter, dispatched)
 			}
-			if settled.Steps != wantSteps {
-				t.Fatalf("observer changed execution evidence: %+v, metrics = %+v", settled.Run.Outcome, settled)
+			calls := runtime.api.modelCalls(t, started.SessionKey, started.RunID)
+			if len(calls) != wantCalls || settled.Usage.Calls != int64(wantCalls) {
+				t.Fatalf("model calls = %+v, usage = %+v, want %d", calls, settled.Usage, wantCalls)
 			}
-			calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-			if err != nil || len(calls.Data) != 1 {
-				t.Fatalf("logical model calls = %+v, %v", calls, err)
+			if wantCalls == 1 && calls[0].State != test.call {
+				t.Fatalf("model call = %+v, want %s", calls[0], test.call)
 			}
-			endpoints, err := runtime.api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
-			if err != nil || len(endpoints.Data) != wantSteps {
-				t.Fatalf("physical provider calls = %+v, %v", endpoints, err)
-			}
-			if wantSteps == 1 && endpoints.Data[0].State != test.endpoint {
-				t.Fatalf("physical provider call = %+v, want %s", endpoints.Data[0], test.endpoint)
-			}
-			if test.endpoint == protocol.ModelInvocationCompleted {
-				if calls.Data[0].Usage == nil || calls.Data[0].Usage.Input != "7" || calls.Data[0].Usage.Output != "3" {
-					t.Fatalf("original provider usage was lost: %+v", calls.Data[0])
+			if test.call == protocol.ModelCallCompleted {
+				call := calls[0]
+				if call.Tokens == nil || call.Tokens.Input != "7" || call.Tokens.Output != "3" || call.Response == nil {
+					t.Fatalf("model call lost its answer or usage: %+v", call)
 				}
-				if test.refusedPhase == afterCall {
-					response := endpoints.Data[0].Response
-					if response == nil {
-						t.Fatal("missing known physical response")
-					}
-					body, err := runtime.Endpoint().ReadContent(ctx, response.Ref)
-					if err != nil || protocol.ContentDigest(body.Data) != response.SHA256 || calls.Data[0].ObservedText != providerAnswer || !strings.Contains(string(body.Data), providerAnswer) {
-						t.Fatalf("failed observer lost original text: %+v, %v", calls.Data[0], err)
-					}
+				answer, err := runtime.Endpoint().ReadContent(ctx, call.Response.Ref)
+				if err != nil || protocol.ContentDigest(answer.Data) != call.Response.SHA256 || !strings.Contains(string(answer.Data), providerAnswer) {
+					t.Fatalf("recorded answer = %s, %v", answer.Data, err)
 				}
 			}
 		})

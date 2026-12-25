@@ -226,7 +226,7 @@ func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title,
 		Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: at, MessageMark: run.MessageMarkAt(0)},
 		CreatedAt: at, UpdatedAt: at,
 	}))
-	if err := f.stores.bundle.Runs.Restore(t.Context(), finished); err != nil {
+	if err := f.stores.bundle.Runs.Restore(t.Context(), sessions.HistoryRun{Run: finished}); err != nil {
 		t.Fatal(err)
 	}
 	return owner
@@ -316,7 +316,7 @@ func TestSessionWriteRefusalPreservesRealFileCheckpoints(t *testing.T) {
 				_, err = f.restoreSession(t.Context(), portable)
 			case "conflicting run":
 				f.insertSessionWithRun(t, "ses_other", "other", "run_conflict")
-				portable.Runs[0] = testsupport.Must(portable.Runs[0].Fork(portable.Session.ID(), testsupport.MustRunID("run_conflict"), run.Lineage{}))
+				portable.Runs[0].Run = testsupport.Must(portable.Runs[0].Fork(portable.Session.ID(), testsupport.MustRunID("run_conflict"), run.Lineage{}))
 				_, err = f.restoreSession(t.Context(), portable)
 				if !errors.Is(err, run.ErrIdentityConflict) {
 					t.Fatalf("restore conflict = %v", err)

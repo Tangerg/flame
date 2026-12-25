@@ -216,7 +216,7 @@ func (s *SessionStores) readHistory(ctx context.Context, sessionID identity.Sess
 	if err != nil {
 		return sessions.HistorySnapshot{}, err
 	}
-	runs, err := s.runs.ListRuns(ctx, sessionID)
+	runs, err := s.runs.History(ctx, sessionID)
 	if err != nil {
 		return sessions.HistorySnapshot{}, err
 	}
@@ -379,7 +379,7 @@ func (s *SessionStores) savePlanReplacement(ctx context.Context, sessionID ident
 	return s.plan.Save(ctx, sessionID, *replacement)
 }
 
-func (s *SessionStores) restoreRuns(ctx context.Context, restored []rundomain.Run) error {
+func (s *SessionStores) restoreRuns(ctx context.Context, restored []sessions.HistoryRun) error {
 	for _, run := range restored {
 		if err := s.runs.Restore(ctx, run); err != nil {
 			return err

@@ -75,35 +75,6 @@ func (r *reducer) appendStreamedText(slot **openText, text string) error {
 	return nil
 }
 
-func (r *reducer) retainIncompleteModelOutput(out *reduction, observation ModelObservation) error {
-	for _, visible := range []struct {
-		text      string
-		stream    *openText
-		construct func(transcript.ItemIdentity, string) (transcript.Item, error)
-	}{
-		{observation.Reasoning, r.reasoning, transcript.NewIncompleteReasoning},
-		{observation.Text, r.text, transcript.NewIncompleteAgentMessage},
-	} {
-		if visible.text == "" && visible.stream != nil {
-			visible.text = visible.stream.text()
-		}
-		if visible.text == "" {
-			continue
-		}
-		stream, err := r.openTextStream(visible.stream)
-		if err != nil {
-			return err
-		}
-		item, err := visible.construct(stream.itemIdentity(), visible.text)
-		if err != nil {
-			return err
-		}
-		out.completeItem(ItemWrite{item: item})
-	}
-	r.text, r.reasoning = nil, nil
-	return nil
-}
-
 func (r *reducer) completeModelMessage(out *reduction, message corechat.Message) error {
 	if message.Role != corechat.RoleAssistant {
 		return fmt.Errorf("completed message role is %q, want %q", message.Role, corechat.RoleAssistant)
@@ -131,7 +102,7 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 	}
 
 	if reasoning.Len() > 0 {
-		stream, err := r.openTextStream(r.reasoning)
+		stream, err := r.openTextStream(r.modelCall.reasoning)
 		if err != nil {
 			return err
 		}
@@ -139,11 +110,11 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 		if err != nil {
 			return err
 		}
-		r.reasoning = nil
+		r.modelCall.reasoning = nil
 		out.completeItem(ItemWrite{item: item})
 	}
 	if len(content) > 0 {
-		stream, err := r.openTextStream(r.text)
+		stream, err := r.openTextStream(r.modelCall.text)
 		if err != nil {
 			return err
 		}
@@ -151,7 +122,7 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 		if err != nil {
 			return err
 		}
-		r.text = nil
+		r.modelCall.text = nil
 		out.completeItem(ItemWrite{item: item})
 	}
 	return nil

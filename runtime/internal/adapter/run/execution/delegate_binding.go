@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -234,6 +235,23 @@ func (i *interactionSession) memberOwner(processID scoperun.ProcessID) (scoperun
 		current = parent
 	}
 	return scoperun.ProcessID{}, false
+}
+
+// memberRun is the Run that the work of a Process belongs to.
+func (i *interactionSession) memberRun(processID scoperun.ProcessID) (identity.RunID, error) {
+	owner, found := i.memberOwner(processID)
+	if !found {
+		return identity.RunID{}, fmt.Errorf("execution: Process %s belongs to no Run", processID)
+	}
+	if owner == i.rootID {
+		return i.start.RunID, nil
+	}
+	i.state.mu.Lock()
+	managed := i.state.delegateChildren[owner]
+	i.state.mu.Unlock()
+	managed.mu.Lock()
+	defer managed.mu.Unlock()
+	return managed.binding.RunID, nil
 }
 
 func (i *interactionSession) executorMemberByProcessID(processID scoperun.ProcessID) (runs.ExecutorMember, bool) {

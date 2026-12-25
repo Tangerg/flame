@@ -37,12 +37,8 @@ const (
 )
 
 type InteractionChatResolver interface {
-	ResolveChat(ctx context.Context, selection flamemodel.Selection) (modeladapter.ResolvedChat, error)
-	RestoreChat(context.Context, flamemodel.Selection, *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error)
-}
-
-type interactionModelEvidence interface {
-	EndpointForCaller(context.Context, string) (modelref.EndpointObservation, bool, error)
+	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.ResolvedChat, error)
+	RestoreChat(context.Context, flamemodel.Use, flamemodel.Selection, *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error)
 }
 
 type executionJournal interface {
@@ -63,7 +59,6 @@ type InteractionExecutorConfig struct {
 	OriginalToolResults    originalToolResults
 	BuildID                string
 	ChatResolver           InteractionChatResolver
-	ModelEvidence          interactionModelEvidence
 	CallComposition        interactionCallComposition
 	StreamModelResponses   bool
 	DeltaBufferCapacity    *int
@@ -98,7 +93,6 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "lifetime", value: config.Lifetime},
 		{name: "plugin release requirement", value: config.RequirePlugins},
 		{name: "execution tree store", value: config.ExecutionTrees},
-		{name: "model evidence", value: config.ModelEvidence},
 		{name: "chat resolver", value: config.ChatResolver},
 		{name: "model composition", value: config.CallComposition},
 		{name: "original Tool results", value: config.OriginalToolResults},
@@ -328,7 +322,7 @@ func (i *InteractionExecutor) resolveChat(
 	if err := selection.ValidateExact(); err != nil {
 		return modeladapter.ResolvedChat{}, fmt.Errorf("execution: Interaction: %w", err)
 	}
-	resolved, err := i.config.ChatResolver.ResolveChat(ctx, selection)
+	resolved, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, selection)
 	if err != nil {
 		return modeladapter.ResolvedChat{}, fmt.Errorf("execution: resolve Interaction chat: %w", err)
 	}

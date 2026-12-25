@@ -24,9 +24,9 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, incompleteObservationModel{})
 	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_failed_model_publication BEFORE UPDATE OF state ON model_invocations
-		WHEN NEW.state = 'failed'
-		BEGIN SELECT RAISE(ABORT, 'failed model publication refused'); END`)
+	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_interrupted_answer BEFORE INSERT ON execution_tree_commits
+		WHEN EXISTS (SELECT 1 FROM model_calls WHERE state = 'unknown')
+		BEGIN SELECT RAISE(ABORT, 'the interrupted answer was refused'); END`)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -47,7 +47,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	}
 	var previewID, itemID string
 	var offset int
-	var lost bool
+	var failed bool
 	for event, err := range events {
 		if err != nil {
 			t.Fatal(err)
@@ -67,28 +67,27 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		if change := event.Change; change != nil && change.Info != nil {
 			current := change.Info.Current.Latest
 			if current != nil && current.ID == started.RunID && current.Status == protocol.RunStatusFinished {
-				lost = current.Outcome != nil && current.Outcome.Kind == runoutcome.Lost
+				failed = current.Outcome != nil && current.Outcome.Kind == runoutcome.Failed
 			}
 		}
-		if lost && offset != 0 {
+		if failed && offset != 0 {
 			break
 		}
 	}
-	if !lost || itemID == "" || offset == 0 {
-		t.Fatalf("session did not publish text and the lost Run: preview=%q, lost=%t", itemID, lost)
+	if !failed || itemID == "" || offset == 0 {
+		t.Fatalf("session did not publish text and the failed Run: preview=%q, failed=%t", itemID, failed)
 	}
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER refuse_failed_model_publication")
+	questionCrashDatabase(t, home, "DROP TRIGGER refuse_interrupted_answer")
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	finished, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Lost {
-		t.Fatalf("run got %+v, error %v, want Lost with the refused model settlement", finished, err)
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed {
+		t.Fatalf("run got %+v, error %v, want it failed with the refused answer", finished, err)
 	}
-	calls, err := reader.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationUnknown {
-		t.Fatalf("unsettled logical call = %+v, error %v", calls, err)
+	if calls := reader.modelCalls(t, started.SessionKey, started.RunID); len(calls) != 1 || calls[0].State != protocol.ModelCallUnknown {
+		t.Fatalf("interrupted model calls = %+v, want one unknown call", calls)
 	}
 	items, err := reader.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {

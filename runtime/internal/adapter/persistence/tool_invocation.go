@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/instant"
 )
@@ -20,35 +19,38 @@ func newToolInvocationStore(db *database) *ToolInvocationStore {
 	return &ToolInvocationStore{db: db}
 }
 
-func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OpenToolInvocation, error) {
-	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]runs.OpenToolInvocation, error) {
-		rows, err := t.db.connection(ctx).QueryContext(ctx, `
-		SELECT session_id, run_id, segment_id, call_id, source_call_id, effect, item_id, started_at
-		  FROM tool_invocations
-		 WHERE state = ?
-		 ORDER BY session_id, run_id, segment_id, call_id, item_id
-	`, string(runs.ToolInvocationStarted))
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: list started Tool invocations: %w", err)
-		}
-		defer rows.Close()
-		var open []runs.OpenToolInvocation
-		for rows.Next() {
-			var invocation runs.OpenToolInvocation
+func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
+	return t.attempts(ctx, `state = ?`, string(runs.ToolInvocationStarted))
+}
+
+func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]runs.OwnedToolAttempt, error) {
+	return t.attempts(ctx, `session_id = ? AND started_at IS NOT NULL`, sessionID)
+}
+
+func (t *ToolInvocationStore) attempts(ctx context.Context, selection string, args ...any) ([]runs.OwnedToolAttempt, error) {
+	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
+		var attempts []runs.OwnedToolAttempt
+		err := t.db.eachRow(ctx, `
+			SELECT session_id, run_id, segment_id, call_id, source_call_id, effect, item_id, state, started_at, finished_at
+			  FROM tool_invocations WHERE `+selection+` ORDER BY started_at, call_id, segment_id`, args, func(row scanRow) error {
+			var attempt runs.OwnedToolAttempt
 			var startedAt int64
-			if err := rows.Scan(&invocation.SessionID, &invocation.RunID, &invocation.SegmentID, &invocation.CallID, &invocation.SourceCallID, &invocation.Effect, &invocation.ItemID, &startedAt); err != nil {
-				return nil, fmt.Errorf("sqlite: scan started Tool invocation: %w", err)
+			var finishedAt sql.NullInt64
+			if err := row.Scan(&attempt.SessionID, &attempt.RunID, &attempt.SegmentID, &attempt.CallID, &attempt.SourceCallID,
+				&attempt.Effect, &attempt.ItemID, &attempt.State, &startedAt, &finishedAt); err != nil {
+				return err
 			}
-			invocation.StartedAt = time.Unix(0, startedAt).UTC()
-			if err := invocation.Validate(); err != nil {
-				return nil, fmt.Errorf("sqlite: restore started Tool invocation: %w", err)
+			attempt.StartedAt = time.Unix(0, startedAt).UTC()
+			if finishedAt.Valid {
+				attempt.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
 			}
-			open = append(open, invocation)
+			attempts = append(attempts, attempt)
+			return attempt.Validate()
+		})
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: read Tool invocations: %w", err)
 		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: iterate started Tool invocations: %w", err)
-		}
-		return open, nil
+		return attempts, nil
 	})
 }
 
@@ -194,47 +196,5 @@ func (t *ToolInvocationStore) finish(ctx context.Context, sessionID identity.Ses
 			return fmt.Errorf("sqlite: Tool invocation %q no longer owns its started transition", invocation.CallID)
 		}
 		return nil
-	})
-}
-
-func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]sessions.RecordedToolAttempt, error) {
-	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]sessions.RecordedToolAttempt, error) {
-		if err := validateResource("tool invocation", sessionID); err != nil {
-			return nil, err
-		}
-		rows, err := t.db.connection(ctx).QueryContext(ctx, `
-		SELECT call_id, source_call_id, effect, item_id, run_id, segment_id, state, started_at, finished_at
-		  FROM tool_invocations
-		 WHERE session_id = ? AND started_at IS NOT NULL
-		 ORDER BY started_at, call_id, segment_id`, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: list session tool invocations: %w", err)
-		}
-		defer rows.Close()
-		var records []sessions.RecordedToolAttempt
-		for rows.Next() {
-			var record sessions.RecordedToolAttempt
-			attempt := &record.Invocation
-			var startedAt int64
-			var finishedAt sql.NullInt64
-			if err := rows.Scan(&attempt.CallID, &attempt.SourceCallID, &attempt.Effect, &attempt.ItemID, &record.RunID, &attempt.SegmentID, &attempt.State, &startedAt, &finishedAt); err != nil {
-				return nil, fmt.Errorf("sqlite: scan session tool invocation: %w", err)
-			}
-			if err := record.RunID.Validate(); err != nil {
-				return nil, fmt.Errorf("sqlite: restore tool invocation: %w", err)
-			}
-			attempt.StartedAt = time.Unix(0, startedAt).UTC()
-			if finishedAt.Valid {
-				attempt.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
-			}
-			if err := attempt.Validate(); err != nil {
-				return nil, fmt.Errorf("sqlite: restore trajectory Tool attempt: %w", err)
-			}
-			records = append(records, record)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: iterate session tool invocations: %w", err)
-		}
-		return records, nil
 	})
 }

@@ -15,13 +15,13 @@ type scopeKey struct{}
 type executionScope struct {
 	target       runs.ExecutionScope
 	capabilities run.Capabilities
-	model        modelCallScope
-	toolBinding  runs.ToolBinding
+	runID        identity.RunID
+	toolItem     identity.ItemID
 	toolOutput   func(string) bool
 }
 
 // A new scope carries caller provenance through the parent context, but its
-// calls cannot publish into the execution that requested it.
+// work belongs to no Run, also when a Run requested it.
 func WithSessionScope(ctx context.Context, sessionID identity.SessionID, workspace string) context.Context {
 	return context.WithValue(ctx, scopeKey{}, executionScope{
 		target: runs.ExecutionScope{SessionID: sessionID, CWD: workspace, WorkspaceCWD: workspace},
@@ -37,14 +37,24 @@ func currentScope(ctx context.Context) executionScope {
 	return scope
 }
 
-func WithToolOutput(ctx context.Context, binding runs.ToolBinding, publish func(string) bool) context.Context {
+// WithRun names the Run that owns the work of ctx. Its execution can hold more
+// Runs than one.
+func WithRun(ctx context.Context, id identity.RunID) context.Context {
 	scope := currentScope(ctx)
-	scope.toolBinding = binding
+	scope.runID = id
+	return context.WithValue(ctx, scopeKey{}, scope)
+}
+
+func RunID(ctx context.Context) identity.RunID { return currentScope(ctx).runID }
+
+func WithToolOutput(ctx context.Context, item identity.ItemID, publish func(string) bool) context.Context {
+	scope := currentScope(ctx)
+	scope.toolItem = item
 	scope.toolOutput = publish
 	return context.WithValue(ctx, scopeKey{}, scope)
 }
 
-func ToolBinding(ctx context.Context) runs.ToolBinding { return currentScope(ctx).toolBinding }
+func ToolItem(ctx context.Context) identity.ItemID { return currentScope(ctx).toolItem }
 
 func ToolOutput(ctx context.Context) func(string) bool {
 	return currentScope(ctx).toolOutput

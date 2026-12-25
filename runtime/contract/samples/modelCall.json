@@ -1,0 +1,41 @@
+{
+  "sessionId": "ses_01",
+  "historyId": "history01",
+  "id": "model:7f9c2ba4e88f827d616045507605853e:1",
+  "runId": "run_02",
+  "kind": "chat",
+  "use": "interaction",
+  "origin": "automatic",
+  "requested": {
+    "provider": "anthropic",
+    "model": "claude-opus-4-8"
+  },
+  "served": "claude-opus-4-8-20260115",
+  "state": "completed",
+  "startedAt": "2026-07-07T10:00:01Z",
+  "endedAt": "2026-07-07T10:00:05Z",
+  "firstOutputMs": 820,
+  "tokens": {
+    "input": "1200",
+    "output": "340",
+    "cacheRead": "600"
+  },
+  "cost": {
+    "currency": "USD",
+    "amount": "0.021"
+  },
+  "request": {
+    "ref": "modelCall.cmVxdWVzdA",
+    "purpose": "result",
+    "mediaType": "application/json",
+    "bytes": "4096",
+    "sha256": "b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c"
+  },
+  "response": {
+    "ref": "modelCall.cmVzcG9uc2U",
+    "purpose": "result",
+    "mediaType": "application/json",
+    "bytes": "512",
+    "sha256": "b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c"
+  }
+}

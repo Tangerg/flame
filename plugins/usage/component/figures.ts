@@ -1,5 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
-import type { UsageBucket, UsageCoverage } from "@flame/runtime-client/wire";
+import type { UsageSummary } from "@flame/runtime-client/wire";
 
 export const TOKENS = [
   "input",
@@ -76,24 +76,24 @@ export function makeFormatters(locale: string) {
   };
 }
 
-export function costText({ tokens: { cost } }: UsageBucket, fmt: Formatters) {
+export function costText({ cost }: UsageSummary, fmt: Formatters) {
   return cost ? fmt.money(Number(cost.amount), cost.currency) : "";
 }
 
-/** Undefined when no attempt reported it, which is not zero. */
-export function measured({ tokens }: UsageBucket, measure: Measure) {
-  const value = measure === "cost" ? tokens.cost?.amount : tokens[measure];
+/** Undefined when no call reported it, which is not zero. */
+export function measured({ cost, tokens }: UsageSummary, measure: Measure) {
+  const value = measure === "cost" ? cost?.amount : tokens?.[measure];
   return value === undefined ? undefined : Number(value);
 }
 
-/** Tokens count as known, not as the total, while an attempt has reported none. */
+/** Tokens count as known, not as the total, while a call has reported none. */
 export function tokenLabel(
   field: (typeof TOKENS)[number],
-  { possible, reported }: UsageCoverage,
+  { calls, reported }: UsageSummary,
   t: Translate,
 ) {
   return t(
-    reported > 0 && reported === possible
+    reported > 0 && reported === calls
       ? `fact.tokens.${field}Tokens`
       : `fact.known.${field}Tokens`,
   );

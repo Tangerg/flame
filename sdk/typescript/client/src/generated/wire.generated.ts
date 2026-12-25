@@ -9,10 +9,10 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.0962ac800cdbeae7276a8fa33cde4c33573838d75747a9c74038404613e2eee1";
+export const PROTOCOL_VERSION = "flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd";
 
-export const ARCHIVE_REVISION = "flame.archive.5";
-export const TRAJECTORY_REVISION = "flame.trajectory.5";
+export const ARCHIVE_REVISION = "flame.archive.6";
+export const TRAJECTORY_REVISION = "flame.trajectory.6";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -470,7 +470,7 @@ export interface Actor {
   source?: Source;
 }
 
-export type ActorKind = "owner" | "component" | "backend" | "runtime";
+export type ActorKind = "owner" | "component" | "backend";
 
 export interface Annotation {
   author: Actor;
@@ -593,8 +593,7 @@ export interface ArchiveRun {
   rootRunId: string;
   spawnedByItemId?: string;
   startedAt: string;
-  steps?: number;
-  usage: TokenUsage;
+  usage: UsageSummary;
 }
 
 export interface ArchiveSession {
@@ -618,20 +617,6 @@ export interface Asset {
 }
 
 export type AssetPurpose = "module" | "locale";
-
-export interface Attempt {
-  actual: SessionModel;
-  callId: string;
-  caller: Actor;
-  endedAt?: string;
-  id: string;
-  kind: ModelEndpointKind;
-  request?: Content;
-  response?: Content;
-  startedAt: string;
-  state: ModelInvocationState;
-  usage?: TokenUsage;
-}
 
 export interface Background {
   active: number;
@@ -686,6 +671,8 @@ export interface Boundary {
 }
 
 export type BoundaryPosition = "beginning" | "before" | "through" | "latest";
+
+export type CallOrigin = "human" | "model" | "automatic";
 
 export interface CallPluginRequest {
   input: unknown;
@@ -1245,6 +1232,12 @@ export interface GetItemRequest {
   sessionId: string;
 }
 
+export interface GetModelCallRequest {
+  callId: string;
+  historyId: string;
+  sessionId: string;
+}
+
 export interface GetModelRoleRequest {
   role: ModelRole;
 }
@@ -1346,9 +1339,15 @@ export interface GoalTarget {
 }
 
 export interface GoalUsage {
-  calls: string;
-  runs: string;
-  usage: TokenUsage;
+  calls: number;
+  completed: number;
+  cost?: Money;
+  failed: number;
+  priced: number;
+  reported: number;
+  runs: number;
+  tokens?: TokenUsage;
+  unknown: number;
 }
 
 export interface Guidance {
@@ -1480,21 +1479,6 @@ export interface Invalidation {
   topic: Topic;
 }
 
-export interface Invocation {
-  endedAt?: string;
-  firstOutputMs?: number;
-  historyId: string;
-  id: string;
-  observedText?: string;
-  origin: string;
-  requested: SessionModel;
-  runId: string;
-  sessionId: string;
-  startedAt: string;
-  state: ModelInvocationState;
-  usage?: TokenUsage;
-}
-
 export interface InvocationTarget {
   operation: string;
   source: Source;
@@ -1536,12 +1520,6 @@ export interface ItemReadWindow {
 }
 
 export type ItemState = "open" | "settled" | "failed" | "canceled";
-
-export interface ListAttemptsRequest {
-  callId: string;
-  cursor?: string;
-  limit?: number;
-}
 
 export interface ListChangesRequest {
   cursor?: string;
@@ -1586,14 +1564,6 @@ export interface ListInputsRequest {
   historyId: string;
   limit?: number;
   rootRunId?: string;
-  sessionId: string;
-}
-
-export interface ListInvocationsRequest {
-  cursor?: string;
-  historyId: string;
-  limit?: number;
-  runId: string;
   sessionId: string;
 }
 
@@ -1932,6 +1902,31 @@ export type MessagePhase = "commentary" | "final";
 
 export type Modality = "text" | "image" | "audio" | "video" | "pdf";
 
+export interface ModelCall {
+  cost?: Money;
+  endedAt?: string;
+  failure?: string;
+  firstOutputMs?: number;
+  historyId: string;
+  id: string;
+  kind: ModelCallKind;
+  origin: CallOrigin;
+  request?: Content;
+  requested: SessionModel;
+  response?: Content;
+  runId?: string;
+  served?: string;
+  sessionId: string;
+  startedAt: string;
+  state: ModelCallState;
+  tokens?: TokenUsage;
+  use: ModelUse;
+}
+
+export type ModelCallKind = "chat" | "embedding";
+
+export type ModelCallState = "started" | "completed" | "failed" | "unknown";
+
 export interface ModelCapabilities {
   defaultEffort?: string;
   efforts: string[];
@@ -1941,8 +1936,6 @@ export interface ModelCapabilities {
   structured: boolean;
   tools: boolean;
 }
-
-export type ModelEndpointKind = "chat" | "embedding";
 
 export interface ModelInfo {
   capabilities: ModelCapabilities;
@@ -1957,8 +1950,6 @@ export interface ModelInfo {
   provider: string;
 }
 
-export type ModelInvocationState = "started" | "completed" | "failed" | "unknown";
-
 export interface ModelMessage {
   index: string;
   payload: unknown;
@@ -1967,6 +1958,8 @@ export interface ModelMessage {
 }
 
 export type ModelRole = "utility" | "embedding";
+
+export type ModelUse = "interaction" | "utility" | "independent";
 
 export interface Money {
   amount: string;
@@ -2020,8 +2013,6 @@ export interface PageContinuation {
   next?: string;
 }
 
-export type PageOfAttempt = Page<Attempt>;
-
 export type PageOfBackgroundRun = Page<BackgroundRun>;
 
 export type PageOfCatalogEntry = Page<CatalogEntry>;
@@ -2037,8 +2028,6 @@ export type PageOfFileChange = Page<FileChange>;
 export type PageOfFileEntry = Page<FileEntry>;
 
 export type PageOfGuidance = Page<Guidance>;
-
-export type PageOfInvocation = Page<Invocation>;
 
 export type PageOfItem = Page<Item>;
 
@@ -3021,8 +3010,7 @@ export interface RunDetail {
   requiredCount: number;
   requiredFeatures: string[];
   run: Run;
-  steps: number;
-  usage: TokenUsage;
+  usage: UsageSummary;
 }
 
 export interface RunOptions {
@@ -3568,10 +3556,8 @@ export interface TokenLimits {
 export interface TokenUsage {
   cacheRead?: string;
   cacheWrite?: string;
-  completeness: UsageCompleteness;
-  cost?: Money;
-  input?: string;
-  output?: string;
+  input: string;
+  output: string;
   reasoning?: string;
 }
 
@@ -3610,7 +3596,6 @@ export type TopicName = "sessions" | "runs" | "requests" | "settings" | "goals" 
 
 export interface Trace {
   annotations: Annotation[];
-  attemptId?: string;
   callId?: string;
   effects: Effect[];
   evidence: Ref[];
@@ -3625,9 +3610,8 @@ export interface Trace {
 }
 
 export interface Trajectory {
-  attempts: Attempt[];
   blobs: ArchiveBlob[];
-  calls: Invocation[];
+  calls: ModelCall[];
   entries: Trace[];
   format: string;
   historyId: string;
@@ -3704,28 +3688,23 @@ export interface UpdateSessionRequest {
 }
 
 export interface UsageBucket {
-  coverage: UsageCoverage;
+  calls: number;
+  completed: number;
+  cost?: Money;
   day?: string;
+  failed: number;
   model?: string;
-  origin?: string;
+  priced: number;
   projectId?: string;
   provider?: string;
-  sessionId?: string;
-  tokens: TokenUsage;
-}
-
-export type UsageCompleteness = "complete" | "partial" | "unknown";
-
-export interface UsageCoverage {
-  failed: number;
-  possible: number;
-  priced: number;
   reported: number;
-  settled: number;
+  sessionId?: string;
+  tokens?: TokenUsage;
   unknown: number;
+  use?: ModelUse;
 }
 
-export type UsageDimension = "day" | "provider" | "model" | "origin" | "session" | "project";
+export type UsageDimension = "day" | "provider" | "model" | "use" | "session" | "project";
 
 export interface UsageReport {
   from?: string;
@@ -3734,7 +3713,7 @@ export interface UsageReport {
   observedAt: string;
   runs: number;
   sessions: number;
-  totals: UsageBucket;
+  totals: UsageSummary;
   until: string;
   zone: string;
 }
@@ -3751,6 +3730,17 @@ export interface UsageReportRequest {
   sessionId?: string;
   until?: string;
   zone?: string;
+}
+
+export interface UsageSummary {
+  calls: number;
+  completed: number;
+  cost?: Money;
+  failed: number;
+  priced: number;
+  reported: number;
+  tokens?: TokenUsage;
+  unknown: number;
 }
 
 export interface Use {
@@ -3837,7 +3827,7 @@ export interface WriteRef {
 // The closed value sets, as data: a union type does not exist at runtime.
 export const WIRE_ENUMS = {
   AccessMode: ["hostOwner", "roots"],
-  ActorKind: ["owner", "component", "backend", "runtime"],
+  ActorKind: ["owner", "component", "backend"],
   AnswerDecision: ["allow", "deny", "answer", "approvePlan", "requestChanges", "rejectPlan"],
   ApprovalMode: ["safe", "balanced", "auto", "yolo"],
   ApprovalRuleDecision: ["allow", "deny"],
@@ -3849,6 +3839,7 @@ export const WIRE_ENUMS = {
   BlockKind: ["text", "image", "attachment", "link", "excerpt", "restricted"],
   BodyState: ["included", "pending", "redacted", "expired", "notRequested"],
   BoundaryPosition: ["beginning", "before", "through", "latest"],
+  CallOrigin: ["human", "model", "automatic"],
   CancellationState: ["requested", "alreadyEnded"],
   ChangeKind: ["added", "modified", "deleted", "renamed", "untracked", "conflict"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],
@@ -3898,9 +3889,10 @@ export const WIRE_ENUMS = {
   MatchField: ["path", "command", "tools", "arguments"],
   MessagePhase: ["commentary", "final"],
   Modality: ["text", "image", "audio", "video", "pdf"],
-  ModelEndpointKind: ["chat", "embedding"],
-  ModelInvocationState: ["started", "completed", "failed", "unknown"],
+  ModelCallKind: ["chat", "embedding"],
+  ModelCallState: ["started", "completed", "failed", "unknown"],
   ModelRole: ["utility", "embedding"],
+  ModelUse: ["interaction", "utility", "independent"],
   PackageSourceKind: ["catalog", "upload"],
   PartialReason: ["budget", "skipped"],
   PlanStatus: ["pending", "in_progress", "completed"],
@@ -3961,8 +3953,7 @@ export const WIRE_ENUMS = {
   ToolSafety: ["read", "edit", "exec", "network", "external"],
   TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"],
   TreeState: ["preparing", "ready", "handingOff", "releasing", "released"],
-  UsageCompleteness: ["complete", "partial", "unknown"],
-  UsageDimension: ["day", "provider", "model", "origin", "session", "project"],
+  UsageDimension: ["day", "provider", "model", "use", "session", "project"],
   ViewSection: ["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"],
   WatchKind: ["snapshot", "replay"],
   WorkspaceKind: ["local", "task"],

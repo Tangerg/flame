@@ -18,7 +18,7 @@ type parkedMember struct {
 
 func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (parkedMember, error) {
 	p := parkedMember{reduction: r.durable()}
-	if err := r.retainIncompleteModelOutput(&p.reduction, ModelObservation{}); err != nil {
+	if err := r.endModelCall(&p.reduction, ModelObservation{}); err != nil {
 		return parkedMember{}, err
 	}
 	// Approval precedes dispatch. Every already started attempt, including
@@ -43,8 +43,7 @@ func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (p
 		})
 	}
 
-	r.segmentDuration = duration
-	waiting, err := r.parkedRun()
+	waiting, err := r.parkedRun(duration)
 	if err != nil {
 		return parkedMember{}, err
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -92,7 +91,7 @@ type HistorySnapshot struct {
 	Session     session.Session
 	Messages    []chat.Message
 	Items       []transcript.Item
-	Runs        []run.Run
+	Runs        []HistoryRun
 	ToolResults []transcript.ToolResultBlob
 }
 

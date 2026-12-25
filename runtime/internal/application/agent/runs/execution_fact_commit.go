@@ -24,16 +24,11 @@ type ExecutionFactReceipt struct {
 	state *executionFactCommitState
 }
 
-type ToolBinding struct {
-	RunID  identity.RunID
-	ItemID identity.ItemID
-}
-
 type executionFactCommitState struct {
-	binding ToolBinding
-	once    sync.Once
-	done    chan struct{}
-	err     error
+	toolItem identity.ItemID
+	once     sync.Once
+	done     chan struct{}
+	err      error
 }
 
 func NewExecutionFactCommit(fact ExecutionFact) (ExecutionFactCommit, ExecutionFactReceipt, error) {
@@ -60,12 +55,16 @@ func (e ExecutionFactCommit) validate() error {
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	switch value := fact.(type) {
-	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallStarted, ToolCallStarted:
+	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallFailed, ToolCallStarted:
 		return fact, true
+	case ModelCallStarted:
+		value.Inputs = slices.Clone(value.Inputs)
+		return value, true
 	case ModelCallCompleted:
-		return value.clone(), true
-	case ModelCallFailed:
-		return value.clone(), true
+		if value.Message != nil {
+			value.Message = new(value.Message.Clone())
+		}
+		return value, true
 	case ToolCallPrepared:
 		value.Context = value.Context.Clone()
 		return value, true
@@ -83,32 +82,9 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 			return nil, false
 		}
 		return value.WithUnknownCalls(value.unknownCalls), true
-	case UserInputsApplied:
-		value.Inputs = slices.Clone(value.Inputs)
-		return value, true
 	default:
 		return nil, false
 	}
-}
-
-func (c ModelCallCompleted) clone() ModelCallCompleted {
-	if c.FirstOutputLatencyMillis != nil {
-		c.FirstOutputLatencyMillis = new(*c.FirstOutputLatencyMillis)
-	}
-	if c.Message != nil {
-		c.Message = new(c.Message.Clone())
-	}
-	return c
-}
-
-func (f ModelCallFailed) clone() ModelCallFailed {
-	if f.Endpoint != nil {
-		f.Endpoint = new(*f.Endpoint)
-	}
-	if f.FirstOutputLatencyMillis != nil {
-		f.FirstOutputLatencyMillis = new(*f.FirstOutputLatencyMillis)
-	}
-	return f
 }
 
 func (e ExecutionFactCommit) Complete(err error) {
@@ -121,15 +97,13 @@ func (e ExecutionFactCommit) Complete(err error) {
 	})
 }
 
-func (e ExecutionFactReceipt) Await(ctx context.Context) (ToolBinding, error) {
+// Await returns the Item of the Tool call that the fact started, if it did.
+func (e ExecutionFactReceipt) Await(ctx context.Context) (identity.ItemID, error) {
 	if e.state == nil || e.state.done == nil {
-		return ToolBinding{}, errors.New("runs: malformed execution fact receipt")
+		return identity.ItemID{}, errors.New("runs: malformed execution fact receipt")
 	}
 	if err := completion.Wait(ctx, e.state.done); err != nil {
-		return ToolBinding{}, err
+		return identity.ItemID{}, err
 	}
-	if e.state.err != nil {
-		return ToolBinding{}, e.state.err
-	}
-	return e.state.binding, nil
+	return e.state.toolItem, e.state.err
 }

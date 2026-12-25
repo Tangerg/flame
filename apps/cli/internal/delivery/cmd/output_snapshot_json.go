@@ -62,11 +62,10 @@ type runJSONFrame struct {
 	CreatedAt        time.Time `json:"createdAt,omitzero"`
 	FinishedAt       time.Time `json:"finishedAt,omitzero"`
 
-	Stopping      bool                  `json:"stopping"`
-	Recovering    bool                  `json:"recovering"`
-	ContextTokens string                `json:"contextTokens,omitzero"`
-	Outcome       *conversation.Outcome `json:"outcome,omitzero"`
-	Usage         *usageJSON            `json:"usage,omitzero"`
+	Stopping   bool                  `json:"stopping"`
+	Recovering bool                  `json:"recovering"`
+	Outcome    *conversation.Outcome `json:"outcome,omitzero"`
+	workJSON
 }
 
 type planSnapshotFrame struct {
@@ -152,7 +151,7 @@ func encodeRun(run conversation.Run) runJSONFrame {
 		Provider: run.Provider, Model: run.Model, ReasoningEffort: run.ReasoningEffort,
 		Status: string(run.Status), Stopping: run.Stopping, Recovering: run.Recovering,
 		CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
-		ContextTokens: run.ContextTokens, Usage: encodeUsage(run.Usage),
+		workJSON: encodeWork(run.Work),
 	}
 	if run.Status == protocol.RunStatusFinished {
 		encoded.Outcome = new(run.Outcome.Clone())

@@ -18,7 +18,7 @@ import (
 const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_id, r.root_run_id,
 	r.active_segment_id, r.outcome,
 	r.provider, r.model, r.reasoning_effort, r.goal_incarnation_id, r.ending,
-	r.steps, r.active_duration_ns, r.usage, r.context_tokens,
+	r.active_duration_ns,
 	r.capabilities, r.max_model_calls,r.generation,
 	r.message_mark, r.created_at, r.finished_at, r.updated_at, i.root_run_id IS NOT NULL`
 const runReadJoins = `LEFT JOIN interrupts AS i
@@ -106,7 +106,7 @@ func scanRunRecord(row scanRow, detail ...any) (sessions.RunRecord, error) {
 
 func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.RunDetail, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) (sessions.RunDetail, error) {
-		row := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+runRecordColumns+`, `+admittedModelCalls+`, root.max_model_calls
+		row := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+runRecordColumns+`, `+treeModelCalls+`, root.max_model_calls
 			FROM runs AS r `+runRecordJoins+`
 			JOIN runs AS root ON root.run_id=coalesce(nullif(r.root_run_id,''),r.run_id)
 			WHERE r.run_id=?`, id)
@@ -119,6 +119,11 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 		if err != nil {
 			return sessions.RunDetail{}, err
 		}
+		usage, err := r.db.runUsage(ctx, `r.run_id = ?`, id)
+		if err != nil {
+			return sessions.RunDetail{}, err
+		}
+		detail.Usage = usage[id]
 		detail.UnknownOutcomes, err = newTranscriptStore(r.db).UnknownOutcomes(ctx, detail.SessionID(), id)
 		return detail, err
 	})
@@ -304,6 +309,25 @@ func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) (
 			return nil, fmt.Errorf("sqlite: list runs: %w", err)
 		}
 		return out, nil
+	})
+}
+
+// History returns the Runs of a Session with what their model calls used.
+func (r *RunStore) History(ctx context.Context, sessionID identity.SessionID) ([]sessions.HistoryRun, error) {
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.HistoryRun, error) {
+		values, err := r.ListRuns(ctx, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		usage, err := r.db.runUsage(ctx, `r.session_id = ?`, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		history := make([]sessions.HistoryRun, len(values))
+		for i, value := range values {
+			history[i] = sessions.HistoryRun{Run: value, Usage: usage[value.ID()]}
+		}
+		return history, nil
 	})
 }
 

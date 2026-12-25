@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -16,9 +15,7 @@ func recoverLostTree(
 	closure recoveryConversationClosure,
 	finishedAt time.Time,
 	ending rundomain.Lost,
-	models []ModelInvocationRecovery,
-	tools []ToolInvocationRecovery,
-	independent []modelref.EndpointObservation,
+	tools []OwnedToolAttempt,
 ) (LostTreeRecovery, error) {
 	lost := LostTreeRecovery{
 		runs:    make([]rundomain.Replacement, 0, len(tree.postorder)),
@@ -34,7 +31,7 @@ func recoverLostTree(
 			failure := tool.Failure{Kind: tool.FailureCanceled}
 			for _, open := range tools {
 				if open.ItemID == item.ID() {
-					failure = open.lost(ending)
+					failure = interruptedToolCall(ending, open)
 				}
 			}
 			itemReplacement, err := item.AbandonToolCall(failure, finishedAt)
@@ -44,7 +41,9 @@ func recoverLostTree(
 			lost.items = append(lost.items, itemReplacement)
 		}
 
-		replacement, err := recoverLostRun(active, models, independent, ending, finishedAt, messageMark)
+		replacement, err := active.Replace().Terminate(rundomain.Termination{
+			Ending: ending, FinishedAt: finishedAt, MessageMark: active.Lineage().MessageMark(messageMark),
+		})
 		if err != nil {
 			return LostTreeRecovery{}, fmt.Errorf("runs: recover lost Run %q: %w", active.ID(), err)
 		}
@@ -53,47 +52,6 @@ func recoverLostTree(
 	return lost, nil
 }
 
-func recoverLostRun(
-	active rundomain.Run,
-	models []ModelInvocationRecovery,
-	independent []modelref.EndpointObservation,
-	ending rundomain.Lost,
-	finishedAt time.Time,
-	messageMark int,
-) (rundomain.Replacement, error) {
-	replacement := active.Replace()
-	for _, invocation := range models {
-		if invocation.RunID != active.ID() || invocation.Endpoint == nil {
-			continue
-		}
-		current := replacement.State()
-		metrics, err := current.Metrics().AccrueModelCall(*invocation.Endpoint)
-		if err != nil {
-			return rundomain.Replacement{}, err
-		}
-		contextTokens := current.ContextTokens()
-		if reported := invocation.Purpose.ContextTokens(*invocation.Endpoint); reported > 0 {
-			contextTokens = reported
-		}
-		if replacement, err = replacement.AdvanceProgress(metrics, contextTokens, finishedAt); err != nil {
-			return rundomain.Replacement{}, err
-		}
-	}
-	for _, source := range independent {
-		record := source.Snapshot()
-		if record.RunID != active.ID() {
-			continue
-		}
-		current := replacement.State()
-		metrics, err := current.Metrics().AccrueModelCall(source)
-		if err != nil {
-			return rundomain.Replacement{}, err
-		}
-		if replacement, err = replacement.AdvanceProgress(metrics, current.ContextTokens(), finishedAt); err != nil {
-			return rundomain.Replacement{}, err
-		}
-	}
-	return replacement.Terminate(rundomain.Termination{
-		Ending: ending, FinishedAt: finishedAt, MessageMark: active.Lineage().MessageMark(messageMark),
-	})
+func interruptedToolCall(ending rundomain.Lost, open OwnedToolAttempt) tool.Failure {
+	return unansweredToolCall(ending, open.Effect, "the runtime stopped before the call returned")
 }

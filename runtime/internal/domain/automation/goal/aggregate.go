@@ -94,7 +94,6 @@ var (
 	ErrBudgetExceeded           = errors.New("goal: model call limit reached")
 	ErrNotResumable             = errors.New("goal: status is not resumable")
 	ErrNotEditable              = errors.New("goal: status is not editable")
-	errRunIdentityConflict      = errors.New("goal: Run identity conflict")
 	ErrBlockExplanationRequired = fmt.Errorf("%w: model block requires an explanation", ErrInvalid)
 )
 

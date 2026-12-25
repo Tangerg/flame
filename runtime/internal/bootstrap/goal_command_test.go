@@ -123,12 +123,12 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	assertOriginalDrive()
 	result := edit()
 	changed, ok := result.Value.(*protocol.Goal)
-	if result.Failure != nil || !ok || changed.Status != protocol.GoalActive || changed.Objective != edited || changed.Used.Runs != "0" || changed.GoalID == started.GoalID {
+	if result.Failure != nil || !ok || changed.Status != protocol.GoalActive || changed.Objective != edited || changed.Used.Runs != 0 || changed.GoalID == started.GoalID {
 		t.Fatalf("edit Goal = %+v, %v, want active replacement with no prior Runs", changed, result.Failure)
 	}
 	waitForSignal(t, replacementCall, "replacement Goal Model call")
 	currentRun, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, originalRunID))
-	if err != nil || currentRun.Run.Status != protocol.RunStatusFinished || currentRun.LocalCallsUsed != 1 || currentRun.Usage.Input != "10" {
+	if err != nil || currentRun.Run.Status != protocol.RunStatusFinished || currentRun.LocalCallsUsed != 1 || !usedInput(currentRun.Usage, 1, "10") {
 		t.Fatalf("original Run when replacement starts = %+v, %v, want finished", currentRun, err)
 	}
 	stop := func() protocol.OperationResult {
@@ -136,7 +136,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	}
 	withRefusedReceipt(stop)
 	standing, err := api.query[*protocol.GoalSlot](ctx, "goals.get", request)
-	if err != nil || standing.Current == nil || standing.Current.Status != protocol.GoalActive || standing.Current.Used.Runs != "0" {
+	if err != nil || standing.Current == nil || standing.Current.Status != protocol.GoalActive || standing.Current.Used.Runs != 0 {
 		t.Fatalf("Goal after refused Stop receipt = %+v, %v, want the replacement running", standing, err)
 	}
 	if result := stop(); result.Failure != nil || result.Value.(*protocol.Goal).Status != protocol.GoalPaused {
@@ -146,13 +146,13 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 		t.Helper()
 		current, err := api.query[*protocol.GoalSlot](ctx, "goals.get", request)
 		if err != nil || current.Current == nil || current.Current.Status != protocol.GoalPaused || current.Current.Objective != edited ||
-			current.Current.Used.Calls != "1" || current.Current.Used.Usage.Input != "20" ||
-			current.Current.Reason == nil || current.Current.Reason.Code != goalworkflow.GoalReasonStoppedByUser || current.Current.Used.Runs != "1" {
+			!usedInput(current.Current.Used.UsageSummary, 1, "20") ||
+			current.Current.Reason == nil || current.Current.Reason.Code != goalworkflow.GoalReasonStoppedByUser || current.Current.Used.Runs != 1 {
 			t.Fatalf("settled Goal = %+v, %v, want paused replacement with exactly one Run", current, err)
 		}
 	}
 	pausedSlot, err := api.query[*protocol.GoalSlot](ctx, "goals.get", request)
-	if err != nil || pausedSlot.Current == nil || pausedSlot.Last == nil || pausedSlot.Last.Cause != protocol.GoalEndRevised || pausedSlot.Last.GoalID != started.GoalID || pausedSlot.Last.Used.Runs != "1" || pausedSlot.Last.Used.Calls != "1" || pausedSlot.Last.Used.Usage.Input != "10" {
+	if err != nil || pausedSlot.Current == nil || pausedSlot.Last == nil || pausedSlot.Last.Cause != protocol.GoalEndRevised || pausedSlot.Last.GoalID != started.GoalID || pausedSlot.Last.Used.Runs != 1 || !usedInput(pausedSlot.Last.Used.UsageSummary, 1, "10") {
 		t.Fatalf("settled former generation: %+v, %v", pausedSlot, err)
 	}
 	pausedTarget := pausedSlot.Current.GoalTarget
@@ -172,7 +172,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	assertPaused()
 	resumeResult := resume()
 	resumed, ok := resumeResult.Value.(*protocol.Goal)
-	if resumeResult.Failure != nil || !ok || resumed.Status != protocol.GoalActive || resumed.Used.Runs != "1" || resumed.Used.Calls != "1" || resumed.Used.Usage.Input != "20" || resumed.GoalID != changed.GoalID || resumed.Version == pausedTarget.Version {
+	if resumeResult.Failure != nil || !ok || resumed.Status != protocol.GoalActive || resumed.Used.Runs != 1 || !usedInput(resumed.Used.UsageSummary, 1, "20") || resumed.GoalID != changed.GoalID || resumed.Version == pausedTarget.Version {
 		t.Fatalf("resume Goal = %+v, %v, want active replacement with one settled Run", resumed, resumeResult.Failure)
 	}
 	if result := stop(); result.Failure != nil || result.Value.(*protocol.Goal).Status != protocol.GoalPaused {
@@ -209,4 +209,8 @@ func emptyGoalSlot(t *testing.T, api *protocolFixture, key protocol.SessionKey) 
 		t.Fatalf("initial goal slot: %+v, %v", slot, err)
 	}
 	return slot
+}
+
+func usedInput(usage protocol.UsageSummary, calls int64, input string) bool {
+	return usage.Calls == calls && usage.Tokens != nil && usage.Tokens.Input == input
 }

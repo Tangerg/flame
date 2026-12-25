@@ -1,11 +1,6 @@
 package sessions
 
-import (
-	"errors"
-
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/sdk/go/identity"
-)
+import "errors"
 
 const (
 	MaximumTrajectoryExportBytes   = 64 << 20
@@ -13,8 +8,3 @@ const (
 )
 
 var ErrExportTooLarge = errors.New("sessions: trajectory export exceeds resource limits")
-
-type RecordedToolAttempt struct {
-	RunID      identity.RunID
-	Invocation runs.ToolAttempt
-}

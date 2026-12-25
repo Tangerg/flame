@@ -94,7 +94,7 @@ func (r *resumedRouteBuilder) restoreSegment(reducer *reducer, runID identity.Ru
 	if err := reducer.itemIDs.Restore(ids); err != nil {
 		return err
 	}
-	reducer.restoredToolAttempts = make(map[string]OpenToolInvocation)
+	reducer.restoredToolAttempts = make(map[string]OwnedToolAttempt)
 	for _, attempt := range r.resumption.toolAttempts {
 		if attempt.RunID == runID && attempt.SegmentID == segmentID {
 			reducer.restoredToolAttempts[attempt.CallID] = attempt

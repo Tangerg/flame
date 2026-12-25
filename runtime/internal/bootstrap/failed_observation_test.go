@@ -77,9 +77,8 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	if visible != 1 {
 		t.Fatalf("visible incomplete items=%d", visible)
 	}
-	calls, err := reader.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed {
-		t.Fatalf("failed invocation=%+v error=%v", calls, err)
+	if calls := reader.modelCalls(t, started.SessionKey, started.RunID); len(calls) != 1 || calls[0].State != protocol.ModelCallUnknown {
+		t.Fatalf("interrupted model calls = %+v, want one unknown call", calls)
 	}
 }
 

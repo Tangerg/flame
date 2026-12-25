@@ -102,7 +102,7 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
     expect(paused).toMatchObject({
       goalId: queued.goalId,
       reason: { code: "runStartFailed" },
-      used: { runs: "0", calls: "0" },
+      used: { runs: 0, calls: 0 },
     });
     await expect(client.goals.resume(paused!)).rejects.toMatchObject(refused);
     expect((await client.goals.get(key)).current).toEqual(paused);

@@ -9,10 +9,11 @@ range. Use a complete trajectory export for a single consistent document.
 - A row says what a Run, message, call or Tool did, when, and for how long. Open
   it for the recorded words, input and output. A Run opens with its own usage
   and cost. Record counts cannot be added to calculate usage.
-- A Tool's executions and a model call's provider request are read with their
-  call. More than one execution is listed with its times. One whose call is on
-  another page stands alone. A provider request can also belong to a Session
-  without a Run, and the Session-only filter includes these records.
+- A model call is one request to a provider. It opens with the model's answer,
+  its usage and cost, or the reason for its failure. A call can also belong to a
+  Session without a Run, and the Session-only filter includes these records.
+- A Tool's executions are read with their call. More than one execution is listed
+  with its times. One whose call is on another page stands alone.
 - The attention filter highlights records for investigation. Approval decisions
   and execution outcomes are independent. A rejected Tool does not by itself
   prove the user denied it. An incomplete execution is ordinary: a Tool gives
@@ -27,11 +28,11 @@ range. Use a complete trajectory export for a single consistent document.
 
 ## Import and export
 
-| Need | Choose |
-| --- | --- |
-| Readable history | Markdown from the selected renderer, including recorded Tool calls and results |
-| Portable Session | Choose `archive` with `history.export`, stage the file for `restore`, then review and confirm `history.previewRestore` |
-| Investigation or evaluation | `history.export` with `trajectory` from an idle Session, with child evidence when negotiated |
+| Need                        | Choose                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Readable history            | Markdown from the selected renderer, including recorded Tool calls and results                                         |
+| Portable Session            | Choose `archive` with `history.export`, stage the file for `restore`, then review and confirm `history.previewRestore` |
+| Investigation or evaluation | `history.export` with `trajectory` from an idle Session, with child evidence when negotiated                           |
 
 The [Runtime guide](../../runtime/README.md#portable-session-transfer)
 describes size limits and busy-Session refusals. The

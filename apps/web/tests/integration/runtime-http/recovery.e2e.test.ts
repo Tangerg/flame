@@ -1677,7 +1677,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect((await fixture.client.goals.get(activeGoalSessionKey)).current).toMatchObject({
         status: "paused",
         reason: { code: "runNotCompleted", runOutcome: "lost" },
-        used: { runs: "1" },
+        used: { runs: 1 },
       });
       await expect(
         fixture.client.sessions.snapshot({ sessionId: activeGoalSessionId }),
@@ -1687,7 +1687,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
             goal: {
               status: "paused",
               reason: { code: "runNotCompleted", runOutcome: "lost" },
-              used: { runs: "1" },
+              used: { runs: 1 },
             },
             latest: { id: activeGoalRunId, status: "finished", outcome: { kind: "lost" } },
           },

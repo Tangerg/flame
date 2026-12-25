@@ -134,6 +134,17 @@ func componentSession(ctx context.Context, sessionID string) bool {
 	return !ok || b.Effective.Scope != extension.ComponentScopeFile && b.Effective.Scope != extension.ComponentScopeWorkspace && (b.Effective.SessionID == "" || b.Effective.SessionID == sessionID)
 }
 
+// componentHistory admits a component that was opened on a history or on one Item
+// of it. Without an Item it asks for the history as a whole.
+func componentHistory(ctx context.Context, key protocol.SessionKey, itemID string) bool {
+	b, ok := operation.ComponentFrom(ctx)
+	if !ok || b.Effective.SessionID == "" {
+		return componentSession(ctx, key.SessionID)
+	}
+	return componentSession(ctx, key.SessionID) && b.Effective.HistoryID == key.HistoryID &&
+		(b.Effective.ItemID == "" || b.Effective.ItemID == itemID)
+}
+
 // Discovery and execution both ask this predicate. The capture limits the
 // target of an admitted method, independently of the resource that grants it.
 func componentMethod(binding pluginbrowser.Binding, name Name) bool {
@@ -158,7 +169,7 @@ func componentMethod(binding pluginbrowser.Binding, name Name) bool {
 	case ItemsGet, ItemsResult:
 		return scope == extension.ComponentScopeSession || scope == extension.ComponentScopeToolResult
 	case SessionsGet, sessionsSnapshot, SessionsWatch, SessionsUpdate, historyExport, RunsGet, RunsList, ItemsList,
-		InvocationsList, InvocationsAttempts, TrajectoryList, feedbackCreate, goalsGet, goalsStart, goalsRevise,
+		ModelCallsGet, TrajectoryList, feedbackCreate, goalsGet, goalsStart, goalsRevise,
 		goalsClear, goalsStop, goalsResume, planGet, sessionShellsList, sessionShellsSubscribe:
 		return scope == extension.ComponentScopeSession
 	case WorkspaceChangesList, WorkspaceDiffGet:

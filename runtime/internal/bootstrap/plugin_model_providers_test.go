@@ -176,7 +176,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	r.must(delivery.PluginsUninstall, r.retiredInstallation(memory.ID), "remove-memory-after-run")
 }
 
-func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
+func TestOnlyADispatchedModelCallIsRecorded(t *testing.T) {
 	var exchanges atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		switch {
@@ -206,14 +206,14 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		params    *protocol.RunOptions
-		wantSteps int
+		wantCalls int
 	}{
 		{name: "preparation refused", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}},
-		{name: "dispatched without a response", wantSteps: 1},
+		{name: "dispatched without a response", wantCalls: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
-			wantDispatch := test.wantSteps != 0
+			wantDispatch := test.wantCalls != 0
 			priorExchanges := exchanges.Load()
 			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}})
 			if err != nil {
@@ -231,19 +231,12 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != runoutcome.Failed {
 				t.Fatalf("Run = %+v, %v, want failed", settled, err)
 			}
-			if settled.Steps != test.wantSteps {
-				t.Fatalf("Run metrics = %+v, want %d steps", settled, test.wantSteps)
+			calls := runtime.api.modelCalls(t, started.SessionKey, started.RunID)
+			if len(calls) != test.wantCalls || settled.Usage.Calls != int64(test.wantCalls) {
+				t.Fatalf("model calls = %+v, usage = %+v, want %d", calls, settled.Usage, test.wantCalls)
 			}
-			calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-			if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed {
-				t.Fatalf("logical Model calls = %+v, %v, want one failed call", calls, err)
-			}
-			endpoints, err := runtime.api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
-			if err != nil || len(endpoints.Data) != test.wantSteps {
-				t.Fatalf("physical endpoints = %+v, %v, want %d", endpoints, err, test.wantSteps)
-			}
-			if wantDispatch && endpoints.Data[0].State != protocol.ModelInvocationUnknown {
-				t.Fatalf("unconfirmed physical endpoint = %+v", endpoints.Data[0])
+			if wantDispatch && calls[0].State != protocol.ModelCallUnknown {
+				t.Fatalf("model call without an answer = %+v", calls[0])
 			}
 			if dispatched := exchanges.Load() > priorExchanges; dispatched != wantDispatch {
 				t.Fatalf("upstream received a generation request = %t, want %t", dispatched, wantDispatch)
@@ -368,20 +361,12 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("Run accepted an inconsistent receipt: %+v, %v", settled, err)
 	}
-	if dispatched.Load() != 1 || settled.Steps != 1 {
-		t.Fatalf("dispatches = %d, metrics = %+v", dispatched.Load(), settled)
+	calls := runtime.api.modelCalls(t, started.SessionKey, started.RunID)
+	if dispatched.Load() != 1 || len(calls) != 1 || settled.Usage.Calls != 1 {
+		t.Fatalf("dispatches = %d, model calls = %+v, usage = %+v", dispatched.Load(), calls, settled.Usage)
 	}
-	calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed || calls.Data[0].ObservedText != "" {
-		t.Fatalf("logical Model calls = %+v, %v", calls, err)
-	}
-	endpoints, err := runtime.api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
-	if err != nil || len(endpoints.Data) != 1 {
-		t.Fatalf("physical endpoints = %+v, %v", endpoints, err)
-	}
-	endpoint := endpoints.Data[0]
-	if endpoint.State != protocol.ModelInvocationUnknown || endpoint.Response != nil {
-		t.Fatalf("physical endpoint accepted unconfirmed output: %+v", endpoint)
+	if calls[0].State != protocol.ModelCallUnknown || calls[0].Response != nil {
+		t.Fatalf("model call accepted unconfirmed output: %+v", calls[0])
 	}
 }
 

@@ -101,12 +101,6 @@ func (r *Runtime) CreateProject(ctx context.Context, request protocol.CreateProj
 func (r *Runtime) UpdateProject(ctx context.Context, request protocol.UpdateProjectRequest, options protocol.CommandOptions) (*protocol.Project, error) {
 	return r.invoke[protocol.UpdateProjectRequest, *protocol.Project](ctx, delivery.Name("projects.update"), request, options)
 }
-func (r *Runtime) ListAttempts(ctx context.Context, request protocol.ListAttemptsRequest) (*protocol.Page[protocol.Attempt], error) {
-	return r.invoke[protocol.ListAttemptsRequest, *protocol.Page[protocol.Attempt]](ctx, delivery.Name("invocations.attempts"), request, protocol.CommandOptions{})
-}
-func (r *Runtime) ListInvocations(ctx context.Context, request protocol.ListInvocationsRequest) (*protocol.Page[protocol.Invocation], error) {
-	return r.invoke[protocol.ListInvocationsRequest, *protocol.Page[protocol.Invocation]](ctx, delivery.Name("invocations.list"), request, protocol.CommandOptions{})
-}
 func (r *Runtime) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.Started, error) {
 	return r.invoke[protocol.StartRunRequest, *protocol.Started](ctx, delivery.Name("runs.start"), request, options)
 }
@@ -124,6 +118,9 @@ func (r *Runtime) GetRun(ctx context.Context, request protocol.GetRunRequest) (*
 }
 func (r *Runtime) ListRuns(ctx context.Context, request protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
 	return r.invoke[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.Name("runs.list"), request, protocol.CommandOptions{})
+}
+func (r *Runtime) GetModelCall(ctx context.Context, request protocol.GetModelCallRequest) (*protocol.ModelCall, error) {
+	return r.invoke[protocol.GetModelCallRequest, *protocol.ModelCall](ctx, delivery.Name("modelCalls.get"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) ListRequests(ctx context.Context, request protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
 	return r.invoke[protocol.ListRequestsRequest, *protocol.Page[protocol.Request]](ctx, delivery.Name("requests.list"), request, protocol.CommandOptions{})

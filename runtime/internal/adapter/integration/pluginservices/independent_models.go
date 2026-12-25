@@ -23,19 +23,23 @@ type modelRole interface {
 	Read(context.Context) (modelref.RoleSetting, error)
 }
 
+type chatModels interface {
+	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.ResolvedChat, error)
+}
+
 // IndependentModels performs the model exchanges no conversation makes: a
 // plugin's own and Runtime's utility work. Both pass the router, the input
 // transforms, the observers and the admission a conversation's calls pass.
 type IndependentModels struct {
 	composition *CallComposition
-	chats       modeladapter.ChatModelResolver
+	chats       chatModels
 	utility     modelRole
 	fallback    flamemodel.Selection
 }
 
 // NewIndependentModels answers utility work with the fallback while the user
 // has chosen no model for it.
-func NewIndependentModels(composition *CallComposition, chats modeladapter.ChatModelResolver, utility modelRole, fallback flamemodel.Selection) (*IndependentModels, error) {
+func NewIndependentModels(composition *CallComposition, chats chatModels, utility modelRole, fallback flamemodel.Selection) (*IndependentModels, error) {
 	if composition == nil || lo.IsNil(chats) || lo.IsNil(utility) {
 		return nil, errors.New("independent models: call composition, chat resolver and utility role are required")
 	}
@@ -91,7 +95,7 @@ func (m *IndependentModels) exchange(ctx context.Context, use flamemodel.Use, pr
 		telemetry.ProviderIDKey.String(selection.Provider()),
 		telemetry.ModelKey.String(selection.Model()),
 	)
-	resolved, err := m.chats.ResolveChat(ctx, selection)
+	resolved, err := m.chats.ResolveChat(ctx, use, selection)
 	if err != nil {
 		return nil, fmt.Errorf("%s model: resolve %s/%s: %w", use, selection.Provider(), selection.Model(), err)
 	}

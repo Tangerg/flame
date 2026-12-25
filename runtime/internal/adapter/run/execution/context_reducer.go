@@ -101,16 +101,15 @@ func (i *interactionModelContextReducer) requireInstructions(request *corechat.R
 }
 
 func (i *interactionModelContextReducer) prepareContextView(ctx context.Context, invocation modelCallSource, request *corechat.Request) (context.Context, modelRequestContext, []corechat.Message, error) {
-	tail, err := i.tail(ctx)
-	if err != nil {
-		return nil, modelRequestContext{}, nil, err
-	}
 	identity, err := modelInvocationID(invocation)
 	if err != nil {
 		return nil, modelRequestContext{}, nil, err
 	}
-	calling := i.session.modelCallContext(ctx, i.session.executorMember(invocation.effect.Process), "")
-	calling, err = invocation.bind(calling, identity.String())
+	calling, err := i.session.modelCallContext(ctx, invocation, identity.String())
+	if err != nil {
+		return nil, modelRequestContext{}, nil, err
+	}
+	tail, err := i.tail(calling)
 	if err != nil {
 		return nil, modelRequestContext{}, nil, err
 	}

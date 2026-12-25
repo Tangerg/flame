@@ -19,7 +19,7 @@ import {
   Toolbar,
   SkeletonList,
 } from "@flame/ui";
-import { Breakdown, bucketFacts } from "./breakdown";
+import { Breakdown, usageFacts } from "./breakdown";
 import { makeFormatters, measured, MEASURES } from "./figures";
 import type { Measure } from "./figures";
 import { en } from "./locales/en";
@@ -113,10 +113,10 @@ export function Usage({ context, locale }: PluginComponentProps) {
           {failureText(error, t)}
         </Notice>
       )}
-      {days && days.totals.coverage.possible === 0 && (
+      {days && days.totals.calls === 0 && (
         <EmptyState icon={ChartColumn} title={t("empty.title")} />
       )}
-      {days && days.totals.coverage.possible > 0 && (
+      {days && days.totals.calls > 0 && (
         <Overview
           days={days}
           measure={measure}
@@ -128,7 +128,7 @@ export function Usage({ context, locale }: PluginComponentProps) {
           locale={locale}
         />
       )}
-      {days && days.totals.coverage.possible > 0 && sources && (
+      {days && days.totals.calls > 0 && sources && (
         <>
           <Breakdown
             sources={sources}
@@ -151,7 +151,7 @@ function Accounting({
   t,
   fmt,
 }: Pick<Parameters<typeof Breakdown>[0], "sources" | "t" | "fmt">) {
-  const { coverage } = report.totals;
+  const { calls, completed, failed, unknown } = report.totals;
   return (
     <Disclosure>
       <Disclosure.Heading>
@@ -164,17 +164,12 @@ function Accounting({
         <Disclosure.Body>
           <Facts
             values={[
-              ...bucketFacts(report.totals, t, fmt),
+              ...usageFacts(report.totals, t, fmt),
               [
                 t("fact.inProgress"),
-                fmt.count(
-                  coverage.possible -
-                    coverage.settled -
-                    coverage.failed -
-                    coverage.unknown,
-                ),
+                fmt.count(calls - completed - failed - unknown),
               ],
-              [t("fact.outcomeUnknown"), fmt.count(coverage.unknown)],
+              [t("fact.outcomeUnknown"), fmt.count(unknown)],
               [t("fact.sessions"), fmt.count(report.sessions)],
               [t("fact.runs"), fmt.count(report.runs)],
               [t("fact.observedAt"), fmt.observedAt(report.observedAt)],

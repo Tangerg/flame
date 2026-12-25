@@ -70,7 +70,7 @@ Missing observations have no timing or token value. Only successful reads of `fl
 `read_skill_resource` calls across all Skills because rejected calls may
 omit arguments. Measure correct plain answers and admitted interactive
 answers separately. Every distribution reports its sample count, median and nearest-rank p90.
-Model steps, active time, tokens (including reasoning and cache reads)
+Model calls, active time, tokens (including reasoning and cache reads)
 and estimated costs by currency use complete Runtime usage. Keep costs
 from unsuccessful attempts when accounting for the actual evaluation.
 The table of block outcomes counts all candidate blocks, including failures.

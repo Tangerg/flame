@@ -83,7 +83,6 @@ describe("CLI Workbench Runtime ownership", () => {
     });
     expect(restored).toMatchObject({
       localCallsUsed: 0,
-      steps: detail.steps,
       activeMs: detail.activeMs,
       usage: detail.usage,
     });

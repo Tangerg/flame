@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -218,18 +219,14 @@ func (r *RunStore) Suspend(ctx context.Context, value rundomain.Run, segmentID i
 			return err
 		}
 	}
-	metrics, err := runMetricsRow(value.Metrics())
-	if err != nil {
-		return fmt.Errorf("sqlite: suspend run %q: %w", value.ID(), err)
-	}
 	commitSegmentID, commitIDValue := marker.databaseValues()
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if err := r.requireAdvance(ctx, "suspend", value); err != nil {
 			return err
 		}
 		res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = '', commit_segment_id = ?, commit_id = ?,
-		        steps = ?, active_duration_ns = ?, usage = ?, context_tokens = ?, updated_at = ?
-		 WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, commitSegmentID, commitIDValue, metrics.steps, metrics.durationNs, metrics.usage, value.ContextTokens(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID(), string(rundomain.Running), segmentID)
+		        active_duration_ns = ?, updated_at = ?
+		 WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, commitSegmentID, commitIDValue, value.ActiveDuration(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID(), string(rundomain.Running), segmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: suspend run %q: %w", value.ID(), err)
 		}
@@ -252,10 +249,6 @@ func (r *RunStore) Resume(ctx context.Context, replacement rundomain.Replacement
 	if expected.State() != rundomain.Waiting || next.State() != rundomain.Running {
 		return fmt.Errorf("sqlite: resume Run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
 	}
-	metrics, err := runMetricsRow(next.Metrics())
-	if err != nil {
-		return fmt.Errorf("sqlite: resume run %q: %w", next.ID(), err)
-	}
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if err := r.requireWorkspaceAdmission(ctx, expected.SessionID()); err != nil {
 			return err
@@ -263,9 +256,8 @@ func (r *RunStore) Resume(ctx context.Context, replacement rundomain.Replacement
 		if err := r.requireExpected(ctx, "resume", expected); err != nil {
 			return err
 		}
-		res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = ?, commit_segment_id = '', commit_id = '',
-		        steps = ?, active_duration_ns = ?, usage = ?, context_tokens = ?, updated_at = ?
-		 WHERE session_id = ? AND run_id = ? AND state = ? AND updated_at = ?`, next.ActiveSegmentID(), metrics.steps, metrics.durationNs, metrics.usage, next.ContextTokens(), next.UpdatedAt().UTC().UnixNano(), expected.SessionID(), expected.ID(), string(expected.State()), expected.UpdatedAt().UTC().UnixNano())
+		res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = ?, commit_segment_id = '', commit_id = '', updated_at = ?
+		 WHERE session_id = ? AND run_id = ? AND state = ? AND updated_at = ?`, next.ActiveSegmentID(), next.UpdatedAt().UTC().UnixNano(), expected.SessionID(), expected.ID(), string(expected.State()), expected.UpdatedAt().UTC().UnixNano())
 		if err != nil {
 			return fmt.Errorf("sqlite: resume run %q: %w", next.ID(), err)
 		}
@@ -301,39 +293,6 @@ func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.
 		}
 		if storedState != rundomain.Running || activeSegmentID != segmentID.String() {
 			return fmt.Errorf("sqlite: Run %q is %s in Segment %q, want running Segment %q", runID, state, activeSegmentID, segmentID)
-		}
-		return nil
-	})
-}
-
-func (r *RunStore) UpdateProgress(ctx context.Context, progressed rundomain.Run, commitID runs.CommitID) error {
-	segmentID := progressed.ActiveSegmentID()
-	if err := validateRunCommitIdentity(progressed.SessionID(), progressed.ID(), segmentID, commitID); err != nil {
-		return err
-	}
-	encoded, err := runMetricsRow(progressed.Metrics())
-	if err != nil {
-		return fmt.Errorf("sqlite: update Run progress for %q: %w", progressed.ID(), err)
-	}
-	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := r.requireAdvance(ctx, "update progress", progressed); err != nil {
-			return err
-		}
-		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs
-		    SET steps = ?, active_duration_ns = ?, usage = ?, context_tokens = ?, updated_at = ?,
-		        commit_segment_id = ?, commit_id = ?
-		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`,
-			encoded.steps, encoded.durationNs, encoded.usage, progressed.ContextTokens(), progressed.UpdatedAt().UTC().UnixNano(),
-			segmentID, commitID.String(), progressed.SessionID(), progressed.ID(), string(rundomain.Running), segmentID)
-		if err != nil {
-			return fmt.Errorf("sqlite: update Run progress for %q: %w", progressed.ID(), err)
-		}
-		changed, err := result.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect Run progress update for %q: %w", progressed.ID(), err)
-		}
-		if changed != 1 {
-			return fmt.Errorf("sqlite: update Run progress for %q lost its active-segment fence", progressed.ID())
 		}
 		return nil
 	})
@@ -418,10 +377,7 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 	if !found {
 		return fmt.Errorf("sqlite: %s run %q: Run was not found", operation, state.ID())
 	}
-	if err := state.Metrics().ValidateAdvanceFrom(current.Metrics()); err != nil {
-		return fmt.Errorf("sqlite: %s run %q: %w", operation, state.ID(), err)
-	}
-	if state.UpdatedAt().Before(current.UpdatedAt()) {
+	if state.ActiveDuration() < current.ActiveDuration() || state.UpdatedAt().Before(current.UpdatedAt()) {
 		return fmt.Errorf("sqlite: %s run %q: snapshot precedes the committed update", operation, state.ID())
 	}
 	return nil
@@ -434,10 +390,6 @@ func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runC
 	if !finished {
 		return fmt.Errorf("sqlite: %s Run %q has no ending", terminalizeOperation, value.ID())
 	}
-	metrics, err := runMetricsRow(value.Metrics())
-	if err != nil {
-		return fmt.Errorf("sqlite: %s run %q: %w", terminalizeOperation, value.ID(), err)
-	}
 	outcome, encodedEnding, err := encodeRunEnding(ending)
 	if err != nil {
 		return fmt.Errorf("sqlite: %s run %q: %w", terminalizeOperation, value.ID(), err)
@@ -445,10 +397,9 @@ func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runC
 	commitSegmentID, commitID := marker.databaseValues()
 	query := `UPDATE runs SET
 		   active_segment_id = '', commit_segment_id = ?, commit_id = ?,
-		   outcome = ?, ending = ?, steps = ?, active_duration_ns = ?,
-		   usage = ?, context_tokens = ?, message_mark = ?, finished_at = ?, updated_at = ?
+		   outcome = ?, ending = ?, active_duration_ns = ?, message_mark = ?, finished_at = ?, updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND ` + fence
-	args := []any{commitSegmentID, commitID, outcome, encodedEnding, metrics.steps, metrics.durationNs, metrics.usage, value.ContextTokens(), messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
+	args := []any{commitSegmentID, commitID, outcome, encodedEnding, value.ActiveDuration(), messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
 	args = append(args, fenceArgs...)
 	return r.db.write(ctx, func(ctx context.Context) error {
 		res, err := r.db.connection(ctx).ExecContext(ctx, query, args...)
@@ -462,6 +413,10 @@ func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runC
 		if n == 0 {
 			return fmt.Errorf("sqlite: %s run %q: Run changed after the application prepared its terminal state", terminalizeOperation, value.ID())
 		}
+		// What a finished Run used never changes again.
+		if err := r.db.abandonModelCalls(ctx, value.FinishedAt(), "the Run ended before the answer was recorded", `run_id = ?`, value.ID()); err != nil {
+			return err
+		}
 		if value.Lineage().IsChild() {
 			return nil
 		}
@@ -474,8 +429,12 @@ func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runC
 
 // An upsert would silently re-parent an existing Run, so an import that would do
 // so is refused.
-func (r *RunStore) Restore(ctx context.Context, value rundomain.Run) error {
-	row, err := encodeTerminalRun(value)
+func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error {
+	row, err := encodeTerminalRun(value.Run)
+	if err != nil {
+		return err
+	}
+	usage, err := encodeRunUsage(value.Usage)
 	if err != nil {
 		return err
 	}
@@ -488,12 +447,12 @@ func (r *RunStore) Restore(ctx context.Context, value rundomain.Run) error {
 		_, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
 		   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 		   outcome, provider, model, reasoning_effort, goal_incarnation_id,
-		   ending, steps, active_duration_ns, usage, context_tokens,
+		   ending, active_duration_ns, imported_usage,
 		   capabilities, max_model_calls,generation, message_mark, created_at, finished_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
 			row.Outcome, row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
-			row.Ending, row.Steps, row.DurationNs, row.Usage, row.ContextTokens,
+			row.Ending, row.ActiveDurationNS, usage,
 			row.Capabilities, row.MaxModelCalls, row.Generation, row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
 		if isPrimaryKeyViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, row.ID)

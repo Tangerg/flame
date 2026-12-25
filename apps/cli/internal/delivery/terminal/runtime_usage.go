@@ -18,7 +18,7 @@ type usageScreens struct {
 }
 
 func (u *usageScreens) ShowUsage(sessionID, argument string) error {
-	request := protocol.UsageReportRequest{GroupBy: []protocol.UsageDimension{protocol.UsageDay, protocol.UsageProvider, protocol.UsageModel, protocol.UsageOrigin, protocol.UsageProject}}
+	request := protocol.UsageReportRequest{GroupBy: []protocol.UsageDimension{protocol.UsageDay, protocol.UsageProvider, protocol.UsageModel, protocol.UsageUse, protocol.UsageProject}}
 	argument = strings.TrimSpace(argument)
 	window := "all time"
 	if argument != "" && !isAllArgument(argument) {
@@ -39,7 +39,7 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 			totals.rows = append(totals.rows, append([]string{"Current session"}, usageCells(session.Totals)...))
 		}
 		var traversal pagination.Traversal
-		buckets := factTable{columns: append([]factColumn{{title: "Day (UTC)"}, {title: "Model"}, {title: "Origin"}, {title: "Project"}}, usageColumns...)}
+		buckets := factTable{columns: append([]factColumn{{title: "Day (UTC)"}, {title: "Model"}, {title: "Purpose"}, {title: "Project"}}, usageColumns...)}
 		var detail string
 		query := request
 		for {
@@ -53,7 +53,7 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 				detail = strings.Join([]string{window, countedNoun(page.Sessions, "session"), countedNoun(page.Runs, "run")}, format.Separator)
 			}
 			for _, bucket := range page.Data {
-				buckets.rows = append(buckets.rows, append([]string{bucket.Day, bucket.Provider + "/" + bucket.Model, bucket.Origin, bucket.ProjectID}, usageCells(bucket)...))
+				buckets.rows = append(buckets.rows, append([]string{bucket.Day, bucket.Provider + "/" + bucket.Model, modelPurpose(bucket.Use), bucket.ProjectID}, usageCells(bucket.UsageSummary)...))
 			}
 			if err := traversal.Advance(page.NextCursor); err != nil {
 				return readerDocument{}, err
@@ -72,7 +72,7 @@ func (u *usageScreens) ShowUsage(sessionID, argument string) error {
 }
 
 var usageColumns = []factColumn{
-	{title: "Requests", number: true},
+	{title: "Calls", number: true},
 	{title: "Input", number: true},
 	{title: "Output", number: true},
 	{title: "Cache read", number: true},
@@ -82,31 +82,47 @@ var usageColumns = []factColumn{
 	{title: "Note"},
 }
 
-func usageCells(bucket protocol.UsageBucket) []string {
-	coverage, tokens := bucket.Coverage, bucket.Tokens
-	cells := []string{format.Thousands(int64(coverage.Possible))}
+func modelPurpose(use protocol.ModelUse) string {
+	switch use {
+	case protocol.ModelUseInteraction:
+		return "conversation"
+	case protocol.ModelUseUtility:
+		return "background work"
+	case protocol.ModelUseIndependent:
+		return "plugin"
+	default:
+		return string(use)
+	}
+}
+
+func usageCells(usage protocol.UsageSummary) []string {
+	var tokens protocol.TokenUsage
+	if usage.Tokens != nil {
+		tokens = *usage.Tokens
+	}
+	cells := []string{format.Thousands(usage.Calls)}
 	for _, amount := range []string{tokens.Input, tokens.Output, tokens.CacheRead, tokens.CacheWrite, tokens.Reasoning} {
 		cells = append(cells, format.Digits(amount))
 	}
 	var cost string
-	if tokens.Cost != nil {
-		cost = format.Amount(*tokens.Cost)
+	if usage.Cost != nil {
+		cost = format.Amount(*usage.Cost)
 	}
-	running := coverage.Possible - coverage.Settled - coverage.Failed - coverage.Unknown
+	running := usage.Calls - usage.Completed - usage.Failed - usage.Unknown
 	var gaps []string
 	for _, gap := range []struct {
-		count int
+		count int64
 		state string
 	}{
 		{running, "running"},
-		{coverage.Failed, "failed"},
-		{coverage.Unknown, "unconfirmed"},
-		// Neither a running request nor one without usage can have a price.
-		{coverage.Possible - coverage.Reported - running, "without usage"},
-		{coverage.Reported - coverage.Priced, "without a price"},
+		{usage.Failed, "failed"},
+		{usage.Unknown, "unconfirmed"},
+		// Neither a running call nor one without usage can have a price.
+		{usage.Calls - usage.Reported - running, "without usage"},
+		{usage.Reported - usage.Priced, "without a price"},
 	} {
 		if gap.count > 0 {
-			gaps = append(gaps, format.Thousands(int64(gap.count))+" "+gap.state)
+			gaps = append(gaps, format.Thousands(gap.count)+" "+gap.state)
 		}
 	}
 	return append(cells, cost, strings.Join(gaps, format.Separator))

@@ -109,7 +109,7 @@
           },
           {
             "title": "Not started",
-            "field": "/latestRefusal/message"
+            "field": "/latestRefusal"
           },
           {
             "title": "Workspace",

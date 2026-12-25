@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -78,12 +79,39 @@ func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) (
 	})
 }
 
-// Only the physical endpoint of the admitted conversation call can attest
-// to delivery. Independent calls and child executions have different owners.
+// Only the model call that carries the input can attest to its delivery.
 const inputEvidence = `
-    i.archived_observation IS NOT NULL OR EXISTS(SELECT 1 FROM visible_model_attempts m WHERE m.caller_id=i.applied_call_id AND m.run_id=i.run_id),
-    coalesce(i.archived_observation='included',0) OR EXISTS(SELECT 1 FROM visible_model_attempts m WHERE m.caller_id=i.applied_call_id AND m.run_id=i.run_id
-        AND m.outcome_evidence IS NOT NULL)`
+    i.archived_observation IS NOT NULL OR EXISTS(SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id),
+    coalesce(i.archived_observation='included',0) OR EXISTS(SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id
+        AND m.response IS NOT NULL)`
+
+// RecordInputDispatch names the model call that carries inputs of a Run.
+func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identity.RunID, dispatch runs.InputDispatch) error {
+	return t.db.write(ctx, func(ctx context.Context) error {
+		if dispatch.Opening {
+			// Automatic Goal rounds have no opening user item.
+			if _, err := t.db.connection(ctx).ExecContext(ctx, `UPDATE session_inputs SET applied_call_id=?
+                WHERE run_id=? AND origin=? AND applied_call_id IS NULL`, dispatch.CallID, runID, transcript.UserInputOpening); err != nil {
+				return err
+			}
+		}
+		for _, item := range dispatch.Items {
+			result, err := t.db.connection(ctx).ExecContext(ctx, `UPDATE session_inputs SET applied_call_id=?
+              WHERE run_id=? AND item_id=? AND applied_call_id IS NULL`, dispatch.CallID, runID, item)
+			if err != nil {
+				return err
+			}
+			unapplied, err := rowsAffected(result)
+			if err != nil {
+				return err
+			}
+			if !unapplied {
+				return fmt.Errorf("sqlite: input %q is not waiting for a model call", item)
+			}
+		}
+		return nil
+	})
+}
 
 func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
 	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.command_key,CASE WHEN ? THEN i.archived_body END,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `

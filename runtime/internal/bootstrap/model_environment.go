@@ -9,7 +9,8 @@ import (
 type modelEnvironment struct {
 	registry          models.ProviderRegistry
 	utilityRole       models.RoleStore
-	chatResolver      *modeladapter.ObservedResolver
+	chats             *modeladapter.ChatResolver
+	journaledChats    *modeladapter.JournaledResolver
 	utilityModel      *modeladapter.UtilityWriter
 	embeddingResolver *modeladapter.EmbeddingResolver
 	liveEmbedder      *modeladapter.RoleEmbedder
@@ -18,15 +19,15 @@ type modelEnvironment struct {
 
 func buildModelEnvironment(cfg assemblyConfig, providers modelProviderAdapters, publish invalidation.Publish) (modelEnvironment, error) {
 	registry := modeladapter.WithLaunchConnections(cfg.stores.Providers, cfg.connections)
-	resolver, err := modeladapter.NewChatResolver(registry, providers)
+	chats, err := modeladapter.NewChatResolver(registry, providers)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
-	journal, err := modeladapter.NewEndpointJournal(cfg.stores.ModelInvocations, publish)
+	journal, err := modeladapter.NewCallJournal(cfg.stores.ModelCalls, publish)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
-	chatResolver, err := modeladapter.NewObservedResolver(resolver, journal)
+	journaledChats, err := modeladapter.NewJournaledResolver(chats, journal)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
@@ -46,7 +47,8 @@ func buildModelEnvironment(cfg assemblyConfig, providers modelProviderAdapters, 
 	return modelEnvironment{
 		registry:          registry,
 		utilityRole:       modeladapter.WithLaunchModel(cfg.stores.UtilityRole, cfg.utilityModel),
-		chatResolver:      chatResolver,
+		chats:             chats,
+		journaledChats:    journaledChats,
 		embeddingResolver: embeddingResolver,
 		liveEmbedder:      liveEmbedder,
 		capabilities:      capabilities,

@@ -19,7 +19,6 @@ const (
 	ActorOwner     ActorKind = "owner"
 	ActorComponent ActorKind = "component"
 	ActorBackend   ActorKind = "backend"
-	ActorRuntime   ActorKind = "runtime"
 )
 
 type Actor struct {

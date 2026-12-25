@@ -68,8 +68,8 @@ says how they ended, for the transcript and for the model.
 The Item of the call is the only record of an unknown outcome. The Session reads
 from its Items what holds it, and [the user's acknowledgement](../internal/application/agent/sessions/acknowledgement.go)
 is written on the same Item, so a fork, an archive and a restart carry both.
-A lost model reply is a failed call. Its physical attempt stays unknown in the
-ledger, which holds no Session.
+A lost model reply fails its Run. The call stays unknown in the record of model
+calls, which holds no Session.
 
 ### When a reply is lost
 
@@ -111,13 +111,13 @@ for the public contract.
 execution facts and owns admission, interruption, cancellation and recovery.
 The [execution adapter](../internal/adapter/run/execution) binds those facts to
 Scope's Program, Effect log and checkpoints. A Scope Effect identifies work in
-a tree. A logical invocation identifies the model or Tool operation in Runtime.
-A physical provider attempt records one actual call. Keep those identities
-separate when tracing a retry or computing [usage](../internal/domain/run/accounting).
-An in-flight attempt retains an admission digest until settlement. Replacing
-or deleting its history can revoke the request and response immediately.
-A late title or utility result still settles its original charge, with no
-authority to repopulate the retired history.
+a tree. Every request that leaves for a model has [one record](../internal/domain/modelcall)
+under the ID of the operation that makes it, and all [usage](../internal/domain/modelcall/usage.go)
+is added up from these records. The end of a Run also ends its calls that are
+still open, so what a finished Run used never changes. Replacing or deleting a
+history removes what its calls sent and received at once. A late title or
+utility result still settles its original charge, with no authority to
+repopulate the retired history.
 
 An execution fact produces a transient preview or at most one durable write.
 When a write carries a Run, its state selects the operation. A running Run
@@ -187,9 +187,9 @@ the same open request and Item.
 - **After a crash** inspect the retained tree and durable evidence before
   dispatch. [Cold recovery](../internal/adapter/run/execution/cold_recovery.go)
   checks the original sources and proposals. [Tool receipt recovery](../internal/adapter/run/execution/tool_receipts.go)
-  can settle an existing Effect without repeating the business action. A
-  captured model response and its usage must likewise be accounted for once.
-  An interrupted endpoint alone cannot prove the provider returned a result.
+  can settle an existing Effect without repeating the business action. A model
+  call that the stopped process left open ends as unknown. A call that was
+  answered keeps its answer and its usage, also when its Run is lost.
 
 A completed Tool attempt owns one exact model result and its publication
 digest. The invocation and its Item settle together. Only one attempt per

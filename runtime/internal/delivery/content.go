@@ -170,8 +170,8 @@ func (s *Handler) readContent(ctx context.Context, ref string) (operation.Staged
 	if strings.HasPrefix(ref, assetPrefix) {
 		return s.readAssetContent(ctx, ref)
 	}
-	if strings.HasPrefix(ref, attemptPrefix) {
-		return s.readAttemptContent(ctx, ref)
+	if strings.HasPrefix(ref, exchangePrefix) {
+		return s.readExchangeContent(ctx, ref)
 	}
 	if strings.HasPrefix(ref, itemContentPrefix) {
 		return s.readItemContent(ctx, ref)

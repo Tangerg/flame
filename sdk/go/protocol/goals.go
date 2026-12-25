@@ -48,10 +48,10 @@ type GoalReason struct {
 	Explanation string                      `json:"explanation,omitempty"`
 }
 
+// GoalUsage counts the finished Runs of a Goal and adds up their model calls.
 type GoalUsage struct {
-	Runs  string     `json:"runs"`
-	Calls string     `json:"calls"`
-	Usage TokenUsage `json:"usage"`
+	Runs int `json:"runs"`
+	UsageSummary
 }
 type StartGoalRequest struct {
 	SessionKey

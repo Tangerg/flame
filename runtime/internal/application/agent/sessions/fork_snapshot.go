@@ -42,7 +42,7 @@ type forkSnapshotProjection struct {
 	source      ForkMaterial
 	childID     identity.SessionID
 	boundary    ForkBoundary
-	runByID     map[identity.RunID]run.Run
+	runByID     map[identity.RunID]HistoryRun
 	runIDs      map[identity.RunID]identity.RunID
 	itemIDs     map[identity.ItemID]identity.ItemID
 	forked      ForkMaterial
@@ -55,7 +55,7 @@ func newForkSnapshotProjection(
 	boundary ForkBoundary,
 ) *forkSnapshotProjection {
 	childID := child.ID()
-	runByID := make(map[identity.RunID]run.Run, len(source.Runs))
+	runByID := make(map[identity.RunID]HistoryRun, len(source.Runs))
 	for _, value := range source.Runs {
 		runByID[value.ID()] = value
 	}
@@ -86,7 +86,7 @@ func (projection *forkSnapshotProjection) selectRuns() error {
 		origin := &projection.forked.Origin
 		origin.Runs = append(origin.Runs, RunCopy{Original: sourceID, Copy: projection.runIDs[sourceID]})
 	}
-	projection.forked.Runs = make([]run.Run, 0, len(projection.boundary.RunIDs))
+	projection.forked.Runs = make([]HistoryRun, 0, len(projection.boundary.RunIDs))
 	return nil
 }
 
@@ -110,7 +110,7 @@ func (projection *forkSnapshotProjection) copyRuns() error {
 		if err != nil {
 			return fmt.Errorf("sessions: copy fork run %q: %w", sourceID, err)
 		}
-		projection.forked.Runs = append(projection.forked.Runs, copied)
+		projection.forked.Runs = append(projection.forked.Runs, HistoryRun{Run: copied, Usage: value.Usage})
 	}
 	return nil
 }

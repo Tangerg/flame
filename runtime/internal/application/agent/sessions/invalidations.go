@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -10,7 +9,7 @@ func (c *Coordinator) publishSessionMoved(sessionID identity.SessionID) {
 	c.invalidations.Notify(invalidation.InSession(invalidation.Sessions, sessionID))
 }
 
-func (c *Coordinator) publishRunsMoved(sessionID identity.SessionID, copied []run.Run) {
+func (c *Coordinator) publishRunsMoved(sessionID identity.SessionID, copied []HistoryRun) {
 	runIDs := make([]identity.RunID, len(copied))
 	for index, value := range copied {
 		runIDs[index] = value.ID()

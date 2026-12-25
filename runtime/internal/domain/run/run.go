@@ -3,6 +3,7 @@ package run
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -43,8 +44,7 @@ type Run struct {
 	modelSelection    flamemodel.Selection
 	goalIncarnationID goalref.IncarnationID
 	lifecycle         Lifecycle
-	metrics           Metrics
-	contextTokens     int64
+	activeDuration    time.Duration
 	capabilities      Capabilities
 	maxModelCalls     int64
 	generation        Generation
@@ -59,8 +59,7 @@ type Snapshot struct {
 	ModelSelection    flamemodel.Selection
 	GoalIncarnationID goalref.IncarnationID
 	Lifecycle         Lifecycle
-	Metrics           Metrics
-	ContextTokens     int64
+	ActiveDuration    time.Duration
 	Capabilities      Capabilities
 	MaxModelCalls     int64
 	Generation        Generation
@@ -85,8 +84,7 @@ func Restore(snapshot Snapshot) (Run, error) {
 	run := Run{
 		sessionID: snapshot.SessionID, id: snapshot.ID, lineage: snapshot.Lineage,
 		modelSelection: snapshot.ModelSelection, goalIncarnationID: snapshot.GoalIncarnationID,
-		metrics: snapshot.Metrics, contextTokens: snapshot.ContextTokens,
-		capabilities:  snapshot.Capabilities.Clone(),
+		activeDuration: snapshot.ActiveDuration, capabilities: snapshot.Capabilities.Clone(),
 		maxModelCalls: snapshot.MaxModelCalls, generation: snapshot.Generation.Clone(),
 		createdAt: snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
 	}
@@ -96,7 +94,10 @@ func Restore(snapshot Snapshot) (Run, error) {
 	if err := run.generation.Validate(); err != nil {
 		return Run{}, fmt.Errorf("run: generation: %w", err)
 	}
-	if err := run.validateAccrual(); err != nil {
+	if run.activeDuration < 0 {
+		return Run{}, errors.New("run: active duration must not be negative")
+	}
+	if err := run.capabilities.Validate(); err != nil {
 		return Run{}, err
 	}
 	if err := validateRootOwnership(run.lineage, run.goalIncarnationID, run.capabilities, run.maxModelCalls); err != nil {
@@ -150,7 +151,7 @@ func (r Run) sameIdentity(other Run) bool {
 }
 
 func (r Run) sameProgress(other Run) bool {
-	if !r.metrics.Equal(other.metrics) || r.contextTokens != other.contextTokens {
+	if r.activeDuration != other.activeDuration {
 		return false
 	}
 	if terminal, ok := r.lifecycle.(Termination); ok {
@@ -182,16 +183,6 @@ func (r Run) validateIdentity() error {
 		return fmt.Errorf("run: %w", err)
 	}
 	return r.lineage.Validate(r.id)
-}
-
-func (r Run) validateAccrual() error {
-	if err := r.metrics.Validate(); err != nil {
-		return err
-	}
-	if r.contextTokens < 0 {
-		return errors.New("run: context tokens must not be negative")
-	}
-	return r.capabilities.Validate()
 }
 
 func validateRootOwnership(lineage Lineage, goalIncarnationID goalref.IncarnationID, capabilities Capabilities, maxModelCalls int64) error {
@@ -236,24 +227,15 @@ func (r Run) withTermination(t Termination) (Run, error) {
 	return r, nil
 }
 
-func (r Run) AdvanceProgress(metrics Metrics, contextTokens int64, updatedAt time.Time) (Run, error) {
-	if !r.State().IsOpen() {
-		return Run{}, fmt.Errorf("run: cannot advance progress from state %q", r.State())
+// Worked adds the time its active Segment worked, before the Run parks or ends.
+func (r Run) Worked(segment time.Duration) (Run, error) {
+	if r.State() != Running {
+		return Run{}, fmt.Errorf("run: %s Run has no active Segment", r.State())
 	}
-	if err := metrics.ValidateAdvanceFrom(r.metrics); err != nil {
-		return Run{}, err
+	if segment < 0 || segment > math.MaxInt64-r.activeDuration {
+		return Run{}, errors.New("run: active duration is out of range")
 	}
-	if contextTokens < 0 {
-		return Run{}, errors.New("run: context tokens must not be negative")
-	}
-	if err := r.validateTransitionTime(updatedAt); err != nil {
-		return Run{}, err
-	}
-	r.metrics = metrics
-	if contextTokens > 0 {
-		r.contextTokens = contextTokens
-	}
-	r.updatedAt = updatedAt.UTC()
+	r.activeDuration += segment
 	return r, nil
 }
 
@@ -400,8 +382,7 @@ func (r Run) Loss() (Loss, bool) {
 	return lost.Loss, ok
 }
 
-func (r Run) Metrics() Metrics     { return r.metrics }
-func (r Run) ContextTokens() int64 { return r.contextTokens }
+func (r Run) ActiveDuration() time.Duration { return r.activeDuration }
 
 func (r Run) Capabilities() Capabilities { return r.capabilities.Clone() }
 

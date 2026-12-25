@@ -10,16 +10,23 @@
     "replace": true
   },
   "used": {
-    "runs": "3",
-    "calls": "47",
-    "usage": {
-      "completeness": "complete",
+    "runs": 3,
+    "calls": 47,
+    "completed": 47,
+    "failed": 0,
+    "unknown": 0,
+    "reported": 47,
+    "priced": 47,
+    "tokens": {
       "input": "321",
       "output": "110",
-      "cost": {
-        "amount": "0.42",
-        "currency": "USD"
-      }
+      "cacheRead": "0",
+      "cacheWrite": "0",
+      "reasoning": "0"
+    },
+    "cost": {
+      "currency": "USD",
+      "amount": "0.42"
     }
   },
   "createdAt": "2026-07-22T09:30:00Z",

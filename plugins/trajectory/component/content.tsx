@@ -8,6 +8,8 @@ import {
 import {
   imageLabels,
   codeLabels,
+  SnapshotStatus,
+  useRuntimeSnapshot,
   type SessionComponentContext,
   type Translate,
 } from "@flame/component-sdk";
@@ -233,6 +235,44 @@ function RecordedBlocks({
   });
 }
 
+interface ModelAnswer {
+  message?: { parts: readonly { text?: string }[] };
+}
+
+function answeredText(bytes: Uint8Array) {
+  const answer = JSON.parse(new TextDecoder().decode(bytes)) as ModelAnswer;
+  return answer.message?.parts.map(({ text = "" }) => text).join("") ?? "";
+}
+
+function RecordedAnswer({
+  content,
+  context,
+  t,
+}: {
+  content: Content;
+  context: SessionComponentContext;
+  t: Translate;
+}) {
+  // A recorded answer never changes, so there is nothing to follow.
+  const answer = useRuntimeSnapshot(
+    context,
+    [],
+    async (signal) =>
+      answeredText(await context.runtime.content.read(content, signal)),
+    content.sha256,
+  );
+  return (
+    <>
+      <SnapshotStatus snapshot={answer} failed={t("read.failed")} t={t} />
+      {answer.value && (
+        <RecordedProse label={t("evidence.output")}>
+          {answer.value}
+        </RecordedProse>
+      )}
+    </>
+  );
+}
+
 export function RecordedContent({
   row,
   context,
@@ -244,12 +284,10 @@ export function RecordedContent({
   t: Translate;
   fmt: Formatters;
 }) {
-  if (row.kind === "invocation")
+  if (row.kind === "modelCall")
     return (
-      row.call.observedText && (
-        <RecordedProse label={t("evidence.output")}>
-          {row.call.observedText}
-        </RecordedProse>
+      row.call.response && (
+        <RecordedAnswer content={row.call.response} context={context} t={t} />
       )
     );
   if (row.kind !== "item") return null;

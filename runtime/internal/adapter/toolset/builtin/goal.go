@@ -85,9 +85,9 @@ type goalView struct {
 }
 
 type usageView struct {
-	Runs    int      `json:"runs"`
-	CostUSD *float64 `json:"cost_usd,omitzero"`
-	Steps   int      `json:"steps"`
+	Runs       int      `json:"runs"`
+	ModelCalls int64    `json:"model_calls"`
+	CostUSD    *float64 `json:"cost_usd,omitzero"`
 }
 
 // Assembled after the Goal Driver because starting a Goal consumes the later-built
@@ -229,9 +229,9 @@ func viewOf(g goal.Goal) goalView {
 		Model:           selection.Model(),
 		ReasoningEffort: selection.ReasoningEffort(),
 		Usage: usageView{
-			Runs:    used.Runs,
-			CostUSD: used.Cost.OptionalUSD(),
-			Steps:   used.Steps,
+			Runs:       used.Runs,
+			ModelCalls: used.Calls,
+			CostUSD:    used.Cost.OptionalUSD(),
 		},
 		CreatedAt: g.CreatedAt(),
 		UpdatedAt: g.UpdatedAt(),

@@ -56,7 +56,7 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 		t.Fatal(err)
 	}
 	stopped, err := api.query[*protocol.GoalSlot](ctx, "goals.get", request)
-	if err != nil || stopped.Current == nil || stopped.Current.Status != protocol.GoalPaused || stopped.Current.Used.Runs != "1" {
+	if err != nil || stopped.Current == nil || stopped.Current.Status != protocol.GoalPaused || stopped.Current.Used.Runs != 1 {
 		t.Fatalf("Goal after Stop = %+v, %v; want paused with only the Goal-owned Run charged", stopped, err)
 	}
 }

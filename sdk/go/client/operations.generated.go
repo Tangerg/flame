@@ -100,12 +100,6 @@ func (r *Client) CreateProject(ctx context.Context, request protocol.CreateProje
 func (r *Client) UpdateProject(ctx context.Context, request protocol.UpdateProjectRequest, options protocol.CommandOptions) (*protocol.Project, error) {
 	return r.invoke[protocol.UpdateProjectRequest, *protocol.Project](ctx, "projects.update", request, options)
 }
-func (r *Client) ListAttempts(ctx context.Context, request protocol.ListAttemptsRequest) (*protocol.Page[protocol.Attempt], error) {
-	return r.invoke[protocol.ListAttemptsRequest, *protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", request, protocol.CommandOptions{})
-}
-func (r *Client) ListInvocations(ctx context.Context, request protocol.ListInvocationsRequest) (*protocol.Page[protocol.Invocation], error) {
-	return r.invoke[protocol.ListInvocationsRequest, *protocol.Page[protocol.Invocation]](ctx, "invocations.list", request, protocol.CommandOptions{})
-}
 func (r *Client) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.Started, error) {
 	return r.invoke[protocol.StartRunRequest, *protocol.Started](ctx, "runs.start", request, options)
 }
@@ -123,6 +117,9 @@ func (r *Client) GetRun(ctx context.Context, request protocol.GetRunRequest) (*p
 }
 func (r *Client) ListRuns(ctx context.Context, request protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
 	return r.invoke[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, "runs.list", request, protocol.CommandOptions{})
+}
+func (r *Client) GetModelCall(ctx context.Context, request protocol.GetModelCallRequest) (*protocol.ModelCall, error) {
+	return r.invoke[protocol.GetModelCallRequest, *protocol.ModelCall](ctx, "modelCalls.get", request, protocol.CommandOptions{})
 }
 func (r *Client) ListRequests(ctx context.Context, request protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
 	return r.invoke[protocol.ListRequestsRequest, *protocol.Page[protocol.Request]](ctx, "requests.list", request, protocol.CommandOptions{})

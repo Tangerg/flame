@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.0962ac800cdbeae7276a8fa33cde4c33573838d75747a9c74038404613e2eee1` · 136 methods
+Protocol `flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd` · 135 methods
 
 ## Methods
 
@@ -19,7 +19,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `shells.watch` | subscription | stream | none | none | — | — | `not_found`, `output_released`, `offset_invalid` |
 | `shells.stop` | command | unary | ownerRuntime | none | — | — | `not_found`, `output_released` |
 | `shells.release` | command | unary | ownerRuntime | none | — | — | `not_found`, `shell_running`, `version_conflict` |
-| `trajectory.list` | query | unary | none | cursor | `runs.list`, `items.list`, `invocations.list`, `invocations.attempts` | `childRuns` | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `trajectory.list` | query | unary | none | cursor | `runs.list`, `items.list`, `modelCalls.get` | `childRuns` | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `sessions.setDefaults` | command | unary | ownerRuntime | none | — | — | `not_found`, `model_unavailable`, `version_conflict` |
 | `sessions.setFavorite` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `sessions.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -43,14 +43,13 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.get` | query | unary | none | none | — | — | `not_found` |
 | `projects.create` | command | unary | ownerRuntime | none | — | — | — |
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
-| `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid`, `plugin_refused` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
 | `runs.get` | query | unary | none | none | — | — | `history_changed`, `not_found`, `capability_unavailable` |
 | `runs.list` | query | unary | none | cursor | — | `childRuns` | `history_changed`, `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `modelCalls.get` | query | unary | none | none | — | — | `not_found`, `history_changed` |
 | `requests.list` | query | unary | none | cursor | — | — | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `requests.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `request_closed` |
 | `requests.openSet` | query | unary | none | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_finished` |
@@ -668,8 +667,8 @@ TypeScript validator from this single registry projection.
 | `GetBackgroundRequest` | `projectId` | `maxLength(256)` |
 | `BackgroundPolicy` | `version` | `nonEmpty` |
 | `Archive` | `format` | `pattern("^flame\\.session$")` |
-| `Archive` | `revision` | `pattern("^flame\\.archive\\.5$")` |
-| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.5$")` |
+| `Archive` | `revision` | `pattern("^flame\\.archive\\.6$")` |
+| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.6$")` |
 | `ArchiveSession` | `id` | `nonEmpty` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |
@@ -763,19 +762,11 @@ TypeScript validator from this single registry projection.
 | `ListRequestsRequest` | `sessionId` | `maxLength(256)` |
 | `ListRequestsRequest` | `rootRunId` | `identity` |
 | `ListRequestsRequest` | `rootRunId` | `maxLength(256)` |
-| `ListInvocationsRequest` | `runId` | `nonEmpty` |
-| `ListInvocationsRequest` | `runId` | `identity` |
-| `ListInvocationsRequest` | `runId` | `maxLength(256)` |
-| `ListAttemptsRequest` | `callId` | `nonEmpty` |
-| `ListAttemptsRequest` | `callId` | `identity` |
-| `ListAttemptsRequest` | `callId` | `maxLength(256)` |
-| `Attempt` | `callId` | `nonEmpty` |
-| `Attempt` | `id` | `nonEmpty` |
-| `Invocation` | `runId` | `nonEmpty` |
-| `Invocation` | `runId` | `identity` |
-| `Invocation` | `runId` | `maxLength(256)` |
-| `Invocation` | `firstOutputMs` | `nonNegative` |
-| `Invocation` | `id` | `nonEmpty` |
+| `GetModelCallRequest` | `callId` | `nonEmpty` |
+| `GetModelCallRequest` | `callId` | `identity` |
+| `GetModelCallRequest` | `callId` | `maxLength(256)` |
+| `ModelCall` | `id` | `nonEmpty` |
+| `ModelCall` | `firstOutputMs` | `nonNegative` |
 | `GetPlanRequest` | `sessionId` | `nonEmpty` |
 | `GetPlanRequest` | `sessionId` | `identity` |
 | `GetPlanRequest` | `sessionId` | `maxLength(256)` |
@@ -836,12 +827,14 @@ TypeScript validator from this single registry projection.
 | `SearchFilesRequest` | `query` | `nonEmpty` |
 | `UsageReport` | `sessions` | `nonNegative` |
 | `UsageReport` | `runs` | `nonNegative` |
-| `UsageCoverage` | `possible` | `nonNegative` |
-| `UsageCoverage` | `settled` | `nonNegative` |
-| `UsageCoverage` | `failed` | `nonNegative` |
-| `UsageCoverage` | `unknown` | `nonNegative` |
-| `UsageCoverage` | `reported` | `nonNegative` |
-| `UsageCoverage` | `priced` | `nonNegative` |
+| `UsageSummary` | `calls` | `nonNegative` |
+| `UsageSummary` | `completed` | `nonNegative` |
+| `UsageSummary` | `failed` | `nonNegative` |
+| `UsageSummary` | `unknown` | `nonNegative` |
+| `UsageSummary` | `reported` | `nonNegative` |
+| `UsageSummary` | `priced` | `nonNegative` |
+| `TokenUsage` | `input` | `nonEmpty` |
+| `TokenUsage` | `output` | `nonEmpty` |
 | `Annotation` | `id` | `nonEmpty` |
 | `Annotation` | `sessionId` | `nonEmpty` |
 | `Annotation` | `digest` | `nonEmpty` |
@@ -1133,8 +1126,7 @@ TypeScript validator from this single registry projection.
 | `GoalTarget` | `version` | `nonEmpty` |
 | `Goal` | `objective` | `pattern("\\S")` |
 | `Goal` | `maxModelCalls` | `positive` |
-| `GoalUsage` | `runs` | `pattern("^(0|[1-9][0-9]*)$")` |
-| `GoalUsage` | `calls` | `pattern("^(0|[1-9][0-9]*)$")` |
+| `GoalUsage` | `runs` | `nonNegative` |
 | `GoalEnd` | `goalId` | `nonEmpty` |
 | `GoalEnd` | `goalId` | `identity` |
 | `GoalEnd` | `goalId` | `maxLength(128)` |
@@ -1315,15 +1307,15 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `sessions.watch`, `sessions.snapshot`
 - **`component_access_is_composed_by_the_host`** — An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.
   - maintained by: `host.acquire`, `runtime.describe`, `plugins.contract`, `plugins.call`, `plugins.stream`
-- **`model_dispatch_requires_transport_evidence`** — A proven unsent request consumes no physical attempt. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.
-  - maintained by: `invocations.attempts`, `runs.get`, `runs.recovery`, `runs.admission`
+- **`model_dispatch_requires_transport_evidence`** — A proven unsent request is no model call. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.
+  - maintained by: `modelCalls.get`, `runs.get`, `runs.recovery`, `runs.admission`
 - **`moves_invalidate_previous_and_current_membership`** — A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.
   - maintained by: `runtime.watch`, `sessions.update`, `sessions.delete`, `history.restore`
 - **`command_registration_and_delivery_are_distinct`** — A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.
   - maintained by: `content.stage`, `commands.get`, `commands.retire`
 - **`receipt_verification_is_independent_of_disclosure`** — The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.
   - maintained by: `commands.get`, `plugins.call`, `plugins.stream`
-- **`local_model_attempts_are_never_imported`** — History can retain steps and elapsed work across stores. Physical dispatches counted by localCallsUsed remain with their originating store.
+- **`model_calls_are_never_imported`** — History keeps what its Runs used and how long they worked. The model calls counted by localCallsUsed remain with the store that made them.
   - maintained by: `runs.get`, `history.restore`, `usage.report`
 - **`session_has_at_most_one_open_run`** — Two concurrently-appending Runs would interleave one session's history, and the second would read a transcript the first had not finished writing.
   - maintained by: `runs.admission`, `runsegment.opening`

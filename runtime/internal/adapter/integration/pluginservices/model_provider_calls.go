@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -72,7 +71,7 @@ func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.Cont
 	if err != nil {
 		return nil, err
 	}
-	return providerMethod(ctx, use, method, "", connection)
+	return providerMethod(ctx, use, method, connection)
 }
 
 func (p *ModelProviders) Verify(ctx context.Context, source extension.ContributionSource, entry provider.Provider) (returned error) {
@@ -88,7 +87,7 @@ func (p *ModelProviders) Verify(ctx context.Context, source extension.Contributi
 	if err != nil {
 		return err
 	}
-	_, err = providerMethod(ctx, use, method, "", connection)
+	_, err = providerMethod(ctx, use, method, connection)
 	return err
 }
 
@@ -98,15 +97,11 @@ func (p *providerChat) Call(ctx context.Context, request *chat.Request) (*chat.R
 	if err := request.Validate(); err != nil {
 		return nil, notExecuted(err)
 	}
-	caller, found := framecall.InvocationFrom(ctx)
-	if !found {
-		return nil, notExecuted(errInvocationRequired)
-	}
 	method, err := modelprovider.CallMethod()
 	if err != nil {
 		return nil, notExecuted(err)
 	}
-	result, err := providerMethod(ctx, p.use, method, caller.ID, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
+	result, err := providerMethod(ctx, p.use, method, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
 	if err != nil {
 		return nil, exchangeFailure(err)
 	}
@@ -132,11 +127,6 @@ func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Reques
 		sender.fail(notExecuted(err))
 		return
 	}
-	caller, found := framecall.InvocationFrom(ctx)
-	if !found {
-		sender.fail(notExecuted(errInvocationRequired))
-		return
-	}
 	method, err := modelprovider.StreamMethod()
 	if err != nil {
 		sender.fail(notExecuted(err))
@@ -148,7 +138,8 @@ func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Reques
 		return
 	}
 	defer leave()
-	calling, err = providerContext(calling, p.use.binding, caller.ID)
+	id := uuid.NewString()
+	calling, err = providerContext(calling, p.use.binding, id)
 	if err != nil {
 		sender.fail(notExecuted(err))
 		return
@@ -167,7 +158,7 @@ func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Reques
 	var receipt modelprovider.StreamReceipt
 	err = borrowed.Call(calling, p.use.binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
 		var err error
-		receipt, err = method.Command(ctx, service, caller.ID, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request}, relay.chunk)
+		receipt, err = method.Command(ctx, service, id, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request}, relay.chunk)
 		return err
 	})
 	switch {
@@ -232,7 +223,7 @@ func (p *providerCounter) CountInputTokens(ctx context.Context, request *chat.Re
 	if err != nil {
 		return 0, notExecuted(err)
 	}
-	result, err := providerMethod(ctx, p.use, method, uuid.NewString(), modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
+	result, err := providerMethod(ctx, p.use, method, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
 	if err != nil {
 		return 0, exchangeFailure(err)
 	}
@@ -251,16 +242,12 @@ func (p *providerEmbedding) Call(ctx context.Context, request *embedding.Request
 	if err := request.Validate(); err != nil {
 		return nil, notExecuted(err)
 	}
-	caller, found := framecall.InvocationFrom(ctx)
-	if !found {
-		return nil, notExecuted(errInvocationRequired)
-	}
 	method, err := modelprovider.EmbedMethod()
 	if err != nil {
 		return nil, err
 	}
 	input := modelprovider.EmbeddingRequest{Handle: p.use.handle, Request: *request.Clone()}
-	result, err := providerMethod(ctx, p.use, method, caller.ID, input)
+	result, err := providerMethod(ctx, p.use, method, input)
 	if err != nil {
 		return nil, exchangeFailure(err)
 	}

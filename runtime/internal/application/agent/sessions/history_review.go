@@ -50,7 +50,7 @@ func (c *Coordinator) ReviewHistory(ctx context.Context, selection HistorySelect
 		return out, err
 	}
 	out.Workspace = material.Session.Workspace()
-	timeline := transcript.TimelineFromRuns(material.Runs)
+	timeline := transcript.TimelineFromRuns(runsOf(material.Runs))
 	through, err := timeline.ResolveRoot(selection.RunID, selection.Before, selection.Latest)
 	if err != nil {
 		return out, err

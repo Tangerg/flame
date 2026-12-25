@@ -1,26 +1,35 @@
-import type { UsageBucket, UsageReport, UsageReportRequest } from "@flame/runtime-client/wire";
+import type {
+  ModelCall,
+  ModelCallState,
+  ModelUse,
+  TokenUsage,
+  UsageBucket,
+  UsageReport,
+  UsageReportRequest,
+  UsageSummary,
+} from "@flame/runtime-client/wire";
 
 const DAY = 86_400_000;
 const MODELS = [
   { provider: "anthropic", model: "claude-opus-5-6", input: 5, output: 25, share: 0.5 },
   { provider: "openai", model: "gpt-5.6-sol", input: 2, output: 14, share: 0.3 },
   { provider: "anthropic", model: "claude-haiku-5-5", input: 0.8, output: 4, share: 0.17 },
-  // No catalog price, so its attempts add tokens and no estimate.
+  // No catalog price, so its calls add tokens and no estimate.
   { provider: "ollama", model: "qwen4-coder:32b", share: 0.03 },
 ] as const;
-const ORIGINS = ["human", "human", "automatic", "model"] as const;
+const USES: readonly ModelUse[] = ["interaction", "interaction", "utility", "independent"];
 
-interface Attempt {
+type Spending = Pick<ModelCall, "state" | "tokens" | "cost">;
+
+interface Call extends Spending {
   at: number;
   provider: string;
   model: string;
-  origin: string;
+  use: ModelUse;
   sessionId: string;
-  tokens?: { input: number; output: number; cacheRead: number };
-  usd?: number;
 }
 
-function* attempts(now: number, sessions: readonly string[]): Generator<Attempt> {
+function* recordedCalls(now: number, sessions: readonly string[]): Generator<Call> {
   // A fixed sequence, so two captures of one day look the same.
   let state = 20;
   const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
@@ -39,51 +48,61 @@ function* attempts(now: number, sessions: readonly string[]): Generator<Attempt>
         at: date.getTime() - random() * (day ? DAY / 2 : DAY / 24),
         provider: model.provider,
         model: model.model,
-        origin: ORIGINS[Math.floor(random() * ORIGINS.length)]!,
+        use: USES[Math.floor(random() * USES.length)]!,
         sessionId: sessions[Math.floor(random() ** 2 * sessions.length)] ?? "visual-session",
-        tokens: answered ? { input, output, cacheRead: Math.round(input * 0.7) } : undefined,
-        usd:
+        state: answered ? "completed" : "failed",
+        tokens: answered
+          ? {
+              input: String(input),
+              output: String(output),
+              cacheRead: String(Math.round(input * 0.7)),
+            }
+          : undefined,
+        cost:
           answered && "input" in model
-            ? (input * model.input + output * model.output) / 1e6
+            ? {
+                currency: "USD",
+                amount: ((input * model.input + output * model.output) / 1e6).toFixed(9),
+              }
             : undefined,
       };
     }
   }
 }
 
-function total(calls: readonly Attempt[]): UsageBucket {
-  const reported = calls.filter(({ tokens }) => tokens);
-  const priced = calls.filter(({ usd }) => usd !== undefined);
-  const sum = (field: "input" | "output" | "cacheRead") =>
-    String(reported.reduce((value, { tokens }) => value + tokens![field], 0));
-  const missing = calls.length - reported.length;
+/** Tokens and cost cover the calls that have them, as in Runtime's own sums. */
+export function visualSummary(calls: readonly Spending[]): UsageSummary {
+  const reported = calls.flatMap(({ tokens }) => tokens ?? []);
+  const priced = calls.flatMap(({ cost }) => cost ?? []);
+  const count = (state: ModelCallState) => calls.filter((call) => call.state === state).length;
+  const sum = (field: keyof TokenUsage) =>
+    String(reported.reduce((value, tokens) => value + Number(tokens[field] ?? 0), 0));
   return {
-    tokens: {
-      ...(reported.length && {
+    calls: calls.length,
+    completed: count("completed"),
+    failed: count("failed"),
+    unknown: count("unknown"),
+    reported: reported.length,
+    priced: priced.length,
+    ...(reported.length && {
+      tokens: {
         input: sum("input"),
         output: sum("output"),
         cacheRead: sum("cacheRead"),
-      }),
-      ...(priced.length && {
-        cost: {
-          currency: "USD",
-          amount: priced.reduce((value, { usd }) => value + usd!, 0).toFixed(6),
-        },
-      }),
-      completeness: missing ? (reported.length ? "partial" : "unknown") : "complete",
-    },
-    coverage: {
-      possible: calls.length,
-      settled: reported.length,
-      failed: missing,
-      unknown: 0,
-      reported: reported.length,
-      priced: priced.length,
-    },
+        cacheWrite: sum("cacheWrite"),
+        reasoning: sum("reasoning"),
+      },
+    }),
+    ...(priced.length && {
+      cost: {
+        currency: "USD",
+        amount: priced.reduce((value, { amount }) => value + Number(amount), 0).toFixed(6),
+      },
+    }),
   };
 }
 
-/** Seven weeks of recorded attempts, counted for any period, zone and grouping. */
+/** Seven weeks of recorded calls, counted for any period, zone and grouping. */
 export function visualUsage(
   { from, until, zone = "UTC", groupBy = [] }: UsageReportRequest,
   sessions: readonly string[],
@@ -91,17 +110,17 @@ export function visualUsage(
   const now = Date.now();
   const end = until ? Date.parse(until) : now;
   const day = new Intl.DateTimeFormat("sv", { timeZone: zone, dateStyle: "short" });
-  const calls = [...attempts(now, sessions)].filter(
+  const calls = [...recordedCalls(now, sessions)].filter(
     ({ at }) => at < end && (!from || at >= Date.parse(from)),
   );
-  const groups = new Map<string, Attempt[]>();
+  const groups = new Map<string, Call[]>();
   const keys = new Map<string, Partial<UsageBucket>>();
   for (const call of calls) {
     const key: Partial<UsageBucket> = {
       ...(groupBy.includes("day") && { day: day.format(call.at) }),
       ...(groupBy.includes("provider") && { provider: call.provider }),
       ...(groupBy.includes("model") && { model: call.model }),
-      ...(groupBy.includes("origin") && { origin: call.origin }),
+      ...(groupBy.includes("use") && { use: call.use }),
       ...(groupBy.includes("session") && { sessionId: call.sessionId }),
     };
     const id = JSON.stringify(key);
@@ -113,9 +132,9 @@ export function visualUsage(
     until: new Date(end).toISOString(),
     zone,
     ...(from && { from }),
-    totals: total(calls),
+    totals: visualSummary(calls),
     items: [...groups]
-      .map(([id, group]) => ({ ...keys.get(id), ...total(group) }))
+      .map(([id, group]) => ({ ...keys.get(id), ...visualSummary(group) }))
       .toSorted((a, b) => (a.day ?? "").localeCompare(b.day ?? "")),
     sessions: new Set(calls.map(({ sessionId }) => sessionId)).size,
     runs: Math.ceil(calls.length / 6),

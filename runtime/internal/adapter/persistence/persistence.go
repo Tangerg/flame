@@ -47,7 +47,7 @@ type Bundle struct {
 	ProviderSelections    *providerSelectionStore
 	PluginCompositions    *compositionStore
 	Conversations         *ConversationStore
-	ModelInvocations      *ModelInvocationStore
+	ModelCalls            *ModelCallStore
 	ToolInvocations       *ToolInvocationStore
 	ChildRunStarts        *ChildRunStartReservationStore
 	Plan                  *PlanStore
@@ -133,7 +133,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		ProviderSelections:    newProviderSelectionStore(db),
 		PluginCompositions:    newCompositionStore(db),
 		Conversations:         newConversationStore(db),
-		ModelInvocations:      newModelInvocationStore(db),
+		ModelCalls:            newModelCallStore(db),
 		ToolInvocations:       newToolInvocationStore(db),
 		ChildRunStarts:        newChildRunStartReservationStore(db),
 		Plan:                  newPlanStore(db),

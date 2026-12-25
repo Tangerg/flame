@@ -14,7 +14,6 @@ func (ActorKind) wireEnumValues() []string {
 		string(ActorOwner),
 		string(ActorComponent),
 		string(ActorBackend),
-		string(ActorRuntime),
 	}
 }
 
@@ -112,6 +111,14 @@ func (BoundaryPosition) wireEnumValues() []string {
 		string(BoundaryBefore),
 		string(BoundaryThrough),
 		string(BoundaryLatest),
+	}
+}
+
+func (CallOrigin) wireEnumValues() []string {
+	return []string{
+		string(CallOriginHuman),
+		string(CallOriginModel),
+		string(CallOriginAutomatic),
 	}
 }
 
@@ -509,19 +516,19 @@ func (Modality) wireEnumValues() []string {
 	}
 }
 
-func (ModelEndpointKind) wireEnumValues() []string {
+func (ModelCallKind) wireEnumValues() []string {
 	return []string{
-		string(ModelEndpointChat),
-		string(ModelEndpointEmbedding),
+		string(ModelCallChat),
+		string(ModelCallEmbedding),
 	}
 }
 
-func (ModelInvocationState) wireEnumValues() []string {
+func (ModelCallState) wireEnumValues() []string {
 	return []string{
-		string(ModelInvocationStarted),
-		string(ModelInvocationCompleted),
-		string(ModelInvocationFailed),
-		string(ModelInvocationUnknown),
+		string(ModelCallStarted),
+		string(ModelCallCompleted),
+		string(ModelCallFailed),
+		string(ModelCallUnknown),
 	}
 }
 
@@ -529,6 +536,14 @@ func (ModelRole) wireEnumValues() []string {
 	return []string{
 		string(RoleUtility),
 		string(RoleEmbedding),
+	}
+}
+
+func (ModelUse) wireEnumValues() []string {
+	return []string{
+		string(ModelUseInteraction),
+		string(ModelUseUtility),
+		string(ModelUseIndependent),
 	}
 }
 
@@ -922,20 +937,12 @@ func (TreeState) wireEnumValues() []string {
 	}
 }
 
-func (UsageCompleteness) wireEnumValues() []string {
-	return []string{
-		string(UsageComplete),
-		string(UsagePartial),
-		string(UsageUnknown),
-	}
-}
-
 func (UsageDimension) wireEnumValues() []string {
 	return []string{
 		string(UsageDay),
 		string(UsageProvider),
 		string(UsageModel),
-		string(UsageOrigin),
+		string(UsageUse),
 		string(UsageSession),
 		string(UsageProject),
 	}

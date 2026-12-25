@@ -77,7 +77,7 @@
           },
           {
             "title": "Problem",
-            "field": "/problem/message"
+            "field": "/problem"
           },
           {
             "title": "Origin",

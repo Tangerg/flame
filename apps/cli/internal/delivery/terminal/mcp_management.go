@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -11,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -60,19 +62,28 @@ func (m *mcpScreens) ShowMCPTools(argument string) {
 			if err != nil {
 				return readerDocument{}, err
 			}
-			return mcpToolsDocument(server.Name, tools)
+			return mcpToolsDocument(server, tools)
 		},
 	})
 }
 
 func mcpToolsOverview(servers []protocol.MCPServer, tools []protocol.MCPTool) readerDocument {
 	const title = "MCP tools"
-	if len(tools) == 0 {
-		return paragraphDocument(title, "", []string{"No MCP server provides a tool."})
-	}
 	names := make(map[string]string, len(servers))
+	var failing []string
 	for _, server := range servers {
 		names[server.ID] = server.Name
+		if server.Problem != nil {
+			failing = append(failing, withoutMCPTools(server))
+		}
+	}
+	problems := strings.Join(failing, "\n\n")
+	if len(tools) == 0 {
+		return paragraphDocument(title, "", []string{cmp.Or(problems, "No MCP server provides a tool.")})
+	}
+	document := readerDocument{Title: title, Detail: countedNoun(len(tools), "tool") + format.Separator + "/mcp-tools <server> for full descriptions"}
+	if problems != "" {
+		document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: problems})
 	}
 	table := factTable{columns: []factColumn{{}, {title: "Server"}, {title: "Not offered"}, {title: "Purpose"}}}
 	for _, tool := range tools {
@@ -82,10 +93,35 @@ func mcpToolsOverview(servers []protocol.MCPServer, tools []protocol.MCPTool) re
 		}
 		table.rows = append(table.rows, []string{tool.Name, names[tool.ServerID], notOffered(tool.Exposure), purpose})
 	}
-	return readerDocument{
-		Title: title, Detail: countedNoun(len(tools), "tool") + format.Separator + "/mcp-tools <server> for full descriptions",
-		Sections: []toolSection{table.section("")},
+	document.Sections = append(document.Sections, table.section(""))
+	return document
+}
+
+// withoutMCPTools says why a server provides no tool right now, and which
+// command helps.
+func withoutMCPTools(server protocol.MCPServer) string {
+	label := mcp.ServerLabel(server)
+	if server.Problem != nil {
+		remedy := "/mcp-reconnect " + label + " tries again."
+		if server.Problem.Recovery == protocol.RecoverReauthorize {
+			remedy = "/" + mcpAuthorizationCommand + " " + label + " signs in."
+		}
+		return didNotConnect(label, server.Problem) + ".\n" + remedy
 	}
+	switch server.State {
+	case protocol.MCPServerDisabled:
+		return label + " is turned off."
+	case protocol.MCPServerConnecting:
+		return label + " is still connecting."
+	case protocol.MCPServerDisconnected:
+		return label + " is not connected.\n/mcp-reconnect " + label + " connects it."
+	default:
+		return label + " provides no tools."
+	}
+}
+
+func didNotConnect(server string, problem *protocol.FailureData) string {
+	return server + " did not connect: " + failure.Explain(problem)
 }
 
 // notOffered says why a model does not get a tool.
@@ -100,12 +136,15 @@ func notOffered(exposure protocol.MCPExposure) string {
 	}
 }
 
-func mcpToolsDocument(server string, tools []protocol.MCPTool) (readerDocument, error) {
-	title := "MCP tools" + format.Separator + server
-	if len(tools) == 0 {
-		return paragraphDocument(title, "", []string{"This server provides no tools."}), nil
+func mcpToolsDocument(server protocol.MCPServer, tools []protocol.MCPTool) (readerDocument, error) {
+	document := readerDocument{Title: "MCP tools" + format.Separator + server.Name}
+	if server.State != protocol.MCPServerReady || len(tools) == 0 {
+		document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: withoutMCPTools(server)})
 	}
-	sections := make([]toolSection, 0, len(tools)*2)
+	if len(tools) == 0 {
+		return document, nil
+	}
+	document.Detail = countedNoun(len(tools), "tool")
 	for _, tool := range tools {
 		heading := tool.Name
 		if tool.Title != "" {
@@ -114,24 +153,24 @@ func mcpToolsDocument(server string, tools []protocol.MCPTool) (readerDocument, 
 		if reason := notOffered(tool.Exposure); reason != "" {
 			heading += format.Separator + "not offered: " + reason
 		}
-		sections = append(sections, toolSection{Title: heading, Style: toolSectionParagraph, Text: tool.Description})
+		document.Sections = append(document.Sections, toolSection{Title: heading, Style: toolSectionParagraph, Text: tool.Description})
 		if len(tool.Conflicts) > 0 {
 			sources := make([]string, 0, len(tool.Conflicts))
 			for _, ref := range tool.Conflicts {
 				source := conversation.RuleToolLabel(ref)
 				sources = append(sources, source)
 			}
-			sections = append(sections, toolSection{Title: "Instance-qualified model name", Style: toolSectionParagraph, Text: tool.ModelName + " distinguishes this source from " + strings.Join(sources, ", ")})
+			document.Sections = append(document.Sections, toolSection{Title: "Instance-qualified model name", Style: toolSectionParagraph, Text: tool.ModelName + " distinguishes this source from " + strings.Join(sources, ", ")})
 		}
 		if tool.Input != nil {
 			schema, err := json.Marshal(tool.Input, jsontext.WithIndent("  "), json.Deterministic(true))
 			if err != nil {
 				return readerDocument{}, fmt.Errorf("format MCP tool %s input schema: %w", tool.Name, err)
 			}
-			sections = append(sections, jsonSection("Input schema", string(schema)))
+			document.Sections = append(document.Sections, jsonSection("Input schema", string(schema)))
 		}
 	}
-	return readerDocument{Title: title, Detail: countedNoun(len(tools), "tool"), Sections: sections}, nil
+	return document, nil
 }
 
 func (m *mcpScreens) OpenMCPCreateForm() error {

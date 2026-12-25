@@ -9,10 +9,11 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportRequest) (*protocol.UsageReport, error) {
@@ -62,7 +63,7 @@ func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 		return nil, wireSessionErr(wirePageError(err))
 	}
 	out := &protocol.UsageReport{ObservedAt: report.ObservedAt, Until: report.Until, Zone: report.Zone,
-		Totals: presentUsageBucket(report.Totals), Sessions: report.Sessions, Runs: report.Runs,
+		Totals: presentUsage(report.Totals), Sessions: report.Sessions, Runs: report.Runs,
 		Page: *protocol.NewPageWithCursor(make([]protocol.UsageBucket, len(report.Page.Rows)), s.pageCursor(ctx, report.Page.NextCursor))}
 	if in.From != nil {
 		out.From = &filter.From
@@ -73,41 +74,50 @@ func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	return out, nil
 }
 
-func usageCompleteness(reported, partial bool) protocol.UsageCompleteness {
-	switch {
-	case !reported:
-		return protocol.UsageUnknown
-	case partial:
-		return protocol.UsagePartial
-	default:
-		return protocol.UsageComplete
+func presentUsage(sum modelcall.Summary) protocol.UsageSummary {
+	out := protocol.UsageSummary{
+		Calls: sum.Calls, Completed: sum.Completed, Failed: sum.Failed, Unknown: sum.Unknown,
+		Reported: sum.Reported, Priced: sum.Priced, Cost: presentCost(sum.Cost),
+	}
+	if sum.Reported > 0 {
+		out.Tokens = &protocol.TokenUsage{
+			Input: tokenCount(sum.Tokens.Input), Output: tokenCount(sum.Tokens.Output),
+			CacheRead: tokenCount(sum.Tokens.CacheRead), CacheWrite: tokenCount(sum.Tokens.CacheWrite), Reasoning: tokenCount(sum.Tokens.Reasoning),
+		}
+	}
+	return out
+}
+
+func presentReportedTokens(usage *chat.Usage) *protocol.TokenUsage {
+	if usage == nil {
+		return nil
+	}
+	reported := func(count *int64) string {
+		if count == nil {
+			return ""
+		}
+		return tokenCount(*count)
+	}
+	return &protocol.TokenUsage{
+		Input: tokenCount(usage.InputTokens), Output: tokenCount(usage.OutputTokens),
+		CacheRead: reported(usage.CacheReadInputTokens), CacheWrite: reported(usage.CacheWriteInputTokens), Reasoning: reported(usage.ReasoningTokens),
 	}
 }
 
-func presentTokenUsage(tokens accounting.Tokens, cost accounting.Cost, completeness protocol.UsageCompleteness) protocol.TokenUsage {
-	usage := protocol.TokenUsage{Completeness: completeness}
-	if completeness != protocol.UsageUnknown {
-		usage.Input = strconv.FormatInt(tokens.InputTokens, 10)
-		usage.Output = strconv.FormatInt(tokens.OutputTokens, 10)
-		usage.Reasoning = strconv.FormatInt(tokens.ReasoningTokens, 10)
-		usage.CacheRead = strconv.FormatInt(tokens.CacheReadTokens, 10)
-		usage.CacheWrite = strconv.FormatInt(tokens.CacheWriteTokens, 10)
-	}
-	if nano, priced := cost.NanoUSD(); priced {
-		usage.Cost = new(presentUSD(nano))
-	}
-	return usage
-}
+func tokenCount(count int64) string { return strconv.FormatInt(count, 10) }
 
-func presentUSD(nano int64) protocol.Money {
+func presentCost(cost modelcall.Cost) *protocol.Money {
+	nano, priced := cost.NanoUSD()
+	if !priced {
+		return nil
+	}
 	amount := strings.TrimRight(strings.TrimRight(fmt.Sprintf("%d.%09d", nano/1e9, nano%1e9), "0"), ".")
-	return protocol.Money{Currency: "USD", Amount: amount}
+	return &protocol.Money{Currency: "USD", Amount: amount}
 }
 
 func presentUsageBucket(b sessions.UsageBucket) protocol.UsageBucket {
 	return protocol.UsageBucket{
-		Day: b.Day, Provider: b.Provider, Model: b.Model, Origin: b.Origin, SessionID: b.SessionID, ProjectID: b.ProjectID,
-		Tokens:   presentTokenUsage(b.Tokens, b.Cost, usageCompleteness(b.Reported > 0, b.Reported < b.Possible)),
-		Coverage: protocol.UsageCoverage{Possible: b.Possible, Settled: b.Settled, Failed: b.Failed, Unknown: b.Unknown, Reported: b.Reported, Priced: b.Priced},
+		Day: b.Day, Provider: b.Provider, Model: b.Model, Use: protocol.ModelUse(b.Use), SessionID: b.SessionID, ProjectID: b.ProjectID,
+		UsageSummary: presentUsage(b.Summary),
 	}
 }

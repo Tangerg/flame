@@ -90,9 +90,10 @@ tool call returned, also when it failed, and `feedback` what the user wrote when
 they denied it. A call with the status `unknown` may have taken effect, and its
 `problem.message` says why nobody knows. Run summaries include `stopping` and
 `recovering`.
-`runs ls --json` omits usage. When detailed usage is present, check
-`usage.completeness` and read token counts and `activeMs` as decimal strings.
-An absent measurement carries no numerical value. Cost retains the original
+`runs ls --json` omits usage. Where it is present, `usage.calls` counts the
+model calls of the Run. `usage.tokens` covers the `usage.reported` ones and
+`usage.cost` the `usage.priced` ones. Both are absent when they cover no call.
+Read token counts and `activeMs` as decimal strings. Cost retains the original
 amount and currency. `runs show --json` returns Runtime's detailed record.
 
 An action that may have taken effect holds its Session until you have checked it.
@@ -101,9 +102,9 @@ permission to continue. For scripts, `flame sessions acknowledge ses_example`
 prints the actions and `--yes` continues the Session. The session JSON lists
 them as `unresolved`.
 
-An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
-display the explanation for that cause. A saved Workbench review keeps the
-original cause and risk with the pending decision across restarts.
+An approval in NDJSON carries its `reasons` and `risk`. Text, Workbench and ACP
+word each reason. A saved Workbench review keeps the original reasons and risk
+with the pending decision across restarts.
 
 ## Terminal interaction
 
@@ -725,7 +726,8 @@ session. An answer that never left opens again in its form for you to submit.
   the list. `/read <path>:<line>` opens a file at a line.
   A long file opens in parts, and its title names the command for the next one.
 - `/mcp-tools` lists tools by server and `/mcp-tools <server>` reads their full
-  descriptions and schemas. MCP commands accept a server name while it is unique.
+  descriptions and schemas. Both say why a server did not connect and which
+  command helps. MCP commands accept a server name while it is unique.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` selects the latest finished reply once. Repeating an unresolved

@@ -15,7 +15,7 @@ export const GROUPS = [
   "byModel",
   "byProvider",
   "byDay",
-  "byOrigin",
+  "byUse",
   "bySession",
   "byProject",
 ] as const;
@@ -24,7 +24,7 @@ const DIMENSIONS: Record<Grouping, UsageDimension[]> = {
   byProvider: ["provider"],
   byModel: ["provider", "model"],
   byDay: ["day"],
-  byOrigin: ["origin"],
+  byUse: ["use"],
   bySession: ["session"],
   byProject: ["project"],
 };
@@ -63,7 +63,7 @@ async function readReport(
 
 export interface UsageDay {
   day: string;
-  /** Absent when no attempt started that day. */
+  /** Absent when no call started that day. */
   bucket?: UsageBucket;
 }
 

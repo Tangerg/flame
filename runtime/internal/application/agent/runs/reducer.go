@@ -29,16 +29,10 @@ type reducer struct {
 	cfg                  reducerConfig
 	resume               resumeBinding
 	itemIDs              segmentItemIdentities
-	accrued              run.Metrics
-	contextTokens        int64
-	segmentDuration      time.Duration
-	text                 *openText
-	reasoning            *openText
-	modelCalls           map[string]modelCall
-	modelBoundaryClosed  bool
+	modelCall            *modelCall
 	toolCallIDs          map[string]struct{}
 	toolPositions        map[toolPosition]string
-	restoredToolAttempts map[string]OpenToolInvocation
+	restoredToolAttempts map[string]OwnedToolAttempt
 	tools                map[string]*openTool
 	errFailure           *run.Failure
 }
@@ -46,9 +40,7 @@ type reducer struct {
 func newReducer(cfg reducerConfig) *reducer {
 	return &reducer{
 		cfg: cfg, itemIDs: newSegmentItemIdentities(cfg.Opened.ActiveSegmentID()),
-		accrued: cfg.Opened.Metrics(), contextTokens: cfg.Opened.ContextTokens(),
-		modelCalls: make(map[string]modelCall), toolCallIDs: make(map[string]struct{}),
-		toolPositions: make(map[toolPosition]string), tools: make(map[string]*openTool),
+		toolCallIDs: make(map[string]struct{}), toolPositions: make(map[toolPosition]string), tools: make(map[string]*openTool),
 	}
 }
 
@@ -59,7 +51,7 @@ func (r *reducer) clone() *reducer {
 		return nil
 	}
 	cloned := *r
-	cloned.modelCalls = maps.Clone(r.modelCalls)
+	cloned.modelCall = r.modelCall.clone()
 	cloned.toolCallIDs = maps.Clone(r.toolCallIDs)
 	cloned.toolPositions = maps.Clone(r.toolPositions)
 	cloned.restoredToolAttempts = maps.Clone(r.restoredToolAttempts)
@@ -67,8 +59,6 @@ func (r *reducer) clone() *reducer {
 	for callID, ref := range r.tools {
 		cloned.tools[callID] = new(*ref)
 	}
-	cloned.text = r.text.clone()
-	cloned.reasoning = r.reasoning.clone()
 	cloned.resume.callItems = maps.Clone(r.resume.callItems)
 	return &cloned
 }
@@ -120,6 +110,9 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 	if err != nil {
 		return reduction{}, err
 	}
+	if out.commit != nil && out.commit.writesNothing() {
+		out.commit = nil
+	}
 	if out.commit != nil {
 		out.commit.CommitID = newRunCommitID()
 	}
@@ -133,18 +126,18 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	switch e := ev.(type) {
 	case MessageDelta:
-		if r.modelBoundaryClosed || e.Text == "" {
+		if r.modelCall == nil || e.Text == "" {
 			return reduction{}, nil
 		}
-		if err := r.appendStreamedText(&r.text, e.Text); err != nil {
+		if err := r.appendStreamedText(&r.modelCall.text, e.Text); err != nil {
 			return reduction{}, err
 		}
-		return reduction{preview: &previewText{item: r.text.itemID(), channel: PreviewText, text: e.Text}}, nil
+		return reduction{preview: &previewText{item: r.modelCall.text.itemID(), channel: PreviewText, text: e.Text}}, nil
 	case ReasoningDelta:
-		if r.modelBoundaryClosed || e.Text == "" {
+		if r.modelCall == nil || e.Text == "" {
 			return reduction{}, nil
 		}
-		return reduction{}, r.appendStreamedText(&r.reasoning, e.Text)
+		return reduction{}, r.appendStreamedText(&r.modelCall.reasoning, e.Text)
 	case ToolOutputDelta:
 		return r.streamToolOutput(e)
 	case ModelCallStarted:
@@ -162,8 +155,6 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 		return r.prepareToolCall(e)
 	case ToolResultCommitted:
 		return r.finishToolResult(e)
-	case UserInputsApplied:
-		return r.applyUserInputs(e)
 	case CompactionBoundary:
 		events, err := r.compaction(e)
 		if err != nil {
@@ -177,47 +168,16 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	}
 }
 
-func (r *reducer) applyUserInputs(applied UserInputsApplied) (reduction, error) {
-	if !r.cfg.Opened.Lineage().IsRoot() || len(applied.Inputs) == 0 {
-		return reduction{}, fmt.Errorf("%w: expected applied inputs for the root Run", errExecutorContract)
-	}
-	out := r.durable()
-	messages := make([]corechat.Message, len(applied.Inputs))
-	for index, input := range applied.Inputs {
-		// Resume created its Item at acceptance; a Steer Item appears when applied.
-		if steer, ok := input.(PreparedSteer); ok {
-			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID, r.now()), transcript.UserInputSteer, steer.input)
-			if err != nil {
-				return reduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
-			}
-			out.completeItem(ItemWrite{item: item})
-		}
-		message, err := MaterializeUserMessage(input.Input())
-		if err != nil {
-			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
-		}
-		messages[index] = message
-	}
-	out.commit.ConversationMessages = messages
-	return out, nil
-}
-
 func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	ending := r.settledEnding(ended.Ending)
-	modelInvocations, err := r.closeModelCalls()
-	if err != nil {
-		return reduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
-	}
-	r.segmentDuration = ended.Duration
 	out := r.durable()
-	if err := r.retainIncompleteModelOutput(&out, ModelObservation{}); err != nil {
-		return reduction{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
+	if err := r.endModelCall(&out, ModelObservation{}); err != nil {
+		return reduction{}, err
 	}
-	out.commit.ModelInvocations = modelInvocations
 	if err := r.abandonTools(&out, ending, ended.unknownCalls); err != nil {
 		return reduction{}, fmt.Errorf("%w: abandon tools: %w", errReducerInvariant, err)
 	}
-	terminal, err := r.finishedRun(ending)
+	terminal, err := r.finishedRun(ending, ended.Duration)
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: segment end: %w", errExecutorContract, err)
 	}
@@ -230,7 +190,7 @@ func (r *reducer) synthesizeTerminal(cancellationReason string) (reduction, erro
 	if r.errFailure != nil {
 		ending = run.Failed{Failure: *r.errFailure}
 	}
-	return r.reduce(NewSegmentEnded(ending, r.segmentDuration))
+	return r.reduce(NewSegmentEnded(ending, r.now().Sub(r.cfg.Opened.UpdatedAt())))
 }
 
 func (r *reducer) abort(cause error) {

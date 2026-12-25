@@ -16,6 +16,7 @@ import (
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/samber/lo"
 )
 
 // instance is one started process of a backend. What it is does not change:
@@ -210,15 +211,18 @@ func (a *attempt) activate(ctx context.Context) (framehost.BindingPlan, error) {
 // vacate ends every instance in the slot of a unit. One that a canceled attempt
 // started or that came up with a consumer has no entry.
 func (b *Backends) vacate(unit frame.UnitRef) error {
-	for _, observed := range b.config.Host.Observations() {
-		if observed.Source.InstallationID != unit.InstallationID || observed.Source.UnitID != unit.UnitID {
-			continue
-		}
-		if err := b.retireInstance(observed.ID); err != nil {
+	for _, id := range b.occupants(unit) {
+		if err := b.retireInstance(id); err != nil {
 			return plugins.FrameworkError(err)
 		}
 	}
 	return nil
+}
+
+func (b *Backends) occupants(unit frame.UnitRef) []string {
+	return lo.FilterMap(b.config.Host.Observations(), func(observed framehost.InstanceObservation, _ int) (string, bool) {
+		return observed.ID, observed.Source.InstallationID == unit.InstallationID && observed.Source.UnitID == unit.UnitID
+	})
 }
 
 func (b *Backends) awaitRetired(ctx context.Context, plan framehost.BindingPlan) error {

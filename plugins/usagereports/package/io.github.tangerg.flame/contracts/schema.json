@@ -170,6 +170,14 @@
       ],
       "type": "object"
     },
+    "ModelUse": {
+      "enum": [
+        "interaction",
+        "utility",
+        "independent"
+      ],
+      "type": "string"
+    },
     "Money": {
       "additionalProperties": false,
       "properties": {
@@ -195,16 +203,12 @@
         "cacheWrite": {
           "type": "string"
         },
-        "completeness": {
-          "$ref": "#/$defs/UsageCompleteness"
-        },
-        "cost": {
-          "$ref": "#/$defs/Money"
-        },
         "input": {
+          "minLength": 1,
           "type": "string"
         },
         "output": {
+          "minLength": 1,
           "type": "string"
         },
         "reasoning": {
@@ -212,24 +216,38 @@
         }
       },
       "required": [
-        "completeness"
+        "input",
+        "output"
       ],
       "type": "object"
     },
     "UsageBucket": {
       "additionalProperties": false,
       "properties": {
-        "coverage": {
-          "$ref": "#/$defs/UsageCoverage"
+        "calls": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "completed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "$ref": "#/$defs/Money"
         },
         "day": {
           "type": "string"
         },
+        "failed": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "model": {
           "type": "string"
         },
-        "origin": {
-          "type": "string"
+        "priced": {
+          "minimum": 0,
+          "type": "integer"
         },
         "projectId": {
           "type": "string"
@@ -237,61 +255,30 @@
         "provider": {
           "type": "string"
         },
+        "reported": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "sessionId": {
           "type": "string"
         },
         "tokens": {
           "$ref": "#/$defs/TokenUsage"
-        }
-      },
-      "required": [
-        "coverage",
-        "tokens"
-      ],
-      "type": "object"
-    },
-    "UsageCompleteness": {
-      "enum": [
-        "complete",
-        "partial",
-        "unknown"
-      ],
-      "type": "string"
-    },
-    "UsageCoverage": {
-      "additionalProperties": false,
-      "properties": {
-        "failed": {
-          "minimum": 0,
-          "type": "integer"
-        },
-        "possible": {
-          "minimum": 0,
-          "type": "integer"
-        },
-        "priced": {
-          "minimum": 0,
-          "type": "integer"
-        },
-        "reported": {
-          "minimum": 0,
-          "type": "integer"
-        },
-        "settled": {
-          "minimum": 0,
-          "type": "integer"
         },
         "unknown": {
           "minimum": 0,
           "type": "integer"
+        },
+        "use": {
+          "$ref": "#/$defs/ModelUse"
         }
       },
       "required": [
+        "calls",
+        "completed",
         "failed",
-        "possible",
         "priced",
         "reported",
-        "settled",
         "unknown"
       ],
       "type": "object"
@@ -326,7 +313,7 @@
           "type": "integer"
         },
         "totals": {
-          "$ref": "#/$defs/UsageBucket"
+          "$ref": "#/$defs/UsageSummary"
         },
         "until": {
           "format": "date-time",
@@ -344,6 +331,64 @@
         "totals",
         "until",
         "zone"
+      ],
+      "type": "object"
+    },
+    "UsageSummary": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cost"
+            ]
+          },
+          "then": {
+            "required": [
+              "tokens"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "calls": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "completed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "$ref": "#/$defs/Money"
+        },
+        "failed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "priced": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reported": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tokens": {
+          "$ref": "#/$defs/TokenUsage"
+        },
+        "unknown": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "calls",
+        "completed",
+        "failed",
+        "priced",
+        "reported",
+        "unknown"
       ],
       "type": "object"
     }

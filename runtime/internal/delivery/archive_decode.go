@@ -97,7 +97,7 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 		if err != nil {
 			return out, fmt.Errorf("run %q: %w", record.ID, err)
 		}
-		runIDs[record.ID] = restored
+		runIDs[record.ID] = restored.Run
 		out.Runs = append(out.Runs, restored)
 	}
 	if err := restoreArchiveItems(&out, art, runIDs); err != nil {

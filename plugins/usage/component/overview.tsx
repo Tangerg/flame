@@ -23,6 +23,8 @@ import type { Days } from "./reports";
 /** Beyond this many days a bar is too thin to point at. */
 const MOST_BARS = 92;
 
+const NO_CALLS = { calls: 0, reported: 0, priced: 0 };
+
 /** Taller than the line it stands on, it must not move the figures when it appears. */
 const clearDay: CSSProperties = {
   display: "inline-flex",
@@ -50,7 +52,7 @@ export function Overview({
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   const chosen = useRef<HTMLElement>(null);
-  const currency = totals.tokens.cost?.currency ?? "USD";
+  const currency = totals.cost?.currency ?? "USD";
   const shown = preview ?? day;
   const bucket = shown
     ? days.find((entry) => entry.day === shown)?.bucket
@@ -68,7 +70,7 @@ export function Overview({
     const cost = measure === "cost";
     return {
       rows: days.map(({ day, bucket }): PlotRow => {
-        // A day without attempts used nothing; one whose attempts went unreported is unknown.
+        // A day without calls used nothing; one whose calls went unreported is unknown.
         const value = bucket ? measured(bucket, measure) : 0;
         return {
           key: day,
@@ -93,9 +95,7 @@ export function Overview({
       formatTick: cost ? fmt.moneyTick(currency) : undefined,
     };
   }, [days, measure, measureLabel, currency, fmt]);
-  const coverage = bucket?.coverage;
-  const attempts = coverage?.possible ?? 0;
-  const priced = coverage?.priced ?? 0;
+  const { calls, reported, priced } = bucket ?? NO_CALLS;
   return (
     <section
       aria-label={t("overview.title")}
@@ -107,13 +107,13 @@ export function Overview({
         </span>
         <span>
           {t(
-            coverage && (coverage.reported !== attempts || priced !== attempts)
-              ? "overview.summary"
-              : "overview.attempts",
+            reported === calls && priced === calls
+              ? "overview.calls"
+              : "overview.summary",
             {
-              count: attempts,
-              calls: fmt.count(attempts),
-              reported: fmt.count(coverage?.reported ?? 0),
+              count: calls,
+              calls: fmt.count(calls),
+              reported: fmt.count(reported),
               priced: fmt.count(priced),
             },
           )}

@@ -1,8 +1,8 @@
 import type {
-  Attempt,
-  Invocation,
+  Content,
   Item,
-  ModelInvocationState,
+  ModelCall,
+  ModelCallState,
   Outcome,
   Run,
   RunDetail,
@@ -16,6 +16,7 @@ import {
   unanswered,
   type RuntimeAgentSessionSnapshot,
 } from "./agentSessionSnapshots";
+import { visualSummary } from "./usageSnapshot";
 
 const at = (time: number) => new Date(time).toISOString();
 
@@ -190,31 +191,44 @@ export function visualRecordedTurns(): RuntimeAgentSessionSnapshot {
   return { runs: turns.map((turn) => turn.run), items: turns.flatMap((turn) => turn.items) };
 }
 
+const answerRef = (itemId: string) => `modelCall.${itemId}`;
+
 /** Runtime calls the model before every step it decides, and once more when that call ends the Run. */
-export function visualCalls({ runs, items }: RuntimeAgentSessionSnapshot): Invocation[] {
-  return runs.flatMap((owner) => {
-    const calls: Invocation[] = [];
+export function visualCalls({ runs, items }: RuntimeAgentSessionSnapshot): ModelCall[] {
+  const calls = runs.flatMap((owner) => {
+    const made: ModelCall[] = [];
     let ready = Date.parse(owner.createdAt);
-    const call = (state: ModelInvocationState, end: number, origin = "conversation") => {
-      const step = calls.length;
+    const call = (state: ModelCallState, end: number, answer?: Item) => {
+      const step = made.length;
       const input = 11_840 + step * 2_350;
-      calls.push({
+      const use = answer?.kind === "compaction" ? "utility" : "interaction";
+      made.push({
         id: `model:${owner.id}:${step + 1}`,
         runId: owner.id,
         sessionId: owner.sessionId,
         historyId: owner.historyId,
+        kind: "chat",
+        use,
+        origin: "automatic",
         requested: owner.model,
-        origin,
         state,
         startedAt: at(ready),
         endedAt: at(end),
-        ...(state === "completed" && {
-          firstOutputMs: origin === "conversation" ? 420 + step * 37 : undefined,
-          usage: {
+        ...(state === "failed" && { failure: "529 overloaded_error: Overloaded" }),
+        ...(answer && {
+          firstOutputMs: use === "interaction" ? 420 + step * 37 : undefined,
+          tokens: {
             input: String(input),
             output: String(142 + ((step * 83) % 400)),
             cacheRead: step ? String(input - 1_900) : undefined,
-            completeness: "complete",
+          },
+          cost: { amount: "0.0214", currency: "USD" },
+          response: {
+            ref: answerRef(answer.id),
+            purpose: "result",
+            mediaType: "application/json",
+            bytes: "512",
+            sha256: "5".repeat(64),
           },
         }),
       });
@@ -222,58 +236,53 @@ export function visualCalls({ runs, items }: RuntimeAgentSessionSnapshot): Invoc
     for (const item of items) {
       if (item.runId !== owner.id) continue;
       const created = Math.max(ready, Date.parse(item.createdAt));
-      if (item.kind === "assistant" || item.kind === "tool") call("completed", created);
-      if (item.kind === "compaction") call("completed", created, "independent");
+      if (["assistant", "tool", "compaction"].includes(item.kind)) call("completed", created, item);
       ready = Math.max(created, Date.parse(item.finishedAt ?? item.createdAt)) + 12;
     }
     if (owner.outcome?.kind === "failed") call("failed", ready + 640);
     if (owner.outcome?.kind === "lost") call("unknown", ready + 41_000);
-    return calls;
+    return made;
   });
+  return [...runs.slice(0, 1).map(titleCall), ...calls];
 }
 
-// Runtime records exactly one provider attempt for a call.
-const attemptOf = (call: Invocation): Attempt => ({
-  id: `endpoint_${call.id}`,
-  callId: call.id,
+// Naming a Session calls a model outside of every Run.
+const titleCall = ({ id, sessionId, historyId, createdAt, model }: Run): ModelCall => ({
+  id: `title:${id}`,
+  sessionId,
+  historyId,
   kind: "chat",
-  actual: call.requested,
-  caller: { kind: "runtime", id: "automatic" },
-  state: call.state,
-  startedAt: at(Date.parse(call.startedAt) + 4),
-  endedAt: call.endedAt,
-  usage: call.usage && { ...call.usage, cost: { amount: "0.0214", currency: "USD" } },
-});
-
-// Naming a Session asks the provider outside of every Run.
-const titleRequest = ({ id, createdAt, model }: Run): Attempt => ({
-  id: "endpoint_title",
-  callId: `title:${id}`,
-  kind: "chat",
-  actual: { ...model, model: "gpt-5.6-luna" },
-  caller: { kind: "runtime", id: "automatic" },
+  use: "utility",
+  origin: "automatic",
+  requested: { ...model, model: "gpt-5.6-luna" },
   state: "completed",
   startedAt: at(Date.parse(createdAt) + 60),
   endedAt: at(Date.parse(createdAt) + 780),
-  usage: { input: "212", output: "9", completeness: "complete" },
+  tokens: { input: "212", output: "9" },
 });
 
-export const visualAttempts = (snapshot: RuntimeAgentSessionSnapshot, callId: string) =>
-  [...snapshot.runs.slice(0, 1).map(titleRequest), ...visualCalls(snapshot).map(attemptOf)].filter(
-    (attempt) => attempt.callId === callId,
-  );
+/** The text a call answered with. The tools it asked for are Items of their own. */
+export function visualAnswer({ items }: RuntimeAgentSessionSnapshot, { ref }: Content) {
+  const item = items.find(({ id }) => answerRef(id) === ref);
+  if (!item) return;
+  const { body } = item;
+  const texts =
+    body.type === "message"
+      ? body.blocks.flatMap((block) => (block.kind === "text" ? block.text : []))
+      : body.type === "compaction"
+        ? [body.summary]
+        : [];
+  const parts = texts.map((text) => ({ kind: "text", text }));
+  return new TextEncoder().encode(JSON.stringify({ message: { role: "assistant", parts } }));
+}
 
-/** What Runtime has added up for a Run once it finished. */
+/** What Runtime has added up for a Run. */
 export function visualRunTotals(
   snapshot: RuntimeAgentSessionSnapshot,
   { id, createdAt, finishedAt, outcome }: Run,
 ): Pick<RunDetail, "activeMs" | "usage"> {
-  if (!finishedAt || outcome?.kind === "lost")
-    return { activeMs: "0", usage: { completeness: "unknown" } };
-  const calls = visualCalls(snapshot).filter((call) => call.runId === id);
-  const reported = calls.flatMap((call) => call.usage ?? []);
-  const total = (field: "input" | "output" | "cacheRead") =>
-    String(reported.reduce((sum, usage) => sum + Number(usage[field] ?? 0), 0));
+  const usage = visualSummary(visualCalls(snapshot).filter(({ runId }) => runId === id));
+  if (!finishedAt || outcome?.kind === "lost") return { activeMs: "0", usage };
   const waited = snapshot.items
     .filter(({ runId, body }) => runId === id && body.type === "tool" && body.resolution)
     .reduce(
@@ -282,13 +291,7 @@ export function visualRunTotals(
     );
   return {
     activeMs: String(Date.parse(finishedAt) - Date.parse(createdAt) - waited),
-    usage: {
-      input: total("input"),
-      output: total("output"),
-      cacheRead: total("cacheRead"),
-      cost: { amount: (reported.length * 0.0214).toFixed(4), currency: "USD" },
-      completeness: reported.length === calls.length ? "complete" : "partial",
-    },
+    usage,
   };
 }
 
@@ -337,38 +340,12 @@ export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): Trace[]
       return [row, attempt(started, "incomplete"), attempt(item.finishedAt!, "completed")];
     return [row, attempt(started, "completed")];
   });
-  const titles = snapshot.runs.slice(0, 1).map((owner) => {
-    const attempt = titleRequest(owner);
-    return {
-      ...recorded(
-        "attempt",
-        "Attempt",
-        attempt.id,
-        { sessionId: owner.sessionId },
-        attempt.startedAt,
-      ),
-      summary: `${attempt.actual.model} · ${attempt.state}`,
-      callId: attempt.callId,
-      attemptId: attempt.id,
-    };
-  });
-  const calls = visualCalls(snapshot).flatMap((call) => {
-    const attempt = attemptOf(call);
-    return [
-      {
-        ...recorded("invocation", "Invocation", call.id, call, call.startedAt),
-        summary: `${call.origin} · ${call.state}`,
-        callId: call.id,
-      },
-      {
-        ...recorded("attempt", "Attempt", attempt.id, call, attempt.startedAt),
-        summary: `${attempt.actual.model} · ${attempt.state}`,
-        callId: call.id,
-        attemptId: attempt.id,
-      },
-    ];
-  });
-  return [...runs, ...items, ...calls, ...titles].sort(
+  const calls = visualCalls(snapshot).map((call) => ({
+    ...recorded("modelCall", "ModelCall", call.id, call, call.startedAt),
+    summary: `${call.requested.model} · ${call.state}`,
+    callId: call.id,
+  }));
+  return [...runs, ...items, ...calls].sort(
     (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id),
   );
 }

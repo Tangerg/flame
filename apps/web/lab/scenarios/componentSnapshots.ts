@@ -1,6 +1,7 @@
 import {
   type UsageReport,
-  type UsageBucket,
+  type TokenUsage,
+  type UsageSummary,
   type PluginInstallation,
   type Role,
   type Source,
@@ -73,30 +74,23 @@ export const VISUAL_USAGE_REPORTS_BINDING: Source = {
   contractDigest: USAGE_REPORTS_CAPABILITY.contract,
 };
 
-function usageBucket(
+function usage(
   calls: number,
-  input: string | undefined,
-  output: string | undefined,
+  tokens: Pick<TokenUsage, "input" | "output"> | undefined,
   price: string | undefined,
   missing = 0,
   unpriced = 0,
-): UsageBucket {
+): UsageSummary {
   const reported = calls - missing;
   return {
-    tokens: {
-      input,
-      output,
-      cost: price === undefined ? undefined : { currency: "USD", amount: price },
-      completeness: reported === 0 ? "unknown" : missing > 0 ? "partial" : "complete",
-    },
-    coverage: {
-      possible: calls,
-      settled: reported,
-      failed: 0,
-      unknown: missing,
-      reported,
-      priced: calls - unpriced,
-    },
+    calls,
+    completed: reported,
+    failed: 0,
+    unknown: missing,
+    reported,
+    priced: calls - unpriced,
+    tokens,
+    cost: price === undefined ? undefined : { currency: "USD", amount: price },
   };
 }
 export const VISUAL_USAGE: UsageReport = {
@@ -105,25 +99,25 @@ export const VISUAL_USAGE: UsageReport = {
   zone: "UTC",
   sessions: 7,
   runs: 24,
-  totals: usageBucket(24, "128400", "41900", "4.12"),
+  totals: usage(24, { input: "128400", output: "41900" }, "4.12"),
   items: [
     {
       provider: "openai",
       model: "gpt-5.6-sol",
       day: "2026-10-18",
-      origin: "human",
-      ...usageBucket(18, "96300", "31200", "3.04"),
+      use: "interaction",
+      ...usage(18, { input: "96300", output: "31200" }, "3.04"),
     },
     {
       provider: "anthropic",
       model: "claude-opus-5",
       day: "2026-10-19",
-      origin: "automatic",
-      ...usageBucket(6, "32100", "10700", "1.08"),
+      use: "utility",
+      ...usage(6, { input: "32100", output: "10700" }, "1.08"),
     },
   ],
 };
-function savedUsage(id: string, since: string, observedAt: string, totals: UsageBucket) {
+function savedUsage(id: string, since: string, observedAt: string, totals: UsageSummary) {
   return {
     id: id.repeat(64),
     period: "daily" as const,
@@ -137,7 +131,7 @@ function savedUsage(id: string, since: string, observedAt: string, totals: Usage
       totals,
       items: [{ day: since.slice(0, 10), ...totals }],
       sessions: 1,
-      runs: totals.coverage.possible,
+      runs: totals.calls,
     },
   };
 }
@@ -154,19 +148,19 @@ export const VISUAL_USAGE_REPORTS: readonly UsageReportOutputs[typeof USAGE_REPO
       "a",
       "2026-10-19T08:00:00Z",
       "2026-10-20T08:00:00Z",
-      usageBucket(6, "9007199254740993", "0", "0", 0, 1),
+      usage(6, { input: "9007199254740993", output: "0" }, "0", 0, 1),
     ),
     savedUsage(
       "c",
       "2026-10-18T08:00:00Z",
       "2026-10-19T08:00:00Z",
-      usageBucket(3, "420", "18", "0.025", 1, 2),
+      usage(3, { input: "420", output: "18" }, "0.025", 1, 2),
     ),
     savedUsage(
       "d",
       "2026-10-17T08:00:00Z",
       "2026-10-18T08:00:00Z",
-      usageBucket(1, undefined, undefined, undefined, 1, 1),
+      usage(1, undefined, undefined, 1, 1),
     ),
   ];
 

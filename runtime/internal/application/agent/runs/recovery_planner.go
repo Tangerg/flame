@@ -1,14 +1,12 @@
 package runs
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -17,7 +15,6 @@ import (
 )
 
 type recoveryPlanner struct {
-	independent   []modelref.EndpointObservation
 	ctx           context.Context
 	store         RecoveryStore
 	waiting       WaitingExecutions
@@ -28,54 +25,22 @@ type recoveryPlanner struct {
 	finishedAt    time.Time
 }
 
-type recoverySnapshot struct {
-	pending          []Pending
-	modelInvocations []OpenModelInvocation
-	toolInvocations  []OpenToolInvocation
-	independent      []modelref.EndpointObservation
-}
-
-func loadRecoverySnapshot(ctx context.Context, store RecoveryStore, claims *recoverySessionClaims) (recoverySnapshot, error) {
-	pending, err := store.ListPendingInterrupts(ctx)
-	if err != nil {
-		return recoverySnapshot{}, fmt.Errorf("runs: load pending interrupts for recovery: %w", err)
-	}
-	modelInvocations, err := store.ListOpenModelInvocations(ctx)
-	if err != nil {
-		return recoverySnapshot{}, fmt.Errorf("runs: load open model invocations for recovery: %w", err)
-	}
-	independent, err := store.ListIndependentEndpoints(ctx)
-	if err != nil {
-		return recoverySnapshot{}, fmt.Errorf("runs: load independent model sources: %w", err)
-	}
-	toolInvocations, err := store.ListOpenToolInvocations(ctx)
-	if err != nil {
-		return recoverySnapshot{}, fmt.Errorf("runs: load open Tool invocations for recovery: %w", err)
-	}
-	activeRoots := claims.activeRoots()
-	return recoverySnapshot{
-		pending: slices.DeleteFunc(slices.Clone(pending), func(open Pending) bool {
-			_, ok := activeRoots[open.Root().RunID]
-			return !ok
-		}),
-		modelInvocations: slices.DeleteFunc(slices.Clone(modelInvocations), func(open OpenModelInvocation) bool {
-			return !claims.includes(open.SessionID)
-		}),
-		toolInvocations: slices.DeleteFunc(slices.Clone(toolInvocations), func(open OpenToolInvocation) bool {
-			return !claims.includes(open.SessionID)
-		}),
-		independent: slices.DeleteFunc(slices.Clone(independent), func(source modelref.EndpointObservation) bool {
-			return !claims.includes(source.Snapshot().Invocation.SessionID)
-		}),
-	}, nil
-}
-
 func newRecoveryPlanner(ctx context.Context, recovery *Recovery, claims *recoverySessionClaims) (*recoveryPlanner, error) {
-	snapshot, err := loadRecoverySnapshot(ctx, recovery.store, claims)
+	activeRoots := claims.activeRoots()
+	pending, err := recovery.store.ListPendingInterrupts(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("runs: load pending interrupts for recovery: %w", err)
 	}
-	pendingByRun, err := indexRecoveryPending(snapshot.pending, claims.activeRoots())
+	pending = slices.DeleteFunc(pending, func(open Pending) bool {
+		_, active := activeRoots[open.Root().RunID]
+		return !active
+	})
+	tools, err := recovery.store.ListOpenToolInvocations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("runs: load open Tool invocations for recovery: %w", err)
+	}
+	tools = slices.DeleteFunc(tools, func(open OwnedToolAttempt) bool { return !claims.includes(open.SessionID) })
+	pendingByRun, err := indexRecoveryPending(pending, activeRoots)
 	if err != nil {
 		return nil, err
 	}
@@ -83,21 +48,26 @@ func newRecoveryPlanner(ctx context.Context, recovery *Recovery, claims *recover
 	if err != nil {
 		return nil, err
 	}
-	if err := validateOpenInvocationOwners(trees, snapshot.modelInvocations, snapshot.toolInvocations); err != nil {
-		return nil, err
-	}
 	planner := &recoveryPlanner{
 		ctx:           ctx,
 		store:         recovery.store,
 		waiting:       recovery.waiting,
-		independent:   snapshot.independent,
 		pendingByRoot: pendingByRun,
 		trees:         trees,
 		transcripts:   make(map[identity.SessionID][]transcript.Item),
+		commit:        RecoveryCommit{toolAttempts: tools},
 		finishedAt:    recovery.now().UTC(),
 	}
-	if err := planner.observeSnapshot(claims.active, snapshot); err != nil {
-		return nil, err
+	// Wall time can move backward across a reboot, so the recovery timestamp
+	// derives from what was recorded before it.
+	for _, value := range claims.active {
+		planner.observeTime(value.UpdatedAt())
+	}
+	for _, open := range pending {
+		planner.observeTime(open.CreatedAt)
+	}
+	for _, open := range tools {
+		planner.observeTime(open.StartedAt)
 	}
 	// Every active tree's Transcript is required by planTree anyway. Preload it
 	// before constructing any terminal facts so a later Item in one tree cannot
@@ -107,43 +77,14 @@ func newRecoveryPlanner(ctx context.Context, recovery *Recovery, claims *recover
 		if err != nil {
 			return nil, err
 		}
-		if err := validateRecoveryToolInvocationItems(tree, items, snapshot.toolInvocations); err != nil {
+		if err := validateOpenToolAttempts(tree, items, tools); err != nil {
 			return nil, err
 		}
 	}
-	for _, invocation := range snapshot.modelInvocations {
-		planner.commit.modelInvocations = append(planner.commit.modelInvocations, ModelInvocationRecovery{OpenModelInvocation: invocation, FinishedAt: planner.finishedAt})
-	}
-	for _, invocation := range snapshot.toolInvocations {
-		planner.commit.toolInvocations = append(planner.commit.toolInvocations, ToolInvocationRecovery{OpenToolInvocation: invocation, FinishedAt: planner.finishedAt})
+	for index := range tools {
+		tools[index].State, tools[index].FinishedAt = ToolInvocationIncomplete, planner.finishedAt
 	}
 	return planner, nil
-}
-
-// Wall time can move backward across a reboot, so the recovery timestamp derives
-// from the boot snapshot.
-func (r *recoveryPlanner) observeSnapshot(active []rundomain.Run, snapshot recoverySnapshot) error {
-	for _, value := range active {
-		r.observeTime(value.UpdatedAt())
-	}
-	for _, open := range snapshot.pending {
-		r.observeTime(open.CreatedAt)
-	}
-	for _, invocation := range snapshot.modelInvocations {
-		r.observeTime(invocation.StartedAt)
-		observedAt, err := invocation.endpointObservedAt()
-		if err != nil {
-			return fmt.Errorf("runs: read endpoint observation for abandoned call %q: %w", invocation.CallID, err)
-		}
-		r.observeTime(observedAt)
-	}
-	for _, invocation := range snapshot.toolInvocations {
-		r.observeTime(invocation.StartedAt)
-	}
-	for _, source := range snapshot.independent {
-		r.observeTime(source.Snapshot().FinishedAt)
-	}
-	return nil
 }
 
 func (r *recoveryPlanner) observeTime(value time.Time) {
@@ -163,28 +104,8 @@ func (r *recoveryPlanner) plan() (RecoveryCommit, error) {
 			return RecoveryCommit{}, err
 		}
 		r.commit.trees = append(r.commit.trees, outcome)
-		if _, lost := outcome.(LostTreeRecovery); lost {
-			for _, source := range r.independent {
-				if _, belongs := tree.runsByID[source.Snapshot().RunID]; belongs {
-					r.commit.independentEndpoints = append(r.commit.independentEndpoints, source)
-				}
-			}
-		}
-	}
-	slices.SortFunc(r.commit.modelInvocations, compareModelInvocationRecoveries)
-	slices.SortFunc(r.commit.toolInvocations, compareToolInvocationRecoveries)
-	if err := r.commit.validateInvocationSources(); err != nil {
-		return RecoveryCommit{}, err
 	}
 	return r.commit, nil
-}
-
-func compareModelInvocationRecoveries(left, right ModelInvocationRecovery) int {
-	return compareInvocationAttempts(left.InvocationAttempt, right.InvocationAttempt)
-}
-
-func compareToolInvocationRecoveries(left, right ToolInvocationRecovery) int {
-	return cmp.Or(compareInvocationAttempts(left.InvocationAttempt, right.InvocationAttempt), left.ItemID.Compare(right.ItemID))
 }
 
 func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, error) {
@@ -215,9 +136,9 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 	}
 	ending := rundomain.Lost{Loss: rundomain.Loss{Reason: loss}}
 	unanswered := make(map[string]tool.Failure)
-	for _, open := range r.commit.toolInvocations {
+	for _, open := range r.commit.toolAttempts {
 		if open.RunID == root.ID() {
-			unanswered[open.SourceCallID] = open.lost(ending)
+			unanswered[open.SourceCallID] = interruptedToolCall(ending, open)
 		}
 	}
 	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history, ending, unanswered)
@@ -229,7 +150,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 		)
 	}
 	closure := recoveryConversationClosure{previousCount: len(history), messages: messages}
-	return recoverLostTree(tree, items, closure, r.finishedAt, ending, r.commit.modelInvocations, r.commit.toolInvocations, r.independent)
+	return recoverLostTree(tree, items, closure, r.finishedAt, ending, r.commit.toolAttempts)
 }
 
 func (r *recoveryPlanner) transcript(tree recoveryRunTree) ([]transcript.Item, error) {

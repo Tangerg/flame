@@ -3,9 +3,7 @@ package delivery
 import (
 	"bytes"
 	"context"
-	"errors"
 	"strconv"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -16,22 +14,8 @@ type archiveBlobs struct {
 	values   []protocol.ArchiveBlob
 }
 
-func (b *archiveBlobs) capture(ctx context.Context, s *Handler, ref *protocol.Content) error {
-	if ref == nil {
-		return nil
-	}
-	if !b.captured[ref.SHA256] {
-		data, err := s.readContent(ctx, ref.Ref)
-		if err != nil {
-			return err
-		}
-		if saved := b.add(data.Data, ref.MediaType); saved.SHA256 != ref.SHA256 || saved.Bytes != ref.Bytes {
-			return errors.New("archive: content changed during capture")
-		}
-	}
-	ref.Ref = ref.SHA256
-	ref.ExpiresAt = time.Time{}
-	return nil
+func (b *archiveBlobs) exchange(_ context.Context, _ exchangeSource, data []byte) (*protocol.Content, error) {
+	return new(b.add(data, exchangeMediaType)), nil
 }
 
 func (b *archiveBlobs) reference(_ context.Context, _ protocol.SessionKey, _ string, part int, data []byte, media, name string) (*protocol.Content, error) {

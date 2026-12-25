@@ -7,15 +7,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (run.Run, error) {
-	var empty run.Run
+func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (sessions.HistoryRun, error) {
+	var empty sessions.HistoryRun
 	id, err := identity.ParseRun(in.ID)
 	if err != nil {
 		return empty, err
@@ -67,24 +68,27 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (ru
 		return empty, err
 	}
 	termination := run.Termination{Ending: ending, FinishedAt: in.EndedAt, MessageMark: mark}
-	metrics, err := restoreArchiveUsage(in)
+	usage, err := restoreArchiveUsage(in)
 	if err != nil {
 		return empty, err
 	}
-	snap := run.Snapshot{SessionID: sessionID, ID: id, Lineage: lineage, ModelSelection: selection, Lifecycle: termination, Capabilities: capabilities.Normalized(), Generation: run.Generation(in.Options.GenerationParams), CreatedAt: in.StartedAt, UpdatedAt: in.EndedAt, Metrics: metrics}
+	var active time.Duration
+	if in.ActiveMS != "" {
+		ms, err := archiveNumber(in.ActiveMS)
+		if err != nil || ms > int64((1<<63-1)/time.Millisecond) {
+			return empty, errors.New("invalid active duration")
+		}
+		active = time.Duration(ms) * time.Millisecond
+	}
+	snap := run.Snapshot{SessionID: sessionID, ID: id, Lineage: lineage, ModelSelection: selection, Lifecycle: termination, Capabilities: capabilities.Normalized(), Generation: run.Generation(in.Options.GenerationParams), CreatedAt: in.StartedAt, UpdatedAt: in.EndedAt, ActiveDuration: active}
 	if in.Options.MaxModelCalls != nil {
 		snap.MaxModelCalls = *in.Options.MaxModelCalls
 	}
-	if in.ContextTokens != "" {
-		snap.ContextTokens, err = archiveNumber(in.ContextTokens)
-		if err != nil {
-			return empty, err
-		}
-	}
-	restored, err := run.Restore(snap)
+	value, err := run.Restore(snap)
 	if err != nil {
 		return empty, err
 	}
+	restored := sessions.HistoryRun{Run: value, Usage: usage}
 	check, err := archiveRun(restored, in.OpeningItemID)
 	if err != nil || !equivalentJSON(check, in) {
 		return empty, errors.New("inconsistent run evidence")
@@ -120,46 +124,40 @@ func restoreArchiveEnding(value protocol.Outcome) (run.Ending, error) {
 	return nil, errors.New("invalid terminal run outcome")
 }
 
-func restoreArchiveUsage(in protocol.ArchiveRun) (run.Metrics, error) {
-	value := in.Usage
-	var active time.Duration
-	if in.ActiveMS != "" {
-		ms, err := archiveNumber(in.ActiveMS)
-		if err != nil || ms > int64((1<<63-1)/time.Millisecond) {
-			return run.Metrics{}, errors.New("invalid active duration")
-		}
-		active = time.Duration(ms) * time.Millisecond
+func restoreArchiveUsage(in protocol.ArchiveRun) (sessions.RunUsage, error) {
+	sum := in.Usage
+	usage := sessions.RunUsage{Summary: modelcall.Summary{
+		Calls: sum.Calls, Completed: sum.Completed, Failed: sum.Failed, Unknown: sum.Unknown,
+		Reported: sum.Reported, Priced: sum.Priced,
+	}}
+	counts := map[*int64]string{}
+	if tokens := sum.Tokens; tokens != nil {
+		counts[&usage.Tokens.Input], counts[&usage.Tokens.Output] = tokens.Input, tokens.Output
+		counts[&usage.Tokens.CacheRead], counts[&usage.Tokens.CacheWrite] = tokens.CacheRead, tokens.CacheWrite
+		counts[&usage.Tokens.Reasoning] = tokens.Reasoning
 	}
-
-	if value.Completeness == protocol.UsageUnknown {
-		return run.RestoreMetrics(nil, false, in.Steps, active)
+	if in.ContextTokens != "" {
+		counts[&usage.ContextTokens] = in.ContextTokens
 	}
-	var total accounting.Totals
-	tokens := &total.Tokens
-	for target, text := range map[*int64]string{&tokens.InputTokens: value.Input, &tokens.OutputTokens: value.Output, &tokens.ReasoningTokens: value.Reasoning, &tokens.CacheReadTokens: value.CacheRead, &tokens.CacheWriteTokens: value.CacheWrite} {
+	for target, text := range counts {
 		count, err := archiveNumber(text)
 		if err != nil {
-			return run.Metrics{}, err
+			return sessions.RunUsage{}, err
 		}
 		*target = count
 	}
-	if cost := value.Cost; cost != nil {
+	if cost := sum.Cost; cost != nil {
 		whole, part, _ := strings.Cut(cost.Amount, ".")
 		if cost.Currency != "USD" || len(part) > 9 {
-			return run.Metrics{}, errors.New("invalid cost")
+			return sessions.RunUsage{}, errors.New("invalid cost")
 		}
 		nano, err := strconv.ParseInt(whole+part+strings.Repeat("0", 9-len(part)), 10, 64)
 		if err != nil {
-			return run.Metrics{}, err
+			return sessions.RunUsage{}, err
 		}
-		total.Cost, err = accounting.CostFromOptionalNanoUSD(&nano)
-		if err != nil {
-			return run.Metrics{}, err
+		if usage.Cost, err = modelcall.RestoreCost(&nano); err != nil {
+			return sessions.RunUsage{}, err
 		}
 	}
-	usage, err := accounting.NewUsage(total, nil)
-	if err != nil {
-		return run.Metrics{}, err
-	}
-	return run.RestoreMetrics(&usage, value.Completeness == protocol.UsagePartial, in.Steps, active)
+	return usage, usage.Validate()
 }

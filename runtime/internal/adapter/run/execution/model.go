@@ -1,20 +1,22 @@
 package execution
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"iter"
 	"log/slog"
-	"time"
+	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/samber/lo"
@@ -29,13 +31,19 @@ type observedInteractionModel struct {
 type modelDispatch struct {
 	source          modelCallSource
 	callID          string
+	member          runs.ExecutorMember
 	estimatedTokens int
 }
 
-func (s modelCallSource) bind(ctx context.Context, id string) (context.Context, error) {
-	return framecall.WithInvocation(ctx, framecall.Invocation{
+// modelCallContext carries the identity of a model call and the Run it belongs to.
+func (i *interactionSession) modelCallContext(ctx context.Context, source modelCallSource, id string) (context.Context, error) {
+	runID, err := i.memberRun(source.effect.Process)
+	if err != nil {
+		return nil, err
+	}
+	return framecall.WithInvocation(executionctx.WithRun(ctx, runID), framecall.Invocation{
 		ID: id, Origin: extension.Automatic,
-		Parent: callerID("effect", s.effect.String()),
+		Parent: callerID("effect", source.effect.String()),
 		Target: framecall.Target{Scope: extension.ScopeCall, Reference: id},
 	})
 }
@@ -45,20 +53,15 @@ func (o *observedInteractionModel) admit(ctx context.Context, sent *corechat.Req
 	if err != nil {
 		return nil, modelDispatch{}, err
 	}
-	notExecuted := func(cause error) error {
-		failure := &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: cause}
-		return o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, nil, failure)
+	calling, err := o.session.modelCallContext(ctx, dispatch.source, dispatch.callID)
+	if err == nil {
+		err = o.session.selectedChat.AdmitInput(sent)
 	}
-	if err := o.session.selectedChat.AdmitInput(sent); err != nil {
-		return nil, modelDispatch{}, notExecuted(err)
-	}
-	member := o.session.executorMember(dispatch.source.effect.Process)
-	calling := o.session.modelCallContext(ctx, member, dispatch.callID)
-	bound, err := dispatch.source.bind(calling, dispatch.callID)
 	if err != nil {
-		return nil, modelDispatch{}, notExecuted(err)
+		failure := &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
+		return nil, modelDispatch{}, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, failure)
 	}
-	return bound, dispatch, nil
+	return calling, dispatch, nil
 }
 
 func (o *observedInteractionModel) Call(
@@ -70,19 +73,21 @@ func (o *observedInteractionModel) Call(
 		return nil, err
 	}
 	response, err := o.model.Call(ctx, sent)
-	if err != nil {
-		return response, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, nil, err)
-	}
 	if response == nil {
-		return nil, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, nil, errors.New("execution: model returned no response"))
+		err = cmp.Or(err, errors.New("execution: model returned no response"))
+		return nil, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, err)
 	}
-	if err := response.Validate(); err != nil {
-		return response, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, nil, err)
+	if invalid := response.Validate(); invalid != nil {
+		return response, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, errors.Join(err, invalid))
 	}
-	if err := o.complete(ctx, dispatch, response, nil); err != nil {
-		return response, err
+	if err != nil {
+		var shown runs.ModelObservation
+		if response.Message != nil {
+			shown = runs.ObserveModelOutput(slices.Values(response.Message.Parts))
+		}
+		return response, o.finishFailedCall(ctx, dispatch, shown, err)
 	}
-	return response, nil
+	return response, o.complete(ctx, dispatch, response)
 }
 
 func (o *observedInteractionModel) Stream(
@@ -95,10 +100,10 @@ func (o *observedInteractionModel) Stream(
 			yield(nil, err)
 			return
 		}
-		streamed := streamedResponse{dispatchedAt: time.Now()}
+		var answer corechat.ResponseAccumulator
 		sequence := o.streamer.Stream(callCtx, sent)
 		if sequence == nil {
-			yield(nil, o.finishFailedCall(callCtx, dispatch, runs.ModelObservation{}, nil,
+			yield(nil, o.finishFailedCall(callCtx, dispatch, runs.ModelObservation{},
 				errors.New("execution: model streamer returned a nil sequence")))
 			return
 		}
@@ -106,7 +111,7 @@ func (o *observedInteractionModel) Stream(
 		var stopped bool
 		for chunk, streamErr := range sequence {
 			if streamErr == nil {
-				streamErr = streamed.add(chunk, time.Now())
+				streamErr = answer.Add(chunk)
 			}
 			if streamErr != nil {
 				failure = streamErr
@@ -117,60 +122,35 @@ func (o *observedInteractionModel) Stream(
 				break
 			}
 		}
-		// Every early exit must unwind the physical stream before reading its
-		// settled evidence, including errors raised by an outer observer.
-		if failure != nil {
-			yield(nil, o.finishFailedCall(callCtx, dispatch, streamed.observation(), streamed.firstOutputLatencyMillis, failure))
-			return
-		}
+		// Every early exit unwinds the physical stream first, so its record is
+		// settled before the Run can end.
 		if stopped {
 			// Yielding again would violate the stream.
-			if err := o.settleFailedCall(callCtx, dispatch, streamed.observation(), streamed.firstOutputLatencyMillis); err != nil {
+			if err := o.settleFailedCall(callCtx, dispatch, runs.ObserveModelOutput(answer.Parts())); err != nil {
 				slog.ErrorContext(callCtx, "execution: abandoned model stream was not settled", telemetry.Error(err))
 			}
 			return
 		}
-		response, err := streamed.accumulated.Response()
-		if err != nil {
-			yield(nil, o.finishFailedCall(callCtx, dispatch, streamed.observation(), streamed.firstOutputLatencyMillis, err))
+		response, err := answer.Response()
+		if failure = cmp.Or(failure, err); failure != nil {
+			yield(nil, o.finishFailedCall(callCtx, dispatch, runs.ObserveModelOutput(answer.Parts()), failure))
 			return
 		}
-		if err := o.complete(callCtx, dispatch, response, streamed.firstOutputLatencyMillis); err != nil {
+		if err := o.complete(callCtx, dispatch, response); err != nil {
 			yield(nil, err)
 		}
 	}
 }
 
-type streamedResponse struct {
-	accumulated              corechat.ResponseAccumulator
-	dispatchedAt             time.Time
-	firstOutputLatencyMillis *int64
-}
-
-func (s *streamedResponse) add(chunk *corechat.ResponseDelta, receivedAt time.Time) error {
-	if err := s.accumulated.Add(chunk); err != nil {
-		return err
-	}
-	if s.firstOutputLatencyMillis == nil && hasModelOutput(chunk) {
-		s.firstOutputLatencyMillis = new(receivedAt.Sub(s.dispatchedAt).Milliseconds())
-	}
-	return nil
-}
-
-func (s *streamedResponse) observation() runs.ModelObservation {
-	return runs.ObserveModelOutput(s.accumulated.Parts())
-}
-
-// finishFailedCall ends the call for its Run. The ledger keeps a physical attempt
-// whose reply was lost as unknown, but the conversation has no answer either way.
+// finishFailedCall ends the call for its Run. Its record stays unknown when the
+// reply was lost, but the conversation has no answer either way.
 func (o *observedInteractionModel) finishFailedCall(
 	ctx context.Context,
 	dispatch modelDispatch,
 	observation runs.ModelObservation,
-	firstOutputLatencyMillis *int64,
 	cause error,
 ) error {
-	if err := o.settleFailedCall(ctx, dispatch, observation, firstOutputLatencyMillis); err != nil {
+	if err := o.settleFailedCall(ctx, dispatch, observation); err != nil {
 		return errors.Join(cause, err)
 	}
 	if ctx.Err() == nil {
@@ -184,43 +164,13 @@ func (o *observedInteractionModel) finishFailedCall(
 	return cause
 }
 
-func (o *observedInteractionModel) endpoint(ctx context.Context, callID string) (*modelref.EndpointObservation, error) {
-	row, found, err := o.session.modelEvidence.EndpointForCaller(ctx, callID)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return nil, nil
-	}
-	record := row.Snapshot()
-	if record.Invocation.Caller.ID != callID || record.Invocation.Provider != o.session.start.ModelSelection.Provider() || record.Invocation.Model != o.session.start.ModelSelection.Model() {
-		return nil, errors.New("execution: physical model evidence differs from captured call")
-	}
-	return &row, nil
-}
-
-func (o *observedInteractionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation, latency *int64) error {
-	invocation, callID := dispatch.source, dispatch.callID
+func (o *observedInteractionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation) error {
 	projectionCtx, cancel := o.session.lifetime.publicationContext(ctx)
 	defer cancel()
 	if err := o.session.flushDeltas(projectionCtx); err != nil {
 		return err
 	}
-	source, err := o.endpoint(projectionCtx, callID)
-	if err != nil {
-		return err
-	}
-	failed := runs.ModelCallFailed{CallID: callID, Endpoint: source, Observation: observation, FirstOutputLatencyMillis: latency}
-	if source != nil {
-		if err := o.session.calibrations.observe(invocation.effect.Process, dispatch.estimatedTokens, run.ModelConversation.ContextTokens(*source)); err != nil {
-			return err
-		}
-	}
-	return o.session.commitFact(
-		projectionCtx,
-		o.session.executorMember(invocation.effect.Process),
-		failed,
-	)
+	return o.session.commitFact(projectionCtx, dispatch.member, runs.ModelCallFailed{CallID: dispatch.callID, Observation: observation})
 }
 
 func (o *observedInteractionModel) begin(
@@ -244,11 +194,10 @@ func (o *observedInteractionModel) begin(
 	if err != nil {
 		return modelDispatch{}, err
 	}
-	callIdentity, err := modelInvocationID(invocation)
+	callID, err := modelInvocationID(invocation)
 	if err != nil {
 		return modelDispatch{}, err
 	}
-	callID := callIdentity.String()
 	member := o.session.executorMember(process)
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
@@ -262,27 +211,20 @@ func (o *observedInteractionModel) begin(
 		}
 	}
 	o.session.retireToolReceiptPrefix(member.MemberID)
-	var inputs runs.InputDispatch
+	started := runs.ModelCallStarted{CallID: callID.String()}
+	var applied []scoperun.SignalID
 	if process == o.session.rootID {
-		inputs.Opening = invocation.sequence == 1
-		inputs.Items, err = o.session.commitAppliedInputs(ctx, member, dispatched.Steers())
-		if err != nil {
-			return modelDispatch{}, err
-		}
+		started.Opening = invocation.sequence == 1
+		started.Inputs, applied = o.session.state.queuedInputs(dispatched.Steers())
 	}
-	if err := o.session.commitFact(ctx, member, runs.ModelCallStarted{CallID: callID, Requested: o.session.start.ModelSelection, Purpose: run.ModelConversation, Inputs: inputs}); err != nil {
+	if err := o.session.commitFact(ctx, member, started); err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
-	return modelDispatch{source: invocation, callID: callID, estimatedTokens: prepared.EstimatedTokens}, nil
+	o.session.state.removePendingInputs(applied...)
+	return modelDispatch{source: invocation, callID: started.CallID, member: member, estimatedTokens: prepared.EstimatedTokens}, nil
 }
 
-func (o *observedInteractionModel) complete(
-	ctx context.Context,
-	dispatch modelDispatch,
-	response *corechat.Response,
-	firstOutputLatencyMillis *int64,
-) error {
-	invocation, callID := dispatch.source, dispatch.callID
+func (o *observedInteractionModel) complete(ctx context.Context, dispatch modelDispatch, response *corechat.Response) error {
 	// Agent owns Delta validation, ordering, buffering, and listener observation. Wait on its
 	// ordering barrier before committing the authoritative full response so an
 	// accepted stream increment can never reopen an Item after completion.
@@ -291,24 +233,17 @@ func (o *observedInteractionModel) complete(
 	if err := o.session.flushDeltas(projectionCtx); err != nil {
 		return err
 	}
-	source, err := o.endpoint(projectionCtx, callID)
-	if err != nil {
-		return err
+	if metadata := response.Metadata; metadata != nil && metadata.Usage != nil {
+		if err := o.session.calibrations.observe(dispatch.source.effect.Process, dispatch.estimatedTokens, metadata.Usage.InputTokens); err != nil {
+			return err
+		}
 	}
-	if source == nil {
-		return errors.New("execution: completed model operation has no known physical endpoint evidence")
-	}
-	if err := o.session.calibrations.observe(invocation.effect.Process, dispatch.estimatedTokens, run.ModelConversation.ContextTokens(*source)); err != nil {
-		return err
-	}
-	fact := runs.ModelCallCompleted{Endpoint: *source, FirstOutputLatencyMillis: firstOutputLatencyMillis, Message: response.Message}
-	if err := o.session.commitFact(
-		projectionCtx, o.session.executorMember(invocation.effect.Process), fact,
-	); err != nil {
+	fact := runs.ModelCallCompleted{CallID: dispatch.callID, Message: response.Message}
+	if err := o.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
 		return err
 	}
 	if response.Message != nil {
-		return o.session.registerDelegateCalls(invocation, response.Message)
+		return o.session.registerDelegateCalls(dispatch.source, response.Message)
 	}
 	return nil
 }
@@ -325,17 +260,3 @@ func newObservedInteractionModel(
 }
 
 func (o *observedInteractionModel) Streams() bool { return !lo.IsNil(o.streamer) }
-
-func hasModelOutput(delta *corechat.ResponseDelta) bool {
-	for _, part := range delta.Parts {
-		switch part.Kind {
-		case corechat.PartDeltaText, corechat.PartDeltaRefusal, corechat.PartDeltaMedia, corechat.PartDeltaToolCall:
-			return true
-		case corechat.PartDeltaReasoning:
-			if part.Text != "" {
-				return true
-			}
-		}
-	}
-	return false
-}

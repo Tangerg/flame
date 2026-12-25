@@ -67,7 +67,9 @@ func previewSession(snapshot conversation.SessionSnapshot, unsent authoring.Mess
 			}
 		}
 	}
-	preview.stats = joinStatusLabels(countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage, presentation.theme.Glyphs))
+	if work := latest.Work; work != nil {
+		preview.stats = joinStatusLabels(countedNoun(int(work.Usage.Calls), "model call"), compactUsageLabel(work.Usage, presentation.theme.Glyphs))
+	}
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}

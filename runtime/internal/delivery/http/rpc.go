@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -173,15 +174,11 @@ func acceptsDelivery(accept string, stream bool) bool {
 
 func writeRPCResponse(w http.ResponseWriter, r *http.Request, response *jsonrpc.Response, methodLabel string) {
 	responseBytes, err := jsonrpc.EncodeMessage(response)
-	if len(responseBytes) > protocol.MaximumMessageBytes {
-		writeProblem(w, protocol.ErrInternal, "response exceeds the Runtime limit")
-		return
+	if err == nil && len(responseBytes) > protocol.MaximumMessageBytes {
+		err = fmt.Errorf("%s answers with %d bytes, more than the limit of %d", methodLabel, len(responseBytes), protocol.MaximumMessageBytes)
 	}
 	if err != nil {
-		recordError(r.Context(), "rpc.encode-response", err,
-			telemetry.RPCMethodKey.String(methodLabel),
-		)
-		writeProblem(w, protocol.ErrInternal, "the transport could not encode the RPC response")
+		writeDefect(w, r, "the response could not be sent", err)
 		return
 	}
 	w.Header().Set(headerContentType, protocol.RPCDocumentMediaType+"; charset=utf-8")
@@ -206,6 +203,12 @@ func readRPCBody(r *http.Request) ([]byte, error) {
 		return nil, errRPCBodyTooLarge
 	}
 	return body, err
+}
+
+// writeDefect answers for a failure of Runtime itself. Only the log says why.
+func writeDefect(w http.ResponseWriter, r *http.Request, detail string, cause error) {
+	slog.ErrorContext(r.Context(), "http: request failed", telemetry.RequestID(w.Header().Get(headerRequestID)), telemetry.Error(cause))
+	writeProblem(w, protocol.ErrInternal, detail)
 }
 
 func writeProblem(w http.ResponseWriter, kind error, detail string) {

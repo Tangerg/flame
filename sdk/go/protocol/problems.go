@@ -228,7 +228,7 @@ func NewFailure(kind error, detail string, causes ...error) Failure {
 func WithRegistration(failure Failure, recorded bool) Failure {
 	data := failure.Problem()
 	data.Recorded = new(recorded)
-	return &operationFailure{cause: failure, data: data}
+	return &operationFailure{cause: errors.Unwrap(failure), data: data}
 }
 
 func ProjectError(err error) Failure {

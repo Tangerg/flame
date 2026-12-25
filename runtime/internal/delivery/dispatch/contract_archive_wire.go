@@ -3,7 +3,7 @@ package dispatch
 import (
 	"regexp"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -17,18 +17,14 @@ func registerArchiveConditions(s *Shapes) {
 		{When: whenPresent("spawnedByItemId"), Required: []string{"parentRunId"}},
 	}})
 }
-func registerTrajectoryObservationConstraints(s *Shapes) {
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Invocation](), Rules: []ConditionalRule{
-		{When: whenEquals("state", string(protocol.ModelInvocationStarted)), Forbidden: []string{"endedAt", "usage", "firstOutputMs", "observedText"}},
-		{When: whenEquals("state", string(protocol.ModelInvocationCompleted)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.ModelInvocationFailed)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.ModelInvocationUnknown)), Required: []string{"endedAt"}, Forbidden: []string{"firstOutputMs"}},
-	}})
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Attempt](), Rules: []ConditionalRule{
-		{When: whenEquals("state", string(protocol.ModelInvocationStarted)), Forbidden: []string{"endedAt", "usage", "response"}},
-		{When: whenEquals("state", string(protocol.ModelInvocationCompleted)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.ModelInvocationFailed)), Required: []string{"endedAt"}},
-		{When: whenEquals("state", string(protocol.ModelInvocationUnknown)), Required: []string{"endedAt"}},
+
+func registerModelCallConditions(s *Shapes) {
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ModelCall](), Rules: []ConditionalRule{
+		{When: whenEquals("state", string(protocol.ModelCallStarted)), Forbidden: []string{"endedAt", "served", "firstOutputMs", "tokens", "cost", "failure", "response"}},
+		{When: whenEquals("state", string(protocol.ModelCallCompleted)), Required: []string{"endedAt"}, Forbidden: []string{"failure"}},
+		{When: whenEquals("state", string(protocol.ModelCallFailed)), Required: []string{"endedAt"}},
+		{When: whenEquals("state", string(protocol.ModelCallUnknown)), Required: []string{"endedAt"}, Forbidden: []string{"served", "tokens", "cost", "response"}},
+		{When: whenPresent("cost"), Required: []string{"tokens"}},
 	}})
 }
 
@@ -49,11 +45,11 @@ func registerArchiveValues(s *Shapes) {
 	nonEmpty[protocol.PreviewRestoreRequest](s, "ref", "sha256", "workspaceId")
 	nonEmpty[protocol.ExportHistoryRequest](s, "sessionId", "historyId")
 }
-func registerTrajectoryValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListInvocationsRequest](), Constraints: requiredResourceIdentity("runId")})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListAttemptsRequest](), Constraints: []FieldConstraint{
-		{Field: "callId", Kind: ConstraintNonEmpty}, {Field: "callId", Kind: ConstraintIdentity}, {Field: "callId", Kind: ConstraintMaxLength, Limit: modelref.MaximumInvocationIDCharacters},
+
+func registerModelCallValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetModelCallRequest](), Constraints: append(
+		[]FieldConstraint{{Field: "callId", Kind: ConstraintNonEmpty}}, boundedIdentity("callId", modelcall.MaximumIDCharacters)...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ModelCall](), Constraints: []FieldConstraint{
+		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "firstOutputMs", Kind: ConstraintNonNegative},
 	}})
-	nonEmpty[protocol.Attempt](s, "callId", "id")
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Invocation](), Constraints: append(requiredResourceIdentity("runId"), FieldConstraint{Field: "firstOutputMs", Kind: ConstraintNonNegative}, FieldConstraint{Field: "id", Kind: ConstraintNonEmpty})})
 }

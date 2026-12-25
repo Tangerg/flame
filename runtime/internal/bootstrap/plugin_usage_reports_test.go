@@ -153,7 +153,7 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	if err := json.Unmarshal([]byte(original), &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.Summary == nil || saved.Summary.Totals == nil || saved.Summary.Totals.Coverage == nil || generatedInteger(t, saved.Summary.Totals.Coverage.Possible) == 0 || saved.Since == nil || saved.Summary.From == nil || saved.ObservedAt != saved.Summary.ObservedAt || *saved.Since != *saved.Summary.From {
+	if saved.Summary == nil || saved.Summary.Totals == nil || generatedInteger(t, saved.Summary.Totals.Calls) == 0 || saved.Since == nil || saved.Summary.From == nil || saved.ObservedAt != saved.Summary.ObservedAt || *saved.Since != *saved.Summary.From {
 		t.Fatalf("capture lost core evidence or range: %+v", saved)
 	}
 	run(fixtureCommandKey("after-capture"))
@@ -175,7 +175,7 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 		t.Fatalf("capture replay recreated removed evidence: %+v", remaining)
 	}
 	current := r.must(delivery.UsageReport, protocol.UsageReportRequest{}, "").(*protocol.UsageReport)
-	if uint64(current.Totals.Coverage.Possible) <= generatedInteger(t, saved.Summary.Totals.Coverage.Possible) {
+	if uint64(current.Totals.Calls) <= generatedInteger(t, saved.Summary.Totals.Calls) {
 		t.Fatal("archive deletion changed or replaced the core accounting ledger")
 	}
 }

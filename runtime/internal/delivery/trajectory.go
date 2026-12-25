@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
@@ -19,7 +20,7 @@ const TrajectoryList Name = "trajectory.list"
 
 func registerSessionTrajectory(registry *Registry) {
 	registry.query(MethodMeta{Name: TrajectoryList, GoName: "ListTrajectory",
-		Materializes:    []Name{RunsList, ItemsList, InvocationsList, InvocationsAttempts},
+		Materializes:    []Name{RunsList, ItemsList, ModelCallsGet},
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*Handler).ListTrajectory)
 }
@@ -63,7 +64,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 	out := &protocol.Trajectory{Format: "flame.trajectory", Revision: protocol.TrajectoryRevision, SessionKey: protocol.SessionKey{SessionID: f.SessionID.String(), HistoryID: f.HistoryID}}
 	_, delegated := operation.ActorFrom(ctx)
 	notes := make(map[string][]annotation.Entry)
-	tools := make(map[string][]sessions.RecordedToolAttempt)
+	tools := make(map[string][]runs.OwnedToolAttempt)
 	blobs := archiveBlobs{}
 	projection := s.items()
 	if export {
@@ -80,7 +81,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 			}
 		}
 		for _, tool := range batch.Tools {
-			id := tool.Invocation.ItemID.String()
+			id := tool.ItemID.String()
 			tools[id] = append(tools[id], tool)
 		}
 		for _, entry := range batch.Entries {
@@ -95,29 +96,23 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				if export {
 					out.Runs = append(out.Runs, s.presentWork(tx, source.RunRecord, s.runStreams.ControlState(source.Run)))
 				}
-			case sessions.TrajectoryModel:
+			case sessions.TrajectoryModelCall:
 				row.RunID, row.CallID = source.RunID.String(), pos.ID
-				row.Summary = source.Invocation.Purpose.String() + " · " + string(source.Invocation.State)
-				row.Evidence = []protocol.Ref{{Type: "Invocation", ID: pos.ID}}
+				row.Summary = source.Model() + " · " + string(modelCallStates.mustWire(source.State))
+				row.Evidence = []protocol.Ref{{Type: "ModelCall", ID: pos.ID}}
 				if export {
-					out.Calls = append(out.Calls, presentInvocation(tx, out.SessionKey, source.RunID, source.Invocation))
-				}
-			case sessions.TrajectoryEndpoint:
-				observed := source.Observation
-				row.RunID, row.CallID, row.AttemptID = observed.Snapshot().RunID.String(), observed.CallerID(), pos.ID
-				row.Summary = observed.ServedModel() + " · " + string(modelInvocationStates.mustWire(observed.State()))
-				row.Evidence = []protocol.Ref{{Type: "Attempt", ID: pos.ID}}
-				if export {
-					value, err := s.presentAttempt(tx, observed)
+					call, found, err := s.queries.ModelCall(tx, f.SessionID, f.HistoryID, pos.ID)
+					if err == nil && !found {
+						err = fmt.Errorf("delivery: model call %q left its trajectory", pos.ID)
+					}
 					if err != nil {
 						return err
 					}
-					for _, ref := range []*protocol.Content{value.Request, value.Response} {
-						if err := blobs.capture(tx, s, ref); err != nil {
-							return err
-						}
+					value, err := presentModelCall(tx, out.SessionKey, call, blobs.exchange)
+					if err != nil {
+						return err
 					}
-					out.Attempts = append(out.Attempts, value)
+					out.Calls = append(out.Calls, *value)
 				}
 			case sessions.TrajectoryItem:
 				item, err := projection.publicItem(tx, source.Item)
@@ -140,8 +135,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 						row.Annotations = append(row.Annotations, *value)
 					}
 				}
-				for _, call := range tools[item.ID] {
-					attempt := call.Invocation
+				for _, attempt := range tools[item.ID] {
 					id := protocol.ContentDigest([]byte(attempt.CallID + "\x00" + attempt.SegmentID.String()))
 					out.Entries = append(out.Entries, protocol.Trace{ID: "toolAttempt:" + id, Kind: "toolAttempt", SessionID: out.SessionID, RunID: row.RunID, ItemID: item.ID, OccurredAt: attempt.StartedAt, Summary: string(attempt.State), Evidence: row.Evidence})
 				}

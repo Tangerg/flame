@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -81,24 +81,24 @@ func (d RequestDiagnostics) FirstChangedMessage(next RequestDiagnostics) int {
 	return -1
 }
 
-func logRequestDiagnostics(ctx context.Context, invocation modelref.EndpointInvocation, request *chat.Request) {
+func logRequestDiagnostics(ctx context.Context, call modelcall.Call, request *chat.Request) {
 	if !slog.Default().Enabled(ctx, slog.LevelDebug) {
 		return
 	}
 	diagnostic, err := DescribeRequest(request)
 	if err != nil {
-		slog.DebugContext(ctx, "model request diagnostics unavailable", telemetry.EndpointID(invocation.ID), telemetry.Error(err))
+		slog.DebugContext(ctx, "model request diagnostics unavailable", telemetry.ModelCallID(call.ID), telemetry.Error(err))
 		return
 	}
-	slog.DebugContext(ctx, "model request projection", telemetry.EndpointID(invocation.ID),
-		telemetry.CallerID(invocation.Caller.ID), telemetry.ProviderID(invocation.Provider), telemetry.Model(invocation.Model),
+	slog.DebugContext(ctx, "model request projection", telemetry.ModelCallID(call.ID),
+		telemetry.ProviderID(call.Selection.Provider()), telemetry.Model(call.Selection.Model()),
 		telemetry.ScopeRequestProjection(), slog.Any("request.bytes", diagnostic.Bytes),
 		slog.Any("system.sha256", diagnostic.SystemDigest), slog.Any("tools.sha256", diagnostic.ToolsDigest),
 		slog.Any("messages.sha256", diagnostic.MessagesDigest), slog.Any("options.sha256", diagnostic.OptionsDigest),
 		slog.Any("message.count", len(diagnostic.MessageDigests)))
 }
 
-func logResponseDiagnostics(ctx context.Context, invocation modelref.EndpointInvocation, response *chat.Response) {
+func logResponseDiagnostics(ctx context.Context, call modelcall.Call, response *chat.Response) {
 	if !slog.Default().Enabled(ctx, slog.LevelDebug) {
 		return
 	}
@@ -106,7 +106,7 @@ func logResponseDiagnostics(ctx context.Context, invocation modelref.EndpointInv
 	if response != nil && response.Metadata != nil {
 		usage = response.Metadata.Usage
 	}
-	fields := []any{"endpoint.id", invocation.ID, "usage.reported", usage != nil}
+	fields := []any{telemetry.ModelCallID(call.ID), "usage.reported", usage != nil}
 	if usage != nil {
 		fields = append(fields, "input.tokens", usage.InputTokens, "output.tokens", usage.OutputTokens,
 			"cache.read.reported", usage.CacheReadInputTokens != nil, "cache.write.reported", usage.CacheWriteInputTokens != nil)

@@ -31,6 +31,10 @@ run and with which collaborators. Runtime [derives that](../../runtime/internal/
 from the plugin directory and ends every process that would run with something
 else. The next use waits for its successor.
 
+A process whose plugin changed still finishes its calls. A call that never returns
+would keep it forever, so a reconnect ends the calls as well. A query then fails,
+and a command reads how it ended from the next process.
+
 A Run names the releases it was given and never a process. So a collaborator can
 change while the Run works or waits, and a process that ended starts again.
 Recovery waits for a release that cannot run now, and ends the Run when one was

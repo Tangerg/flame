@@ -103,7 +103,8 @@ func (e *Endpoint) Scope(ctx context.Context) string {
 	return e.store.StoreIdentity().Scope(ctx)
 }
 
-func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CommandOptions, admit func(MethodMeta) (admittedParameters, protocol.Failure)) protocol.OperationResult {
+func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CommandOptions, admit func(MethodMeta) (admittedParameters, protocol.Failure)) (result protocol.OperationResult) {
+	defer func() { logDefect(ctx, name, result.Failure) }()
 	decline := func(failure protocol.Failure) protocol.OperationResult {
 		if options.IdempotencyKey != "" {
 			failure = protocol.WithRegistration(failure, false)
@@ -215,7 +216,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	}
 	publicKey := options.IdempotencyKey
 	ctx, options = e.bind(ctx, method, parameters.fingerprint, wait, options)
-	result := e.dispatch(ctx, method, parameters, options.IdempotencyKey, publicKey, wait)
+	result = e.dispatch(ctx, method, parameters, options.IdempotencyKey, publicKey, wait)
 	if options.IdempotencyKey != "" {
 		e.store.CommandsChanged()
 	}
@@ -324,6 +325,7 @@ func (s *Handler) validateEvents(ctx context.Context, method MethodMeta, events 
 	}
 	return func(yield func(any, error) bool) {
 		fail := func(failure protocol.Failure) {
+			logDefect(ctx, method.Name, failure)
 			yield(nil, protocol.NewStreamError(failure, operation.RequestID(ctx), method.Operation == OperationSubscription))
 		}
 		for event, err := range events {

@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
+func TestStartupRecoveryLeavesALiveModelCallOpen(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	entered, permitResponse := make(chan struct{}), make(chan struct{})
 	release := sync.OnceFunc(func() { close(permitResponse) })
@@ -47,7 +47,7 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Live endpoint during startup"}})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Live model call during startup"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,38 +55,31 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	finished := events
-	waitForSignal(t, entered, "the live model to enter its observed endpoint")
-	calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-	if err != nil || len(calls.Data) != 1 {
-		t.Fatalf("active Run model calls = %+v, %v", calls, err)
-	}
-	lookup := protocol.ListAttemptsRequest{CallID: calls.Data[0].ID}
-	read := func() protocol.Attempt {
+	waitForSignal(t, entered, "the live model call")
+	read := func() protocol.ModelCall {
 		t.Helper()
-		values, err := api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", lookup)
-		if err != nil || len(values.Data) != 1 {
-			t.Fatalf("active Run did not expose one endpoint: %v", err)
+		calls := api.modelCalls(t, started.SessionKey, started.RunID)
+		if len(calls) != 1 {
+			t.Fatalf("model calls of the live Run = %+v, want one", calls)
 		}
-		return values.Data[0]
+		return calls[0]
 	}
 	original := read()
-	if original.State != protocol.ModelInvocationStarted {
-		t.Fatalf("physical endpoint %s state = %s, want started", original.ID, original.State)
+	if original.State != protocol.ModelCallStarted {
+		t.Fatalf("live model call = %+v, want started", original)
 	}
 	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if after := read(); after.ID != original.ID || after.State != protocol.ModelInvocationStarted {
-		t.Fatalf("startup recovery changed endpoint %s to %s in state %s", original.ID, after.ID, after.State)
+	if after := read(); after.ID != original.ID || after.State != protocol.ModelCallStarted {
+		t.Fatalf("startup recovery changed model call %+v to %+v", original, after)
 	}
 	release()
-	awaitBoundary(t, finished, "the live Run to settle")
+	awaitBoundary(t, events, "the live Run to settle")
 	settled := read()
 	run, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed ||
-		settled.ID != original.ID || settled.State != protocol.ModelInvocationCompleted || settled.Response == nil {
-		t.Fatalf("live Run after recovery = %+v, %v, endpoint %s state = %s, response present = %t",
-			run, err, settled.ID, settled.State, settled.Response != nil)
+		settled.ID != original.ID || settled.State != protocol.ModelCallCompleted || settled.Response == nil {
+		t.Fatalf("live Run after recovery = %+v, %v, model call = %+v", run, err, settled)
 	}
 }

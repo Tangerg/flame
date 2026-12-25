@@ -57,17 +57,15 @@ func TestUnansweredRunPreservesCompletedModelCall(t *testing.T) {
 				ended.Run.Outcome.Problem.Code != test.code {
 				t.Fatalf("Run outcome = %+v, want failure %s", ended.Run.Outcome, test.code)
 			}
-			if ended.Steps != 1 || ended.Usage.Completeness == protocol.UsageUnknown ||
-				ended.Usage.Input != "7" || ended.Usage.Output != "2" {
-				t.Fatalf("Run lost completed model accounting: %+v", ended)
+			if used := ended.Usage; used.Calls != 1 || used.Completed != 1 || used.Tokens == nil || used.Tokens.Input != "7" || used.Tokens.Output != "2" {
+				t.Fatalf("Run lost what its model call used: %+v", ended)
 			}
-			calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-			if err != nil || len(calls.Data) != 1 {
-				t.Fatalf("model calls = %+v, %v", calls, err)
+			calls := api.modelCalls(t, started.SessionKey, started.RunID)
+			if len(calls) != 1 {
+				t.Fatalf("model calls = %+v, want one", calls)
 			}
-			call := calls.Data[0]
-			if call.State != protocol.ModelInvocationCompleted || call.Usage == nil ||
-				call.Usage.Input != "7" || call.Usage.Output != "2" || (test.partial == "" && call.FirstOutputMS != nil) {
+			if call := calls[0]; call.State != protocol.ModelCallCompleted || call.Tokens == nil || *call.Tokens != (protocol.TokenUsage{Input: "7", Output: "2"}) ||
+				(test.partial == "" && call.FirstOutputMS != nil) {
 				t.Fatalf("completed model call = %+v", call)
 			}
 			items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
@@ -151,13 +149,13 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		completed.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("post-failure Run = %+v, want completed", completed)
 	}
-	for runID, state := range map[string]protocol.ModelInvocationState{failed.RunID: protocol.ModelInvocationFailed, followUp.RunID: protocol.ModelInvocationCompleted} {
-		calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: failed.SessionKey, RunID: runID})
-		if err != nil || len(calls.Data) != 1 {
-			t.Fatalf("model calls for %s = %+v, %v", runID, calls, err)
+	for runID, state := range map[string]protocol.ModelCallState{failed.RunID: protocol.ModelCallFailed, followUp.RunID: protocol.ModelCallCompleted} {
+		calls := api.modelCalls(t, failed.SessionKey, runID)
+		if len(calls) != 1 {
+			t.Fatalf("model calls for %s = %+v, want one", runID, calls)
 		}
-		call := calls.Data[0]
-		if call.State != state || call.RunID != runID || call.ID == "" || call.SessionKey != failed.SessionKey || call.Requested.Model == "" || call.StartedAt.IsZero() || call.EndedAt.Before(call.StartedAt) {
+		if call := calls[0]; call.State != state || call.RunID != runID || call.Use != protocol.ModelUseInteraction || call.Requested.Model == "" ||
+			call.EndedAt.Before(call.StartedAt) || (call.Failure == "") != (state == protocol.ModelCallCompleted) {
 			t.Fatalf("model call = %+v, want %s", call, state)
 		}
 	}
@@ -205,13 +203,8 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 	if child < 0 || runs.Data[child].Outcome == nil || runs.Data[child].Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("subtask without a reply = %+v", runs.Data)
 	}
-	calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: runs.Data[child].ID})
-	if err != nil || len(calls.Data) != 1 {
-		t.Fatalf("model calls of the subtask = %+v, %v", calls, err)
-	}
-	attempts, err := api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
-	if err != nil || len(attempts.Data) != 1 || attempts.Data[0].State != protocol.ModelInvocationUnknown {
-		t.Fatalf("lost reply = %+v, %v, want one unknown attempt", attempts, err)
+	if calls := api.modelCalls(t, started.SessionKey, runs.Data[child].ID); len(calls) != 1 || calls[0].State != protocol.ModelCallUnknown {
+		t.Fatalf("model calls of the subtask = %+v, want one unknown call", calls)
 	}
 }
 

@@ -7,7 +7,7 @@ import (
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -24,7 +24,7 @@ type ResolvedChat struct {
 	inputTokenCounter InputTokenCounter
 	metadata          *catalog.Model
 	capture           *ProviderCapture
-	pricing           accounting.Pricing
+	pricing           modelcall.Pricing
 	close             func(context.Context) error
 }
 
@@ -34,7 +34,7 @@ func NewResolvedChat(
 	model corechat.Model,
 	counter InputTokenCounter,
 	metadata *catalog.Model,
-	pricing accounting.Pricing,
+	pricing modelcall.Pricing,
 	release func(context.Context) error,
 ) (ResolvedChat, error) {
 	if lo.IsNil(model) || pricing == nil || release == nil {
@@ -61,14 +61,6 @@ func (r ResolvedChat) Capture() (ProviderCapture, bool) {
 }
 
 func (r ResolvedChat) Close(ctx context.Context) error { return r.close(ctx) }
-
-func (r ResolvedChat) WithModel(model corechat.Model) (ResolvedChat, error) {
-	if lo.IsNil(model) {
-		return ResolvedChat{}, errors.New("model: replacement model is required")
-	}
-	r.model = model
-	return r, nil
-}
 
 func (r ResolvedChat) Model() corechat.Model { return r.model }
 

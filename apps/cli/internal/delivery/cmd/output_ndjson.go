@@ -59,9 +59,9 @@ type eventRecord struct {
 	Plan        []planFrame            `json:"plan,omitzero"`
 	Interrupts  []interruptJSON        `json:"requests,omitzero"`
 	Outcome     *conversation.Outcome  `json:"outcome,omitzero"`
-	Usage       *usageJSON             `json:"usage,omitzero"`
 	Preview     *protocol.PreviewDelta `json:"preview,omitzero"`
 	End         *protocol.PreviewEnd   `json:"previewEnd,omitzero"`
+	workJSON
 }
 
 type runOptionsJSON struct {
@@ -148,10 +148,10 @@ type interruptJSON struct {
 	Plan      []planFrame        `json:"plan,omitzero"`
 }
 
-type usageJSON struct {
-	protocol.TokenUsage
-	Steps    int    `json:"steps"`
-	ActiveMS string `json:"activeMs"`
+type workJSON struct {
+	ActiveMS      string                 `json:"activeMs,omitzero"`
+	ContextTokens string                 `json:"contextTokens,omitzero"`
+	Usage         *protocol.UsageSummary `json:"usage,omitzero"`
 }
 
 func (n *ndjsonRenderer) restoreScope(snapshot conversation.SessionSnapshot) (conversation.Run, error) {
@@ -189,7 +189,7 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	}
 	frame := eventRecord{
 		Type: recordRunSnapshot, RunID: target.ID, SessionID: snapshot.Session.ID, Status: string(target.Status),
-		Stopping: target.Stopping, Recovering: target.Recovering, Usage: encodeUsage(target.Usage),
+		Stopping: target.Stopping, Recovering: target.Recovering, workJSON: encodeWork(target.Work),
 		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
 		Runs:       make([]runJSONFrame, 0, len(snapshot.Runs)),
 	}
@@ -218,11 +218,14 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	return n.err
 }
 
-func encodeUsage(usage conversation.Usage) *usageJSON {
-	if usage.Empty() {
-		return nil
+func encodeWork(work *conversation.Work) workJSON {
+	if work == nil {
+		return workJSON{}
 	}
-	return &usageJSON{TokenUsage: usage.Clone().Tokens, Steps: usage.Steps, ActiveMS: strconv.FormatInt(usage.Duration.Milliseconds(), 10)}
+	return workJSON{
+		ActiveMS:      strconv.FormatInt(work.ActiveDuration.Milliseconds(), 10),
+		ContextTokens: work.ContextTokens, Usage: &work.Usage,
+	}
 }
 
 func encodeRunOptions(options authoring.RunOptions) *runOptionsJSON {

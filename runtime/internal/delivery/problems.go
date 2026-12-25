@@ -3,11 +3,13 @@ package delivery
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -15,6 +17,15 @@ import (
 
 func runtimeProduced(detail string, cause error) protocol.Failure {
 	return protocol.NewFailure(protocol.ErrInternal, "the runtime produced "+detail, cause)
+}
+
+// logDefect says why Runtime itself failed. A client only learns that it did.
+func logDefect(ctx context.Context, method Name, failure protocol.Failure) {
+	if failure == nil || failure.Problem().Code != protocol.ProblemInternalError {
+		return
+	}
+	slog.ErrorContext(ctx, "delivery: request failed",
+		telemetry.RPCMethod(method.String()), telemetry.RequestID(operation.RequestID(ctx)), telemetry.Error(errors.Unwrap(failure)))
 }
 
 func projectError(err error) protocol.Failure {

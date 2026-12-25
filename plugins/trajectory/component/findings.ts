@@ -1,13 +1,14 @@
 import { problemText, type Translate } from "@flame/component-sdk";
 import type {
   FailureData,
+  ModelCall,
   Outcome,
   TokenUsage,
+  UsageSummary,
 } from "@flame/runtime-client/wire";
 import type { Fact } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
 import type { Formatters } from "./format";
-import { modelName } from "./recordedText";
 import {
   duration,
   readable,
@@ -46,7 +47,8 @@ function rowProblems(row: ObservationRow, t: Translate) {
         resolution(row)?.reason,
       ];
     }
-    // A model call only repeats that it failed. Its Run says why.
+    case "modelCall":
+      return [row.call.failure];
     default:
       return [];
   }
@@ -64,41 +66,45 @@ const TOKENS = [
   ["reasoning", "fact.reasoningTokens"],
 ] as const satisfies readonly (readonly [keyof TokenUsage, string])[];
 
-function usageFacts(usage: TokenUsage, t: Translate, fmt: Formatters) {
+function spending(
+  { tokens, cost }: Pick<UsageSummary, "tokens" | "cost">,
+  t: Translate,
+  fmt: Formatters,
+): Fact[] {
+  if (!tokens) return [[t("fact.usage"), t("value.unrecorded")]];
   const facts: Fact[] = [];
-  if (usage.completeness === "partial")
-    facts.push([t("fact.usage"), t("value.partial")]);
   for (const [field, key] of TOKENS)
-    if (usage[field] !== undefined)
-      facts.push([t(key), fmt.count(usage[field])]);
-  if (usage.cost) facts.push([t("fact.cost"), fmt.cost(usage.cost)]);
+    if (tokens[field] !== undefined)
+      facts.push([t(key), fmt.count(tokens[field])]);
+  facts.push([t("fact.cost"), cost ? fmt.cost(cost) : t("value.unpriced")]);
   return facts;
 }
 
-function callFacts(
-  { row, attempts }: RecordEntry,
+function runFacts(
+  row: Extract<ObservationRow, { kind: "run" }>,
   t: Translate,
   fmt: Formatters,
 ) {
-  const call = row.kind === "invocation" ? row.call : undefined;
-  const attempt = [row, ...attempts].find(
-    (record) => record.kind === "attempt",
-  )?.attempt;
-  const source = call ?? attempt;
-  if (!source) return [];
   const facts: Fact[] = [];
-  if (call && attempt && attempt.actual.model !== call.requested.model)
-    facts.push([t("fact.servedModel"), modelName(attempt.actual)]);
-  if (call?.firstOutputMs !== undefined)
+  const active = Number(row.activeMs);
+  const waited = (duration(row) ?? 0) - active >= 1_000;
+  if (active && waited) facts.push([t("fact.active"), fmt.duration(active)]);
+  const { calls, reported } = row.usage;
+  if (reported > 0 && reported < calls)
+    facts.push([t("fact.usage"), t("value.partial")]);
+  if (calls > 0) facts.push(...spending(row.usage, t, fmt));
+  return facts;
+}
+
+function callFacts(call: ModelCall, t: Translate, fmt: Formatters) {
+  const facts: Fact[] = [];
+  if (call.served && call.served !== call.requested.model)
+    facts.push([t("fact.servedModel"), call.served]);
+  if (call.firstOutputMs !== undefined)
     facts.push([t("fact.firstOutput"), fmt.duration(call.firstOutputMs)]);
-  const usage = attempt?.usage ?? source.usage;
-  if (usage) facts.push(...usageFacts(usage, t, fmt));
-  else facts.push([t("fact.usage"), t("value.unrecorded")]);
-  // Only the provider request knows the price.
-  if (attempt?.usage && !attempt.usage.cost)
-    facts.push([t("fact.cost"), t("value.unpriced")]);
-  if (source.state === "unknown" && source.endedAt)
-    facts.push([t("fact.settlement"), fmt.moment(source.endedAt)]);
+  if (call.state !== "started") facts.push(...spending(call, t, fmt));
+  if (call.state === "unknown" && call.endedAt)
+    facts.push([t("fact.settlement"), fmt.moment(call.endedAt)]);
   return facts;
 }
 
@@ -132,16 +138,10 @@ export function recordedFacts(
   const facts: Fact[] = [];
   if (!row.trace.runId) facts.push([t("title.run"), t("value.sessionOnly")]);
   switch (row.kind) {
-    case "run": {
-      const active = Number(row.activeMs);
-      const waited = (duration(row) ?? 0) - active >= 1_000;
-      if (active && waited)
-        facts.push([t("fact.active"), fmt.duration(active)]);
-      return [...facts, ...usageFacts(row.usage, t, fmt)];
-    }
-    case "invocation":
-    case "attempt":
-      return [...facts, ...callFacts(entry, t, fmt)];
+    case "run":
+      return [...facts, ...runFacts(row, t, fmt)];
+    case "modelCall":
+      return [...facts, ...callFacts(row.call, t, fmt)];
     case "item":
       return [...facts, ...toolFacts(entry, t, fmt)];
     default:
@@ -151,5 +151,4 @@ export function recordedFacts(
 
 /** Nobody saw how the provider ended it, so an unrecorded usage says nothing. */
 export const unobserved = (row: ObservationRow) =>
-  (row.kind === "invocation" && row.call.state === "unknown") ||
-  (row.kind === "attempt" && row.attempt.state === "unknown");
+  row.kind === "modelCall" && row.call.state === "unknown";

@@ -96,11 +96,11 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed || finished.Run.Outcome.Problem == nil {
 		t.Fatalf("root did not stop with a definite failure: %+v", finished.Run.Outcome)
 	}
-	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.LocalCallsUsed != limit || finished.Steps != 1 {
-		t.Fatalf("root options = %+v, steps = %d, failure = %+v", finished.Options, finished.Steps, finished.Run.Outcome.Problem)
+	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.LocalCallsUsed != limit || finished.Usage.Calls != 1 {
+		t.Fatalf("root options = %+v, usage = %+v, failure = %+v", finished.Options, finished.Usage, finished.Run.Outcome.Problem)
 	}
 	childRun, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, question.RunID))
-	if err != nil || childRun.Run.Outcome == nil || childRun.Run.Outcome.Kind != runoutcome.Completed || childRun.Steps != 2 {
+	if err != nil || childRun.Run.Outcome == nil || childRun.Run.Outcome.Kind != runoutcome.Completed || childRun.Usage.Calls != 2 {
 		t.Fatalf("child could not use the remaining original budget: %+v, %v", childRun, err)
 	}
 	catalog, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})

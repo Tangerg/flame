@@ -14,10 +14,10 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func sortRunsParentFirst(runs []rundomain.Run) {
+func sortRunsParentFirst(runs []HistoryRun) {
 	byID := make(map[identity.RunID]rundomain.Run, len(runs))
 	for _, run := range runs {
-		byID[run.ID()] = run
+		byID[run.ID()] = run.Run
 	}
 	depths := make(map[identity.RunID]int, len(runs))
 	var depth func(rundomain.Run) int
@@ -33,8 +33,8 @@ func sortRunsParentFirst(runs []rundomain.Run) {
 		depths[run.ID()] = value
 		return value
 	}
-	slices.SortStableFunc(runs, func(left, right rundomain.Run) int {
-		return cmp.Compare(depth(left), depth(right))
+	slices.SortStableFunc(runs, func(left, right HistoryRun) int {
+		return cmp.Compare(depth(left.Run), depth(right.Run))
 	})
 }
 

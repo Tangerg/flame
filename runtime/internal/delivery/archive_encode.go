@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -125,21 +124,20 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 	return art, nil
 }
 
-func archiveRun(value run.Run, opening string) (protocol.ArchiveRun, error) {
+func archiveRun(value sessions.HistoryRun, opening string) (protocol.ArchiveRun, error) {
 	lineage := value.Lineage()
-	out := protocol.ArchiveRun{ID: value.ID().String(), RootRunID: lineage.TreeRootID(value.ID()).String(), ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), OpeningItemID: opening, Model: presentSessionModel(value.ModelSelection()), Options: protocol.RunSettings{GenerationParams: protocol.GenerationParams(value.Generation())}, StartedAt: value.CreatedAt(), EndedAt: value.FinishedAt(), Usage: presentRunUsage(value.Metrics()), RequiredFeatures: requiredRunFeatures(value.Capabilities())}
+	out := protocol.ArchiveRun{ID: value.ID().String(), RootRunID: lineage.TreeRootID(value.ID()).String(), ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), OpeningItemID: opening, Model: presentSessionModel(value.ModelSelection()), Options: protocol.RunSettings{GenerationParams: protocol.GenerationParams(value.Generation())}, StartedAt: value.CreatedAt(), EndedAt: value.FinishedAt(), Usage: presentUsage(value.Usage.Summary), RequiredFeatures: requiredRunFeatures(value.Capabilities())}
 	if !value.State().IsTerminal() {
 		return out, errors.New("nonterminal Run")
 	}
-	out.Outcome = presentOutcome(value)
-	out.Steps = value.Metrics().Steps()
-	if ms := value.Metrics().ActiveDuration().Milliseconds(); ms > 0 {
+	out.Outcome = presentOutcome(value.Run)
+	if ms := value.ActiveDuration().Milliseconds(); ms > 0 {
 		out.ActiveMS = strconv.FormatInt(ms, 10)
 	}
 	if limit := value.MaxModelCalls(); limit > 0 {
 		out.Options.MaxModelCalls = &limit
 	}
-	if tokens := value.ContextTokens(); tokens > 0 {
+	if tokens := value.Usage.ContextTokens; tokens > 0 {
 		out.ContextTokens = strconv.FormatInt(tokens, 10)
 	}
 	if lineage.IsRoot() {

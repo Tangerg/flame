@@ -18,7 +18,6 @@ import {
   type ExpandedRecords,
 } from "./observation";
 import {
-  alone,
   category,
   groupAttempts,
   matches,
@@ -35,14 +34,13 @@ export const KIND_FILTERS = [
   "message",
   "toolCall",
   "model",
-  "endpoint",
   "attention",
 ] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
 
-/** The records a kind stands for. Provider requests are read with their call unless asked for. */
+/** The records a kind stands for. */
 export function recordsOf(rows: readonly ObservationRow[], kind: KindFilter) {
-  const entries = kind === "endpoint" ? rows.map(alone) : groupAttempts(rows);
+  const entries = groupAttempts(rows);
   if (kind === UNFILTERED) return entries;
   return entries.filter(({ row }) =>
     kind === "attention" ? needsAttention(row) : category(row) === kind,

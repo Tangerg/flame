@@ -69,7 +69,7 @@ func (c *Coordinator) readForkBasis(ctx context.Context, id identity.SessionID, 
 	if err != nil {
 		return forkBasis{}, err
 	}
-	boundary, err := resolveForkBoundary(material.Messages, material.Runs, from)
+	boundary, err := resolveForkBoundary(material.Messages, runsOf(material.Runs), from)
 	return forkBasis{material: material, reviewed: reviewed, boundary: boundary}, err
 }
 

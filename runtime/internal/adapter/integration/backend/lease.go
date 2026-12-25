@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -34,7 +35,6 @@ func (l *Lease) Actor() operation.Actor         { return l.actor }
 func (l *Lease) Title() string                  { return l.release.Label().Title }
 func (l *Lease) Fingerprint() framevalue.Digest { return l.server.AuthorityFingerprint() }
 func (l *Lease) Server() mcpserver.ID           { return l.server.ID() }
-func (l *Lease) Context() context.Context       { return l.use.Context() }
 func (l *Lease) Close() error                   { l.once.Do(l.close); return l.err }
 func (l *Lease) close()                         { _, l.err = l.use.Close(context.Background()) }
 
@@ -64,7 +64,7 @@ func (l *Lease) read(ctx context.Context, export string, call func(context.Conte
 	if !found {
 		return frame.ErrContractMismatch
 	}
-	return framehost.BorrowExport(ctx, l.use, source, call)
+	return l.enter(ctx, source, call)
 }
 
 // Call runs call with the named export's service. Scoped implementations
@@ -79,7 +79,25 @@ func (l *Lease) Call(ctx context.Context, export string, call func(context.Conte
 		return err
 	}
 	defer release()
-	return framehost.BorrowExport(ctx, l.use, source, call)
+	return l.enter(ctx, source, call)
+}
+
+// enter runs call while the backend runs. A call that the end of the backend
+// cut off fails with that end, because its caller canceled nothing.
+func (l *Lease) enter(ctx context.Context, source frame.ExportRef, call func(context.Context, frame.Service) error) error {
+	ended := frame.ErrClosed
+	err := framehost.BorrowExport(ctx, l.use, source, func(held context.Context, service frame.Service) error {
+		defer func() { ended = context.Cause(held) }()
+		return call(held, service)
+	})
+	if ended == nil || ctx.Err() != nil || !errors.Is(err, ended) {
+		return err
+	}
+	stopped := plugin.NotRunning(l.Title(), ended)
+	if errors.Is(err, frame.ErrOutcomeUnknown) {
+		return fmt.Errorf("%w: %w", frame.ErrOutcomeUnknown, stopped)
+	}
+	return stopped
 }
 
 // Query runs call like Call, for a query of the export.
@@ -97,9 +115,14 @@ func queryError(ctx context.Context, name string, err error) error {
 	if ended := frame.ContextError(ctx); ended != nil {
 		return ended
 	}
+	if stopped, known := errors.AsType[*plugin.UnavailableError](err); known {
+		return stopped
+	}
 	return &queryFailure{name: name, cause: err}
 }
 
+// queryFailure hides what its cause matches, such as an unknown outcome or a
+// cancellation inside the plugin.
 type queryFailure struct {
 	name  string
 	cause error
@@ -111,12 +134,6 @@ func (f *queryFailure) Error() string {
 	}
 	return f.name + " could not answer: " + f.cause.Error()
 }
-
-func (f *queryFailure) Is(target error) bool {
-	return target != frame.ErrOutcomeUnknown && errors.Is(f.cause, target)
-}
-
-func (f *queryFailure) As(target any) bool { return errors.As(f.cause, target) }
 
 func (l *Lease) export(name string) (frame.ExportRef, bool) {
 	sources := l.use.Sources()

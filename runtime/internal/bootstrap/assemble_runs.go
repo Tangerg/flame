@@ -54,7 +54,6 @@ func assembleRuns(
 		Sessions:            cfg.stores.Sessions,
 		Transcript:          cfg.stores.Transcript,
 		ItemReplacer:        cfg.stores.Transcript,
-		ModelInvocations:    cfg.stores.ModelInvocations,
 		ToolInvocations:     cfg.stores.ToolInvocations,
 		Conversation:        execution.conversation.store,
 		Compactions:         execution.conversation.compactions,

@@ -36,7 +36,7 @@ func (s HistorySnapshot) validateHistory() error {
 	if err != nil {
 		return err
 	}
-	if err := validateSnapshotRunTree(s.Runs, items); err != nil {
+	if err := validateSnapshotRunTree(runsOf(s.Runs), items); err != nil {
 		return err
 	}
 	return s.ValidateToolResults()
@@ -51,8 +51,8 @@ func (s HistorySnapshot) validateRuns() (map[identity.RunID]struct{}, error) {
 		if _, exists := runs[run.ID()]; exists {
 			return nil, fmt.Errorf("sessions: snapshot contains duplicate run %q", run.ID())
 		}
-		if !run.State().IsTerminal() {
-			return nil, fmt.Errorf("sessions: snapshot run %q is %s, want terminal", run.ID(), run.State())
+		if err := run.validateFinished(); err != nil {
+			return nil, err
 		}
 		if count, known := run.MessageMark().Count(); known && count > len(s.Messages) {
 			return nil, fmt.Errorf("sessions: snapshot run %q has invalid message watermark %s", run.ID(), run.MessageMark())

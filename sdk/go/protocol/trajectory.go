@@ -16,7 +16,6 @@ type Trace struct {
 	RunID          string       `json:"runId,omitempty"`
 	ItemID         string       `json:"itemId,omitempty"`
 	CallID         string       `json:"callId,omitempty"`
-	AttemptID      string       `json:"attemptId,omitempty"`
 	OccurredAt     time.Time    `json:"occurredAt"`
 	Kind           string       `json:"kind"`
 	Summary        string       `json:"summary"`
@@ -32,7 +31,7 @@ type ArchiveBlob struct {
 	Data      []byte `json:"data"`
 }
 
-const TrajectoryRevision = "flame.trajectory.5"
+const TrajectoryRevision = "flame.trajectory.6"
 
 type Trajectory struct {
 	Format   string `json:"format"`
@@ -42,7 +41,6 @@ type Trajectory struct {
 	Entries    []Trace       `json:"entries"`
 	Runs       []Run         `json:"runs"`
 	Items      []Item        `json:"items"`
-	Calls      []Invocation  `json:"calls"`
-	Attempts   []Attempt     `json:"attempts"`
+	Calls      []ModelCall   `json:"calls"`
 	Blobs      []ArchiveBlob `json:"blobs"`
 }

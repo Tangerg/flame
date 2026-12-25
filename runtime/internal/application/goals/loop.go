@@ -285,14 +285,7 @@ func recordTerminalRunAttributes(span trace.Span, finished *run.Run) {
 	if err != nil {
 		return
 	}
-	attributes := []attribute.KeyValue{
-		attribute.String("run.outcome", string(outcome)),
-		attribute.Int("goal.steps", runSteps(finished)),
-	}
-	if cost, available := runCost(finished); available {
-		attributes = append(attributes, attribute.Float64("goal.cost_usd", cost))
-	}
-	span.SetAttributes(attributes...)
+	span.SetAttributes(attribute.String("run.outcome", string(outcome)))
 }
 
 func (d *Driver) refreshOwnedGoal(ctx context.Context, current *goal.Goal) (bool, error) {
@@ -371,16 +364,6 @@ func outcomeOf(run *run.Run) (runoutcome.Kind, error) {
 	}
 	return outcome, nil
 }
-
-func runCost(run *run.Run) (float64, bool) {
-	usage, reported := run.Metrics().Usage()
-	if !reported {
-		return 0, false
-	}
-	return usage.Total().Cost.USD()
-}
-
-func runSteps(run *run.Run) int { return run.Metrics().Steps() }
 
 func (d *Driver) pauseOwned(
 	ctx context.Context,

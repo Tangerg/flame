@@ -34,6 +34,31 @@ func (a *protocolFixture) subscribe[T, Event any](ctx context.Context, method de
 	return result.Stream[T, Event](method.String())
 }
 
+// modelCalls reads what Runtime recorded about the model calls of a Run, in the
+// order they started.
+func (a *protocolFixture) modelCalls(t *testing.T, key protocol.SessionKey, runID string) []protocol.ModelCall {
+	t.Helper()
+	request := protocol.ListTrajectoryRequest{SessionKey: key, RunID: runID, Kind: "modelCall"}
+	var calls []protocol.ModelCall
+	for {
+		page, err := a.query[*protocol.Page[protocol.Trace]](t.Context(), delivery.TrajectoryList, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, trace := range page.Data {
+			call, err := a.query[*protocol.ModelCall](t.Context(), delivery.ModelCallsGet, protocol.GetModelCallRequest{SessionKey: key, CallID: trace.CallID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			calls = append(calls, *call)
+		}
+		if page.NextCursor == "" {
+			return calls
+		}
+		request.Cursor = page.NextCursor
+	}
+}
+
 type sessionObservation struct {
 	view    *protocol.SessionView
 	changes iter.Seq2[protocol.SessionEvent, error]

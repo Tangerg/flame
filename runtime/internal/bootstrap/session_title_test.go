@@ -184,9 +184,9 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				t.Fatal("utility model did not begin generating the title")
 			}
 			// A later follow-up may start another model request. Count only the
-			// attempts already owned by Runtime at the title boundary.
+			// calls that Runtime had made by the title boundary.
 			until := time.Now().UTC()
-			usage := func() protocol.UsageBucket {
+			usage := func() protocol.UsageSummary {
 				t.Helper()
 				report, err := api.query[*protocol.UsageReport](ctx, "usage.report", protocol.UsageReportRequest{Until: &until})
 				if err != nil {
@@ -207,9 +207,9 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := usage()
-			if after.Coverage.Possible != before.Coverage.Possible ||
-				after.Coverage.Settled != before.Coverage.Settled+1 {
-				t.Fatalf("the original utility attempt must settle exactly once: before=%+v after=%+v", before, after)
+			ended := func(usage protocol.UsageSummary) int64 { return usage.Completed + usage.Failed + usage.Unknown }
+			if after.Calls != before.Calls || ended(after) != ended(before)+1 {
+				t.Fatalf("the original title call must end exactly once: before=%+v after=%+v", before, after)
 			}
 			select {
 			case <-titleEntered:

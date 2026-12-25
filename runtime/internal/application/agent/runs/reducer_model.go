@@ -2,179 +2,125 @@ package runs
 
 import (
 	"fmt"
-	"maps"
-	"slices"
-	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
+// modelCall is the conversation's call in progress with what its answer has
+// shown so far.
 type modelCall struct {
-	startedAt time.Time
-	purpose   run.ModelCallPurpose
+	id        string
+	text      *openText
+	reasoning *openText
+}
+
+func (m *modelCall) clone() *modelCall {
+	if m == nil {
+		return nil
+	}
+	return &modelCall{id: m.id, text: m.text.clone(), reasoning: m.reasoning.clone()}
 }
 
 func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
-	if err := started.Requested.ValidateExact(); err != nil {
-		return reduction{}, fmt.Errorf("%w: model selection: %w", errExecutorContract, err)
-	}
-	if err := started.Purpose.Validate(); err != nil {
-		return reduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
-	}
-	if err := ValidateInvocation(started.CallID); err != nil {
+	if err := modelcall.ValidateID(started.CallID); err != nil {
 		return reduction{}, fmt.Errorf("%w: model call start: %w", errExecutorContract, err)
 	}
-	if _, duplicate := r.modelCalls[started.CallID]; duplicate {
-		return reduction{}, fmt.Errorf("%w: model call %q started more than once", errExecutorContract, started.CallID)
+	if r.modelCall != nil {
+		return reduction{}, fmt.Errorf("%w: model call %q started before %q ended", errExecutorContract, started.CallID, r.modelCall.id)
 	}
-	startedAt := r.now()
-	r.modelCalls[started.CallID] = modelCall{startedAt: startedAt, purpose: started.Purpose}
-	if started.Purpose == run.ModelConversation {
-		r.modelBoundaryClosed = false
+	r.modelCall = &modelCall{id: started.CallID}
+	if !started.Opening && len(started.Inputs) == 0 {
+		return reduction{}, nil
+	}
+	if !r.cfg.Opened.Lineage().IsRoot() {
+		return reduction{}, fmt.Errorf("%w: only the root Run receives user input", errExecutorContract)
 	}
 	out := r.durable()
-	out.commit.ModelInvocations = []ModelInvocationCommit{{
-		CallID: started.CallID, Requested: started.Requested, SegmentID: out.commit.SegmentID,
-		State: modelref.InvocationStarted, Inputs: started.Inputs, Purpose: started.Purpose, StartedAt: startedAt,
-	}}
+	dispatch := InputDispatch{CallID: started.CallID, Opening: started.Opening}
+	for index, input := range started.Inputs {
+		// Resume created its Item at acceptance; a Steer Item appears when applied.
+		if steer, ok := input.(PreparedSteer); ok {
+			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID, r.now()), transcript.UserInputSteer, steer.input)
+			if err != nil {
+				return reduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
+			}
+			out.completeItem(ItemWrite{item: item})
+		}
+		message, err := MaterializeUserMessage(input.Input())
+		if err != nil {
+			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
+		}
+		out.commit.ConversationMessages = append(out.commit.ConversationMessages, message)
+		dispatch.Items = append(dispatch.Items, input.ItemID())
+	}
+	out.commit.InputDispatch = &dispatch
 	return out, nil
 }
 
 func (r *reducer) completeModelCall(completed ModelCallCompleted) (reduction, error) {
-	if !completed.Endpoint.HasChatResponse() {
-		return reduction{}, fmt.Errorf("%w: model completion has no captured chat response", errExecutorContract)
+	if err := r.requireModelCall(completed.CallID); err != nil {
+		return reduction{}, err
 	}
-	callID := completed.Endpoint.CallerID()
-	call, started := r.modelCalls[callID]
-	startedAt := call.startedAt
-	if !started {
-		return reduction{}, fmt.Errorf("%w: model call %q completed without a start", errExecutorContract, callID)
-	}
-	finishedAt := r.now()
-	if finishedAt.Before(startedAt) {
-		return reduction{}, fmt.Errorf(
-			"%w: model call %q completion precedes its start",
-			errExecutorContract,
-			callID,
-		)
-	}
-	if call.purpose == run.ModelIndependent && (completed.Message != nil || completed.FirstOutputLatencyMillis != nil) {
-		return reduction{}, fmt.Errorf("%w: independent model completion carries conversation state", errExecutorContract)
-	}
-	delete(r.modelCalls, callID)
 	out := r.durable()
-	if completed.Message != nil {
-		message := *completed.Message
-		if err := r.completeModelMessage(&out, message); err != nil {
+	if message := completed.Message; message != nil {
+		if err := r.completeModelMessage(&out, *message); err != nil {
 			return reduction{}, fmt.Errorf("%w: model call completion: %w", errExecutorContract, err)
 		}
 		if r.cfg.Opened.Lineage().IsRoot() {
 			out.commit.ConversationMessages = []corechat.Message{message.Clone()}
 		}
 	}
-	if call.purpose == run.ModelConversation {
-		r.modelBoundaryClosed = true
-		if err := r.retainIncompleteModelOutput(&out, ModelObservation{}); err != nil {
-			return reduction{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
-		}
-	}
-	if err := r.accrueModelCall(completed.Endpoint, call.purpose); err != nil {
-		return reduction{}, fmt.Errorf("%w: model call usage: %w", errExecutorContract, err)
-	}
-	progressed, err := r.progressedRun(finishedAt)
-	if err != nil {
-		return reduction{}, fmt.Errorf("%w: model call progress: %w", errExecutorContract, err)
-	}
-	out.commit.ModelInvocations = []ModelInvocationCommit{{
-		CallID: callID, SegmentID: out.commit.SegmentID,
-		State: modelref.InvocationCompleted, Purpose: call.purpose, StartedAt: startedAt, FinishedAt: finishedAt,
-		CompletedUsage: completed.Endpoint.ReportedUsage(), FirstOutputLatencyMillis: completed.FirstOutputLatencyMillis,
-	}}
-	out.commit.Run = &progressed
-	return out, nil
+	return out, r.endModelCall(&out, ModelObservation{})
 }
 
 func (r *reducer) failModelCall(failed ModelCallFailed) (reduction, error) {
-	if err := ValidateInvocation(failed.CallID); err != nil {
-		return reduction{}, fmt.Errorf("%w: model call failure: %w", errExecutorContract, err)
-	}
-	call, started := r.modelCalls[failed.CallID]
-	if !started {
-		return reduction{}, fmt.Errorf("%w: model call %q failed without a start", errExecutorContract, failed.CallID)
-	}
-	finishedAt := r.now()
-	if finishedAt.Before(call.startedAt) {
-		return reduction{}, fmt.Errorf("%w: model call %q failure precedes its start", errExecutorContract, failed.CallID)
-	}
-	if err := failed.validateFor(call.purpose); err != nil {
+	if err := r.requireModelCall(failed.CallID); err != nil {
 		return reduction{}, err
 	}
-	var response *corechat.Response
-	if failed.Endpoint != nil {
-		response = failed.Endpoint.Response()
-	}
 	out := r.durable()
-	if call.purpose == run.ModelConversation {
-		observed := failed.Observation
-		if response != nil && response.Message != nil {
-			observed = ObserveModelOutput(slices.Values(response.Message.Parts))
-		}
-		if err := r.retainIncompleteModelOutput(&out, observed); err != nil {
-			return reduction{}, err
-		}
-	}
-	if failed.Endpoint != nil {
-		if err := r.accrueModelCall(*failed.Endpoint, call.purpose); err != nil {
-			return reduction{}, err
-		}
-		value, err := r.progressedRun(finishedAt)
-		if err != nil {
-			return reduction{}, err
-		}
-		out.commit.Run = &value
-	}
-
-	delete(r.modelCalls, failed.CallID)
-	if call.purpose == run.ModelConversation {
-		r.modelBoundaryClosed = true
-	}
-	out.commit.ModelInvocations = []ModelInvocationCommit{{
-		CallID: failed.CallID, SegmentID: out.commit.SegmentID,
-		State: modelref.InvocationFailed, Purpose: call.purpose, StartedAt: call.startedAt, FinishedAt: finishedAt,
-		KnownResponse: response, FirstOutputLatencyMillis: failed.FirstOutputLatencyMillis,
-	}}
-	return out, nil
+	return out, r.endModelCall(&out, failed.Observation)
 }
 
-func (r *reducer) accrueModelCall(endpoint modelref.EndpointObservation, purpose run.ModelCallPurpose) error {
-	accrued, err := r.accrued.AccrueModelCall(endpoint)
-	if err != nil {
-		return err
-	}
-	r.accrued = accrued
-	if contextTokens := purpose.ContextTokens(endpoint); contextTokens > 0 {
-		r.contextTokens = contextTokens
+func (r *reducer) requireModelCall(id string) error {
+	if r.modelCall == nil || r.modelCall.id != id {
+		return fmt.Errorf("%w: model call %q ended without a start", errExecutorContract, id)
 	}
 	return nil
 }
 
-func (r *reducer) closeModelCalls() ([]ModelInvocationCommit, error) {
-	finishedAt := r.now()
-	callIDs := slices.Sorted(maps.Keys(r.modelCalls))
-	invocations := make([]ModelInvocationCommit, 0, len(callIDs))
-	for _, callID := range callIDs {
-		call := r.modelCalls[callID]
-		startedAt := call.startedAt
-		if finishedAt.Before(startedAt) {
-			return nil, fmt.Errorf("model call %q ends before its start", callID)
-		}
-		invocations = append(invocations, ModelInvocationCommit{
-			CallID: callID, SegmentID: r.cfg.Opened.ActiveSegmentID(),
-			State: modelref.InvocationUnknown, Purpose: call.purpose, StartedAt: startedAt, FinishedAt: finishedAt,
-		})
+// endModelCall closes the call in progress. What it had shown stays when no
+// message replaced it.
+func (r *reducer) endModelCall(out *reduction, observed ModelObservation) error {
+	call := r.modelCall
+	if call == nil {
+		return nil
 	}
-	clear(r.modelCalls)
-	return invocations, nil
+	r.modelCall = nil
+	for _, visible := range []struct {
+		text      string
+		stream    *openText
+		construct func(transcript.ItemIdentity, string) (transcript.Item, error)
+	}{
+		{observed.Reasoning, call.reasoning, transcript.NewIncompleteReasoning},
+		{observed.Text, call.text, transcript.NewIncompleteAgentMessage},
+	} {
+		if visible.text == "" && visible.stream != nil {
+			visible.text = visible.stream.text()
+		}
+		if visible.text == "" {
+			continue
+		}
+		stream, err := r.openTextStream(visible.stream)
+		if err != nil {
+			return fmt.Errorf("%w: retain an unfinished answer: %w", errReducerInvariant, err)
+		}
+		item, err := visible.construct(stream.itemIdentity(), visible.text)
+		if err != nil {
+			return fmt.Errorf("%w: retain an unfinished answer: %w", errReducerInvariant, err)
+		}
+		out.completeItem(ItemWrite{item: item})
+	}
+	return nil
 }

@@ -11,7 +11,7 @@ matching distribution for inspection.
 
 ## Interpret a report
 
-The period is a rolling one or seven days over retained evidence. The archive fixes the UTC bounds before asking Runtime for its observation time, daily estimates, coverage and totals in one `usage.report` response. Later writes do not revise a saved report.
+The period is a rolling one or seven days over the recorded model calls. The archive fixes the UTC bounds before asking Runtime for its observation time, the usage of each day and the totals in one `usage.report` response. Later writes do not revise a saved report.
 Use the original ID and UTC bounds to distinguish similar captures.
 
 The archive preserves exact numbers, unavailable prices and missing

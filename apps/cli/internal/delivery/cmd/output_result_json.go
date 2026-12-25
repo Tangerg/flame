@@ -39,7 +39,7 @@ type resultFrame struct {
 	Options    *runOptionsJSON       `json:"options,omitzero"`
 	Interrupts []interruptJSON       `json:"requests,omitzero"`
 	Outcome    *conversation.Outcome `json:"outcome,omitzero"`
-	Usage      *usageJSON            `json:"usage,omitzero"`
+	workJSON
 }
 
 func newResultJSONRenderer(w io.Writer) *resultJSONRenderer {
@@ -114,7 +114,7 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 	r.frame.Stopping, r.frame.Recovering = target.Stopping, target.Recovering
 	r.frame.Interrupts = nil
 	r.frame.Outcome = nil
-	r.frame.Usage = encodeUsage(target.Usage)
+	r.frame.workJSON = encodeWork(target.Work)
 	switch target.Status {
 	case protocol.RunStatusWaiting:
 		r.frame.Interrupts = encodeInterrupts(snapshot.Interrupts)

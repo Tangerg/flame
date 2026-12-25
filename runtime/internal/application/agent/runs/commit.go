@@ -7,31 +7,34 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-// StartedAt repeats on terminal transitions so persistence compares the exact
-// attempt rather than any row sharing CallID.
-type ModelInvocationCommit struct {
-	Requested                flamemodel.Selection
-	Inputs                   InputDispatch
-	Purpose                  run.ModelCallPurpose
-	KnownResponse            *corechat.Response
-	FirstOutputLatencyMillis *int64
-	CompletedUsage           *corechat.Usage
-	CallID                   string
-	SegmentID                identity.SegmentID
-	State                    modelref.InvocationState
-	StartedAt                time.Time
-	FinishedAt               time.Time
+// InputDispatch names the model call that carries user input. Provider message
+// metadata is opaque replay state and cannot do that: it would pin each user
+// message across compaction.
+type InputDispatch struct {
+	CallID string
+	// Opening is the input that the Run was admitted with.
+	Opening bool
+	Items   []identity.ItemID
+}
+
+func (d InputDispatch) Validate() error {
+	if err := modelcall.ValidateID(d.CallID); err != nil {
+		return fmt.Errorf("runs: input dispatch: %w", err)
+	}
+	if !d.Opening && len(d.Items) == 0 {
+		return errors.New("runs: input dispatch carries no input")
+	}
+	return nil
 }
 
 type ToolInvocationState string
@@ -131,7 +134,31 @@ func (t ToolAttempt) Validate() error {
 		}
 		return nil
 	}
-	return validateAttemptTiming("Tool invocation", t.State.Settled(), t.StartedAt, t.FinishedAt)
+	switch settled := t.State.Settled(); {
+	case t.StartedAt.IsZero():
+		return errors.New("runs: Tool invocation start time is required")
+	case !settled && !t.FinishedAt.IsZero():
+		return errors.New("runs: started Tool invocation carries a finish time")
+	case settled && t.FinishedAt.IsZero():
+		return errors.New("runs: terminal Tool invocation has no finish time")
+	case settled && t.FinishedAt.Before(t.StartedAt):
+		return errors.New("runs: Tool invocation finish time precedes start time")
+	}
+	return nil
+}
+
+// OwnedToolAttempt is a Tool attempt with the Run that made it.
+type OwnedToolAttempt struct {
+	SessionID identity.SessionID
+	RunID     identity.RunID
+	ToolAttempt
+}
+
+func (o OwnedToolAttempt) Validate() error {
+	if err := errors.Join(o.SessionID.Validate(), o.RunID.Validate()); err != nil {
+		return fmt.Errorf("runs: Tool invocation owner: %w", err)
+	}
+	return o.ToolAttempt.Validate()
 }
 
 func validateToolCallSource(sourceCallID string, effect toolcontract.Effect) error {
@@ -144,75 +171,6 @@ func validateToolCallSource(sourceCallID string, effect toolcontract.Effect) err
 	return nil
 }
 
-func validateAttemptTiming(subject string, settled bool, startedAt, finishedAt time.Time) error {
-	switch {
-	case startedAt.IsZero():
-		return fmt.Errorf("runs: %s start time is required", subject)
-	case !settled && !finishedAt.IsZero():
-		return fmt.Errorf("runs: started %s carries a finish time", subject)
-	case settled && finishedAt.IsZero():
-		return fmt.Errorf("runs: terminal %s has no finish time", subject)
-	case settled && finishedAt.Before(startedAt):
-		return fmt.Errorf("runs: %s finish time precedes start time", subject)
-	}
-	return nil
-}
-
-func (m ModelInvocationCommit) Validate() error {
-	if (m.Inputs.Opening || len(m.Inputs.Items) > 0) && (m.State != modelref.InvocationStarted || m.Purpose != run.ModelConversation) {
-		return errors.New("runs: inputs must belong to a conversation dispatch")
-	}
-	if err := m.Purpose.Validate(); err != nil {
-		return err
-	}
-	if err := m.State.Validate(); err != nil {
-		return fmt.Errorf("runs: model invocation: %w", err)
-	}
-	if err := m.validateEvidence(); err != nil {
-		return err
-	}
-	if err := ValidateInvocation(m.CallID); err != nil {
-		return fmt.Errorf("runs: model invocation: %w", err)
-	}
-	if err := m.SegmentID.Validate(); err != nil {
-		return fmt.Errorf("runs: model invocation: %w", err)
-	}
-	return validateAttemptTiming("model invocation", m.State.Settled(), m.StartedAt, m.FinishedAt)
-}
-
-func (m ModelInvocationCommit) validateEvidence() error {
-	if m.FirstOutputLatencyMillis != nil && (*m.FirstOutputLatencyMillis < 0 || !m.State.CanHaveResponse()) {
-		return errors.New("runs: first output latency requires a nonnegative measurement and a definite model outcome")
-	}
-	if m.CompletedUsage != nil {
-		if m.State != modelref.InvocationCompleted {
-			return errors.New("runs: usage-only evidence requires a completed model invocation")
-		}
-		if err := m.CompletedUsage.Validate(); err != nil {
-			return fmt.Errorf("runs: model invocation usage: %w", err)
-		}
-	}
-	if m.KnownResponse == nil {
-		return nil
-	}
-	if m.State != modelref.InvocationFailed {
-		return errors.New("runs: known response evidence requires a failed outer model invocation")
-	}
-	return m.KnownResponse.Validate()
-}
-
-func (m ModelInvocationCommit) ReportedUsage() *corechat.Usage {
-	switch m.State {
-	case modelref.InvocationCompleted:
-		return m.CompletedUsage
-	case modelref.InvocationFailed:
-		if m.KnownResponse != nil && m.KnownResponse.Metadata != nil {
-			return m.KnownResponse.Metadata.Usage
-		}
-	}
-	return nil
-}
-
 type EventCommit struct {
 	Compaction       *ConversationCompactionPlan
 	ExecutionContext *ExecutorCheckpoint
@@ -221,11 +179,12 @@ type EventCommit struct {
 	SegmentID        identity.SegmentID
 	// Nested opening and tree-barrier projections leave it empty: their parent commit
 	// owns the transaction identity.
-	CommitID                 CommitID
-	Items                    []ItemWrite
-	ConversationMessages     []corechat.Message
-	ModelInvocations         []ModelInvocationCommit
-	ToolInvocations          []ToolInvocationCommit
+	CommitID             CommitID
+	Items                []ItemWrite
+	ConversationMessages []corechat.Message
+	InputDispatch        *InputDispatch
+	ToolInvocations      []ToolInvocationCommit
+	// Run is set when the commit parks or ends it.
 	Run                      *run.Run
 	ObsoleteCheckpointRootID string
 }
@@ -236,17 +195,9 @@ func (e EventCommit) clone() EventCommit {
 	}
 	e.Items = slices.Clone(e.Items)
 	e.ConversationMessages = cloneCommitMessages(e.ConversationMessages)
-	e.ModelInvocations = slices.Clone(e.ModelInvocations)
-	for index := range e.ModelInvocations {
-		e.ModelInvocations[index].Inputs.Items = slices.Clone(e.ModelInvocations[index].Inputs.Items)
-		e.ModelInvocations[index].KnownResponse = e.ModelInvocations[index].KnownResponse.Clone()
-		if latency := e.ModelInvocations[index].FirstOutputLatencyMillis; latency != nil {
-			e.ModelInvocations[index].FirstOutputLatencyMillis = new(*latency)
-		}
-		if usage := e.ModelInvocations[index].CompletedUsage; usage != nil {
-			cloned := usage.Clone()
-			e.ModelInvocations[index].CompletedUsage = &cloned
-		}
+	if e.InputDispatch != nil {
+		e.InputDispatch = new(*e.InputDispatch)
+		e.InputDispatch.Items = slices.Clone(e.InputDispatch.Items)
 	}
 	e.ToolInvocations = slices.Clone(e.ToolInvocations)
 	for index := range e.ToolInvocations {
@@ -277,7 +228,7 @@ func (e EventCommit) Validate() error {
 		e.validateEnvelope,
 		e.validateItemsAndTools,
 		e.validateConversationMessages,
-		e.validateModelInvocations,
+		e.validateInputDispatch,
 		e.validateLifecycle,
 	} {
 		if err := validate(); err != nil {
@@ -377,21 +328,17 @@ func (e EventCommit) validateItemsAndTools() error {
 	return e.validateToolInvocations(items)
 }
 
-func (e EventCommit) validateModelInvocations() error {
-	seenInvocations := make(map[string]struct{}, len(e.ModelInvocations))
-	for index, invocation := range e.ModelInvocations {
-		if err := invocation.Validate(); err != nil {
-			return fmt.Errorf("runs: event commit model invocation[%d]: %w", index, err)
-		}
-		if _, duplicate := seenInvocations[invocation.CallID]; duplicate {
-			return fmt.Errorf("runs: event commit repeats model invocation %q", invocation.CallID)
-		}
-		if invocation.SegmentID != e.SegmentID {
-			return fmt.Errorf("runs: event commit model invocation[%d] belongs to Segment %q, want %q", index, invocation.SegmentID, e.SegmentID)
-		}
-		seenInvocations[invocation.CallID] = struct{}{}
+func (e EventCommit) validateInputDispatch() error {
+	if e.InputDispatch == nil {
+		return nil
 	}
-	return nil
+	return e.InputDispatch.Validate()
+}
+
+// writesNothing is true for a fact that only its reducer needs to know.
+func (e EventCommit) writesNothing() bool {
+	return len(e.Items) == 0 && len(e.ConversationMessages) == 0 && len(e.ToolInvocations) == 0 &&
+		e.InputDispatch == nil && e.Run == nil
 }
 
 func (e EventCommit) validateToolInvocations(items map[identity.ItemID]transcript.Item) error {
@@ -468,20 +415,13 @@ func (e EventCommit) validateLifecycle() error {
 		return errors.New("runs: event commit Run ownership differs from its envelope")
 	}
 	switch e.Run.State() {
-	case run.Running:
-		if e.CommitID.IsZero() {
-			return errors.New("runs: progress commit has no commit identity")
-		}
-		if !e.Run.Executes(e.SegmentID) {
-			return fmt.Errorf("runs: progress targets segment %q, want %q", e.Run.ActiveSegmentID(), e.SegmentID)
-		}
 	case run.Waiting:
 	case run.Finished:
 		if e.CommitID.IsZero() {
 			return errors.New("runs: terminal event commit has no commit identity")
 		}
 	default:
-		return fmt.Errorf("runs: event commit has invalid Run state %q", e.Run.State())
+		return fmt.Errorf("runs: event commit cannot leave its Run %s", e.Run.State())
 	}
 	return nil
 }

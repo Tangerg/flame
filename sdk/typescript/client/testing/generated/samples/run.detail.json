@@ -30,13 +30,23 @@
     }
   },
   "usage": {
-    "completeness": "complete",
-    "cost": {
-      "amount": "0.021",
-      "currency": "USD"
+    "calls": 3,
+    "completed": 2,
+    "failed": 1,
+    "unknown": 0,
+    "reported": 2,
+    "priced": 2,
+    "tokens": {
+      "input": "1200",
+      "output": "340",
+      "cacheRead": "0",
+      "cacheWrite": "0",
+      "reasoning": "0"
     },
-    "input": "1200",
-    "output": "340"
+    "cost": {
+      "currency": "USD",
+      "amount": "0.021"
+    }
   },
   "effects": [
     {
@@ -56,6 +66,5 @@
   "requiredCount": 0,
   "options": {},
   "activeMs": "12400",
-  "steps": 3,
-  "localCallsUsed": 1
+  "localCallsUsed": 3
 }

@@ -39,12 +39,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
           objective: "E2E_GOAL_REPLAY_CUTPOINT preserve one drive per command.",
         }),
       );
-      expect(started).toMatchObject({ status: "active", used: { runs: "0" } });
+      expect(started).toMatchObject({ status: "active", used: { runs: 0 } });
       await within(firstGate.arrived.promise, "the replayed Goal's first model request");
       await nextSingleSessionChange(events, "goals", session.card.session.id);
       expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "active",
-        used: { runs: "0" },
+        used: { runs: 0 },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [expect.objectContaining({ status: "running" })],
@@ -64,7 +64,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "paused",
         reason: { code: "stoppedByUser" },
-        used: { runs: "1" },
+        used: { runs: 1 },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
@@ -80,12 +80,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       const resumed = await callAfterCommitLoss("goals.resume", (client) =>
         client.goals.resume(paused),
       );
-      expect(resumed).toMatchObject({ status: "active", used: { runs: "1" } });
+      expect(resumed).toMatchObject({ status: "active", used: { runs: 1 } });
       await within(resumedGate.arrived.promise, "the replayed Goal's resumed model request");
       await nextSingleSessionChange(events, "goals", session.card.session.id);
       expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "active",
-        used: { runs: "1" },
+        used: { runs: 1 },
       });
       const resumedRuns = await fixture.client.runs.list({ sessionId });
       expect(resumedRuns.items).toHaveLength(2);
@@ -96,7 +96,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       await within(resumedGate.closed.promise, "the cleanup Goal provider connection to close");
       expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "paused",
-        used: { runs: "2" },
+        used: { runs: 2 },
       });
     } finally {
       firstGate.release.resolve();

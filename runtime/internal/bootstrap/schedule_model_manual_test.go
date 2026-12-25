@@ -138,8 +138,12 @@ func verifyScheduledRunTitle(r *poMCPRuntime, scheduledID, initiatingSessionID s
 		{initiatingSessionID, ""},
 	} {
 		got := r.must(delivery.UsageReport, protocol.UsageReportRequest{SessionID: usage.sessionID}, "").(*protocol.UsageReport)
-		if got.Totals.Tokens.Input != usage.wantInput {
-			t.Errorf("Session %q input tokens = %q, want %q", usage.sessionID, got.Totals.Tokens.Input, usage.wantInput)
+		var input string
+		if tokens := got.Totals.Tokens; tokens != nil {
+			input = tokens.Input
+		}
+		if input != usage.wantInput {
+			t.Errorf("Session %q input tokens = %q, want %q", usage.sessionID, input, usage.wantInput)
 		}
 	}
 }

@@ -17,19 +17,19 @@ function interval(start, end) {
 }
 
 function measures(row) {
-  const usage = row.usage?.completeness === "complete" ? row.usage : undefined;
+  const { calls, reported, priced, tokens, cost } = row.usage ?? {};
+  const spent = reported === calls ? tokens : undefined;
   function count(value) {
     if (value != null && Number.isSafeInteger(Number(value)))
       return Number(value);
   }
-  const cost = usage?.cost;
   return {
-    modelSteps: count(usage?.steps),
-    inputTokens: count(usage?.input),
-    outputTokens: count(usage?.output),
-    reasoningTokens: count(usage?.reasoning),
-    cacheReadTokens: count(usage?.cacheRead),
-    activeMs: count(usage?.activeMs),
+    modelCalls: count(calls),
+    inputTokens: count(spent?.input),
+    outputTokens: count(spent?.output),
+    reasoningTokens: count(spent?.reasoning),
+    cacheReadTokens: count(spent?.cacheRead),
+    activeMs: count(row.activeMs),
     resourceReads: row.resourceReads,
     toolCalls: row.toolCalls,
     firstTextMs: row.firstTextMs,
@@ -39,8 +39,8 @@ function measures(row) {
     textToCloseMs: interval(row.firstTextMs, row.firstClosedMs),
     closeToFinishMs: interval(row.firstClosedMs, row.finishedMs),
     finishedMs: row.finishedMs,
-    ...(cost?.currency &&
-      cost.amount != null && { ["cost" + cost.currency]: Number(cost.amount) }),
+    ...(cost &&
+      priced === calls && { ["cost" + cost.currency]: Number(cost.amount) }),
   };
 }
 

@@ -255,7 +255,7 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit Exec
 	if !ok {
 		return fmt.Errorf("runs: committed tool %q has no open Item", call)
 	}
-	commit.state.binding = ToolBinding{RunID: route.runID, ItemID: item}
+	commit.state.toolItem = item
 	return nil
 }
 

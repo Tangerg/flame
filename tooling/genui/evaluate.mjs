@@ -81,8 +81,7 @@ async function score([id, expected, prompt, review], timed) {
   const { catalog } = await import("../../plugins/genui/contracts/catalog.ts");
   const { diagnostic, validateBlock } =
     await import("../../plugins/genui/contracts/express.ts");
-  const { sessionId, runId, outcome, status, runs, transcript, usage } =
-    snapshot;
+  const { sessionId, runId, outcome, status, runs, transcript } = snapshot;
   const run = runs.find((run) => run.id === runId);
   const records = transcript.filter((block) => block.runId === runId);
   if (!records.some((block) => block.kind === "user" && block.text === prompt))
@@ -174,7 +173,8 @@ async function score([id, expected, prompt, review], timed) {
       (tool) => tool.name === "read_skill_resource" && tool.status !== "ok",
     ).length,
     canceledTools: tools.filter((tool) => tool.status === "canceled").length,
-    usage,
+    usage: snapshot.usage,
+    activeMs: snapshot.activeMs,
     ...(timed && { firstTextMs, firstFenceMs, firstClosedMs, finishedMs }),
     review,
   };

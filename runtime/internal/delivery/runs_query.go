@@ -45,28 +45,21 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 		return nil, wireRunAccessError(err)
 	}
 	work := s.presentWork(ctx, detail.RunRecord, s.runStreams.ControlState(detail.Run))
-	metrics := detail.Metrics()
 	out := &protocol.RunDetail{
 		Run:            work,
 		Options:        protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
-		Usage:          presentRunUsage(metrics),
-		LocalCallsUsed: detail.LocalCallsUsed, Steps: metrics.Steps(), ActiveMS: strconv.FormatInt(metrics.ActiveDuration().Milliseconds(), 10),
+		Usage:          presentUsage(detail.Usage.Summary),
+		LocalCallsUsed: detail.LocalCallsUsed, ActiveMS: strconv.FormatInt(detail.ActiveDuration().Milliseconds(), 10),
 		Effects:          presentEffects(detail.UnknownOutcomes),
 		RequiredFeatures: requiredRunFeatures(detail.Capabilities()), RequiredCount: detail.RequiredCount,
 	}
 	if detail.CallLimit > 0 {
 		out.Options.MaxModelCalls = &detail.CallLimit
 	}
-	if tokens := detail.ContextTokens(); tokens > 0 {
+	if tokens := detail.Usage.ContextTokens; tokens > 0 {
 		out.ContextTokens = strconv.FormatInt(tokens, 10)
 	}
 	return out, nil
-}
-
-func presentRunUsage(metrics run.Metrics) protocol.TokenUsage {
-	usage, reported := metrics.Usage()
-	total := usage.Total()
-	return presentTokenUsage(total.Tokens, total.Cost, usageCompleteness(reported, metrics.Partial()))
 }
 
 func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {

@@ -17,11 +17,16 @@ type forkHistory struct {
 	Inputs         []sessions.InputRecord
 	Child          forkChild
 	Messages       []chat.Message
-	Runs           []runRow
+	Runs           []forkRun
 	Items          []storedTranscriptRow
 	ToolResults    []transcript.ToolResultBlob
 	PlanBoundaries []sessions.RunPlanBoundary
 	InitialPlan    *plan.Snapshot
+}
+
+type forkRun struct {
+	Run   runRow
+	Usage string
 }
 
 type forkChild struct {
@@ -48,11 +53,15 @@ func encodeForkHistory(fork sessions.ForkPlan) ([]byte, error) {
 		Messages: history.Messages, ToolResults: history.ToolResults, PlanBoundaries: fork.PlanBoundaries(),
 	}
 	for _, value := range history.Runs {
-		stored, err := encodeTerminalRun(value)
+		stored, err := encodeTerminalRun(value.Run)
 		if err != nil {
 			return nil, err
 		}
-		staged.Runs = append(staged.Runs, stored)
+		usage, err := encodeRunUsage(value.Usage)
+		if err != nil {
+			return nil, err
+		}
+		staged.Runs = append(staged.Runs, forkRun{Run: stored, Usage: usage})
 	}
 	for _, item := range history.Items {
 		stored, err := encodeStoredTranscriptRow(item)
@@ -78,7 +87,7 @@ func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnaps
 	}
 	history := sessions.HistorySnapshot{Session: child, Inputs: f.Inputs, Messages: f.Messages, ToolResults: f.ToolResults}
 	for _, stored := range f.Runs {
-		snapshot, err := stored.snapshot()
+		snapshot, err := stored.Run.snapshot()
 		if err != nil {
 			return sessions.HistorySnapshot{}, nil, err
 		}
@@ -86,7 +95,11 @@ func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnaps
 		if err != nil {
 			return sessions.HistorySnapshot{}, nil, err
 		}
-		history.Runs = append(history.Runs, value)
+		usage, err := decodeRunUsage(stored.Usage)
+		if err != nil {
+			return sessions.HistorySnapshot{}, nil, err
+		}
+		history.Runs = append(history.Runs, sessions.HistoryRun{Run: value, Usage: usage})
 	}
 	for _, item := range f.Items {
 		value, err := item.restore()

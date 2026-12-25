@@ -191,17 +191,15 @@ func (s *sessionHeader) drawGoal(view grid.View, deciding bool) {
 
 func goalUsageLabel(used protocol.GoalUsage, amount func(protocol.Money) string) string {
 	var parts []string
-	for _, metric := range []struct{ count, name string }{{used.Runs, "run"}, {used.Calls, "call"}} {
-		if metric.count == "0" {
-			continue
+	for _, metric := range []struct {
+		count int
+		noun  string
+	}{{used.Runs, "run"}, {int(used.Calls), "call"}} {
+		if metric.count > 0 {
+			parts = append(parts, countedNoun(metric.count, metric.noun))
 		}
-		name := metric.name
-		if metric.count != "1" {
-			name += "s"
-		}
-		parts = append(parts, metric.count+" "+name)
 	}
-	if cost := used.Usage.Cost; cost != nil {
+	if cost := used.Cost; cost != nil {
 		parts = append(parts, amount(*cost))
 	}
 	return strings.Join(parts, "  ")
@@ -229,18 +227,16 @@ func fitWorkspace(value workspace.Workspace, width int, ellipsis string) string 
 	return statusLineText(displayWorkspace(value))
 }
 
-func compactUsageLabel(usage conversation.Usage, glyphs kit.Glyphs) string {
-	var parts []string
-	if usage.Tokens.Input != "" {
-		parts = append(parts, glyphs.Ascending+compactTokens(usage.Tokens.Input))
+func compactUsageLabel(usage protocol.UsageSummary, glyphs kit.Glyphs) string {
+	tokens := usage.Tokens
+	if tokens == nil {
+		return ""
 	}
-	if usage.Tokens.Output != "" {
-		parts = append(parts, glyphs.Descending+compactTokens(usage.Tokens.Output))
+	label := glyphs.Ascending + compactTokens(tokens.Input) + "  " + glyphs.Descending + compactTokens(tokens.Output)
+	if usage.Reported < usage.Calls {
+		label += "  " + format.Partial
 	}
-	if len(parts) > 0 && usage.Tokens.Completeness != protocol.UsageComplete {
-		parts = append(parts, string(usage.Tokens.Completeness))
-	}
-	return strings.Join(parts, "  ")
+	return label
 }
 
 func compactTokens(value string) string {
@@ -432,7 +428,7 @@ type statusView struct {
 	problem            string
 	offline            bool
 	elapsed            string
-	usage              conversation.Usage
+	work               *conversation.Work
 	contextTokens      string
 	outcome            conversation.Outcome
 	status             kit.Status
@@ -695,20 +691,20 @@ func (s *statusView) runState() text.Line {
 		}
 		return text.Of("  "+label, s.theme.Muted)
 	}
-	if s.usage.Duration > 0 {
-		state = append(state, text.Of("  "+format.Duration(s.usage.Duration), s.theme.Subtle)...)
+	if s.work != nil && s.work.ActiveDuration > 0 {
+		state = append(state, text.Of("  "+format.Duration(s.work.ActiveDuration), s.theme.Subtle)...)
 	}
 	return state
 }
 
 func (s *statusView) usageSummary() string {
-	tokens := s.usage.Tokens
-	if s.outcome.Kind == "" || tokens.Cost == nil {
+	if s.outcome.Kind == "" || s.work == nil || s.work.Usage.Cost == nil {
 		return ""
 	}
-	cost := format.Cost(*tokens.Cost)
-	if tokens.Completeness != protocol.UsageComplete {
-		cost += " " + string(tokens.Completeness)
+	usage := s.work.Usage
+	cost := format.Cost(*usage.Cost)
+	if usage.Priced < usage.Calls {
+		cost += " " + format.Partial
 	}
 	return cost
 }
@@ -822,16 +818,16 @@ func outcomeActivity(outcome conversation.Outcome) string {
 }
 
 func (s *statusView) beginRun(label string) {
-	s.usage = conversation.Usage{}
+	s.work = nil
 	s.elapsed = ""
 	s.active(label)
 }
 
 func (s *statusView) observeRun(run conversation.Run) {
-	s.usage = run.Usage.Clone()
+	s.work = run.Work
 	// A new Run starts from the context that the last one left.
-	if run.ContextTokens != "" {
-		s.contextTokens = run.ContextTokens
+	if run.Work != nil && run.Work.ContextTokens != "" {
+		s.contextTokens = run.Work.ContextTokens
 	}
 }
 

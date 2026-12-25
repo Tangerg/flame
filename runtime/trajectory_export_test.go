@@ -11,6 +11,8 @@ import (
 	"time"
 
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -59,7 +61,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(spawnID, root.ID(), root.ID())),
 	}))
 	for _, value := range []run.Run{root, child} {
-		if err := db.Runs.Restore(t.Context(), value); err != nil {
+		if err := db.Runs.Restore(t.Context(), sessions.HistoryRun{Run: value}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,24 +81,25 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.Conversations.Write(t.Context(), sessionID,
-		chat.NewUserMessage(chat.NewTextPart("retained question")),
-	); err != nil {
+	question := chat.NewUserMessage(chat.NewTextPart("retained question"))
+	if err := db.Conversations.Write(t.Context(), sessionID, question); err != nil {
 		t.Fatal(err)
 	}
+	sent := testsupport.Must(modelcall.ChatRequest(&chat.Request{Messages: []chat.Message{question}})).JSON().String()
 	for index := range 102 {
-		runID, state := root.ID(), "completed"
-		var usage any
+		runID, state, failure := root.ID(), "completed", ""
+		var tokens any
 		if index == 0 {
-			usage = `{}`
+			tokens = 0
 		}
 		if index == 101 {
-			runID, state = child.ID(), "unknown"
+			runID, state, failure = child.ID(), "unknown", "the Run ended before the answer was recorded"
 		}
-		if _, err := db.ExecContext(t.Context(), `INSERT INTO model_invocations
-			(call_id,session_id,run_id,segment_id,state,started_at,finished_at,outcome_evidence,logical_purpose,logical_request) VALUES(?,?,?,?,?,?,?,?,'conversation',?)`,
-			fmt.Sprintf("model:export:%03d", index), sessionID.String(), runID, "seg_export", state,
-			at.Add(time.Duration(index)*time.Millisecond).UnixNano(), at.Add(time.Second).UnixNano(), usage, string(testsupport.Must(json.Marshal(selection))),
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO model_calls
+			(id,kind,use,origin,provider,model,reasoning_effort,session_id,run_id,started_at,state,finished_at,input_tokens,output_tokens,request,failure)
+			VALUES(?,'chat','interaction','automatic',?,?,?,?,?,?,?,?,?,?,?,?)`,
+			fmt.Sprintf("model:export:%03d", index), selection.Provider(), selection.Model(), selection.ReasoningEffort(), sessionID.String(), runID,
+			at.Add(time.Duration(index)*time.Millisecond).UnixNano(), state, at.Add(time.Second).UnixNano(), tokens, tokens, sent, failure,
 		); err != nil {
 			t.Fatal(err)
 		}
@@ -142,7 +145,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	}
 	rt = restartRuntime(t, rt, cfg)
 	timeline := protocol.ListTrajectoryRequest{SessionKey: key, RunID: root.ID().String(), PageQuery: protocol.PageQuery{Limit: new(1)}}
-	for _, kind := range []string{"invocation", "item", "run", "toolAttempt"} {
+	for _, kind := range []string{"item", "modelCall", "run", "toolAttempt"} {
 		page, err := rt.ListTrajectory(ctx, timeline)
 		if err != nil || len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].OccurredAt.Equal(at) || page.Data[0].RunID != root.ID().String() || page.NextCursor == "" {
 			t.Fatalf("root timeline %s = %+v, %v", kind, page, err)
@@ -158,25 +161,6 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	last := testsupport.Must(rt.ListTrajectory(ctx, timeline))
 	if len(last.Data) != 1 || last.Data[0].Kind != "toolAttempt" || last.NextCursor != "" {
 		t.Fatalf("end of timeline = %+v", last)
-	}
-
-	list := protocol.ListInvocationsRequest{SessionKey: key, RunID: root.ID().String()}
-	offset := 0
-	for _, size := range []int{50, 51} {
-		calls, err := rt.ListInvocations(ctx, list)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(calls.Data) != size || (calls.NextCursor != "") != (offset == 0) {
-			t.Fatalf("logical invocations at %d: got %d rows, continued=%v", offset, len(calls.Data), calls.NextCursor != "")
-		}
-		for _, call := range calls.Data {
-			if want := fmt.Sprintf("model:export:%03d", offset); call.ID != want {
-				t.Fatalf("logical invocation at %d: got %q, want %q", offset, call.ID, want)
-			}
-			offset++
-		}
-		list.PageQuery = protocol.PageQuery{Cursor: calls.NextCursor, Limit: new(51)}
 	}
 	request := protocol.ExportHistoryRequest{SessionKey: key, Format: protocol.ExportTrajectory, IncludeChildren: new(true)}
 	options := protocol.CommandOptions{IdempotencyKey: rand.Text()}
@@ -198,8 +182,8 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			t.Fatalf("changed captured model: %+v", captured)
 		}
 	}
-	if trajectory.Calls[0].ID != "model:export:000" || trajectory.Calls[0].Usage == nil || trajectory.Calls[1].Usage != nil || trajectory.Calls[101].State != protocol.ModelInvocationUnknown {
-		t.Fatal("export lost absent, reported-zero, or unknown invocation evidence")
+	if trajectory.Calls[0].ID != "model:export:000" || trajectory.Calls[0].Tokens == nil || trajectory.Calls[1].Tokens != nil || trajectory.Calls[101].State != protocol.ModelCallUnknown {
+		t.Fatal("export lost a model call's reported zero, missing usage or unknown end")
 	}
 	var attempts []protocol.Trace
 	var got []string

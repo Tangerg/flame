@@ -64,8 +64,6 @@ func (c *Conversation) PlanItems() []protocol.PlanStep {
 	return append([]protocol.PlanStep{}, c.plan.Steps...)
 }
 
-func (c *Conversation) Usage() Usage { return c.runs[c.RunID()].Usage.Clone() }
-
 func (c *Conversation) Interrupts() []Interrupt { return CloneInterrupts(c.interrupts) }
 
 func (c *Conversation) Outcome() Outcome { return c.runs[c.RunID()].Outcome.Clone() }
@@ -140,7 +138,7 @@ func (c *Conversation) MatchesSnapshot(snapshot SessionSnapshot) bool {
 		}
 	}
 	return equalPlans(c.plan, expected.plan) &&
-		c.Usage().Equal(expected.Usage()) && InterruptsEqual(c.interrupts, expected.interrupts) &&
+		InterruptsEqual(c.interrupts, expected.interrupts) &&
 		c.Outcome().Equal(expected.Outcome()) && c.Phase() == expected.Phase() && c.RunID() == expected.RunID() && slices.EqualFunc(c.Runs(), expected.Runs(), Run.Equal)
 }
 

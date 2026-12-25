@@ -61,7 +61,7 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]rundomain.Run,
 				run.ID(),
 			)
 		}
-		runsByID[run.ID()] = run
+		runsByID[run.ID()] = run.Run
 	}
 	root, found := runsByID[p.pending.Root().RunID]
 	if !found || !root.Lineage().IsRoot() {

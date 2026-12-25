@@ -20,6 +20,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -71,12 +72,12 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if prepared.input != nil {
 		return toolcontract.Result{InputRequest: prepared.input}, nil
 	}
-	binding, err := o.begin(ctx, call, prepared)
+	item, err := o.begin(ctx, call, prepared)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	ctx, mutatedPaths := toolset.TrackFileMutations(ctx)
-	ran, err := o.perform(ctx, call, binding, prepared)
+	ran, err := o.perform(ctx, call, item, prepared)
 	if err == nil && ran.InputRequest != nil {
 		o.session.suspendToolCall(call.id.String())
 		return ran, nil
@@ -114,6 +115,7 @@ type toolDispatch struct {
 	invocation interaction.ToolInvocation
 	id         runs.InvocationID
 	member     runs.ExecutorMember
+	runID      identity.RunID
 	proposed   tool.Arguments
 }
 
@@ -129,42 +131,45 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	if err != nil {
 		return toolDispatch{}, err
 	}
-	member, hasCaller := o.session.toolCallMember(invocation.Effect.ID().Process)
+	process := invocation.Effect.ID().Process
+	member, hasCaller := o.session.toolCallMember(process)
 	if !hasCaller {
 		return toolDispatch{}, errors.New("execution: Tool call has no calling Interaction member")
+	}
+	runID, err := o.session.memberRun(process)
+	if err != nil {
+		return toolDispatch{}, err
 	}
 	proposed, err := tool.ParseArguments(bound.Arguments())
 	if err != nil {
 		return toolDispatch{}, err
 	}
-	return toolDispatch{invocation: invocation, id: id, member: member, proposed: proposed}, nil
+	return toolDispatch{invocation: invocation, id: id, member: member, runID: runID, proposed: proposed}, nil
 }
 
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
-	id := call.id.String()
-	ctx = runExecutionContext(ctx, o.session.scope, o.start)
-	ctx = o.session.modelCallContext(ctx, call.member, id)
-	ctx = operation.Adopt(ctx, id, extension.Model, callerID("member", call.member.MemberID))
+	ctx = executionctx.WithRun(runExecutionContext(ctx, o.session.scope, o.start), call.runID)
+	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.member.MemberID))
 	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
 }
 
 // begin captures how the call enters the product, so its result finds the same
 // call however it ends, and publishes the start of one that will run. A crash
 // leaves the outcome of a published start unknown, which a refused call never is.
-func (o *observedInteractionTool) begin(ctx context.Context, call toolDispatch, prepared preparedCall) (runs.ToolBinding, error) {
+func (o *observedInteractionTool) begin(ctx context.Context, call toolDispatch, prepared preparedCall) (identity.ItemID, error) {
 	capture := o.capture(call, prepared)
 	err := o.session.captureToolCall(capture)
 	if prepared.failure != nil {
-		return runs.ToolBinding{}, prepared.failure
+		return identity.ItemID{}, prepared.failure
 	}
-	var binding runs.ToolBinding
+	var item identity.ItemID
 	if err == nil {
-		binding, err = o.publishStart(ctx, call.member, capture)
+		item, err = o.publishStart(ctx, call.member, capture)
 	}
 	if err != nil {
-		return runs.ToolBinding{}, neverRan(ctx, err)
+		return identity.ItemID{}, neverRan(ctx, err)
 	}
-	return binding, nil
+	return item, nil
 }
 
 func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCall) toolCallCapture {
@@ -184,13 +189,13 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 	return capture
 }
 
-func (o *observedInteractionTool) publishStart(ctx context.Context, member runs.ExecutorMember, capture toolCallCapture) (runs.ToolBinding, error) {
+func (o *observedInteractionTool) publishStart(ctx context.Context, member runs.ExecutorMember, capture toolCallCapture) (identity.ItemID, error) {
 	if capture.Receipt == nil {
 		return o.session.publishFact(ctx, member, capture.Start)
 	}
 	started, err := o.recoverableStart(ctx, capture.Start)
 	if err != nil {
-		return runs.ToolBinding{}, err
+		return identity.ItemID{}, err
 	}
 	return o.session.publishFact(ctx, member, started)
 }
@@ -219,9 +224,9 @@ func (o *observedInteractionTool) recoverableStart(ctx context.Context, start ru
 	return runs.ToolCallPrepared{Start: start, Context: checkpoint, Caller: caller}, nil
 }
 
-func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch, binding runs.ToolBinding, prepared preparedCall) (toolcontract.Result, error) {
+func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch, item identity.ItemID, prepared preparedCall) (toolcontract.Result, error) {
 	if name, ok := o.ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
-		ctx = executionctx.WithToolOutput(ctx, binding, func(text string) bool {
+		ctx = executionctx.WithToolOutput(ctx, item, func(text string) bool {
 			return o.session.lifetime.offer(runs.ExecutorEvent{
 				Member: call.member, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
 			})

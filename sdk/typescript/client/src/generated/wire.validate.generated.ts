@@ -42,7 +42,6 @@ export type WireTypeName =
   | "ArchiveSession"
   | "Asset"
   | "AssetPurpose"
-  | "Attempt"
   | "Background"
   | "BackgroundPolicy"
   | "BackgroundRun"
@@ -54,6 +53,7 @@ export type WireTypeName =
   | "BodyState"
   | "Boundary"
   | "BoundaryPosition"
+  | "CallOrigin"
   | "CallPluginRequest"
   | "CancelRunRequest"
   | "Cancellation"
@@ -143,6 +143,7 @@ export type WireTypeName =
   | "GetDiffRequest"
   | "GetInputRequest"
   | "GetItemRequest"
+  | "GetModelCallRequest"
   | "GetModelRoleRequest"
   | "GetPlanRequest"
   | "GetPluginContractRequest"
@@ -185,7 +186,6 @@ export type WireTypeName =
   | "InstallPluginRequest"
   | "InvalidateContributionRequest"
   | "Invalidation"
-  | "Invocation"
   | "InvocationTarget"
   | "Item"
   | "ItemBody"
@@ -194,14 +194,12 @@ export type WireTypeName =
   | "ItemOrder"
   | "ItemReadWindow"
   | "ItemState"
-  | "ListAttemptsRequest"
   | "ListChangesRequest"
   | "ListCompositionsRequest"
   | "ListFilePathsRequest"
   | "ListFilesRequest"
   | "ListGuidanceRequest"
   | "ListInputsRequest"
-  | "ListInvocationsRequest"
   | "ListItemsRequest"
   | "ListMCPExposureRequest"
   | "ListMCPServersRequest"
@@ -253,12 +251,14 @@ export type WireTypeName =
   | "MatchSubject"
   | "MessagePhase"
   | "Modality"
+  | "ModelCall"
+  | "ModelCallKind"
+  | "ModelCallState"
   | "ModelCapabilities"
-  | "ModelEndpointKind"
   | "ModelInfo"
-  | "ModelInvocationState"
   | "ModelMessage"
   | "ModelRole"
+  | "ModelUse"
   | "Money"
   | "Observation"
   | "OpenRealmRequest"
@@ -268,7 +268,6 @@ export type WireTypeName =
   | "PackageSource"
   | "PackageSourceKind"
   | "PageContinuation"
-  | "PageOfAttempt"
   | "PageOfBackgroundRun"
   | "PageOfCatalogEntry"
   | "PageOfComposition"
@@ -277,7 +276,6 @@ export type WireTypeName =
   | "PageOfFileChange"
   | "PageOfFileEntry"
   | "PageOfGuidance"
-  | "PageOfInvocation"
   | "PageOfItem"
   | "PageOfMCPExposure"
   | "PageOfMCPServer"
@@ -554,11 +552,10 @@ export type WireTypeName =
   | "UpdateProviderRequest"
   | "UpdateSessionRequest"
   | "UsageBucket"
-  | "UsageCompleteness"
-  | "UsageCoverage"
   | "UsageDimension"
   | "UsageReport"
   | "UsageReportRequest"
+  | "UsageSummary"
   | "Use"
   | "Value"
   | "ViewChange"
@@ -614,7 +611,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     kind: ref(() => CHECKS.ActorKind),
     source: ref(() => CHECKS.Source),
   }, ["id", "kind"]),
-  ActorKind: enumOf(["owner", "component", "backend", "runtime"]),
+  ActorKind: enumOf(["owner", "component", "backend"]),
   Annotation: object({
     author: ref(() => CHECKS.Actor),
     block: integer(),
@@ -704,7 +701,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.ArchiveItem)),
     messages: array(ref(() => CHECKS.ModelMessage)),
     plan: ref(() => CHECKS.Plan),
-    revision: allOf([text(), pattern("^flame\\.archive\\.5$")]),
+    revision: allOf([text(), pattern("^flame\\.archive\\.6$")]),
     runs: array(ref(() => CHECKS.ArchiveRun)),
     session: ref(() => CHECKS.ArchiveSession),
     toolResults: array(ref(() => CHECKS.ArchiveResult)),
@@ -756,8 +753,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       rootRunId: allOf([text(), minLength(1)]),
       spawnedByItemId: text(),
       startedAt: text(),
-      steps: integer(),
-      usage: ref(() => CHECKS.TokenUsage),
+      usage: ref(() => CHECKS.UsageSummary),
     }, ["endedAt", "id", "model", "options", "outcome", "requiredFeatures", "rootRunId", "startedAt", "usage"]),
     ifThen(
       fields({}, ["parentRunId"]),
@@ -790,49 +786,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sha256: text(),
   }, ["bytes", "mediaType", "path", "purpose", "sha256"]),
   AssetPurpose: enumOf(["module", "locale"]),
-  Attempt: allOf([
-    object({
-      actual: ref(() => CHECKS.SessionModel),
-      callId: allOf([text(), minLength(1)]),
-      caller: ref(() => CHECKS.Actor),
-      endedAt: text(),
-      id: allOf([text(), minLength(1)]),
-      kind: ref(() => CHECKS.ModelEndpointKind),
-      request: ref(() => CHECKS.Content),
-      response: ref(() => CHECKS.Content),
-      startedAt: text(),
-      state: ref(() => CHECKS.ModelInvocationState),
-      usage: ref(() => CHECKS.TokenUsage),
-    }, ["actual", "callId", "caller", "id", "kind", "startedAt", "state"]),
-    ifThen(
-      fields({
-        state: literal("started"),
-      }, ["state"]),
-      fields({
-        endedAt: absent(),
-        response: absent(),
-        usage: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        state: literal("completed"),
-      }, ["state"]),
-      fields({}, ["endedAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("failed"),
-      }, ["state"]),
-      fields({}, ["endedAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("unknown"),
-      }, ["state"]),
-      fields({}, ["endedAt"]),
-    ),
-  ]),
   Background: object({
     active: integer(),
     admittedToday: integer(),
@@ -943,6 +896,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
   ]),
   BoundaryPosition: enumOf(["beginning", "before", "through", "latest"]),
+  CallOrigin: enumOf(["human", "model", "automatic"]),
   CallPluginRequest: allOf([
     object({
       input: anything(),
@@ -1693,6 +1647,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     itemId: text(),
     sessionId: text(),
   }, ["historyId", "itemId", "sessionId"]),
+  GetModelCallRequest: object({
+    callId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    historyId: text(),
+    sessionId: text(),
+  }, ["callId", "historyId", "sessionId"]),
   GetModelRoleRequest: object({
     role: ref(() => CHECKS.ModelRole),
   }, ["role"]),
@@ -1879,10 +1838,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
   }, ["goalId", "historyId", "sessionId", "version"]),
   GoalUsage: object({
-    calls: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
-    runs: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
-    usage: ref(() => CHECKS.TokenUsage),
-  }, ["calls", "runs", "usage"]),
+    calls: allOf([integer(), minimum("0")]),
+    completed: allOf([integer(), minimum("0")]),
+    cost: ref(() => CHECKS.Money),
+    failed: allOf([integer(), minimum("0")]),
+    priced: allOf([integer(), minimum("0")]),
+    reported: allOf([integer(), minimum("0")]),
+    runs: allOf([integer(), minimum("0")]),
+    tokens: ref(() => CHECKS.TokenUsage),
+    unknown: allOf([integer(), minimum("0")]),
+  }, ["calls", "completed", "failed", "priced", "reported", "runs", "unknown"]),
   Guidance: object({
     path: allOf([text(), pattern("\\S")]),
     rootId: allOf([text(), minLength(1)]),
@@ -2093,53 +2058,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ref: ref(() => CHECKS.Ref),
     topic: ref(() => CHECKS.Topic),
   }, ["at", "topic"]),
-  Invocation: allOf([
-    object({
-      endedAt: text(),
-      firstOutputMs: allOf([integer(), minimum("0")]),
-      historyId: text(),
-      id: allOf([text(), minLength(1)]),
-      observedText: text(),
-      origin: text(),
-      requested: ref(() => CHECKS.SessionModel),
-      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: text(),
-      startedAt: text(),
-      state: ref(() => CHECKS.ModelInvocationState),
-      usage: ref(() => CHECKS.TokenUsage),
-    }, ["historyId", "id", "origin", "requested", "runId", "sessionId", "startedAt", "state"]),
-    ifThen(
-      fields({
-        state: literal("started"),
-      }, ["state"]),
-      fields({
-        endedAt: absent(),
-        firstOutputMs: absent(),
-        observedText: absent(),
-        usage: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        state: literal("completed"),
-      }, ["state"]),
-      fields({}, ["endedAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("failed"),
-      }, ["state"]),
-      fields({}, ["endedAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("unknown"),
-      }, ["state"]),
-      fields({
-        firstOutputMs: absent(),
-      }, ["endedAt"]),
-    ),
-  ]),
   InvocationTarget: allOf([
     object({
       operation: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -2370,11 +2288,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     itemBytes: allOf([integer(), minimum("1")]),
   }, []),
   ItemState: enumOf(["open", "settled", "failed", "canceled"]),
-  ListAttemptsRequest: object({
-    callId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-  }, ["callId"]),
   ListChangesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
@@ -2415,13 +2328,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     rootRunId: text(),
     sessionId: text(),
   }, ["historyId", "sessionId"]),
-  ListInvocationsRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    historyId: text(),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: text(),
-  }, ["historyId", "runId", "sessionId"]),
   ListItemsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     historyId: text(),
@@ -2970,6 +2876,73 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   MessagePhase: enumOf(["commentary", "final"]),
   Modality: enumOf(["text", "image", "audio", "video", "pdf"]),
+  ModelCall: allOf([
+    object({
+      cost: ref(() => CHECKS.Money),
+      endedAt: text(),
+      failure: text(),
+      firstOutputMs: allOf([integer(), minimum("0")]),
+      historyId: text(),
+      id: allOf([text(), minLength(1)]),
+      kind: ref(() => CHECKS.ModelCallKind),
+      origin: ref(() => CHECKS.CallOrigin),
+      request: ref(() => CHECKS.Content),
+      requested: ref(() => CHECKS.SessionModel),
+      response: ref(() => CHECKS.Content),
+      runId: text(),
+      served: text(),
+      sessionId: text(),
+      startedAt: text(),
+      state: ref(() => CHECKS.ModelCallState),
+      tokens: ref(() => CHECKS.TokenUsage),
+      use: ref(() => CHECKS.ModelUse),
+    }, ["historyId", "id", "kind", "origin", "requested", "sessionId", "startedAt", "state", "use"]),
+    ifThen(
+      fields({
+        state: literal("started"),
+      }, ["state"]),
+      fields({
+        cost: absent(),
+        endedAt: absent(),
+        failure: absent(),
+        firstOutputMs: absent(),
+        response: absent(),
+        served: absent(),
+        tokens: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("completed"),
+      }, ["state"]),
+      fields({
+        failure: absent(),
+      }, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("unknown"),
+      }, ["state"]),
+      fields({
+        cost: absent(),
+        response: absent(),
+        served: absent(),
+        tokens: absent(),
+      }, ["endedAt"]),
+    ),
+    ifThen(
+      fields({}, ["cost"]),
+      fields({}, ["tokens"]),
+    ),
+  ]),
+  ModelCallKind: enumOf(["chat", "embedding"]),
+  ModelCallState: enumOf(["started", "completed", "failed", "unknown"]),
   ModelCapabilities: object({
     defaultEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
     efforts: array(allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")])),
@@ -2979,7 +2952,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     structured: flag(),
     tools: flag(),
   }, ["efforts", "input", "output", "reasoning", "structured", "tools"]),
-  ModelEndpointKind: enumOf(["chat", "embedding"]),
   ModelInfo: object({
     capabilities: ref(() => CHECKS.ModelCapabilities),
     default: flag(),
@@ -2992,7 +2964,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     pricing: array(ref(() => CHECKS.PriceBand)),
     provider: allOf([text(), minLength(1)]),
   }, ["capabilities", "default", "deprecated", "enabled", "limits", "model", "name", "pricing", "provider"]),
-  ModelInvocationState: enumOf(["started", "completed", "failed", "unknown"]),
   ModelMessage: object({
     index: allOf([text(), minLength(1)]),
     payload: anything(),
@@ -3000,6 +2971,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     rootRunId: allOf([text(), minLength(1)]),
   }, ["index", "payload", "role", "rootRunId"]),
   ModelRole: enumOf(["utility", "embedding"]),
+  ModelUse: enumOf(["interaction", "utility", "independent"]),
   Money: object({
     amount: text(),
     currency: text(),
@@ -3090,10 +3062,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PageContinuation: object({
     next: allOf([text(), maxLength(65536)]),
   }, []),
-  PageOfAttempt: object({
-    items: array(ref(() => CHECKS.Attempt)),
-    next: allOf([text(), maxLength(65536)]),
-  }, ["items"]),
   PageOfBackgroundRun: object({
     items: array(ref(() => CHECKS.BackgroundRun)),
     next: allOf([text(), maxLength(65536)]),
@@ -3124,10 +3092,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["items"]),
   PageOfGuidance: object({
     items: array(ref(() => CHECKS.Guidance)),
-    next: allOf([text(), maxLength(65536)]),
-  }, ["items"]),
-  PageOfInvocation: object({
-    items: array(ref(() => CHECKS.Invocation)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfItem: object({
@@ -4504,9 +4468,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     requiredCount: integer(),
     requiredFeatures: array(text()),
     run: ref(() => CHECKS.Run),
-    steps: integer(),
-    usage: ref(() => CHECKS.TokenUsage),
-  }, ["activeMs", "effects", "localCallsUsed", "options", "requiredCount", "requiredFeatures", "run", "steps", "usage"]),
+    usage: ref(() => CHECKS.UsageSummary),
+  }, ["activeMs", "effects", "localCallsUsed", "options", "requiredCount", "requiredFeatures", "run", "usage"]),
   RunOptions: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     maxOutputTokens: allOf([integer(), minimum("1")]),
@@ -5110,12 +5073,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TokenUsage: object({
     cacheRead: text(),
     cacheWrite: text(),
-    completeness: ref(() => CHECKS.UsageCompleteness),
-    cost: ref(() => CHECKS.Money),
-    input: text(),
-    output: text(),
+    input: allOf([text(), minLength(1)]),
+    output: allOf([text(), minLength(1)]),
     reasoning: text(),
-  }, ["completeness"]),
+  }, ["input", "output"]),
   Tool: object({
     description: text(),
     diagnostic: flag(),
@@ -5160,7 +5121,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TopicName: enumOf(["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"]),
   Trace: object({
     annotations: array(ref(() => CHECKS.Annotation)),
-    attemptId: text(),
     callId: text(),
     effects: array(ref(() => CHECKS.Effect)),
     evidence: array(ref(() => CHECKS.Ref)),
@@ -5174,18 +5134,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     summary: text(),
   }, ["annotations", "effects", "evidence", "id", "kind", "occurredAt", "sessionId", "summary"]),
   Trajectory: object({
-    attempts: array(ref(() => CHECKS.Attempt)),
     blobs: array(ref(() => CHECKS.ArchiveBlob)),
-    calls: array(ref(() => CHECKS.Invocation)),
+    calls: array(ref(() => CHECKS.ModelCall)),
     entries: array(ref(() => CHECKS.Trace)),
     format: text(),
     historyId: text(),
     items: array(ref(() => CHECKS.Item)),
     observedAt: text(),
-    revision: allOf([text(), pattern("^flame\\.trajectory\\.5$")]),
+    revision: allOf([text(), pattern("^flame\\.trajectory\\.6$")]),
     runs: array(ref(() => CHECKS.Run)),
     sessionId: text(),
-  }, ["attempts", "blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
+  }, ["blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
   TreeCatalog: object({
     items: array(ref(() => CHECKS.TaskTree)),
     next: allOf([text(), maxLength(65536)]),
@@ -5249,25 +5208,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     workspaceId: anyOf([text(), literal(null)]),
   }, ["sessionId", "version"]),
   UsageBucket: object({
-    coverage: ref(() => CHECKS.UsageCoverage),
+    calls: allOf([integer(), minimum("0")]),
+    completed: allOf([integer(), minimum("0")]),
+    cost: ref(() => CHECKS.Money),
     day: text(),
+    failed: allOf([integer(), minimum("0")]),
     model: text(),
-    origin: text(),
+    priced: allOf([integer(), minimum("0")]),
     projectId: text(),
     provider: text(),
+    reported: allOf([integer(), minimum("0")]),
     sessionId: text(),
     tokens: ref(() => CHECKS.TokenUsage),
-  }, ["coverage", "tokens"]),
-  UsageCompleteness: enumOf(["complete", "partial", "unknown"]),
-  UsageCoverage: object({
-    failed: allOf([integer(), minimum("0")]),
-    possible: allOf([integer(), minimum("0")]),
-    priced: allOf([integer(), minimum("0")]),
-    reported: allOf([integer(), minimum("0")]),
-    settled: allOf([integer(), minimum("0")]),
     unknown: allOf([integer(), minimum("0")]),
-  }, ["failed", "possible", "priced", "reported", "settled", "unknown"]),
-  UsageDimension: enumOf(["day", "provider", "model", "origin", "session", "project"]),
+    use: ref(() => CHECKS.ModelUse),
+  }, ["calls", "completed", "failed", "priced", "reported", "unknown"]),
+  UsageDimension: enumOf(["day", "provider", "model", "use", "session", "project"]),
   UsageReport: object({
     from: text(),
     items: array(ref(() => CHECKS.UsageBucket)),
@@ -5275,7 +5231,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     observedAt: text(),
     runs: allOf([integer(), minimum("0")]),
     sessions: allOf([integer(), minimum("0")]),
-    totals: ref(() => CHECKS.UsageBucket),
+    totals: ref(() => CHECKS.UsageSummary),
     until: text(),
     zone: text(),
   }, ["items", "observedAt", "runs", "sessions", "totals", "until", "zone"]),
@@ -5292,6 +5248,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     until: text(),
     zone: text(),
   }, []),
+  UsageSummary: allOf([
+    object({
+      calls: allOf([integer(), minimum("0")]),
+      completed: allOf([integer(), minimum("0")]),
+      cost: ref(() => CHECKS.Money),
+      failed: allOf([integer(), minimum("0")]),
+      priced: allOf([integer(), minimum("0")]),
+      reported: allOf([integer(), minimum("0")]),
+      tokens: ref(() => CHECKS.TokenUsage),
+      unknown: allOf([integer(), minimum("0")]),
+    }, ["calls", "completed", "failed", "priced", "reported", "unknown"]),
+    ifThen(
+      fields({}, ["cost"]),
+      fields({}, ["tokens"]),
+    ),
+  ]),
   Use: object({
     acquired: ref(() => CHECKS.PluginBrowserAcquiredUse),
     context: ref(() => CHECKS.ComponentContext),
@@ -5406,14 +5378,13 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "projects.get": ref(() => CHECKS.GetProjectRequest),
   "projects.create": ref(() => CHECKS.CreateProjectRequest),
   "projects.update": ref(() => CHECKS.UpdateProjectRequest),
-  "invocations.attempts": ref(() => CHECKS.ListAttemptsRequest),
-  "invocations.list": ref(() => CHECKS.ListInvocationsRequest),
   "runs.start": ref(() => CHECKS.StartRunRequest),
   "runs.respond": ref(() => CHECKS.RespondRunRequest),
   "runs.cancel": ref(() => CHECKS.CancelRunRequest),
   "runs.steer": ref(() => CHECKS.SteerRunRequest),
   "runs.get": ref(() => CHECKS.GetRunRequest),
   "runs.list": ref(() => CHECKS.ListRunsRequest),
+  "modelCalls.get": ref(() => CHECKS.GetModelCallRequest),
   "requests.list": ref(() => CHECKS.ListRequestsRequest),
   "requests.get": ref(() => CHECKS.GetRequestRequest),
   "requests.openSet": ref(() => CHECKS.OpenSetRequest),
@@ -5552,14 +5523,13 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "projects.get": ref(() => CHECKS.Project),
   "projects.create": ref(() => CHECKS.Project),
   "projects.update": ref(() => CHECKS.Project),
-  "invocations.attempts": ref(() => CHECKS.PageOfAttempt),
-  "invocations.list": ref(() => CHECKS.PageOfInvocation),
   "runs.start": ref(() => CHECKS.Started),
   "runs.respond": ref(() => CHECKS.Responded),
   "runs.cancel": ref(() => CHECKS.Cancellation),
   "runs.steer": ref(() => CHECKS.Delivery),
   "runs.get": ref(() => CHECKS.RunDetail),
   "runs.list": ref(() => CHECKS.PageOfRun),
+  "modelCalls.get": ref(() => CHECKS.ModelCall),
   "requests.list": ref(() => CHECKS.PageOfRequest),
   "requests.get": ref(() => CHECKS.Request),
   "requests.openSet": ref(() => CHECKS.AnswerSet),

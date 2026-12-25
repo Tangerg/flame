@@ -24,10 +24,6 @@ func (r Replacement) advance(state Run, err error) (Replacement, error) {
 	return Replacement{expected: r.expected, state: state}, nil
 }
 
-func (r Replacement) AdvanceProgress(metrics Metrics, contextTokens int64, updatedAt time.Time) (Replacement, error) {
-	return r.advance(r.state.AdvanceProgress(metrics, contextTokens, updatedAt))
-}
-
 func (r Replacement) Resume(segmentID identity.SegmentID, resumedAt time.Time) (Replacement, error) {
 	return r.advance(r.state.Resume(segmentID, resumedAt))
 }

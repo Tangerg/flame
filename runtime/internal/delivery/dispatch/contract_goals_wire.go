@@ -55,7 +55,7 @@ func registerGoalValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GoalTarget](), Constraints: append(goalIncarnationIdentity("goalId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
 	limit := FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Goal](), Constraints: []FieldConstraint{objective, limit}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GoalUsage](), Constraints: []FieldConstraint{wideField("runs"), wideField("calls")}})
+	nonNegative[protocol.GoalUsage](s, "runs")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GoalEnd](), Constraints: goalIncarnationIdentity("goalId")})
 	nonEmpty[protocol.GoalSlot](s, "version")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartGoalRequest](), Constraints: []FieldConstraint{objective, limit, {Field: "maxModelCalls", Kind: ConstraintMaximum, Limit: protocol.MaximumExactJSONInteger}, {Field: "slotVersion", Kind: ConstraintNonEmpty}}})

@@ -10,13 +10,11 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -98,27 +96,19 @@ type ToolOutputDelta struct {
 	Text   string
 }
 
-// InputDispatch binds newly applied inputs to the logical call that consumes
-// them. Provider message metadata is opaque replay state and cannot be used
-// for correlation: it would pin each user message across compaction.
-type InputDispatch struct {
-	Opening bool
-	Items   []identity.ItemID
-}
-
+// ModelCallStarted opens the conversation's next model call before its request
+// leaves. The call carries the opening input of the Run and Inputs.
 type ModelCallStarted struct {
-	Requested flamemodel.Selection
-	Inputs    InputDispatch
 	executionFactBase
-	Purpose run.ModelCallPurpose
 	CallID  string
+	Opening bool
+	Inputs  []AppliedUserInput
 }
 
 type ModelCallCompleted struct {
 	executionFactBase
-	Endpoint                 modelref.EndpointObservation
-	FirstOutputLatencyMillis *int64
-	Message                  *corechat.Message
+	CallID  string
+	Message *corechat.Message
 }
 
 type ModelObservation struct {
@@ -139,24 +129,12 @@ func ObserveModelOutput(parts iter.Seq[corechat.Part]) ModelObservation {
 	return ModelObservation{Text: text.String(), Reasoning: reasoning.String()}
 }
 
-// If this fact cannot be durably committed, the dispatcher must leave the
-// invocation open and reconcile the Effect as unknown.
+// If this fact cannot be durably committed, the dispatcher must leave the call
+// open and reconcile the Effect as unknown.
 type ModelCallFailed struct {
-	Endpoint    *modelref.EndpointObservation
-	Observation ModelObservation
 	executionFactBase
-	FirstOutputLatencyMillis *int64
-	CallID                   string
-}
-
-func (f ModelCallFailed) validateFor(purpose run.ModelCallPurpose) error {
-	if purpose == run.ModelIndependent && (f.Observation != (ModelObservation{}) || f.FirstOutputLatencyMillis != nil) {
-		return fmt.Errorf("%w: independent model failure carries conversation state", errExecutorContract)
-	}
-	if f.Endpoint != nil && f.Endpoint.CallerID() != f.CallID {
-		return fmt.Errorf("%w: physical endpoint belongs to another logical call", errExecutorContract)
-	}
-	return nil
+	CallID      string
+	Observation ModelObservation
 }
 
 type ToolCallStarted struct {
@@ -301,11 +279,6 @@ type AppliedUserInput interface {
 
 func (PreparedSteer) appliedUserInput() {}
 func (ResumeInput) appliedUserInput()   {}
-
-type UserInputsApplied struct {
-	executionFactBase
-	Inputs []AppliedUserInput
-}
 
 func (t ToolPresentation) clone() ToolPresentation {
 	if t.Result != nil {

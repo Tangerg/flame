@@ -18,13 +18,13 @@ type uncertainRevivalSource interface {
 	ListRecoveryCandidates(context.Context) ([]run.Run, error)
 	RecoveryTree(context.Context, identity.RunID) ([]run.Run, error)
 	ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
-	ListOpenToolInvocations(context.Context) ([]OpenToolInvocation, error)
+	ListOpenToolInvocations(context.Context) ([]OwnedToolAttempt, error)
 }
 
 type ActiveExecution struct {
 	Run     run.Run
 	Session session.Session
-	Tools   []OpenToolInvocation
+	Tools   []OwnedToolAttempt
 	Items   map[identity.ItemID]transcript.Item
 }
 
@@ -50,7 +50,7 @@ func (StagedRecovery) uncertainRecovery()      {}
 
 type RecoveredTool struct {
 	Start      ToolCallStarted
-	Invocation OpenToolInvocation
+	Invocation OwnedToolAttempt
 }
 
 var ErrOriginalSourcePending = errors.New("runs: a plugin or tool source of the execution is temporarily unavailable")

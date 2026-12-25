@@ -50,8 +50,7 @@ import {
   type GetItemRequest,
   type GetRunRequest,
   type RunDetail,
-  type ListAttemptsRequest,
-  type ListInvocationsRequest,
+  type GetModelCallRequest,
   type ListTrajectoryRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
@@ -84,12 +83,7 @@ import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts"
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
 import discovery from "@flame/runtime-client/testing/samples/method.runtime.describe.resp.json";
 import approvalSample from "@flame/runtime-client/testing/samples/method.policy.get.resp.json";
-import {
-  visualAttempts,
-  visualCalls,
-  visualRunTotals,
-  visualTrajectory,
-} from "./trajectorySnapshot";
+import { visualAnswer, visualCalls, visualRunTotals, visualTrajectory } from "./trajectorySnapshot";
 import { VisualBackground, type VisualBackgroundState } from "./backgroundArchive";
 import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
@@ -294,17 +288,14 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       options: {},
       requiredCount: 0,
       requiredFeatures: [],
-      steps: 0,
     } satisfies RunDetail;
   },
-  "invocations.list": (params, { snapshot }) => ({
-    items: visualCalls(snapshot).filter(
-      (call) => call.runId === (params as ListInvocationsRequest).runId,
-    ),
-  }),
-  "invocations.attempts": (params, { snapshot }) => ({
-    items: visualAttempts(snapshot, (params as ListAttemptsRequest).callId),
-  }),
+  "modelCalls.get": (params, { snapshot }) => {
+    const { callId } = params as GetModelCallRequest;
+    const call = visualCalls(snapshot).find(({ id }) => id === callId);
+    if (!call) throw new Error(`Visual Runtime has no model call named "${callId}"`);
+    return call;
+  },
   "trajectory.list": (params, { snapshot }) => {
     const { cursor, limit = 25 } = params as ListTrajectoryRequest;
     const records = visualTrajectory(snapshot);
@@ -579,7 +570,8 @@ export function createVisualRuntimeTransport(
     content: {
       stage: transport.content.stage,
       read: async (content, signal, scope) =>
-        worktrees ? worktrees.patch(content) : transport.content.read(content, signal, scope),
+        visualAnswer(snapshot, content) ??
+        (worktrees ? worktrees.patch(content) : transport.content.read(content, signal, scope)),
     },
     recv: transport.recv,
     close() {

@@ -20,6 +20,8 @@ import (
 // whose answer was lost.
 const receiptWait = 15 * time.Second
 
+var errReceiptLate = errors.New("the plugin did not state in time how the command ended")
+
 // settle sends one command and returns how it ended. A lost answer does not
 // lose the end, because the backend retains it for this process and for its
 // successor. ctx ends only the wait for the answer. The error asserts
@@ -51,6 +53,9 @@ func settle[T any](ctx context.Context, lease *Lease, export string, send func(c
 		if end, unread = readSuccessor(waiting, lease, read); unread == nil {
 			return end, nil
 		}
+	}
+	if waiting.Err() != nil {
+		unread = errReceiptLate
 	}
 	return end, errors.Join(sent, unread)
 }

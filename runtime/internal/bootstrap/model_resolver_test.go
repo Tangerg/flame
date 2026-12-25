@@ -9,7 +9,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -93,7 +93,7 @@ func (r *countedModelLeases) OpenChat(_ context.Context, selection flamemodel.Se
 type staticTestChatResolver struct {
 	client   *chatclient.Client
 	metadata *catalog.Model
-	pricing  accounting.Pricing
+	pricing  modelcall.Pricing
 }
 
 func testChatResolver(client chatclient.Client) modelProviderAdapters {

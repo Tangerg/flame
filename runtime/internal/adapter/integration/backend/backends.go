@@ -34,8 +34,10 @@ type Config struct {
 	Host     framehost.Host
 	Catalog  pluginCatalog
 	Packages installedPackages
-	Grants   *Grants
-	Lifetime frame.Lifetime
+	// Processes is the driver that the Host starts backends with.
+	Processes *Processes
+	Grants    *Grants
+	Lifetime  frame.Lifetime
 	// Ready closes once Frame has recovered.
 	Ready <-chan struct{}
 	// SelectionResources names the client reads that resolve a role's live source.
@@ -98,9 +100,9 @@ func (e *entry) withdrawLocked() *instance {
 }
 
 func NewBackends(config Config) (*Backends, error) {
-	if !config.Host.Valid() || lo.IsNil(config.Catalog) || lo.IsNil(config.Packages) || config.Grants == nil ||
+	if !config.Host.Valid() || lo.IsNil(config.Catalog) || lo.IsNil(config.Packages) || config.Processes == nil || config.Grants == nil ||
 		!config.Lifetime.Valid() || config.Ready == nil || config.SelectionResources == nil || config.Publish == nil {
-		return nil, errors.New("backend: backends require the Frame host, plugin catalog, packages, grants, lifetime, recovery boundary and notices")
+		return nil, errors.New("backend: backends require the Frame host, plugin catalog, packages, processes, grants, lifetime, recovery boundary and notices")
 	}
 	return &Backends{config: config, entries: map[mcpserver.ID]*entry{}}, nil
 }
@@ -227,7 +229,10 @@ func (b *Backends) joinHeld(graphs plugins.Graphs, id mcpserver.ID) (*instance, 
 	}
 }
 
-// BeginReconnect replaces the instance of a backend, whatever its state is.
+var errRestarted = errors.New("it was restarted during the call")
+
+// BeginReconnect replaces the instance of a backend, whatever its state is. It
+// also ends the calls that would keep the old one.
 func (b *Backends) BeginReconnect(ctx context.Context, target mcpserver.Server) (mcpapp.Attempt, error) {
 	b.following.Lock()
 	defer b.following.Unlock()
@@ -239,16 +244,20 @@ func (b *Backends) BeginReconnect(ctx context.Context, target mcpserver.Server) 
 	if err != nil {
 		return nil, err
 	}
+	// The new attempt fills the same slot.
+	occupants := b.occupants(graph.Unit())
 	b.mu.Lock()
 	if b.closed {
 		b.mu.Unlock()
 		return nil, errClosed
 	}
 	current := b.entryLocked(target.ID())
-	ended := current.withdrawLocked()
+	current.withdrawLocked()
 	started := b.beginLocked(ctx, current, graph)
 	b.mu.Unlock()
-	b.retire(ctx, ended)
+	for _, id := range occupants {
+		b.config.Processes.End(id, errRestarted)
+	}
 	return started, nil
 }
 

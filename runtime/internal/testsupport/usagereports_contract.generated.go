@@ -49,13 +49,13 @@ func (UsageReportsHeaderPeriod) JSONSchemaEnum() []string {
 }
 
 const (
-	UsageReportsUsageCompletenessComplete UsageReportsUsageCompleteness = "complete"
-	UsageReportsUsageCompletenessPartial  UsageReportsUsageCompleteness = "partial"
-	UsageReportsUsageCompletenessUnknown  UsageReportsUsageCompleteness = "unknown"
+	UsageReportsModelUseInteraction UsageReportsModelUse = "interaction"
+	UsageReportsModelUseUtility     UsageReportsModelUse = "utility"
+	UsageReportsModelUseIndependent UsageReportsModelUse = "independent"
 )
 
-func (UsageReportsUsageCompleteness) JSONSchemaEnum() []string {
-	return []string{string(UsageReportsUsageCompletenessComplete), string(UsageReportsUsageCompletenessPartial), string(UsageReportsUsageCompletenessUnknown)}
+func (UsageReportsModelUse) JSONSchemaEnum() []string {
+	return []string{string(UsageReportsModelUseInteraction), string(UsageReportsModelUseUtility), string(UsageReportsModelUseIndependent)}
 }
 
 type UsageReportsCaptureV1Input struct {
@@ -103,41 +103,36 @@ type UsageReportsListV2Output struct {
 	Reports []*UsageReportsHeader `json:"reports"`
 }
 
+type UsageReportsModelUse string
+
 type UsageReportsMoney struct {
 	Amount   string `json:"amount"`
 	Currency string `json:"currency"`
 }
 
 type UsageReportsTokenUsage struct {
-	CacheRead    *string                       `json:"cacheRead,omitzero"`
-	CacheWrite   *string                       `json:"cacheWrite,omitzero"`
-	Completeness UsageReportsUsageCompleteness `json:"completeness"`
-	Cost         *UsageReportsMoney            `json:"cost,omitzero"`
-	Input        *string                       `json:"input,omitzero"`
-	Output       *string                       `json:"output,omitzero"`
-	Reasoning    *string                       `json:"reasoning,omitzero"`
+	CacheRead  *string `json:"cacheRead,omitzero"`
+	CacheWrite *string `json:"cacheWrite,omitzero"`
+	Input      string  `json:"input"`
+	Output     string  `json:"output"`
+	Reasoning  *string `json:"reasoning,omitzero"`
 }
 
 type UsageReportsUsageBucket struct {
-	Coverage  *UsageReportsUsageCoverage `json:"coverage"`
-	Day       *string                    `json:"day,omitzero"`
-	Model     *string                    `json:"model,omitzero"`
-	Origin    *string                    `json:"origin,omitzero"`
-	ProjectId *string                    `json:"projectId,omitzero"`
-	Provider  *string                    `json:"provider,omitzero"`
-	SessionId *string                    `json:"sessionId,omitzero"`
-	Tokens    *UsageReportsTokenUsage    `json:"tokens"`
-}
-
-type UsageReportsUsageCompleteness string
-
-type UsageReportsUsageCoverage struct {
-	Failed   framevalue.Number `json:"failed"`
-	Possible framevalue.Number `json:"possible"`
-	Priced   framevalue.Number `json:"priced"`
-	Reported framevalue.Number `json:"reported"`
-	Settled  framevalue.Number `json:"settled"`
-	Unknown  framevalue.Number `json:"unknown"`
+	Calls     framevalue.Number       `json:"calls"`
+	Completed framevalue.Number       `json:"completed"`
+	Cost      *UsageReportsMoney      `json:"cost,omitzero"`
+	Day       *string                 `json:"day,omitzero"`
+	Failed    framevalue.Number       `json:"failed"`
+	Model     *string                 `json:"model,omitzero"`
+	Priced    framevalue.Number       `json:"priced"`
+	ProjectId *string                 `json:"projectId,omitzero"`
+	Provider  *string                 `json:"provider,omitzero"`
+	Reported  framevalue.Number       `json:"reported"`
+	SessionId *string                 `json:"sessionId,omitzero"`
+	Tokens    *UsageReportsTokenUsage `json:"tokens,omitzero"`
+	Unknown   framevalue.Number       `json:"unknown"`
+	Use       *UsageReportsModelUse   `json:"use,omitzero"`
 }
 
 type UsageReportsUsageReport struct {
@@ -147,12 +142,23 @@ type UsageReportsUsageReport struct {
 	ObservedAt string                     `json:"observedAt"`
 	Runs       framevalue.Number          `json:"runs"`
 	Sessions   framevalue.Number          `json:"sessions"`
-	Totals     *UsageReportsUsageBucket   `json:"totals"`
+	Totals     *UsageReportsUsageSummary  `json:"totals"`
 	Until      string                     `json:"until"`
 	Zone       string                     `json:"zone"`
 }
 
-const UsageReportsCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Capture a daily or weekly core accounting report with its actual observation time and lower bound. Totals remain core-owned; saved reports are immutable.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/capture.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Remove one immutable saved report and return its original identity without changing core accounting evidence or totals.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/delete.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/get.v2\",\"output\":{\"$defs\":{\"Money\":{\"additionalProperties\":false,\"properties\":{\"amount\":{\"type\":\"string\"},\"currency\":{\"type\":\"string\"}},\"required\":[\"amount\",\"currency\"],\"type\":\"object\"},\"TokenUsage\":{\"additionalProperties\":false,\"properties\":{\"cacheRead\":{\"type\":\"string\"},\"cacheWrite\":{\"type\":\"string\"},\"completeness\":{\"$ref\":\"#/$defs/UsageCompleteness\"},\"cost\":{\"$ref\":\"#/$defs/Money\"},\"input\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"reasoning\":{\"type\":\"string\"}},\"required\":[\"completeness\"],\"type\":\"object\"},\"UsageBucket\":{\"additionalProperties\":false,\"properties\":{\"coverage\":{\"$ref\":\"#/$defs/UsageCoverage\"},\"day\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"tokens\":{\"$ref\":\"#/$defs/TokenUsage\"}},\"required\":[\"coverage\",\"tokens\"],\"type\":\"object\"},\"UsageCompleteness\":{\"enum\":[\"complete\",\"partial\",\"unknown\"],\"type\":\"string\"},\"UsageCoverage\":{\"additionalProperties\":false,\"properties\":{\"failed\":{\"minimum\":0,\"type\":\"integer\"},\"possible\":{\"minimum\":0,\"type\":\"integer\"},\"priced\":{\"minimum\":0,\"type\":\"integer\"},\"reported\":{\"minimum\":0,\"type\":\"integer\"},\"settled\":{\"minimum\":0,\"type\":\"integer\"},\"unknown\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"failed\",\"possible\",\"priced\",\"reported\",\"settled\",\"unknown\"],\"type\":\"object\"},\"UsageReport\":{\"additionalProperties\":false,\"properties\":{\"from\":{\"format\":\"date-time\",\"type\":\"string\"},\"items\":{\"items\":{\"$ref\":\"#/$defs/UsageBucket\"},\"type\":\"array\"},\"next\":{\"maxLength\":65536,\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runs\":{\"minimum\":0,\"type\":\"integer\"},\"sessions\":{\"minimum\":0,\"type\":\"integer\"},\"totals\":{\"$ref\":\"#/$defs/UsageBucket\"},\"until\":{\"format\":\"date-time\",\"type\":\"string\"},\"zone\":{\"type\":\"string\"}},\"required\":[\"items\",\"observedAt\",\"runs\",\"sessions\",\"totals\",\"until\",\"zone\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/UsageReport\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List saved accounting report headers in capture order, newest first.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/list.v2\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reports\":{\"items\":{\"$ref\":\"#/$defs/rpc.Header\"},\"type\":\"array\"}},\"required\":[\"reports\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.usage-reports.v3\",\"scope\":\"installation\"}"
+type UsageReportsUsageSummary struct {
+	Calls     framevalue.Number       `json:"calls"`
+	Completed framevalue.Number       `json:"completed"`
+	Cost      *UsageReportsMoney      `json:"cost,omitzero"`
+	Failed    framevalue.Number       `json:"failed"`
+	Priced    framevalue.Number       `json:"priced"`
+	Reported  framevalue.Number       `json:"reported"`
+	Tokens    *UsageReportsTokenUsage `json:"tokens,omitzero"`
+	Unknown   framevalue.Number       `json:"unknown"`
+}
+
+const UsageReportsCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Capture a daily or weekly core accounting report with its actual observation time and lower bound. Totals remain core-owned; saved reports are immutable.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/capture.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Remove one immutable saved report and return its original identity without changing core accounting evidence or totals.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/delete.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/get.v2\",\"output\":{\"$defs\":{\"ModelUse\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"},\"Money\":{\"additionalProperties\":false,\"properties\":{\"amount\":{\"type\":\"string\"},\"currency\":{\"type\":\"string\"}},\"required\":[\"amount\",\"currency\"],\"type\":\"object\"},\"TokenUsage\":{\"additionalProperties\":false,\"properties\":{\"cacheRead\":{\"type\":\"string\"},\"cacheWrite\":{\"type\":\"string\"},\"input\":{\"minLength\":1,\"type\":\"string\"},\"output\":{\"minLength\":1,\"type\":\"string\"},\"reasoning\":{\"type\":\"string\"}},\"required\":[\"input\",\"output\"],\"type\":\"object\"},\"UsageBucket\":{\"additionalProperties\":false,\"properties\":{\"calls\":{\"minimum\":0,\"type\":\"integer\"},\"completed\":{\"minimum\":0,\"type\":\"integer\"},\"cost\":{\"$ref\":\"#/$defs/Money\"},\"day\":{\"type\":\"string\"},\"failed\":{\"minimum\":0,\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"priced\":{\"minimum\":0,\"type\":\"integer\"},\"projectId\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reported\":{\"minimum\":0,\"type\":\"integer\"},\"sessionId\":{\"type\":\"string\"},\"tokens\":{\"$ref\":\"#/$defs/TokenUsage\"},\"unknown\":{\"minimum\":0,\"type\":\"integer\"},\"use\":{\"$ref\":\"#/$defs/ModelUse\"}},\"required\":[\"calls\",\"completed\",\"failed\",\"priced\",\"reported\",\"unknown\"],\"type\":\"object\"},\"UsageReport\":{\"additionalProperties\":false,\"properties\":{\"from\":{\"format\":\"date-time\",\"type\":\"string\"},\"items\":{\"items\":{\"$ref\":\"#/$defs/UsageBucket\"},\"type\":\"array\"},\"next\":{\"maxLength\":65536,\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runs\":{\"minimum\":0,\"type\":\"integer\"},\"sessions\":{\"minimum\":0,\"type\":\"integer\"},\"totals\":{\"$ref\":\"#/$defs/UsageSummary\"},\"until\":{\"format\":\"date-time\",\"type\":\"string\"},\"zone\":{\"type\":\"string\"}},\"required\":[\"items\",\"observedAt\",\"runs\",\"sessions\",\"totals\",\"until\",\"zone\"],\"type\":\"object\"},\"UsageSummary\":{\"additionalProperties\":false,\"allOf\":[{\"if\":{\"required\":[\"cost\"]},\"then\":{\"required\":[\"tokens\"]}}],\"properties\":{\"calls\":{\"minimum\":0,\"type\":\"integer\"},\"completed\":{\"minimum\":0,\"type\":\"integer\"},\"cost\":{\"$ref\":\"#/$defs/Money\"},\"failed\":{\"minimum\":0,\"type\":\"integer\"},\"priced\":{\"minimum\":0,\"type\":\"integer\"},\"reported\":{\"minimum\":0,\"type\":\"integer\"},\"tokens\":{\"$ref\":\"#/$defs/TokenUsage\"},\"unknown\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"calls\",\"completed\",\"failed\",\"priced\",\"reported\",\"unknown\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/UsageReport\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List saved accounting report headers in capture order, newest first.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/list.v2\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reports\":{\"items\":{\"$ref\":\"#/$defs/rpc.Header\"},\"type\":\"array\"}},\"required\":[\"reports\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.usage-reports.v3\",\"scope\":\"installation\"}"
 
 const UsageReportsCaptureV1Method = "flame.usage-reports/capture.v1"
 

@@ -47,14 +47,14 @@ policy in a client would make the outcome depend on how the user connected.
 
 The identity of work survives changes to its surroundings. A captured
 continuation retains its original chain. A fresh provider selection starts a
-distinct exchange. The host derives a physical call's association from the
-admitted invocation. A caller-supplied Session ID cannot retarget it.
+distinct exchange. The host derives the Session and Run of a model call from
+the admitted invocation. A caller-supplied Session ID cannot retarget it.
 
-This matters for accounting. Each dispatched physical call contributes once,
-using its recorded model, usage and price. An unknown outcome consumes a slot
-and leaves unreported usage unknown. A preparation failure before dispatch
-does not consume one. A checkpoint, an event and a logical completion may
-describe the same work. Summing all three would charge it repeatedly.
+This matters for accounting. Every request that leaves for a model has one
+record with its model, usage and price, and every total adds up these records.
+A lost answer consumes a slot and leaves its usage unknown. A request that
+never left consumes none. A copied Run carries the figures of its original,
+because the calls stay with that original.
 
 ## Explicit composition
 

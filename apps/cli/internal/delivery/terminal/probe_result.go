@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -23,7 +22,7 @@ func tellProviderProbe(to notices, provider string, outcome protocol.ProbeState)
 func tellServerTest(to notices, name string, status protocol.MCPStatus) {
 	server := "the MCP server " + name
 	if status.State != protocol.MCPServerReady || status.ToolCount == nil {
-		to.warn(server + " did not connect: " + failure.Explain(status.Problem))
+		to.warn(didNotConnect(server, status.Problem))
 		return
 	}
 	to.tell(server + " is reachable and provides " + countedNoun(*status.ToolCount, "tool"))

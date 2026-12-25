@@ -66,6 +66,19 @@ drops the claim and says that the provider could not answer.
 Remove it when a failed query no longer matches `ErrOutcomeUnknown`. Check a
 provider query that returns a plain error and one whose process exits first.
 
+## Frame end of a busy instance
+
+`Host.RetireInstance` of Frame v0.32.1 withdraws an instance and waits until its
+last Use has ended. The Host offers no way to end calls that never return, so
+their process keeps running and the instance never retires.
+
+Runtime's [process driver](../../runtime/internal/adapter/integration/backend/processes.go)
+keeps the lifetime of every instance and cancels it when a person reconnects the
+plugin. Frame then ends the calls as it does when a process dies.
+
+Remove that driver when the Host can end an instance with a cause. Reconnect a
+plugin during a call that never returns to check.
+
 ## Scope Delegate answers
 
 `interaction.DecodeToolSettlement` reads the result of a Tool from its settled

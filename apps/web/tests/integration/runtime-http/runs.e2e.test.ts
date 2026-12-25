@@ -30,6 +30,7 @@ import {
   sessionKey,
   runKey,
   awaitRun,
+  modelCalls,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
@@ -433,10 +434,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         groupBy: ["provider", "model"],
       }),
     ).resolves.toMatchObject({
-      totals: {
-        tokens: { input: "8", output: "4", completeness: "complete" },
-        coverage: { possible: 1, settled: 1, reported: 1 },
-      },
+      totals: { calls: 1, completed: 1, reported: 1, tokens: { input: "8", output: "4" } },
       items: [
         expect.objectContaining({
           provider: "openai-compatible",
@@ -903,14 +901,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     }
   }, 30_000);
 
-  it("retains physical usage and withdraws temporary content when its session is deleted", async () => {
+  it("keeps the usage and withdraws temporary content when its session is deleted", async () => {
     const { client } = fixture;
     const started = await client.runs.start({
       target: {
         kind: "new",
-        opening: { workspaceId: fixture.workspaceId, title: "Physical accounting" },
+        opening: { workspaceId: fixture.workspaceId, title: "Usage outlives history" },
       },
-      input: [{ kind: "text", text: "E2E_USAGE retain physical accounting after deletion." }],
+      input: [{ kind: "text", text: "E2E_USAGE keep the usage after deletion." }],
     });
     await awaitRun(client, started);
     const usage = async () =>
@@ -929,7 +927,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       expect(current.totals).toEqual(ledger.totals);
       expect(current.items).toEqual(ledger.items);
     };
-    expect(measured.coverage).toMatchObject({ possible: 1, reported: 1 });
+    expect(measured).toMatchObject({ calls: 1, reported: 1 });
     const key = sessionKey(started);
     const exporting = client.history.export({ ...key, format: "archive" });
     const { file } = await exporting;
@@ -943,7 +941,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const rollback = client.history.rollback(review);
     const { draft } = await rollback;
     expect(draft?.blocks).toMatchObject([
-      { kind: "text", text: "E2E_USAGE retain physical accounting after deletion." },
+      { kind: "text", text: "E2E_USAGE keep the usage after deletion." },
     ]);
     const originalDraft = () => client.commands.get({ key: rollback.idempotencyKey });
     await expect(originalDraft()).resolves.toMatchObject({ decision: { value: { draft } } });
@@ -1064,7 +1062,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         historyId: source.card.session.historyId,
         runId: started.runId,
       }),
-    ).resolves.toMatchObject({ steps: 1, localCallsUsed: 1 });
+    ).resolves.toMatchObject({ usage: { calls: 1 }, localCallsUsed: 1 });
     expect(sourceItems).toHaveLength(2);
 
     const { events: runtimeEvents } = await watchCatalog(fixture.client, {
@@ -1371,12 +1369,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         annotations: [original, correction],
       },
     ]);
-    const calls = await fixture.client.invocations.list(runKey(started)).autoPagingToArray();
-    expect(calls).toMatchObject([{ state: "completed", runId: started.runId }]);
-    const attempts = await fixture.client.invocations
-      .attempts({ callId: calls[0]!.id })
-      .autoPagingToArray();
-    expect(attempts).toMatchObject([{ state: "completed", callId: calls[0]!.id }]);
+    expect(await modelCalls(fixture.client, started)).toMatchObject([
+      { state: "completed", runId: started.runId },
+    ]);
 
     const usage = await fixture.client.usage.report({
       sessionId: asSessionId(session.card.session.id),
@@ -1386,11 +1381,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       expect.objectContaining({
         provider: "openai-compatible",
         model: "e2e-model",
-        coverage: expect.objectContaining({ possible: 1 }),
+        calls: 1,
       }),
     );
-    expect(BigInt(usage.totals.tokens.input!)).toBeGreaterThan(0n);
-    expect(BigInt(usage.totals.tokens.output!)).toBeGreaterThan(0n);
+    expect(BigInt(usage.totals.tokens?.input ?? 0)).toBeGreaterThan(0n);
+    expect(BigInt(usage.totals.tokens?.output ?? 0)).toBeGreaterThan(0n);
     const summary = await fixture.client.usage.report({
       from: new Date(Date.now() - 30 * 86400000).toISOString(),
       groupBy: ["provider", "model"],
@@ -1399,11 +1394,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       expect.objectContaining({
         provider: "openai-compatible",
         model: "e2e-model",
-        coverage: expect.objectContaining({ possible: expect.any(Number) }),
+        calls: expect.any(Number),
       }),
     );
-    expect(BigInt(summary.totals.tokens.input!)).toBeGreaterThan(0n);
-    expect(BigInt(summary.totals.tokens.output!)).toBeGreaterThan(0n);
+    expect(BigInt(summary.totals.tokens?.input ?? 0)).toBeGreaterThan(0n);
+    expect(BigInt(summary.totals.tokens?.output ?? 0)).toBeGreaterThan(0n);
     expect(summary.sessions).toBeGreaterThan(0);
     expect(summary.runs).toBeGreaterThan(0);
     for (const { method, params } of [

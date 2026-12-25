@@ -5,14 +5,14 @@ import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const MODELS = [
-  { name: "claude-opus-5-6", cost: 41.27, input: 18_402_113, output: 902_440, attempts: 1_204 },
-  { name: "gpt-5.6-sol", cost: 18.9, input: 9_630_004, output: 312_000, attempts: 877 },
-  { name: "claude-haiku-5-5", cost: 2.04, input: 6_100_250, output: 210_800, attempts: 2_310 },
-  { name: "text-embedding-4-large", cost: 0.31, input: 2_400_000, output: 0, attempts: 96 },
-  { name: "local/qwen4-coder", cost: 0, input: 812_000, output: 64_100, attempts: 58 },
+  { name: "claude-opus-5-6", cost: 41.27, input: 18_402_113, output: 902_440, calls: 1_204 },
+  { name: "gpt-5.6-sol", cost: 18.9, input: 9_630_004, output: 312_000, calls: 877 },
+  { name: "claude-haiku-5-5", cost: 2.04, input: 6_100_250, output: 210_800, calls: 2_310 },
+  { name: "text-embedding-4-large", cost: 0.31, input: 2_400_000, output: 0, calls: 96 },
+  { name: "local/qwen4-coder", cost: 0, input: 812_000, output: 64_100, calls: 58 },
 ] as const;
 
-const MEASURES = ["cost", "input", "output", "attempts"] as const;
+const MEASURES = ["cost", "input", "output", "calls"] as const;
 type Measure = (typeof MEASURES)[number];
 const highest = Math.max(...MODELS.map(({ cost }) => cost));
 
@@ -93,8 +93,8 @@ export function StatSwitchExample({ locale, observe }: LabExampleProps) {
       }}
     >
       {MEASURES.map((key) => (
-        <StatSwitch.Item key={key} value={key} label={copy[key]} disabled={key === "attempts"}>
-          {key === "attempts" ? "—" : figure(key)}
+        <StatSwitch.Item key={key} value={key} label={copy[key]} disabled={key === "calls"}>
+          {key === "calls" ? "—" : figure(key)}
         </StatSwitch.Item>
       ))}
     </StatSwitch>

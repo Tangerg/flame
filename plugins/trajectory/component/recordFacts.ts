@@ -12,26 +12,10 @@ export function category(row: ObservationRow) {
       if (row.item.kind === "tool") return "toolCall";
       if (row.item.body.type === "message") return "message";
       return row.item.kind;
-    case "invocation":
+    case "modelCall":
       return "model";
-    case "attempt":
-      return "endpoint";
     default:
       return row.kind;
-  }
-}
-
-const isAttempt = ({ trace }: ObservationRow) =>
-  trace.kind === "attempt" || trace.kind === "toolAttempt";
-
-function callId({ trace }: ObservationRow) {
-  switch (trace.kind) {
-    case "item":
-    case "toolAttempt":
-      return trace.itemId;
-    case "invocation":
-    case "attempt":
-      return trace.callId;
   }
 }
 
@@ -40,22 +24,17 @@ export interface RecordEntry {
   attempts: ObservationRow[];
 }
 
-export const alone = (row: ObservationRow): RecordEntry => ({
-  row,
-  attempts: [],
-});
-
-/** Attempts are read with their call. One whose call is on another page stands alone. */
+/** A Tool's executions are read with their call. One whose call is on another page stands alone. */
 export function groupAttempts(rows: readonly ObservationRow[]) {
-  const entries = rows.map(alone);
-  const calls = new Map(
+  const entries = rows.map((row): RecordEntry => ({ row, attempts: [] }));
+  const items = new Map(
     entries
-      .filter(({ row }) => !isAttempt(row))
-      .map((entry) => [callId(entry.row), entry]),
+      .filter(({ row }) => row.kind === "item")
+      .map((entry) => [entry.row.trace.itemId, entry]),
   );
   return entries.filter(({ row }) => {
-    const id = callId(row);
-    const call = isAttempt(row) && id ? calls.get(id) : undefined;
+    if (row.kind !== "toolAttempt") return true;
+    const call = items.get(row.trace.itemId);
     call?.attempts.push(row);
     return !call;
   });
@@ -88,12 +67,9 @@ function span(row: ObservationRow): [start: string, end?: string] | undefined {
     case "run":
       if (row.run.outcome?.kind === "lost") return;
       return [row.run.createdAt, row.run.finishedAt];
-    case "invocation":
+    case "modelCall":
       if (row.call.state === "unknown") return;
       return [row.call.startedAt, row.call.endedAt];
-    case "attempt":
-      if (row.attempt.state === "unknown") return;
-      return [row.attempt.startedAt, row.attempt.endedAt];
     case "item": {
       const { body, createdAt, finishedAt } = row.item;
       if (body.type !== "tool" || denied(row)) return;
@@ -114,10 +90,8 @@ function recordedState(row: ObservationRow) {
   switch (row.kind) {
     case "run":
       return row.run.outcome?.kind ?? row.run.status;
-    case "invocation":
+    case "modelCall":
       return row.call.state;
-    case "attempt":
-      return row.attempt.state;
     case "toolAttempt":
       return row.trace.summary;
     case "item":

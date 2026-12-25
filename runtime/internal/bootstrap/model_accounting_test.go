@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -17,7 +18,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
+func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
@@ -26,8 +27,8 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	}
 	model := &knownThenUnknownModel{}
 	cfg := protocolRuntimeConfig(t, stores, model)
-	cfg.modelProviders = staticTestChatResolver{client: cfg.modelProviders.(staticTestChatResolver).client, pricing: func(string, string, *chat.Usage) (accounting.Cost, error) {
-		return accounting.NewCost(.25)
+	cfg.modelProviders = staticTestChatResolver{client: cfg.modelProviders.(staticTestChatResolver).client, pricing: func(string, string, *chat.Usage) (modelcall.Cost, error) {
+		return modelcall.NewCost(.25)
 	}}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	ctx := t.Context()
@@ -44,68 +45,50 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources, err := api.query[*protocol.Page[protocol.Trace]](ctx, "trajectory.list", protocol.ListTrajectoryRequest{SessionKey: session.Key(), Kind: "attempt"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	usage, err := api.query[*protocol.UsageReport](ctx, "usage.report", protocol.UsageReportRequest{SessionID: session.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if model.calls != 2 || len(sources.Data) != 2 || usage.Totals.Coverage.Possible != 2 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Coverage.Priced == usage.Totals.Coverage.Possible {
-		t.Fatalf("expected one reported and one unknown physical call: calls=%d sources=%+v usage=%+v", model.calls, sources, usage)
-	}
 	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed {
-		t.Fatalf("unknown provider outcome became success: %+v", finished.Run.Outcome)
+		t.Fatalf("a lost answer became success: %+v", finished.Run.Outcome)
 	}
-	if finished.Usage.Completeness != protocol.UsagePartial || finished.Usage.Input != "7" || finished.Usage.Output != "2" || finished.Usage.Cost != nil || finished.Steps != 2 {
-		t.Fatalf("Run omitted dispatched unknown consumption: steps=%d usage=%+v", finished.Steps, finished.Usage)
+	report, err := api.query[*protocol.UsageReport](ctx, "usage.report", protocol.UsageReportRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := protocol.UsageSummary{
+		Calls: 2, Completed: 1, Unknown: 1, Reported: 1, Priced: 1,
+		Tokens: &protocol.TokenUsage{Input: "7", Output: "2", CacheRead: "0", CacheWrite: "0", Reasoning: "0"},
+		Cost:   &protocol.Money{Currency: "USD", Amount: "0.25"},
+	}
+	if model.calls != 2 || !reflect.DeepEqual(finished.Usage, want) || !reflect.DeepEqual(report.Totals, want) {
+		t.Fatalf("after %d calls the Run used %+v and the report says %+v, want %+v", model.calls, finished.Usage, report.Totals, want)
 	}
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := persistencefixture.OpenRawSQL(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	var onlyModelSubtotals bool
-	if err := db.QueryRowContext(ctx, `SELECT json_type(usage,'$.byModel') IS 'object' AND
-        json_type(usage,'$.partial') IS 'true' AND json_remove(usage,'$.byModel','$.partial') = '{}' FROM runs WHERE run_id = ?`, started.RunID).Scan(&onlyModelSubtotals); err != nil || !onlyModelSubtotals {
-		t.Fatalf("attributed Run did not store only model subtotals: %v", err)
-	}
-	if _, err := db.ExecContext(ctx, `UPDATE runs SET usage = json_set(usage,'$.total',json_object()) WHERE run_id = ?`, started.RunID); err == nil {
-		t.Fatal("SQLite accepted a second total for an attributed Run")
-	}
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	restored, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-	if err != nil || restored.Usage.Completeness != protocol.UsagePartial || restored.Usage.Cost != nil || restored.Usage.Input != "7" || restored.Steps != 2 {
-		t.Fatalf("restart changed committed consumption: %+v %v", restored, err)
+	if err != nil || !reflect.DeepEqual(restored.Usage, want) {
+		t.Fatalf("restart changed what the Run used: %+v, %v", restored, err)
 	}
-	t.Run("import unattributed reported zero", func(t *testing.T) {
+	t.Run("imported Run keeps what its archive says", func(t *testing.T) {
 		archive, err := reader.exportArchive(ctx, session.ID)
-		if err != nil || archive == nil || len(archive.Runs) != 1 {
-			t.Fatalf("export the completed Run: %v", err)
+		if err != nil || archive == nil || len(archive.Runs) != 1 || !reflect.DeepEqual(archive.Runs[0].Usage, want) {
+			t.Fatalf("export the completed Run: %+v, %v", archive, err)
 		}
-		if archive.Runs[0].Usage.Completeness != protocol.UsagePartial {
-			t.Fatal("export lost partial usage")
+		free := protocol.UsageSummary{
+			Calls: 1, Completed: 1, Reported: 1, Priced: 1,
+			Tokens: &protocol.TokenUsage{Input: "0", Output: "0", CacheRead: "0", CacheWrite: "0", Reasoning: "0"},
+			Cost:   &protocol.Money{Currency: "USD", Amount: "0"},
 		}
-		archive.Runs[0].Usage = protocol.TokenUsage{Input: "0", Output: "0", Reasoning: "0", CacheRead: "0", CacheWrite: "0", Cost: &protocol.Money{Currency: "USD", Amount: "0"}, Completeness: protocol.UsageComplete}
+		archive.Runs[0].Usage = free
 		t.Setenv("FLAME_HOME", t.TempDir())
 		destination, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 		if _, err := restoreArchive(ctx, destination.Endpoint(), *archive); err != nil {
 			t.Fatal(err)
 		}
 		imported, err := reader.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, reader, started.RunID))
-		if err != nil {
-			t.Fatal(err)
-		}
-		usage := imported.Usage
-		if usage.Completeness != protocol.UsageComplete || usage.Input != "0" || usage.Cost == nil || usage.Cost.Amount != "0" || usage.Cost.Currency != "USD" {
-			t.Fatalf("imported aggregate zero: %+v", usage)
+		if err != nil || !reflect.DeepEqual(imported.Usage, free) {
+			t.Fatalf("imported usage = %+v, %v, want %+v", imported, err, free)
 		}
 	})
-
 }
 
 type knownThenUnknownModel struct{ calls int }

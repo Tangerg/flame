@@ -9,7 +9,7 @@ import {
 
 export type Header = MethodOutputs[typeof METHODS.list]["reports"][number];
 export type Report = MethodOutputs[typeof METHODS.get];
-export type Bucket = Report["summary"]["totals"];
+export type Usage = Report["summary"]["totals"];
 export type Period = MethodInputs[typeof METHODS.capture]["period"];
 export type BoundContext = WorkbenchContext & {
   readonly binding: NonNullable<WorkbenchContext["binding"]>;
