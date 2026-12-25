@@ -179,7 +179,7 @@ func (s *steerDesk) acknowledge(steer unreadSteer) {
 // stopped reports that the user ended the Run, so its messages end with it.
 func (s *steerDesk) stopped(runID string) bool {
 	current, found := s.runs.conversation().CurrentRun()
-	return found && current.ID == runID && (s.runs.stopping() || current.Stopping || current.Outcome.Kind == runoutcome.Canceled)
+	return found && current.ID == runID && (s.runs.stopping() || current.Outcome.Kind == runoutcome.Canceled)
 }
 
 // follow drops what the snapshot shows as read, and asks for the fate of what

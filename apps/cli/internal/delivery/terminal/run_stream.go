@@ -149,7 +149,7 @@ func (r *runs) keepUnsent(pending workbench.PendingRun, failure error) {
 	}
 	r.syncQueue()
 	if overtaken {
-		r.execution.queue.called = true
+		r.execution.queue.called = authoring.QueueEntryID(command.CommandID)
 		r.session.invalidate()
 	}
 	r.withdrawPrompt()

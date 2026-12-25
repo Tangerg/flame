@@ -511,7 +511,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return
 	}
 	a.reportWorkbenchIssue(workbenchRunOutbox, nil)
-	a.runs.callForPrompt()
+	a.runs.callForPrompt(commandID)
 	if a.runs.runAdmissionBlocked() {
 		a.runs.enqueueDeferredPrompt()
 		return

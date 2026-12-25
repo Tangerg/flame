@@ -96,6 +96,10 @@ func (l *sessionLifecycle) switchSession(id string) {
 	if id == l.state.current.ID && l.state.freshness != sessionMissing {
 		return
 	}
+	if err := l.sessions.checkAgentTransfer(id); err != nil {
+		l.root.message(err.Error())
+		return
+	}
 	l.runSessionChange("loading session", attachSession,
 		func(ctx context.Context) (openedSession, error) {
 			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")

@@ -32,11 +32,14 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	if err := a.validateMessageCapabilities(message); err != nil {
 		return err
 	}
-	if a.operations.Active(sessionChangeOperation) {
-		return sessionChangeOperation.busy()
+	moving := worktreeCreationOperation
+	if target.sessionID != "" {
+		moving = sessionDeletionOperation.forTarget(target.sessionID)
 	}
-	if a.operations.Active(sessionCenterOperation) {
-		return sessionCenterOperation.busy()
+	for _, slot := range []operationSlot{sessionChangeOperation, moving} {
+		if a.operations.Active(slot) {
+			return slot.busy()
+		}
 	}
 	params := authoring.RunStartParameters{SessionID: target.sessionID}
 	if target.sessionID == "" {
@@ -64,7 +67,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		return err
 	}
 	if current {
-		a.runs.callForPrompt()
+		a.runs.callForPrompt(params.CommandID)
 		a.runs.syncQueue()
 		a.runs.drainQueue()
 		if attach {
@@ -74,7 +77,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	}
 	delivery := b.deliveries[id]
 	if delivery == nil {
-		delivery = newAgentDelivery(queueProgress{called: true})
+		delivery = newAgentDelivery(queueProgress{called: authoring.QueueEntryID(params.CommandID)})
 		b.deliveries[id] = delivery
 	}
 	if attach {
@@ -120,11 +123,16 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 			return
 		}
 		latest, _ := snapshot.LatestRun()
+		next, waiting := queue.Snapshot(id).Next()
 		switch {
 		case snapshot.Session.Status != protocol.SessionStatusIdle:
-			delivery.queue.called = false
+			if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(id)) {
+				delivery.queue.called = ""
+			}
 			b.attachAfterSend(id, delivery)
-		case delivery.queue.due(latest):
+		case !waiting:
+			b.restQueue(id)
+		case delivery.queue.due(next, latest):
 			b.startAgentTurn(id)
 		default:
 			b.restQueue(id)
@@ -233,7 +241,14 @@ func (b *sessionBrowser) pauseDelivery(id string, err error) {
 	b.catalogNotice(fmt.Sprintf(notice, err))
 }
 
+// checkAgentTransfer refuses to open a session while its deletion, its answers
+// or its next prompt are on their way from here.
 func (b *sessionBrowser) checkAgentTransfer(id string) error {
+	for _, slot := range []operationSlot{sessionDeletionOperation.forTarget(id), agentReviewOperation.forTarget(id)} {
+		if b.tasks.operations.Active(slot) {
+			return slot.busy()
+		}
+	}
 	if delivery := b.deliveries[id]; delivery != nil {
 		if _, busy := b.workbench.Queue().Dispatching(id); busy {
 			return delivery.slot.busy()
@@ -245,7 +260,8 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	b := a.sessions
 	request := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: reason}
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (protocol.Cancellation, error) {
+	slot := agentStopOperation.forTarget(session.ID)
+	if !b.tasks.application(slot, func(ctx context.Context) (protocol.Cancellation, error) {
 		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {
 		if err != nil {
@@ -253,7 +269,7 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 		}
 		b.refreshOpenCatalog()
 	}) {
-		b.catalogNotice(sessionCenterOperation.busy().Error())
+		b.catalogNotice(slot.busy().Error())
 	}
 }
 
@@ -293,7 +309,7 @@ func (a *app) reviewAgentOpenings() {
 						b.catalogNotice("pending agent changed")
 						return
 					}
-					b.deliveries[id] = newAgentDelivery(queueProgress{called: true})
+					b.deliveries[id] = newAgentDelivery(queueProgress{called: current.EntryID})
 					if current.Dispatch != nil {
 						b.deliverAgentTurn(current)
 					} else {

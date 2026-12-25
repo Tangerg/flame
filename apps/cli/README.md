@@ -184,7 +184,7 @@ an empty composer, it stashes the preview instead.
 The queue goes on by itself after a Run that completed. When a Run fails, when
 you stop it and when you come back to a session after leaving the terminal, it
 waits for you. `Enter` in the empty composer then sends the next prompt, and
-whatever you write instead goes first.
+whatever you write instead goes first, also while the Run is still stopping.
 
 If a Run ends before it reads a steering instruction, the instruction becomes
 the next prompt, ahead of the queue. If you stop the Run, it returns to an

@@ -14,7 +14,7 @@ import (
 type queueRun interface {
 	drainQueue() bool
 	queueSendBlocked() error
-	dispatchPromoted()
+	dispatchPromoted(authoring.QueueEntryID)
 	message(label string)
 }
 
@@ -204,6 +204,6 @@ func (q *queueEditor) sendQueuedNow(id authoring.QueueEntryID) error {
 		return err
 	}
 	q.sync()
-	q.run.dispatchPromoted()
+	q.run.dispatchPromoted(id)
 	return nil
 }

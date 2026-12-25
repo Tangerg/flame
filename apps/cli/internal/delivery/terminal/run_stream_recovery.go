@@ -51,7 +51,7 @@ func (s *streamFollower) follow() {
 				return
 			}
 			committed = nil
-			if !s.runs.stopping() {
+			if !s.runs.stopUnconfirmed() {
 				s.runs.status.active("reconnecting")
 			}
 		})

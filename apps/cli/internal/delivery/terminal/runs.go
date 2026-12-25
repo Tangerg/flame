@@ -68,10 +68,16 @@ func (r *runs) clearPresentation() { r.execution.conversation.ClearPresentation(
 
 func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 
-// stopping reports a stop that the Runtime has not confirmed, even for a prompt
-// that is not a Run yet.
-func (r *runs) stopping() bool {
+// stopUnconfirmed reports a stop that the Runtime has not answered, even for a
+// prompt that is not a Run yet.
+func (r *runs) stopUnconfirmed() bool {
 	return r.cancelPending() || r.queue.DispatchCanceling(r.session.current.ID)
+}
+
+// stopping reports a Run that a stop is about to end, whoever asked for it.
+func (r *runs) stopping() bool {
+	current, _ := r.conversation().CurrentRun()
+	return current.Stopping || r.stopUnconfirmed()
 }
 
 // preparingSteer reports a message whose files are being read. Its text is

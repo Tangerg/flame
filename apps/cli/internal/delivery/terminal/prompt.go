@@ -821,7 +821,7 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		action(sendPrompt, "queue")
 	case !empty:
 		action(sendPrompt, "send")
-	case !parked && !actions.preparing:
+	case !parked && !actions.preparing && !actions.due:
 		if _, ok := p.queue.snapshot.Next(); ok {
 			action(sendPrompt, "send now")
 		}

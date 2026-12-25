@@ -1413,6 +1413,38 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
+	current := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "\x0eCheck the phone\r")
+	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
+	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := slices.IndexFunc(page.Items, func(item conversation.Session) bool { return item.ID != current.ID })
+	writeTerminalInput(t, session, "\ta:Check the phone")
+	waitForVisibleTerminalText(t, session, "❯ a:Check the phone")
+	rename := &heldRequest{method: "sessions.update", arrived: make(chan struct{})}
+	link.holding.Store(rename)
+	writeTerminalInput(t, session, "\t/rename Phone QA\r")
+	waitForHeldRequest(t, rename)
+	writeTerminalInput(t, session, "/pin\r")
+	waitForVisibleTerminalText(t, session, "* Check the phone")
+	writeTerminalInput(t, session, "then the tablet\r")
+	finished := waitForFinishedRuns(t, connection, page.Items[agent].ID, 2)
+	if prompts := submittedUserTexts(finished); !finished.Session.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
+		t.Fatalf("agent after a pin and a reply = %+v, prompts %q", finished.Session, prompts)
+	}
+	writeTerminalInput(t, session, "\x1c")
+	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing.T) {
 	requirePTY(t)
 	provider := httptest.NewServer(http.NotFoundHandler())
@@ -1919,6 +1951,15 @@ type heldRequest struct {
 	arrived chan struct{}
 }
 
+func waitForHeldRequest(t *testing.T, held *heldRequest) {
+	t.Helper()
+	select {
+	case <-held.arrived:
+	case <-time.After(30 * time.Second):
+		t.Fatalf("the terminal never called %s", held.method)
+	}
+}
+
 type lostRequest struct {
 	method string
 	// delivered loses only the answer.
@@ -2075,6 +2116,31 @@ func TestInteractiveQueueWaitsForTheUserAfterAFailedRun(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractivePromptWrittenWhileARunStopsGoesNext(t *testing.T) {
+	hosted, _ := startFailingPTYRuntime(t)
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "check the release\r")
+	waitForVisibleTerminalText(t, session, "❯ check the release", "working")
+	writeTerminalInput(t, session, "then document it\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "then document it")
+	link.losing.Store(&lostRequest{method: "runs.cancel"})
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "still trying to stop")
+	writeTerminalInput(t, session, "read the notes instead\r")
+	waitForVisibleTerminalText(t, session, "2 queued", "read the notes instead")
+	link.away.Store(false)
+	finished := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 3)
+	waitForVisibleTerminalText(t, session, "❯ then document it", "completed", "tab read")
+	want := []string{"check the release", "read the notes instead", "then document it"}
+	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, want) {
+		t.Fatalf("prompts = %q, want %q", prompts, want)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveQueueBehindAFailedRunWaitsInTheDashboard(t *testing.T) {
 	hosted, fail := startFailingPTYRuntime(t)
 	connection := observePTYRuntime(t, hosted.remote)
@@ -2142,11 +2208,7 @@ func TestInteractivePromptsDoNotWaitForASessionUpdate(t *testing.T) {
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: current.ID, Title: &title, Version: current.Version}); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-update.arrived:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the terminal did not read the renamed session")
-	}
+	waitForHeldRequest(t, update)
 	writeTerminalInput(t, session, "\r")
 	finished := waitForFinishedRuns(t, connection, current.ID, 2)
 	waitForVisibleTerminalText(t, session, title, "❯ then document it", "completed", "tab read")

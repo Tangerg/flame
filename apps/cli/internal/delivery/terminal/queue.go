@@ -232,7 +232,7 @@ func (r *runs) drainQueue() bool {
 			return false
 		}
 	}
-	if !r.execution.nextPromptDue() || r.runAdmissionBlocked() || r.session.current.Held() ||
+	if !r.nextPromptDue() || r.runAdmissionBlocked() || r.session.current.Held() ||
 		r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
 	}
@@ -252,22 +252,32 @@ func (r *runs) drainQueue() bool {
 
 // nextPlace puts a prompt ahead of a queue that waits for the user.
 func (r *runs) nextPlace() workbench.QueuePlace {
-	if r.occupied() || r.execution.nextPromptDue() {
+	if r.occupied() || r.nextPromptDue() {
 		return workbench.BehindWaiting
 	}
 	return workbench.AheadOfWaiting
 }
 
-// callForPrompt lets the next prompt go out as soon as the session is free. One
+func (r *runs) nextPromptDue() bool {
+	next, waiting := r.queue.Snapshot(r.session.current.ID).Next()
+	latest, _ := r.conversation().CurrentRun()
+	return waiting && r.execution.queue.due(next, latest)
+}
+
+// callForPrompt lets a new prompt go out as soon as the session is free. One
 // that is written during a Run waits to see how that ends.
-func (r *runs) callForPrompt() {
-	if !r.occupied() {
-		r.execution.queue.called = true
+func (r *runs) callForPrompt(id authoring.CommandID) {
+	if !r.occupied() && !r.nextPromptDue() {
+		r.execution.queue.called = authoring.QueueEntryID(id)
 	}
 }
 
-// occupied reports a Run that is active or on its way.
+// occupied reports a Run that is active or on its way. One that is stopping has
+// left its place to the next prompt.
 func (r *runs) occupied() bool {
+	if r.stopping() {
+		return false
+	}
 	_, starting := r.queue.Dispatching(r.session.current.ID)
 	return starting || r.blocksAdmission()
 }
@@ -398,8 +408,8 @@ func (r *runs) queueSendBlocked() error {
 
 // dispatchPromoted calls for the prompt at the head. An active Run makes room for
 // it, and a session that is still updating sends it right afterwards.
-func (r *runs) dispatchPromoted() {
-	r.execution.queue.called = true
+func (r *runs) dispatchPromoted(id authoring.QueueEntryID) {
+	r.execution.queue.called = id
 	if r.blocksAdmission() {
 		r.cancel()
 		return

@@ -24,7 +24,7 @@ type worktreeCreation struct {
 func (a *app) chooseAgentWorktree(d *agentDashboard) {
 	b := a.sessions
 	location := d.workspace
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (workspace.TaskCatalog, error) {
+	b.tasks.application(worktreeCatalogOperation, func(ctx context.Context) (workspace.TaskCatalog, error) {
 		return b.runtime.ListTaskWorktrees(ctx, location)
 	}, func(catalog workspace.TaskCatalog, err error) {
 		if !b.dashboardOpen() || b.pane.dashboard != d || d.workspace != location {
@@ -39,9 +39,7 @@ func (a *app) chooseAgentWorktree(d *agentDashboard) {
 			return
 		}
 		a.showAgentWorktrees(d, catalog)
-	}) {
-		b.catalogNotice(sessionCenterOperation.busy().Error())
-	}
+	})
 }
 
 func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalog) {
@@ -101,7 +99,7 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktre
 	location, target := d.workspace, d.target
 	draft := d.editor.Controller().Text()
 	retained := b.pendingWorktree != nil && b.pendingWorktree.commandID == creation.commandID
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (workspace.TaskDirectory, error) {
+	if !b.tasks.application(worktreeCreationOperation, func(ctx context.Context) (workspace.TaskDirectory, error) {
 		mode, err := b.replayPolicy.Delivery(creation.guard, retained)
 		if err != nil {
 			return workspace.TaskDirectory{}, err
@@ -127,7 +125,7 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktre
 		}
 		b.catalogNotice("worktree ready · " + task.Workspace.Path)
 	}) {
-		b.catalogNotice(sessionCenterOperation.busy().Error())
+		b.catalogNotice(worktreeCreationOperation.busy().Error())
 		return
 	}
 	b.catalogNotice("creating worktree from HEAD…")

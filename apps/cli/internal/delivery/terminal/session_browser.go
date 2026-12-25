@@ -125,7 +125,7 @@ func (b *sessionBrowser) catalogNotice(label string) {
 }
 
 func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
-	b.updateSessionFromCenter(func(ctx context.Context) (conversation.Session, error) {
+	b.updateSessionFromCenter(sessionFavoriteOperation.forTarget(session.ID), func(ctx context.Context) (conversation.Session, error) {
 		current, err := b.runtime.GetSession(ctx, session.ID)
 		if err != nil {
 			return conversation.Session{}, err
@@ -138,7 +138,7 @@ func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
 }
 
 func (b *sessionBrowser) renameFromCenter(session conversation.Session, title string, settled func(error)) bool {
-	return b.updateSessionFromCenter(func(ctx context.Context) (conversation.Session, error) {
+	return b.updateSessionFromCenter(sessionTitleOperation.forTarget(session.ID), func(ctx context.Context) (conversation.Session, error) {
 		return b.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: session.ID, Title: &title, Version: session.Version,
 		})
@@ -180,7 +180,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 		case b.renameFromCenter(session, trimmed, settled):
 			dialog.Dismiss()
 		default:
-			dialog.warn(sessionCenterOperation.busy().Error())
+			dialog.warn(sessionTitleOperation.busy().Error())
 		}
 		return scene.Applied, nil
 	}
@@ -204,9 +204,8 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 	b.confirm.ask("Delete this session permanently?", "Delete", displayTitle(session), func() { b.deleteSessionFromCenter(session) })
 }
 
-func (b *sessionBrowser) updateSessionFromCenter(write func(context.Context) (conversation.Session, error), label string, settled func(error)) bool {
-	started := b.tasks.application(sessionCenterOperation,
-		write,
+func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(context.Context) (conversation.Session, error), label string, settled func(error)) bool {
+	started := b.tasks.application(slot, write,
 		func(updated conversation.Session, err error) {
 			if err != nil {
 				if settled != nil {
@@ -225,14 +224,15 @@ func (b *sessionBrowser) updateSessionFromCenter(write func(context.Context) (co
 		},
 	)
 	if !started {
-		b.catalogNotice(sessionCenterOperation.busy().Error())
+		b.catalogNotice(slot.busy().Error())
 	}
 	return started
 }
 
 func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) {
 	id := reviewed.ID
-	started := b.tasks.application(sessionCenterOperation,
+	slot := sessionDeletionOperation.forTarget(id)
+	started := b.tasks.application(slot,
 		func(ctx context.Context) (session.ConfirmedDeletion, error) {
 			return session.Delete(
 				ctx, b.runtime, b.workbench, reviewed, b.replayPolicy,
@@ -253,7 +253,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 		},
 	)
 	if !started {
-		b.catalogNotice(sessionCenterOperation.busy().Error())
+		b.catalogNotice(slot.busy().Error())
 	}
 }
 

@@ -50,17 +50,12 @@ type executionState struct {
 type queueProgress struct {
 	// passed is the last Run that the queue has already gone on from.
 	passed string
-	// called reports that the user asked for the next prompt.
-	called bool
+	// called is the prompt that the user asked for.
+	called authoring.QueueEntryID
 }
 
-func (q queueProgress) due(latest conversation.Run) bool {
-	return q.called || latest.Outcome.Kind == runoutcome.Completed && latest.ID != q.passed
-}
-
-func (e *executionState) nextPromptDue() bool {
-	latest, _ := e.conversation.CurrentRun()
-	return e.queue.due(latest)
+func (q queueProgress) due(next authoring.QueueEntryID, latest conversation.Run) bool {
+	return q.called == next || latest.Outcome.Kind == runoutcome.Completed && latest.ID != q.passed
 }
 
 func (e *executionState) advanceQueue() {
@@ -88,7 +83,7 @@ func (e *executionState) cancelTarget() string {
 }
 
 type promptActions struct {
-	deferred, active, preparing, canSteer, held, unanswered bool
+	deferred, active, preparing, canSteer, held, due, unanswered bool
 }
 
 // A terminal snapshot can arrive before the watch closes or the session
@@ -101,6 +96,7 @@ func (r *runs) promptActions() promptActions {
 		preparing:  r.tasks.operations.Active(inputPreparationOperation),
 		canSteer:   current.SteerCondition() != "",
 		held:       r.session.current.Held(),
+		due:        r.nextPromptDue(),
 		unanswered: unanswered(current.Outcome()),
 	}
 }

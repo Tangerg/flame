@@ -27,8 +27,8 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		}
 		return
 	}
-	if b.tasks.operations.Active(sessionCenterOperation) {
-		b.catalogNotice(sessionCenterOperation.busy().Error())
+	if slot := agentReviewOperation.forTarget(b.pane.previewID); b.tasks.operations.Active(slot) {
+		b.catalogNotice(slot.busy().Error())
 		return
 	}
 	if len(d.waiting) == 0 || d.activeRunID == "" {
@@ -73,7 +73,8 @@ func (r *agentReview) resumeInterrupts(review *interruptReview) {
 	b := r.browser
 	b.closeAgentReview()
 	r.message("submitting decisions")
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
+	slot := agentReviewOperation.forTarget(r.sessionID)
+	if !b.tasks.application(slot, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, r.submit(ctx, review)
 	}, func(_ struct{}, err error) {
 		if err != nil {
@@ -83,7 +84,7 @@ func (r *agentReview) resumeInterrupts(review *interruptReview) {
 		}
 		b.refreshOpenCatalog()
 	}) {
-		r.message(sessionCenterOperation.busy().Error())
+		r.message(slot.busy().Error())
 	}
 }
 
