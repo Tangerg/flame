@@ -66,6 +66,7 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
     id: "dock-schedules-models",
     title: { en: "Schedules · model choices", "zh-CN": "计划任务 · 模型选择" },
   },
+  { id: "project-background", title: { en: "Background work", "zh-CN": "后台工作" } },
   { id: "project-reviews", title: { en: "Pull request reviews", "zh-CN": "PR 复审" } },
   { id: "dock-file-watch", title: { en: "File watch", "zh-CN": "文件跟进" } },
   { id: "dock-worktrees", title: { en: "Task worktrees", "zh-CN": "任务工作树" } },

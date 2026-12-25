@@ -16,6 +16,8 @@ import fileBrowserDeclaration from "../../../../plugins/file-browser/package/io.
 import { WorkspaceChangesAction } from "@/features/plugins/ui/WorkspaceChangesAction";
 import { Schedules } from "../../../../plugins/schedules/component/component";
 import { FileWatch } from "../../../../plugins/filewatch/component/component";
+import { ProjectBackground } from "../../../../plugins/project-background/component/component";
+import backgroundDeclaration from "../../../../plugins/project-background/package/io.github.tangerg.flame/declaration.json";
 import { GitHubReviews } from "../../../../plugins/github/component/component";
 import gitHubDeclaration from "../../../../plugins/github/package/io.github.tangerg.flame/declaration.json";
 import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.github.tangerg.flame/declaration.json";
@@ -151,6 +153,7 @@ const viewId = (componentId: string) =>
 
 // A view of a Project takes the main column and says which Project it shows.
 const PROJECT_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
+  "project-background": viewId("background"),
   "project-reviews": viewId("github-reviews"),
 };
 
@@ -619,6 +622,7 @@ function workspaceDataPlugin(
       addView(skillsDeclaration, "skills", () => Skills);
       addView(fileWatchDeclaration, "filewatch", () => FileWatch);
       addView(gitHubDeclaration, "github-reviews", () => GitHubReviews);
+      addView(backgroundDeclaration, "background", () => ProjectBackground);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>
         visualTaskEntry(visualEntry(TaskWorktrees, sources)),
       );

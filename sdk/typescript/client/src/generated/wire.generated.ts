@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.eb4cb21085e62afc7e2860e98d467cb712250aea92a7309f1ab51886cb57cba1";
+export const PROTOCOL_VERSION = "flame.rpc.935d46e15654fbcea1b023618257658dc4fcda682e0a5f5584733071efad8e1a";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -18,6 +18,10 @@ export const TRAJECTORY_REVISION = "flame.trajectory.4";
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
 
 export const MAXIMUM_MCP_HANDSHAKE_MS = 9223372036854;
+
+// The most a Project can let its background policy admit.
+export const MAXIMUM_ACTIVE_BACKGROUND_RUNS = 32;
+export const MAXIMUM_DAILY_BACKGROUND_RUNS = 1000;
 
 // Public Unicode code-point ceilings for model-selection identities.
 export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = 64;
@@ -672,6 +676,7 @@ export interface BackgroundRun {
   runId: string;
   sessionId: string;
   status: RunStatus;
+  title: string;
   trigger: TriggerRef;
 }
 

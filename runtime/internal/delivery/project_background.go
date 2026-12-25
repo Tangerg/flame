@@ -40,7 +40,7 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetBackg
 	recent := make([]protocol.BackgroundRun, 0, len(state.Recent.Rows))
 	for _, item := range state.Recent.Rows {
 		entry := protocol.BackgroundRun{
-			Trigger: presentTrigger(item.BackgroundSource), SessionID: item.SessionID, RunID: item.RunID,
+			Trigger: presentTrigger(item.BackgroundSource), Title: item.Title, SessionID: item.SessionID, RunID: item.RunID,
 			Status: presentRunStatus(item.Status), AdmittedAt: item.AdmittedAt,
 		}
 		if item.Status.IsTerminal() {

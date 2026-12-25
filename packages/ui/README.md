@@ -82,6 +82,7 @@ promise settles.
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
 | Find a file by its name | `FileFilter` around the files it looks through | Query, results and what stands in for them |
 | Find text on a page | `FindBar`, floating over the page's top corner | Matches, the one that is shown and where focus returns |
+| Go somewhere or run something by its name | `SearchOverlay` | Results for a query, what each does and what stands in for them |
 | Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds | Bounds, precision and names for the step buttons |
 | Write what is often the same | `SuggestField`, or `TimeField` for a time of day | The texts to offer |
 | Choose a color | `ColorField` | Which colors are accepted, what they apply to and wording |
@@ -129,12 +130,12 @@ button, so Enter saves. A view has one `primary` action. Its others are
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
-top of the dialog, beside the row, or above the list in a `PanelFeedback`, which
-stays in view however far the page is scrolled. The `status` of a notice decides
-how it is announced. Give it a title only when the text explains it further, and
-the way forward as its `action`: a command, or an `href` that opens in the
-browser. Keep what was entered. A success the view already shows needs no
-notice; read it out with an `Announcement`.
+top of the dialog, after the row in its record list, or above the list in a
+`PanelFeedback`, which stays in view however far the page is scrolled. The
+`status` of a notice decides how it is announced. Give it a title only when the
+text explains it further, and the way forward as its `action`: a command, or an
+`href` that opens in the browser. Keep what was entered. A success the view
+already shows needs no notice; read it out with an `Announcement`.
 
 ## Dialogs
 

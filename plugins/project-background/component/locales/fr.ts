@@ -1,19 +1,38 @@
-import type { en } from "./en";
-
 export const fr = {
   title: "Travail en arrière-plan",
-  settings: "Paramètres de travail en arrière-plan",
-  usage:
-    "{{active}} / {{maxActive}} actifs · {{daily}} / {{maxDaily}} acceptés aujourd’hui (UTC)",
-  paused: "Les nouvelles exécutions sont suspendues.",
-  pause: "Suspendre les nouvelles exécutions",
-  maxActive: "Exécutions simultanées",
-  maxDaily: "Limite quotidienne",
-  project: "Identifiant du projet {{id}}",
-  loadFailed: "Impossible de charger le travail en arrière-plan.",
-  chooseProject: "Ouvrez le travail en arrière-plan depuis un projet.",
-  recover: "Récupérer l’enregistrement d’origine",
-  recent: "Exécutions récentes",
-  saveFailed:
-    "Impossible d’enregistrer les paramètres de travail en arrière-plan.",
-} satisfies Record<keyof typeof en, string>;
+  "project.none": "Ouvrez le travail en arrière-plan depuis un projet",
+  "read.failed": "Impossible de lire le travail en arrière-plan",
+  changed:
+    "Ces réglages viennent de changer ailleurs. Les plus récents sont affichés.",
+  allow: "Autoriser les exécutions en arrière-plan",
+  "allow.hint":
+    "Des plugins comme Planifications et Suivi des fichiers peuvent lancer eux-mêmes des exécutions dans ce projet.",
+  "allow.paused":
+    "Les nouvelles exécutions attendent que vous les autorisiez à nouveau. Celles qui sont en cours continuent.",
+  "limits.active": "En même temps",
+  "limits.daily": "Par jour",
+  "limits.resets": "Remise à zéro à {{time}}",
+  "limits.reached": "Limite atteinte",
+  "limits.change": "Modifier les limites",
+  "limits.description":
+    "Une fois une limite atteinte, les nouvelles exécutions attendent leur tour.",
+  "limits.most": "{{most}} au maximum",
+  "limits.fewer": "Moins",
+  "limits.more": "Plus",
+  "limits.missing": "Saisissez un nombre.",
+  "limits.changed":
+    "Les limites ont changé ailleurs pendant votre modification. Enregistrer à nouveau remplace ce changement.",
+  "limits.saved": "Limites enregistrées.",
+  runs: "Exécutions en arrière-plan",
+  "runs.empty": "Pas encore d’exécution en arrière-plan",
+  "runs.emptyHint":
+    "Les exécutions que Planifications et Suivi des fichiers lancent dans ce projet apparaissent ici.",
+  "event.schedule": "Planification",
+  "event.filewatch": "Suivi des fichiers",
+  "run.running": "En cours",
+  "run.waiting": "Réponse requise",
+  "run.failed": "Échec",
+  "run.timedOut": "Délai dépassé",
+  "run.canceled": "Annulée",
+  "run.lost": "Irrécupérable",
+} as const;

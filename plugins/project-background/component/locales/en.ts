@@ -1,16 +1,38 @@
 export const en = {
   title: "Background work",
-  chooseProject: "Open Background work from a project.",
-  settings: "Background settings",
-  usage:
-    "{{active}} / {{maxActive}} active · {{daily}} / {{maxDaily}} accepted today (UTC)",
-  paused: "New background runs are paused.",
-  pause: "Pause new background runs",
-  maxActive: "Concurrent runs",
-  maxDaily: "Daily run limit",
-  recover: "Recover original save",
-  recent: "Recent runs",
-  project: "Project ID {{id}}",
-  loadFailed: "Unable to load background work.",
-  saveFailed: "Unable to save background settings.",
-};
+  "project.none": "Open background work from a project",
+  "read.failed": "Background work couldn’t be read",
+  changed:
+    "These settings have just been changed elsewhere. The latest ones are shown.",
+  allow: "Allow background runs",
+  "allow.hint":
+    "Plugins such as schedules and file watch may start runs in this project on their own.",
+  "allow.paused":
+    "New runs wait until you allow them again. Runs under way continue.",
+  "limits.active": "At the same time",
+  "limits.daily": "Per day",
+  "limits.resets": "Counts again from {{time}}",
+  "limits.reached": "Limit reached",
+  "limits.change": "Change limits",
+  "limits.description":
+    "Once a limit is reached, new runs wait for their turn.",
+  "limits.most": "{{most}} at most",
+  "limits.fewer": "Fewer",
+  "limits.more": "More",
+  "limits.missing": "Enter a number.",
+  "limits.changed":
+    "The limits changed while you were editing. Saving again replaces that change.",
+  "limits.saved": "Limits saved.",
+  runs: "Background runs",
+  "runs.empty": "No background runs yet",
+  "runs.emptyHint":
+    "What schedules and file watch start in this project is listed here.",
+  "event.schedule": "Schedule",
+  "event.filewatch": "File watch",
+  "run.running": "Running",
+  "run.waiting": "Needs input",
+  "run.failed": "Failed",
+  "run.timedOut": "Timed out",
+  "run.canceled": "Canceled",
+  "run.lost": "Lost",
+} as const;

@@ -1,81 +1,61 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   failureText,
+  isErrorType,
   PageControls,
-  useContextState,
-  useSessionOpener,
+  SnapshotStatus,
   useTranslator,
-  watchRuntimeTopics,
-  type WorkbenchContext,
   type PluginComponentProps,
+  type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
+import { CirclePlay } from "@flame/icons/react";
 import {
-  mutationSettlementIsUnknown,
-  type MutationPromise,
-} from "@flame/runtime-client";
-import type { Background, BackgroundPolicy } from "@flame/runtime-client/wire";
-import {
-  Button,
-  Checkbox,
-  Disclosure,
-  FormActions,
-  FormField,
-  FormRow,
-  Metadata,
+  Announcement,
+  DialogPresence,
+  EmptyState,
   Notice,
   Panel,
-  PanelSection,
-  PanelTitle,
-  Input,
-  SkeletonText,
+  PanelFeedback,
+  PanelHeader,
+  useFocusReturn,
 } from "@flame/ui";
-
+import { LimitsDialog, type Limits } from "./limitsDialog";
+import { Policy } from "./policy";
+import { Runs } from "./runs";
+import { useBackground } from "./useBackground";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
-import { de } from "./locales/de";
-import { es } from "./locales/es";
-import { fr } from "./locales/fr";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { de } from "./locales/de";
 
-const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
-
-type Translation = ReturnType<typeof useTranslator>;
-type SaveState =
-  | { phase: "saving" }
-  | { phase: "failed"; error: unknown }
-  | {
-      phase: "unconfirmed";
-      error: unknown;
-      command: MutationPromise<BackgroundPolicy>;
-    };
+const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export function ProjectBackground({ context, locale }: PluginComponentProps) {
-  const t = useTranslator(catalogs, locale);
+  const t = useTranslator(CATALOGS, locale);
+  const { views } = context;
   const [projectId, setProjectId] = useState<string>();
-  useEffect(
-    () => context.views?.subscribeTarget(setProjectId),
-    [context.views],
-  );
-  return (
-    <Panel label={t("title")} header={<PanelTitle>{t("title")}</PanelTitle>}>
-      {projectId ? (
-        <BackgroundWork
-          key={projectId}
-          context={context}
-          projectId={projectId}
-          locale={locale}
-          t={t}
-        />
-      ) : (
-        <p role="status">{t("chooseProject")}</p>
-      )}
+  useLayoutEffect(() => views?.subscribeTarget(setProjectId), [views]);
+  return projectId ? (
+    <Background
+      key={projectId}
+      context={context}
+      projectId={projectId}
+      locale={locale}
+      t={t}
+    />
+  ) : (
+    <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
+      <EmptyState icon={CirclePlay} title={t("project.none")} />
     </Panel>
   );
 }
 
-function BackgroundWork({
+function Background({
   context,
   projectId,
   locale,
@@ -84,286 +64,100 @@ function BackgroundWork({
   context: WorkbenchContext;
   projectId: string;
   locale: string;
-  t: Translation;
+  t: Translate;
 }) {
-  const { runtime, signal, track } = context;
-  const [activity, setActivity] = useContextState<{
-    data?: Background;
-    cursor?: string;
-    error?: unknown;
-  }>(context);
-  const [cursors, setCursors] = useState<string[]>([]);
-  const cursor = cursors.at(-1);
-  const [refresh, setRefresh] = useState(0);
-  const [draft, setDraft] = useState<BackgroundPolicy>();
-  const [saveState, setSaveState] = useContextState<SaveState>(context);
-  const { open, failure: openFailure } = useSessionOpener(context, t);
-  const saving = saveState?.phase === "saving";
-  const unconfirmed =
-    saveState?.phase === "unconfirmed" ? saveState : undefined;
-  const disabled = saving || !!unconfirmed;
+  const state = useBackground(context, projectId);
+  const { reading, background, sent, busy, unanswered, pages } = state;
+  const [limits, setLimits] = useState<Limits>();
+  const [said, setSaid] = useState("");
+  const { openedFrom, finalFocus } = useFocusReturn();
 
-  useEffect(() => {
-    const subscription = new AbortController();
-    const watching = AbortSignal.any([signal, subscription.signal]);
-    let reader: AbortController | undefined;
-    const load = () => {
-      reader?.abort();
-      const current = (reader = new AbortController());
-      const reading = AbortSignal.any([watching, current.signal]);
-      void track(() =>
-        runtime.projects.background({ projectId, cursor }, reading),
-      ).then(
-        (data) => {
-          if (reading.aborted) return;
-          setActivity({ data, cursor });
-        },
-        (error) => {
-          if (!reading.aborted)
-            setActivity((current) => ({ ...current, error }));
-        },
-      );
-    };
-    void track(() =>
-      watchRuntimeTopics(
-        runtime,
-        {
-          topics: [{ name: "background", projectId }],
-        },
-        watching,
-        load,
-      ),
-    ).catch((error) => {
-      if (!watching.aborted) setActivity((current) => ({ ...current, error }));
-    });
-    return () => {
-      subscription.abort();
-      reader?.abort();
-    };
-  }, [projectId, runtime, signal, track, setActivity, refresh, cursor]);
-
-  async function save(submit: () => MutationPromise<BackgroundPolicy>) {
-    setSaveState({ phase: "saving" });
-    let command: MutationPromise<BackgroundPolicy> | undefined;
-    try {
-      command = submit();
-      await command;
-      if (signal.aborted) return;
-      setSaveState(undefined);
-      setDraft(undefined);
-    } catch (error) {
-      setSaveState(
-        command && mutationSettlementIsUnknown(error)
-          ? { phase: "unconfirmed", command, error }
-          : { phase: "failed", error },
-      );
-    }
-  }
-
-  const data = activity?.data;
-  const next = activity?.cursor === cursor ? data?.recent.next : undefined;
-  const sources = Map.groupBy(data?.recent.items ?? [], ({ trigger }) =>
-    JSON.stringify([
-      trigger.source.installationId,
-      trigger.source.release,
-      trigger.source.contributionId,
-      trigger.event,
-      trigger.occurrenceId,
-    ]),
+  const refused = sent?.phase === "refused";
+  const notice = unanswered ? (
+    <Notice
+      status="warning"
+      title={t("common.commandUnknown")}
+      action={{
+        label: t("common.checkResult"),
+        onClick: () => sent?.check?.(),
+        isPending: sent?.phase === "checking",
+      }}
+    >
+      {failureText(sent?.error, t)}
+    </Notice>
+  ) : (
+    refused && (
+      <Notice status="danger">
+        {isErrorType(sent.error, "version_conflict")
+          ? t(limits ? "limits.changed" : "changed")
+          : failureText(sent.error, t)}
+      </Notice>
+    )
   );
-  const clock = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  });
+  const runs = background?.recent.items;
+
   return (
-    <>
-      <PanelSection title={t("settings")}>
-        <Metadata>{t("project", { id: projectId })}</Metadata>
-        {activity?.error !== undefined && (
-          <p role="alert">{failureText(activity.error, t, t("loadFailed"))}</p>
-        )}
-        {saveState && saveState.phase !== "saving" && (
-          <p role="alert">{failureText(saveState.error, t, t("saveFailed"))}</p>
-        )}
-        {data ? (
-          <>
-            <Metadata>
-              {t("usage", {
-                active: data.active,
-                maxActive: data.policy.maxActive,
-                daily: data.admittedToday,
-                maxDaily: data.policy.maxDailyRuns,
-              })}
-            </Metadata>
-            {data.policy.paused && <p>{t("paused")}</p>}
-            {draft ? (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (disabled) return;
-                  void save(() =>
-                    track((savingSignal) =>
-                      runtime.projects.setBackground(
-                        { projectId, policy: draft },
-                        savingSignal,
-                      ),
-                    ),
-                  );
-                }}
-              >
-                <Checkbox
-                  disabled={disabled}
-                  checked={draft.paused}
-                  onCheckedChange={(paused) => setDraft({ ...draft, paused })}
-                >
-                  {t("pause")}
-                </Checkbox>
-                <FormRow>
-                  <FormField label={t("maxActive")}>
-                    <Input
-                      type="number"
-                      required
-                      value={draft.maxActive}
-                      onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          maxActive: Number(event.target.value),
-                        })
-                      }
-                      disabled={disabled}
-                    />
-                  </FormField>
-                  <FormField label={t("maxDaily")}>
-                    <Input
-                      type="number"
-                      required
-                      value={draft.maxDailyRuns}
-                      onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          maxDailyRuns: Number(event.target.value),
-                        })
-                      }
-                      disabled={disabled}
-                    />
-                  </FormField>
-                </FormRow>
-                <FormActions label={t("settings")}>
-                  {unconfirmed ? (
-                    <Button
-                      type="button"
-                      onClick={() =>
-                        void save(() =>
-                          track((checking) =>
-                            unconfirmed.command.retry({ signal: checking }),
-                          ),
-                        )
-                      }
-                      variant="ghost"
-                    >
-                      {t("recover")}
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        onClick={() => setDraft(undefined)}
-                        disabled={saving}
-                        variant="ghost"
-                      >
-                        {t("common.cancel")}
-                      </Button>
-                      <Button type="submit" variant="ghost" isPending={saving}>
-                        {t("common.save")}
-                      </Button>
-                    </>
-                  )}
-                </FormActions>
-              </form>
-            ) : (
-              <Button
-                onClick={() => setDraft(data.policy)}
-                variant="ghost"
-                size="sm"
-              >
-                {t("settings")}
-              </Button>
-            )}
-          </>
-        ) : activity?.error === undefined ? (
-          <SkeletonText label={t("common.loading")} />
-        ) : null}
-        {activity?.error !== undefined && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setRefresh((version) => version + 1)}
-          >
-            {t("common.refresh")}
-          </Button>
-        )}
-      </PanelSection>
-      {(sources.size > 0 || cursor) && (
-        <PanelSection title={t("recent")}>
-          {openFailure && <Notice status="warning">{openFailure.text}</Notice>}
-          {[...sources].map(([key, runs]) => {
-            const latest = runs[0]!;
-            return (
-              <Disclosure key={key}>
-                <Disclosure.Heading>
-                  <Disclosure.Trigger>
-                    {latest.trigger.event} ({runs.length}) ·{" "}
-                    {latest.outcome?.kind ?? latest.status}
-                    <Disclosure.Indicator />
-                  </Disclosure.Trigger>
-                </Disclosure.Heading>
-                <Metadata>{latest.trigger.occurrenceId}</Metadata>
-                <Disclosure.Content>
-                  <Disclosure.Body>
-                    <ul>
-                      {runs.map((entry) => (
-                        <li key={entry.runId}>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={!open}
-                            onClick={() => open?.(entry.sessionId)}
-                          >
-                            {clock.format(new Date(entry.admittedAt))} ·{" "}
-                            {entry.outcome?.kind ?? entry.status}
-                          </Button>
-                          <Metadata>
-                            {entry.trigger.event} ·{" "}
-                            {entry.trigger.occurrenceVersion} · {entry.runId}
-                          </Metadata>
-                        </li>
-                      ))}
-                    </ul>
-                    <Metadata>
-                      {latest.trigger.source.installationId} ·{" "}
-                      {latest.trigger.source.contributionId} ·{" "}
-                      {latest.trigger.source.release}
-                    </Metadata>
-                  </Disclosure.Body>
-                </Disclosure.Content>
-              </Disclosure>
-            );
-          })}
-          <PageControls
-            label={t("recent")}
-            previous={cursors.length > 0}
-            next={next !== undefined}
-            onMove={(to) =>
-              setCursors((history) =>
-                to === "next" && next
-                  ? [...history, next]
-                  : history.slice(0, -1),
-              )
+    <Panel
+      label={t("title")}
+      header={<PanelHeader title={t("title")} />}
+      view={background?.cursor}
+    >
+      <PanelFeedback>
+        <Announcement>{said}</Announcement>
+        <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
+        {!limits && notice}
+      </PanelFeedback>
+      {background && (
+        <Policy
+          background={background}
+          busy={busy}
+          onChange={(change) => {
+            setSaid("");
+            return state.change(background.policy, change);
+          }}
+          onChangeLimits={(opener) => {
+            setSaid("");
+            state.leave();
+            openedFrom(opener);
+            setLimits(background.policy);
+          }}
+          locale={locale}
+          t={t}
+        />
+      )}
+      {runs && runs.length > 0 && (
+        <Runs context={context} runs={runs} locale={locale} t={t} />
+      )}
+      {runs?.length === 0 && (
+        <EmptyState
+          icon={CirclePlay}
+          title={t("runs.empty")}
+          sub={t("runs.emptyHint")}
+        />
+      )}
+      <PageControls label={t("runs")} {...pages} t={t} />
+      <DialogPresence>
+        {limits && background && (
+          <LimitsDialog
+            limits={limits}
+            feedback={notice}
+            isPending={sent?.phase === "running"}
+            disabled={busy}
+            finalFocus={finalFocus}
+            onSave={(entered) =>
+              void state.change(background.policy, entered, () => {
+                setLimits(undefined);
+                setSaid(t("limits.saved"));
+              })
             }
+            onClose={() => {
+              state.leave();
+              setLimits(undefined);
+            }}
             t={t}
           />
-        </PanelSection>
-      )}
-    </>
+        )}
+      </DialogPresence>
+    </Panel>
   );
 }

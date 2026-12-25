@@ -61,12 +61,14 @@ type GetBackgroundRequest struct {
 	ProjectID string `json:"projectId"`
 }
 type BackgroundRun struct {
-	Trigger    TriggerRef `json:"trigger"`
-	SessionID  string     `json:"sessionId"`
-	RunID      string     `json:"runId"`
-	Status     RunStatus  `json:"status"`
-	Outcome    *Outcome   `json:"outcome,omitzero"`
-	AdmittedAt time.Time  `json:"admittedAt"`
+	Trigger TriggerRef `json:"trigger"`
+	// Title is what the source called the work when it was admitted.
+	Title      string    `json:"title"`
+	SessionID  string    `json:"sessionId"`
+	RunID      string    `json:"runId"`
+	Status     RunStatus `json:"status"`
+	Outcome    *Outcome  `json:"outcome,omitzero"`
+	AdmittedAt time.Time `json:"admittedAt"`
 }
 type Background struct {
 	Policy        BackgroundPolicy    `json:"policy"`

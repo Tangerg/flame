@@ -1,18 +1,38 @@
-import type { en } from "./en";
-
 export const es = {
   title: "Trabajo en segundo plano",
-  settings: "Ajustes de segundo plano",
-  usage:
-    "{{active}} / {{maxActive}} activos · {{daily}} / {{maxDaily}} aceptados hoy (UTC)",
-  paused: "Las nuevas ejecuciones están en pausa.",
-  pause: "Pausar nuevas ejecuciones",
-  maxActive: "Ejecuciones simultáneas",
-  maxDaily: "Límite diario",
-  project: "ID del proyecto {{id}}",
-  loadFailed: "No se pudo cargar el trabajo en segundo plano.",
-  chooseProject: "Abre el trabajo en segundo plano desde un proyecto.",
-  recover: "Recuperar el guardado original",
-  recent: "Ejecuciones recientes",
-  saveFailed: "No se pudieron guardar los ajustes de segundo plano.",
-} satisfies Record<keyof typeof en, string>;
+  "project.none": "Abre el trabajo en segundo plano desde un proyecto",
+  "read.failed": "No se pudo leer el trabajo en segundo plano",
+  changed:
+    "Estos ajustes acaban de cambiar en otro lugar. Se muestran los más recientes.",
+  allow: "Permitir ejecuciones en segundo plano",
+  "allow.hint":
+    "Plugins como Programaciones y Seguimiento de archivos pueden iniciar ejecuciones en este proyecto por su cuenta.",
+  "allow.paused":
+    "Las ejecuciones nuevas esperan hasta que vuelvas a permitirlas. Las que ya están en marcha continúan.",
+  "limits.active": "A la vez",
+  "limits.daily": "Al día",
+  "limits.resets": "Se reinicia a las {{time}}",
+  "limits.reached": "Límite alcanzado",
+  "limits.change": "Cambiar límites",
+  "limits.description":
+    "Cuando se alcanza un límite, las ejecuciones nuevas esperan su turno.",
+  "limits.most": "{{most}} como máximo",
+  "limits.fewer": "Menos",
+  "limits.more": "Más",
+  "limits.missing": "Escribe un número.",
+  "limits.changed":
+    "Los límites cambiaron en otro lugar mientras los editabas. Si vuelves a guardar, se reemplaza ese cambio.",
+  "limits.saved": "Límites guardados.",
+  runs: "Ejecuciones en segundo plano",
+  "runs.empty": "Aún no hay ejecuciones en segundo plano",
+  "runs.emptyHint":
+    "Aquí aparecen las ejecuciones que Programaciones y Seguimiento de archivos inician en este proyecto.",
+  "event.schedule": "Programación",
+  "event.filewatch": "Seguimiento de archivos",
+  "run.running": "En ejecución",
+  "run.waiting": "Requiere respuesta",
+  "run.failed": "Fallida",
+  "run.timedOut": "Tiempo agotado",
+  "run.canceled": "Cancelada",
+  "run.lost": "Irrecuperable",
+} as const;

@@ -169,19 +169,18 @@ export function ResearchInbox({
       )}
       {activity?.policy.paused && <Metadata>{t("inboxPaused")}</Metadata>}
       <ResearchNoticeRows context={context} notices={notices} />
-      {pending.map(({ runId, sessionId, trigger, state }) => (
-        <RecordGroup key={runId}>
+      <RecordGroup variant="list" hidden={!pending.length}>
+        {pending.map(({ runId, sessionId, title, state }) => (
           <InboxSessionLink
+            key={runId}
             context={context}
             sessionId={sessionId}
-            label={trigger.occurrenceId}
+            label={title}
+            description={t(state)}
             t={t}
           />
-          <Metadata>
-            {t(state)} · {trigger.event} · {runId}
-          </Metadata>
-        </RecordGroup>
-      ))}
+        ))}
+      </RecordGroup>
     </PanelSection>
   );
 }

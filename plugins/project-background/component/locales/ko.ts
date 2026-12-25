@@ -1,18 +1,36 @@
-import type { en } from "./en";
-
 export const ko = {
   title: "백그라운드 작업",
-  settings: "백그라운드 설정",
-  usage:
-    "활성 {{active}} / {{maxActive}} · 오늘 수락 {{daily}} / {{maxDaily}} (UTC)",
-  paused: "새 백그라운드 실행이 일시 중지되었습니다.",
-  pause: "새 백그라운드 실행 일시 중지",
-  maxActive: "동시 실행 수",
-  maxDaily: "일일 실행 한도",
-  project: "프로젝트 ID {{id}}",
-  loadFailed: "백그라운드 작업을 불러올 수 없습니다.",
-  chooseProject: "프로젝트에서 백그라운드 작업을 여세요.",
-  recover: "원래 저장 결과 확인",
-  recent: "최근 실행",
-  saveFailed: "백그라운드 설정을 저장할 수 없습니다.",
-} satisfies Record<keyof typeof en, string>;
+  "project.none": "프로젝트에서 백그라운드 작업을 여세요",
+  "read.failed": "백그라운드 작업을 읽을 수 없습니다",
+  changed: "이 설정이 방금 다른 곳에서 변경되었습니다. 최신 내용을 표시합니다.",
+  allow: "백그라운드 실행 허용",
+  "allow.hint":
+    "스케줄, 파일 추적 같은 플러그인이 이 프로젝트에서 스스로 실행을 시작할 수 있습니다.",
+  "allow.paused":
+    "새 실행은 다시 허용할 때까지 기다립니다. 이미 시작된 실행은 계속됩니다.",
+  "limits.active": "동시 실행",
+  "limits.daily": "하루",
+  "limits.resets": "{{time}}에 다시 계산",
+  "limits.reached": "한도에 도달함",
+  "limits.change": "한도 변경",
+  "limits.description": "한도에 도달하면 새 실행은 차례를 기다립니다.",
+  "limits.most": "최대 {{most}}",
+  "limits.fewer": "줄이기",
+  "limits.more": "늘리기",
+  "limits.missing": "숫자를 입력하세요.",
+  "limits.changed":
+    "편집하는 동안 한도가 다른 곳에서 변경되었습니다. 다시 저장하면 그 변경 사항을 덮어씁니다.",
+  "limits.saved": "한도를 저장했습니다.",
+  runs: "백그라운드 실행",
+  "runs.empty": "아직 백그라운드 실행이 없습니다",
+  "runs.emptyHint":
+    "스케줄과 파일 추적이 이 프로젝트에서 시작한 실행이 여기에 표시됩니다.",
+  "event.schedule": "스케줄",
+  "event.filewatch": "파일 추적",
+  "run.running": "실행 중",
+  "run.waiting": "입력 필요",
+  "run.failed": "실패",
+  "run.timedOut": "시간 초과",
+  "run.canceled": "취소됨",
+  "run.lost": "복구 불가",
+} as const;

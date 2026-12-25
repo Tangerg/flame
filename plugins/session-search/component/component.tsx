@@ -1,29 +1,21 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   failureText,
   type PluginComponentProps,
-  useContextState,
+  SnapshotStatus,
+  useRuntimeSnapshot,
   useTranslator,
-  watchRuntimeTopics,
 } from "@flame/component-sdk";
 import { Message } from "@flame/icons/react";
-import type { SessionCard, Workspace } from "@flame/runtime-client";
 import {
-  Button,
+  ContentVisibility,
   EmptyState,
-  SearchOverlay,
-  formatClock,
-  formatDay,
+  formatMoment,
   formatRelative,
-  SkeletonList,
+  Notice,
+  SearchOverlay,
 } from "@flame/ui";
-import { color, font, fontSize, leading, space } from "@flame/ui/tokens.stylex";
+import { color, fontSize, leading, space } from "@flame/ui/tokens.stylex";
 import { sessionSearchCatalog } from "./catalog";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
@@ -70,215 +62,114 @@ const styles = {
     fontSize: fontSize.uiXs,
     whiteSpace: "nowrap",
   },
-  notice: {
-    padding: space.s2,
-    color: color.muted,
-  },
-  noticeRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space.s1_5,
-  },
-  noticeText: { margin: 0, minInlineSize: 0, flex: "1 1 13rem" },
-  failureDetails: {
-    marginBlock: space.s1,
-    fontFamily: font.mono,
-    fontSize: fontSize.uiXs,
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-  },
 } satisfies Record<string, CSSProperties>;
 
-interface Catalog {
-  snapshot?: {
-    sessions: readonly SessionCard[];
-    workspaces: readonly Workspace[];
-    readAt: number;
-  };
-  failure?: { error?: unknown; retrying?: boolean };
+/** An opening of the search, which comes back with the session it could not open. */
+interface Search {
+  readonly unopened?: { readonly title: string; readonly reason: string };
 }
 
 export function SessionSearch({ context, locale }: PluginComponentProps) {
-  const {
-    runtime,
-    signal,
-    track,
-    registerCommand,
-    openSession,
-    captureFocusReturn,
-  } = context;
+  const { registerCommand } = context;
   const t = useTranslator(catalogs, locale);
-  const [open, setOpen] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const queryRef = useRef<HTMLInputElement>(null);
-  const [openFailure, setOpenFailure] = useContextState<{ error?: unknown }>(
-    context,
-  );
-  const [catalog, setCatalog] = useContextState<Catalog>(context);
-  const snapshot = catalog?.snapshot;
-  const search = useMemo(
-    () =>
-      snapshot &&
-      sessionSearchCatalog(
-        snapshot.sessions,
-        snapshot.workspaces,
-        t("common.untitledSession"),
-      ),
-    [snapshot, t],
-  );
-  const problem = openFailure
-    ? { message: t("unavailable"), error: openFailure.error }
-    : catalog?.failure
-      ? {
-          message: snapshot
-            ? t("stale", {
-                at: new Intl.DateTimeFormat(locale, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }).format(snapshot.readAt),
-              })
-            : t("failed"),
-          error: catalog.failure.error,
-        }
-      : undefined;
+  const [search, setSearch] = useState<Search>();
 
   useEffect(
     () =>
       registerCommand({
         id: "find",
         label: t("command"),
-        run: () => setOpen((visible) => !visible),
+        run: () => setSearch((current) => (current ? undefined : {})),
       }),
     [registerCommand, t],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const stop = new AbortController();
-    const watching = AbortSignal.any([signal, stop.signal]);
-    let previousRead: AbortController | undefined;
-    const fail = (error?: unknown) =>
-      setCatalog((current) => ({
-        snapshot: current?.snapshot,
-        failure: { error },
-      }));
-    const refresh = () => {
-      previousRead?.abort();
-      const read = new AbortController();
-      previousRead = read;
-      const reading = AbortSignal.any([watching, read.signal]);
-      void track(() =>
-        Promise.all([
-          runtime.sessions.list(undefined, reading).autoPagingToArray(),
-          runtime.workspaces.list(undefined, reading).autoPagingToArray(),
-        ]),
-      ).then(
-        ([sessions, workspaces]) => {
-          if (!reading.aborted)
-            setCatalog({
-              snapshot: { sessions, workspaces, readAt: Date.now() },
-            });
-        },
-        (failure: unknown) => {
-          if (!reading.aborted) fail(failure);
-        },
-      );
-    };
-    const observationEnded = (reason?: unknown) => {
-      if (watching.aborted) return;
-      previousRead?.abort();
-      fail(reason);
-    };
-    void track(() =>
-      watchRuntimeTopics(
-        runtime,
-        { topics: [{ name: "sessions" }] },
-        watching,
-        refresh,
-      ),
-    ).then(() => observationEnded(), observationEnded);
-    return () => stop.abort();
-  }, [open, attempt, runtime, setCatalog, signal, track]);
+  return (
+    <ContentVisibility visible={search !== undefined}>
+      <Sessions
+        context={context}
+        locale={locale}
+        search={search}
+        onSearch={setSearch}
+      />
+    </ContentVisibility>
+  );
+}
 
-  const problemView = problem ? (
-    <div style={styles.notice}>
-      <div style={styles.noticeRow}>
-        <p role={snapshot ? "status" : "alert"} style={styles.noticeText}>
-          {problem.message}
-        </p>
-        <Button
-          onClick={() => {
-            queryRef.current?.focus();
-            setOpenFailure(undefined);
-            setCatalog((current) =>
-              current?.failure
-                ? {
-                    ...current,
-                    failure: { ...current.failure, retrying: true },
-                  }
-                : current,
-            );
-            setAttempt((current) => current + 1);
-          }}
-          variant="ghost"
-          size="sm"
-          isPending={catalog?.failure?.retrying}
-        >
-          {t("common.retry")}
-        </Button>
-      </div>
-      {problem.error !== undefined && (
-        <details>
-          <summary>{t("common.technicalDetails")}</summary>
-          <p style={styles.failureDetails}>{failureText(problem.error, t)}</p>
-        </details>
-      )}
-    </div>
-  ) : null;
+function Sessions({
+  context,
+  locale,
+  search,
+  onSearch,
+}: Pick<PluginComponentProps, "context" | "locale"> & {
+  search: Search | undefined;
+  onSearch(search: Search | undefined): void;
+}) {
+  const { runtime, signal, openSession, captureFocusReturn } = context;
+  const t = useTranslator(catalogs, locale);
+  const read = useRuntimeSnapshot(
+    context,
+    [{ name: "sessions" }],
+    async (reading) => {
+      const [cards, workspaces] = await Promise.all([
+        runtime.sessions.list(undefined, reading).autoPagingToArray(),
+        runtime.workspaces.list(undefined, reading).autoPagingToArray(),
+      ]);
+      return { cards, workspaces };
+    },
+  );
+  const sessions = useMemo(
+    () =>
+      read.value &&
+      sessionSearchCatalog(
+        read.value.cards,
+        read.value.workspaces,
+        t("common.untitledSession"),
+      ),
+    [read.value, t],
+  );
+  const status = <SnapshotStatus snapshot={read} failed={t("failed")} t={t} />;
+  const open = async (id: string, title: string) => {
+    const refuse = (reason: string) => {
+      if (!signal.aborted) onSearch({ unopened: { title, reason } });
+    };
+    try {
+      if ((await openSession?.(id)) === "missing")
+        refuse(t("common.sessionMissing"));
+    } catch (error) {
+      refuse(failureText(error, t));
+    }
+  };
 
   return (
     <SearchOverlay
-      open={open}
-      onOpenChange={setOpen}
+      open={search !== undefined}
+      onOpenChange={(next) => onSearch(next ? {} : undefined)}
       captureFocusReturn={captureFocusReturn}
       label={t("label")}
       placeholder={t("placeholder")}
-      queryRef={queryRef}
-      empty={
-        <EmptyState
-          icon={Message}
-          size="compact"
-          title={t(catalog?.failure ? "emptyStale" : "empty")}
-        />
+      empty={<EmptyState icon={Message} size="compact" title={t("empty")} />}
+      notice={
+        <>
+          {search?.unopened && (
+            <Notice
+              status="danger"
+              title={t("unopened", { title: search.unopened.title })}
+            >
+              {search.unopened.reason}
+            </Notice>
+          )}
+          {sessions && status}
+        </>
       }
-      notice={snapshot ? problemView : undefined}
-      feedback={
-        snapshot
-          ? undefined
-          : (problemView ?? (
-              <SkeletonList variant="label" label={t("common.loading")} />
-            ))
-      }
+      feedback={sessions ? undefined : status}
       options={(query) =>
-        (search?.matches(query) ?? []).map(
+        (sessions?.matches(query) ?? []).map(
           ({ id, title, path, time, workspace, repeatedTitle }) => {
-            const day = formatDay(locale, time);
-            const clock = formatClock(locale, time, "second");
-            const exactTime = `${day} ${clock}`.trim();
+            const exactTime = formatMoment(locale, time, "second");
             return {
               key: id,
-              onSelect: () => {
-                if (!openSession) return;
-                const unavailable = (error?: unknown) => {
-                  if (signal.aborted) return;
-                  setOpenFailure({ error });
-                  setOpen(true);
-                };
-                void openSession(id).then((outcome) => {
-                  if (outcome === "missing") unavailable();
-                }, unavailable);
-              },
+              onSelect: () => void open(id, title),
               children: (
                 <span style={styles.label}>
                   <span style={styles.heading}>

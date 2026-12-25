@@ -23,6 +23,7 @@ import {
   type SetPluginReleaseTrackingRequest,
   type UninstallPluginRequest,
   type CommandLookup,
+  type GetBackgroundRequest,
   type GetCommandRequest,
   type Receipt,
   type GetModelRoleRequest,
@@ -32,6 +33,7 @@ import {
   type MCPServerTarget,
   type PutRuleRequest,
   type RemoveRuleRequest,
+  type SetBackgroundPolicyRequest,
   type SetHookTrustRequest,
   type SetMCPToolExposureRequest,
   type TestMCPServerRequest,
@@ -86,6 +88,7 @@ import {
   visualRunTotals,
   visualTrajectory,
 } from "./trajectorySnapshot";
+import { VisualBackground, type VisualBackgroundState } from "./backgroundArchive";
 import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
@@ -115,6 +118,7 @@ interface VisualRuntimeFacts {
   approval: Policy;
   providers: VisualProviders;
   mcp: VisualMcp;
+  background: VisualBackground;
   hooks: VisualHooks;
   plugins?: VisualPlugins;
   skills: VisualSkills;
@@ -378,6 +382,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     approval.version = crypto.randomUUID();
     return { ...approval };
   },
+  "projects.background": (params, { background }) =>
+    background.read(params as GetBackgroundRequest),
+  "projects.setBackground": (params, { background }) =>
+    background.save(params as SetBackgroundPolicyRequest),
   "hooks.list": (_, { hooks }) => hooks.list(),
   "hooks.setTrust": (params, { hooks }) => hooks.setTrust(params as SetHookTrustRequest),
   [RUNTIME_WATCH_METHOD]: (params) => ({
@@ -416,6 +424,7 @@ export function createVisualRuntimeTransport(
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
+    background?: VisualBackgroundState;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
@@ -436,6 +445,7 @@ export function createVisualRuntimeTransport(
       | "policy"
       | "models"
       | "hooks"
+      | "background"
       | "plugins"
       | "bindings",
     source?: Source,
@@ -489,6 +499,7 @@ export function createVisualRuntimeTransport(
   const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
   const mcp = new VisualMcp(configuration.mcp, publish);
   const hooks = new VisualHooks(configuration.hooks, () => publish("hooks"));
+  const background = new VisualBackground(configuration.background, () => publish("background"));
   const plugins = configuration.plugins && new VisualPlugins(configuration.plugins.state, publish);
   const providers = new VisualProviders(
     configuration.modelFacts ?? VISUAL_MODEL_FACTS,
@@ -536,6 +547,7 @@ export function createVisualRuntimeTransport(
         approval,
         providers,
         mcp,
+        background,
         hooks,
         plugins,
         skills,

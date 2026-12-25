@@ -1,6 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactElement, type ReactNode, type Ref } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { isConcealed } from "./focus";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
@@ -46,6 +53,15 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
   },
+  // Apart from the fill of the first result.
+  notices: {
+    display: "grid",
+    gap: space.s1,
+    paddingBlockEnd: {
+      default: 0,
+      ":has(> [data-slot='notice'])": space.s1,
+    },
+  },
   groupLabel: {
     color: color.muted,
     fontWeight: weight.medium,
@@ -80,7 +96,6 @@ interface SearchOverlayProps {
   empty: ReactNode;
   feedback?: ReactElement | null;
   notice?: ReactNode;
-  queryRef?: Ref<HTMLInputElement>;
 }
 
 interface Opening {
@@ -118,7 +133,6 @@ export function SearchOverlay({
   empty,
   feedback,
   notice,
-  queryRef,
 }: SearchOverlayProps) {
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(() =>
@@ -126,6 +140,7 @@ export function SearchOverlay({
   );
   const pending = useRef<Delivery | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const queryRef = useRef<HTMLInputElement>(null);
   const [completion, setCompletion] = useState<symbol | null>(null);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -188,6 +203,11 @@ export function SearchOverlay({
         <DialogPrimitive.Popup
           ref={popupRef}
           aria-label={label}
+          // Keys belong to the query, also after a press beside the results.
+          onFocus={(event) => {
+            if (event.target === event.currentTarget)
+              queryRef.current?.focus({ preventScroll: true });
+          }}
           finalFocus={() => {
             if (pending.current || opening?.restore) return false;
             const opener = opening?.origin;
@@ -248,6 +268,7 @@ type SearchOverlayContentProps = Omit<
   SearchOverlayProps,
   "onOpenChange" | "captureFocusReturn"
 > & {
+  queryRef: RefObject<HTMLInputElement | null>;
   onChoose: (option: SearchOption) => void;
 };
 
@@ -319,7 +340,7 @@ function SearchOverlayContent({
           ref={viewportRef}
           {...stylex.props(MENU_SURFACE.content, styles.list)}
         >
-          {notice}
+          <div {...stylex.props(styles.notices)}>{notice}</div>
           <Autocomplete.List aria-label={label} hidden={feedback != null}>
             {(item: SearchGroup | SearchOption, index: number) =>
               "items" in item ? (

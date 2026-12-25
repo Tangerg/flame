@@ -887,8 +887,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runId: text(),
     sessionId: text(),
     status: ref(() => CHECKS.RunStatus),
+    title: text(),
     trigger: ref(() => CHECKS.TriggerRef),
-  }, ["admittedAt", "runId", "sessionId", "status", "trigger"]),
+  }, ["admittedAt", "runId", "sessionId", "status", "title", "trigger"]),
   BindingAvailability: enumOf(["available", "unselected", "missing", "disabled", "incompatible"]),
   BindingChoice: object({
     contractDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),

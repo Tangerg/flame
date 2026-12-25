@@ -1,10 +1,10 @@
 import type { Scheme } from "@/lib/appearance";
 import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
-import { type FlameClient, type SessionCard } from "@flame/runtime-client";
+import { type FlameClient, RpcConnectionError, type SessionCard } from "@flame/runtime-client";
 import type { PreviewRestoreRequest } from "@flame/runtime-client/wire";
 import { createElement, type FunctionComponent, useMemo, useRef } from "react";
-import type { ClientCommand, PluginComponentProps } from "@flame/component-sdk";
+import type { ClientCommand, PluginComponentProps, WorkbenchContext } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SessionSearch } from "../../../../plugins/session-search/component/component";
 import {
@@ -41,7 +41,11 @@ import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
-import { type VisualShellOverlay, type VisualWorkIndexState } from "./shellFixtureStates";
+import type {
+  VisualFinderTrouble,
+  VisualShellOverlay,
+  VisualWorkIndexState,
+} from "./shellFixtureStates";
 import { loadPluginsForTest } from "@/test/kernel";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { visualComponentProps } from "./installedComponentProps";
@@ -50,13 +54,13 @@ const ACTIVE_SESSION_ID = "visual-shell-active";
 
 const FOLDERS: WorkspaceFolderSummary[] = [
   {
-    id: "visual-scope",
+    id: "workspace-/Users/visual/scope",
     path: "/Users/visual/scope",
     name: "scope",
     sessionCount: 6,
   },
   {
-    id: "visual-runtime",
+    id: "workspace-/Users/visual/runtime",
     path: "/Users/visual/runtime",
     name: "runtime-lab",
     sessionCount: 2,
@@ -248,6 +252,7 @@ function clientEffectPlugin(
   componentId: string,
   Effect: FunctionComponent<PluginComponentProps>,
   opening?: { command: string; file: string | null },
+  host?: Pick<WorkbenchContext, "openSession">,
 ): AnyPlugin {
   return definePlugin({
     name: `flame.visual.${componentId}`,
@@ -259,6 +264,7 @@ function clientEffectPlugin(
         const capture = useMemo(
           () => ({
             ...context,
+            ...host,
             runtime,
             registerCommand(command: ClientCommand) {
               const stop = context.registerCommand(command);
@@ -290,6 +296,23 @@ function clientEffectPlugin(
   });
 }
 
+/** Loses the connection after it has listed the sessions so many times. */
+function losingRuntime(runtime: FlameClient, answers: number): FlameClient {
+  let left = answers;
+  const list: FlameClient["sessions"]["list"] = (...request) => {
+    const sessions = runtime.sessions.list(...request);
+    return {
+      ...sessions,
+      async autoPagingToArray() {
+        if (left === 0) throw new RpcConnectionError("Visual connection lost");
+        left -= 1;
+        return sessions.autoPagingToArray();
+      },
+    };
+  };
+  return { ...runtime, sessions: { ...runtime.sessions, list } } as FlameClient;
+}
+
 /** Holds an archive of a listed session, and an import of it that was never confirmed. */
 function restoringRuntime(runtime: FlameClient): FlameClient {
   return {
@@ -310,7 +333,7 @@ function restoringRuntime(runtime: FlameClient): FlameClient {
     workspaces: {
       ...runtime.workspaces,
       resolve: async () => ({
-        id: "visual-scope",
+        id: "workspace-/Users/visual/scope",
         name: "scope",
         root: { label: "~/scope", hostPath: "/Users/visual/scope" },
       }),
@@ -348,6 +371,7 @@ export async function installVisualShellFixture(
   sidebarOpen: boolean,
   overlay: VisualShellOverlay | null = null,
   longSessionAction = false,
+  finderTrouble: VisualFinderTrouble | null = null,
 ): Promise<void> {
   queryClient.clear();
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { retry: false });
@@ -375,10 +399,13 @@ export async function installVisualShellFixture(
     flameDark(visual.theme.access.preference),
     ...builtinVisualStyles,
     clientEffectPlugin(
-      runtimeClient(),
+      finderTrouble === "unread" || finderTrouble === "outdated"
+        ? losingRuntime(runtimeClient(), finderTrouble === "unread" ? 0 : 1)
+        : runtimeClient(),
       "search",
       SessionSearch,
       overlay === "finder" ? { command: "find", file: null } : undefined,
+      finderTrouble === "missing" ? { openSession: async () => "missing" } : undefined,
     ),
     ...(overlay === "import"
       ? [

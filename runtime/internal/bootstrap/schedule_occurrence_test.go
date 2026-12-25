@@ -182,7 +182,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	entry := admitted.Recent.Data[0]
 	occurrenceID := fmt.Sprintf("%s:%d", saved.Id, due.UnixMilli())
-	if entry.RunID != runID || entry.SessionID != sessionID || entry.Trigger.Event != "schedule" ||
+	if entry.RunID != runID || entry.SessionID != sessionID || entry.Title != "Scheduled project check" || entry.Trigger.Event != "schedule" ||
 		entry.Trigger.Source.InstallationID != installed.ID || entry.Trigger.Source.Release != installed.Selected.Digest || entry.Trigger.Source.ContributionID != create.Source.ContributionID ||
 		entry.Trigger.OccurrenceID != saved.Id || entry.Trigger.OccurrenceVersion != occurrenceID || entry.Trigger.ProjectID != capturedProject {
 		t.Fatalf("automatic dispatch changed its captured occurrence: %+v", entry)

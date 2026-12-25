@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -215,6 +216,10 @@ func (t *tsEmitter) protocolVersion(revision string) {
 	t.line("export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = %d;", protocol.MaximumPaginationCursorCharacters)
 	t.line("")
 	t.line("export const MAXIMUM_MCP_HANDSHAKE_MS = %d;", duration.MaxMilliseconds)
+	t.line("")
+	t.line("// The most a Project can let its background policy admit.")
+	t.line("export const MAXIMUM_ACTIVE_BACKGROUND_RUNS = %d;", project.MaxActiveBackgroundRuns)
+	t.line("export const MAXIMUM_DAILY_BACKGROUND_RUNS = %d;", project.MaxDailyBackgroundRuns)
 	t.line("")
 	t.line("// Public Unicode code-point ceilings for model-selection identities.")
 	t.line("export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = %d;", model.MaximumProviderIdentityCharacters)

@@ -18,6 +18,7 @@ import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { isVisualPullRequestState } from "./pullRequestArchive";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
+import { isVisualBackgroundState } from "./backgroundArchive";
 import { isVisualHookState } from "./hookArchive";
 import { isVisualMcpState } from "./mcpArchive";
 import { isVisualPluginState } from "./pluginArchive";
@@ -43,6 +44,7 @@ import {
 } from "./agentSessionSnapshots";
 import {
   VISUAL_WORK_INDEX_STATES,
+  isVisualFinderTrouble,
   isVisualShellOverlay,
   type VisualShellOverlay,
   type VisualWorkIndexState,
@@ -290,6 +292,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualPullRequestState(requested) ? requested : undefined;
     };
 
+    const requestedBackground = () => {
+      const requested = query.get("background");
+      return isVisualBackgroundState(requested) ? requested : undefined;
+    };
+
     async function installVisualRuntimeClient(
       snapshot: RuntimeAgentSessionSnapshot,
       capabilities: ServerCapabilities,
@@ -307,6 +314,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),
         pullRequests: requestedPullRequests(),
+        background: requestedBackground(),
         modelFacts:
           workspaceState === "dock-schedules-models"
             ? SCROLLING_MODEL_FACTS
@@ -441,6 +449,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             import("./VisualShellFixture"),
             import("./installVisualShellFixture"),
           ]);
+        const finderTrouble = query.get("finder");
         const runtimeClient = await installVisualRuntimeClient(
           structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.idle),
           VISUAL_CAPABILITIES,
@@ -457,6 +466,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           sidebarOpen,
           shellOverlay,
           query.has("long-session-action"),
+          isVisualFinderTrouble(finderTrouble) ? finderTrouble : null,
         );
         return <VisualShellFixture state={workIndexState} />;
       }

@@ -1,15 +1,23 @@
 import { useCallback, useRef, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import { ExternalLink } from "@flame/icons/react";
 import { Alert, type AlertProps } from "./alert";
 import { Button, buttonVariants } from "./button";
 import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
-import { color, space } from "./tokens.stylex";
+import { color, rowInset, space } from "./tokens.stylex";
+
+const UNDER_ITS_RECORD = ":is([data-slot='record-list'] > *)";
 
 // One line of text and the action both center on the icon. An action that has
 // no room beside the text goes under it, not under the icon.
 const styles = stylex.create({
+  root: {
+    width: { default: null, [UNDER_ITS_RECORD]: "auto" },
+    marginInline: { default: null, [UNDER_ITS_RECORD]: rowInset.inline },
+    marginBlock: { default: null, [UNDER_ITS_RECORD]: space.s2 },
+  },
   body: {
     display: "flex",
     flex: "1 1 0",
@@ -42,9 +50,19 @@ export interface NoticeProps extends Omit<AlertProps, "title"> {
 }
 
 /** Says what happened in the place it concerns. Its status decides how it is announced. */
-export function Notice({ title, action, children, ...props }: NoticeProps) {
+export function Notice({
+  title,
+  action,
+  className,
+  children,
+  ...props
+}: NoticeProps) {
   return (
-    <Alert data-slot="notice" {...props}>
+    <Alert
+      data-slot="notice"
+      {...props}
+      className={clsx(stylex.props(styles.root).className, className)}
+    >
       <Alert.Indicator />
       <div {...stylex.props(styles.body)}>
         <Alert.Content>
