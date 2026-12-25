@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.custom-theme-editor",
   "version": "1.0.0",
-  "description": "Preview and edit the background and text colors of the custom theme.",
+  "description": "Sets the background and text colors of your own theme.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

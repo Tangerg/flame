@@ -110,7 +110,7 @@ func readDistribution(ctx context.Context, directory string, preset distribution
 			if enabled == nil {
 				return plugins.Distribution{}, fmt.Errorf("runtime: initial enablement of distribution package %q must be a boolean", entry.Name())
 			}
-			item, err := pluginpackage.ReadDistributionPackage(filepath.Join(directory, entry.Name()), *enabled)
+			item, err := pluginpackage.ReadDistributionPackage(ctx, filepath.Join(directory, entry.Name()), *enabled)
 			if err != nil {
 				return plugins.Distribution{}, fmt.Errorf("runtime: read distribution manifest %q: %w", entry.Name(), err)
 			}

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Computer use",
+  "localizedTitles": {
+    "zh": "电脑控制",
+    "zh-TW": "電腦控制",
+    "ja": "コンピューター操作",
+    "ko": "컴퓨터 제어",
+    "es": "Uso del ordenador",
+    "fr": "Utilisation de l’ordinateur",
+    "de": "Computersteuerung"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体操作桌面应用和浏览器。",
+    "zh-TW": "讓代理操作桌面應用程式與瀏覽器。",
+    "ja": "エージェントがデスクトップアプリやブラウザーを操作できるようにします。",
+    "ko": "에이전트가 데스크톱 앱과 브라우저를 조작할 수 있게 합니다.",
+    "es": "Permite al agente manejar aplicaciones de escritorio y navegadores.",
+    "fr": "Permet à l’agent d’utiliser des applications de bureau et des navigateurs.",
+    "de": "Lässt den Agenten Desktop-Apps und Browser bedienen."
+  },
   "managedBackends": [
     {
       "id": "computer",
@@ -11,6 +30,26 @@
   "inputs": [
     {
       "id": "cua-application",
+      "title": "ChatGPT app",
+      "localizedTitles": {
+        "zh": "ChatGPT 应用",
+        "zh-TW": "ChatGPT 應用程式",
+        "ja": "ChatGPT アプリ",
+        "ko": "ChatGPT 앱",
+        "es": "Aplicación ChatGPT",
+        "fr": "Application ChatGPT",
+        "de": "ChatGPT-App"
+      },
+      "description": "The full path of the installed app, such as /Applications/ChatGPT.app. Its engine carries out the actions.",
+      "localizedDescriptions": {
+        "zh": "已安装应用的完整路径，例如 /Applications/ChatGPT.app。操作由它的引擎执行。",
+        "zh-TW": "已安裝應用程式的完整路徑，例如 /Applications/ChatGPT.app。操作由其引擎執行。",
+        "ja": "インストール済みアプリのフルパス。例: /Applications/ChatGPT.app。操作はこのアプリのエンジンが行います。",
+        "ko": "설치된 앱의 전체 경로입니다. 예: /Applications/ChatGPT.app. 조작은 이 앱의 엔진이 수행합니다.",
+        "es": "La ruta completa de la aplicación instalada, como /Applications/ChatGPT.app. Su motor realiza las acciones.",
+        "fr": "Le chemin complet de l’application installée, comme /Applications/ChatGPT.app. Son moteur exécute les actions.",
+        "de": "Der vollständige Pfad der installierten App, etwa /Applications/ChatGPT.app. Ihre Engine führt die Aktionen aus."
+      },
       "server": "computer",
       "key": "FLAME_COMPUTER_APPLICATION",
       "secret": false,
@@ -18,6 +57,26 @@
     },
     {
       "id": "browser-enabled",
+      "title": "Browser control",
+      "localizedTitles": {
+        "zh": "控制浏览器",
+        "zh-TW": "控制瀏覽器",
+        "ja": "ブラウザーの操作",
+        "ko": "브라우저 제어",
+        "es": "Control del navegador",
+        "fr": "Contrôle du navigateur",
+        "de": "Browsersteuerung"
+      },
+      "description": "“true” or “false”. Needs the ChatGPT extension for Chrome.",
+      "localizedDescriptions": {
+        "zh": "填“true”或“false”。需要 Chrome 的 ChatGPT 扩展。",
+        "zh-TW": "填「true」或「false」。需要 Chrome 的 ChatGPT 擴充功能。",
+        "ja": "「true」または「false」。Chrome 用の ChatGPT 拡張機能が必要です。",
+        "ko": "“true” 또는 “false”. Chrome용 ChatGPT 확장 프로그램이 필요합니다.",
+        "es": "«true» o «false». Necesita la extensión de ChatGPT para Chrome.",
+        "fr": "« true » ou « false ». Nécessite l’extension ChatGPT pour Chrome.",
+        "de": "„true“ oder „false“. Benötigt die ChatGPT-Erweiterung für Chrome."
+      },
       "server": "computer",
       "key": "FLAME_COMPUTER_BROWSER",
       "secret": false,
@@ -25,6 +84,26 @@
     },
     {
       "id": "audio-enabled",
+      "title": "Computer audio",
+      "localizedTitles": {
+        "zh": "电脑音频",
+        "zh-TW": "電腦音訊",
+        "ja": "コンピューターの音声",
+        "ko": "컴퓨터 오디오",
+        "es": "Audio del ordenador",
+        "fr": "Audio de l’ordinateur",
+        "de": "Computer-Audio"
+      },
+      "description": "“true” or “false”.",
+      "localizedDescriptions": {
+        "zh": "填“true”或“false”。",
+        "zh-TW": "填「true」或「false」。",
+        "ja": "「true」または「false」。",
+        "ko": "“true” 또는 “false”.",
+        "es": "«true» o «false».",
+        "fr": "« true » ou « false ».",
+        "de": "„true“ oder „false“."
+      },
       "server": "computer",
       "key": "FLAME_COMPUTER_AUDIO",
       "secret": false,
@@ -32,6 +111,26 @@
     },
     {
       "id": "desktop-environment",
+      "title": "Desktop environment",
+      "localizedTitles": {
+        "zh": "桌面环境",
+        "zh-TW": "桌面環境",
+        "ja": "デスクトップ環境",
+        "ko": "데스크톱 환경",
+        "es": "Entorno de escritorio",
+        "fr": "Environnement de bureau",
+        "de": "Desktop-Umgebung"
+      },
+      "description": "Linux only. A JSON object with the variables of the desktop, such as {\"DISPLAY\": \":0\"}.",
+      "localizedDescriptions": {
+        "zh": "仅用于 Linux。JSON 对象，填写桌面的环境变量，例如 {\"DISPLAY\": \":0\"}。",
+        "zh-TW": "僅用於 Linux。JSON 物件，填寫桌面的環境變數，例如 {\"DISPLAY\": \":0\"}。",
+        "ja": "Linux のみ。デスクトップの環境変数を示す JSON オブジェクト。例: {\"DISPLAY\": \":0\"}",
+        "ko": "Linux 전용. 데스크톱 환경 변수를 적은 JSON 객체입니다. 예: {\"DISPLAY\": \":0\"}",
+        "es": "Solo en Linux. Un objeto JSON con las variables del escritorio, como {\"DISPLAY\": \":0\"}.",
+        "fr": "Linux uniquement. Un objet JSON avec les variables du bureau, comme {\"DISPLAY\": \":0\"}.",
+        "de": "Nur unter Linux. Ein JSON-Objekt mit den Variablen des Desktops, etwa {\"DISPLAY\": \":0\"}."
+      },
       "server": "computer",
       "key": "FLAME_COMPUTER_DESKTOP_ENVIRONMENT",
       "secret": true,

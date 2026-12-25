@@ -17,13 +17,20 @@ type storedAsset struct {
 	Digest      framevalue.Digest `json:"digest"`
 }
 
+type storedLabel struct {
+	Title                 string            `json:"title,omitzero"`
+	Description           string            `json:"description"`
+	LocalizedTitles       map[string]string `json:"localizedTitles,omitzero"`
+	LocalizedDescriptions map[string]string `json:"localizedDescriptions,omitzero"`
+}
+
 type storedDeclaration struct {
+	storedLabel
 	Protocol      string               `json:"protocol"`
 	Assets        []storedAsset        `json:"assets"`
 	Isolated      bool                 `json:"isolated,omitzero"`
 	Name          string               `json:"name"`
 	Version       string               `json:"version"`
-	Description   string               `json:"description"`
 	Servers       []storedServer       `json:"servers"`
 	Contributions []storedContribution `json:"contributions"`
 	Points        []storedPoint        `json:"points"`
@@ -108,6 +115,7 @@ type storedRendererSelector struct {
 }
 
 type storedInput struct {
+	storedLabel
 	ID       string               `json:"id"`
 	Secret   bool                 `json:"secret"`
 	Required bool                 `json:"required"`
@@ -223,12 +231,12 @@ func convertEach[T, U any](values []T, convert func(T) U) []U {
 
 func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 	return storedDeclaration{
+		storedLabel: storedLabel(declaration.Label),
 		Protocol:    plugincontract.Protocol,
 		Assets:      convertEach(declaration.Assets, func(v plugin.Asset) storedAsset { return storedAsset(v) }),
 		Isolated:    declaration.Isolated,
 		Name:        declaration.Name,
 		Version:     declaration.Version,
-		Description: declaration.Description,
 		Servers: convertEach(declaration.Servers, func(value plugin.Server) storedServer {
 			return storedServer{
 				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args, OnDemand: value.OnDemand,
@@ -246,7 +254,9 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		PointValues:   convertEach(declaration.PointValues, func(value plugin.PointValue) storedPointValue { return storedPointValue(value) }),
 		Components:    convertEach(declaration.Components, storeComponent),
 		TerminalViews: convertEach(declaration.TerminalViews, storeTerminalView),
-		Inputs:        convertEach(declaration.Inputs, func(value plugin.Input) storedInput { return storedInput(value) }),
+		Inputs: convertEach(declaration.Inputs, func(value plugin.Input) storedInput {
+			return storedInput{storedLabel: storedLabel(value.Label), ID: value.ID, Secret: value.Secret, Required: value.Required, Server: value.Server, Key: value.Key}
+		}),
 		Themes: convertEach(declaration.Themes, func(value plugin.Theme) storedTheme {
 			return storedTheme{ID: value.ID, Title: value.Title, Scheme: value.Scheme, Colors: storedThemeColors(value.Colors)}
 		}),
@@ -260,11 +270,11 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 
 func (s storedDeclaration) declaration() plugin.Declaration {
 	return plugin.Declaration{
-		Assets:      convertEach(s.Assets, func(v storedAsset) plugin.Asset { return plugin.Asset(v) }),
-		Isolated:    s.Isolated,
-		Name:        s.Name,
-		Version:     s.Version,
-		Description: s.Description,
+		Label:    plugin.Label(s.storedLabel),
+		Assets:   convertEach(s.Assets, func(v storedAsset) plugin.Asset { return plugin.Asset(v) }),
+		Isolated: s.Isolated,
+		Name:     s.Name,
+		Version:  s.Version,
 		Servers: convertEach(s.Servers, func(value storedServer) plugin.Server {
 			return plugin.Server{
 				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, ReceiptDatabase: value.ReceiptDatabase, Args: value.Args, OnDemand: value.OnDemand,
@@ -282,7 +292,9 @@ func (s storedDeclaration) declaration() plugin.Declaration {
 		PointValues:   convertEach(s.PointValues, func(value storedPointValue) plugin.PointValue { return plugin.PointValue(value) }),
 		Components:    convertEach(s.Components, storedComponent.component),
 		TerminalViews: convertEach(s.TerminalViews, storedTerminalView.view),
-		Inputs:        convertEach(s.Inputs, func(value storedInput) plugin.Input { return plugin.Input(value) }),
+		Inputs: convertEach(s.Inputs, func(value storedInput) plugin.Input {
+			return plugin.Input{Label: plugin.Label(value.storedLabel), ID: value.ID, Secret: value.Secret, Required: value.Required, Server: value.Server, Key: value.Key}
+		}),
 		Themes: convertEach(s.Themes, func(value storedTheme) plugin.Theme {
 			return plugin.Theme{ID: value.ID, Title: value.Title, Scheme: value.Scheme, Colors: plugin.ThemeColors(value.Colors)}
 		}),

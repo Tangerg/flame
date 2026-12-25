@@ -24,8 +24,9 @@ import {
   vocab,
 } from "@flame/ui";
 import { layout, type } from "@flame/ui/tokens.stylex";
-import { useT, type Translate } from "@/lib/i18n/index";
+import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { CommandNotice } from "./CommandNotice";
+import { labelIn } from "./pluginPresentation";
 
 const styles = stylex.create({
   sections: { display: "grid", gap: layout.sectionGap },
@@ -298,13 +299,12 @@ function ConfigurationInput({
   onChange(change?: SecretEdit): void;
 }) {
   const t = useT();
+  const { name, description } = labelIn(useLocale(), input);
   const original = !input.secret && initial?.state === "value" ? initial.value : undefined;
   const stored = original !== undefined || initial?.state === "configured";
   const clearing = change?.op === "clear";
   const value = (change?.op === "set" ? change.value : clearing ? "" : original) ?? "";
-  const label = input.required
-    ? t("plugins.configuration.requiredInput", { name: input.id })
-    : input.id;
+  const label = input.required ? t("plugins.configuration.requiredInput", { name }) : name;
   const placeholder = clearing
     ? t("plugins.configuration.clearedOnSave")
     : input.secret && stored
@@ -324,6 +324,7 @@ function ConfigurationInput({
   return (
     <FormField
       label={label}
+      hint={description}
       error={invalid && t("plugins.configuration.valueTooLong")}
       action={
         stored && (
@@ -334,7 +335,7 @@ function ConfigurationInput({
               clearing
                 ? "plugins.configuration.keepValueFor"
                 : "plugins.configuration.clearValueFor",
-              { name: input.id },
+              { name },
             )}
             onClick={() => onChange(clearing ? undefined : { op: "clear" })}
             variant="ghost"

@@ -128,7 +128,7 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kept.Staged != nil || kept.Selected != first.Selected {
+	if kept.Staged != nil || kept.Selected.Digest != first.Selected.Digest {
 		t.Fatalf("keeping the current release left %+v", kept)
 	}
 	requireReleaseContent(t, content, declined.Staged.Digest, false)

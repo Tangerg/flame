@@ -79,32 +79,57 @@ func readDeclaration(ctx context.Context, root packageFiles, hasQuery func(strin
 	return declaration, nil
 }
 
-func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string) bool) (*plugin.Builder, error) {
+// ReadLabel reads only what a package calls itself.
+func ReadLabel(ctx context.Context, directory string) (label plugin.Label, err error) {
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return plugin.Label{}, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	files := authoredFiles(root)
+	manifest, release, err := readManifest(ctx, files)
+	if err != nil {
+		return plugin.Label{}, err
+	}
+	loadDeclaration(ctx, manifest, release, declarationResources{root: files})
+	return release.Label(), nil
+}
+
+func readManifest(ctx context.Context, root packageFiles) (packagefile.Manifest, *plugin.Builder, error) {
 	body, err := read(ctx, root, packagefile.ManifestName, maxManifestBytes)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errResourceLimit) {
-			return nil, fmt.Errorf("%w: manifest: %w", plugin.ErrInvalid, err)
+			return packagefile.Manifest{}, nil, fmt.Errorf("%w: manifest: %w", plugin.ErrInvalid, err)
 		}
-		return nil, fmt.Errorf("pluginpackage: read manifest: %w", err)
+		return packagefile.Manifest{}, nil, fmt.Errorf("pluginpackage: read manifest: %w", err)
 	}
 	manifest, err := packagefile.ParseManifest(body)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", plugin.ErrInvalid, err)
+		return packagefile.Manifest{}, nil, fmt.Errorf("%w: %w", plugin.ErrInvalid, err)
 	}
-	release, err := plugin.NewBuilder(manifest.Name, manifest.Version, manifest.Description)
+	release, err := plugin.NewBuilder(manifest.Name, manifest.Version)
+	if err == nil {
+		err = release.AdmitLabel(plugin.Label{Description: manifest.Description})
+	}
 	if err != nil {
-		return nil, fmt.Errorf("manifest: %w", err)
+		return packagefile.Manifest{}, nil, fmt.Errorf("manifest: %w", err)
+	}
+	return manifest, release, nil
+}
+
+func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string) bool) (*plugin.Builder, error) {
+	manifest, release, err := readManifest(ctx, root)
+	if err != nil {
+		return nil, err
 	}
 	for _, field := range manifest.UnknownFields {
 		release.Report(plugin.Diagnostic{Component: plugin.Component{Kind: plugin.ComponentManifestField, Name: field}, Code: plugin.DiagnosticUnknownField})
 	}
-	if len(manifest.Extensions) != 0 {
-		if err := parseExtensions(manifest.Extensions, release, ctx, root, hasQuery); err != nil {
-			return nil, err
-		}
-		if err := frame.ContextError(ctx); err != nil {
-			return nil, err
-		}
+	if err := parseExtensions(manifest, release, ctx, root, hasQuery); err != nil {
+		return nil, err
+	}
+	if err := frame.ContextError(ctx); err != nil {
+		return nil, err
 	}
 	if err = parseSkills(ctx, root, release); err != nil {
 		return nil, err

@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.4d48a114aeb11865498fffb6e3e33bdc5791c85f438b98189f9c77b51fb9b9da` · 134 methods
+Protocol `flame.rpc.16598b832c7d841d4cd622de3b9b6412cd4a8029119c8e88fe11f748587f7dc7` · 134 methods
 
 ## Methods
 
@@ -1001,6 +1001,7 @@ TypeScript validator from this single registry projection.
 | `PluginAssetRequest` | `componentId` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `ReadPluginLocaleRequest` | `tag` | `nonEmpty` |
 | `ReadPluginLocaleRequest` | `tag` | `maxLength(128)` |
+| `PluginLabel` | `title` | `nonEmpty` |
 | `PluginLocale` | `tag` | `nonEmpty` |
 | `PluginLocale` | `tag` | `maxLength(128)` |
 | `PluginLocale` | `title` | `nonEmpty` |

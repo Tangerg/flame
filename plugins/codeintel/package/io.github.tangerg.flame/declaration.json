@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Code intelligence",
+  "localizedTitles": {
+    "zh": "代码智能",
+    "zh-TW": "程式碼智慧",
+    "ja": "コードインテリジェンス",
+    "ko": "코드 인텔리전스",
+    "es": "Análisis de código",
+    "fr": "Analyse du code",
+    "de": "Code-Analyse"
+  },
+  "localizedDescriptions": {
+    "zh": "检查代码错误、查找定义，并格式化智能体改过的文件。",
+    "zh-TW": "檢查程式碼錯誤、尋找定義，並格式化代理改過的檔案。",
+    "ja": "コードのエラーや定義を探し、エージェントが編集したファイルを整形します。",
+    "ko": "코드의 오류와 정의를 찾고, 에이전트가 수정한 파일의 형식을 정리합니다.",
+    "es": "Encuentra errores y definiciones en el código, y da formato a los archivos que edita el agente.",
+    "fr": "Repère les erreurs et les définitions dans le code, et met en forme les fichiers modifiés par l’agent.",
+    "de": "Findet Fehler und Definitionen im Code und formatiert Dateien, die der Agent bearbeitet."
+  },
   "managedBackends": [
     {
       "id": "codeintel",
@@ -10,6 +29,26 @@
   "inputs": [
     {
       "id": "lsp-servers",
+      "title": "Language servers",
+      "localizedTitles": {
+        "zh": "语言服务器",
+        "zh-TW": "語言伺服器",
+        "ja": "言語サーバー",
+        "ko": "언어 서버",
+        "es": "Servidores de lenguaje",
+        "fr": "Serveurs de langage",
+        "de": "Sprachserver"
+      },
+      "description": "A JSON list with the “name”, “command”, “args”, “languages” and “rootMarkers” of each. It replaces the built-in ones; [] turns them off.",
+      "localizedDescriptions": {
+        "zh": "JSON 列表，每项包含“name”“command”“args”“languages”和“rootMarkers”。填写后取代内置的服务器；填 [] 则全部关闭。",
+        "zh-TW": "JSON 清單，每項包含「name」「command」「args」「languages」與「rootMarkers」。填寫後會取代內建的伺服器；填 [] 則全部關閉。",
+        "ja": "JSON のリスト。それぞれに「name」「command」「args」「languages」「rootMarkers」を指定します。入力すると内蔵のサーバーと置き換わり、[] ではすべて無効になります。",
+        "ko": "JSON 목록입니다. 항목마다 “name”, “command”, “args”, “languages”, “rootMarkers”를 적습니다. 입력하면 기본 서버를 대신하며, []이면 모두 끕니다.",
+        "es": "Una lista JSON con «name», «command», «args», «languages» y «rootMarkers» de cada uno. Sustituye a los integrados; con [] se desactivan.",
+        "fr": "Une liste JSON avec « name », « command », « args », « languages » et « rootMarkers » pour chacun. Elle remplace les serveurs intégrés ; [] les désactive.",
+        "de": "Eine JSON-Liste mit „name“, „command“, „args“, „languages“ und „rootMarkers“ je Server. Sie ersetzt die eingebauten; [] schaltet sie ab."
+      },
       "server": "codeintel",
       "key": "LSP_SERVERS",
       "secret": false,
@@ -17,6 +56,26 @@
     },
     {
       "id": "prettier-workspaces",
+      "title": "Folders formatted with Prettier",
+      "localizedTitles": {
+        "zh": "用 Prettier 格式化的文件夹",
+        "zh-TW": "以 Prettier 格式化的資料夾",
+        "ja": "Prettier で整形するフォルダー",
+        "ko": "Prettier로 정리할 폴더",
+        "es": "Carpetas con formato de Prettier",
+        "fr": "Dossiers mis en forme par Prettier",
+        "de": "Mit Prettier formatierte Ordner"
+      },
+      "description": "A JSON list of full paths. Prettier runs with the settings and plugins of each project, so add only code you trust.",
+      "localizedDescriptions": {
+        "zh": "JSON 列表，填完整路径。Prettier 会使用各项目自己的设置和插件，只添加你信任的代码。",
+        "zh-TW": "JSON 清單，填完整路徑。Prettier 會使用各專案自己的設定與外掛，只加入你信任的程式碼。",
+        "ja": "フルパスの JSON リスト。Prettier は各プロジェクトの設定とプラグインで動くため、信頼できるコードだけを追加してください。",
+        "ko": "전체 경로를 적은 JSON 목록입니다. Prettier는 각 프로젝트의 설정과 플러그인으로 실행되므로 신뢰하는 코드만 추가하세요.",
+        "es": "Una lista JSON de rutas completas. Prettier usa la configuración y los plugins de cada proyecto: añade solo código de confianza.",
+        "fr": "Une liste JSON de chemins complets. Prettier utilise les réglages et plugins de chaque projet : n’ajoutez que du code de confiance.",
+        "de": "Eine JSON-Liste vollständiger Pfade. Prettier nutzt Einstellungen und Plugins des jeweiligen Projekts. Füge nur Code hinzu, dem du vertraust."
+      },
       "server": "codeintel",
       "key": "PRETTIER_WORKSPACES",
       "secret": false,

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.file-browser",
   "version": "1.0.0",
-  "description": "Browse the captured workspace and open files in the workbench.",
+  "description": "Lists the files in the workspace and opens them beside the conversation.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

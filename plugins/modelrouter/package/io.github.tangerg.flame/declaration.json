@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Model routing",
+  "localizedTitles": {
+    "zh": "模型路由",
+    "zh-TW": "模型路由",
+    "ja": "モデルの振り分け",
+    "ko": "모델 라우팅",
+    "es": "Elección del modelo",
+    "fr": "Choix du modèle",
+    "de": "Modellauswahl"
+  },
+  "localizedDescriptions": {
+    "zh": "按你设定的规则，为每次调用选择模型。",
+    "zh-TW": "依你設定的規則，為每次呼叫選擇模型。",
+    "ja": "設定したルールに従って、呼び出しごとにモデルを選びます。",
+    "ko": "정한 규칙에 따라 호출마다 모델을 고릅니다.",
+    "es": "Elige el modelo de cada llamada según tus reglas.",
+    "fr": "Choisit le modèle de chaque appel selon vos règles.",
+    "de": "Wählt nach deinen Regeln für jeden Aufruf das Modell."
+  },
   "managedBackends": [
     {
       "id": "modelrouter",
@@ -8,9 +27,7 @@
       "entry": "bin/modelrouter"
     }
   ],
-  "onDemandServers": [
-    "modelrouter"
-  ],
+  "onDemandServers": ["modelrouter"],
   "contributions": [
     {
       "id": "modelrouter-policy",

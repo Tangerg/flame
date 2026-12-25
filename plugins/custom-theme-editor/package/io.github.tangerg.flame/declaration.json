@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Custom theme editor",
+  "localizedTitles": {
+    "zh": "自定义主题编辑器",
+    "zh-TW": "自訂主題編輯器",
+    "ja": "カスタムテーマエディター",
+    "ko": "사용자 지정 테마 편집기",
+    "es": "Editor de temas personalizados",
+    "fr": "Éditeur de thèmes personnalisés",
+    "de": "Editor für eigene Themes"
+  },
+  "localizedDescriptions": {
+    "zh": "设置自定义主题的背景色和文字颜色。",
+    "zh-TW": "設定自訂主題的背景色與文字顏色。",
+    "ja": "カスタムテーマの背景色と文字色を設定します。",
+    "ko": "사용자 지정 테마의 배경색과 글자색을 정합니다.",
+    "es": "Define los colores de fondo y de texto de tu propio tema.",
+    "fr": "Règle les couleurs de fond et de texte de votre propre thème.",
+    "de": "Legt Hintergrund- und Textfarbe deines eigenen Themes fest."
+  },
   "components": [
     {
       "id": "custom-theme-editor",

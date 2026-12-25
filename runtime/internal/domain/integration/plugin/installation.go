@@ -273,8 +273,7 @@ func (i Installation) replace(selected, staged Release, source PackageSource) (I
 func retainsInput(selected, staged Release, id string) bool {
 	before, declared := selected.input(id)
 	after, redeclared := staged.input(id)
-	before.Required, after.Required = false, false
-	if !declared || !redeclared || before != after {
+	if !declared || !redeclared || !before.takesSameValue(after) {
 		return false
 	}
 	return !after.Secret || selected.Digest() == staged.Digest()

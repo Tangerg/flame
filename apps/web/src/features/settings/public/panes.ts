@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { labelText, useLocale, type Label, type MessageKey } from "@/lib/i18n/index";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 import { type ComponentType } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -35,7 +35,7 @@ export function useSettingsPanes(): SettingsPaneSpec[] {
           ? {
               ...entry,
               label: {
-                text: presentationTitle(labelText(entry.label), entry.localizedTitles, locale),
+                text: localizedText(labelText(entry.label), entry.localizedTitles, locale),
               },
             }
           : entry,

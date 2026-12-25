@@ -67,11 +67,15 @@ type wireComponent struct {
 }
 
 type wireInput struct {
-	ID       string               `json:"id"`
-	Secret   bool                 `json:"secret,omitzero"`
-	Required bool                 `json:"required,omitzero"`
-	Server   mcpserver.ServerName `json:"server"`
-	Key      string               `json:"key"`
+	ID                    string               `json:"id"`
+	Title                 string               `json:"title,omitzero"`
+	LocalizedTitles       map[string]string    `json:"localizedTitles,omitzero"`
+	Description           string               `json:"description,omitzero"`
+	LocalizedDescriptions map[string]string    `json:"localizedDescriptions,omitzero"`
+	Secret                bool                 `json:"secret,omitzero"`
+	Required              bool                 `json:"required,omitzero"`
+	Server                mcpserver.ServerName `json:"server"`
+	Key                   string               `json:"key"`
 }
 type wireTheme struct {
 	ID     string          `json:"id"`
@@ -99,7 +103,10 @@ type wireThemeColors struct {
 }
 
 func (v wireInput) domain() plugin.Input {
-	return plugin.Input{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server, Key: v.Key}
+	return plugin.Input{
+		ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server, Key: v.Key,
+		Label: plugin.Label{Title: v.Title, Description: v.Description, LocalizedTitles: v.LocalizedTitles, LocalizedDescriptions: v.LocalizedDescriptions},
+	}
 }
 
 func (v wireTheme) domain() (plugin.Theme, error) {

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Skills",
+  "localizedTitles": {
+    "zh": "技能",
+    "zh-TW": "技能",
+    "ja": "スキル",
+    "ko": "스킬",
+    "es": "Skills",
+    "fr": "Skills",
+    "de": "Skills"
+  },
+  "localizedDescriptions": {
+    "zh": "从以往的工作中总结技能，经你同意后使用。",
+    "zh-TW": "從以往的工作中歸納技能，經你同意後使用。",
+    "ja": "これまでの作業からスキルをまとめ、承認されると使います。",
+    "ko": "지난 작업에서 스킬을 정리하고, 승인을 받으면 사용합니다.",
+    "es": "Extrae Skills del trabajo anterior y los usa cuando los apruebas.",
+    "fr": "Tire des Skills du travail passé et les utilise après votre approbation.",
+    "de": "Leitet Skills aus früherer Arbeit ab und nutzt sie nach deiner Freigabe."
+  },
   "managedBackends": [
     {
       "id": "skills",

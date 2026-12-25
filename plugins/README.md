@@ -18,6 +18,13 @@ local declaration with the public `plugincontract.Protocol`. Each callable
 contribution has its own ID, contract, server and export. Several contributions
 can share a server. Installation inspects metadata before any activation.
 
+`plugin.json` says in one short sentence what the plugin does. The declaration
+gives it a `title`, and `localizedTitles` and `localizedDescriptions` by
+locale. Each of its `inputs` takes the same `title`, `description` and
+translations: name the setting, then say what it is for and what to enter.
+Clients show these words before any code loads, and fall back to the package
+name and the input's ID. New wording does not make an input a different one.
+
 Declare dependencies by local contract path, name, and optionality. Setup
 receives the frozen installed bindings. An absent optional collaborator is
 an empty binding list. A new selection affects future captures. Go authors
@@ -141,7 +148,8 @@ To publish a catalog, build an archive with `--archive-url` and collect the
 emitted entries in a JSON `releases` array. Each HTTPS entry carries package
 identity, semantic version, archive digest, Frame release digest and native
 target when applicable. Publish the archive before its entry. Optional
-`description` is searchable. Use the
+`title`, `description`, `localizedTitles` and `localizedDescriptions` are what
+people read and search. Use the
 [CLI package commands](../apps/cli/README.md#runtime-plugin-commands) to search,
 acquire, stage, select, or opt into following a catalog. Tracking stages the
 newest compatible stable release in the selected major version for review.

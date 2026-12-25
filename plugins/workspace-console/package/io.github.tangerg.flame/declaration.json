@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Terminal and browser",
+  "localizedTitles": {
+    "zh": "终端与浏览器",
+    "zh-TW": "終端機與瀏覽器",
+    "ja": "ターミナルとブラウザー",
+    "ko": "터미널과 브라우저",
+    "es": "Terminal y navegador",
+    "fr": "Terminal et navigateur",
+    "de": "Terminal und Browser"
+  },
+  "localizedDescriptions": {
+    "zh": "在对话旁打开终端和浏览器。",
+    "zh-TW": "在對話旁開啟終端機與瀏覽器。",
+    "ja": "会話の横にターミナルとブラウザーを開きます。",
+    "ko": "대화 옆에 터미널과 브라우저를 엽니다.",
+    "es": "Abre un terminal y un navegador junto a la conversación.",
+    "fr": "Ouvre un terminal et un navigateur à côté de la conversation.",
+    "de": "Öffnet ein Terminal und einen Browser neben der Unterhaltung."
+  },
   "managedBackends": [
     {
       "id": "workspace_console",
@@ -10,6 +29,17 @@
   "inputs": [
     {
       "id": "chrome",
+      "title": "Chrome",
+      "description": "The full path of Chrome or Chromium. Left empty, the installed browser is used.",
+      "localizedDescriptions": {
+        "zh": "Chrome 或 Chromium 的完整路径。留空时使用已安装的浏览器。",
+        "zh-TW": "Chrome 或 Chromium 的完整路徑。留空時使用已安裝的瀏覽器。",
+        "ja": "Chrome または Chromium のフルパス。空欄の場合はインストール済みのブラウザーを使います。",
+        "ko": "Chrome 또는 Chromium의 전체 경로입니다. 비워 두면 설치된 브라우저를 사용합니다.",
+        "es": "La ruta completa de Chrome o Chromium. Si se deja vacía, se usa el navegador instalado.",
+        "fr": "Le chemin complet de Chrome ou de Chromium. S’il est vide, le navigateur installé est utilisé.",
+        "de": "Der vollständige Pfad von Chrome oder Chromium. Bleibt er leer, wird der installierte Browser verwendet."
+      },
       "server": "workspace_console",
       "key": "FLAME_WORKSPACE_CONSOLE_CHROME",
       "secret": false,
@@ -29,7 +59,12 @@
       "title": "Terminal",
       "localizedTitles": {
         "zh": "终端",
-        "zh-TW": "終端機"
+        "zh-TW": "終端機",
+        "ja": "ターミナル",
+        "ko": "터미널",
+        "es": "Terminal",
+        "fr": "Terminal",
+        "de": "Terminal"
       },
       "scope": "client",
       "placement": "workspaceView",
@@ -43,7 +78,12 @@
       "title": "Browser",
       "localizedTitles": {
         "zh": "浏览器",
-        "zh-TW": "瀏覽器"
+        "zh-TW": "瀏覽器",
+        "ja": "ブラウザー",
+        "ko": "브라우저",
+        "es": "Navegador",
+        "fr": "Navigateur",
+        "de": "Browser"
       },
       "scope": "client",
       "placement": "workspaceView",

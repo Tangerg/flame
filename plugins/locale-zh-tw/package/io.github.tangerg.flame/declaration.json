@@ -1,5 +1,15 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "繁體中文",
+  "localizedDescriptions": {
+    "zh": "用繁体中文显示 Flame。",
+    "zh-TW": "以繁體中文顯示 Flame。",
+    "ja": "Flame を繁体字中国語で表示します。",
+    "ko": "Flame을 중국어 번체로 표시합니다.",
+    "es": "Muestra Flame en chino tradicional.",
+    "fr": "Affiche Flame en chinois traditionnel.",
+    "de": "Zeigt Flame in traditionellem Chinesisch an."
+  },
   "contributes": {
     "locales": [
       {

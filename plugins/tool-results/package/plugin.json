@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.tool-results",
   "version": "2.0.0",
-  "description": "Optional read-only presentation of recorded tool results.",
+  "description": "Shows what commands, skills and other tools returned in a readable form.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

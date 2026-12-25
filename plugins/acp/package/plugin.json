@@ -2,8 +2,10 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.acp",
   "version": "1.0.0",
-  "description": "Create, open and manage native agent sessions through Agent Client Protocol.",
+  "description": "Runs other coding agents, such as OpenCode, inside Flame.",
   "extensions": {
-    "io.github.tangerg.flame": { "declaration": "io.github.tangerg.flame/declaration.json" }
+    "io.github.tangerg.flame": {
+      "declaration": "io.github.tangerg.flame/declaration.json"
+    }
   }
 }

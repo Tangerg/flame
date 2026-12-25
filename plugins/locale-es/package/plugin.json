@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.locale.es",
   "version": "1.0.0",
-  "description": "Español translations for the Flame workbench.",
+  "description": "Shows Flame in Spanish.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

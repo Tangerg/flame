@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Task worktrees",
+  "localizedTitles": {
+    "zh": "任务工作树",
+    "zh-TW": "任務工作樹",
+    "ja": "タスクの作業ツリー",
+    "ko": "작업용 워크트리",
+    "es": "Árboles de trabajo de tareas",
+    "fr": "Arbres de travail des tâches",
+    "de": "Aufgaben-Worktrees"
+  },
+  "localizedDescriptions": {
+    "zh": "让任务在单独的 Git 工作树里进行，确认后再带回改动。",
+    "zh-TW": "讓任務在獨立的 Git 工作樹中進行，確認後再帶回變更。",
+    "ja": "タスクを専用の Git 作業ツリーで進め、確認してから変更を取り込みます。",
+    "ko": "작업을 별도의 Git 워크트리에서 진행하고, 확인한 뒤 변경 사항을 가져옵니다.",
+    "es": "Hace cada tarea en su propio árbol de trabajo de Git hasta que incorporas los cambios.",
+    "fr": "Réalise chaque tâche dans son propre arbre de travail Git, jusqu’à ce que vous en repreniez les modifications.",
+    "de": "Erledigt Aufgaben in einem eigenen Git-Worktree, bis du die Änderungen übernimmst."
+  },
   "components": [
     {
       "id": "tasks",

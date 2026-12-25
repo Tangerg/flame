@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.codeintel",
   "version": "1.0.0",
-  "description": "Language-server queries and version-bound formatting and diagnostics without workspace writes.",
+  "description": "Finds errors and definitions in code, and formats the files the agent edits.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.modelrouter",
   "version": "1.0.1",
-  "description": "Select exact models by calling use and captured resource envelopes through a private routing policy.",
+  "description": "Picks the model for each call by rules you set.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

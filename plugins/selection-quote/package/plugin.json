@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.selection-quote",
   "version": "1.0.0",
-  "description": "Quote selected conversation and source text in the Composer.",
+  "description": "Quotes selected text in your next message.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

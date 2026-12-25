@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/frame/sdk/go/value"
@@ -20,14 +19,17 @@ const Distribution = "distribution"
 const maxIndexBytes = 1 << 20
 
 type Entry struct {
-	Package       string       `json:"package"`
-	Version       string       `json:"version"`
-	Description   string       `json:"description,omitempty"`
-	OS            string       `json:"os,omitempty"`
-	Arch          string       `json:"arch,omitempty"`
-	Digest        value.Digest `json:"digest"`
-	ArchiveURL    string       `json:"archiveUrl"`
-	ArchiveSHA256 value.Digest `json:"archiveSha256"`
+	Package               string            `json:"package"`
+	Version               string            `json:"version"`
+	Title                 string            `json:"title,omitempty"`
+	LocalizedTitles       map[string]string `json:"localizedTitles,omitempty"`
+	Description           string            `json:"description,omitempty"`
+	LocalizedDescriptions map[string]string `json:"localizedDescriptions,omitempty"`
+	OS                    string            `json:"os,omitempty"`
+	Arch                  string            `json:"arch,omitempty"`
+	Digest                value.Digest      `json:"digest"`
+	ArchiveURL            string            `json:"archiveUrl"`
+	ArchiveSHA256         value.Digest      `json:"archiveSha256"`
 }
 
 type Index struct {
@@ -104,17 +106,7 @@ func compareEntries(a, b Entry) int {
 	return cmp.Compare(a.Arch, b.Arch)
 }
 
-func (i Index) Search(query string) []Entry {
-	query = strings.ToLower(strings.TrimSpace(query))
-	result := make([]Entry, 0)
-	for _, entry := range i.entries {
-		if strings.Contains(entry.Package, query) ||
-			strings.Contains(strings.ToLower(entry.Description), query) {
-			result = append(result, entry)
-		}
-	}
-	return result
-}
+func (i Index) Entries() []Entry { return slices.Clone(i.entries) }
 
 func Stable(version string) bool {
 	v := "v" + version

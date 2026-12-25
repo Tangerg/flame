@@ -12,7 +12,7 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { CommandNotice } from "./CommandNotice";
 import { PackageSourceField } from "./PackageSourceField";
-import { releaseChanges, settingsAfter, type ListedPlugin } from "./pluginPresentation";
+import { labelIn, releaseChanges, settingsAfter, type ListedPlugin } from "./pluginPresentation";
 
 /** Compares the release that waits with the one in use, and puts it in its place. */
 export function UpdateDialog({
@@ -152,7 +152,7 @@ export function UpdateDialog({
               {t(needsSettings ? "plugins.update.asksFirst" : "plugins.update.forgets", {
                 names: list.format(
                   [...new Set([...(needsSettings ? needed : []), ...forgotten])].map(
-                    ({ id }) => id,
+                    (input) => labelIn(locale, input).name,
                   ),
                 ),
               })}

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Icon gallery",
+  "localizedTitles": {
+    "zh": "图标库",
+    "zh-TW": "圖示庫",
+    "ja": "アイコンギャラリー",
+    "ko": "아이콘 갤러리",
+    "es": "Galería de iconos",
+    "fr": "Galerie d’icônes",
+    "de": "Symbolgalerie"
+  },
+  "localizedDescriptions": {
+    "zh": "浏览和查找 Flame 使用的所有图标。",
+    "zh-TW": "瀏覽並尋找 Flame 使用的所有圖示。",
+    "ja": "Flame で使われているすべてのアイコンを、一覧や検索で見られます。",
+    "ko": "Flame에서 쓰는 모든 아이콘을 보고 이름으로 찾습니다.",
+    "es": "Muestra todos los iconos que usa Flame y los busca por nombre.",
+    "fr": "Présente toutes les icônes de Flame et les recherche par nom.",
+    "de": "Zeigt alle Symbole, die Flame verwendet, und findet sie nach Namen."
+  },
   "components": [
     {
       "id": "icon-gallery",

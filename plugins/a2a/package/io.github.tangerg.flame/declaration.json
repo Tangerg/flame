@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Remote agents",
+  "localizedTitles": {
+    "zh": "远程智能体",
+    "zh-TW": "遠端代理",
+    "ja": "リモートエージェント",
+    "ko": "원격 에이전트",
+    "es": "Agentes remotos",
+    "fr": "Agents distants",
+    "de": "Entfernte Agenten"
+  },
+  "localizedDescriptions": {
+    "zh": "通过 A2A 协议把任务交给其他服务器上的智能体。",
+    "zh-TW": "透過 A2A 協定把任務交給其他伺服器上的代理。",
+    "ja": "A2A プロトコルで、ほかのサーバーのエージェントに作業を依頼します。",
+    "ko": "A2A 프로토콜로 다른 서버의 에이전트에 작업을 맡깁니다.",
+    "es": "Encarga tareas a agentes de otros servidores mediante el protocolo A2A.",
+    "fr": "Confie des tâches à des agents d’autres serveurs par le protocole A2A.",
+    "de": "Übergibt Aufgaben über das A2A-Protokoll an Agenten auf anderen Servern."
+  },
   "managedBackends": [
     {
       "id": "a2a",
@@ -11,6 +30,26 @@
   "inputs": [
     {
       "id": "agents",
+      "title": "Agents",
+      "localizedTitles": {
+        "zh": "智能体",
+        "zh-TW": "代理",
+        "ja": "エージェント",
+        "ko": "에이전트",
+        "es": "Agentes",
+        "fr": "Agents",
+        "de": "Agenten"
+      },
+      "description": "A JSON list. Each agent needs a “name” and a “cardUrl”, the address of its Agent Card.",
+      "localizedDescriptions": {
+        "zh": "JSON 列表。每个智能体要有“name”和“cardUrl”，即它的 Agent Card 地址。",
+        "zh-TW": "JSON 清單。每個代理需要「name」與「cardUrl」，也就是其 Agent Card 的位址。",
+        "ja": "JSON のリスト。各エージェントには「name」と、Agent Card のアドレスを示す「cardUrl」が必要です。",
+        "ko": "JSON 목록입니다. 에이전트마다 “name”과 Agent Card 주소인 “cardUrl”이 필요합니다.",
+        "es": "Una lista JSON. Cada agente necesita «name» y «cardUrl», la dirección de su Agent Card.",
+        "fr": "Une liste JSON. Chaque agent a besoin de « name » et de « cardUrl », l’adresse de son Agent Card.",
+        "de": "Eine JSON-Liste. Jeder Agent braucht „name“ und „cardUrl“, die Adresse seiner Agent Card."
+      },
       "server": "a2a",
       "key": "A2A_AGENTS",
       "secret": true,

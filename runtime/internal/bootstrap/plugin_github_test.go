@@ -4,6 +4,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -43,7 +44,10 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		{ID: "webhook-port", ServerID: "github", Key: "GITHUB_WEBHOOK_PORT"},
 		{ID: "webhook-secret", Secret: true, ServerID: "github", Key: "GITHUB_WEBHOOK_SECRET"},
 	} {
-		if !slices.Contains(installed.Details.Inputs, input) {
+		if !slices.ContainsFunc(installed.Details.Inputs, func(declared protocol.PluginInput) bool {
+			input.PluginLabel = declared.PluginLabel
+			return reflect.DeepEqual(declared, input)
+		}) {
 			t.Fatalf("GitHub input %q is invalid: %+v", input.ID, installed.Details.Inputs)
 		}
 	}

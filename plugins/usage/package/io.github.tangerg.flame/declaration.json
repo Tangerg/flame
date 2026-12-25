@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Usage",
+  "localizedTitles": {
+    "zh": "用量",
+    "zh-TW": "用量",
+    "ja": "使用量",
+    "ko": "사용량",
+    "es": "Uso",
+    "fr": "Utilisation",
+    "de": "Nutzung"
+  },
+  "localizedDescriptions": {
+    "zh": "查看已完成运行的 token 用量和费用。",
+    "zh-TW": "檢視已完成執行的 token 用量與費用。",
+    "ja": "完了した実行のトークン数と費用を表示します。",
+    "ko": "완료된 실행의 토큰 사용량과 비용을 보여 줍니다.",
+    "es": "Muestra los tokens y el coste de las ejecuciones terminadas.",
+    "fr": "Affiche les jetons et le coût des exécutions terminées.",
+    "de": "Zeigt Token und Kosten abgeschlossener Läufe."
+  },
   "components": [
     {
       "id": "usage",

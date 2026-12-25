@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.sandbox",
   "version": "1.0.0",
-  "description": "Execute bounded scripts in private native sandbox workspaces with durable original-command outcomes.",
+  "description": "Runs scripts in a folder of their own, without network access.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

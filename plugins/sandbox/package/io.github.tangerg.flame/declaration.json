@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Sandbox",
+  "localizedTitles": {
+    "zh": "沙盒",
+    "zh-TW": "沙箱",
+    "ja": "サンドボックス",
+    "ko": "샌드박스",
+    "es": "Entorno aislado",
+    "fr": "Bac à sable",
+    "de": "Sandbox"
+  },
+  "localizedDescriptions": {
+    "zh": "在单独的文件夹里运行脚本，不能联网。",
+    "zh-TW": "在獨立的資料夾中執行指令碼，無法連網。",
+    "ja": "ネットワークにつながらない専用のフォルダーでスクリプトを実行します。",
+    "ko": "네트워크가 차단된 전용 폴더에서 스크립트를 실행합니다.",
+    "es": "Ejecuta scripts en una carpeta aparte y sin acceso a la red.",
+    "fr": "Exécute des scripts dans un dossier à part, sans accès au réseau.",
+    "de": "Führt Skripte in einem eigenen Ordner ohne Netzwerkzugriff aus."
+  },
   "managedBackends": [
     {
       "id": "sandbox",

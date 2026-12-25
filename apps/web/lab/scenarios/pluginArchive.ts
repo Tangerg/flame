@@ -9,6 +9,7 @@ import type {
   PluginInput,
   PluginInputState,
   PluginInstallation,
+  PluginLabel,
   PluginSkill,
   Release,
   ReleaseID,
@@ -42,11 +43,18 @@ export type VisualPluginState = (typeof VISUAL_PLUGIN_STATES)[number];
 export const isVisualPluginState = (value: string | null): value is VisualPluginState =>
   VISUAL_PLUGIN_STATES.includes(value as VisualPluginState);
 
-interface Manifest {
+interface Manifest extends Partial<PluginLabel> {
   readonly name: string;
   readonly version: string;
   readonly description: string;
 }
+
+const labelled = (name: string, declared: Partial<PluginLabel>): PluginLabel => ({
+  title: declared.title ?? name,
+  description: declared.description ?? "",
+  localizedTitles: declared.localizedTitles ?? {},
+  localizedDescriptions: declared.localizedDescriptions ?? {},
+});
 
 interface Contract {
   readonly composition: string;
@@ -54,9 +62,10 @@ interface Contract {
   readonly scope: string;
 }
 
-interface Declaration {
+interface Declaration extends Partial<PluginLabel> {
   readonly managedBackends?: readonly { id: string; runtime: "native" | "node"; entry: string }[];
-  readonly inputs?: readonly (Omit<PluginInput, "serverId"> & { server: string })[];
+  readonly inputs?: readonly (Omit<PluginInput, "serverId" | keyof PluginLabel> &
+    Partial<PluginLabel> & { server: string })[];
   readonly contributions?: readonly {
     id: string;
     server: string;
@@ -101,8 +110,9 @@ type Declared = Partial<Omit<Release, "summary" | "installationId" | "release">>
 function release(id: string, manifest: Manifest, declared: Declared, isolated = false): Release {
   const digest = digestOf(`${manifest.name}@${manifest.version}`);
   const { release: base } = visualPackage(id, manifest.name, digest, declared);
-  const { name, version: packageVersion, description } = manifest;
-  return { ...base, ...declared, summary: { digest, name, packageVersion, description, isolated } };
+  const { name, version: packageVersion } = manifest;
+  const summary = { ...labelled(name, manifest), digest, name, packageVersion, isolated };
+  return { ...base, ...declared, summary };
 }
 
 const component = (
@@ -129,7 +139,14 @@ const server = (id: string): Release["servers"][number] => ({
   entry: `bin/${id}`,
 });
 
-const input = (id: string, serverId: string, secret: boolean, required: boolean): PluginInput => ({
+const input = (
+  id: string,
+  serverId: string,
+  secret: boolean,
+  required: boolean,
+  label: Partial<PluginLabel> = {},
+): PluginInput => ({
+  ...labelled(id, label),
   id,
   serverId,
   key: id.replaceAll("-", "_").toUpperCase(),
@@ -141,11 +158,13 @@ const skill = (name: string, description: string): PluginSkill => ({ id: name, n
 
 const RELEASE_NOTES: Manifest = {
   name: "acme.release-notes",
+  title: "Release notes",
   version: "1.4.0",
   description: "Drafts release notes from the pull requests that were merged since the last tag.",
 };
 const TRANSLATIONS: Manifest = {
   name: "acme.translations",
+  title: "Team glossary",
   version: "0.9.2",
   description: "Looks up approved wordings in the team's glossary before the agent translates.",
 };
@@ -156,11 +175,13 @@ const DATABASE: Manifest = {
 };
 const STANDUP: Manifest = {
   name: "acme.standup",
+  title: "Morning note",
   version: "1.1.0",
   description: "Collects what changed since yesterday into a note for the morning.",
 };
 const PALETTE: Manifest = {
   name: "studio-palettes",
+  title: "Studio palettes",
   version: "1.0.0",
   description: "Two quiet palettes.",
 };
@@ -201,8 +222,11 @@ const RELEASES: Record<string, readonly (readonly [Manifest, Declared])[]> = {
       {
         servers: [server("glossary")],
         inputs: [
-          input("glossary-url", "glossary", false, true),
-          input("glossary-token", "glossary", true, true),
+          input("glossary-url", "glossary", false, true, {
+            title: "Glossary address",
+            description: "Where the team keeps its approved wordings.",
+          }),
+          input("glossary-token", "glossary", true, true, { title: "Access token" }),
           input("timeout-seconds", "glossary", false, false),
         ],
       },
@@ -252,7 +276,9 @@ async function shippedReleases(): Promise<Release[]> {
       const id = installationID(manifest.name);
       const digest = digestOf(`${manifest.name}@${manifest.version}`);
       const { components = [], contributions = [], contributes, inputs = [] } = declaration;
-      return release(id, manifest, {
+      const { title, localizedTitles, localizedDescriptions } = declaration;
+      const labelledManifest = { ...manifest, title, localizedTitles, localizedDescriptions };
+      return release(id, labelledManifest, {
         themes: contributes?.themes ?? [],
         locales: (contributes?.locales ?? []).map(({ tag, title }) => ({ tag, title })),
         servers: (declaration.managedBackends ?? []).map((backend) => ({
@@ -260,10 +286,14 @@ async function shippedReleases(): Promise<Release[]> {
           runtime: backend.runtime,
           entry: backend.entry,
         })),
-        inputs: inputs.map(({ server: serverId, ...rest }) => ({ ...rest, serverId })),
-        components: components.map(({ id: componentId, title, placement, localizedTitles }) => ({
-          ...component(componentId, title, placement),
-          localizedTitles: localizedTitles ?? {},
+        inputs: inputs.map(({ server: serverId, ...rest }) => ({
+          ...rest,
+          ...labelled(rest.id, rest),
+          serverId,
+        })),
+        components: components.map((declared) => ({
+          ...component(declared.id, declared.title, declared.placement),
+          localizedTitles: declared.localizedTitles ?? {},
         })),
         contributions: await Promise.all(
           contributions.map(
@@ -338,7 +368,8 @@ export class VisualPlugins {
       items: Array.from(this.#releases.values(), ({ summary }) => {
         const catalogId = summary.name in RELEASES ? COMMUNITY : DISTRIBUTION;
         const { name, packageVersion: version, digest: sha256 } = summary;
-        return { catalogId, entryId: name, name, version, sha256, trusted: true };
+        const label = labelled(name, summary);
+        return { ...label, catalogId, entryId: name, name, version, sha256, trusted: true };
       }),
     };
   }

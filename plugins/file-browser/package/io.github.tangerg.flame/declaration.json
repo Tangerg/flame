@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Files",
+  "localizedTitles": {
+    "zh": "文件",
+    "zh-TW": "檔案",
+    "ja": "ファイル",
+    "ko": "파일",
+    "es": "Archivos",
+    "fr": "Fichiers",
+    "de": "Dateien"
+  },
+  "localizedDescriptions": {
+    "zh": "浏览工作区的文件，并在对话旁打开。",
+    "zh-TW": "瀏覽工作區的檔案，並在對話旁開啟。",
+    "ja": "ワークスペースのファイルを一覧し、会話の横に開きます。",
+    "ko": "작업 공간의 파일을 둘러보고 대화 옆에 엽니다.",
+    "es": "Muestra los archivos del espacio de trabajo y los abre junto a la conversación.",
+    "fr": "Liste les fichiers de l’espace de travail et les ouvre à côté de la conversation.",
+    "de": "Listet die Dateien im Arbeitsbereich auf und öffnet sie neben der Unterhaltung."
+  },
   "components": [
     {
       "id": "files",

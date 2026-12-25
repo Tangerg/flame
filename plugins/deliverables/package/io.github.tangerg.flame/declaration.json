@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Professional deliverables",
+  "localizedTitles": {
+    "zh": "专业成果交付",
+    "zh-TW": "專業成果交付",
+    "ja": "成果物",
+    "ko": "전문 결과물",
+    "es": "Entregables profesionales",
+    "fr": "Livrables professionnels",
+    "de": "Arbeitsergebnisse"
+  },
+  "localizedDescriptions": {
+    "zh": "创建、编辑并导出文档、表格和演示文稿。",
+    "zh-TW": "建立、編輯並匯出文件、試算表與簡報。",
+    "ja": "文書、表計算、プレゼンテーションを作成、編集し、書き出します。",
+    "ko": "문서, 스프레드시트, 프레젠테이션을 만들고 편집하고 내보냅니다.",
+    "es": "Crea, edita y exporta documentos, hojas de cálculo y presentaciones.",
+    "fr": "Crée, modifie et exporte des documents, des feuilles de calcul et des présentations.",
+    "de": "Erstellt, bearbeitet und exportiert Dokumente, Tabellen und Präsentationen."
+  },
   "managedBackends": [
     {
       "id": "deliverables",
@@ -24,6 +43,15 @@
     {
       "id": "deliverable-reviews",
       "title": "Deliverable reviews",
+      "localizedTitles": {
+        "zh": "成果审阅",
+        "zh-TW": "成果審閱",
+        "ja": "成果物のレビュー",
+        "ko": "결과물 검토",
+        "es": "Revisiones de entregables",
+        "fr": "Revues des livrables",
+        "de": "Prüfung der Arbeitsergebnisse"
+      },
       "scope": "client",
       "placement": "clientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -197,6 +225,17 @@
   "inputs": [
     {
       "id": "office-executable",
+      "title": "LibreOffice",
+      "description": "The full path of the program. Needed to preview Office files and recalculate workbooks.",
+      "localizedDescriptions": {
+        "zh": "程序的完整路径。预览 Office 文件和重新计算工作簿时需要。",
+        "zh-TW": "程式的完整路徑。預覽 Office 檔案與重新計算活頁簿時需要。",
+        "ja": "プログラムのフルパス。Office ファイルのプレビューとブックの再計算に必要です。",
+        "ko": "프로그램의 전체 경로입니다. Office 파일을 미리 보고 통합 문서를 다시 계산할 때 필요합니다.",
+        "es": "La ruta completa del programa. Necesario para previsualizar archivos de Office y recalcular libros.",
+        "fr": "Le chemin complet du programme. Nécessaire pour prévisualiser les fichiers Office et recalculer les classeurs.",
+        "de": "Der vollständige Pfad des Programms. Nötig, um Office-Dateien anzuzeigen und Arbeitsmappen neu zu berechnen."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_OFFICE",
       "secret": false,
@@ -204,6 +243,17 @@
     },
     {
       "id": "pdfinfo-executable",
+      "title": "pdfinfo",
+      "description": "The full path of this Poppler program. Needed to preview pages.",
+      "localizedDescriptions": {
+        "zh": "这个 Poppler 程序的完整路径。预览页面时需要。",
+        "zh-TW": "這個 Poppler 程式的完整路徑。預覽頁面時需要。",
+        "ja": "この Poppler プログラムのフルパス。ページのプレビューに必要です。",
+        "ko": "이 Poppler 프로그램의 전체 경로입니다. 페이지를 미리 볼 때 필요합니다.",
+        "es": "La ruta completa de este programa de Poppler. Necesario para previsualizar páginas.",
+        "fr": "Le chemin complet de ce programme Poppler. Nécessaire pour prévisualiser les pages.",
+        "de": "Der vollständige Pfad dieses Poppler-Programms. Nötig für die Seitenvorschau."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_PDFINFO",
       "secret": false,
@@ -211,6 +261,17 @@
     },
     {
       "id": "pdftoppm-executable",
+      "title": "pdftoppm",
+      "description": "The full path of this Poppler program. Needed to preview pages.",
+      "localizedDescriptions": {
+        "zh": "这个 Poppler 程序的完整路径。预览页面时需要。",
+        "zh-TW": "這個 Poppler 程式的完整路徑。預覽頁面時需要。",
+        "ja": "この Poppler プログラムのフルパス。ページのプレビューに必要です。",
+        "ko": "이 Poppler 프로그램의 전체 경로입니다. 페이지를 미리 볼 때 필요합니다.",
+        "es": "La ruta completa de este programa de Poppler. Necesario para previsualizar páginas.",
+        "fr": "Le chemin complet de ce programme Poppler. Nécessaire pour prévisualiser les pages.",
+        "de": "Der vollständige Pfad dieses Poppler-Programms. Nötig für die Seitenvorschau."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_PDFTOPPM",
       "secret": false,
@@ -218,6 +279,17 @@
     },
     {
       "id": "pdftotext-executable",
+      "title": "pdftotext",
+      "description": "The full path of this Poppler program. Needed to read text from PDFs.",
+      "localizedDescriptions": {
+        "zh": "这个 Poppler 程序的完整路径。读取 PDF 文字时需要。",
+        "zh-TW": "這個 Poppler 程式的完整路徑。讀取 PDF 文字時需要。",
+        "ja": "この Poppler プログラムのフルパス。PDF の文字を読み取るときに必要です。",
+        "ko": "이 Poppler 프로그램의 전체 경로입니다. PDF의 텍스트를 읽을 때 필요합니다.",
+        "es": "La ruta completa de este programa de Poppler. Necesario para leer el texto de los PDF.",
+        "fr": "Le chemin complet de ce programme Poppler. Nécessaire pour lire le texte des PDF.",
+        "de": "Der vollständige Pfad dieses Poppler-Programms. Nötig, um Text aus PDFs zu lesen."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_PDFTOTEXT",
       "secret": false,
@@ -225,6 +297,17 @@
     },
     {
       "id": "tesseract-executable",
+      "title": "Tesseract",
+      "description": "The full path of the program. Needed to read scanned pages.",
+      "localizedDescriptions": {
+        "zh": "程序的完整路径。识别扫描页时需要。",
+        "zh-TW": "程式的完整路徑。辨識掃描頁時需要。",
+        "ja": "プログラムのフルパス。スキャンしたページを読み取るときに必要です。",
+        "ko": "프로그램의 전체 경로입니다. 스캔한 페이지를 읽을 때 필요합니다.",
+        "es": "La ruta completa del programa. Necesario para leer páginas escaneadas.",
+        "fr": "Le chemin complet du programme. Nécessaire pour lire les pages numérisées.",
+        "de": "Der vollständige Pfad des Programms. Nötig, um gescannte Seiten zu lesen."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_TESSERACT",
       "secret": false,
@@ -232,6 +315,26 @@
     },
     {
       "id": "tesseract-data-directory",
+      "title": "Tesseract language data",
+      "localizedTitles": {
+        "zh": "Tesseract 语言数据",
+        "zh-TW": "Tesseract 語言資料",
+        "ja": "Tesseract の言語データ",
+        "ko": "Tesseract 언어 데이터",
+        "es": "Datos de idioma de Tesseract",
+        "fr": "Données de langue de Tesseract",
+        "de": "Tesseract-Sprachdaten"
+      },
+      "description": "The full path of the folder that contains eng.traineddata.",
+      "localizedDescriptions": {
+        "zh": "eng.traineddata 所在文件夹的完整路径。",
+        "zh-TW": "eng.traineddata 所在資料夾的完整路徑。",
+        "ja": "eng.traineddata があるフォルダーのフルパス。",
+        "ko": "eng.traineddata가 있는 폴더의 전체 경로입니다.",
+        "es": "La ruta completa de la carpeta que contiene eng.traineddata.",
+        "fr": "Le chemin complet du dossier qui contient eng.traineddata.",
+        "de": "Der vollständige Pfad des Ordners mit eng.traineddata."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_TESSDATA",
       "secret": false,
@@ -239,6 +342,26 @@
     },
     {
       "id": "tool-installation-roots",
+      "title": "Folders of these programs",
+      "localizedTitles": {
+        "zh": "这些程序所在的文件夹",
+        "zh-TW": "這些程式所在的資料夾",
+        "ja": "これらのプログラムのフォルダー",
+        "ko": "이 프로그램들의 폴더",
+        "es": "Carpetas de estos programas",
+        "fr": "Dossiers de ces programmes",
+        "de": "Ordner dieser Programme"
+      },
+      "description": "A JSON list of full paths. Only needed if the programs are installed in an unusual place.",
+      "localizedDescriptions": {
+        "zh": "JSON 列表，填完整路径。只有程序装在不常见的位置时才需要。",
+        "zh-TW": "JSON 清單，填完整路徑。只有程式安裝在不常見的位置時才需要。",
+        "ja": "フルパスの JSON リスト。通常と異なる場所にインストールした場合だけ必要です。",
+        "ko": "전체 경로를 적은 JSON 목록입니다. 프로그램을 일반적이지 않은 위치에 설치한 경우에만 필요합니다.",
+        "es": "Una lista JSON de rutas completas. Solo hace falta si los programas están en un lugar poco habitual.",
+        "fr": "Une liste JSON de chemins complets. Utile seulement si les programmes sont installés à un endroit inhabituel.",
+        "de": "Eine JSON-Liste vollständiger Pfade. Nur nötig, wenn die Programme an ungewöhnlicher Stelle installiert sind."
+      },
       "server": "deliverables",
       "key": "FLAME_DELIVERABLES_TOOL_ROOTS",
       "secret": false,

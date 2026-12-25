@@ -4,7 +4,6 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"slices"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -119,7 +118,7 @@ func (b *Builder) AdmitTerminalView(value TerminalView) error {
 	if !identity.ValidDeclarationID(value.ID) {
 		return refuse(DiagnosticInvalidDeclaration, "invalid terminal view identity %q", value.ID)
 	}
-	if !validTerminalTitle(value.Title) {
+	if !validTitle(value.Title) {
 		return refuse(DiagnosticInvalidDeclaration, "invalid terminal view %q title", value.ID)
 	}
 	if slices.ContainsFunc(b.declaration.TerminalViews, func(current TerminalView) bool { return current.ID == value.ID }) {
@@ -207,7 +206,7 @@ func admitRuntimeTerminalList(view TerminalView) error {
 		return fmt.Errorf("a list names at least one column")
 	}
 	invalidColumn := func(column TerminalColumn) bool {
-		return !validTerminalTitle(column.Title) || !validTerminalPath(column.Field)
+		return !validTitle(column.Title) || !validTerminalPath(column.Field)
 	}
 	if slices.ContainsFunc(list.Columns, invalidColumn) || slices.ContainsFunc(list.Summary, invalidColumn) {
 		return fmt.Errorf("invalid list field")
@@ -239,10 +238,6 @@ func admitRuntimeTerminalList(view TerminalView) error {
 
 func validTerminalPath(path string) bool {
 	return path != "" && jsontext.Pointer(path).IsValid()
-}
-
-func validTerminalTitle(title string) bool {
-	return title != "" && len(title) <= MaxPresentationTitleBytes && utf8.ValidString(title)
 }
 
 func admitTerminalList(contract *plugincontract.Capability, list TerminalList) error {
@@ -289,7 +284,7 @@ func listRowSchema(contract *plugincontract.Capability, list TerminalList) (sche
 		return schemaNode{}, fmt.Errorf("list output must be an object")
 	}
 	for _, column := range list.Summary {
-		if !validTerminalTitle(column.Title) {
+		if !validTitle(column.Title) {
 			return schemaNode{}, fmt.Errorf("summary field %q has an invalid title", column.Field)
 		}
 		if _, ok := output.property(column.Field); !ok {
@@ -314,7 +309,7 @@ func listRowSchema(contract *plugincontract.Capability, list TerminalList) (sche
 		return schemaNode{}, fmt.Errorf("a list names at least one column")
 	}
 	for _, column := range list.Columns {
-		if !validTerminalTitle(column.Title) {
+		if !validTitle(column.Title) {
 			return schemaNode{}, fmt.Errorf("column %q has an invalid title", column.Field)
 		}
 		if _, ok := row.property(column.Field); !ok {
@@ -328,7 +323,7 @@ func admitTerminalAction(contract *plugincontract.Capability, row schemaNode, ac
 	if !identity.ValidDeclarationID(action.ID) {
 		return fmt.Errorf("invalid action identity")
 	}
-	if !validTerminalTitle(action.Title) {
+	if !validTitle(action.Title) {
 		return fmt.Errorf("invalid action title")
 	}
 	if !action.Target.Valid() {
@@ -417,7 +412,7 @@ func admitBinding(value Binding, property schemaNode, row *schemaNode, position 
 		if position == formDefaultBinding || value.Form == nil {
 			return fmt.Errorf("a form field cannot appear here")
 		}
-		if !validTerminalTitle(value.Form.Title) {
+		if !validTitle(value.Form.Title) {
 			return fmt.Errorf("form field has an invalid title")
 		}
 		kind, options, ok := property.formKind()

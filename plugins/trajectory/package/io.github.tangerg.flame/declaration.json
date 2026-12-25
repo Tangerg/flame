@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Session trajectory",
+  "localizedTitles": {
+    "zh": "会话轨迹",
+    "zh-TW": "工作階段軌跡",
+    "ja": "セッション履歴",
+    "ko": "세션 궤적",
+    "es": "Trayectoria de la sesión",
+    "fr": "Trajectoire de la session",
+    "de": "Sitzungsverlauf"
+  },
+  "localizedDescriptions": {
+    "zh": "查看会话的每一步，并为会话命名、导出和压缩。",
+    "zh-TW": "檢視工作階段的每一步，並為工作階段命名、匯出與壓縮。",
+    "ja": "セッションのすべてのステップを表示し、命名、書き出し、圧縮も行います。",
+    "ko": "세션의 모든 단계를 보여 주고, 이름 짓기, 내보내기, 압축도 맡습니다.",
+    "es": "Muestra cada paso de una sesión. También nombra, exporta y compacta sesiones.",
+    "fr": "Affiche chaque étape d’une session. Nomme, exporte et compacte aussi les sessions.",
+    "de": "Zeigt jeden Schritt einer Sitzung. Benennt, exportiert und komprimiert Sitzungen auch."
+  },
   "managedBackends": [
     {
       "id": "trajectory",
@@ -7,9 +26,7 @@
       "entry": "bin/trajectory"
     }
   ],
-  "onDemandServers": [
-    "trajectory"
-  ],
+  "onDemandServers": ["trajectory"],
   "contributes": {
     "themes": [
       {
@@ -29,7 +46,16 @@
   "components": [
     {
       "id": "session-transfers",
-      "title": "Session transfers",
+      "title": "Session import and export",
+      "localizedTitles": {
+        "zh": "会话导入与导出",
+        "zh-TW": "工作階段匯入與匯出",
+        "ja": "セッションの読み込みと書き出し",
+        "ko": "세션 가져오기와 내보내기",
+        "es": "Importar y exportar sesiones",
+        "fr": "Import et export de sessions",
+        "de": "Sitzungen importieren und exportieren"
+      },
       "scope": "client",
       "placement": "clientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",

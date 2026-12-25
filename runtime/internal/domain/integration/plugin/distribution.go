@@ -96,7 +96,9 @@ func (r Release) withinAuthority(previous Release) bool {
 		}
 	}
 	for _, input := range r.declaration.Inputs {
-		if input.Secret && !slices.Contains(previous.declaration.Inputs, input) {
+		if input.Secret && !slices.ContainsFunc(previous.declaration.Inputs, func(old Input) bool {
+			return old.Required == input.Required && old.takesSameValue(input)
+		}) {
 			return false
 		}
 	}

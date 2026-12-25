@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "File watch",
+  "localizedTitles": {
+    "zh": "文件跟进",
+    "zh-TW": "檔案追蹤",
+    "ja": "ファイルの監視",
+    "ko": "파일 추적",
+    "es": "Seguimiento de archivos",
+    "fr": "Suivi des fichiers",
+    "de": "Dateibeobachtung"
+  },
+  "localizedDescriptions": {
+    "zh": "选定的文件有变化时，让智能体开始工作。",
+    "zh-TW": "選定的檔案有變更時，讓代理開始工作。",
+    "ja": "選んだファイルが変わると、エージェントの作業を始めます。",
+    "ko": "선택한 파일이 바뀌면 에이전트가 작업을 시작합니다.",
+    "es": "Pone en marcha al agente cuando cambian los archivos elegidos.",
+    "fr": "Lance l’agent quand les fichiers choisis changent.",
+    "de": "Startet den Agenten, wenn sich ausgewählte Dateien ändern."
+  },
   "managedBackends": [
     {
       "id": "filewatch",

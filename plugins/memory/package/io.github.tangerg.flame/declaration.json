@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Agent memory",
+  "localizedTitles": {
+    "zh": "智能体记忆",
+    "zh-TW": "代理記憶",
+    "ja": "エージェントメモリ",
+    "ko": "에이전트 메모리",
+    "es": "Memoria del agente",
+    "fr": "Mémoire de l’agent",
+    "de": "Agent-Memory"
+  },
+  "localizedDescriptions": {
+    "zh": "跨会话记住事实和偏好。",
+    "zh-TW": "跨工作階段記住事實與偏好。",
+    "ja": "事実や好みを、セッションをまたいで覚えておきます。",
+    "ko": "사실과 선호를 세션이 바뀌어도 기억합니다.",
+    "es": "Recuerda datos y preferencias de una sesión a otra.",
+    "fr": "Retient des faits et des préférences d’une session à l’autre.",
+    "de": "Merkt sich Fakten und Vorlieben über Sitzungen hinweg."
+  },
   "managedBackends": [
     {
       "id": "memory",

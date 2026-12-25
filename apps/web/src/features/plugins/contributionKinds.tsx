@@ -17,7 +17,7 @@ import { SessionSummaryContribution } from "./ui/SessionSummaryContribution";
 import { TOOL_VIEW_OPENER, TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 import { activeLocale } from "@/lib/i18n/index";
 import { type ThemeAccess } from "@/features/theme/public/theme";
 import type { ComponentProps, ComponentType } from "react";
@@ -333,7 +333,7 @@ function contributePlacedComponent(
         id,
         predicate: (tool) => tool.category === entry.toolCategory,
         label: () => ({
-          text: presentationTitle(entry.title, entry.localizedTitles, activeLocale()),
+          text: localizedText(entry.title, entry.localizedTitles, activeLocale()),
         }),
         open: (tool, origin) => {
           lifetime.lifetime.signal.throwIfAborted();
@@ -366,7 +366,7 @@ export function contributeThemes(
     const { background, foreground, accent, muted, border } = theme.colors;
     contributePaletteTheme(themeAccess.preference, lifetime, {
       id: packageScopedId(installation.id, theme.id),
-      label: { text: `${release.summary.name} · ${theme.title}` },
+      label: { text: `${release.summary.title} · ${theme.title}` },
       scheme: theme.scheme,
       palette: { background, foreground, accent, muted, border },
     });

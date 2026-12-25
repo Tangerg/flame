@@ -40,17 +40,20 @@ function retainOpenViewTitles(
   for (const id of open) {
     const current = registered.get(id);
     const retained = previous.get(id);
-    const sameLabel = current?.title === retained?.title ||
-      (typeof current?.title === "object" && typeof retained?.title === "object" &&
+    const sameLabel =
+      current?.title === retained?.title ||
+      (typeof current?.title === "object" &&
+        typeof retained?.title === "object" &&
         current.title.text === retained.title.text);
     if (
       current &&
       (!sameLabel ||
         current.localizedTitles !== retained?.localizedTitles ||
-        current.sourceTitle !== retained?.sourceTitle)
+        current.sourceTitle !== retained?.sourceTitle ||
+        current.localizedSourceTitles !== retained?.localizedSourceTitles)
     ) {
-      const { title, localizedTitles, sourceTitle } = current;
-      next.set(id, { title, localizedTitles, sourceTitle });
+      const { title, localizedTitles, sourceTitle, localizedSourceTitles } = current;
+      next.set(id, { title, localizedTitles, sourceTitle, localizedSourceTitles });
     } else if (retained) {
       next.set(id, retained);
     }
@@ -90,7 +93,7 @@ export function useWorkspaceViewTitles(
     if (view) addressable.set(id, view);
   }
   const labelFor = (view: WorkspaceViewTitle) => labelText(workspaceViewTitle(view, locale), t);
-  const describe = describeWorkspaceViews(addressable.values(), labelFor);
+  const describe = describeWorkspaceViews(addressable.values(), locale, t);
   return (id) => {
     const view = registered.get(id) ?? addressable.get(id);
     if (!view) return undefined;

@@ -153,7 +153,16 @@ export function visualPackage(
   digest: string,
   declarations: Partial<Pick<Release, "servers" | "contributions" | "components" | "points">>,
 ) {
-  const selected = { digest, name, packageVersion: "2.0.0", isolated: false, description: "" };
+  const selected = {
+    digest,
+    name,
+    title: name,
+    description: "",
+    localizedTitles: {},
+    localizedDescriptions: {},
+    packageVersion: "2.0.0",
+    isolated: false,
+  };
   const installation: PluginInstallation = {
     management: "manual",
     id,

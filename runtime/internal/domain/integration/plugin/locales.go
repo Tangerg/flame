@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"golang.org/x/text/language"
@@ -31,7 +30,7 @@ func (b *Builder) AdmitLocale(value Locale) error {
 	if slices.ContainsFunc(b.declaration.Locales, func(current Locale) bool { return current.Tag == value.Tag }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate locale %q", value.Tag)
 	}
-	if value.Title == "" || len(value.Title) > MaxPresentationTitleBytes || !utf8.ValidString(value.Title) {
+	if !validTitle(value.Title) {
 		return refuse(DiagnosticInvalidDeclaration, "locale %q title", value.Tag)
 	}
 	if !ValidResourcePath(value.Entry) || !strings.HasPrefix(value.Entry, Namespace+"/") || !strings.HasSuffix(value.Entry, ".json") {

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Generated interface",
+  "localizedTitles": {
+    "zh": "生成式界面",
+    "zh-TW": "生成式介面",
+    "ja": "生成インターフェース",
+    "ko": "생성형 인터페이스",
+    "es": "Interfaz generada",
+    "fr": "Interface générée",
+    "de": "Generierte Benutzeroberfläche"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体用图表、表单等可操作的界面来回答。",
+    "zh-TW": "讓代理以圖表、表單等可操作的介面回答。",
+    "ja": "グラフやフォームなど、操作できる画面でエージェントが回答できるようにします。",
+    "ko": "에이전트가 차트나 양식처럼 조작할 수 있는 화면으로 답할 수 있게 합니다.",
+    "es": "Permite al agente responder con gráficos, formularios y otros controles que puedes usar.",
+    "fr": "Permet à l’agent de répondre avec des graphiques, des formulaires et d’autres éléments interactifs.",
+    "de": "Lässt den Agenten mit Diagrammen, Formularen und anderen bedienbaren Elementen antworten."
+  },
   "managedBackends": [
     { "id": "genui", "runtime": "node", "entry": "backend/start.mjs" }
   ],

@@ -6,7 +6,7 @@ import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { AgentRow } from "@/ui/agent/index";
 import { Icon, reveal } from "@/ui/index";
 import { HoverTrack, Kbd, vocab, Dropdown } from "@flame/ui";
-import { labelText, useLocale, useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/public/views";
@@ -32,7 +32,7 @@ function ResourcesMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
   const openedFrom = useRef<string | null>(null);
   const views = useWorkspaceViews().filter((view) => view.target === "client");
-  const describe = describeWorkspaceViews(views, (view) => labelText(view.title, t));
+  const describe = describeWorkspaceViews(views, locale, t);
   const resources = views
     .map((view) => ({ id: view.id, label: describe(view).label }))
     .sort((a, b) => a.label.localeCompare(b.label, locale));

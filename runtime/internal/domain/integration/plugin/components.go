@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -210,10 +209,6 @@ func (i Installation) AuthorizeComponent(release Release, digest framevalue.Dige
 	return ClientComponent{}, fmt.Errorf("%w: component %q", ErrNotFound, id)
 }
 
-func validComponentTitle(title string) bool {
-	return title != "" && len(title) <= MaxPresentationTitleBytes && utf8.ValidString(title)
-}
-
 func (c ClientComponent) clone() ClientComponent {
 	c.LocalizedTitles = maps.Clone(c.LocalizedTitles)
 	c.Resources = slices.Clone(c.Resources)
@@ -227,13 +222,11 @@ func (c ClientComponent) clone() ClientComponent {
 }
 
 func (c ClientComponent) validatePresentation() error {
-	if !validComponentTitle(c.Title) || !c.Scope.Valid() || len(c.LocalizedTitles) > maxLocales {
+	if !validTitle(c.Title) || !c.Scope.Valid() {
 		return refuse(DiagnosticInvalidDeclaration, "invalid component %q", c.ID)
 	}
-	for tag, title := range c.LocalizedTitles {
-		if !validTranslationTag(tag) || !validComponentTitle(title) {
-			return refuse(DiagnosticInvalidDeclaration, "invalid localized title for component %q", c.ID)
-		}
+	if !validTranslations(c.LocalizedTitles, validTitle) {
+		return refuse(DiagnosticInvalidDeclaration, "invalid localized title for component %q", c.ID)
 	}
 	return c.validatePlacementFields()
 }

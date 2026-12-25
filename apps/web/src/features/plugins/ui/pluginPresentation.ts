@@ -1,11 +1,12 @@
-import type { PluginClientComponent, Release } from "@flame/runtime-client/wire";
+import type { PluginClientComponent, PluginLabel, Release } from "@flame/runtime-client/wire";
 import { type InstalledPackage, packageScopedId } from "@/features/plugins/adapters/packages";
 import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 
 export interface ListedPlugin {
   readonly installation: InstalledPackage;
   readonly name: string;
+  readonly description: string;
   /** Installed by the person, not with Flame. */
   readonly isOwn: boolean;
   readonly searchText: string;
@@ -18,20 +19,25 @@ const only = (components: readonly PluginClientComponent[], placement: string) =
   return placed.length === 1 ? placed[0] : undefined;
 };
 
+/** What a plugin or a setting is called, and what it is for. */
+export const labelIn = (locale: string, label: PluginLabel) => ({
+  name: localizedText(label.title, label.localizedTitles, locale),
+  description: localizedText(label.description, label.localizedDescriptions, locale),
+});
+
 export function listedPlugin(installation: InstalledPackage, locale: string): ListedPlugin {
   const { id, release, selected, source } = installation;
-  const { components, locales } = release;
-  const settings = only(components, "settingsPane");
-  const view = only(components, "workspaceView");
-  const component = settings ?? view ?? (components.length === 1 ? components[0] : undefined);
-  const language = locales.length === 1 ? locales[0] : undefined;
-  const title = component?.title ?? language?.title ?? selected.name;
-  const name = presentationTitle(title, component?.localizedTitles, locale);
+  const settings = only(release.components, "settingsPane");
+  const view = only(release.components, "workspaceView");
+  const { name, description } = labelIn(locale, selected);
   return {
     installation,
     name,
+    description,
     isOwn: source.kind !== "catalog" || source.catalogId !== DISTRIBUTION,
-    searchText: [name, title, selected.name, selected.description].join("\n").toLowerCase(),
+    searchText: [name, description, selected.title, selected.name, selected.description]
+      .join("\n")
+      .toLowerCase(),
     viewId: view && packageScopedId(id, view.id),
     settingsId: settings && packageScopedId(id, settings.id),
   };
@@ -41,12 +47,12 @@ const CONTENTS = {
   views: ({ components }, locale) =>
     components
       .filter(({ placement }) => placement !== "export")
-      .map(({ title, localizedTitles }) => presentationTitle(title, localizedTitles, locale)),
+      .map(({ title, localizedTitles }) => localizedText(title, localizedTitles, locale)),
   programs: ({ servers }) => servers.map(({ id }) => id),
   skills: ({ skills }) => skills.map(({ name }) => name),
   themes: ({ themes }) => themes.map(({ title }) => title),
   languages: ({ locales }) => locales.map(({ title }) => title),
-  settings: ({ inputs }) => inputs.map(({ id }) => id),
+  settings: ({ inputs }, locale) => inputs.map((input) => labelIn(locale, input).name),
 } as const satisfies Record<string, (release: Release, locale: string) => string[]>;
 
 export type ContentKind = keyof typeof CONTENTS;

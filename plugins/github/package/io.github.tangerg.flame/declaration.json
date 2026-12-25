@@ -1,5 +1,15 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "GitHub",
+  "localizedDescriptions": {
+    "zh": "读取 GitHub 内容，管理 issue 和 PR，并复审代码。",
+    "zh-TW": "讀取 GitHub 內容，管理 issue 與 PR，並複審程式碼。",
+    "ja": "GitHub の内容を読み、Issue やプルリクエストを管理し、コードをレビューします。",
+    "ko": "GitHub의 내용을 읽고, 이슈와 풀 리퀘스트를 관리하며, 코드를 검토합니다.",
+    "es": "Consulta GitHub, gestiona issues y pull requests, y revisa el código.",
+    "fr": "Consulte GitHub, gère les issues et les pull requests, et relit le code.",
+    "de": "Liest aus GitHub, verwaltet Issues und Pull Requests und prüft Code."
+  },
   "managedBackends": [
     {
       "id": "github",
@@ -11,6 +21,26 @@
   "inputs": [
     {
       "id": "token",
+      "title": "Access token",
+      "localizedTitles": {
+        "zh": "访问令牌",
+        "zh-TW": "存取權杖",
+        "ja": "アクセストークン",
+        "ko": "액세스 토큰",
+        "es": "Token de acceso",
+        "fr": "Jeton d’accès",
+        "de": "Zugriffstoken"
+      },
+      "description": "A GitHub token. Without it, only public content can be read.",
+      "localizedDescriptions": {
+        "zh": "GitHub 令牌。不填时只能读取公开内容。",
+        "zh-TW": "GitHub 權杖。未填寫時只能讀取公開內容。",
+        "ja": "GitHub のトークン。ない場合は公開コンテンツだけを読めます。",
+        "ko": "GitHub 토큰입니다. 없으면 공개된 내용만 읽을 수 있습니다.",
+        "es": "Un token de GitHub. Sin él solo se puede leer el contenido público.",
+        "fr": "Un jeton GitHub. Sans lui, seul le contenu public est lisible.",
+        "de": "Ein GitHub-Token. Ohne ihn lassen sich nur öffentliche Inhalte lesen."
+      },
       "server": "github",
       "key": "GITHUB_TOKEN",
       "secret": true,
@@ -18,6 +48,26 @@
     },
     {
       "id": "review-checks",
+      "title": "Review checks",
+      "localizedTitles": {
+        "zh": "复审检查",
+        "zh-TW": "複審檢查",
+        "ja": "レビュー時のチェック",
+        "ko": "검토 시 검사",
+        "es": "Comprobaciones de la revisión",
+        "fr": "Contrôles de la revue",
+        "de": "Prüfbefehle"
+      },
+      "description": "A JSON object with the commands a review runs for each repository: {\"owner/repo\": {\"environment\": …, \"checks\": […]}}.",
+      "localizedDescriptions": {
+        "zh": "JSON 对象，填写每个仓库复审时运行的命令：{\"owner/repo\": {\"environment\": …, \"checks\": […]}}。",
+        "zh-TW": "JSON 物件，填寫每個儲存庫複審時執行的命令：{\"owner/repo\": {\"environment\": …, \"checks\": […]}}。",
+        "ja": "リポジトリごとにレビューで実行するコマンドを示す JSON オブジェクト: {\"owner/repo\": {\"environment\": …, \"checks\": […]}}",
+        "ko": "저장소마다 검토할 때 실행할 명령을 적은 JSON 객체입니다: {\"owner/repo\": {\"environment\": …, \"checks\": […]}}",
+        "es": "Un objeto JSON con los comandos que ejecuta la revisión en cada repositorio: {\"owner/repo\": {\"environment\": …, \"checks\": […]}}.",
+        "fr": "Un objet JSON avec les commandes que la revue exécute pour chaque dépôt : {\"owner/repo\": {\"environment\": …, \"checks\": […]}}.",
+        "de": "Ein JSON-Objekt mit den Befehlen, die eine Prüfung je Repository ausführt: {\"owner/repo\": {\"environment\": …, \"checks\": […]}}."
+      },
       "server": "github",
       "key": "GITHUB_REVIEW_CHECKS",
       "secret": false,
@@ -25,6 +75,26 @@
     },
     {
       "id": "webhook-port",
+      "title": "Webhook port",
+      "localizedTitles": {
+        "zh": "Webhook 端口",
+        "zh-TW": "Webhook 連接埠",
+        "ja": "Webhook のポート",
+        "ko": "Webhook 포트",
+        "es": "Puerto del webhook",
+        "fr": "Port du webhook",
+        "de": "Webhook-Port"
+      },
+      "description": "The port on this computer where GitHub’s events arrive. Needs the webhook secret.",
+      "localizedDescriptions": {
+        "zh": "本机接收 GitHub 事件的端口。需要同时填写 Webhook 密钥。",
+        "zh-TW": "本機接收 GitHub 事件的連接埠。需要同時填寫 Webhook 密鑰。",
+        "ja": "GitHub のイベントを受け取る、このコンピューターのポート。Webhook のシークレットも必要です。",
+        "ko": "GitHub 이벤트를 받는 이 컴퓨터의 포트입니다. Webhook 비밀 키도 필요합니다.",
+        "es": "El puerto de este equipo al que llegan los eventos de GitHub. Requiere el secreto del webhook.",
+        "fr": "Le port de cet ordinateur où arrivent les événements GitHub. Nécessite le secret du webhook.",
+        "de": "Der Port dieses Computers, an dem die Ereignisse von GitHub ankommen. Benötigt das Webhook-Geheimnis."
+      },
       "server": "github",
       "key": "GITHUB_WEBHOOK_PORT",
       "secret": false,
@@ -32,6 +102,26 @@
     },
     {
       "id": "webhook-secret",
+      "title": "Webhook secret",
+      "localizedTitles": {
+        "zh": "Webhook 密钥",
+        "zh-TW": "Webhook 密鑰",
+        "ja": "Webhook のシークレット",
+        "ko": "Webhook 비밀 키",
+        "es": "Secreto del webhook",
+        "fr": "Secret du webhook",
+        "de": "Webhook-Geheimnis"
+      },
+      "description": "The secret set in the GitHub App.",
+      "localizedDescriptions": {
+        "zh": "GitHub App 里设置的密钥。",
+        "zh-TW": "GitHub App 中設定的密鑰。",
+        "ja": "GitHub App で設定したシークレット。",
+        "ko": "GitHub App에서 설정한 비밀 키입니다.",
+        "es": "El secreto definido en la GitHub App.",
+        "fr": "Le secret défini dans la GitHub App.",
+        "de": "Das in der GitHub App festgelegte Geheimnis."
+      },
       "server": "github",
       "key": "GITHUB_WEBHOOK_SECRET",
       "secret": true,
@@ -49,7 +139,16 @@
   "components": [
     {
       "id": "checkout-review",
-      "title": "Checkout pull request",
+      "title": "Pull request of this branch",
+      "localizedTitles": {
+        "zh": "当前分支的 PR",
+        "zh-TW": "目前分支的 PR",
+        "ja": "現在のブランチのプルリクエスト",
+        "ko": "현재 브랜치의 풀 리퀘스트",
+        "es": "Pull request de esta rama",
+        "fr": "Pull request de cette branche",
+        "de": "Pull Request dieses Branches"
+      },
       "scope": "client",
       "placement": "sessionSummary",
       "entry": "io.github.tangerg.flame/components/component.js",

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.knowledgebase",
   "version": "4.0.0",
-  "description": "Indexes user documents in a private store and retrieves cited chunks through the configured embedding role.",
+  "description": "Keeps a project’s documents and finds passages the agent can cite.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

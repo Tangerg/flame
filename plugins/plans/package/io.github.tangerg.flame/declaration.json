@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Plans",
+  "localizedTitles": {
+    "zh": "计划",
+    "zh-TW": "計畫",
+    "ja": "計画",
+    "ko": "계획",
+    "es": "Planes",
+    "fr": "Plans",
+    "de": "Pläne"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体分步骤计划工作，并显示进度。",
+    "zh-TW": "讓代理分步驟規劃工作，並顯示進度。",
+    "ja": "エージェントが作業をステップに分けて計画し、進み具合を表示します。",
+    "ko": "에이전트가 작업을 단계로 계획하고 진행 상황을 보여 줍니다.",
+    "es": "Permite al agente planificar su trabajo por pasos y muestra el avance.",
+    "fr": "Permet à l’agent de planifier son travail par étapes et montre l’avancement.",
+    "de": "Lässt den Agenten seine Arbeit in Schritten planen und zeigt den Fortschritt."
+  },
   "managedBackends": [
     {
       "id": "plans",

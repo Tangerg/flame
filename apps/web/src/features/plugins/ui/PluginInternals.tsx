@@ -30,7 +30,7 @@ function Requirements({ contribution }: { contribution: PluginContribution }) {
   const bindings = useRequirements(contribution.source);
   const installed = usePackages();
   const provider = (id: string) =>
-    installed.data?.find((installation) => installation.id === id)?.selected.name ?? id;
+    installed.data?.find((installation) => installation.id === id)?.selected.title ?? id;
   return (
     <>
       {bindings.error && (

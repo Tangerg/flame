@@ -204,8 +204,8 @@ export function registerPackageContributions(
         if (result.status === "fulfilled") installations.push(result.value);
         else failures.set(rows[index]!.id, result.reason);
       });
-      const names = new Map(rows.map(({ id, selected }) => [id, selected.name]));
-      return { installations, failures, names };
+      const labels = new Map(rows.map(({ id, selected }) => [id, selected]));
+      return { installations, failures, labels };
     }, caller);
   scope.add(DATA_PROVIDER, {
     key: PACKAGES_KEY,
@@ -296,14 +296,14 @@ export function registerPackageContributions(
           });
           if (signal.aborted) return;
           if (!read) continue;
-          const { installations, failures, names } = read;
+          const { installations, failures, labels } = read;
           withdrawSettlement();
           await reconcile(installations, failures);
           if (signal.aborted) return;
           const issues = new Map<string, PackageRealizationFailure>();
           for (const [id, error] of failures) {
             issues.set(id, {
-              name: names.get(id),
+              label: labels.get(id),
               reason: failureMessage(error),
               retry: requestRefresh,
             });

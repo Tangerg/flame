@@ -9,6 +9,7 @@ import {
   type Dependency,
   type PluginClientComponent,
   type PluginInstallation,
+  type PluginLabel,
   type Release,
   type ReleaseID,
   type Role,
@@ -61,9 +62,8 @@ export function installedWorkspaceViewTitle(
   return {
     title: { text: entry.title },
     localizedTitles: entry.localizedTitles,
-    sourceTitle: installation.selected.name
-      .replace(/[.-]+/g, " ")
-      .replace(/\b[a-z]/g, (initial) => initial.toUpperCase()),
+    sourceTitle: installation.selected.title,
+    localizedSourceTitles: installation.selected.localizedTitles,
   };
 }
 
@@ -116,7 +116,7 @@ export interface PackageOperations {
 
 export interface PackageRealizationFailure {
   /** The one package that failed, or none when all of them did. */
-  readonly name?: string;
+  readonly label?: PluginLabel;
   readonly reason: string;
   readonly retry?: () => void;
 }

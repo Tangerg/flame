@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.hooks",
   "version": "1.1.1",
-  "description": "Trusted lifecycle rule discovery and bounded shell command execution.",
+  "description": "Runs your own shell commands at set moments, such as after each tool call.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

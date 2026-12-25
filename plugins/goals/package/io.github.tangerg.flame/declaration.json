@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Goals",
+  "localizedTitles": {
+    "zh": "目标",
+    "zh-TW": "目標",
+    "ja": "目標",
+    "ko": "목표",
+    "es": "Objetivos",
+    "fr": "Objectifs",
+    "de": "Ziele"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体持续工作，直到达成你设定的目标。",
+    "zh-TW": "讓代理持續工作，直到達成你設定的目標。",
+    "ja": "設定した目標を達成するまで、エージェントが作業を続けます。",
+    "ko": "정한 목표에 도달할 때까지 에이전트가 계속 작업합니다.",
+    "es": "Mantiene al agente trabajando hasta alcanzar el objetivo que fijes.",
+    "fr": "Fait travailler l’agent jusqu’à ce que l’objectif fixé soit atteint.",
+    "de": "Lässt den Agenten weiterarbeiten, bis dein Ziel erreicht ist."
+  },
   "managedBackends": [
     {
       "id": "goals",
@@ -7,9 +26,7 @@
       "entry": "bin/goals"
     }
   ],
-  "onDemandServers": [
-    "goals"
-  ],
+  "onDemandServers": ["goals"],
   "components": [
     {
       "id": "edit-objective",

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Coding prompts",
+  "localizedTitles": {
+    "zh": "编程提示词",
+    "zh-TW": "程式開發提示詞",
+    "ja": "コーディング用プロンプト",
+    "ko": "코딩 프롬프트",
+    "es": "Prompts de programación",
+    "fr": "Prompts de programmation",
+    "de": "Programmierprompts"
+  },
+  "localizedDescriptions": {
+    "zh": "输入时提示常用的编程请求，例如 /explain。",
+    "zh-TW": "輸入時提示常用的程式開發請求，例如 /explain。",
+    "ja": "入力中に、/explain など、よく使うコーディングの依頼を提案します。",
+    "ko": "입력하는 동안 /explain 같은 자주 쓰는 코딩 요청을 제안합니다.",
+    "es": "Sugiere peticiones de programación habituales, como /explain, mientras escribes.",
+    "fr": "Suggère des demandes de programmation courantes, comme /explain, pendant la saisie.",
+    "de": "Schlägt beim Tippen häufige Programmieranfragen wie /explain vor."
+  },
   "components": [
     {
       "id": "coding-prompts",

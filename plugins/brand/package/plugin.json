@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.brand",
   "version": "1.0.0",
-  "description": "Brand identity artwork, colors and exact original PNG downloads.",
+  "description": "Shows Flame’s logo and colors, with the original images to download.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

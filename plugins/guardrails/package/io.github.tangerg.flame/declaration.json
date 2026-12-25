@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Protected phrases",
+  "localizedTitles": {
+    "zh": "敏感词拦截",
+    "zh-TW": "敏感詞攔截",
+    "ja": "保護する語句",
+    "ko": "보호 문구",
+    "es": "Frases protegidas",
+    "fr": "Expressions protégées",
+    "de": "Geschützte Ausdrücke"
+  },
+  "localizedDescriptions": {
+    "zh": "请求里含有你设定的词句时，不发送给模型。",
+    "zh-TW": "請求含有你設定的詞句時，不傳送給模型。",
+    "ja": "指定した語句を含むリクエストを、モデルに送る前に止めます。",
+    "ko": "지정한 문구가 들어 있는 요청을 모델에 보내기 전에 막습니다.",
+    "es": "Detiene las peticiones al modelo que contienen las frases que proteges.",
+    "fr": "Bloque les requêtes au modèle qui contiennent les expressions que vous protégez.",
+    "de": "Hält Anfragen an das Modell auf, die von dir geschützte Ausdrücke enthalten."
+  },
   "managedBackends": [
     {
       "id": "guardrails",
@@ -8,9 +27,7 @@
       "entry": "bin/guardrails"
     }
   ],
-  "onDemandServers": [
-    "guardrails"
-  ],
+  "onDemandServers": ["guardrails"],
   "contributions": [
     {
       "id": "guardrails-policy",

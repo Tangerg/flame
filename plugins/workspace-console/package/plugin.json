@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.workspace-console",
   "version": "1.0.0",
-  "description": "Use an interactive terminal and browser beside a Flame session.",
+  "description": "Opens a terminal and a browser beside the conversation.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

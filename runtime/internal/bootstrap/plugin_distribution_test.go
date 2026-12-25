@@ -102,7 +102,7 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 			t.Fatalf("installation identity or new target lost for %s: %+v", name, current)
 		}
 		if name == locale.Selected.Name {
-			if current.Management != protocol.PluginManual || current.Version != pinned.Version || current.Selected != locale.Selected {
+			if current.Management != protocol.PluginManual || current.Version != pinned.Version || current.Selected.Digest != locale.Selected.Digest {
 				t.Fatalf("manual pin was overridden: %+v", current)
 			}
 			continue
@@ -139,7 +139,7 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	}
 	enrollment := protocol.SetPluginManagementRequest{ReleaseID: selectedRelease(pinned), Version: pinned.Version, Management: protocol.PluginDistribution}
 	enrolled := r.must(delivery.PluginsSetManagement, enrollment, fixtureCommandKey("follow-locale")).(*protocol.PluginInstallation)
-	if enrolled.Selected != pinned.Selected || enrolled.Management != protocol.PluginDistribution {
+	if enrolled.Selected.Digest != pinned.Selected.Digest || enrolled.Management != protocol.PluginDistribution {
 		t.Fatal("enrollment also selected a release")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -148,6 +148,38 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	}
 	if r.role("memory").Version != active.Version || r.installation(memory.ID).Version != second["flame.memory"].Version || r.composition(ref).Version != current.Version {
 		t.Fatal("unchanged restart advanced an installation or binding")
+	}
+}
+
+func TestDistributionKeepsTheValueOfARewordedSetting(t *testing.T) {
+	cfg := distributionRuntime(t, `{"packages":{"web":false},"providers":[],"workspaceTools":"read-only"}`)
+	r := poMCPOpen(t, cfg)
+	const setting, hosts = "http-allowed-hosts", "docs.example.test"
+	first := listedInstallations(r)["flame.web"]
+	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
+		ReleaseID: selectedRelease(&first), Version: first.Version,
+		Inputs: map[string]protocol.SecretEdit{setting: {Op: protocol.SecretSet, Value: new(hosts)}},
+	}, "allow-documentation-host")
+	r.close()
+
+	source := filepath.Join(cfg.deployment.PluginDirectory(), "web")
+	path := filepath.Join(source, testDeclarationPath)
+	before := testsupport.Must(os.ReadFile(path))
+	reworded := bytes.Replace(before, []byte("Hosts for direct requests"), []byte("Hosts to read without a search service"), 1)
+	if bytes.Equal(before, reworded) {
+		t.Fatal("the package does not declare the wording this test changes")
+	}
+	if err := os.WriteFile(path, reworded, 0600); err != nil {
+		t.Fatal(err)
+	}
+	authorPluginPackage(t, source)
+	r = reopenPluginRuntime(t, r, &cfg)
+	current := r.pluginInstallation(first.ID)
+	if current.Selected.Digest == first.Selected.Digest || current.Selected.Digest != current.DistributionDigest {
+		t.Fatalf("a reworded setting held back the new distribution: %+v", current.PluginInstallation)
+	}
+	if value := current.Inputs[setting].Value; value == nil || *value != hosts {
+		t.Fatalf("a reworded setting lost its value: %+v", current.Inputs[setting])
 	}
 }
 
@@ -178,11 +210,11 @@ func TestDistributionDefersOnlyRetainedWorkAndRespectsStaging(t *testing.T) {
 	rebuildPackage(t, brandDir)
 	r = reopenPluginRuntime(t, r, &cfg)
 	retained := r.installation(memory.ID)
-	if retained.Version != memory.Version || retained.Selected != memory.Selected || retained.DistributionDigest == memory.Selected.Digest {
+	if retained.Version != memory.Version || retained.Selected.Digest != memory.Selected.Digest || retained.DistributionDigest == memory.Selected.Digest {
 		t.Fatal("distribution displaced an unconfirmed command's original release")
 	}
 	pending := r.installation(brand.ID)
-	if pending.Version != staged.Version || pending.Staged == nil || *pending.Staged != *staged.Staged || pending.DistributionDigest == pending.Staged.Digest {
+	if pending.Version != staged.Version || pending.Staged == nil || pending.Staged.Digest != staged.Staged.Digest || pending.DistributionDigest == pending.Staged.Digest {
 		t.Fatal("startup consumed or overwrote a staged candidate")
 	}
 	chosen := r.must(delivery.PluginsSelect, selectStaged(pending), fixtureCommandKey("select-user-archive")).(*protocol.PluginInstallation)
@@ -193,7 +225,7 @@ func TestDistributionDefersOnlyRetainedWorkAndRespectsStaging(t *testing.T) {
 	r.poMCPTools(server, memoryToolsReady)
 	r.must(delivery.PluginsCall, request, fixtureCommandKey("withheld-response"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	if r.installation(brand.ID).Selected != chosen.Selected || r.installation(memory.ID).Selected.Digest != retained.DistributionDigest {
+	if r.installation(brand.ID).Selected.Digest != chosen.Selected.Digest || r.installation(memory.ID).Selected.Digest != retained.DistributionDigest {
 		t.Fatal("startup failed to distinguish pinned and released work")
 	}
 	r.poMCPTools(server, memoryToolsReady)
@@ -223,7 +255,7 @@ func TestChangedContractRequiresSeparateReleaseAndBindingDecisions(t *testing.T)
 	digest := authorPluginPackage(t, dir).String()
 	r = reopenPluginRuntime(t, r, &cfg)
 	retained := r.installation(guard.ID)
-	if retained.DistributionDigest != digest || retained.Selected != guard.Selected || retained.Version != guard.Version {
+	if retained.DistributionDigest != digest || retained.Selected.Digest != guard.Selected.Digest || retained.Version != guard.Version {
 		t.Fatalf("modified contract advanced without review: %s -> %s, target %s", guard.Selected.Digest, retained.Selected.Digest, retained.DistributionDigest)
 	}
 	staged := r.must(delivery.PluginsStage, r.stage(guard.ID, dir), fixtureCommandKey("stage-revised-input")).(*protocol.PluginInstallation)
@@ -264,7 +296,7 @@ func TestDistributionDoesNotRedirectAnInstalledFileRenderer(t *testing.T) {
 	target := authorPluginPackage(t, dir).String()
 	r = reopenPluginRuntime(t, r, &cfg)
 	current := r.installation(original.ID)
-	if current.Selected != original.Selected || current.Version != original.Version || current.DistributionDigest != target || target == original.Selected.Digest {
+	if current.Selected.Digest != original.Selected.Digest || current.Version != original.Version || current.DistributionDigest != target || target == original.Selected.Digest {
 		t.Fatal("a renderer cannot gain access to a new file type on automatic update")
 	}
 	staged := r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: current.ID, Version: current.Version, Source: protocol.PackageSource{

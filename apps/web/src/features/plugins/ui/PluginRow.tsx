@@ -107,7 +107,7 @@ export function PluginRow({
   const t = useT();
   const menu = useRef<HTMLButtonElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const { installation, isOwn, name } = plugin;
+  const { description, installation, isOwn, name } = plugin;
   const { enabled, release, selected } = installation;
   const held = isHeld(command) || operations.signal.aborted;
   const update = waitingUpdate(plugin);
@@ -138,11 +138,8 @@ export function PluginRow({
               }
               description={
                 isExpanded
-                  ? selected.description
-                  : isOwn &&
-                    selected.description && (
-                      <RecordExcerpt lines={1}>{selected.description}</RecordExcerpt>
-                    )
+                  ? description
+                  : description && <RecordExcerpt lines={1}>{description}</RecordExcerpt>
               }
             />
             <Disclosure.Indicator />

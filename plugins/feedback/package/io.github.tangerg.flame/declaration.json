@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Response ratings",
+  "localizedTitles": {
+    "zh": "回复评价",
+    "zh-TW": "回覆評價",
+    "ja": "回答の評価",
+    "ko": "응답 평가",
+    "es": "Valoración de respuestas",
+    "fr": "Évaluation des réponses",
+    "de": "Bewertung von Antworten"
+  },
+  "localizedDescriptions": {
+    "zh": "评价智能体的回复，并附上说明。",
+    "zh-TW": "評價代理的回覆，並附上說明。",
+    "ja": "エージェントの回答を評価し、コメントを残せます。",
+    "ko": "에이전트의 응답을 평가하고 의견을 남길 수 있습니다.",
+    "es": "Permite valorar las respuestas del agente y dejar un comentario.",
+    "fr": "Permet d’évaluer les réponses de l’agent et de laisser un commentaire.",
+    "de": "Lässt dich Antworten des Agenten bewerten und kommentieren."
+  },
   "managedBackends": [
     {
       "id": "feedback",
@@ -8,9 +27,7 @@
       "entry": "bin/feedback"
     }
   ],
-  "onDemandServers": [
-    "feedback"
-  ],
+  "onDemandServers": ["feedback"],
   "contributions": [
     {
       "id": "feedback",

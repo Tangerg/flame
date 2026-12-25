@@ -132,6 +132,41 @@ for (const [plugin, dir] of catalogs) {
   }
 }
 
+const languages = LOCALES.slice(1).sort().join();
+const inEveryLanguage = (texts) =>
+  Object.keys(texts).sort().join() === languages;
+
+// A title without translations is a name that no language changes.
+function checkLabel(label, { title, localizedTitles, localizedDescriptions }) {
+  if (!title) failures.push(`${label}: no title`);
+  if (localizedTitles && !inEveryLanguage(localizedTitles))
+    failures.push(`${label}: "${title}" is not in every language`);
+  if (localizedDescriptions && !inEveryLanguage(localizedDescriptions))
+    failures.push(`${label}: the description is not in every language`);
+}
+
+let declarations = 0;
+for (const { name } of readdirSync(root, { withFileTypes: true })) {
+  const file = join(
+    root,
+    name,
+    "package/io.github.tangerg.flame/declaration.json",
+  );
+  if (!existsSync(file)) continue;
+  declarations++;
+  const declaration = JSON.parse(readFileSync(file, "utf8"));
+  const described = [[name, declaration]].concat(
+    (declaration.inputs ?? []).map((input) => [`${name}/${input.id}`, input]),
+  );
+  for (const [label, item] of described) {
+    checkLabel(label, item);
+    if (!item.localizedDescriptions)
+      failures.push(`${label}: no description in other languages`);
+  }
+  for (const component of declaration.components ?? [])
+    checkLabel(`${name}/${component.id}`, component);
+}
+
 if (failures.length) {
   console.error(
     "check-i18n: plugin catalog problems\n" +
@@ -140,5 +175,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `check-i18n: ${catalogs.length} component catalog(s) complete across ${LOCALES.length} locales`,
+  `check-i18n: ${catalogs.length} component catalog(s) and ${declarations} declaration(s) complete across ${LOCALES.length} locales`,
 );

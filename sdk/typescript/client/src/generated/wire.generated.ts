@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.4d48a114aeb11865498fffb6e3e33bdc5791c85f438b98189f9c77b51fb9b9da";
+export const PROTOCOL_VERSION = "flame.rpc.16598b832c7d841d4cd622de3b9b6412cd4a8029119c8e88fe11f748587f7dc7";
 
 export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -721,9 +721,13 @@ export type CancellationState = "requested" | "alreadyStopping" | "alreadyEnded"
 
 export interface CatalogEntry {
   catalogId: string;
+  description: string;
   entryId: string;
+  localizedDescriptions: Record<string, string>;
+  localizedTitles: Record<string, string>;
   name: string;
   sha256: string;
+  title: string;
   trusted: boolean;
   version: string;
 }
@@ -2242,11 +2246,15 @@ export interface PluginFailure {
 }
 
 export interface PluginInput {
+  description: string;
   id: string;
   key: string;
+  localizedDescriptions: Record<string, string>;
+  localizedTitles: Record<string, string>;
   required: boolean;
   secret: boolean;
   serverId: string;
+  title: string;
 }
 
 export type PluginInputState =
@@ -2272,6 +2280,13 @@ export interface PluginInstallation {
   staged?: ReleaseSummary;
   unavailableBackends: string[];
   version: string;
+}
+
+export interface PluginLabel {
+  description: string;
+  localizedDescriptions: Record<string, string>;
+  localizedTitles: Record<string, string>;
+  title: string;
 }
 
 export interface PluginLocale {
@@ -2741,8 +2756,11 @@ export interface ReleaseSummary {
   description: string;
   digest: string;
   isolated: boolean;
+  localizedDescriptions: Record<string, string>;
+  localizedTitles: Record<string, string>;
   name: string;
   packageVersion: string;
+  title: string;
 }
 
 export interface RememberChoice {

@@ -1,9 +1,37 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Notifications",
+  "localizedTitles": {
+    "zh": "通知",
+    "zh-TW": "通知",
+    "ja": "通知",
+    "ko": "알림",
+    "es": "Notificaciones",
+    "fr": "Notifications",
+    "de": "Benachrichtigungen"
+  },
+  "localizedDescriptions": {
+    "zh": "智能体完成工作时，用通知或声音提醒你。",
+    "zh-TW": "代理完成工作時，以通知或聲音提醒你。",
+    "ja": "エージェントの作業が終わると、通知や音で知らせます。",
+    "ko": "에이전트가 작업을 마치면 알림이나 소리로 알려 줍니다.",
+    "es": "Te avisa con una notificación o un sonido cuando el agente termina.",
+    "fr": "Vous prévient par une notification ou un son quand l’agent a terminé.",
+    "de": "Meldet mit einer Benachrichtigung oder einem Ton, wenn der Agent fertig ist."
+  },
   "components": [
     {
       "id": "completion-notifications",
       "title": "Completion notifications",
+      "localizedTitles": {
+        "zh": "完成通知",
+        "zh-TW": "完成通知",
+        "ja": "完了通知",
+        "ko": "완료 알림",
+        "es": "Avisos de finalización",
+        "fr": "Notifications de fin",
+        "de": "Abschlussbenachrichtigungen"
+      },
       "scope": "client",
       "placement": "sharedClientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",

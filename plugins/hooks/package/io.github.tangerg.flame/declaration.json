@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Lifecycle hooks",
+  "localizedTitles": {
+    "zh": "生命周期钩子",
+    "zh-TW": "生命週期掛鉤",
+    "ja": "ライフサイクルフック",
+    "ko": "수명 주기 훅",
+    "es": "Hooks del ciclo de vida",
+    "fr": "Hooks du cycle de vie",
+    "de": "Lifecycle-Hooks"
+  },
+  "localizedDescriptions": {
+    "zh": "在特定时刻运行你的 shell 命令，例如每次调用工具之后。",
+    "zh-TW": "在特定時機執行你的 shell 命令，例如每次呼叫工具之後。",
+    "ja": "ツールの呼び出し後など、決まったタイミングで自分のシェルコマンドを実行します。",
+    "ko": "도구 호출 후처럼 정해진 시점에 직접 만든 셸 명령을 실행합니다.",
+    "es": "Ejecuta tus propios comandos de shell en momentos definidos, como después de cada llamada a una herramienta.",
+    "fr": "Exécute vos commandes shell à des moments définis, par exemple après chaque appel d’outil.",
+    "de": "Führt deine eigenen Shell-Befehle zu festen Zeitpunkten aus, etwa nach jedem Werkzeugaufruf."
+  },
   "managedBackends": [
     {
       "id": "hooks",
@@ -8,9 +27,7 @@
       "entry": "bin/hooks"
     }
   ],
-  "onDemandServers": [
-    "hooks"
-  ],
+  "onDemandServers": ["hooks"],
   "components": [
     {
       "id": "settings",

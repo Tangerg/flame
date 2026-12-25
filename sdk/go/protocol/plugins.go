@@ -120,7 +120,18 @@ type PackageSource struct {
 	Ref       string            `json:"ref,omitempty"`
 	SHA256    string            `json:"sha256"`
 }
+
+// PluginLabel is what people read about a plugin or one of its settings. Title
+// and Description are in English, the localized forms go by language tag.
+type PluginLabel struct {
+	Title                 string            `json:"title"`
+	Description           string            `json:"description"`
+	LocalizedTitles       map[string]string `json:"localizedTitles"`
+	LocalizedDescriptions map[string]string `json:"localizedDescriptions"`
+}
+
 type CatalogEntry struct {
+	PluginLabel
 	CatalogID string `json:"catalogId"`
 	EntryID   string `json:"entryId"`
 	Name      string `json:"name"`
@@ -246,10 +257,10 @@ type ReleaseID struct {
 }
 
 type ReleaseSummary struct {
+	PluginLabel
 	Digest         string `json:"digest"`
 	Name           string `json:"name"`
 	PackageVersion string `json:"packageVersion"`
-	Description    string `json:"description"`
 	Isolated       bool   `json:"isolated"`
 }
 
@@ -315,6 +326,7 @@ type PluginServerDeclaration struct {
 	OnDemand bool                 `json:"onDemand"`
 }
 type PluginInput struct {
+	PluginLabel
 	ID       string `json:"id"`
 	Secret   bool   `json:"secret"`
 	Required bool   `json:"required"`

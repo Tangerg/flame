@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.a2a",
   "version": "1.0.0",
-  "description": "Remote agent messages, durable task bindings and cancellation through A2A.",
+  "description": "Hands work to agents on other servers over the A2A protocol.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

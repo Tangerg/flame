@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "MCP servers",
+  "localizedTitles": {
+    "zh": "MCP 服务器",
+    "zh-TW": "MCP 伺服器",
+    "ja": "MCP サーバー",
+    "ko": "MCP 서버",
+    "es": "Servidores MCP",
+    "fr": "Serveurs MCP",
+    "de": "MCP-Server"
+  },
+  "localizedDescriptions": {
+    "zh": "连接外部 MCP 服务器，让智能体使用它们的工具。",
+    "zh-TW": "連接外部 MCP 伺服器，讓代理使用它們的工具。",
+    "ja": "外部の MCP サーバーに接続し、そのツールをエージェントが使えるようにします。",
+    "ko": "외부 MCP 서버를 연결해 에이전트가 그 도구를 쓸 수 있게 합니다.",
+    "es": "Conecta servidores MCP externos para que el agente use sus herramientas.",
+    "fr": "Connecte des serveurs MCP externes pour que l’agent utilise leurs outils.",
+    "de": "Verbindet externe MCP-Server, damit der Agent deren Werkzeuge nutzen kann."
+  },
   "managedBackends": [
     {
       "id": "connector",

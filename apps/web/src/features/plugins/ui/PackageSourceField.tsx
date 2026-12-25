@@ -6,6 +6,7 @@ import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
+import { labelIn } from "./pluginPresentation";
 
 const entryKey = ({ catalogId, entryId, sha256 }: Exclude<PackageChoice, File>) =>
   tupleKey(catalogId, entryId, sha256);
@@ -34,6 +35,7 @@ export function PackageSourceField({
   const entries = catalog.data?.filter(offers) ?? [];
   const file = value instanceof File ? value : undefined;
   const entry = value instanceof File ? undefined : value;
+  const chosen = entry && entries.find((row) => entryKey(row) === entryKey(entry));
   return (
     <>
       {catalog.error && (
@@ -61,7 +63,11 @@ export function PackageSourceField({
         />
       </FormField>
       {entries.length > 0 && (
-        <FormField label={t("plugins.catalog")} error={entry && error}>
+        <FormField
+          label={t("plugins.catalog")}
+          hint={!isVersion && chosen && labelIn(locale, chosen).description}
+          error={entry && error}
+        >
           <Select
             placeholder={t(isVersion ? "plugins.catalog.chooseVersion" : "plugins.catalog.choose")}
             search={{ label: t("plugins.search"), empty: t("plugins.search.none") }}
@@ -71,7 +77,7 @@ export function PackageSourceField({
             options={entries.map((row) => ({
               value: entryKey(row),
               label: [
-                !isVersion && row.name,
+                !isVersion && labelIn(locale, row).name,
                 row.version,
                 row.catalogId !== DISTRIBUTION && row.catalogId,
               ]

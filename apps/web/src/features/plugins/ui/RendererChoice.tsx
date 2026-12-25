@@ -2,7 +2,7 @@ import { Select, SkeletonText } from "@flame/ui";
 import { useCallback, type ReactNode } from "react";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 import type { PresentationKind } from "@/features/plugins/adapters/presentationPreferences";
 
 interface Renderer {
@@ -67,7 +67,7 @@ export function useRendererResolver(kind: RendererKind) {
 export function useRendererTitle() {
   const locale = useLocale();
   return (renderer: Renderer) =>
-    presentationTitle(labelText(renderer.title), renderer.localizedTitles, locale);
+    localizedText(labelText(renderer.title), renderer.localizedTitles, locale);
 }
 
 function RendererPicker({

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Brand identity",
+  "localizedTitles": {
+    "zh": "品牌标识",
+    "zh-TW": "品牌識別",
+    "ja": "ブランドアイデンティティ",
+    "ko": "브랜드 아이덴티티",
+    "es": "Identidad de marca",
+    "fr": "Identité visuelle",
+    "de": "Markenidentität"
+  },
+  "localizedDescriptions": {
+    "zh": "展示 Flame 的标志和配色，可下载原图。",
+    "zh-TW": "展示 Flame 的標誌與配色，可下載原圖。",
+    "ja": "Flame のロゴと配色を紹介し、元の画像をダウンロードできます。",
+    "ko": "Flame 로고와 색상을 보여 주고 원본 이미지를 내려받을 수 있습니다.",
+    "es": "Muestra el logotipo y los colores de Flame, con las imágenes originales para descargar.",
+    "fr": "Présente le logo et les couleurs de Flame, avec les images d’origine à télécharger.",
+    "de": "Zeigt Logo und Farben von Flame und bietet die Originalbilder zum Herunterladen an."
+  },
   "components": [
     {
       "id": "brand",

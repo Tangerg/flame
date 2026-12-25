@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.github",
   "version": "3.0.0",
-  "description": "Read GitHub resources and manage issues, comments, pull requests, reviews and guarded merges through one installed backend with durable original-command receipts.",
+  "description": "Reads GitHub, manages issues and pull requests, and reviews code.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

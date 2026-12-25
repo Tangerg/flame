@@ -32,7 +32,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
 
@@ -114,7 +114,7 @@ export function SessionActionsMenu({
     ...contributedActions.map((action): MenuAction => ({
       id: action.id,
       icon: "edit",
-      label: presentationTitle(action.title, action.localizedTitles, locale),
+      label: localizedText(action.title, action.localizedTitles, locale),
       run: () =>
         setDialog({
           kind: "contributed",

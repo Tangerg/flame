@@ -328,6 +328,7 @@ export type WireTypeName =
   | "PluginInputState"
   | "PluginInputStateType"
   | "PluginInstallation"
+  | "PluginLabel"
   | "PluginLocale"
   | "PluginLocaleCatalog"
   | "PluginManagement"
@@ -1027,12 +1028,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   CancellationState: enumOf(["requested", "alreadyStopping", "alreadyEnded"]),
   CatalogEntry: object({
     catalogId: text(),
+    description: text(),
     entryId: text(),
+    localizedDescriptions: record(text()),
+    localizedTitles: record(text()),
     name: text(),
     sha256: text(),
+    title: allOf([text(), minLength(1)]),
     trusted: flag(),
     version: text(),
-  }, ["catalogId", "entryId", "name", "sha256", "trusted", "version"]),
+  }, ["catalogId", "description", "entryId", "localizedDescriptions", "localizedTitles", "name", "sha256", "title", "trusted", "version"]),
   CatalogEvent: object({
     invalidate: ref(() => CHECKS.Invalidation),
     resync: ref(() => CHECKS.CatalogResync),
@@ -3394,12 +3399,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     source: ref(() => CHECKS.Source),
   }, ["code", "message", "operation", "source"]),
   PluginInput: object({
+    description: text(),
     id: text(),
     key: text(),
+    localizedDescriptions: record(text()),
+    localizedTitles: record(text()),
     required: flag(),
     secret: flag(),
     serverId: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-  }, ["id", "key", "required", "secret", "serverId"]),
+    title: allOf([text(), minLength(1)]),
+  }, ["description", "id", "key", "localizedDescriptions", "localizedTitles", "required", "secret", "serverId", "title"]),
   PluginInputState: allOf([
     object({
       state: ref(() => CHECKS.PluginInputStateType),
@@ -3437,6 +3446,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     unavailableBackends: array(text()),
     version: text(),
   }, ["disabledServers", "disabledSkills", "enabled", "id", "inputs", "management", "presentation", "realization", "selected", "source", "unavailableBackends", "version"]),
+  PluginLabel: object({
+    description: text(),
+    localizedDescriptions: record(text()),
+    localizedTitles: record(text()),
+    title: allOf([text(), minLength(1)]),
+  }, ["description", "localizedDescriptions", "localizedTitles", "title"]),
   PluginLocale: object({
     tag: allOf([text(), minLength(1), maxLength(128)]),
     title: allOf([text(), minLength(1), maxLength(128)]),
@@ -4082,9 +4097,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     description: text(),
     digest: text(),
     isolated: flag(),
+    localizedDescriptions: record(text()),
+    localizedTitles: record(text()),
     name: text(),
     packageVersion: text(),
-  }, ["description", "digest", "isolated", "name", "packageVersion"]),
+    title: allOf([text(), minLength(1)]),
+  }, ["description", "digest", "isolated", "localizedDescriptions", "localizedTitles", "name", "packageVersion", "title"]),
   RememberChoice: object({
     id: text(),
     label: text(),

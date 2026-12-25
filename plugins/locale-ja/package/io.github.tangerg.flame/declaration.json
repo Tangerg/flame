@@ -1,5 +1,15 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "日本語",
+  "localizedDescriptions": {
+    "zh": "用日语显示 Flame。",
+    "zh-TW": "以日文顯示 Flame。",
+    "ja": "Flame を日本語で表示します。",
+    "ko": "Flame을 일본어로 표시합니다.",
+    "es": "Muestra Flame en japonés.",
+    "fr": "Affiche Flame en japonais.",
+    "de": "Zeigt Flame auf Japanisch an."
+  },
   "contributes": {
     "locales": [
       {

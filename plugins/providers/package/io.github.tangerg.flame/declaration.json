@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Model providers",
+  "localizedTitles": {
+    "zh": "模型提供方",
+    "zh-TW": "模型供應商",
+    "ja": "モデルプロバイダー",
+    "ko": "모델 제공자",
+    "es": "Proveedores de modelos",
+    "fr": "Fournisseurs de modèles",
+    "de": "Modellanbieter"
+  },
+  "localizedDescriptions": {
+    "zh": "连接模型服务，并为不同用途选择模型。",
+    "zh-TW": "連接模型服務，並為不同用途選擇模型。",
+    "ja": "モデルのサービスに接続し、用途ごとにモデルを選びます。",
+    "ko": "모델 서비스를 연결하고 용도별로 모델을 고릅니다.",
+    "es": "Conecta servicios de modelos y elige un modelo para cada fin.",
+    "fr": "Connecte les services de modèles et choisit un modèle pour chaque usage.",
+    "de": "Verbindet Modelldienste und legt für jeden Zweck ein Modell fest."
+  },
   "managedBackends": [
     {
       "id": "providers",
@@ -11,6 +30,26 @@
   "inputs": [
     {
       "id": "azure-deployments",
+      "title": "Azure deployments",
+      "localizedTitles": {
+        "zh": "Azure 部署",
+        "zh-TW": "Azure 部署",
+        "ja": "Azure のデプロイ",
+        "ko": "Azure 배포",
+        "es": "Implementaciones de Azure",
+        "fr": "Déploiements Azure",
+        "de": "Azure-Bereitstellungen"
+      },
+      "description": "A JSON object with the deployment names of each endpoint: {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}.",
+      "localizedDescriptions": {
+        "zh": "JSON 对象，填写每个端点的部署名称：{\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}。",
+        "zh-TW": "JSON 物件，填寫每個端點的部署名稱：{\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}。",
+        "ja": "エンドポイントごとのデプロイ名を示す JSON オブジェクト: {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}",
+        "ko": "엔드포인트마다 배포 이름을 적은 JSON 객체입니다: {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}",
+        "es": "Un objeto JSON con los nombres de implementación de cada punto de conexión: {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}.",
+        "fr": "Un objet JSON avec les noms de déploiement de chaque point de terminaison : {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}.",
+        "de": "Ein JSON-Objekt mit den Bereitstellungsnamen je Endpunkt: {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}."
+      },
       "server": "providers",
       "key": "AZURE_DEPLOYMENTS",
       "required": false,

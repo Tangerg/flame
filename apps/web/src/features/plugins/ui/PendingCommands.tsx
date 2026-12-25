@@ -15,10 +15,10 @@ import {
 import type { InstalledPackage, PackageOperations } from "@/features/plugins/adapters/packages";
 import type { PluginCommandOutcome } from "@/features/plugins/adapters/pendingPluginCommands";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
-import { listedPlugin } from "./pluginPresentation";
+import { labelIn } from "./pluginPresentation";
 
 type Operations = Pick<PackageOperations, "pendingCommands" | "signal">;
 
@@ -40,8 +40,10 @@ function originalPlugin(
     .find(Boolean);
   return {
     name: component
-      ? presentationTitle(component.title, component.localizedTitles, locale)
-      : (release?.summary.name ?? t("plugins.commands.operation")),
+      ? localizedText(component.title, component.localizedTitles, locale)
+      : release
+        ? labelIn(locale, release.summary).name
+        : t("plugins.commands.operation"),
     version: release?.summary.packageVersion,
     isGone: installations !== undefined && (!release || !installation?.enabled),
   };
@@ -283,7 +285,7 @@ export function PendingCommands({
   const nameOf = (command: PendingComponentCommand) => {
     const { installationId, componentId } = command.component;
     const installation = installations?.find(({ id }) => id === installationId);
-    return installation ? listedPlugin(installation, locale).name : componentId;
+    return installation ? labelIn(locale, installation.selected).name : componentId;
   };
 
   return (

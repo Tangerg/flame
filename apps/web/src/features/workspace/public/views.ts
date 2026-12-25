@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { ComponentScope, PluginClientComponent, ReleaseID } from "@flame/runtime-client/wire";
-import { useLocale, type Label, labelText } from "@/lib/i18n/index";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { useLocale, type Label, labelText, type Translate } from "@/lib/i18n/index";
+import { localizedText } from "@/lib/i18n/localizedText";
 import { type ComponentType, type ReactNode } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -32,6 +32,7 @@ export interface WorkspaceViewSpec {
   title: Label;
   localizedTitles?: Readonly<Record<string, string>>;
   sourceTitle?: string;
+  localizedSourceTitles?: Readonly<Record<string, string>>;
   badge?: ComponentType;
   order?: number;
   dock?: {
@@ -100,7 +101,7 @@ export const WORKSPACE_VIEW = defineExtensionPoint<WorkspaceViewSpec>({
 
 export type WorkspaceViewTitle = Pick<
   WorkspaceViewSpec,
-  "title" | "localizedTitles" | "sourceTitle"
+  "title" | "localizedTitles" | "sourceTitle" | "localizedSourceTitles"
 >;
 
 export interface WorkspaceViewDisplayTitle {
@@ -111,31 +112,31 @@ export interface WorkspaceViewDisplayTitle {
 
 export function workspaceViewTitle(view: WorkspaceViewTitle, locale: string): Label {
   return view.localizedTitles
-    ? { text: presentationTitle(labelText(view.title), view.localizedTitles, locale) }
+    ? { text: localizedText(labelText(view.title), view.localizedTitles, locale) }
     : view.title;
 }
 
 export function describeWorkspaceViews(
   views: Iterable<WorkspaceViewTitle>,
-  labelFor: (view: WorkspaceViewTitle) => string,
+  locale: string,
+  t: Translate,
 ): (view: WorkspaceViewTitle) => WorkspaceViewDisplayTitle {
+  const labelFor = (view: WorkspaceViewTitle) => labelText(workspaceViewTitle(view, locale), t);
   const compare = (label: string) => label.normalize("NFKC").trim().toLowerCase();
-  const sourcesByLabel = new Map<string, string[]>();
+  const viewsByLabel = new Map<string, number>();
   for (const view of views) {
     const key = compare(labelFor(view));
-    const sources = sourcesByLabel.get(key) ?? [];
-    sources.push(view.sourceTitle ?? "Flame");
-    sourcesByLabel.set(key, sources);
+    viewsByLabel.set(key, (viewsByLabel.get(key) ?? 0) + 1);
   }
   return (view) => {
     const label = labelFor(view);
-    const sources = sourcesByLabel.get(compare(label));
-    if (!sources || sources.length < 2) return { label };
-    const source = view.sourceTitle ?? "Flame";
-    const displaySource = sources.every((name) => name.startsWith("Flame "))
-      ? source.slice("Flame ".length)
-      : source;
-    return { label: `${label} · ${displaySource}`, unqualified: label, qualifier: displaySource };
+    if ((viewsByLabel.get(compare(label)) ?? 0) < 2) return { label };
+    const qualifier = localizedText(
+      view.sourceTitle ?? "Flame",
+      view.localizedSourceTitles,
+      locale,
+    );
+    return { label: `${label} · ${qualifier}`, unqualified: label, qualifier };
   };
 }
 

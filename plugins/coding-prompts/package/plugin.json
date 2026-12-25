@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.coding-prompts",
   "version": "1.0.0",
-  "description": "Suggest common coding prompts in the Composer.",
+  "description": "Suggests common coding requests, such as /explain, while you type.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

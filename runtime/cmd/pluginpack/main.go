@@ -55,8 +55,14 @@ func run(args []string, output io.Writer) (err error) {
 	}
 	var encoded []byte
 	if *archiveURL != "" {
+		label, err := pluginpackage.ReadLabel(context.Background(), *source)
+		if err != nil {
+			return err
+		}
 		osName, arch := releasePlatform(release.Manifest)
 		entry := releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
+			Title: label.Title, LocalizedTitles: label.LocalizedTitles,
+			Description: label.Description, LocalizedDescriptions: label.LocalizedDescriptions,
 			Digest: release.Digest, ArchiveURL: *archiveURL, ArchiveSHA256: hash.Digest(),
 			OS: osName, Arch: arch}
 		if err := entry.Validate(); err != nil {

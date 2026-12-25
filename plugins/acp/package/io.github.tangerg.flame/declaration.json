@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "ACP sessions",
+  "localizedTitles": {
+    "zh": "ACP 会话",
+    "zh-TW": "ACP 工作階段",
+    "ja": "ACP セッション",
+    "ko": "ACP 세션",
+    "es": "Sesiones ACP",
+    "fr": "Sessions ACP",
+    "de": "ACP-Sitzungen"
+  },
+  "localizedDescriptions": {
+    "zh": "在 Flame 里运行 OpenCode 等其他编程智能体。",
+    "zh-TW": "在 Flame 中執行 OpenCode 等其他程式開發代理。",
+    "ja": "OpenCode など、ほかのコーディングエージェントを Flame の中で動かします。",
+    "ko": "OpenCode 같은 다른 코딩 에이전트를 Flame 안에서 실행합니다.",
+    "es": "Ejecuta en Flame otros agentes de programación, como OpenCode.",
+    "fr": "Fait fonctionner dans Flame d’autres agents de programmation, comme OpenCode.",
+    "de": "Führt andere Programmieragenten wie OpenCode in Flame aus."
+  },
   "managedBackends": [
     {
       "id": "acp",
@@ -11,6 +30,17 @@
   "inputs": [
     {
       "id": "executable",
+      "title": "OpenCode",
+      "description": "The full path of the program. Left empty, it is looked up in PATH.",
+      "localizedDescriptions": {
+        "zh": "程序的完整路径。留空时在 PATH 里查找。",
+        "zh-TW": "程式的完整路徑。留空時會在 PATH 中尋找。",
+        "ja": "プログラムのフルパス。空欄の場合は PATH から探します。",
+        "ko": "프로그램의 전체 경로입니다. 비워 두면 PATH에서 찾습니다.",
+        "es": "La ruta completa del programa. Si se deja vacía, se busca en PATH.",
+        "fr": "Le chemin complet du programme. S’il est vide, le programme est cherché dans PATH.",
+        "de": "Der vollständige Pfad des Programms. Bleibt er leer, wird in PATH gesucht."
+      },
       "server": "acp",
       "key": "OPENCODE_EXECUTABLE",
       "secret": false,
@@ -18,6 +48,26 @@
     },
     {
       "id": "agents",
+      "title": "Other agents",
+      "localizedTitles": {
+        "zh": "其他智能体",
+        "zh-TW": "其他代理",
+        "ja": "ほかのエージェント",
+        "ko": "다른 에이전트",
+        "es": "Otros agentes",
+        "fr": "Autres agents",
+        "de": "Weitere Agenten"
+      },
+      "description": "A JSON list. Each agent needs an “id” and an “executable”, the full path of its program.",
+      "localizedDescriptions": {
+        "zh": "JSON 列表。每个智能体要有“id”和“executable”，即程序的完整路径。",
+        "zh-TW": "JSON 清單。每個代理需要「id」與「executable」，也就是程式的完整路徑。",
+        "ja": "JSON のリスト。各エージェントには「id」と、プログラムのフルパスを示す「executable」が必要です。",
+        "ko": "JSON 목록입니다. 에이전트마다 “id”와 프로그램의 전체 경로인 “executable”이 필요합니다.",
+        "es": "Una lista JSON. Cada agente necesita «id» y «executable», la ruta completa de su programa.",
+        "fr": "Une liste JSON. Chaque agent a besoin de « id » et de « executable », le chemin complet de son programme.",
+        "de": "Eine JSON-Liste. Jeder Agent braucht „id“ und „executable“, den vollständigen Pfad seines Programms."
+      },
       "server": "acp",
       "key": "FLAME_ACP_AGENTS",
       "secret": false,
@@ -38,7 +88,12 @@
       "title": "ACP sessions",
       "localizedTitles": {
         "zh": "ACP 会话",
-        "zh-TW": "ACP 工作階段"
+        "zh-TW": "ACP 工作階段",
+        "ja": "ACP セッション",
+        "ko": "ACP 세션",
+        "es": "Sesiones ACP",
+        "fr": "Sessions ACP",
+        "de": "ACP-Sitzungen"
       },
       "scope": "client",
       "placement": "workspaceView",

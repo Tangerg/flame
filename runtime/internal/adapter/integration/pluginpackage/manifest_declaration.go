@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -24,6 +25,10 @@ const (
 	onDemandServersMember = "onDemandServers"
 	isolatedMember        = "isolated"
 	contributesMember     = "contributes"
+
+	titleMember                 = "title"
+	localizedTitlesMember       = "localizedTitles"
+	localizedDescriptionsMember = "localizedDescriptions"
 )
 
 // Each entry is the only reference to its member name, so the accepted member set is exactly the
@@ -39,7 +44,7 @@ func contributionMember[T any](release *plugin.Builder, kind plugin.ComponentKin
 	}}
 }
 
-func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Context, root packageFiles, hasQuery func(string) bool) error {
+func parseExtensions(manifest packagefile.Manifest, release *plugin.Builder, ctx context.Context, root packageFiles, hasQuery func(string) bool) error {
 	resources := declarationResources{root: root}
 	contributions := []declarationMember{
 		contributionMember(release, plugin.ComponentContribution, "contributions", func(w wireContribution) error {
@@ -105,8 +110,12 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 			return release.AdmitTheme(theme)
 		}),
 	}
-	members, found := loadDeclaration(ctx, raw, release, resources, contributions)
+	members, found := loadDeclaration(ctx, manifest, release, resources)
 	if !found {
+		return nil
+	}
+	if !onlyMembers(members, contributions, protocolMember, titleMember, localizedTitlesMember, localizedDescriptionsMember, managedBackendsMember, onDemandServersMember, isolatedMember, contributesMember) {
+		report(release, plugin.Component{Kind: plugin.ComponentFlameExtension}, plugin.DiagnosticInvalidDeclaration)
 		return nil
 	}
 	if raw, found := members[isolatedMember]; found {
@@ -147,9 +156,12 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 	return nil
 }
 
-func loadDeclaration(ctx context.Context, raw jsontext.Value, release *plugin.Builder, resources declarationResources, contributions []declarationMember) (map[string]jsontext.Value, bool) {
+func loadDeclaration(ctx context.Context, manifest packagefile.Manifest, release *plugin.Builder, resources declarationResources) (map[string]jsontext.Value, bool) {
+	if len(manifest.Extensions) == 0 {
+		return nil, false
+	}
 	var namespaces map[string]jsontext.Value
-	if err := json.Unmarshal(raw, &namespaces); err != nil || namespaces == nil {
+	if err := json.Unmarshal(manifest.Extensions, &namespaces); err != nil || namespaces == nil {
 		report(release, plugin.Component{Kind: plugin.ComponentManifestField, Name: "extensions"}, plugin.DiagnosticInvalidDeclaration)
 		return nil, false
 	}
@@ -170,9 +182,21 @@ func loadDeclaration(ctx context.Context, raw jsontext.Value, release *plugin.Bu
 	if err == nil {
 		err = json.Unmarshal(body, &members)
 	}
-	if err != nil || members == nil || json.Unmarshal(members[protocolMember], &requiredProtocol) != nil || requiredProtocol != plugincontract.Protocol || !onlyMembers(members, contributions, protocolMember, managedBackendsMember, onDemandServersMember, isolatedMember, contributesMember) {
+	if err != nil || members == nil || json.Unmarshal(members[protocolMember], &requiredProtocol) != nil || requiredProtocol != plugincontract.Protocol {
 		report(release, plugin.Component{Kind: plugin.ComponentFlameExtension}, plugin.DiagnosticInvalidDeclaration)
 		return nil, false
+	}
+	label := plugin.Label{Description: manifest.Description}
+	for _, member := range []struct {
+		name string
+		text any
+	}{{titleMember, &label.Title}, {localizedTitlesMember, &label.LocalizedTitles}, {localizedDescriptionsMember, &label.LocalizedDescriptions}} {
+		if raw, found := members[member.name]; found {
+			err = errors.Join(err, json.Unmarshal(raw, member.text))
+		}
+	}
+	if err != nil || release.AdmitLabel(label) != nil {
+		report(release, plugin.Component{Kind: plugin.ComponentExtensionField, Name: titleMember}, plugin.DiagnosticInvalidDeclaration)
 	}
 	return members, true
 }

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Client diagnostics",
+  "localizedTitles": {
+    "zh": "客户端诊断",
+    "zh-TW": "用戶端診斷",
+    "ja": "クライアント診断",
+    "ko": "클라이언트 진단",
+    "es": "Diagnóstico del cliente",
+    "fr": "Diagnostic du client",
+    "de": "Client-Diagnose"
+  },
+  "localizedDescriptions": {
+    "zh": "查看这个应用记录的调用、耗时和日志。",
+    "zh-TW": "檢視這個應用程式記錄的呼叫、耗時與日誌。",
+    "ja": "このアプリが記録した呼び出し、所要時間、ログを表示します。",
+    "ko": "이 앱이 기록한 호출, 소요 시간, 로그를 보여 줍니다.",
+    "es": "Muestra las llamadas, los tiempos y los registros que ha guardado esta aplicación.",
+    "fr": "Affiche les appels, les durées et les journaux enregistrés par cette application.",
+    "de": "Zeigt Aufrufe, Laufzeiten und Protokolle, die diese App aufgezeichnet hat."
+  },
   "components": [
     {
       "id": "diagnostics",

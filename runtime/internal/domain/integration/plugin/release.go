@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -56,6 +55,7 @@ type Server struct {
 func (s Server) RunsOn(host Target) bool { return slices.Contains(s.Targets, host) }
 
 type Input struct {
+	Label    Label
 	ID       string
 	Secret   bool
 	Required bool
@@ -108,7 +108,7 @@ type Declaration struct {
 	Isolated      bool
 	Name          string
 	Version       string
-	Description   string
+	Label         Label
 	Servers       []Server
 	Contributions []Contribution
 	Points        []Point
@@ -123,6 +123,7 @@ type Declaration struct {
 }
 
 func (d Declaration) clone() Declaration {
+	d.Label = d.Label.clone()
 	d.Assets = slices.Clone(d.Assets)
 	d.Points = slices.Clone(d.Points)
 	d.PointValues = slices.Clone(d.PointValues)
@@ -140,6 +141,9 @@ func (d Declaration) clone() Declaration {
 		d.TerminalViews[index] = d.TerminalViews[index].clone()
 	}
 	d.Inputs = slices.Clone(d.Inputs)
+	for index := range d.Inputs {
+		d.Inputs[index].Label = d.Inputs[index].Label.clone()
+	}
 	d.Themes = slices.Clone(d.Themes)
 	d.Locales = slices.Clone(d.Locales)
 	d.Skills = slices.Clone(d.Skills)
@@ -176,8 +180,11 @@ func admitEach[T any](values []T, admit func(T) error) error {
 }
 
 func NewRelease(digest framevalue.Digest, declaration Declaration) (Release, error) {
-	builder, err := NewBuilder(declaration.Name, declaration.Version, declaration.Description)
+	builder, err := NewBuilder(declaration.Name, declaration.Version)
 	if err != nil {
+		return Release{}, err
+	}
+	if err := builder.AdmitLabel(declaration.Label); err != nil {
 		return Release{}, err
 	}
 	if declaration.Isolated {
@@ -214,8 +221,8 @@ func (r Release) Version() string           { return r.declaration.Version }
 
 func (r Release) Declaration() Declaration { return r.declaration.clone() }
 
-func (r Release) Isolated() bool      { return r.declaration.Isolated }
-func (r Release) Description() string { return r.declaration.Description }
+func (r Release) Isolated() bool { return r.declaration.Isolated }
+func (r Release) Label() Label   { return r.declaration.Label.clone().Titled(r.declaration.Name) }
 
 func (r Release) Servers() []Server { return cloneServers(r.declaration.Servers) }
 
@@ -254,14 +261,24 @@ type Builder struct {
 	bindings    map[inputSlot]bool
 }
 
-func NewBuilder(name, version, description string) (*Builder, error) {
+func NewBuilder(name, version string) (*Builder, error) {
 	if !packagefile.ValidName(name) {
 		return nil, fmt.Errorf("%w: package name", ErrInvalid)
 	}
-	return &Builder{declaration: Declaration{Name: name, Version: version, Description: description}, bindings: map[inputSlot]bool{}}, nil
+	return &Builder{declaration: Declaration{Name: name, Version: version}, bindings: map[inputSlot]bool{}}, nil
 }
 
 func (b *Builder) RequireIsolation() { b.declaration.Isolated = true }
+
+func (b *Builder) Label() Label { return b.release().Label() }
+
+func (b *Builder) AdmitLabel(label Label) error {
+	if !label.valid() {
+		return refuse(DiagnosticInvalidDeclaration, "package label")
+	}
+	b.declaration.Label = label.clone()
+	return nil
+}
 
 func (b *Builder) Report(diagnostic Diagnostic) {
 	b.declaration.Diagnostics = append(b.declaration.Diagnostics, diagnostic)
@@ -308,6 +325,9 @@ func (b *Builder) AdmitInput(input Input) error {
 	if !found {
 		return refuse(DiagnosticInvalidDependencies, "input %q references an unknown server", input.ID)
 	}
+	if !input.Label.valid() {
+		return refuse(DiagnosticInvalidDeclaration, "input %q label", input.ID)
+	}
 	binding, err := input.binding(server)
 	if err != nil {
 		return err
@@ -316,6 +336,7 @@ func (b *Builder) AdmitInput(input Input) error {
 		return refuse(DiagnosticInvalidDeclaration, "input %q duplicates a configuration binding", input.ID)
 	}
 	b.bindings[binding] = true
+	input.Label = input.Label.clone()
 	b.declaration.Inputs = append(b.declaration.Inputs, input)
 	return nil
 }
@@ -328,7 +349,7 @@ func (b *Builder) AdmitTheme(theme Theme) error {
 	if duplicate || !identity.ValidDeclarationID(theme.ID) {
 		return refuse(DiagnosticInvalidDeclaration, "theme identity %q", theme.ID)
 	}
-	if theme.Title == "" || len(theme.Title) > MaxPresentationTitleBytes || !utf8.ValidString(theme.Title) {
+	if !validTitle(theme.Title) {
 		return refuse(DiagnosticInvalidDeclaration, "theme %q title", theme.ID)
 	}
 	if theme.Scheme != ThemeDark && theme.Scheme != ThemeLight {
@@ -405,6 +426,10 @@ func (b *Builder) release() Release { return Release{declaration: b.declaration}
 type inputSlot struct {
 	server mcpserver.ServerName
 	key    string
+}
+
+func (i Input) takesSameValue(other Input) bool {
+	return i.ID == other.ID && i.Secret == other.Secret && i.Server == other.Server && i.Key == other.Key
 }
 
 func (i Input) binding(server Server) (inputSlot, error) {

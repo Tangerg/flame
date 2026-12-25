@@ -9,8 +9,9 @@ import (
 )
 
 type CatalogEntry struct {
-	Source                     plugin.PackageSource
-	Name, Version, Description string
+	Source        plugin.PackageSource
+	Name, Version string
+	Label         plugin.Label
 }
 
 type PackageInput struct {
@@ -33,7 +34,7 @@ func (c *Coordinator) Catalog(ctx context.Context, id, search string) ([]Catalog
 	query := strings.ToLower(strings.TrimSpace(search))
 	var matches []CatalogEntry
 	for _, entry := range entries {
-		if strings.Contains(strings.ToLower(entry.Name), query) || strings.Contains(strings.ToLower(entry.Description), query) {
+		if strings.Contains(strings.ToLower(entry.Name), query) || entry.Label.Mentions(query) {
 			matches = append(matches, entry)
 		}
 	}

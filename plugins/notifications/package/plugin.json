@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.notifications",
   "version": "1.0.0",
-  "description": "Optional completion notifications, sound and client preferences.",
+  "description": "Tells you when the agent has finished, with a notification or a sound.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

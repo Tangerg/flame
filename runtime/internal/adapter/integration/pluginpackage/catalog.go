@@ -34,7 +34,7 @@ func (c catalogs) Trusted(id string) bool {
 	return c.remotes[id] != ""
 }
 
-func ReadDistributionPackage(directory string, enabled bool) (plugins.DistributionPackage, error) {
+func ReadDistributionPackage(ctx context.Context, directory string, enabled bool) (plugins.DistributionPackage, error) {
 	manifest, err := distribution.ReadSourceManifest(filepath.Join(directory, distribution.ManifestName), maxManifestBytes)
 	if err != nil {
 		return plugins.DistributionPackage{}, err
@@ -43,8 +43,12 @@ func ReadDistributionPackage(directory string, enabled bool) (plugins.Distributi
 	if err != nil {
 		return plugins.DistributionPackage{}, err
 	}
+	label, err := ReadLabel(ctx, directory)
+	if err != nil {
+		return plugins.DistributionPackage{}, err
+	}
 	source := plugins.DistributionSource(manifest.Package, digest)
-	entry := plugins.CatalogEntry{Source: source, Name: manifest.Package, Version: manifest.Version}
+	entry := plugins.CatalogEntry{Source: source, Name: manifest.Package, Version: manifest.Version, Label: label}
 	return plugins.DistributionPackage{Directory: directory, Entry: entry, Enabled: enabled}, nil
 }
 
@@ -95,12 +99,16 @@ func (c catalogs) read(ctx context.Context, id string) ([]published, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, release := range index.Search("") {
+	for _, release := range index.Entries() {
 		if release.OS != "" && (release.OS != runtime.GOOS || release.Arch != runtime.GOARCH) {
 			continue
 		}
 		source := plugin.PackageSource{CatalogID: id, EntryID: release.Digest.String(), SHA256: release.ArchiveSHA256}
-		entries = append(entries, published{CatalogEntry: plugins.CatalogEntry{Source: source, Name: release.Package, Version: release.Version, Description: release.Description}, remote: &release})
+		label := plugin.Label{
+			Title: release.Title, Description: release.Description,
+			LocalizedTitles: release.LocalizedTitles, LocalizedDescriptions: release.LocalizedDescriptions,
+		}
+		entries = append(entries, published{CatalogEntry: plugins.CatalogEntry{Source: source, Name: release.Package, Version: release.Version, Label: label.Titled(release.Package)}, remote: &release})
 	}
 	return entries, nil
 }

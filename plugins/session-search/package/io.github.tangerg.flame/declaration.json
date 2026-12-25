@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Session search",
+  "localizedTitles": {
+    "zh": "会话搜索",
+    "zh-TW": "工作階段搜尋",
+    "ja": "セッション検索",
+    "ko": "세션 검색",
+    "es": "Búsqueda de sesiones",
+    "fr": "Recherche de sessions",
+    "de": "Sitzungssuche"
+  },
+  "localizedDescriptions": {
+    "zh": "按标题或文件夹查找会话。",
+    "zh-TW": "依標題或資料夾尋找工作階段。",
+    "ja": "タイトルやフォルダーからセッションを探します。",
+    "ko": "제목이나 폴더로 세션을 찾습니다.",
+    "es": "Busca sesiones por título o carpeta.",
+    "fr": "Recherche des sessions par titre ou par dossier.",
+    "de": "Findet Sitzungen nach Titel oder Ordner."
+  },
   "components": [
     {
       "id": "search",

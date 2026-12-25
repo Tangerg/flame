@@ -117,6 +117,7 @@ func registerPluginValues(s *Shapes) {
 	title := []FieldConstraint{nonEmpty("title"), {Field: "title", Kind: ConstraintMaxLength, Limit: plugin.MaxPresentationTitleBytes}}
 	for _, spec := range []FieldConstraintSpec{
 		{GoType: typeOf[protocol.ReadPluginLocaleRequest](), Constraints: localeTag},
+		{GoType: typeOf[protocol.PluginLabel](), Constraints: []FieldConstraint{nonEmpty("title")}},
 		{GoType: typeOf[protocol.PluginLocale](), Constraints: slices.Concat(localeTag, title)},
 		{GoType: typeOf[protocol.PluginPoint](), Constraints: []FieldConstraint{nonEmpty("contract"), declared("id")}},
 		{GoType: typeOf[protocol.PluginPointValue](), Constraints: []FieldConstraint{nonEmpty("contract"), declared("id")}},

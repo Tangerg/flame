@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Schedules",
+  "localizedTitles": {
+    "zh": "定时任务",
+    "zh-TW": "排程",
+    "ja": "スケジュール",
+    "ko": "스케줄",
+    "es": "Programaciones",
+    "fr": "Planifications",
+    "de": "Zeitpläne"
+  },
+  "localizedDescriptions": {
+    "zh": "在你设定的时间让智能体开始工作。",
+    "zh-TW": "在你設定的時間讓代理開始工作。",
+    "ja": "設定した時刻にエージェントの作業を始めます。",
+    "ko": "정한 시간에 에이전트가 작업을 시작합니다.",
+    "es": "Pone en marcha al agente a las horas que fijes.",
+    "fr": "Lance l’agent aux heures que vous fixez.",
+    "de": "Startet den Agenten zu den von dir festgelegten Zeiten."
+  },
   "managedBackends": [
     {
       "id": "schedules",

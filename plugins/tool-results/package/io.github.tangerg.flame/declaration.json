@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Tool results",
+  "localizedTitles": {
+    "zh": "工具结果",
+    "zh-TW": "工具結果",
+    "ja": "ツールの結果",
+    "ko": "도구 결과",
+    "es": "Resultados de herramientas",
+    "fr": "Résultats des outils",
+    "de": "Werkzeugergebnisse"
+  },
+  "localizedDescriptions": {
+    "zh": "把命令、技能等工具返回的内容整理得更易读。",
+    "zh-TW": "將命令、技能等工具傳回的內容整理得更易讀。",
+    "ja": "コマンドやスキルなどのツールが返した内容を、読みやすく表示します。",
+    "ko": "명령, 스킬 같은 도구가 돌려준 내용을 읽기 쉽게 보여 줍니다.",
+    "es": "Muestra de forma legible lo que devuelven los comandos, los Skills y otras herramientas.",
+    "fr": "Présente de façon lisible ce que renvoient les commandes, les Skills et les autres outils.",
+    "de": "Zeigt gut lesbar, was Befehle, Skills und andere Werkzeuge zurückgeben."
+  },
   "components": [
     {
       "id": "shell",
@@ -15,7 +34,16 @@
     },
     {
       "id": "read-shell-output",
-      "title": "Read Shell Output",
+      "title": "Read shell output",
+      "localizedTitles": {
+        "zh": "读取 Shell 输出",
+        "zh-TW": "讀取 Shell 輸出",
+        "ja": "シェル出力の読み取り",
+        "ko": "셸 출력 읽기",
+        "es": "Leer la salida del shell",
+        "fr": "Lire la sortie du shell",
+        "de": "Shell-Ausgabe lesen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -27,7 +55,16 @@
     },
     {
       "id": "list-skills",
-      "title": "List Skills",
+      "title": "List skills",
+      "localizedTitles": {
+        "zh": "列出技能",
+        "zh-TW": "列出技能",
+        "ja": "スキルの一覧",
+        "ko": "스킬 목록",
+        "es": "Listar Skills",
+        "fr": "Lister les Skills",
+        "de": "Skills auflisten"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -39,7 +76,16 @@
     },
     {
       "id": "load-skill",
-      "title": "Load Skill",
+      "title": "Load skill",
+      "localizedTitles": {
+        "zh": "加载技能",
+        "zh-TW": "載入技能",
+        "ja": "スキルの読み込み",
+        "ko": "스킬 불러오기",
+        "es": "Cargar Skill",
+        "fr": "Charger un Skill",
+        "de": "Skill laden"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -51,7 +97,16 @@
     },
     {
       "id": "read-skill-resource",
-      "title": "Read Skill Resource",
+      "title": "Read skill file",
+      "localizedTitles": {
+        "zh": "读取技能文件",
+        "zh-TW": "讀取技能檔案",
+        "ja": "スキルファイルの読み取り",
+        "ko": "스킬 파일 읽기",
+        "es": "Leer archivo de Skill",
+        "fr": "Lire un fichier de Skill",
+        "de": "Skill-Datei lesen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -63,7 +118,16 @@
     },
     {
       "id": "propose-skill",
-      "title": "Propose Skill",
+      "title": "Draft skill",
+      "localizedTitles": {
+        "zh": "起草技能",
+        "zh-TW": "草擬技能",
+        "ja": "スキルの下書き",
+        "ko": "스킬 초안 작성",
+        "es": "Redactar Skill",
+        "fr": "Rédiger un Skill",
+        "de": "Skill entwerfen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -75,7 +139,16 @@
     },
     {
       "id": "ask-user",
-      "title": "Ask User",
+      "title": "Ask the user",
+      "localizedTitles": {
+        "zh": "询问用户",
+        "zh-TW": "詢問使用者",
+        "ja": "ユーザーへの質問",
+        "ko": "사용자에게 질문",
+        "es": "Preguntar al usuario",
+        "fr": "Interroger l’utilisateur",
+        "de": "Nutzer fragen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -87,7 +160,16 @@
     },
     {
       "id": "read-tool-result",
-      "title": "Read Tool Result",
+      "title": "Read tool result",
+      "localizedTitles": {
+        "zh": "读取工具结果",
+        "zh-TW": "讀取工具結果",
+        "ja": "ツール結果の読み取り",
+        "ko": "도구 결과 읽기",
+        "es": "Leer resultado de herramienta",
+        "fr": "Lire un résultat d’outil",
+        "de": "Werkzeugergebnis lesen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -99,7 +181,16 @@
     },
     {
       "id": "run-script",
-      "title": "Run Script",
+      "title": "Run script",
+      "localizedTitles": {
+        "zh": "运行脚本",
+        "zh-TW": "執行指令碼",
+        "ja": "スクリプトの実行",
+        "ko": "스크립트 실행",
+        "es": "Ejecutar script",
+        "fr": "Exécuter un script",
+        "de": "Skript ausführen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -111,7 +202,16 @@
     },
     {
       "id": "search-tools",
-      "title": "Search Tools",
+      "title": "Search tools",
+      "localizedTitles": {
+        "zh": "搜索工具",
+        "zh-TW": "搜尋工具",
+        "ja": "ツールの検索",
+        "ko": "도구 검색",
+        "es": "Buscar herramientas",
+        "fr": "Rechercher des outils",
+        "de": "Werkzeuge suchen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -123,7 +223,16 @@
     },
     {
       "id": "shape-command",
-      "title": "command result",
+      "title": "Command result",
+      "localizedTitles": {
+        "zh": "命令结果",
+        "zh-TW": "命令結果",
+        "ja": "コマンドの結果",
+        "ko": "명령 결과",
+        "es": "Resultado del comando",
+        "fr": "Résultat de la commande",
+        "de": "Befehlsergebnis"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {

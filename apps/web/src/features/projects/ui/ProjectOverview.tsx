@@ -19,7 +19,7 @@ import {
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
 import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/public/views";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { labelText, useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { formatRelative } from "@/lib/i18n/relativeTime";
 import { AgentRow } from "@/ui/agent/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
@@ -60,9 +60,10 @@ function ProjectList({ children }: { children: ReactNode }) {
 function ProjectTools({ projectId }: { projectId: string }) {
   const t = useT();
   const workspace = useWorkspace();
+  const locale = useLocale();
   const views = useWorkspaceViews().filter((view) => view.target === "project");
   if (views.length === 0) return null;
-  const describe = describeWorkspaceViews(views, (view) => labelText(view.title, t));
+  const describe = describeWorkspaceViews(views, locale, t);
   return (
     <Card {...stylex.props(styles.panel, styles.tools)}>
       <PanelSection title={t("projects.home.tools")}>

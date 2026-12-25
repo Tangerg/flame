@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.filewatch",
   "version": "1.0.0",
-  "description": "Observe bounded workspace paths and durably dispatch captured Run intents through core acceptance.",
+  "description": "Starts the agent when chosen files change.",
   "extensions": {
     "io.github.tangerg.flame": {
       "declaration": "io.github.tangerg.flame/declaration.json"

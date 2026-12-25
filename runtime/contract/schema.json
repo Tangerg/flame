@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.4d48a114aeb11865498fffb6e3e33bdc5791c85f438b98189f9c77b51fb9b9da",
+  "protocolVersion": "flame.rpc.16598b832c7d841d4cd622de3b9b6412cd4a8029119c8e88fe11f748587f7dc7",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -1536,14 +1536,33 @@
         "catalogId": {
           "type": "string"
         },
+        "description": {
+          "type": "string"
+        },
         "entryId": {
           "type": "string"
+        },
+        "localizedDescriptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "localizedTitles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "name": {
           "type": "string"
         },
         "sha256": {
           "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
         },
         "trusted": {
           "type": "boolean"
@@ -1555,9 +1574,13 @@
       "unevaluatedProperties": false,
       "required": [
         "catalogId",
+        "description",
         "entryId",
+        "localizedDescriptions",
+        "localizedTitles",
         "name",
         "sha256",
+        "title",
         "trusted",
         "version"
       ]
@@ -9505,11 +9528,26 @@
     "PluginInput": {
       "type": "object",
       "properties": {
+        "description": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
         "key": {
           "type": "string"
+        },
+        "localizedDescriptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "localizedTitles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "required": {
           "type": "boolean"
@@ -9520,15 +9558,23 @@
         "serverId": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
       "required": [
+        "description",
         "id",
         "key",
+        "localizedDescriptions",
+        "localizedTitles",
         "required",
         "secret",
-        "serverId"
+        "serverId",
+        "title"
       ]
     },
     "PluginInputState": {
@@ -11964,11 +12010,27 @@
         "isolated": {
           "type": "boolean"
         },
+        "localizedDescriptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "localizedTitles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "name": {
           "type": "string"
         },
         "packageVersion": {
           "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -11976,8 +12038,11 @@
         "description",
         "digest",
         "isolated",
+        "localizedDescriptions",
+        "localizedTitles",
         "name",
-        "packageVersion"
+        "packageVersion",
+        "title"
       ]
     },
     "RememberChoice": {

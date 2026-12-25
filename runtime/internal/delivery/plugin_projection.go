@@ -32,7 +32,7 @@ func presentSources(bindings []plugins.ContributionBinding) ([]protocol.Source, 
 }
 
 func presentPluginInput(v plugin.Input) protocol.PluginInput {
-	return protocol.PluginInput{ID: v.ID, Secret: v.Secret, Required: v.Required, ServerID: v.Server.String(), Key: v.Key}
+	return protocol.PluginInput{PluginLabel: protocol.PluginLabel(v.Label.Titled(v.ID)), ID: v.ID, Secret: v.Secret, Required: v.Required, ServerID: v.Server.String(), Key: v.Key}
 }
 
 var pluginBackendRuntimes = wireVocabulary[plugin.BackendRuntime, protocol.PluginBackendRuntime]{
@@ -89,7 +89,7 @@ func presentPluginDiagnostic(v plugin.Diagnostic) (protocol.PluginDiagnostic, er
 }
 
 func releaseSummary(release plugin.Release) protocol.ReleaseSummary {
-	return protocol.ReleaseSummary{Digest: release.Digest().String(), Name: release.Name(), PackageVersion: release.Version(), Description: release.Description(), Isolated: release.Isolated()}
+	return protocol.ReleaseSummary{PluginLabel: protocol.PluginLabel(release.Label()), Digest: release.Digest().String(), Name: release.Name(), PackageVersion: release.Version(), Isolated: release.Isolated()}
 }
 
 func (s *Handler) presentPluginRelease(id protocol.ReleaseID, release plugin.Release) (*protocol.Release, error) {

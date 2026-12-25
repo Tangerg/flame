@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Web access",
+  "localizedTitles": {
+    "zh": "网络访问",
+    "zh-TW": "網路存取",
+    "ja": "ウェブアクセス",
+    "ko": "웹 접근",
+    "es": "Acceso a la web",
+    "fr": "Accès au Web",
+    "de": "Webzugriff"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体搜索网络并阅读网页。",
+    "zh-TW": "讓代理搜尋網路並閱讀網頁。",
+    "ja": "エージェントがウェブを検索し、ページを読めるようにします。",
+    "ko": "에이전트가 웹을 검색하고 페이지를 읽을 수 있게 합니다.",
+    "es": "Permite al agente buscar en la web y leer páginas.",
+    "fr": "Permet à l’agent de faire des recherches sur le Web et de lire des pages.",
+    "de": "Lässt den Agenten im Web suchen und Seiten lesen."
+  },
   "managedBackends": [
     {
       "id": "web",
@@ -10,6 +29,26 @@
   "inputs": [
     {
       "id": "jina-key",
+      "title": "Jina API key",
+      "localizedTitles": {
+        "zh": "Jina API 密钥",
+        "zh-TW": "Jina API 金鑰",
+        "ja": "Jina の API キー",
+        "ko": "Jina API 키",
+        "es": "Clave de API de Jina",
+        "fr": "Clé d’API Jina",
+        "de": "Jina-API-Schlüssel"
+      },
+      "description": "Needed to read web pages.",
+      "localizedDescriptions": {
+        "zh": "阅读网页时需要。",
+        "zh-TW": "閱讀網頁時需要。",
+        "ja": "ウェブページを読むときに必要です。",
+        "ko": "웹 페이지를 읽을 때 필요합니다.",
+        "es": "Necesaria para leer páginas web.",
+        "fr": "Nécessaire pour lire des pages Web.",
+        "de": "Nötig, um Webseiten zu lesen."
+      },
       "server": "web",
       "key": "JINA_API_KEY",
       "secret": true,
@@ -17,6 +56,26 @@
     },
     {
       "id": "tavily-key",
+      "title": "Tavily API key",
+      "localizedTitles": {
+        "zh": "Tavily API 密钥",
+        "zh-TW": "Tavily API 金鑰",
+        "ja": "Tavily の API キー",
+        "ko": "Tavily API 키",
+        "es": "Clave de API de Tavily",
+        "fr": "Clé d’API Tavily",
+        "de": "Tavily-API-Schlüssel"
+      },
+      "description": "Needed to search the web.",
+      "localizedDescriptions": {
+        "zh": "搜索网络时需要。",
+        "zh-TW": "搜尋網路時需要。",
+        "ja": "ウェブを検索するときに必要です。",
+        "ko": "웹을 검색할 때 필요합니다.",
+        "es": "Necesaria para buscar en la web.",
+        "fr": "Nécessaire pour faire des recherches sur le Web.",
+        "de": "Nötig, um im Web zu suchen."
+      },
       "server": "web",
       "key": "TAVILY_API_KEY",
       "secret": true,
@@ -24,6 +83,26 @@
     },
     {
       "id": "http-allowed-hosts",
+      "title": "Hosts for direct requests",
+      "localizedTitles": {
+        "zh": "允许直接请求的主机",
+        "zh-TW": "允許直接請求的主機",
+        "ja": "直接リクエストできるホスト",
+        "ko": "직접 요청할 수 있는 호스트",
+        "es": "Hosts para solicitudes directas",
+        "fr": "Hôtes des requêtes directes",
+        "de": "Hosts für direkte Anfragen"
+      },
+      "description": "A JSON list of the hosts the agent may send HTTP requests to, such as [\"api.example.com\", \"*.example.org\"].",
+      "localizedDescriptions": {
+        "zh": "JSON 列表，填写智能体可以发送 HTTP 请求的主机，例如 [\"api.example.com\", \"*.example.org\"]。",
+        "zh-TW": "JSON 清單，填寫代理可以傳送 HTTP 要求的主機，例如 [\"api.example.com\", \"*.example.org\"]。",
+        "ja": "エージェントが HTTP リクエストを送れるホストの JSON リスト。例: [\"api.example.com\", \"*.example.org\"]",
+        "ko": "에이전트가 HTTP 요청을 보낼 수 있는 호스트의 JSON 목록입니다. 예: [\"api.example.com\", \"*.example.org\"]",
+        "es": "Una lista JSON de los hosts a los que el agente puede enviar solicitudes HTTP, como [\"api.example.com\", \"*.example.org\"].",
+        "fr": "Une liste JSON des hôtes auxquels l’agent peut envoyer des requêtes HTTP, comme [\"api.example.com\", \"*.example.org\"].",
+        "de": "Eine JSON-Liste der Hosts, an die der Agent HTTP-Anfragen senden darf, etwa [\"api.example.com\", \"*.example.org\"]."
+      },
       "server": "web",
       "key": "HTTP_ALLOWED_HOSTS",
       "secret": false,
@@ -40,7 +119,16 @@
   "components": [
     {
       "id": "web-search",
-      "title": "Web Search",
+      "title": "Web search",
+      "localizedTitles": {
+        "zh": "网络搜索",
+        "zh-TW": "網路搜尋",
+        "ja": "ウェブ検索",
+        "ko": "웹 검색",
+        "es": "Búsqueda web",
+        "fr": "Recherche Web",
+        "de": "Websuche"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -53,7 +141,16 @@
     },
     {
       "id": "http-request",
-      "title": "HTTP Request",
+      "title": "HTTP request",
+      "localizedTitles": {
+        "zh": "HTTP 请求",
+        "zh-TW": "HTTP 要求",
+        "ja": "HTTP リクエスト",
+        "ko": "HTTP 요청",
+        "es": "Solicitud HTTP",
+        "fr": "Requête HTTP",
+        "de": "HTTP-Anfrage"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -66,7 +163,16 @@
     },
     {
       "id": "web-fetch",
-      "title": "Web Fetch",
+      "title": "Fetch web page",
+      "localizedTitles": {
+        "zh": "获取网页",
+        "zh-TW": "擷取網頁",
+        "ja": "ウェブページの取得",
+        "ko": "웹 페이지 가져오기",
+        "es": "Obtener página web",
+        "fr": "Récupérer une page Web",
+        "de": "Webseite abrufen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -79,7 +185,16 @@
     },
     {
       "id": "web-read-page",
-      "title": "Read Web Page",
+      "title": "Read web page",
+      "localizedTitles": {
+        "zh": "阅读网页",
+        "zh-TW": "閱讀網頁",
+        "ja": "ウェブページの閲覧",
+        "ko": "웹 페이지 읽기",
+        "es": "Leer página web",
+        "fr": "Lire une page Web",
+        "de": "Webseite lesen"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {

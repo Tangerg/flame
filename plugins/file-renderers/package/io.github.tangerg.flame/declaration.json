@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Markdown preview",
+  "localizedTitles": {
+    "zh": "Markdown 预览",
+    "zh-TW": "Markdown 預覽",
+    "ja": "Markdown プレビュー",
+    "ko": "Markdown 미리보기",
+    "es": "Vista previa de Markdown",
+    "fr": "Aperçu Markdown",
+    "de": "Markdown-Vorschau"
+  },
+  "localizedDescriptions": {
+    "zh": "把 Markdown 文件显示为排好版的页面。",
+    "zh-TW": "將 Markdown 檔案顯示為排版後的頁面。",
+    "ja": "Markdown ファイルを整形されたページとして表示します。",
+    "ko": "Markdown 파일을 서식이 적용된 페이지로 보여 줍니다.",
+    "es": "Muestra los archivos Markdown como páginas con formato.",
+    "fr": "Affiche les fichiers Markdown sous forme de pages mises en forme.",
+    "de": "Zeigt Markdown-Dateien als formatierte Seiten."
+  },
   "components": [
     {
       "id": "markdown",
@@ -22,6 +41,15 @@
     {
       "id": "mdx",
       "title": "Markdown source",
+      "localizedTitles": {
+        "zh": "Markdown 源文本",
+        "zh-TW": "Markdown 原始文字",
+        "ja": "Markdown ソース",
+        "ko": "Markdown 원본",
+        "es": "Texto Markdown original",
+        "fr": "Source Markdown",
+        "de": "Markdown-Quelltext"
+      },
       "scope": "file",
       "placement": "fileRenderer",
       "selector": { "type": "fileExtension", "name": "mdx" },

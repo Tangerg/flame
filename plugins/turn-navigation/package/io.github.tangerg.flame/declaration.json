@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Turn navigation",
+  "localizedTitles": {
+    "zh": "轮次导航",
+    "zh-TW": "對話輪次導覽",
+    "ja": "ターンナビゲーション",
+    "ko": "대화 턴 탐색",
+    "es": "Navegación por turnos",
+    "fr": "Navigation par tours de conversation",
+    "de": "Navigation nach Gesprächsrunden"
+  },
+  "localizedDescriptions": {
+    "zh": "在长对话里快速跳到某一轮。",
+    "zh-TW": "在長對話中快速跳到某一輪。",
+    "ja": "長い会話の中で、各ターンにすばやく移動します。",
+    "ko": "긴 대화에서 원하는 턴으로 빠르게 이동합니다.",
+    "es": "Salta de un turno a otro en una conversación larga.",
+    "fr": "Passe d’un tour à l’autre dans une longue conversation.",
+    "de": "Springt in langen Unterhaltungen von Runde zu Runde."
+  },
   "components": [
     {
       "id": "turns",

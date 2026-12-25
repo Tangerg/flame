@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Project research",
+  "localizedTitles": {
+    "zh": "项目研究",
+    "zh-TW": "專案研究",
+    "ja": "プロジェクト調査",
+    "ko": "프로젝트 조사",
+    "es": "Investigación del proyecto",
+    "fr": "Recherche du projet",
+    "de": "Projektrecherche"
+  },
+  "localizedDescriptions": {
+    "zh": "保存项目资料，并从中找出智能体可以引用的段落。",
+    "zh-TW": "儲存專案資料，並從中找出代理可以引用的段落。",
+    "ja": "プロジェクトの資料を保管し、エージェントが引用できる箇所を探します。",
+    "ko": "프로젝트 자료를 보관하고, 에이전트가 인용할 수 있는 대목을 찾습니다.",
+    "es": "Guarda los documentos de un proyecto y encuentra pasajes que el agente puede citar.",
+    "fr": "Conserve les documents d’un projet et y trouve des passages que l’agent peut citer.",
+    "de": "Bewahrt die Unterlagen eines Projekts auf und findet Stellen, die der Agent zitieren kann."
+  },
   "managedBackends": [
     {
       "id": "knowledgebase",

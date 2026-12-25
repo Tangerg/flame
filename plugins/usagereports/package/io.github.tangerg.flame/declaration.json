@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Saved usage reports",
+  "localizedTitles": {
+    "zh": "已保存的用量报告",
+    "zh-TW": "已儲存的用量報告",
+    "ja": "保存済みの使用量レポート",
+    "ko": "저장된 사용량 보고서",
+    "es": "Informes de uso guardados",
+    "fr": "Rapports d’utilisation enregistrés",
+    "de": "Gespeicherte Nutzungsberichte"
+  },
+  "localizedDescriptions": {
+    "zh": "把每天或每周的用量保存为不再变动的报告。",
+    "zh-TW": "將每日或每週的用量儲存為不再變動的報告。",
+    "ja": "日次や週次の使用量を、あとで変わらないレポートとして保存します。",
+    "ko": "일간 또는 주간 사용량을 바뀌지 않는 보고서로 저장합니다.",
+    "es": "Guarda el uso diario o semanal en informes que ya no cambian.",
+    "fr": "Enregistre l’utilisation quotidienne ou hebdomadaire dans des rapports qui ne changent plus.",
+    "de": "Speichert die tägliche oder wöchentliche Nutzung in Berichten, die sich nicht mehr ändern."
+  },
   "managedBackends": [
     {
       "id": "usagereports",

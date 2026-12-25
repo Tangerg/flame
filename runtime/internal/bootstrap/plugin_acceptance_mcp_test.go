@@ -251,7 +251,7 @@ func (r *poMCPRuntime) pluginInstallation(id string) *installedFixture {
 	r.t.Helper()
 	installation := r.installation(id)
 	release := r.must(delivery.PluginsRelease, selectedRelease(installation), "").(*protocol.Release)
-	if release.Summary != installation.Selected {
+	if release.Summary.Digest != installation.Selected.Digest {
 		r.t.Fatalf("selected release %q disagrees with installation %q", release.Release, id)
 	}
 	return &installedFixture{PluginInstallation: installation, Details: release}
@@ -291,7 +291,7 @@ func (r *poMCPRuntime) installAndInspect(source, key string) *installedFixture {
 	r.t.Helper()
 	receipt := r.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: r.packageSource(source)}, key).(*protocol.PluginInstallation)
 	installation := r.pluginInstallation(receipt.ID)
-	if installation.Selected != receipt.Selected || installation.Version != receipt.Version || installation.Enabled {
+	if installation.Selected.Digest != receipt.Selected.Digest || installation.Version != receipt.Version || installation.Enabled {
 		r.t.Fatalf("unexpected installation: %+v / %+v", installation, receipt)
 	}
 	return installation

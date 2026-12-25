@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Code mode",
+  "localizedTitles": {
+    "zh": "代码模式",
+    "zh-TW": "程式碼模式",
+    "ja": "コードモード",
+    "ko": "코드 모드",
+    "es": "Modo de código",
+    "fr": "Mode code",
+    "de": "Code-Modus"
+  },
+  "localizedDescriptions": {
+    "zh": "让智能体用一段短脚本完成多次只读工具调用。",
+    "zh-TW": "讓代理以一段短指令碼完成多次唯讀工具呼叫。",
+    "ja": "読み取り専用ツールの呼び出しを、エージェントが短いスクリプトにまとめて実行できるようにします。",
+    "ko": "에이전트가 짧은 스크립트 하나로 읽기 전용 도구를 여러 번 호출할 수 있게 합니다.",
+    "es": "Permite al agente reunir muchas llamadas a herramientas de solo lectura en un script breve.",
+    "fr": "Permet à l’agent de regrouper de nombreux appels d’outils en lecture seule dans un court script.",
+    "de": "Lässt den Agenten viele lesende Werkzeugaufrufe in einem kurzen Skript bündeln."
+  },
   "managedBackends": [
     {
       "id": "code-mode",

@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Background work",
+  "localizedTitles": {
+    "zh": "后台工作",
+    "zh-TW": "背景工作",
+    "ja": "バックグラウンド作業",
+    "ko": "백그라운드 작업",
+    "es": "Trabajo en segundo plano",
+    "fr": "Travail en arrière-plan",
+    "de": "Hintergrundaufgaben"
+  },
+  "localizedDescriptions": {
+    "zh": "控制项目自动启动的工作，并列出最近的运行。",
+    "zh-TW": "控制專案自動啟動的工作，並列出最近的執行。",
+    "ja": "プロジェクトが自動で始める作業を管理し、最近の実行を一覧にします。",
+    "ko": "프로젝트가 스스로 시작하는 작업을 관리하고 최근 실행을 보여 줍니다.",
+    "es": "Controla el trabajo que un proyecto inicia por sí mismo y muestra sus ejecuciones recientes.",
+    "fr": "Contrôle le travail qu’un projet lance de lui-même et liste ses exécutions récentes.",
+    "de": "Steuert die Arbeit, die ein Projekt von selbst startet, und zeigt die letzten Läufe."
+  },
   "components": [
     {
       "id": "background",

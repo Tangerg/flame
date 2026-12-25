@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Find in conversation",
+  "localizedTitles": {
+    "zh": "在对话中查找",
+    "zh-TW": "在對話中尋找",
+    "ja": "会話内を検索",
+    "ko": "대화에서 찾기",
+    "es": "Buscar en la conversación",
+    "fr": "Rechercher dans la conversation",
+    "de": "In der Unterhaltung suchen"
+  },
+  "localizedDescriptions": {
+    "zh": "在打开的对话里查找文字。",
+    "zh-TW": "在開啟的對話中尋找文字。",
+    "ja": "開いている会話の中から語句を探します。",
+    "ko": "열려 있는 대화에서 단어를 찾습니다.",
+    "es": "Busca palabras en la conversación abierta.",
+    "fr": "Recherche des mots dans la conversation ouverte.",
+    "de": "Sucht Wörter in der geöffneten Unterhaltung."
+  },
   "components": [
     {
       "id": "find-in-conversation",

@@ -6,7 +6,7 @@ import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Waiting } from "@/ui/deferred";
 import { Modal, Skeleton, SkeletonGroup } from "@flame/ui";
 import { layout, radius, space } from "@flame/ui/tokens.stylex";
-import { presentationTitle } from "@/lib/i18n/presentationTitle";
+import { localizedText } from "@/lib/i18n/localizedText";
 import { useLocale, useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
@@ -28,7 +28,7 @@ export function SessionActionDialog({
   finalFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const title = presentationTitle(action.title, action.localizedTitles, useLocale());
+  const title = localizedText(action.title, action.localizedTitles, useLocale());
   const [open, setOpen] = useState(true);
   const popup = useRef<HTMLDivElement>(null);
   const input = useMemo(

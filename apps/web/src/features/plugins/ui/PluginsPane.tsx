@@ -58,7 +58,7 @@ import { CommandNotice } from "./CommandNotice";
 import { InstallDialog } from "./InstallDialog";
 import { PendingCommands } from "./PendingCommands";
 import { PluginErrors } from "./PluginErrors";
-import { listedPlugin, type ListedPlugin } from "./pluginPresentation";
+import { labelIn, listedPlugin, type ListedPlugin } from "./pluginPresentation";
 import { PluginRow, type PluginTask } from "./PluginRow";
 import { PluginSettingsDialog } from "./PluginSettingsDialog";
 import { ProviderSelections } from "./ProviderSelections";
@@ -78,11 +78,16 @@ export function PluginsPane() {
 
 function RealizationFailure({ failure }: { failure: PackageRealizationFailure }) {
   const t = useT();
-  const { name, reason, retry } = failure;
+  const locale = useLocale();
+  const { label, reason, retry } = failure;
   return (
     <Notice
       status="warning"
-      title={name ? t("plugins.unloaded", { name }) : t("plugins.unloaded.all")}
+      title={
+        label
+          ? t("plugins.unloaded", { name: labelIn(locale, label).name })
+          : t("plugins.unloaded.all")
+      }
       action={retry && { label: t("common.retry"), onClick: retry }}
     >
       {reason}
@@ -215,7 +220,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
     const installation = await installPlugin(operations, choice, isolated).finally(stop);
     if (!installation) return;
     const { id, selected } = installation;
-    const message = t("plugins.said.installed", { name: selected.name });
+    const message = t("plugins.said.installed", { name: labelIn(locale, selected).name });
     settle?.({ level: "info", message, action: show(id) });
     landing.current = id;
     setNewest(id);

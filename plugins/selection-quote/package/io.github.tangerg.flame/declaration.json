@@ -1,5 +1,24 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Selection quote",
+  "localizedTitles": {
+    "zh": "引用选中文本",
+    "zh-TW": "引用選取文字",
+    "ja": "選択したテキストを引用",
+    "ko": "선택한 텍스트 인용",
+    "es": "Citar la selección",
+    "fr": "Citer la sélection",
+    "de": "Auswahl zitieren"
+  },
+  "localizedDescriptions": {
+    "zh": "把选中的文字引用到下一条消息里。",
+    "zh-TW": "將選取的文字引用到下一則訊息。",
+    "ja": "選択したテキストを次のメッセージに引用します。",
+    "ko": "선택한 텍스트를 다음 메시지에 인용합니다.",
+    "es": "Cita el texto seleccionado en tu próximo mensaje.",
+    "fr": "Cite le texte sélectionné dans votre prochain message.",
+    "de": "Zitiert ausgewählten Text in deiner nächsten Nachricht."
+  },
   "components": [
     {
       "id": "selection-quote",
