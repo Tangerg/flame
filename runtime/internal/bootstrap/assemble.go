@@ -155,10 +155,6 @@ func buildAssemblyCore(
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
 		taskWorktreeBackend, delivery.ForkReceipt(cfg.stores.Idempotency), delivery.EncodeTaskRefusal)
 	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
-	resumeMaintenance, err := execution.maintainers.Recovery(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("runtime: read pending Run maintenance: %w", err)
-	}
 	releaseCheckEvery := cfg.releaseCheckEvery
 	if releaseCheckEvery <= 0 {
 		releaseCheckEvery = 15 * time.Minute
@@ -211,7 +207,7 @@ func buildAssemblyCore(
 			workers: runtimeWorkers{
 				expireStagedContent: cfg.stores.ExpireStagedContent,
 				recovery:            ownershipRecovery,
-				resumeMaintenance:   resumeMaintenance,
+				maintainRuns:        execution.runMaintenance.RunWorker,
 				followReleases: func(ctx context.Context) {
 					pluginCoordinator.RunReleaseTracking(ctx, releaseCheckEvery)
 				},
@@ -227,6 +223,12 @@ func buildAssemblyCore(
 		switch notice.Resource {
 		case invalidation.Plugins, invalidation.Resync:
 			policy.framework.external.SourcesChanged()
+		}
+	})
+	policy.invalidations.follow(func(notice invalidation.Notice) {
+		switch notice.Resource {
+		case invalidation.Runs, invalidation.Resync:
+			execution.runMaintenance.Wake()
 		}
 	})
 	mcpCoordinator.RestoreExternal(lifetime.context, policy.framework.recovery.ready)

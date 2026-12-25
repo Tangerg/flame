@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -36,7 +36,7 @@ type SkillGovernance struct {
 }
 
 func NewSkillGovernance(calls *CommandCalls, files skillPublisher) (*SkillGovernance, error) {
-	contract, err := skilllearning.Contract()
+	contract, err := skillprovider.Contract()
 	if err != nil {
 		return nil, err
 	}
@@ -46,12 +46,13 @@ func NewSkillGovernance(calls *CommandCalls, files skillPublisher) (*SkillGovern
 	return &SkillGovernance{calls: calls, files: files, contract: contract}, nil
 }
 
-func (s *SkillGovernance) libraryID(ctx context.Context, root string, scope skills.Scope) (string, error) {
-	path, err := s.files.Library(ctx, root, scope)
+// repositoryID names the library of the repository at root in reviews.
+func (s *SkillGovernance) repositoryID(ctx context.Context, root string) (string, error) {
+	path, err := s.files.Library(ctx, root, skills.ScopeRepository)
 	if err != nil {
 		return "", err
 	}
-	return identity.DigestStrings("skill-library", string(scope), path).String(), nil
+	return identity.DigestStrings("skill-library", path).String(), nil
 }
 
 func (s *SkillGovernance) selected(ctx context.Context) (plugins.ContributionBinding, bool, error) {
@@ -93,7 +94,7 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	if err := p.Validate(); err != nil {
 		return zero, err
 	}
-	propose, err := skilllearning.ProposeMethod()
+	propose, err := skillprovider.ProposeMethod()
 	if err != nil {
 		return zero, err
 	}
@@ -105,13 +106,14 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 			return zero, err
 		}
 	}
-	library, err := s.libraryID(ctx, root, p.Scope)
-	if err != nil {
-		return zero, err
-	}
-	draft := skilllearning.Draft{
-		Library: library, Scope: skill.Scope(p.Scope), Skill: skilllearning.Skill{Name: p.Name, Description: p.Description, Instructions: p.Instructions},
+	draft := skillprovider.Draft{
+		Skill:  skillprovider.Skill{Name: p.Name, Description: p.Description, Instructions: p.Instructions},
 		Origin: skill.ProposalOrigin(p.Origin), SourceSession: p.SourceSession, Previous: p.Previous,
+	}
+	if p.Scope == skills.ScopeRepository {
+		if draft.Repository, err = s.repositoryID(ctx, root); err != nil {
+			return zero, err
+		}
 	}
 	ref, err := invokeResolvedCommand(ctx, s.calls, propose, draft, s.provider)
 	if err != nil {
@@ -120,42 +122,31 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	if ref.Command != id {
 		return zero, skills.ErrProposalChanged
 	}
-	s.changed()
 	return skills.CommandRef(p.Scope, p.Name, id), nil
 }
 
 func (s *SkillGovernance) Reviews(ctx context.Context, root string, status skill.ReviewStatus) ([]workspace.SkillReview, error) {
-	user, userErr := s.libraryID(ctx, root, skills.ScopeUser)
-	repository, repositoryErr := s.libraryID(ctx, root, skills.ScopeRepository)
-	if err := errors.Join(userErr, repositoryErr); err != nil {
+	repository, err := s.repositoryID(ctx, root)
+	if err != nil {
 		return nil, err
 	}
-	installed, err := s.calls.installations.List(ctx)
+	providers, err := plugins.EnabledContributions(ctx, s.calls.installations, s.contract)
 	if err != nil {
 		return nil, err
 	}
 	var reviews []workspace.SkillReview
-	for _, snapshot := range installed {
-		for _, contribution := range snapshot.Selected.Declaration().Contributions {
-			if contribution.Contract != s.contract.Identity() || !snapshot.Installation.ServerEnabled(contribution.Server) {
-				continue
-			}
-			source, err := plugins.BindContribution(snapshot, contribution)
-			if err != nil {
-				return nil, err
-			}
-			listed, err := s.list(ctx, root, source, skilllearning.ReviewFilter{User: user, Repository: repository, Status: status})
-			if err != nil {
-				return nil, err
-			}
-			reviews = append(reviews, listed...)
+	for _, provider := range providers {
+		listed, err := s.list(ctx, root, provider, skillprovider.ReviewFilter{Repository: repository, Status: status})
+		if err != nil {
+			return nil, err
 		}
+		reviews = append(reviews, listed...)
 	}
 	return reviews, nil
 }
 
-func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.ContributionBinding, filter skilllearning.ReviewFilter) (_ []workspace.SkillReview, returned error) {
-	method, err := skilllearning.ReviewsMethod()
+func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.ContributionBinding, filter skillprovider.ReviewFilter) (_ []workspace.SkillReview, returned error) {
+	method, err := skillprovider.ReviewsMethod()
 	if err != nil {
 		return nil, err
 	}
@@ -193,11 +184,11 @@ func (s *SkillGovernance) Review(ctx context.Context, root string, author plugin
 		return workspace.SkillReview{}, err
 	}
 	defer func() { returned = errors.Join(returned, lease.Close()) }()
-	return s.read(ctx, root, source, lease, skilllearning.ReviewRef{Command: revision})
+	return s.read(ctx, root, source, lease, skillprovider.ReviewRef{Command: revision})
 }
 
-func (s *SkillGovernance) read(ctx context.Context, root string, source plugins.ContributionBinding, lease *backend.Lease, ref skilllearning.ReviewRef) (workspace.SkillReview, error) {
-	method, err := skilllearning.ReviewMethod()
+func (s *SkillGovernance) read(ctx context.Context, root string, source plugins.ContributionBinding, lease *backend.Lease, ref skillprovider.ReviewRef) (workspace.SkillReview, error) {
+	method, err := skillprovider.ReviewMethod()
 	if err != nil {
 		return workspace.SkillReview{}, err
 	}
@@ -205,22 +196,27 @@ func (s *SkillGovernance) read(ctx context.Context, root string, source plugins.
 	if err != nil {
 		return workspace.SkillReview{}, reviewError(err)
 	}
-	draft := kept.Draft
-	library, err := s.libraryID(ctx, root, skills.Scope(draft.Scope))
-	if err != nil {
-		return workspace.SkillReview{}, err
+	if kept.Draft.Repository != "" {
+		repository, err := s.repositoryID(ctx, root)
+		if err != nil {
+			return workspace.SkillReview{}, err
+		}
+		if kept.Draft.Repository != repository {
+			return workspace.SkillReview{}, fmt.Errorf("%w: another library", skills.ErrProposalChanged)
+		}
 	}
-	if draft.Library != library {
-		return workspace.SkillReview{}, fmt.Errorf("%w: another library", skills.ErrProposalChanged)
-	}
-	return workspace.SkillReview{Author: source.Choice(), Status: kept.Status, Revision: ref.Command, Proposal: skills.Proposal{
-		Scope: skills.Scope(draft.Scope), Name: draft.Skill.Name, Description: draft.Skill.Description, Instructions: draft.Skill.Instructions,
+	return workspace.SkillReview{Author: source.Choice(), Status: kept.Status, Revision: ref.Command, Proposal: draftProposal(kept.Draft)}, nil
+}
+
+func draftProposal(draft skillprovider.Draft) skills.Proposal {
+	return skills.Proposal{
+		Scope: skills.Scope(draft.Scope()), Name: draft.Skill.Name, Description: draft.Skill.Description, Instructions: draft.Skill.Instructions,
 		Origin: skills.ProposalOrigin(draft.Origin), SourceSession: draft.SourceSession, Previous: draft.Previous,
-	}}, nil
+	}
 }
 
 func (s *SkillGovernance) Reject(ctx context.Context, target workspace.SkillReviewTarget) error {
-	method, err := skilllearning.RejectMethod()
+	method, err := skillprovider.RejectMethod()
 	if err != nil {
 		return err
 	}
@@ -228,7 +224,7 @@ func (s *SkillGovernance) Reject(ctx context.Context, target workspace.SkillRevi
 }
 
 func (s *SkillGovernance) Approve(ctx context.Context, target workspace.SkillReviewTarget) error {
-	method, err := skilllearning.ApproveMethod()
+	method, err := skillprovider.ApproveMethod()
 	if err != nil {
 		return err
 	}
@@ -253,7 +249,7 @@ func (s *SkillGovernance) Approve(ctx context.Context, target workspace.SkillRev
 
 // decide records a person's decision with the provider of the review. A
 // repeated call finds the decision that the first one recorded.
-func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillReview, method frame.TypedMethod[skilllearning.ReviewRef, struct{}]) error {
+func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillReview, method frame.TypedMethod[skillprovider.ReviewRef, struct{}]) error {
 	name := method.Method().Name()
 	ctx = operation.Bind(ctx, name, operation.Identity(ctx))
 	caller, err := operation.Capture(ctx, installationTarget(review.Author.Installation))
@@ -263,7 +259,7 @@ func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillRevi
 	if _, managed := operation.ActorFrom(ctx); managed || caller.Origin != extension.Human {
 		return plugin.ErrInvalid
 	}
-	route, err := installationCommand(name, skilllearning.ReviewRef{Command: review.Revision}, func(ctx context.Context) (plugins.ContributionBinding, error) {
+	route, err := installationCommand(name, skillprovider.ReviewRef{Command: review.Revision}, func(ctx context.Context) (plugins.ContributionBinding, error) {
 		return s.author(ctx, review.Author)
 	})
 	if err != nil {
@@ -271,7 +267,6 @@ func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillRevi
 	}
 	_, receipt, err := s.calls.settleCommand(ctx, route)
 	if receipt.Phase == plugin.CommandSucceeded {
-		s.changed()
 		return nil
 	}
 	if err == nil {
@@ -280,6 +275,8 @@ func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillRevi
 	return reviewError(err)
 }
 
+// changed announces files that Runtime wrote. A provider's reviews are its data,
+// which every command it runs announces.
 func (s *SkillGovernance) changed() {
 	s.calls.publish.Notify(invalidation.Notice{Resource: invalidation.Skills})
 }
@@ -288,7 +285,7 @@ func (s *SkillGovernance) changed() {
 // refused the decision, or ended without anyone learning what it decided.
 func reviewError(err error) error {
 	refusal, refused := frame.RefusalOf(err)
-	if refused && refusal.Code == skilllearning.StaleReview || plugin.OutcomeLost(err) {
+	if refused && refusal.Code == skillprovider.StaleReview || plugin.OutcomeLost(err) {
 		return errors.Join(skills.ErrProposalChanged, err)
 	}
 	return err

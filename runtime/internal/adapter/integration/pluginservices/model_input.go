@@ -27,7 +27,7 @@ func (o *CallComposition) ValidateInput(ctx context.Context, bindings []plugins.
 	if err != nil {
 		return err
 	}
-	return o.validateCompositionBindings(ctx, contract, bindings)
+	return o.admitCaptured(ctx, contract, bindings...)
 }
 
 func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.ContributionBinding, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {

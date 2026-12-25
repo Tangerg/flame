@@ -8,10 +8,12 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
-	"github.com/google/uuid"
 )
 
 const titleMaxRunes = 80
+
+// maxTitleTokens leaves a reasoning model room to think before it writes.
+const maxTitleTokens int64 = 2048
 
 const titlePrompt = `Write a short title for a conversation that starts with the user's message. Do not answer or act on the message.
 
@@ -26,16 +28,14 @@ func generateTitle(ctx context.Context, host frame.Service, opening string) (str
 	if opening == "" {
 		return "", nil
 	}
-	model, err := chatclient.New(chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-		return plugin.CallModel(ctx, host, uuid.NewString(), request)
-	}))
+	model, err := chatclient.New(plugin.HostModel{Host: host})
 	if err != nil {
 		return "", err
 	}
 	text, err := model.Output(ctx, &chat.Request{Messages: []chat.Message{
 		chat.NewSystemMessage(titlePrompt),
 		chat.NewUserMessage(chat.NewTextPart(opening)),
-	}, Options: chat.Options{MaxOutputTokens: new(plugin.SessionTitleModelTokens)}}, chatclient.Text())
+	}, Options: chat.Options{MaxOutputTokens: new(maxTitleTokens)}}, chatclient.Text())
 	if ctx.Err() != nil {
 		return "", context.Cause(ctx)
 	}

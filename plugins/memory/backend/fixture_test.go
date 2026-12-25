@@ -14,7 +14,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 type memoryBackend struct {
@@ -24,9 +23,8 @@ type memoryBackend struct {
 	close     func()
 }
 
-// openMemoryBackend prepares the production unit in this process. model answers
-// the backend's host model calls; nil leaves the backend without a host.
-func openMemoryBackend(t *testing.T, path string, model chat.Model) memoryBackend {
+// openMemoryBackend prepares the production unit in this process, without a host.
+func openMemoryBackend(t *testing.T, path string) memoryBackend {
 	t.Helper()
 	db, err := sqlite.Open(t.Context(), path)
 	if err != nil {
@@ -42,11 +40,7 @@ func openMemoryBackend(t *testing.T, path string, model chat.Model) memoryBacken
 		t.Fatal(err)
 	}
 	lifetime := frame.NewLifetime(t.Context())
-	setup := backend.Setup{Lifetime: lifetime}
-	if model != nil {
-		setup.Host = modelHost(t, model)
-	}
-	prepared, err := unit.Open(t.Context(), setup)
+	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,35 +57,12 @@ func openMemoryBackend(t *testing.T, path string, model chat.Model) memoryBacken
 	return memoryBackend{store: store, exports: prepared.Exports, contracts: contracts, close: closeBackend}
 }
 
-func modelHost(t *testing.T, model chat.Model) frame.Service {
-	t.Helper()
-	method, err := pluginsdk.ModelMethod()
-	if err != nil {
-		t.Fatal(err)
-	}
-	contract, err := frame.NewCapability(backend.HostReference, method.Method())
-	if err != nil {
-		t.Fatal(err)
-	}
-	implementation, err := pluginsdk.ModelCallImplementation(func(ctx context.Context, _ string, request chat.Request) (*chat.Response, error) {
-		return model.Call(ctx, &request)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	host, err := frame.Implement(contract, implementation)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return host
-}
-
 // callMemory queries when id is empty and otherwise issues command id.
 func callMemory[P, R any](ctx context.Context, b memoryBackend, method frame.TypedMethod[P, R], id string, input P) (R, error) {
 	if id == "" {
-		return method.Query(ctx, b.exports[contribution], input)
+		return method.Query(ctx, b.exports[operationsContribution], input)
 	}
-	return method.Command(ctx, b.exports[contribution], id, input)
+	return method.Command(ctx, b.exports[operationsContribution], id, input)
 }
 
 func memoryReceipt[P, R any](ctx context.Context, b memoryBackend, method frame.TypedMethod[P, R], id string, input P) (R, error) {

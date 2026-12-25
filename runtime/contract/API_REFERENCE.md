@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.5f60c231e59ae418b4568795c1fda8d859f100264e3063b9d0f5a8d7bae693f1` · 136 methods
+Protocol `flame.rpc.b95199544746f501a9cff3878af52fd15e873c77b20ac3cd186323d18a38204b` · 136 methods
 
 ## Methods
 
@@ -45,7 +45,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid`, `plugin_refused`, `plugin_unavailable` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |

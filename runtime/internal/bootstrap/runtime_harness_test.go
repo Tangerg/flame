@@ -27,15 +27,6 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-type noMaintenance struct{}
-
-func (noMaintenance) Maintain(
-	context.Context,
-	identity.RunID,
-) []error {
-	return nil
-}
-
 func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	stores := openProtocolStores(t)
@@ -89,7 +80,6 @@ func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers mode
 	cfg.modelProviders = providers
 	cfg.userHome = stores.DataDirectory
 	cfg.defaultWorkspacePath = stores.DataDirectory
-	cfg.maintenance = noMaintenance{}
 	cfg.processRunner = runner
 	return cfg
 }

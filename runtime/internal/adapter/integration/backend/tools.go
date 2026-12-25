@@ -4,19 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -132,38 +131,37 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	l.backends.mu.Lock()
-	prepare := l.backends.prepare
-	l.backends.mu.Unlock()
-	if prepare == nil {
-		return toolcontract.Result{}, errors.New("backend: Tool calls are not prepared")
-	}
-	snapshot, server, err := enabledUnit(ctx, l.backends.config.Installations, l.root, plugins.BackendServer)
+	snapshot, _, err := enabledUnit(ctx, l.backends.config.Installations, l.root, plugins.BackendServer)
 	if err != nil {
 		return toolcontract.Result{}, plugins.FrameworkError(err)
 	}
-	toolContext, scoped, release, err := prepare(ctx, snapshot.Selected, server, listed.definition.Name)
+	execution, err := toolContext(ctx)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: snapshot.Selected.Digest().String()}})
-	if release != nil {
-		defer func() {
-			if err := release(); err != nil {
-				slog.WarnContext(ctx, "backend: release what a Tool call carried", telemetry.MCPServer(l.id.String()), telemetry.Error(err))
-			}
-		}()
-	}
-	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: toolContext}, scoped)
+	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: execution})
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	return result.ToolOutcome()
 }
 
+// toolContext is where the execution that makes the call runs.
+func toolContext(ctx context.Context) (pluginsdk.ToolContext, error) {
+	directory, running := executionctx.CWD(ctx)
+	workspace, owned := executionctx.WorkspaceCWD(ctx)
+	if !running || !owned {
+		return pluginsdk.ToolContext{}, errors.New("backend: a Tool call requires the execution that makes it")
+	}
+	return pluginsdk.ToolContext{
+		SessionID: executionctx.SessionID(ctx).String(), CWD: directory, Workspace: workspace, Project: executionctx.Project(ctx).String(),
+	}, nil
+}
+
 var errToolInterrupted = fmt.Errorf("%w: the call was interrupted and may have taken effect", frame.ErrOutcomeUnknown)
 
-func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcontract.Effect, call pluginsdk.ToolCall, scoped []frame.Implementation) (pluginsdk.ToolResult, error) {
+func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcontract.Effect, call pluginsdk.ToolCall) (pluginsdk.ToolResult, error) {
 	var result pluginsdk.ToolResult
 	methods, err := pluginsdk.NewToolMethods()
 	if err != nil {
@@ -182,7 +180,7 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 			var err error
 			result, err = methods.Call.Command(ctx, tools, command, call)
 			return err
-		}, scoped...)
+		})
 		return result, queryError(ctx, call.Name, err)
 	}
 	ended, err := settle(ctx, l, sdkbackend.ToolsExport,
@@ -197,7 +195,7 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 				return err
 			})
 			return ended, err
-		}, scoped...)
+		})
 	switch {
 	case err != nil:
 		return result, err

@@ -85,7 +85,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if err := os.Remove(invalid); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[{"package":"flame.memory","contribution":"memory-provider"}],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[{"package":"flame.schedules","contribution":"schedules-provider"}],"workspaceTools":"read-only"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := initialize(catalog); err == nil {

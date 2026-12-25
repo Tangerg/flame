@@ -20,7 +20,7 @@ import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereport
 export const VISUAL_MEMORY_BINDING: Source = {
   installationId: "11111111-1111-4111-8111-111111111111",
   release: VISUAL_PLUGIN_DIGEST,
-  contributionId: "memory-provider",
+  contributionId: "memory-operations",
   contract: MEMORY_CAPABILITY.reference,
   contractDigest: MEMORY_CAPABILITY.contract,
 };
@@ -247,7 +247,6 @@ export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>
         scope: contract.scope,
         roles: contract.composition === "selection" ? [contract.reference] : [],
         requirements: [],
-        afterRun: false,
         background: false,
       },
     ],

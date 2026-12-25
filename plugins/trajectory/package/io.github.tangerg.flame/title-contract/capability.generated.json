@@ -2,7 +2,7 @@
   "composition": "selection",
   "methods": [
     {
-      "description": "Propose a title for the captured opening text using the bounded utility model grant.",
+      "description": "Propose a title for a conversation from its opening text.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string"

@@ -19,7 +19,10 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) {
+// A skill learned from three complex Runs waits for the user's approval. A fork
+// of its Session and a restart do not change what the user is asked.
+func TestLearnedSkillWaitsForItsApproval(t *testing.T) {
+	const task = "Read the fixture eight times and finish."
 	var miningCalls atomic.Int32
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
@@ -31,7 +34,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 		}
 		lastUser := 0
 		for i, message := range request.Messages {
-			if message.Role == chat.RoleUser && message.Text() == "Read the fixture eight times and finish." {
+			if message.Role == chat.RoleUser && message.Text() == task {
 				lastUser = i
 			}
 		}
@@ -59,28 +62,26 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 		t.Fatal(err)
 	}
 	r := poMCPOpen(t, cfg)
+	r.startWorkers()
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Learning lifecycle"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	target := testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)
-	run := func(index int) {
-		t.Helper()
-		runID := r.runText(session.ID, "Read the fixture eight times and finish.", fixtureCommandKey(fmt.Sprintf("learning-run-%d", index)))
+	proposed := watchPluginData(r, installed.source("skills-provider"))
+	for index := range 3 {
+		runID := r.runText(session.ID, task, fixtureCommandKey(fmt.Sprintf("learning-run-%d", index)))
 		completed := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if completed.Outcome == nil || completed.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("run did not complete: %+v", completed)
 		}
 	}
-	for i := range 2 {
-		run(i)
-	}
-	if proposals := r.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: target, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data; len(proposals) != 0 || miningCalls.Load() != 0 {
-		t.Fatal("learning cadence was bypassed")
-	}
-	run(2)
+	proposed()
 	proposals := r.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: target, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data
 	if len(proposals) != 1 || proposals[0].Origin != protocol.SkillProposalOriginMined || proposals[0].SourceSessionID != session.ID || proposals[0].Scope != protocol.SkillProposalScopeUser || proposals[0].Revises {
 		t.Fatalf("learning proposal = %+v", proposals)
+	}
+	if calls := miningCalls.Load(); calls != 1 {
+		t.Fatalf("three complex Runs earned %d attempts, want 1", calls)
 	}
 	path := filepath.Join(cfg.skillsUserDir, "verify-workspace", "SKILL.md")
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
@@ -98,12 +99,5 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	content, err := os.ReadFile(path)
 	if err != nil || !strings.Contains(string(content), "Run go test ./...") {
 		t.Fatalf("approved skill = %s, %v", content, err)
-	}
-	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-learning"))
-	for i := range 3 {
-		run(i + 3)
-	}
-	if miningCalls.Load() != 1 {
-		t.Fatalf("disabled backend performed mining: %d", miningCalls.Load())
 	}
 }

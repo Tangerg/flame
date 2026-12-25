@@ -5,18 +5,15 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/chat"
 )
 
-func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID identity.SessionID, opening string, utility modeladapter.AuxiliaryResolver) (_ string, returned error) {
+// GenerateSessionTitle proposes nothing while no provider of titles is active.
+func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID identity.SessionID, opening string) (_ string, returned error) {
 	contract, err := pluginsdk.SessionTitleContract()
 	if err != nil {
 		return "", err
@@ -44,28 +41,8 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if err != nil {
 		return "", err
 	}
-
-	budget := modeladapter.AuxiliaryBudget{MaxInputBytes: pluginsdk.SessionTitleModelBytes, MaxOutputTokens: pluginsdk.SessionTitleModelTokens}
-	model := utility.Model(budget)
-	admission := newExternalCallLedger("session title", 1)
-	completion, err := pluginsdk.ModelCallImplementation(func(ctx context.Context, id string, request chat.Request) (*chat.Response, error) {
-		if !admitsAuxiliaryText(request, budget) {
-			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "session title: model envelope refused"}
-		}
-		input, err := framevalue.EncodeJSON(request)
-		if err != nil {
-			return nil, err
-		}
-		if err := admission.admit(id, externalModelCall, input); err != nil {
-			return nil, err
-		}
-		return model.Call(ctx, request.Clone())
-	})
-	if err != nil {
-		return "", err
-	}
 	if text := []rune(opening); len(text) > pluginsdk.SessionTitleOpeningRunes {
 		opening = string(text[:pluginsdk.SessionTitleOpeningRunes])
 	}
-	return backend.Invoke(ctx, borrowed, location.ContributionID, method, opening, completion)
+	return backend.Invoke(ctx, borrowed, location.ContributionID, method, opening)
 }

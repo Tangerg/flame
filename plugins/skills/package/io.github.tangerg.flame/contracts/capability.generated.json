@@ -2,106 +2,6 @@
   "composition": "selection",
   "methods": [
     {
-      "description": "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "now": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "now"
-        ],
-        "type": "object"
-      },
-      "kind": "query",
-      "name": "flame.skill-learning/archive.v2",
-      "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "inactiveSince": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "target": "installation"
-    },
-    {
-      "description": "Mine a completed Run using bounded collaborators. Open a review of an admitted proposal under this command.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "library": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "toolCalls": {
-            "maximum": 9223372036854775807,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "library",
-          "sessionId",
-          "toolCalls"
-        ],
-        "type": "object"
-      },
-      "kind": "command",
-      "name": "flame.skill-learning/mine.v2",
-      "output": {
-        "$defs": {
-          "Mined": {
-            "additionalProperties": false,
-            "properties": {
-              "review": {
-                "$ref": "#/$defs/ReviewRef"
-              },
-              "revises": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "review",
-              "revises"
-            ],
-            "type": "object"
-          },
-          "ReviewRef": {
-            "additionalProperties": false,
-            "properties": {
-              "command": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "command"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "opened": {
-            "$ref": "#/$defs/Mined"
-          }
-        },
-        "type": "object"
-      },
-      "target": "installation"
-    },
-    {
       "description": "Record a person's approval of an open review. The caller alone publishes the approved draft.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -232,16 +132,13 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "library": {
-            "type": "string"
-          },
           "origin": {
             "type": "string"
           },
           "previous": {
             "type": "string"
           },
-          "scope": {
+          "repository": {
             "type": "string"
           },
           "skill": {
@@ -252,8 +149,6 @@
           }
         },
         "required": [
-          "library",
-          "scope",
           "skill",
           "origin",
           "sourceSession"
@@ -261,7 +156,7 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.skills/propose.v1",
+      "name": "flame.skills/propose.v2",
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -318,22 +213,19 @@
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.skills/review.v1",
+      "name": "flame.skills/review.v2",
       "output": {
         "$defs": {
           "Draft": {
             "additionalProperties": false,
             "properties": {
-              "library": {
-                "type": "string"
-              },
               "origin": {
                 "type": "string"
               },
               "previous": {
                 "type": "string"
               },
-              "scope": {
+              "repository": {
                 "type": "string"
               },
               "skill": {
@@ -344,8 +236,6 @@
               }
             },
             "required": [
-              "library",
-              "scope",
               "skill",
               "origin",
               "sourceSession"
@@ -392,7 +282,7 @@
       "target": "installation"
     },
     {
-      "description": "List the reviews of the admitted libraries, including the decided ones.",
+      "description": "List the reviews of the user's library and of one repository, including the decided ones.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -402,19 +292,15 @@
           },
           "status": {
             "type": "string"
-          },
-          "user": {
-            "type": "string"
           }
         },
         "required": [
-          "repository",
-          "user"
+          "repository"
         ],
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.skills/reviews.v1",
+      "name": "flame.skills/reviews.v2",
       "output": {
         "$defs": {
           "ReviewRef": {
@@ -449,6 +335,6 @@
     }
   ],
   "protocol": "io.github.tangerg.flame/plugin/2",
-  "reference": "flame.skill-learning.v2",
+  "reference": "flame.skills.v1",
   "scope": "installation"
 }

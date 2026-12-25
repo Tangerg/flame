@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"errors"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -23,31 +25,24 @@ func (s ModelSelection) Validate() error {
 	return selection.ValidateExact()
 }
 
+// ModelSelectionRequest shows a router the request it routes. Its size and its
+// output limit are facts of that request, not a separate claim about it.
 type ModelSelectionRequest struct {
-	Context  model.SelectionContext `json:"context"`
-	Proposed ModelSelection         `json:"proposed"`
-	Request  *chat.Request          `json:"request,omitzero"`
+	Use      model.Use      `json:"use"`
+	Proposed ModelSelection `json:"proposed"`
+	Request  chat.Request   `json:"request"`
 }
 
 func (r ModelSelectionRequest) Validate() error {
-	if err := r.Context.Validate(); err != nil {
-		return err
-	}
-	if err := r.Proposed.Validate(); err != nil {
-		return err
-	}
-	if r.Request != nil {
-		return r.Request.Validate()
-	}
-	return nil
+	return errors.Join(r.Use.Validate(), r.Proposed.Validate(), r.Request.Validate())
 }
 
-var modelSelectionMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelSelectionRequest, ModelSelection], frame.MethodConfig{Name: "flame.model-selection/select.v2", Kind: frame.Query, Target: extension.ScopeCall, Description: "Select the exact model using the actual calling use and captured limits before provider construction, request-capacity admission and metering."})
+var modelSelectionMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ModelSelectionRequest, ModelSelection], frame.MethodConfig{Name: "flame.model-selection/select.v3", Kind: frame.Query, Target: extension.ScopeCall, Description: "Select the exact model for one request from its use, the proposed model and the request itself, before Runtime opens the provider, admits the request and meters it."})
 
 func ModelSelectionMethod() (frame.TypedMethod[ModelSelectionRequest, ModelSelection], error) {
 	return modelSelectionMethod()
 }
 
-var modelSelectionContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-selection.v2", Composition: plugincontract.Selection, Scope: extension.ScopeCall}, modelSelectionMethod)
+var modelSelectionContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-selection.v3", Composition: plugincontract.Selection, Scope: extension.ScopeCall}, modelSelectionMethod)
 
 func ModelSelectionContract() (*plugincontract.Capability, error) { return modelSelectionContract() }

@@ -13,7 +13,6 @@ import (
 
 func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	cfg.maintenance = noMaintenance{}
 	entered, permitResponse := make(chan struct{}), make(chan struct{})
 	release := sync.OnceFunc(func() { close(permitResponse) })
 	defer release()

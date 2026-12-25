@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +29,7 @@ type WorkingContextConfig struct {
 	UserHome                 string
 	Now                      func() time.Time
 	Projects                 projectReader
-	AgentMemory              agentMemoryReader
+	Plugins                  runContextPlugins
 	Plan                     planReader
 	ApprovalMode             func(context.Context, identity.SessionID) (approval.Mode, error)
 	Goal                     goalReader
@@ -59,7 +60,7 @@ func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComp
 		value any
 	}{
 		{"project reader", config.Projects},
-		{"memory reader", config.AgentMemory},
+		{"plugin context", config.Plugins},
 		{"plan reader", config.Plan},
 		{"approval mode", config.ApprovalMode},
 		{"goal reader", config.Goal},
@@ -75,59 +76,43 @@ func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComp
 func (w *WorkingContextComposer) ComposeWorkingContext(
 	ctx context.Context,
 	input runs.WorkingContextInput,
-) ([]corechat.Message, error) {
+) (runs.WorkingContext, error) {
 	if err := input.Session.ID().Validate(); err != nil {
-		return nil, fmt.Errorf("execution: working context: %w", err)
+		return runs.WorkingContext{}, fmt.Errorf("execution: working context: %w", err)
 	}
 	if !filepath.IsAbs(input.CWD) {
-		return nil, errors.New("execution: working context requires an absolute CWD")
+		return runs.WorkingContext{}, errors.New("execution: working context requires an absolute CWD")
 	}
-	if len(input.Seed) == 0 || input.Seed[len(input.Seed)-1].Role != corechat.RoleUser {
-		return nil, errors.New("execution: working-context seed must end with the current user message")
+	injected, err := w.promptHookText(ctx, input)
+	if err != nil {
+		return runs.WorkingContext{}, err
 	}
-	seed := cloneChatMessages(input.Seed)
-	for index := range seed {
-		if err := seed[index].Validate(); err != nil {
-			return nil, fmt.Errorf("execution: working-context seed message[%d]: %w", index, err)
+	contributed, err := w.config.Plugins.ContributeRunContext(ctx, input.Session, input.Message.Text())
+	if err != nil {
+		return runs.WorkingContext{}, err
+	}
+	instructions, err := w.instructions(ctx, input.CWD, input.Session.Project(), contributed)
+	if err != nil {
+		return runs.WorkingContext{}, err
+	}
+	message := input.Message.Clone()
+	if injected != "" {
+		message.Parts = slices.Insert(message.Parts, 0, corechat.NewTextPart("<hook-context>\n"+injected+"\n</hook-context>"))
+	}
+	for _, contribution := range contributed {
+		if contribution.Relevant != "" {
+			message.Parts = append(message.Parts, corechat.NewTextPart(framePluginContext(contribution.Plugin, contribution.Relevant)))
 		}
 	}
-
-	if err := w.applyPromptHooks(ctx, input, &seed[len(seed)-1]); err != nil {
-		return nil, err
-	}
-
-	memory, err := w.config.AgentMemory.Context(ctx, MemoryTarget(input.Session.Project(), input.Session.Workspace().Path()), input.PromptText)
-	if err != nil {
-		return nil, fmt.Errorf("execution: load memory context: %w", err)
-	}
-	system, err := w.composeSystemMessage(ctx, input.CWD, input.Session.Project(), memory.Pinned)
-	if err != nil {
-		return nil, err
-	}
-	if sources := memory.Recalled.sources(contextSourceRecalledMemory); len(sources) > 0 {
-		part := corechat.NewTextPart(FrameRuntimeContext(runtimeContextRecalledMemory, memory.Recalled.Text))
-		if err := sources.attach(&part.Metadata, "recalled-memory part"); err != nil {
-			return nil, err
-		}
-		seed[len(seed)-1].Parts = append(seed[len(seed)-1].Parts, part)
-		recalledMemoryCounter().Add(ctx, int64(len(sources)))
-	}
-	contextMessages := make([]corechat.Message, 0, len(seed)+1)
-	if system != nil {
-		contextMessages = append(contextMessages, *system)
-	}
-	contextMessages = append(contextMessages, seed...)
-	return contextMessages, nil
+	return runs.WorkingContext{Instructions: instructions, Message: message}, nil
 }
 
-func (w *WorkingContextComposer) applyPromptHooks(
-	ctx context.Context,
-	input runs.WorkingContextInput,
-	message *corechat.Message,
-) (returned error) {
+// promptHookText is what lifecycle hooks add to the message. A hook can also
+// refuse it.
+func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.WorkingContextInput) (_ string, returned error) {
 	bound, err := w.config.Hooks.For(ctx, input.Session.Workspace().Path())
 	if err != nil {
-		return fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
+		return "", fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
 	}
 	defer func() { returned = errors.Join(returned, bound.Close()) }()
 
@@ -139,36 +124,26 @@ func (w *WorkingContextComposer) applyPromptHooks(
 	}
 	events = append(events, hookdata.Input{
 		Event: hookdata.UserPromptSubmit, SessionID: input.Session.ID().String(),
-		CWD: input.CWD, Prompt: input.PromptText,
+		CWD: input.CWD, Prompt: input.Message.Text(),
 	})
 	var injected []string
-	var sources contextSources
 	for _, event := range events {
 		decision, err := bound.Run(ctx, event)
 		if err != nil {
-			return err
+			return "", err
 		}
 		switch decision.Verdict {
 		case hookdata.CommandDeny:
-			return &runs.PromptRejectedError{Event: event.Event, Reason: cmp.Or(strings.TrimSpace(decision.Reason), "blocked by a lifecycle hook")}
+			return "", &runs.PromptRejectedError{Event: event.Event, Reason: cmp.Or(strings.TrimSpace(decision.Reason), "blocked by a lifecycle hook")}
 		case hookdata.CommandAsk:
 			reason := strings.TrimSpace("Approval is available for PreToolUse hooks. " + decision.Reason)
-			return &runs.PromptRejectedError{Event: event.Event, Reason: reason}
+			return "", &runs.PromptRejectedError{Event: event.Event, Reason: reason}
 		}
 		if text := strings.TrimSpace(decision.InjectContext); text != "" {
 			injected = append(injected, text)
-			sources = append(sources, contextSourceLifecycleHook.source(string(event.Event)))
 		}
 	}
-	if len(injected) == 0 {
-		return nil
-	}
-	part := corechat.NewTextPart("<hook-context>\n" + strings.Join(injected, "\n") + "\n</hook-context>")
-	if err := sources.attach(&part.Metadata, "hook context part"); err != nil {
-		return err
-	}
-	message.Parts = append([]corechat.Part{part}, message.Parts...)
-	return nil
+	return strings.Join(injected, "\n"), nil
 }
 
 func (w *WorkingContextComposer) BeforeToolUse(

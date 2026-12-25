@@ -42,10 +42,7 @@ type ConversationReader interface {
 // Implementations return a self-contained snapshot; the executor never calls back
 // into this port while running or restoring.
 type WorkingContextComposer interface {
-	ComposeWorkingContext(
-		ctx context.Context,
-		input WorkingContextInput,
-	) ([]corechat.Message, error)
+	ComposeWorkingContext(ctx context.Context, input WorkingContextInput) (WorkingContext, error)
 }
 
 type modelAdmitter interface {
@@ -53,11 +50,17 @@ type modelAdmitter interface {
 }
 
 type WorkingContextInput struct {
-	Session    session.Session
-	CWD        string
-	PromptText string
-	Seed       []corechat.Message
-	FirstRun   bool
+	Session  session.Session
+	CWD      string
+	Message  corechat.Message
+	FirstRun bool
+}
+
+// WorkingContext is what a Run is told before its first model call: the
+// instructions it keeps, and its opening message with everything added to it.
+type WorkingContext struct {
+	Instructions string
+	Message      corechat.Message
 }
 
 type ExecutionContinuer interface {
@@ -200,7 +203,8 @@ type RootExecutionStart struct {
 	RestrictedTools          *tool.Restrictions
 	ModelSelection           flamemodel.Selection
 	Options                  *corechat.Options
-	WorkingContext           []corechat.Message
+	Instructions             string
+	Conversation             []corechat.Message
 	InterruptTypes           []run.InterruptType
 	ChildRunAdmissionEnabled bool
 	GoalIncarnationID        goalref.IncarnationID

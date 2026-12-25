@@ -12,7 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -49,13 +49,13 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 
 	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, fixtureCommandKey("payments")).(*protocol.Project)
 	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, fixtureCommandKey("compliance")).(*protocol.Project)
-	pinned := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{
-		Scope: memorycontract.AddV3InputScopeProject, Project: &payments.ID, Content: pinnedFact,
+	pinned := mustMemoryAdd(r, memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{
+		Scope: testsupport.MemoryAddV3InputScopeProject, Project: &payments.ID, Content: pinnedFact,
 	}), fixtureCommandKey("payments-note"))
-	update := r.selectedRequest("memory", memorycontract.UpdateV3Method, memorycontract.UpdateV3Input{
+	update := memoryRequest(r, installed.ID, testsupport.MemoryUpdateV3Method, testsupport.MemoryUpdateV3Input{
 		Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true),
 	})
-	pluginOutput[memorycontract.UpdateV3Output](r, update, fixtureCommandKey("pin-payments-note"))
+	pluginOutput[testsupport.MemoryUpdateV3Output](r, update, fixtureCommandKey("pin-payments-note"))
 
 	run := func(projectID, key, task string) {
 		t.Helper()
@@ -70,18 +70,18 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	run(payments.ID, fixtureCommandKey("recall"), recallTask)
 	run("", fixtureCommandKey("directory-search"), searchDirectory)
 
-	listed := func(input memorycontract.ListV3Input) []string {
+	listed := func(input testsupport.MemoryListV3Input) []string {
 		t.Helper()
 		var contents []string
-		for _, item := range readMemoryPage(r, input).Rows {
+		for _, item := range readMemoryPage(r, installed.ID, input).Rows {
 			contents = append(contents, item.Content)
 		}
 		return contents
 	}
-	if got := listed(memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Project: &payments.ID}); len(got) != 2 || !slices.Contains(got, projectFact) || !slices.Contains(got, pinnedFact) {
+	if got := listed(testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeProject, Project: &payments.ID}); len(got) != 2 || !slices.Contains(got, projectFact) || !slices.Contains(got, pinnedFact) {
 		t.Fatalf("Project memory = %v", got)
 	}
-	if got := listed(memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}); !slices.Equal(got, []string{directoryFact}) {
+	if got := listed(testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}); !slices.Equal(got, []string{directoryFact}) {
 		t.Fatalf("directory memory after Project work = %v", got)
 	}
 
@@ -124,13 +124,13 @@ func (s *projectMemoryScript) Call(_ context.Context, request *chat.Request) (*c
 			system = message.Text()
 		}
 		if message.Role == chat.RoleUser && task == "" {
-			task, recalled, _ = strings.Cut(message.Text(), `<flame-context kind="recalled-memory">`)
+			task, recalled, _ = strings.Cut(message.Text(), `<flame-context source="memory">`)
 			task = strings.TrimSpace(task)
 		}
 	}
 	observation := memoryObservation{system: system, recalled: recalled}
 	if !strings.HasPrefix(task, "retrieve ") {
-		call := chat.ToolCall{ID: "call", Name: "memory_" + memorycontract.SearchToolName, Arguments: `{"query":"payments vendor shortlist directory release checklist"}`}
+		call := chat.ToolCall{ID: "call", Name: "memory_search", Arguments: `{"query":"payments vendor shortlist directory release checklist"}`}
 		if content, add := strings.CutPrefix(task, "remember "); add {
 			call = chat.ToolCall{ID: "call", Name: "memory_add", Arguments: fmt.Sprintf(`{"scope":"project","content":%q}`, content)}
 		}

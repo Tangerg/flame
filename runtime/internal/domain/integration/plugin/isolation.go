@@ -20,7 +20,7 @@ func (d Declaration) validateIsolation() error {
 		return fmt.Errorf("%w: isolated release may declare only its backend and explicit operations", ErrInvalid)
 	}
 	for _, contribution := range d.Contributions {
-		if contribution.Background || contribution.AfterRun || len(contribution.Requires)+len(contribution.ModelProviders) > 0 {
+		if contribution.Background || len(contribution.Requires)+len(contribution.ModelProviders) > 0 {
 			return fmt.Errorf("%w: isolated contribution %q requires extra authority", ErrInvalid, contribution.ID)
 		}
 		contract, err := plugincontract.ParseCapability(contribution.Contract.Bytes())

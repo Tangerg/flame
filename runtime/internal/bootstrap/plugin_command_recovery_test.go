@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -20,13 +20,13 @@ func TestPluginCommandEndsOnceWhenAMessageIsLost(t *testing.T) {
 		facts int
 	}{{"request", 0}, {"response", 1}} {
 		t.Run(test.lost, func(t *testing.T) {
-			source, evidence := probeFirstParty(t, "memory", messageFault{method: memorycontract.AddV3Method, mode: test.lost})
+			source, evidence := probeFirstParty(t, "memory", messageFault{method: testsupport.MemoryAddV3Method, mode: test.lost})
 			cfg := testRuntimeConfig(t)
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, source)
 			server := new(installedServerKey(installed.ID, "memory"))
 			r.poMCPTools(server, memoryToolsReady)
-			request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "remember this once"})
+			request := memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "remember this once"})
 			first := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("remember"))
 			if _, err := os.Stat(evidence); err != nil {
 				t.Fatalf("the probe lost no message: %v", err)
@@ -46,7 +46,7 @@ func TestPluginCommandEndsOnceWhenAMessageIsLost(t *testing.T) {
 				if !reflect.DeepEqual(problem(again), problem(first)) || !reflect.DeepEqual(again.Value, first.Value) {
 					t.Fatalf("the command ended differently %s: %+v, %v", when, again.Value, again.Failure)
 				}
-				if page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser}); len(page.Rows) != test.facts {
+				if page := readMemoryPage(r, installed.ID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeUser}); len(page.Rows) != test.facts {
 					t.Fatalf("the plugin holds %d facts %s, want %d", len(page.Rows), when, test.facts)
 				}
 			}
@@ -71,7 +71,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		r := poMCPOpen(t, cfg)
 		installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 		r.poMCPTools(new(installedServerKey(installed.ID, "memory")), memoryToolsReady)
-		request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "remember this once"})
+		request := memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "remember this once"})
 		questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_the_end BEFORE UPDATE OF phase ON plugin_commands BEGIN SELECT RAISE(ABORT, 'the end was not recorded'); END`)
 		r.mustFail(delivery.PluginsCall, request, key, protocol.ErrDispatchUnconfirmed)
 		questionCrashDatabase(t, cfg.stores.DataDirectory, `DROP TRIGGER lose_the_end`)
@@ -80,7 +80,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 	lookup := func(r *poMCPRuntime) *protocol.CommandLookup {
 		r.t.Helper()
 		found := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
-		if found.Receipt == nil || found.Receipt.Source == nil || found.Receipt.Operation != memorycontract.AddV3Method {
+		if found.Receipt == nil || found.Receipt.Source == nil || found.Receipt.Operation != testsupport.MemoryAddV3Method {
 			r.t.Fatalf("the command lost its receipt: %+v", found)
 		}
 		return found
@@ -91,7 +91,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		if found.Outcome != protocol.DecisionDone || found.Decision == nil || found.Receipt.Source.Release != request.Source.Release {
 			r.t.Fatalf("the plugin did not tell how the command ended: %+v", found)
 		}
-		page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
+		page := readMemoryPage(r, request.Source.InstallationID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeUser})
 		if len(page.Rows) != 1 || generatedJSON(r.t, page.Rows[0]) != generatedJSON(r.t, mustMemoryAdd(r, request, key)) {
 			r.t.Fatalf("the command did not take effect once: %+v", page.Rows)
 		}
@@ -166,13 +166,12 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 		return new(installedServerKey(id, "memory"))
 	}
 	r.poMCPTools(server(first.ID), memoryToolsReady)
-	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original provider's fact"})
+	request := memoryAddRequest(r, first.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "original provider's fact"})
 	r.must(delivery.PluginsCall, request, fixtureCommandKey("original-command"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "disable-before-uninstall")
 	r.must(delivery.PluginsUninstall, r.retiredInstallation(first.ID), fixtureCommandKey("uninstall-observed"))
 	second := r.installAndInspect(source, fixtureCommandKey("replacement-install"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("replacement-enable"))
-	r.must(delivery.BindingsChoose, r.choose("memory", second.ID, "memory-provider"), fixtureCommandKey("replacement-provider"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server(second.ID), memoryToolsReady)
 	replay := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("original-command")})
@@ -183,12 +182,12 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 	if lookup.State != "accepted" || lookup.Receipt == nil || !lookup.Receipt.MatchesPlugin(request.InvocationTarget) || lookup.Body == nil || lookup.Body.State != "redacted" || lookup.Decision != nil {
 		t.Fatalf("withdrawn owner exposed or changed its receipt: %+v", lookup)
 	}
-	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
+	page := readMemoryPage(r, second.ID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeUser})
 	if len(page.Rows) != 0 {
 		t.Fatalf("old command mutated replacement owner: %+v", page.Rows)
 	}
-	created := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original provider's fact"}), fixtureCommandKey("new-command"))
-	page = readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
+	created := mustMemoryAdd(r, memoryAddRequest(r, second.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "original provider's fact"}), fixtureCommandKey("new-command"))
+	page = readMemoryPage(r, second.ID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeUser})
 	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, created) {
 		t.Fatalf("new command did not use replacement owner: %+v", page.Rows)
 	}

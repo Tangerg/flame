@@ -35,13 +35,12 @@ type interactionCheckpointPayloadWire struct {
 	ModelProvider   jsontext.Value                                     `json:"modelProvider"`
 	ToolProposals   *[]contributionBindingWire                         `json:"toolProposals"`
 	ModelInputs     *[]contributionBindingWire                         `json:"modelInputs"`
-	ModelContexts   *[]contributionBindingWire                         `json:"modelContexts"`
 	ModelObservers  *[]contributionBindingWire                         `json:"modelObservers"`
 	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
 	Options         *corechat.Options                                  `json:"options"`
 	ToolCalls       []toolCallCaptureWire                              `json:"toolCalls,omitempty"`
 	Handoff         *interactionHandoffWire                            `json:"handoff"`
-	Instructions    *[]corechat.Message                                `json:"instructions"`
+	Instructions    string                                             `json:"instructions"`
 	Contexts        map[scoperun.ProcessID]interactionModelContextWire `json:"contexts,omitempty"`
 	PendingInputs   []interactionPendingInputWire                      `json:"pendingInputs,omitempty"`
 }
@@ -75,7 +74,6 @@ type interactionCheckpointState struct {
 	resources        []plugin.Dependency
 	toolProposals    []plugins.ContributionBinding
 	modelInputs      []plugins.ContributionBinding
-	modelContexts    []plugins.ContributionBinding
 	modelObservers   []plugins.ContributionBinding
 	toolGroups       map[domaintool.Group]toolset.Capture
 	options          corechat.Options
@@ -84,7 +82,7 @@ type interactionCheckpointState struct {
 	tree             *executionTree
 	handoff          interactionHandoff
 	contextByProcess map[scoperun.ProcessID]ModelContextTokenCalibration
-	instructions     []corechat.Message
+	instructions     string
 	pendingInputs    map[scoperun.SignalID]runs.AppliedUserInput
 }
 
@@ -101,7 +99,7 @@ func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionCon
 		ModelSelection:           continuation.RootModelSelection(),
 		InterruptTypes:           slices.Clone(continuation.Capabilities.InterruptTypes),
 		ChildRunAdmissionEnabled: continuation.Capabilities.ChildRuns,
-		WorkingContext:           cloneChatMessages(i.instructions),
+		Instructions:             i.instructions,
 		Options:                  new(i.options.Clone()),
 	}
 }
@@ -177,7 +175,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
-	if wire.Options == nil || wire.Instructions == nil {
+	if wire.Options == nil || wire.Instructions == "" {
 		return interactionCheckpointState{}, errors.New("execution: frozen options and instructions are required")
 	}
 	if err := validateCapturedToolGroups(wire.ToolGroups); err != nil {
@@ -189,10 +187,6 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	handoff, err := decodeInteractionHandoff(wire.Handoff)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint handoff: %w", err)
-	}
-	instructions, err := decodeInteractionCheckpointInstructions(*wire.Instructions)
-	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint instructions: %w", err)
 	}
 	contextByProcess, err := decodeInteractionModelContexts(wire.Contexts, handoff.progress)
 	if err != nil {
@@ -214,7 +208,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		}
 		state.restrictedTools = &restrictions
 	}
-	state.contextByProcess, state.instructions, state.options = contextByProcess, instructions, wire.Options.Clone()
+	state.contextByProcess, state.instructions, state.options = contextByProcess, wire.Instructions, wire.Options.Clone()
 	state.pendingInputs, state.recoverableCalls = pendingInputs, recoverableCalls
 	return state, nil
 }
@@ -236,11 +230,7 @@ func decodeCheckpointContributions(wire interactionCheckpointPayloadWire) (inter
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
-	contexts, err := decodeFrozenBindings("model context", wire.ModelContexts, pluginsdk.ModelContextContract)
-	if err != nil {
-		return interactionCheckpointState{}, err
-	}
-	return interactionCheckpointState{modelProvider: provider, toolProposals: proposals, modelObservers: observers, modelInputs: inputs, modelContexts: contexts}, nil
+	return interactionCheckpointState{modelProvider: provider, toolProposals: proposals, modelObservers: observers, modelInputs: inputs}, nil
 }
 
 // An absent set is not an empty one: the checkpoint cannot prove which
@@ -254,18 +244,6 @@ func decodeFrozenBindings(name string, frozen *[]contributionBindingWire, contra
 		return nil, err
 	}
 	return decodeContributionBindings(*frozen, capability.Identity())
-}
-
-func decodeInteractionCheckpointInstructions(messages []corechat.Message) ([]corechat.Message, error) {
-	instructions := cloneChatMessages(messages)
-	canonical, err := interactionInstructionContext(instructions)
-	if err != nil || len(canonical) != len(instructions) {
-		if err == nil {
-			err = errors.New("instruction context contains a non-system message")
-		}
-		return nil, err
-	}
-	return instructions, nil
 }
 
 func decodeInteractionModelContexts(

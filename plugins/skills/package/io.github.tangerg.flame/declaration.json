@@ -48,10 +48,19 @@
   ],
   "contributions": [
     {
-      "id": "skill-learning",
+      "id": "skills-provider",
       "server": "skills",
-      "afterRun": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    },
+    {
+      "id": "skills-learning",
+      "server": "skills",
+      "contract": "io.github.tangerg.flame/contracts/maintenance.generated.json"
+    },
+    {
+      "id": "skills-archive",
+      "server": "skills",
+      "contract": "io.github.tangerg.flame/contracts/maintenance.generated.json"
     }
   ],
   "terminalViews": [

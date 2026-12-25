@@ -43,6 +43,8 @@ func parseInstallationRelease(id, digest string) (identity.InstallationID, frame
 	return installation, release, err
 }
 
+// wirePluginError adds a message only where it says more than the code, which
+// every client words for its user.
 func wirePluginError(err error) error {
 	switch {
 	case errors.Is(err, plugins.ErrTarget):
@@ -54,9 +56,9 @@ func wirePluginError(err error) error {
 	case errors.Is(err, plugin.ErrAssetForbidden):
 		return protocol.ErrAssetForbidden
 	case errors.Is(err, plugins.ErrAudienceForbidden):
-		return protocol.NewFailure(protocol.ErrAudienceForbidden, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrAudienceForbidden, "", err)
 	case errors.Is(err, plugin.ErrCommandRetired):
-		return protocol.NewFailure(protocol.ErrCommandRetired, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrCommandRetired, "", err)
 	case errors.Is(err, plugin.ErrCommandUnconfirmed):
 		return protocol.NewFailure(protocol.ErrDispatchUnconfirmed, "the original provider has not confirmed its result", err)
 	case errors.Is(err, plugin.ErrReceiptUnavailable):
@@ -64,11 +66,11 @@ func wirePluginError(err error) error {
 	case errors.Is(err, plugin.ErrInvalid):
 		return protocol.InvalidParameters(err)
 	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrInUse):
-		return protocol.NewFailure(protocol.ErrPluginUnavailable, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrPluginUnavailable, "", err)
 	case errors.Is(err, plugin.ErrNotFound):
-		return protocol.NewFailure(protocol.ErrNotFound, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrNotFound, "", err)
 	case errors.Is(err, plugin.ErrStale):
-		return protocol.NewFailure(protocol.ErrSourceChanged, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrSourceChanged, "", err)
 	default:
 		return err
 	}

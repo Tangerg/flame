@@ -7,10 +7,12 @@ import (
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
+	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
@@ -24,93 +26,79 @@ type store interface {
 	Reconcile(context.Context, agentmemory.Publication) (bool, error)
 }
 
-const contribution = "memory-provider"
+const (
+	operationsContribution  = "memory-operations"
+	contextContribution     = "memory-context"
+	maintenanceContribution = "memory-maintenance"
+)
 
 func newUnit(db framesqlite.Database, store store, roots coordination.RootResolver) (backend.Unit, error) {
-	contracts, err := rpc.NewContracts()
-	if err != nil {
+	contracts, contractsErr := rpc.NewContracts()
+	runContext, runContextErr := pluginsdk.RunContextContract()
+	afterRun, afterRunErr := runmaintenance.Contract()
+	contribute, contributeErr := pluginsdk.RunContextMethod()
+	complete, completeErr := runmaintenance.CompleteMethod()
+	coordinator, coordinatorErr := coordination.New(coordination.Config{Store: store, Roots: roots})
+	if err := errors.Join(contractsErr, runContextErr, afterRunErr, contributeErr, completeErr, coordinatorErr); err != nil {
 		return backend.Unit{}, err
 	}
-	review, err := coordination.New(coordination.Config{Store: store, Roots: roots})
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	tools, err := buildMemoryTools(review, db)
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	management, err := managementCommands(db, contracts, review)
+	management, err := managementCommands(db, contracts, coordinator)
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "memory",
-		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
+		Name: "memory",
+		Contributions: map[string]*plugincontract.Capability{
+			operationsContribution: contracts.Capability, contextContribution: runContext, maintenanceContribution: afterRun,
+		},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			handlers := memoryServer{db: db, store: store, review: review, host: setup.Host}
-			searchTool, err := newAgentMemorySearch(toolSearch{store: store, roots: roots, host: setup.Host})
+			read, err := coordination.NewReadModel(store, embedder(setup.Host))
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			list, listErr := contracts.List.ImplementQuery(handlers.list)
-			recall, recallErr := contracts.Context.ImplementQuery(handlers.context)
-			maintain, maintainErr := contracts.Maintain.ImplementInvocation(handlers.maintain)
-			if err := errors.Join(listErr, recallErr, maintainErr); err != nil {
+			tools, err := buildMemoryTools(memoryTools{coordinator: coordinator, read: read, roots: roots}, db)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			learning := learner{db: db, store: store, roots: roots, setup: setup, operations: setup.Source(operationsContribution, contracts.Capability)}
+			list, listErr := contracts.List.ImplementQuery(listItems(coordinator))
+			recall, recallErr := contribute.ImplementQuery(recaller{read: read, roots: roots}.contribute)
+			learn, learnErr := complete.ImplementInvocation(learning.complete)
+			if err := errors.Join(listErr, recallErr, learnErr); err != nil {
 				return backend.Prepared{}, err
 			}
 			return backend.Prepared{
-				Contributions: map[string][]frame.Implementation{contribution: append(management, list, recall, maintain)},
-				ToolSummary:   toolSummary,
-				Tools:         append(tools, searchTool),
-				Receipts:      pluginstorage.Receipts(db),
+				Contributions: map[string][]frame.Implementation{
+					operationsContribution:  append(management, list),
+					contextContribution:     {recall},
+					maintenanceContribution: {learn},
+				},
+				ToolSummary: toolSummary,
+				Tools:       tools,
+				Receipts:    pluginstorage.Receipts(db),
 			}, nil
 		},
 	}, nil
 }
 
-type memoryServer struct {
-	db     framesqlite.Database
-	store  store
-	review *coordination.Coordinator
-	host   frame.Service
-}
-
-func (m memoryServer) list(ctx context.Context, input rpc.ListInput) (rpc.Page, error) {
-	limit, err := pagination.ParseLimit(input.Limit)
-	if err != nil {
-		return rpc.Page{}, pluginsdk.Refuse(err, classify)
-	}
-	page, err := m.review.List(ctx, coordination.ListInput{Scope: input.Scope, Location: coordination.Location{CWD: input.CWD, Project: input.Project}, Cursor: input.Cursor, Limit: limit})
-	return rpc.Page{Rows: rpc.NewItems(page.Rows), NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, pluginsdk.Refuse(err, classify)
-}
-
-type toolSearch struct {
-	store store
-	roots coordination.RootResolver
-	host  frame.Service
-}
-
-func (s toolSearch) Search(ctx context.Context, query string, topK int) ([]agentmemory.Item, error) {
-	location, space, err := memoryToolContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	project, err := coordination.ProjectTarget(s.roots, location)
-	if err != nil {
-		return nil, err
-	}
-	var embed func(context.Context) (coordination.Embedder, error)
-	if space != "" {
-		embed = func(context.Context) (coordination.Embedder, error) {
-			if !s.host.Valid() {
-				return nil, errors.New("memory: the Runtime host is required")
-			}
-			return remoteModels{host: s.host, space: space}, nil
+func listItems(coordinator *coordination.Coordinator) func(context.Context, wire.ListInput) (wire.Page, error) {
+	return func(ctx context.Context, input wire.ListInput) (wire.Page, error) {
+		limit, err := pagination.ParseLimit(input.Limit)
+		if err != nil {
+			return wire.Page{}, pluginsdk.Refuse(err, classify)
 		}
+		page, err := coordinator.List(ctx, coordination.ListInput{Scope: input.Scope, Location: coordination.Location{CWD: input.CWD, Project: input.Project}, Cursor: input.Cursor, Limit: limit})
+		return wire.Page{Rows: wire.NewItems(page.Rows), NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, pluginsdk.Refuse(err, classify)
 	}
-	read, err := coordination.NewReadModel(s.store, embed)
-	if err != nil {
-		return nil, err
+}
+
+// embedder places texts in the space of the user's embedding model.
+func embedder(host frame.Service) coordination.Embed {
+	return func(ctx context.Context, texts []string) (coordination.Embeddings, error) {
+		embedded, err := pluginsdk.EmbedTexts(ctx, host, texts)
+		if refusal, refused := frame.RefusalOf(err); refused && refusal.Code == pluginsdk.ModelRoleUnconfigured {
+			err = coordination.ErrNoEmbeddings
+		}
+		return coordination.Embeddings(embedded), err
 	}
-	return read.Search(ctx, project, query, topK)
 }

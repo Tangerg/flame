@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
@@ -22,38 +23,35 @@ const (
 	reviewsSchema = `CREATE TABLE IF NOT EXISTS reviews (
 		proposal TEXT PRIMARY KEY,
 		draft TEXT NOT NULL CHECK(json_valid(draft)),
-		library TEXT NOT NULL GENERATED ALWAYS AS (draft ->> '$.library') VIRTUAL,
+		repository TEXT NOT NULL GENERATED ALWAYS AS (coalesce(draft ->> '$.repository', '')) VIRTUAL,
 		name TEXT NOT NULL GENERATED ALWAYS AS (draft ->> '$.skill.name') VIRTUAL,
 		status TEXT NOT NULL CHECK(status IN ('open','approved','rejected'))
 	)`
-	openReviewsSchema = `CREATE UNIQUE INDEX IF NOT EXISTS open_reviews ON reviews(library, name) WHERE status = 'open'`
+	openReviewsSchema = `CREATE UNIQUE INDEX IF NOT EXISTS open_reviews ON reviews(repository, name) WHERE status = 'open'`
 )
 
-const (
-	refusalHumanRequired     = "human_required"
-	refusalInvalidSkillDraft = "invalid_skill_draft"
-)
+const refusalHumanRequired = "human_required"
 
 func staleReview() error {
-	return &frame.Refusal{Code: skilllearning.StaleReview, Message: "the proposal is no longer available for this decision"}
+	return &frame.Refusal{Code: skillprovider.StaleReview, Message: "the proposal is no longer available for this decision"}
 }
 
 func reviewMethods(db framesqlite.Database) ([]frame.Implementation, error) {
-	propose, e1 := skilllearning.ProposeMethod()
-	list, e2 := skilllearning.ReviewsMethod()
-	read, e3 := skilllearning.ReviewMethod()
-	approve, e4 := skilllearning.ApproveMethod()
-	reject, e5 := skilllearning.RejectMethod()
+	propose, e1 := skillprovider.ProposeMethod()
+	list, e2 := skillprovider.ReviewsMethod()
+	read, e3 := skillprovider.ReviewMethod()
+	approve, e4 := skillprovider.ApproveMethod()
+	reject, e5 := skillprovider.RejectMethod()
 	if err := errors.Join(e1, e2, e3, e4, e5); err != nil {
 		return nil, err
 	}
 	reviews := reviewStore{db: db}
-	proposing, e1 := propose.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, draft skilllearning.Draft) (skilllearning.ReviewRef, error) {
-		return pluginstorage.Invoke(ctx, db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[skilllearning.ReviewRef], error) {
-			ref := skilllearning.ReviewRef{Command: invocation.CommandID()}
+	proposing, e1 := propose.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, draft skillprovider.Draft) (skillprovider.ReviewRef, error) {
+		return pluginstorage.Invoke(ctx, db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[skillprovider.ReviewRef], error) {
+			ref := skillprovider.ReviewRef{Command: invocation.CommandID()}
 			open, err := reviews.prepareOpen(ctx, ref, draft)
 			if err != nil {
-				return pluginstorage.CommandPlan[skilllearning.ReviewRef]{}, err
+				return pluginstorage.CommandPlan[skillprovider.ReviewRef]{}, err
 			}
 			return pluginstorage.NewCommandPlan(ref, open)
 		})
@@ -69,13 +67,13 @@ type reviewStore struct{ db framesqlite.Database }
 
 // prepareOpen replaces the open review of the same skill, because only the
 // latest draft can still be approved.
-func (s reviewStore) prepareOpen(ctx context.Context, ref skilllearning.ReviewRef, draft skilllearning.Draft) (func(context.Context) error, error) {
+func (s reviewStore) prepareOpen(ctx context.Context, ref skillprovider.ReviewRef, draft skillprovider.Draft) (func(context.Context) error, error) {
 	var others int
-	if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT count(*) FROM reviews WHERE status='open' AND library=? AND name<>?`, draft.Library, draft.Skill.Name).Scan(&others); err != nil {
+	if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT count(*) FROM reviews WHERE status='open' AND repository=? AND name<>?`, draft.Repository, draft.Skill.Name).Scan(&others); err != nil {
 		return nil, err
 	}
 	if others >= skill.MaxPendingProposalsPerScope {
-		return nil, staleReview()
+		return nil, &frame.Refusal{Code: skillprovider.ReviewQueueFull, Message: fmt.Sprintf("%d other proposals for this library still wait for a decision", others)}
 	}
 	document, err := json.Marshal(draft)
 	if err != nil {
@@ -83,7 +81,7 @@ func (s reviewStore) prepareOpen(ctx context.Context, ref skilllearning.ReviewRe
 	}
 	return func(ctx context.Context) error {
 		connection := s.db.Executor(ctx)
-		if _, err := connection.ExecContext(ctx, `DELETE FROM reviews WHERE status='open' AND library=? AND name=?`, draft.Library, draft.Skill.Name); err != nil {
+		if _, err := connection.ExecContext(ctx, `DELETE FROM reviews WHERE status='open' AND repository=? AND name=?`, draft.Repository, draft.Skill.Name); err != nil {
 			return err
 		}
 		_, err := connection.ExecContext(ctx, `INSERT INTO reviews(proposal,draft,status) VALUES(?,?,?)`, ref.Command, string(document), skill.Open)
@@ -91,16 +89,16 @@ func (s reviewStore) prepareOpen(ctx context.Context, ref skilllearning.ReviewRe
 	}, nil
 }
 
-func (s reviewStore) list(ctx context.Context, filter skilllearning.ReviewFilter) (skilllearning.ReviewList, error) {
-	list := skilllearning.ReviewList{Reviews: []skilllearning.ReviewRef{}}
+func (s reviewStore) list(ctx context.Context, filter skillprovider.ReviewFilter) (skillprovider.ReviewList, error) {
+	list := skillprovider.ReviewList{Reviews: []skillprovider.ReviewRef{}}
 	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
-		rows, err := reader.QueryContext(ctx, `SELECT proposal FROM reviews WHERE library IN (?,?) AND ? IN ('',status) ORDER BY library,name,proposal`, filter.Repository, filter.User, filter.Status)
+		rows, err := reader.QueryContext(ctx, `SELECT proposal FROM reviews WHERE repository IN ('',?) AND ? IN ('',status) ORDER BY repository,name,proposal`, filter.Repository, filter.Status)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var ref skilllearning.ReviewRef
+			var ref skillprovider.ReviewRef
 			if err := rows.Scan(&ref.Command); err != nil {
 				return err
 			}
@@ -111,8 +109,8 @@ func (s reviewStore) list(ctx context.Context, filter skilllearning.ReviewFilter
 	return list, err
 }
 
-func (s reviewStore) read(ctx context.Context, ref skilllearning.ReviewRef) (skilllearning.Review, error) {
-	var review skilllearning.Review
+func (s reviewStore) read(ctx context.Context, ref skillprovider.ReviewRef) (skillprovider.Review, error) {
+	var review skillprovider.Review
 	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		var draft []byte
 		err := reader.QueryRowContext(ctx, `SELECT draft,status FROM reviews WHERE proposal=?`, ref.Command).Scan(&draft, &review.Status)
@@ -127,8 +125,8 @@ func (s reviewStore) read(ctx context.Context, ref skilllearning.ReviewRef) (ski
 	return review, err
 }
 
-func (s reviewStore) decide(decision skill.ReviewStatus) func(context.Context, skilllearning.ReviewRef) (pluginstorage.CommandPlan[struct{}], error) {
-	return func(ctx context.Context, ref skilllearning.ReviewRef) (pluginstorage.CommandPlan[struct{}], error) {
+func (s reviewStore) decide(decision skill.ReviewStatus) func(context.Context, skillprovider.ReviewRef) (pluginstorage.CommandPlan[struct{}], error) {
+	return func(ctx context.Context, ref skillprovider.ReviewRef) (pluginstorage.CommandPlan[struct{}], error) {
 		if err := requireHuman(ctx); err != nil {
 			return pluginstorage.CommandPlan[struct{}]{}, err
 		}

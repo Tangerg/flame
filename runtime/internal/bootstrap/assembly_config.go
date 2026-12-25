@@ -11,7 +11,6 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -47,8 +46,6 @@ type assemblyConfig struct {
 	modelProviders modelProviderAdapters
 
 	skillsUserDir string
-
-	maintenance executionadapter.RunMaintenance
 
 	resources []io.Closer
 

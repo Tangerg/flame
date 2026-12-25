@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -29,9 +30,7 @@ type toolEnvironment struct {
 	tools                 toolset.Built
 	shellChanges          notificationRelay[string]
 	mcp                   *mcp.Pool
-	memory                *pluginservices.Memory
 	skills                *workspace.Skills
-	skillLearning         *pluginservices.SkillLearning
 	plans                 *sessions.PlanCoordinator
 	toolResults           *pluginservices.ToolResults
 	pluginCalls           *pluginservices.CommandCalls
@@ -79,25 +78,23 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	if err != nil {
 		return err
 	}
-	environment.publishedServices, err = environment.callComposition.ModelImplementations(modelServices.chatResolver)
+	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chatResolver, cfg.stores.UtilityRole, cfg.defaultSelection)
 	if err != nil {
 		return err
 	}
-	embedding, err := pluginservices.EmbeddingRoleImplementation(modelServices.liveEmbedder.Resolve)
+	modelServices.utilityModel, err = modeladapter.NewUtilityWriter(independent.Utility())
 	if err != nil {
 		return err
 	}
-	environment.publishedServices = append(environment.publishedServices, embedding)
-	utility, err := modeladapter.LiveUtilityModel(modelServices.chatResolver, cfg.defaultSelection, cfg.stores.UtilityRole, environment.callComposition)
-	if err != nil {
-		return err
-	}
-	modelServices.utilityModel = environment.callComposition.Auxiliary(utility)
 	environment.models = modelServices
-	return nil
+	generation, generationErr := independent.Implementation()
+	embedding, embeddingErr := pluginservices.EmbeddingRoleImplementation(modelServices.liveEmbedder.Resolve)
+	conversation, conversationErr := pluginservices.ConversationImplementation(cfg.stores.Conversations)
+	environment.publishedServices = append(environment.publishedServices, generation, embedding, conversation)
+	return errors.Join(generationErr, embeddingErr, conversationErr)
 }
 
-func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls, reviews *pluginservices.SkillGovernance) (promptsource.SkillSources, error) {
+func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, reviews *pluginservices.SkillGovernance) (promptsource.SkillSources, error) {
 	personalLibrary := deps.workspace.skillStore
 	personalRoot := personalLibrary.Library()
 	skillSource, err := promptsource.NewSkillSource(personalRoot, personalRoot)
@@ -113,13 +110,11 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 	if err != nil {
 		return promptsource.SkillSources{}, err
 	}
-	environment.skillLearning, err = pluginservices.NewSkillLearning(pluginservices.SkillLearningConfig{
-		Commands: commandCalls, Utility: environment.models.utilityModel,
-		Source: skillSource, Proposals: reviews, Archives: personalLibrary,
-	})
+	library, err := pluginservices.SkillLibraryImplementations(reviews, skillSource, personalLibrary)
 	if err != nil {
 		return promptsource.SkillSources{}, err
 	}
+	environment.publishedServices = append(environment.publishedServices, library...)
 	return skillSources, nil
 }
 
@@ -160,15 +155,11 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return environment, err
 	}
 	environment.restoreUserTools = mcpPool.RestoreUserTools
-	environment.memory, err = pluginservices.NewMemory(pluginservices.MemoryConfig{Installations: cfg.stores.Installations, Utility: environment.models.utilityModel, Embeddings: environment.models.liveEmbedder.Resolve, Commands: commandCalls})
-	if err != nil {
-		return environment, err
-	}
 	reviews, err := pluginservices.NewSkillGovernance(commandCalls, deps.workspace.skillLibraries)
 	if err != nil {
 		return environment, err
 	}
-	skillSources, err := environment.composeSkills(deps, commandCalls, reviews)
+	skillSources, err := environment.composeSkills(deps, reviews)
 	if err != nil {
 		return environment, err
 	}
@@ -223,7 +214,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetExternalTools); err != nil {
 		return environment, err
 	}
-	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetBackendTools, pluginservices.InstalledToolPreparation(environment.memory)); err != nil {
+	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetBackendTools); err != nil {
 		return environment, err
 	}
 	environment.tools = builtToolset

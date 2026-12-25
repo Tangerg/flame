@@ -5,8 +5,6 @@ import (
 	"database/sql/driver"
 	json "encoding/json/v2"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -17,12 +15,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -41,13 +37,6 @@ const (
 	rootCompletionReply     = "Original completed reply."
 )
 
-type crashAtRootMaintenance struct{}
-
-func (crashAtRootMaintenance) Maintain(context.Context, identity.RunID) []error {
-	os.Exit(commandCrashExit)
-	return nil
-}
-
 func rootCompletionConfig(t *testing.T, stores *persistence.Bundle, model chat.Model, cut string) assemblyConfig {
 	t.Helper()
 	if cut == rootCompletionMaintain {
@@ -63,11 +52,11 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		return
 	}
 	cut := os.Getenv(rootCompletionCrashCut)
-	if cut == rootCompletionTx {
-		err := modernsqlite.RegisterScalarFunction("test_exit_during_root_completion", 1, exitDuringRootCompletion)
-		if err != nil {
-			t.Fatal(err)
-		}
+	if err := errors.Join(
+		modernsqlite.RegisterScalarFunction("test_exit_during_root_completion", 1, exitDuringRootCompletion),
+		modernsqlite.RegisterScalarFunction("test_exit_before_maintenance", 0, exitBeforeMaintenance),
+	); err != nil {
+		t.Fatal(err)
 	}
 
 	home := os.Getenv("FLAME_HOME")
@@ -78,18 +67,17 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	release := make(chan struct{})
 	reply := newReplyStub(rootCompletionReply)
 	model := delegateRestartModel{chat.ModelFunc(releasedReply{release: release, reply: reply}.Call)}
-	cfg := rootCompletionConfig(t, stores, model, cut)
+	host, api := buildProtocolRuntime(t, rootCompletionConfig(t, stores, model, cut), home)
 	if cut == rootCompletionMaintain {
-		cfg.maintenance = crashAtRootMaintenance{}
-	}
-	host, api := buildProtocolRuntime(t, cfg, home)
-	if trace := os.Getenv(rootCompletionTrace); cut == rootCompletionMaintain && trace != "" {
 		contract, err := runmaintenance.Contract()
 		if err != nil {
 			t.Fatal(err)
 		}
 		runtime := &poMCPRuntime{t: t, Instance: host, api: api}
-		installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", trace, contract)
+		installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", os.Getenv(rootCompletionTrace), contract)
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_before_maintenance BEFORE INSERT ON plugin_commands
+			BEGIN SELECT test_exit_before_maintenance(); END`)
+		host.startWorkers()
 	}
 	if cut == rootCompletionTx {
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF outcome ON runs
@@ -118,38 +106,21 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	}
 	close(release)
 	awaitBoundary(t, events, "model invocation")
+	if cut == rootCompletionMaintain {
+		<-time.After(lifecycleWaitBudget(t))
+	}
 	t.Fatal("the Run never reached the completion crash cut")
 }
 
 func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
-	type maintenanceEvent struct {
-		ID  string                      `json:"id"`
-		Run runmaintenance.CompletedRun `json:"run"`
-	}
 	for _, cut := range []string{rootCompletionTx, rootCompletionMaintain} {
 		t.Run(cut, func(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
-			maintenance := make(chan maintenanceEvent, 1)
-			var maintenanceCalls atomic.Int32
+			trace, told := serveMaintenanceTrace(t, func() {})
 			if cut == rootCompletionMaintain {
 				testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), filepath.Join(home, "runner"))
-				sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-					var event maintenanceEvent
-					if err := json.UnmarshalRead(request.Body, &event); err != nil {
-						t.Error(err)
-						w.WriteHeader(http.StatusBadRequest)
-						return
-					}
-					if maintenanceCalls.Add(1) == 1 {
-						maintenance <- event
-					} else {
-						t.Error("maintenance dispatched more than once")
-					}
-					w.WriteHeader(http.StatusNoContent)
-				}))
-				t.Cleanup(sink.Close)
-				t.Setenv(rootCompletionTrace, sink.URL)
+				t.Setenv(rootCompletionTrace, trace)
 			}
 			path := filepath.Join(t.TempDir(), "original-run.json")
 			requireCrash(t, "TestScopeRootCompletionCrashHelper", rootCompletionCrashPath+"="+path, rootCompletionCrashCut+"="+cut)
@@ -165,12 +136,14 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			if cut == rootCompletionTx {
 				questionCrashDatabase(t, home, "DROP TRIGGER crash_root_completion")
 				want = runoutcome.Lost
+			} else {
+				questionCrashDatabase(t, home, "DROP TRIGGER crash_before_maintenance")
 			}
 			originalCall := assertRootCompletionAtCrash(t, home, original, cut)
 			var dispatched atomic.Int32
 			model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 				dispatched.Add(1)
-				return nil, errors.New("recovery must not dispatch a new model call")
+				return completedTextResponse("A later reply."), nil
 			})}
 			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 			if err != nil {
@@ -210,40 +183,19 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				t.Fatalf("recovery left %d assistant answers and dispatched %d model calls", answers, dispatched.Load())
 			}
 			if cut == rootCompletionMaintain {
-				if maintenanceCalls.Load() != 0 {
-					t.Fatal("maintenance was dispatched before the original Runtime exited")
-				}
-				resumed := make(chan struct{})
-				resume := host.application.workers.resumeMaintenance
-				host.application.workers.resumeMaintenance = func(ctx context.Context) {
-					resume(ctx)
-					close(resumed)
-				}
 				host.startWorkers()
-				select {
-				case event := <-maintenance:
-					if event.Run.RunID != original.RunID || event.Run.SessionID != run.Run.SessionID {
-						t.Fatalf("recovered maintenance changed the original target: %+v", event.Run)
+				later, events, err := api.startObserved(ctx, original.SessionID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Continue after the crash."}}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				awaitBoundary(t, events, "the Run after the crash")
+				for _, runID := range []string{original.RunID, later.RunID} {
+					if completed := told(); completed.RunID != runID || completed.SessionID != original.SessionID {
+						t.Fatalf("the maintainer was told about %+v, want Run %s", completed, runID)
 					}
-					waitForSignal(t, resumed, "the maintenance recovery pass to finish")
-					assertMaintenanceObserved(t, stores, event.ID, testsupport.MustRunID(original.RunID))
-				case <-time.After(lifecycleWaitBudget(t)):
-					t.Fatal("restart did not dispatch the captured maintainer")
 				}
 			}
 		})
-	}
-}
-
-func assertMaintenanceObserved(t *testing.T, stores *persistence.Bundle, commandID string, runID identity.RunID) {
-	t.Helper()
-	_, pending, err := stores.Runs.PendingMaintenance(t.Context(), runID)
-	if err != nil || pending {
-		t.Fatalf("recovered maintenance pending = %t, %v", pending, err)
-	}
-	command, found, err := stores.PluginCommands.Get(t.Context(), commandID)
-	if err != nil || !found || command.Snapshot().Phase != plugin.CommandSucceeded {
-		t.Fatalf("original maintenance command was not observed: %v, %v, %v", command, found, err)
 	}
 }
 
@@ -295,6 +247,11 @@ func exitDuringRootCompletion(_ *modernsqlite.FunctionContext, args []driver.Val
 	if err != nil || !scopeRootCompleted(log) {
 		return nil, errors.Join(err, errors.New("the Run transaction did not see the original Scope completion"))
 	}
+	os.Exit(commandCrashExit)
+	return nil, nil
+}
+
+func exitBeforeMaintenance(*modernsqlite.FunctionContext, []driver.Value) (driver.Value, error) {
 	os.Exit(commandCrashExit)
 	return nil, nil
 }

@@ -24,7 +24,7 @@ func (o *CallComposition) ValidateToolProposals(ctx context.Context, bindings []
 	if err != nil {
 		return err
 	}
-	return o.validateCompositionBindings(ctx, contract, bindings)
+	return o.admitCaptured(ctx, contract, bindings...)
 }
 
 func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []plugins.ContributionBinding, proposal chat.ToolCall) (chat.ToolCall, error) {

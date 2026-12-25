@@ -61,11 +61,10 @@
     { "package": "flame.providers", "contribution": "model-provider" },
     { "package": "flame.mcp", "contribution": "external-servers" },
     { "package": "flame.hooks", "contribution": "hook-provider" },
-    { "package": "flame.memory", "contribution": "memory-provider" },
     { "package": "flame.schedules", "contribution": "schedules-provider" },
     { "package": "flame.codeintel", "contribution": "code-intelligence" },
     { "package": "flame.code-mode", "contribution": "code-mode" },
-    { "package": "flame.skills", "contribution": "skill-learning" }
+    { "package": "flame.skills", "contribution": "skills-provider" }
   ],
   "workspaceTools": "coding",
   "shell": "/bin/sh",

@@ -20,6 +20,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*protocol.Started, error) {
@@ -217,6 +218,12 @@ func wireRunStartErr(err error) error {
 	}
 	if refusal, ok := errors.AsType[*runs.PromptRejectedError](err); ok {
 		return protocol.NewFailure(protocol.ErrForbidden, rundomain.Diagnostic(refusal), err)
+	}
+	if missing, ok := errors.AsType[*runs.PluginContextError](err); ok {
+		if refusal, refused := frame.RefusalOf(missing.Err); refused {
+			return protocol.NewFailure(protocol.ErrPluginRefused, missing.Plugin+": "+refusal.Message, err)
+		}
+		return protocol.NewFailure(protocol.ErrPluginUnavailable, missing.Plugin+" could not add its context to this message", err)
 	}
 	switch {
 	case errors.Is(err, runs.ErrOpeningChanged):

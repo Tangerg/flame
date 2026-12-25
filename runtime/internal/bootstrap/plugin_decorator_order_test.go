@@ -61,7 +61,6 @@ func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
 	}
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
-	cfg.maintenance = noMaintenance{}
 	r := poMCPOpen(t, cfg)
 	defer r.close()
 	contract, err := pluginsdk.ModelObserverContract()

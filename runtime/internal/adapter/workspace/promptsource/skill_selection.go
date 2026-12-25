@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -29,7 +29,7 @@ type selectedSkill struct {
 }
 
 type resolvedSkills struct {
-	choices []skilllearning.Choice
+	choices []skillprovider.Choice
 	byName  map[string]selectedSkill
 }
 
@@ -51,14 +51,14 @@ func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources S
 	if err != nil {
 		return nil, err
 	}
-	set := candidates{readers: make(map[skilllearning.Choice]selectedSkill), copies: make(map[string]int)}
+	set := candidates{readers: make(map[skillprovider.Choice]selectedSkill), copies: make(map[string]int)}
 	if err := set.bundles(bundles, sources.Packages); err != nil {
 		return nil, err
 	}
 	if err := set.directories(ctx, user, repository); err != nil {
 		return nil, err
 	}
-	var choices []skilllearning.Choice
+	var choices []skillprovider.Choice
 	if kept != nil {
 		choices = kept.Choices
 	} else if choices, err = set.choose(ctx, sources.Discover); err != nil {

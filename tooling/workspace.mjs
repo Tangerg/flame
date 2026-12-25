@@ -87,46 +87,12 @@ async function generateRuntimeContract(repository, env) {
       "sdk/go",
     );
     await writeFile(overlay, JSON.stringify({ Replace: inputs }));
-    const memory = join(temporary, "memory.json");
-    await writeFile(
-      memory,
-      go(["run", "./memory/contractgen"], "plugins", true),
-    );
-    go(
-      [
-        "run",
-        "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
-        "feature",
-        "--feature",
-        memory,
-        "--out",
-        "",
-        "--go-out",
-        "plugin/memory/contract.generated.go",
-        "--go-package",
-        "memory",
-      ],
-      "sdk/go",
-    );
-    go(
-      [
-        "run",
-        "./memory/backend/cmd/contracts",
-        "--caller-go",
-        "../sdk/go/plugin/memory/caller_policy.generated.go",
-      ],
-      "plugins",
-      true,
-    );
     const plugins = join(repository, "plugins");
     const publishers = (await readdir(plugins, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
       .sort((left, right) => left.name.localeCompare(right.name));
     for (const publisher of publishers) {
-      if (
-        publisher.name === "memory" ||
-        !existsSync(join(plugins, publisher.name, "contractgen", "main.go"))
-      )
+      if (!existsSync(join(plugins, publisher.name, "contractgen", "main.go")))
         continue;
       const descriptor = join(temporary, `${publisher.name}.json`);
       await writeFile(

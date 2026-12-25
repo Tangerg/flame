@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -22,7 +22,7 @@ type Manifest struct {
 	Resources     []plugin.Dependency
 	Visible       []toolcontract.Tool
 	Deferred      []toolcontract.Tool
-	skills        []skilllearning.Choice
+	skills        []skillprovider.Choice
 	scriptEngine  extension.ContributionSource
 	workflows     workflowOffers
 	discovery     *Discovery

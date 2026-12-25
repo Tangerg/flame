@@ -164,8 +164,8 @@ func (e *Effects) terminalize(ctx context.Context, commit runs.EventCommit) erro
 		return nil
 	}
 	if ending, ok := finished.Ending(); ok && ending.Outcome() == runoutcome.Completed {
-		if err := e.captureMaintenance(ctx, finished.SessionID(), finished.ID()); err != nil {
-			return fmt.Errorf("segment: capture completed Run maintenance: %w", err)
+		if err := e.runState.OweMaintenance(ctx, finished.ID()); err != nil {
+			return err
 		}
 	}
 	if err := e.acceptedContinuations.Delete(ctx, finished.ID()); err != nil {

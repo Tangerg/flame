@@ -10,14 +10,34 @@
         "type": "object"
       },
       "kind": "query",
-      "name": "flame.model-router/get-policy.v1",
+      "name": "flame.model-router/get-policy.v2",
       "output": {
         "$defs": {
+          "Ceiling": {
+            "additionalProperties": false,
+            "properties": {
+              "maxOutputTokens": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxRequestBytes": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "maxRequestBytes",
+              "maxOutputTokens"
+            ],
+            "type": "object"
+          },
           "Rule": {
             "additionalProperties": false,
             "properties": {
               "ceiling": {
-                "$ref": "#/$defs/SelectionLimits"
+                "$ref": "#/$defs/Ceiling"
               },
               "selection": {
                 "$ref": "#/$defs/Selection"
@@ -39,34 +59,6 @@
           },
           "Selection": {
             "$ref": "#/$defs/selectionJSON_string"
-          },
-          "SelectionLimits": {
-            "additionalProperties": false,
-            "properties": {
-              "inputKind": {
-                "enum": [
-                  "text",
-                  "request"
-                ],
-                "type": "string"
-              },
-              "maxInputBytes": {
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "maxOutputTokens": {
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "inputKind",
-              "maxInputBytes",
-              "maxOutputTokens"
-            ],
-            "type": "object"
           },
           "selectionJSON_string": {
             "additionalProperties": false,
@@ -114,14 +106,34 @@
       "target": "installation"
     },
     {
-      "description": "Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.",
+      "description": "Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional ceiling its requests must fit.",
       "input": {
         "$defs": {
+          "Ceiling": {
+            "additionalProperties": false,
+            "properties": {
+              "maxOutputTokens": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxRequestBytes": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "maxRequestBytes",
+              "maxOutputTokens"
+            ],
+            "type": "object"
+          },
           "Rule": {
             "additionalProperties": false,
             "properties": {
               "ceiling": {
-                "$ref": "#/$defs/SelectionLimits"
+                "$ref": "#/$defs/Ceiling"
               },
               "selection": {
                 "$ref": "#/$defs/Selection"
@@ -143,34 +155,6 @@
           },
           "Selection": {
             "$ref": "#/$defs/selectionJSON_string"
-          },
-          "SelectionLimits": {
-            "additionalProperties": false,
-            "properties": {
-              "inputKind": {
-                "enum": [
-                  "text",
-                  "request"
-                ],
-                "type": "string"
-              },
-              "maxInputBytes": {
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "maxOutputTokens": {
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "inputKind",
-              "maxInputBytes",
-              "maxOutputTokens"
-            ],
-            "type": "object"
           },
           "selectionJSON_string": {
             "additionalProperties": false,
@@ -216,14 +200,34 @@
         "type": "object"
       },
       "kind": "command",
-      "name": "flame.model-router/replace-policy.v1",
+      "name": "flame.model-router/replace-policy.v2",
       "output": {
         "$defs": {
+          "Ceiling": {
+            "additionalProperties": false,
+            "properties": {
+              "maxOutputTokens": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxRequestBytes": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "maxRequestBytes",
+              "maxOutputTokens"
+            ],
+            "type": "object"
+          },
           "Rule": {
             "additionalProperties": false,
             "properties": {
               "ceiling": {
-                "$ref": "#/$defs/SelectionLimits"
+                "$ref": "#/$defs/Ceiling"
               },
               "selection": {
                 "$ref": "#/$defs/Selection"
@@ -245,34 +249,6 @@
           },
           "Selection": {
             "$ref": "#/$defs/selectionJSON_string"
-          },
-          "SelectionLimits": {
-            "additionalProperties": false,
-            "properties": {
-              "inputKind": {
-                "enum": [
-                  "text",
-                  "request"
-                ],
-                "type": "string"
-              },
-              "maxInputBytes": {
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "maxOutputTokens": {
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "inputKind",
-              "maxInputBytes",
-              "maxOutputTokens"
-            ],
-            "type": "object"
           },
           "selectionJSON_string": {
             "additionalProperties": false,
@@ -321,6 +297,6 @@
     }
   ],
   "protocol": "io.github.tangerg.flame/plugin/2",
-  "reference": "flame.model-router.v1",
+  "reference": "flame.model-router.v2",
   "scope": "installation"
 }

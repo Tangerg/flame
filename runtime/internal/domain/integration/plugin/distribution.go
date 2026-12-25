@@ -133,7 +133,7 @@ func (r Release) withinAuthority(previous Release) bool {
 	}
 	for _, current := range r.declaration.Contributions {
 		old, found := previous.Contribution(current.ID)
-		if !found || current.Server != old.Server || current.Contract != old.Contract || !slices.Equal(current.ModelProviders, old.ModelProviders) || current.Background && !old.Background || current.AfterRun && !old.AfterRun {
+		if !found || current.Server != old.Server || current.Contract != old.Contract || !slices.Equal(current.ModelProviders, old.ModelProviders) || current.Background && !old.Background {
 			return false
 		}
 		for _, requirement := range current.Requires {

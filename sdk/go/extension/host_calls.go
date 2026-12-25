@@ -1,8 +1,5 @@
 package extension
 
-// The trusted host and the package publishers share these reserved identities.
+// The trusted host and the package publishers share this reserved identity.
 // A package descriptor cannot change the audience of a reserved operation.
-const (
-	MemoryContract = "memory"
-	WebContract    = "flame.web.v1"
-)
+const WebContract = "flame.web.v1"

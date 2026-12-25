@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -35,7 +35,7 @@ import (
 func activateDeferredSkillTool(t *testing.T, host *Instance) {
 	t.Helper()
 	r := &poMCPRuntime{t: t, Instance: host}
-	activateWorkflow(r, filepath.Join(firstPartyPackages, "skills"), "deferred-skills", skilllearning.Reference, "skill-learning")
+	activateWorkflow(r, filepath.Join(firstPartyPackages, "skills"), "deferred-skills", skillprovider.Reference, "skills-provider")
 }
 
 func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) {

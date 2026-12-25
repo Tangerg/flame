@@ -160,15 +160,19 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	}
 	takeBatches()
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Verify the final clause"}}, fixtureCommandKey("session-long-material")).(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Inspect the final clause in the original.", fixtureCommandKey("run-long-material"))
+	const question = "Inspect the final clause in the original."
+	runID := r.runText(session.ID, question, fixtureCommandKey("run-long-material"))
 	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the source inspection Run did not complete: %+v", finished.Outcome)
 	}
 	var modelRead testsupport.KnowledgebaseReadV2Output
 	output, _ := kb.toolOutput.Load().(string)
-	if err := json.Unmarshal([]byte(output), &modelRead); err != nil || modelRead.Text != clause || len(takeBatches()) != 0 {
-		t.Fatalf("model did not read the exact original range without embeddings: %s (%v)", output, err)
+	if err := json.Unmarshal([]byte(output), &modelRead); err != nil || modelRead.Text != clause {
+		t.Fatalf("model did not read the exact original range: %s (%v)", output, err)
+	}
+	if embedded := slices.Concat(takeBatches()...); !slices.Equal(embedded, []string{question}) {
+		t.Fatalf("the Run embedded more than its message: %q", embedded)
 	}
 	input.ExpectedRevision = overview.Document.Revision
 	input.Content.Text = firstPage + "\f" + strings.Replace(lastPage, clause, refusedClause, 1)

@@ -77,6 +77,7 @@ type RunStore interface {
 	RecordWaitingRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, commitID runs.CommitID) error
 	TerminalizeEvent(ctx context.Context, run run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
+	OweMaintenance(ctx context.Context, rootRunID identity.RunID) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, receipt runs.ResultReceipt) (bool, error)
 	runs.ToolResultPublications
 	RunCommitCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) (bool, error)
@@ -126,7 +127,6 @@ type Config struct {
 	ToolInvocations       toolInvocationJournal
 	Conversation          conversationStore
 	State                 RunStore
-	CaptureMaintenance    func(context.Context, identity.SessionID, identity.RunID) error
 	ExecutorCheckpoints   executorCheckpointStore
 	ChildRunStarts        childRunStartReservationStore
 	Tx                    Transactor
@@ -150,7 +150,6 @@ type Effects struct {
 	toolInvocations       toolInvocationJournal
 	conversation          conversationStore
 	runState              RunStore
-	captureMaintenance    func(context.Context, identity.SessionID, identity.RunID) error
 	executorCheckpoints   executorCheckpointStore
 	childRunStarts        childRunStartReservationStore
 	tx                    Transactor
@@ -187,7 +186,6 @@ func New(cfg Config) (*Effects, error) {
 		{"compaction store", cfg.Compactions},
 		{"Session context invalidator", cfg.ContextState},
 		{"run store", cfg.State},
-		{"Run maintenance capture", cfg.CaptureMaintenance},
 		{"executor checkpoint store", cfg.ExecutorCheckpoints},
 		{"execution tree store", cfg.ExecutionTrees},
 		{"child run start store", cfg.ChildRunStarts},
@@ -214,7 +212,6 @@ func New(cfg Config) (*Effects, error) {
 		toolInvocations:       cfg.ToolInvocations,
 		conversation:          cfg.Conversation,
 		runState:              cfg.State,
-		captureMaintenance:    cfg.CaptureMaintenance,
 		executorCheckpoints:   cfg.ExecutorCheckpoints,
 		executionTrees:        cfg.ExecutionTrees,
 		childRunStarts:        cfg.ChildRunStarts,

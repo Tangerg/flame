@@ -42,7 +42,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     const original = await skills.library().autoPagingToArray();
     const target = await managedSkillTarget(fixture.client, name);
 
-    const role = "flame.skill-learning.v2";
+    const role = "flame.skills.v1";
     const catalog = await plugins.catalog({ catalogId: "distribution" }).autoPagingToArray();
     const entry = catalog.find((candidate) => candidate.name === first.selected.name);
     if (!entry?.trusted) throw new Error("Missing trusted skill release");

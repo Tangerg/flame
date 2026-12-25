@@ -1,7 +1,9 @@
 package main
 
 import (
-	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
+	"errors"
+
+	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -11,39 +13,14 @@ import (
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	var contracts rpc.Contracts
-	var err error
-	contracts.List, err = frame.NewTypedMethod[rpc.ListInput, rpc.Page](frame.MethodConfig{Name: rpc.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List memory items visible in the requested scope."})
-	if err != nil {
+	list, listErr := frame.NewTypedMethod[wire.ListInput, wire.Page](frame.MethodConfig{Name: wire.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List memory items visible in the requested scope."})
+	add, addErr := frame.NewTypedMethod[wire.AddInput, wire.AddResult](frame.MethodConfig{Name: wire.Add, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Add a human-authored memory item in the requested scope."})
+	update, updateErr := frame.NewTypedMethod[wire.UpdateInput, wire.Item](frame.MethodConfig{Name: wire.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Edit the current content or pin state of a memory item."})
+	remove, removeErr := frame.NewTypedMethod[wire.ItemInput, wire.Ack](frame.MethodConfig{Name: wire.Delete, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Delete one memory item through its private owner."})
+	review, reviewErr := frame.NewTypedMethod[wire.ReviewInput, wire.Ack](frame.MethodConfig{Name: wire.Review, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Apply a human review decision to a pending memory item."})
+	if err := errors.Join(listErr, addErr, updateErr, removeErr, reviewErr); err != nil {
 		return nil, err
 	}
-	contracts.Add, err = frame.NewTypedMethod[rpc.AddInput, rpc.AddResult](frame.MethodConfig{Name: rpc.Add, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Add a human-authored memory item in the requested scope."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Update, err = frame.NewTypedMethod[rpc.UpdateInput, rpc.Item](frame.MethodConfig{Name: rpc.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Edit the current content or pin state of a memory item."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Delete, err = frame.NewTypedMethod[rpc.ItemInput, rpc.Ack](frame.MethodConfig{Name: rpc.Delete, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Delete one memory item through its private owner."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Review, err = frame.NewTypedMethod[rpc.ReviewInput, rpc.Ack](frame.MethodConfig{Name: rpc.Review, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Apply a human review decision to a pending memory item."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Context, err = frame.NewTypedMethod[rpc.ContextInput, rpc.ContextResult](frame.MethodConfig{Name: rpc.Context, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Prepare pinned and recalled reference data from one visible memory snapshot."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Maintain, err = frame.NewTypedMethod[rpc.MaintenanceInput, rpc.MaintenanceResult](frame.MethodConfig{Name: rpc.Maintain, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Extract and curate captured conversation under the private ledger and watermark."})
-	if err != nil {
-		return nil, err
-	}
-	contracts.Capability, err = plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: extension.MemoryContract, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation}, contracts.List.Method(), contracts.Add.Method(), contracts.Update.Method(), contracts.Delete.Method(), contracts.Review.Method(), contracts.Context.Method(), contracts.Maintain.Method())
-	if err != nil {
-		return nil, err
-	}
-	return contracts.Capability, nil
+	return plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.memory.v1", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation},
+		list.Method(), add.Method(), update.Method(), remove.Method(), review.Method())
 }

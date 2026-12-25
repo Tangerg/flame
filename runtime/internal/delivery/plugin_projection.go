@@ -202,7 +202,7 @@ func (s *Handler) presentContribution(id protocol.ReleaseID, value plugin.Contri
 	source := protocol.Source{InstallationID: id.InstallationID, Release: id.Release, ContributionID: value.ID.String(), Contract: config.Reference, ContractDigest: value.Contract.Digest().String()}
 	presented := protocol.PluginContribution{
 		ID: value.ID.String(), ServerID: value.Server.String(), Source: source, Composition: string(config.Composition), Scope: config.Scope,
-		Roles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun,
+		Roles: value.SelectionRoles(), Background: value.Background,
 		Operations: presentAll(contract.Methods(), func(method frame.Method) protocol.PluginMethod {
 			return s.pluginMethod(contract, method)
 		}),

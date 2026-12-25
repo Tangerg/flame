@@ -60,7 +60,6 @@ func assembleRuns(
 		Compactions:         execution.conversation.compactions,
 		ContextState:        execution.transientSessions,
 		State:               cfg.stores.Runs,
-		CaptureMaintenance:  execution.maintainers.Capture,
 		ExecutorCheckpoints: cfg.stores.ExecutorCheckpoints,
 		ExecutionTrees:      cfg.stores.ExecutorCheckpoints,
 		ChildRunStarts:      cfg.stores.ChildRunStarts,
@@ -89,11 +88,9 @@ func assembleRuns(
 		return composedRuns{}, fmt.Errorf("runtime: construct Run finalizer: %w", err)
 	}
 	sessionNamer, err := segment.NewSessionNamer(segment.SessionNamerConfig{
-		Titles: foundation.sessions,
-		Generate: func(ctx context.Context, sessionID identity.SessionID, opening string) (string, error) {
-			return execution.tools.pluginCalls.GenerateSessionTitle(ctx, sessionID, opening, execution.models.utilityModel)
-		},
-		Tasks: runEffectTasks,
+		Titles:   foundation.sessions,
+		Generate: execution.tools.pluginCalls.GenerateSessionTitle,
+		Tasks:    runEffectTasks,
 	})
 	if err != nil {
 		return composedRuns{}, fmt.Errorf("runtime: construct Session namer: %w", err)

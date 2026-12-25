@@ -63,14 +63,17 @@ func (s Setup) Background(ctx context.Context) (context.Context, error) {
 	return framecall.WithInvocation(ctx, invocation)
 }
 
-// Announce tells everyone who shows source that its data changed outside a
-// command.
+// Announce tells everyone who shows source that its data changed by something
+// other than one of its own commands. Outside a call that Runtime serves it is
+// background work.
 func (s Setup) Announce(ctx context.Context, source protocol.Source) error {
-	calling, err := s.Background(ctx)
-	if err != nil {
-		return err
+	if _, serving := framecall.InvocationFrom(ctx); !serving {
+		var err error
+		if ctx, err = s.Background(ctx); err != nil {
+			return err
+		}
 	}
-	return s.Runtime.InvalidateContribution(calling, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	return s.Runtime.InvalidateContribution(ctx, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }
 
 type Prepared struct {

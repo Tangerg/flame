@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -24,7 +24,7 @@ type workflowOffers struct {
 
 type Capture struct {
 	ScriptEngine extension.ContributionSource `json:"scriptEngine,omitzero"`
-	Skills       []skilllearning.Choice       `json:"skills,omitempty"`
+	Skills       []skillprovider.Choice       `json:"skills,omitempty"`
 	InstalledMCP []domaintool.Ref             `json:"installedMcp,omitempty"`
 	UserMCP      []mcp.UserToolBinding        `json:"userMcp,omitempty"`
 	Workflows    workflowOffers               `json:"workflows,omitzero"`
@@ -82,7 +82,7 @@ func (c Capture) Validate() error {
 		}
 	}
 	for index, choice := range c.Skills {
-		if choice.Name == "" || slices.ContainsFunc(c.Skills[:index], func(earlier skilllearning.Choice) bool { return earlier.Name == choice.Name }) {
+		if choice.Name == "" || slices.ContainsFunc(c.Skills[:index], func(earlier skillprovider.Choice) bool { return earlier.Name == choice.Name }) {
 			return errors.New("toolset: captured Skills require distinct names")
 		}
 	}

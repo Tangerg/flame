@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
-	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
+	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -40,7 +40,7 @@ func callMemoryModelTool(t *testing.T, b memoryBackend, project, id, name string
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := methods.Call.Command(ctx, b.exports[backend.ToolsExport], command, pluginsdk.ToolCall{Name: name, Arguments: admitted.Bytes(), Context: pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir(), WorkspaceCWD: project}})
+	result, err := methods.Call.Command(ctx, b.exports[backend.ToolsExport], command, pluginsdk.ToolCall{Name: name, Arguments: admitted.Bytes(), Context: pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir(), Workspace: project}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func memoryToolValue[T any](t *testing.T, result pluginsdk.ToolResult) T {
 func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testing.T) {
 	project := t.TempDir()
 	path := filepath.Join(t.TempDir(), "memory.db")
-	owner := openMemoryBackend(t, path, nil)
+	owner := openMemoryBackend(t, path)
 	add, addInput := callMemoryModelTool(t, owner, project, "add", addMemoryTool, addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "original memory marker"})
 	original := memoryToolValue[memoryView](t, add)
 	if original.ID == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
@@ -87,7 +87,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	if updated.ID != original.ID || updated.Revision != original.Revision+1 || !updated.Pinned {
 		t.Fatalf("updated item: %+v", updated)
 	}
-	human, err := callMemory(t.Context(), owner, owner.contracts.Update, "human", rpc.UpdateInput{ID: updated.ID, ExpectedRevision: updated.Revision, Content: new("human memory marker")})
+	human, err := callMemory(t.Context(), owner, owner.contracts.Update, "human", wire.UpdateInput{ID: updated.ID, ExpectedRevision: updated.Revision, Content: new("human memory marker")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,13 +101,13 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	if len(page.Memories) != 1 || page.Memories[0].Revision != human.Revision || page.Memories[0].Content != human.Content {
 		t.Fatalf("model and human reads disagree: %+v", page)
 	}
-	search, _ := callMemoryModelTool(t, owner, project, "search", rpc.ModelCallerPolicy().SearchToolName, agentMemorySearchRequest{Query: "marker"})
+	search, _ := callMemoryModelTool(t, owner, project, "search", searchMemoriesTool, searchMemoryArgs{Query: "marker"})
 	found := memoryToolValue[memoryResults](t, search)
 	if len(found.Memories) != 1 || found.Memories[0].ID != original.ID || found.Memories[0].Revision != human.Revision {
 		t.Fatalf("search omitted the editable identity or used a different workspace key: %+v", found)
 	}
 	remove, removeInput := callMemoryModelTool(t, owner, project, "delete", deleteMemoryTool, memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: human.Revision})
-	memoryToolValue[rpc.Ack](t, remove)
+	memoryToolValue[wire.Ack](t, remove)
 	remaining, _ := callMemoryModelTool(t, owner, project, "after-delete", listMemoriesTool, listMemoryArgs{Scope: original.Scope})
 	if page := memoryToolValue[memoryPage](t, remaining); len(page.Memories) != 0 || page.NextCursor != "" {
 		t.Fatalf("deleted memory still visible: %+v", page)
@@ -124,7 +124,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		{"stale", updateMemoryTool, staleInput, stale},
 	}
 	owner.close()
-	owner = openMemoryBackend(t, path, nil)
+	owner = openMemoryBackend(t, path)
 	for _, p := range proofs {
 		result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
 		if err != nil || !reflect.DeepEqual(result, &p.live) {
@@ -135,7 +135,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 
 func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	project, other := t.TempDir(), t.TempDir()
-	owner := openMemoryBackend(t, filepath.Join(t.TempDir(), "memory.db"), nil)
+	owner := openMemoryBackend(t, filepath.Join(t.TempDir(), "memory.db"))
 	store := owner.store
 	canonical, err := filepath.EvalSymlinks(project)
 	if err != nil {
@@ -180,7 +180,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	if len(firstPage.Memories) != 1 || firstPage.Memories[0].ID != page.Memories[0].ID || firstPage.NextCursor == "" {
 		t.Fatalf("first pending proposal: %+v", firstPage)
 	}
-	second, err := callMemory(t.Context(), owner, owner.contracts.List, "", rpc.ListInput{
+	second, err := callMemory(t.Context(), owner, owner.contracts.List, "", wire.ListInput{
 		Scope: active.Scope, CWD: project, Limit: new(1), Cursor: firstPage.NextCursor,
 	})
 	if err != nil || len(second.Rows) != 1 || second.Rows[0].ID.String() != page.Memories[1].ID || second.NextCursor == "" {
@@ -196,7 +196,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 			decision = agentmemory.ReviewReject
 		}
 		result, admitted := callMemoryModelTool(t, owner, project, item.ID, reviewMemoryTool, reviewMemoryArgs{Item: memoryItemArgs{Scope: item.Scope, ID: item.ID, ExpectedRevision: item.Revision}, Decision: decision})
-		memoryToolValue[rpc.Ack](t, result)
+		memoryToolValue[wire.Ack](t, result)
 		id, err := agentmemory.ParseItemID(item.ID)
 		if err != nil {
 			t.Fatal(err)

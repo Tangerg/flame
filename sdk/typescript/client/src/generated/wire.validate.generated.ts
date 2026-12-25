@@ -3380,7 +3380,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "resources", "scope", "title"]),
   PluginComponentType: enumOf(["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"]),
   PluginContribution: object({
-    afterRun: flag(),
     background: flag(),
     composition: text(),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
@@ -3390,7 +3389,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     scope: text(),
     serverId: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
     source: ref(() => CHECKS.Source),
-  }, ["afterRun", "background", "composition", "id", "operations", "requirements", "roles", "scope", "serverId", "source"]),
+  }, ["background", "composition", "id", "operations", "requirements", "roles", "scope", "serverId", "source"]),
   PluginDiagnostic: object({
     code: ref(() => CHECKS.PluginDiagnosticCode),
     componentId: text(),

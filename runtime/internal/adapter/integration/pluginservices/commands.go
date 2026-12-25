@@ -207,7 +207,7 @@ func (o *openedCommand) run(ctx context.Context, emit frame.Send[framevalue.JSON
 		return plugins.CommandReceipt{}, err
 	}
 	end, err := o.lease.Command(ctx, o.record.Source.Contribution, o.method, o.record.Input, emit, scoped...)
-	o.calls.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: o.record.Source.Member()})
+	o.calls.publish.Notify(dataNotices(o.record.Source)...)
 	if err != nil {
 		return plugins.CommandReceipt{}, err
 	}
@@ -409,6 +409,6 @@ func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.Contributio
 	if err != nil {
 		return err
 	}
-	c.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: source.Member()})
+	c.publish.Notify(dataNotices(source)...)
 	return nil
 }

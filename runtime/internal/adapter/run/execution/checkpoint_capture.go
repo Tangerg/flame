@@ -9,7 +9,6 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
 )
 
 func (i *interactionSession) executorCheckpoint(
@@ -48,10 +47,6 @@ func (i *interactionSession) captureCheckpointPayload(
 		return strings.Compare(left.CallID, right.CallID)
 	})
 
-	instructions, err := interactionInstructionContext(i.start.WorkingContext)
-	if err != nil {
-		return nil, err
-	}
 	toolGroups, err := i.captureToolGroups()
 	if err != nil {
 		return nil, err
@@ -64,19 +59,15 @@ func (i *interactionSession) captureCheckpointPayload(
 	if capture, found := i.selectedChat.Capture(); found {
 		provider = &capture
 	}
-	if instructions == nil {
-		instructions = []corechat.Message{}
-	}
 	wire := interactionCheckpointPayloadWire{
 		ToolProposals:  new(contributionBindingsWire(i.toolProposals)),
 		ModelObservers: new(contributionBindingsWire(i.modelObservers)),
-		ModelContexts:  new(contributionBindingsWire(i.modelContexts)),
 		ModelInputs:    new(contributionBindingsWire(i.modelInputs)),
 		ToolGroups:     toolGroups,
 		ToolCalls:      recoverable,
 		Options:        new(executionOptions(i.start.ModelSelection, i.start.Options)),
 		Handoff:        handoff,
-		Instructions:   &instructions,
+		Instructions:   i.start.Instructions,
 	}
 	if i.start.RestrictedTools != nil {
 		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())

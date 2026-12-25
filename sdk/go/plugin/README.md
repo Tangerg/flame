@@ -30,9 +30,9 @@ remain local to each binding. Use `BindMethod` when implementing a descriptor
 published by a different owner.
 
 For a shared descriptor, run `go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract NAME`.
-The supported names are `model-context`, `model-input`, `model-selection` and
-`research-artifact`. Consumers and providers package their own copy of the
-same public descriptor. The selected provider retains document bytes and
+The supported names are `model-input`, `model-selection`, `research-artifact`,
+`run-context` and `run-maintenance`. Consumers and providers package their own
+copy of the same public descriptor. The selected provider retains document bytes and
 checks access to the requested Project and revision.
 
 `plugins.contract` describes each operation's audience, callable state and
@@ -115,12 +115,11 @@ Pipe the descriptor into
 to emit `capability.generated.json`, its Schema and the TypeScript input and
 output maps from the same source.
 
-[`memory`](memory/README.md) publishes the Memory contract consumed by Runtime.
 `modelprovider`, `hookprovider`, `goalworkflow`, `planworkflow`,
-`skilllearning`, `codeintel`, `codemode`, `mcpconnector` and `runmaintenance`
-publish the other Runtime roles. The root package publishes the model context,
-input, selection and observer roles, Tool proposal, feedback, compaction, Session
-title and Session Markdown contracts.
+`skillprovider`, `codeintel`, `codemode`, `mcpconnector` and `runmaintenance`
+publish the contracts that Runtime consumes. The root package publishes the Run
+context, model input, selection and observer, Tool proposal, feedback,
+compaction, Session title and Session Markdown contracts.
 
 ## Outcomes and receipts
 
@@ -211,33 +210,34 @@ Success omits the kind. Retain the reported kind and output, even when the
 output is empty. A private diagnostic stays with the reporting process. Use
 `ToolOutcome` to restore the Scope outcome.
 
-`ToolContextFromContext` returns the captured `SessionID` and the Run's
-execution directory in `CWD`, including
-an isolated worktree. Use the captured `Project` identity for project data.
-A backend granted the original workspace also receives `WorkspaceCWD`. Its
-absence leaves that directory undisclosed.
+`ToolContextFromContext` returns the captured `SessionID`, the directory the Run
+works in as `CWD`, and the Session's own directory as `Workspace`. The two differ
+while a Run works in an isolated worktree. Use the captured `Project` identity
+for project data.
 
 ## Host methods
 
 `Setup.Host` serves the host capability. Each call is scoped to the Runtime call
 that granted it, so pass the invocation's context; background work uses
-`Setup.Background`. The calling owner supplies each exchange's distinct call
-ID, admission and budget. No host method retries provider work, and a lost
+`Setup.Background`. No host method retries provider work, and a lost
 acknowledgement is not proof that no model work occurred.
 
-- `CallModel` and `StreamModel` run the captured model of the calling operation.
-  A valid response observed before an outer failure is kept alongside a
-  `ModelFailure`.
-- `CallSelectedModel` and `StreamSelectedModel` run an exact `ModelSelection`
-  under a `ModelCallBudget`. The request's output reservation must fit the
-  budget, and Runtime checks the composed request again before capacity
-  admission.
-- `CallTextEmbedding` returns vectors with the embedding space the model adapter
-  reports. An unconfigured embedding role is the `model_role_unconfigured`
-  refusal.
+- `HostModel` is Scope's `chat.Model` for the backend's own work. Without a
+  `Selection` it is the model the user chose for utility work. Each request needs
+  an output limit. Runtime routes, observes, admits and accounts it like the call
+  of a conversation, and refuses a request that exceeds the model.
+- `EmbedTexts` returns vectors with the space they are in. Compare only vectors
+  of one space. The refusal `model_role_unconfigured` says that the user has
+  chosen no embedding model.
+- `ReadConversation` writes out what the model has of a Session now, shortened to
+  fit one model request.
 - `ReadDocumentRangeMethod` reads a published Session document in bounded
   ranges.
-- `skilllearning` and `codemode` add their conversation, skill and Tool methods.
+- `CallModel` and `StreamModel` continue the call that a model observer received.
+  A valid response observed before an outer failure is kept alongside a
+  `ModelFailure`.
+- `skillprovider.Library` serves the user's skill library to the chosen Skills
+  provider, and `codemode` the Tools that a script can call.
 
 Runtime enters every host call through the same delivery endpoint as the
 Runtime Protocol, so it keeps the caller's invocation and the backend's declared
@@ -252,12 +252,12 @@ keeps both the response and the error.
 ## Model roles
 
 - `ModelSelectionContract` chooses the provider, model and optional reasoning
-  effort before a fresh Run or auxiliary capture binds its model. An absent role
-  keeps the caller's proposal; a refusal is never replaced by another provider.
-- `ModelContextContract` contributes role-free Scope content. Runtime wraps each
-  contribution as untrusted reference data after the original request.
-  `userMessage` is the caller's latest authored message and `project` is the
-  calling Run's Project.
+  effort before a Run, or a call outside a conversation, binds its model. It sees
+  the request it routes. An absent role keeps the caller's proposal; a refusal is
+  never replaced by another provider.
+- `RunContextContract` contributes text to the Run a message starts.
+  `RunContext.Standing` joins the instructions, `RunContext.Relevant` goes beside
+  the message as reference data under the plugin's name.
 - `ModelInputContract` transforms the complete request in order. Output keeps the
   model, reasoning, Tool definitions and output reservation; `ValidateModelInput`
   checks it.
@@ -269,8 +269,9 @@ keeps both the response and the error.
   the command acknowledgement.
 - `CompactionContract` supplies the summary format and retention instructions.
 
-Each Run or auxiliary capture freezes the order and bindings of these roles;
-recovery uses the captured bindings rather than running a role again.
+Each Run freezes the order and bindings of these roles; recovery uses the
+captured bindings rather than running a role again. A call outside a conversation
+captures them for itself.
 
 ## Lifecycle hook sources
 

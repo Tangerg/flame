@@ -106,7 +106,7 @@ type interactionDeploymentBuilder struct {
 	model        *observedInteractionModel
 	counter      modelContextInputTokenCounter
 	maxDepth     uint32
-	instructions []corechat.Message
+	instructions corechat.Message
 	deployments  *interactionDeploymentSet
 }
 
@@ -118,17 +118,13 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 	counter modelContextInputTokenCounter,
 	restoration *interactionRestoration,
 ) (_ *interactionDeploymentBuilder, err error) {
-	instructions, err := interactionInstructionContext(start.WorkingContext)
-	if err != nil {
-		return nil, err
-	}
 	delegateSource, err := domaintool.BuiltIn(builtincontract.DelegateTask)
 	if err != nil {
 		return nil, err
 	}
 	builder := &interactionDeploymentBuilder{
 		executor: i, session: session, start: start, model: model, counter: counter,
-		instructions: instructions,
+		instructions: start.SystemMessage(),
 		deployments: &interactionDeploymentSet{
 			delegateSource:      delegateSource,
 			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
@@ -192,7 +188,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	if err != nil {
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: offer Tools at depth %d: %w", depth, err)
 	}
-	configuration, err := i.executor.interactionConfiguration(i.session, group, bound.authority, uint32(depth), i.instructions)
+	configuration, err := i.executor.interactionConfiguration(i.session, group, bound.authority, uint32(depth))
 	if err != nil {
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, err
 	}
@@ -317,25 +313,4 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 		return toolset.Manifest{}, fmt.Errorf("execution: resolve Interaction %s Tools: %w", group, err)
 	}
 	return manifest.Clone(), nil
-}
-
-func interactionInstructionContext(messages []corechat.Message) ([]corechat.Message, error) {
-	var instructions []corechat.Message
-	for index := range messages {
-		if messages[index].Role != corechat.RoleSystem {
-			break
-		}
-		if err := messages[index].Validate(); err != nil {
-			return nil, fmt.Errorf("execution: invalid Interaction instruction[%d]: %w", index, err)
-		}
-		found, decodeErr := hasContextSources(messages[index].Metadata)
-		if decodeErr != nil {
-			return nil, fmt.Errorf("execution: decode Interaction instruction[%d] provenance: %w", index, decodeErr)
-		}
-		if !found {
-			break
-		}
-		instructions = append(instructions, messages[index].Clone())
-	}
-	return instructions, nil
 }

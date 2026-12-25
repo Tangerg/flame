@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "GetPolicyV1Input": {
+    "GetPolicyV2Input": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
-    "GetPolicyV1Output": {
+    "GetPolicyV2Output": {
       "additionalProperties": false,
       "properties": {
         "revision": {
@@ -16,7 +16,7 @@
         },
         "rules": {
           "items": {
-            "$ref": "#/$defs/GetPolicyV1OutputRule"
+            "$ref": "#/$defs/GetPolicyV2OutputRule"
           },
           "maxItems": 3,
           "type": "array"
@@ -28,14 +28,34 @@
       ],
       "type": "object"
     },
-    "GetPolicyV1OutputRule": {
+    "GetPolicyV2OutputCeiling": {
+      "additionalProperties": false,
+      "properties": {
+        "maxOutputTokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxRequestBytes": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "maxRequestBytes",
+        "maxOutputTokens"
+      ],
+      "type": "object"
+    },
+    "GetPolicyV2OutputRule": {
       "additionalProperties": false,
       "properties": {
         "ceiling": {
-          "$ref": "#/$defs/GetPolicyV1OutputSelectionLimits"
+          "$ref": "#/$defs/GetPolicyV2OutputCeiling"
         },
         "selection": {
-          "$ref": "#/$defs/GetPolicyV1OutputSelection"
+          "$ref": "#/$defs/GetPolicyV2OutputSelection"
         },
         "use": {
           "enum": [
@@ -52,7 +72,7 @@
       ],
       "type": "object"
     },
-    "GetPolicyV1OutputSelection": {
+    "GetPolicyV2OutputSelection": {
       "additionalProperties": false,
       "properties": {
         "model": {
@@ -72,35 +92,7 @@
       ],
       "type": "object"
     },
-    "GetPolicyV1OutputSelectionLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "inputKind": {
-          "enum": [
-            "text",
-            "request"
-          ],
-          "type": "string"
-        },
-        "maxInputBytes": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "maxOutputTokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "inputKind",
-        "maxInputBytes",
-        "maxOutputTokens"
-      ],
-      "type": "object"
-    },
-    "ReplacePolicyV1Input": {
+    "ReplacePolicyV2Input": {
       "additionalProperties": false,
       "properties": {
         "expectedRevision": {
@@ -110,7 +102,7 @@
         },
         "rules": {
           "items": {
-            "$ref": "#/$defs/ReplacePolicyV1InputRule"
+            "$ref": "#/$defs/ReplacePolicyV2InputRule"
           },
           "maxItems": 3,
           "type": "array"
@@ -122,14 +114,34 @@
       ],
       "type": "object"
     },
-    "ReplacePolicyV1InputRule": {
+    "ReplacePolicyV2InputCeiling": {
+      "additionalProperties": false,
+      "properties": {
+        "maxOutputTokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxRequestBytes": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "maxRequestBytes",
+        "maxOutputTokens"
+      ],
+      "type": "object"
+    },
+    "ReplacePolicyV2InputRule": {
       "additionalProperties": false,
       "properties": {
         "ceiling": {
-          "$ref": "#/$defs/ReplacePolicyV1InputSelectionLimits"
+          "$ref": "#/$defs/ReplacePolicyV2InputCeiling"
         },
         "selection": {
-          "$ref": "#/$defs/ReplacePolicyV1InputSelection"
+          "$ref": "#/$defs/ReplacePolicyV2InputSelection"
         },
         "use": {
           "enum": [
@@ -146,7 +158,7 @@
       ],
       "type": "object"
     },
-    "ReplacePolicyV1InputSelection": {
+    "ReplacePolicyV2InputSelection": {
       "additionalProperties": false,
       "properties": {
         "model": {
@@ -166,35 +178,7 @@
       ],
       "type": "object"
     },
-    "ReplacePolicyV1InputSelectionLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "inputKind": {
-          "enum": [
-            "text",
-            "request"
-          ],
-          "type": "string"
-        },
-        "maxInputBytes": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "maxOutputTokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "inputKind",
-        "maxInputBytes",
-        "maxOutputTokens"
-      ],
-      "type": "object"
-    },
-    "ReplacePolicyV1Output": {
+    "ReplacePolicyV2Output": {
       "additionalProperties": false,
       "properties": {
         "revision": {
@@ -204,7 +188,7 @@
         },
         "rules": {
           "items": {
-            "$ref": "#/$defs/ReplacePolicyV1OutputRule"
+            "$ref": "#/$defs/ReplacePolicyV2OutputRule"
           },
           "maxItems": 3,
           "type": "array"
@@ -216,14 +200,34 @@
       ],
       "type": "object"
     },
-    "ReplacePolicyV1OutputRule": {
+    "ReplacePolicyV2OutputCeiling": {
+      "additionalProperties": false,
+      "properties": {
+        "maxOutputTokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxRequestBytes": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "maxRequestBytes",
+        "maxOutputTokens"
+      ],
+      "type": "object"
+    },
+    "ReplacePolicyV2OutputRule": {
       "additionalProperties": false,
       "properties": {
         "ceiling": {
-          "$ref": "#/$defs/ReplacePolicyV1OutputSelectionLimits"
+          "$ref": "#/$defs/ReplacePolicyV2OutputCeiling"
         },
         "selection": {
-          "$ref": "#/$defs/ReplacePolicyV1OutputSelection"
+          "$ref": "#/$defs/ReplacePolicyV2OutputSelection"
         },
         "use": {
           "enum": [
@@ -240,7 +244,7 @@
       ],
       "type": "object"
     },
-    "ReplacePolicyV1OutputSelection": {
+    "ReplacePolicyV2OutputSelection": {
       "additionalProperties": false,
       "properties": {
         "model": {
@@ -257,34 +261,6 @@
         "model",
         "provider",
         "reasoningEffort"
-      ],
-      "type": "object"
-    },
-    "ReplacePolicyV1OutputSelectionLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "inputKind": {
-          "enum": [
-            "text",
-            "request"
-          ],
-          "type": "string"
-        },
-        "maxInputBytes": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "maxOutputTokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "inputKind",
-        "maxInputBytes",
-        "maxOutputTokens"
       ],
       "type": "object"
     }

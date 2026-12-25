@@ -18,8 +18,8 @@ import (
 )
 
 func (o *CallComposition) SelectModel(ctx context.Context, proposal models.SelectionInput) (flamemodel.Selection, error) {
-	if err := proposal.Context.Validate(); err != nil {
-		return flamemodel.Selection{}, err
+	if proposal.Request == nil {
+		return flamemodel.Selection{}, errors.New("model selection: the request to route is required")
 	}
 	if err := proposal.Proposed.ValidateExact(); err != nil {
 		return flamemodel.Selection{}, err
@@ -42,7 +42,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if !live.SameContribution(binding) {
 		return flamemodel.Selection{}, plugin.ErrStale
 	}
-	ctx, err = framecall.WithInvocation(ctx, selectionInvocation(ctx))
+	ctx, err = framecall.WithInvocation(ctx, derivedInvocation(ctx))
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -51,16 +51,14 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 		return flamemodel.Selection{}, err
 	}
 	input := pluginsdk.ModelSelectionRequest{
-		Context: proposal.Context,
+		Use: proposal.Use,
 		Proposed: pluginsdk.ModelSelection{
 			Provider: proposal.Proposed.Provider(), Model: proposal.Proposed.Model(), ReasoningEffort: proposal.Proposed.ReasoningEffort(),
 		},
+		Request: *proposal.Request.Clone(),
 	}
-	if proposal.Context.Limits != nil {
-		input.Context.Limits = new(*proposal.Context.Limits)
-	}
-	if proposal.Request != nil {
-		input.Request = proposal.Request.Clone()
+	if err := input.Validate(); err != nil {
+		return flamemodel.Selection{}, err
 	}
 	result, err := callContribution(ctx, o.calls.backends, binding, method, input)
 	if err != nil {
@@ -93,7 +91,9 @@ func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plug
 	return binding, chosen, err
 }
 
-func selectionInvocation(ctx context.Context) framecall.Invocation {
+// derivedInvocation identifies a call Runtime makes on behalf of whatever ctx
+// is already doing.
+func derivedInvocation(ctx context.Context) framecall.Invocation {
 	id := uuid.NewString()
 	target := framecall.Target{Scope: extension.ScopeCall, Reference: id}
 	invocation := framecall.Invocation{ID: id, Origin: extension.Automatic, Parent: operation.Identity(ctx), Target: target}

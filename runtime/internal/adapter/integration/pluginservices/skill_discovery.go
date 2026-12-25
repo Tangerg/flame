@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
 
 // Discover answers no choices while no Skills provider is active.
-func (s *SkillGovernance) Discover(ctx context.Context, candidates skilllearning.Candidates) (_ skilllearning.Catalog, returned error) {
-	var zero skilllearning.Catalog
-	method, err := skilllearning.DiscoverMethod()
+func (s *SkillGovernance) Discover(ctx context.Context, candidates skillprovider.Candidates) (_ skillprovider.Catalog, returned error) {
+	var zero skillprovider.Catalog
+	method, err := skillprovider.DiscoverMethod()
 	if err != nil {
 		return zero, err
 	}

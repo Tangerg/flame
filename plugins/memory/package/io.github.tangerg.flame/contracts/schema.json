@@ -123,81 +123,6 @@
       "pattern": "^mem_[0-9a-f]{32}$",
       "type": "string"
     },
-    "ContextSection": {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/ContextV1OutputItemID"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
-        "text": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "text",
-        "items"
-      ],
-      "type": "object"
-    },
-    "ContextV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "embeddingSpace": {
-          "type": "string"
-        },
-        "project": {
-          "type": "string"
-        },
-        "query": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "project",
-        "query",
-        "embeddingSpace"
-      ],
-      "type": "object"
-    },
-    "ContextV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "pinned": {
-          "$ref": "#/$defs/ContextSection"
-        },
-        "recalled": {
-          "$ref": "#/$defs/ContextSection"
-        }
-      },
-      "type": "object"
-    },
-    "ContextV1OutputItemID": {
-      "pattern": "^mem_[0-9a-f]{32}$",
-      "type": "string"
-    },
-    "Conversation": {
-      "additionalProperties": false,
-      "properties": {
-        "messageCount": {
-          "maximum": 9223372036854775807,
-          "minimum": -9223372036854775808,
-          "type": "integer"
-        },
-        "transcript": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "messageCount",
-        "transcript"
-      ],
-      "type": "object"
-    },
     "DeleteV3Input": {
       "additionalProperties": false,
       "properties": {
@@ -357,42 +282,6 @@
     "ListV3OutputItemID": {
       "pattern": "^mem_[0-9a-f]{32}$",
       "type": "string"
-    },
-    "MaintainV2Input": {
-      "additionalProperties": false,
-      "properties": {
-        "compacted": {
-          "type": "boolean"
-        },
-        "conversation": {
-          "$ref": "#/$defs/Conversation"
-        },
-        "project": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "project",
-        "compacted",
-        "conversation"
-      ],
-      "type": "object"
-    },
-    "MaintainV2Output": {
-      "additionalProperties": false,
-      "properties": {
-        "published": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "published"
-      ],
-      "type": "object"
     },
     "ReviewV3Input": {
       "additionalProperties": false,

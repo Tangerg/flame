@@ -1,10 +1,13 @@
 package plugins
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -65,6 +68,46 @@ func (b ContributionBinding) SameContribution(other ContributionBinding) bool {
 	b.Activation = plugin.Activation{}
 	other.Activation = plugin.Activation{}
 	return b == other
+}
+
+// EnabledContributions lists every contribution of a contract whose backend is
+// enabled now, in an order that only the installed set decides. The provider a
+// role chooses is one of them.
+func EnabledContributions(ctx context.Context, store Store, required *plugincontract.Capability) ([]ContributionBinding, error) {
+	if required == nil {
+		return nil, plugin.ErrInvalid
+	}
+	installed, err := store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return enabledContributions(slices.Values(installed), required, nil)
+}
+
+// enabledContributions keeps the contributions that chosen admits. Without it
+// every enabled implementation of the contract counts.
+func enabledContributions(installed iter.Seq[plugin.Snapshot], contract *plugincontract.Capability, chosen func(plugin.Snapshot, plugin.Contribution) bool) ([]ContributionBinding, error) {
+	var bindings []ContributionBinding
+	for snapshot := range installed {
+		for _, declaration := range snapshot.Selected.Declaration().Contributions {
+			if declaration.Contract != contract.Identity() || !snapshot.Installation.ServerEnabled(declaration.Server) ||
+				chosen != nil && !chosen(snapshot, declaration) {
+				continue
+			}
+			binding, err := BindContribution(snapshot, declaration)
+			if err != nil {
+				return nil, err
+			}
+			bindings = append(bindings, binding)
+		}
+	}
+	slices.SortFunc(bindings, func(a, b ContributionBinding) int {
+		return cmp.Or(
+			strings.Compare(a.InstallationID().String(), b.InstallationID().String()),
+			strings.Compare(a.ContributionID.String(), b.ContributionID.String()),
+		)
+	})
+	return bindings, nil
 }
 
 func SelectedContribution(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability) (ContributionBinding, bool, error) {

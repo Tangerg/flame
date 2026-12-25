@@ -50,7 +50,7 @@
     },
     {
       "package": "flame.skills",
-      "contribution": "skill-learning"
+      "contribution": "skills-provider"
     }
   ],
   "workspaceTools": "coding",

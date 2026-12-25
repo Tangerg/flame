@@ -5,129 +5,66 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-type storedMaintainer struct {
-	Installation string `json:"installationId"`
-	Digest       string `json:"digest"`
-	Contribution string `json:"contribution"`
-}
-
-func (s storedMaintainer) restore() (runs.Maintainer, error) {
-	installation, err := identity.ParseInstallation(s.Installation)
-	if err != nil {
-		return runs.Maintainer{}, err
-	}
-	digest, err := framevalue.ParseDigest(s.Digest)
-	if err != nil {
-		return runs.Maintainer{}, err
-	}
-	contribution, err := plugin.ParseContributionID(s.Contribution)
-	if err != nil {
-		return runs.Maintainer{}, err
-	}
-	return runs.Maintainer{
-		Release:      plugin.Dependency{InstallationID: installation, Digest: digest},
-		Contribution: contribution,
-	}, nil
-}
-
-func (r *RunStore) CaptureMaintenance(ctx context.Context, plan runs.MaintenancePlan) error {
-	stored := make([]storedMaintainer, len(plan.Maintainers))
-	for i, source := range plan.Maintainers {
-		stored[i] = storedMaintainer{
-			Installation: source.Release.InstallationID.String(),
-			Digest:       source.Release.Digest.String(),
-			Contribution: source.Contribution.String(),
-		}
-	}
-	sources, err := encodeStoredJSON(stored)
-	if err != nil {
-		return err
-	}
+// OweMaintenance joins the transaction that completes a root Run, so the work
+// after it is due from the moment the Run is known to have completed.
+func (r *RunStore) OweMaintenance(ctx context.Context, runID identity.RunID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
-		_, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO run_maintenance
-			(run_id, workspace, project_id, message_count, transcript, maintainers)
-			VALUES (?, ?, ?, ?, ?, ?)`,
-			plan.RunID, plan.Workspace, plan.Project, plan.MessageCount, plan.Transcript, string(sources))
-		if err != nil {
-			return fmt.Errorf("sqlite: capture maintenance for Run %q: %w", plan.RunID, err)
+		if _, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO run_maintenance (run_id) VALUES (?)`, runID); err != nil {
+			return fmt.Errorf("sqlite: owe maintenance for Run %q: %w", runID, err)
 		}
 		return nil
 	})
 }
 
-func (r *RunStore) PendingMaintenance(ctx context.Context, runID identity.RunID) (runs.MaintenancePlan, bool, error) {
-	return scopedPair(ctx, r.db.read, func(ctx context.Context) (runs.MaintenancePlan, bool, error) {
-		plan := runs.MaintenancePlan{RunID: runID}
-		var sources string
-		err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT r.session_id, m.workspace, m.project_id,
-			m.message_count, m.transcript, m.maintainers
-			FROM run_maintenance m JOIN runs r ON r.run_id=m.run_id WHERE m.run_id=?`, runID).
-			Scan(&plan.SessionID, &plan.Workspace, &plan.Project, &plan.MessageCount, &plan.Transcript, &sources)
+// DueMaintenance finds the Run that completed first among those whose
+// maintenance is still due.
+func (r *RunStore) DueMaintenance(ctx context.Context) (rundomain.CompletedWork, bool, error) {
+	return scopedPair(ctx, r.db.read, func(ctx context.Context) (rundomain.CompletedWork, bool, error) {
+		var work rundomain.CompletedWork
+		var finished int64
+		err := r.db.connection(ctx).QueryRowContext(ctx, `
+		SELECT root.run_id, root.session_id, root.finished_at, (
+		    SELECT COUNT(DISTINCT attempt.call_id)
+		      FROM tool_invocations AS attempt
+		     WHERE attempt.session_id = root.session_id AND attempt.state = ?
+		       AND attempt.run_id IN (
+		           SELECT member.run_id FROM runs AS member
+		            WHERE member.session_id = root.session_id
+		              AND (member.run_id = root.run_id OR member.root_run_id = root.run_id)
+		       )
+		), EXISTS (
+		    SELECT 1 FROM history_items AS item
+		     WHERE item.session_id = root.session_id AND item.run_id = root.run_id
+		       AND json_extract(item.payload, '$.kind') = ?
+		)
+		FROM run_maintenance AS due JOIN runs AS root USING (run_id)
+		ORDER BY root.finished_at, root.run_id LIMIT 1`,
+			string(runs.ToolInvocationCompleted), string(transcript.Compaction),
+		).Scan(&work.RunID, &work.SessionID, &finished, &work.ToolCalls, &work.Compacted)
 		if errors.Is(err, sql.ErrNoRows) {
-			return runs.MaintenancePlan{}, false, nil
+			return rundomain.CompletedWork{}, false, nil
 		}
 		if err != nil {
-			return runs.MaintenancePlan{}, false, fmt.Errorf("sqlite: read maintenance for Run %q: %w", runID, err)
+			return rundomain.CompletedWork{}, false, fmt.Errorf("sqlite: read due Run maintenance: %w", err)
 		}
-		var stored []storedMaintainer
-		if err := decodeStoredJSON([]byte(sources), &stored); err != nil {
-			return runs.MaintenancePlan{}, false, fmt.Errorf("sqlite: read maintainers for Run %q: %w", runID, err)
-		}
-		for _, source := range stored {
-			maintainer, err := source.restore()
-			if err != nil {
-				return runs.MaintenancePlan{}, false, fmt.Errorf("sqlite: restore maintainer for Run %q: %w", runID, err)
-			}
-			plan.Maintainers = append(plan.Maintainers, maintainer)
-		}
-		return plan, true, nil
+		work.FinishedAt = time.Unix(0, finished).UTC()
+		return work, true, nil
 	})
 }
 
-func (r *RunStore) MaintenanceRuns(ctx context.Context) ([]identity.RunID, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]identity.RunID, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT m.run_id
-			FROM run_maintenance m JOIN runs r ON r.run_id=m.run_id ORDER BY r.finished_at, m.run_id`)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		var ids []identity.RunID
-		for rows.Next() {
-			var id identity.RunID
-			if err := rows.Scan(&id); err != nil {
-				return nil, err
-			}
-			ids = append(ids, id)
-		}
-		return ids, rows.Err()
-	})
-}
-
-func (r *RunStore) AdvanceMaintenance(ctx context.Context, runID identity.RunID, remaining int) error {
+// SettleMaintenance finds nothing to settle once the Session was deleted.
+func (r *RunStore) SettleMaintenance(ctx context.Context, runID identity.RunID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
-		query := `UPDATE run_maintenance SET maintainers=json_remove(maintainers, '$[0]')
-			WHERE run_id=? AND json_array_length(maintainers)=?`
-		if remaining == 1 {
-			query = `DELETE FROM run_maintenance WHERE run_id=? AND json_array_length(maintainers)=?`
-		}
-		result, err := r.db.connection(ctx).ExecContext(ctx, query, runID, remaining)
-		if err != nil {
-			return err
-		}
-		advanced, err := rowsAffected(result)
-		if err != nil {
-			return err
-		}
-		if !advanced {
-			return fmt.Errorf("sqlite: maintenance for Run %q no longer owns its next contribution", runID)
+		if _, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM run_maintenance WHERE run_id = ?`, runID); err != nil {
+			return fmt.Errorf("sqlite: settle maintenance for Run %q: %w", runID, err)
 		}
 		return nil
 	})

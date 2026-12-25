@@ -9,16 +9,16 @@ import (
 )
 
 func run(ctx context.Context, data string) (err error) {
-	learner, err := openLearner(ctx, filepath.Join(data, "learning.db"))
+	db, err := openDatabase(ctx, filepath.Join(data, "skills.db"))
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, learner.db.Close()) }()
-	unit, err := newUnit(learner)
+	defer func() { err = errors.Join(err, db.Close()) }()
+	unit, err := newUnit(db)
 	if err != nil {
 		return err
 	}
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("skill learning", run) }
+func main() { backend.Main("skills", run) }

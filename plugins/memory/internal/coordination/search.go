@@ -16,22 +16,28 @@ type ReadStore interface {
 	SetEmbeddings(ctx context.Context, updates []agentmemory.EmbeddingUpdate) error
 }
 
-type Embedder interface {
-	// Cache identity must include the model configuration because it selects the vector coordinate system.
-	ID() string
-	Embed(ctx context.Context, texts []string) ([][]float32, error)
+// Embeddings are vectors of one space. Vectors of different spaces cannot be
+// compared.
+type Embeddings struct {
+	Space   string
+	Vectors [][]float32
 }
+
+type Embed func(context.Context, []string) (Embeddings, error)
+
+// ErrNoEmbeddings says that the user has chosen no model for embeddings.
+var ErrNoEmbeddings = errors.New("memory: no embedding model is chosen")
 
 type ReadModel struct {
-	store           ReadStore
-	resolveEmbedder func(context.Context) (Embedder, error)
+	store ReadStore
+	embed Embed
 }
 
-func NewReadModel(store ReadStore, resolveEmbedder func(context.Context) (Embedder, error)) (*ReadModel, error) {
-	if lo.IsNil(store) {
-		return nil, errors.New("agentmemory: read store is required")
+func NewReadModel(store ReadStore, embed Embed) (*ReadModel, error) {
+	if lo.IsNil(store) || embed == nil {
+		return nil, errors.New("agentmemory: read store and embeddings are required")
 	}
-	return &ReadModel{store: store, resolveEmbedder: resolveEmbedder}, nil
+	return &ReadModel{store: store, embed: embed}, nil
 }
 
 const recallTopK = 5
@@ -75,49 +81,32 @@ func (r *ReadModel) rank(ctx context.Context, query string, items []agentmemory.
 	if len(items) == 0 {
 		return nil
 	}
-	semantic, ok := r.resolveSemanticQuery(ctx, query)
+	semantic, ok := r.embedQuery(ctx, query)
 	if !ok {
 		return agentmemory.Rank(query, nil, items, topK)
 	}
 	r.refreshEmbeddings(ctx, semantic, items)
-	return agentmemory.Rank(query, semantic.queryVector, items, topK)
+	return agentmemory.Rank(query, semantic.vector, items, topK)
 }
 
 type semanticQuery struct {
-	embedder    Embedder
-	space       string
-	queryVector []float32
+	space  string
+	vector []float32
 }
 
-func (r *ReadModel) resolveSemanticQuery(ctx context.Context, query string) (semanticQuery, bool) {
-	if r.resolveEmbedder == nil {
+func (r *ReadModel) embedQuery(ctx context.Context, query string) (semanticQuery, bool) {
+	embedded, err := r.embed(ctx, []string{query})
+	if errors.Is(err, ErrNoEmbeddings) {
 		return semanticQuery{}, false
 	}
-	embedder, err := r.resolveEmbedder(ctx)
-	if err != nil {
-		warnSemanticDegraded(ctx, "resolve embedding model", err)
-		return semanticQuery{}, false
-	}
-	if lo.IsNil(embedder) {
-		return semanticQuery{}, false
-	}
-	space := embedder.ID()
-	if space == "" {
-		return semanticQuery{}, false
-	}
-	queryVectors, err := embedder.Embed(ctx, []string{query})
 	if err != nil {
 		warnSemanticDegraded(ctx, "embed search query", err)
 		return semanticQuery{}, false
 	}
-	if len(queryVectors) != 1 || !usableVector(queryVectors[0], 0) {
+	if len(embedded.Vectors) != 1 || !usableVector(embedded.Vectors[0], 0) {
 		return semanticQuery{}, false
 	}
-	return semanticQuery{
-		embedder:    embedder,
-		space:       space,
-		queryVector: slices.Clone(queryVectors[0]),
-	}, true
+	return semanticQuery{space: embedded.Space, vector: embedded.Vectors[0]}, true
 }
 
 func (r *ReadModel) refreshEmbeddings(ctx context.Context, semantic semanticQuery, items []agentmemory.Item) {
@@ -125,7 +114,7 @@ func (r *ReadModel) refreshEmbeddings(ctx context.Context, semantic semanticQuer
 	texts := make([]string, 0, len(items))
 	for index := range items {
 		space, vector, cached := items[index].Embedding()
-		if cached && space == semantic.space && usableVector(vector, len(semantic.queryVector)) {
+		if cached && space == semantic.space && usableVector(vector, len(semantic.vector)) {
 			continue
 		}
 		items[index] = items[index].WithoutEmbedding()
@@ -135,15 +124,18 @@ func (r *ReadModel) refreshEmbeddings(ctx context.Context, semantic semanticQuer
 	if len(stale) == 0 {
 		return
 	}
-	vectors, err := semantic.embedder.Embed(ctx, texts)
+	embedded, err := r.embed(ctx, texts)
+	if err == nil && embedded.Space != semantic.space {
+		err = errors.New("the embedding model changed during the search")
+	}
 	if err != nil {
 		warnSemanticDegraded(ctx, "embed search corpus", err)
 		return
 	}
-	if len(vectors) != len(stale) {
+	if len(embedded.Vectors) != len(stale) {
 		return
 	}
-	updates, ok := buildEmbeddingUpdates(items, stale, semantic, vectors)
+	updates, ok := buildEmbeddingUpdates(items, stale, semantic, embedded.Vectors)
 	if !ok {
 		return
 	}
@@ -172,7 +164,7 @@ func buildEmbeddingUpdates(
 ) ([]agentmemory.EmbeddingUpdate, bool) {
 	updates := make([]agentmemory.EmbeddingUpdate, 0, len(stale))
 	for offset, index := range stale {
-		if !usableVector(vectors[offset], len(semantic.queryVector)) {
+		if !usableVector(vectors[offset], len(semantic.vector)) {
 			return nil, false
 		}
 		update, err := agentmemory.NewEmbeddingUpdate(items[index], semantic.space, vectors[offset])

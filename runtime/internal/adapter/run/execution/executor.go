@@ -72,7 +72,6 @@ type InteractionExecutorConfig struct {
 	RestoreUserTools       func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
 	ToolAuthorizer         interactionToolAuthorizer
 	ToolHooks              interactionToolHooks
-	Maintenance            RunMaintenance
 	ModelContextCompactor  ModelContextCompactor
 	ModelContextState      interactionModelContextState
 	CompactionHook         compactionHook
@@ -108,7 +107,6 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "user MCP tool restoration", value: config.RestoreUserTools},
 		{name: "Tool authorizer", value: config.ToolAuthorizer},
 		{name: "Tool hooks", value: config.ToolHooks},
-		{name: "Run maintenance", value: config.Maintenance},
 		{name: "model-context compactor", value: config.ModelContextCompactor},
 		{name: "model-context state", value: config.ModelContextState},
 		{name: "pre-compaction hook", value: config.CompactionHook},

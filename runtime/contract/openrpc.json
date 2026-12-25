@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.5f60c231e59ae418b4568795c1fda8d859f100264e3063b9d0f5a8d7bae693f1",
+    "version": "flame.rpc.b95199544746f501a9cff3878af52fd15e873c77b20ac3cd186323d18a38204b",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -3659,6 +3659,16 @@
           "code": -32010,
           "message": "hooks_invalid",
           "x-flame-recovery": "fix"
+        },
+        {
+          "code": -32010,
+          "message": "plugin_refused",
+          "x-flame-recovery": "review"
+        },
+        {
+          "code": -32010,
+          "message": "plugin_unavailable",
+          "x-flame-recovery": "wait"
         }
       ],
       "x-flame-kind": "unary",

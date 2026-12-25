@@ -94,15 +94,24 @@ Installed client modules execute trusted JavaScript in the product client.
 Inspect a publisher before installing or enabling code. Use the isolated
 bridge-free preview for untrusted HTML.
 
-## Completed Run maintenance
+## Before and after a Run
 
-A contribution can declare `afterRun: true` and implement the public
-`flame.run-maintenance.v1` contract. Runtime captures eligible enabled
-contributors when a root Run completes. Selected roles receive work only
-through their captured role binding. An outstanding command retains its
-original target across restart. Runtime delivers retained work to other
-contributors even when one fails. Memory and Skills own their effects and
-use scoped access to the completed Run.
+Two public contracts let every enabled plugin take part in Runs, without a role
+that the user has to choose. Export one with `flame-sdk contract run-context` or
+`run-maintenance`.
+
+- `flame.run-context.v1` is asked once, before a message starts a Run. Standing
+  text joins the instructions of the Run. Relevant text goes beside the message,
+  under the plugin's name. A contributor that cannot answer keeps the Run from
+  starting, and the user reads its refusal. Return nothing instead when the text
+  would only have helped.
+- `flame.run-maintenance.v2` tells what a completed root Run did. The user can
+  already continue the conversation, also across a restart. Runtime tells one Run
+  after the other and does not wait for a maintainer that failed.
+
+Knowledge base and Memory contribute context. Memory and Skills learn from
+completed Runs. They read the conversation and call a model through the
+[host methods](../sdk/go/plugin/README.md#host-methods) that every plugin has.
 
 ## Independent author projects and release packages
 
@@ -203,7 +212,7 @@ and the description helps the model choose and use it.
 ## Publishing plugin contracts
 
 An existing consumer owns its exact descriptor. Bind the published contract
-from the author implementation. Memory binds the [public SDK descriptor](../sdk/go/plugin/memory/README.md).
+from the author implementation. Skills binds the [public SDK contract](../sdk/go/plugin/skillprovider/contract.go).
 Relocating an implementation never advances the consumer's contract identity.
 
 For an owned Go descriptor, run `make generate` from the root. It runs the

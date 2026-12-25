@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	maxModelInputBytes                   = 512 * 1024
 	compactionTranscriptChunkBytes       = 384 * 1024
 	compactionSummaryOutputTokens  int64 = 4096
 	compactionModelPrefix                = "[Earlier conversation summary]\n"
@@ -38,10 +37,10 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 			if len(chunks) > 1 {
 				input = fmt.Sprintf("[Consecutive transcript portion %d of %d; a message may continue across portions. Preserve exact facts from this portion for the combined summary.]\n", index+1, len(chunks)) + chunk
 			}
-			text, err := c.client.Complete(ctx, modeladapter.AuxiliaryPrompt{
-				Operation:    modeladapter.AuxiliaryCompaction,
-				SystemPrompt: instructions, UserPrompt: input,
-				Budget: modeladapter.AuxiliaryBudget{MaxInputBytes: maxModelInputBytes, MaxOutputTokens: compactionSummaryOutputTokens},
+			text, err := c.writer.Write(ctx, modeladapter.UtilityPrompt{
+				Task:         modeladapter.CompactionTask,
+				Instructions: instructions, Input: input,
+				MaxOutputTokens: compactionSummaryOutputTokens,
 			})
 			if err != nil {
 				return "", err

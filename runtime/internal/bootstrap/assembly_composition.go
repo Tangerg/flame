@@ -150,7 +150,7 @@ type executionComposition struct {
 	workingContexts   *executionadapter.WorkingContextComposer
 	transientSessions *executionadapter.TransientSessionState
 	executor          *executionadapter.InteractionExecutor
-	maintainers       *pluginservices.RunMaintenance
+	runMaintenance    *pluginservices.RunMaintenance
 	toolRegistry      toolset.DiagnosticRegistry
 }
 
@@ -209,7 +209,7 @@ func buildExecutionComposition(
 		UserHome:                 cfg.userHome,
 		Now:                      time.Now,
 		Projects:                 cfg.stores.Projects,
-		AgentMemory:              toolRuntime.memory,
+		Plugins:                  toolRuntime.pluginCalls,
 		Plan:                     cfg.stores.Plan,
 		ApprovalMode:             policy.approvals.Mode,
 		Goal:                     policy.goalReader,
@@ -229,10 +229,9 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
 	}
-	maintainers, err := pluginservices.NewRunMaintenance(toolRuntime.pluginCalls, toolRuntime.memory,
-		toolRuntime.skillLearning, cfg.stores.Runs, cfg.stores.Sessions, conversation.store)
+	runMaintenance, err := pluginservices.NewRunMaintenance(toolRuntime.pluginCalls, cfg.stores.Runs)
 	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: build installed maintainers: %w", err)
+		return executionComposition{}, fmt.Errorf("runtime: build the maintenance of completed Runs: %w", err)
 	}
 	modelContextCompactor, err := maintenance.NewCompactor(
 		conversation.messages,
@@ -243,10 +242,6 @@ func buildExecutionComposition(
 	)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
-	}
-	var runMaintenance executionadapter.RunMaintenance = maintainers
-	if cfg.maintenance != nil {
-		runMaintenance = cfg.maintenance
 	}
 	interactionConfig := executionadapter.InteractionExecutorConfig{
 		Lifetime:               lifetime.context,
@@ -261,7 +256,6 @@ func buildExecutionComposition(
 		StreamModelResponses:   true,
 		ToolAuthorizer:         toolAuthorizer,
 		ToolHooks:              workingContexts,
-		Maintenance:            runMaintenance,
 		ModelContextCompactor:  modelContextCompactor,
 		ModelContextState:      workingContexts,
 		CompactionHook:         workingContexts,
@@ -290,7 +284,7 @@ func buildExecutionComposition(
 		workingContexts:   workingContexts,
 		transientSessions: transientSessions,
 		executor:          interactionExecutor,
-		maintainers:       maintainers,
+		runMaintenance:    runMaintenance,
 		toolRegistry:      toolRegistry,
 	}, nil
 }

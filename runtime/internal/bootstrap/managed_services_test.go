@@ -11,8 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -63,51 +61,36 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	waitForChange()
 }
 
-func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *testing.T) {
+func TestMemoryKeepsItsPrivateFactsWhileDisabledAndAfterRemoval(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
-	source := filepath.Join(firstPartyPackages, "memory")
-	first := poMCPActivate(r, source)
-	server := func(id string) *string {
-		return new(installedServerKey(id, "memory"))
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
+	server := new(installedServerKey(installed.ID, "memory"))
+	r.poMCPTools(server, memoryToolsReady)
+	add := func(content string) protocol.CallPluginRequest {
+		return memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: content})
 	}
-	r.poMCPTools(server(first.ID), memoryToolsReady)
-	invalid := r.selectedRequest("memory", memorycontract.MaintainV2Method, memorycontract.MaintainV2Input{
-		Compacted: true, SessionId: "unparsed session", Project: cfg.defaultWorkspacePath,
-		Conversation: &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"},
-	})
-	requireReplayablePluginRefusal(t, r, invalid, pluginsdk.InvalidInputCode)
-	fact := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "owned fact"}), fixtureCommandKey("fact"))
-	second := r.installAndInspect(source, fixtureCommandKey("second-install"))
-
-	enabled := r.invoke(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("second-enable"))
-	if enabled.Failure != nil || !enabled.Value.(*protocol.PluginInstallation).Enabled {
-		t.Fatalf("second candidate was not enabled: %v", enabled.Failure)
-	}
-	choice := r.role("memory")
-	if choice.Resolved == nil || choice.Resolved.InstallationID != first.ID {
-		t.Fatalf("enabling another candidate changed the owner: %+v", choice)
-	}
-	reused := r.invoke(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "different fact"}), fixtureCommandKey("fact"))
+	fact := mustMemoryAdd(r, add("owned fact"), fixtureCommandKey("fact"))
+	reused := r.invoke(delivery.PluginsCall, add("different fact"), fixtureCommandKey("fact"))
 	if !errors.Is(reused.Failure, protocol.ErrKeyConflict) {
 		t.Fatalf("private command identity conflict=%v", reused.Failure)
 	}
-	query := memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser}
-	list := r.selectedRequest("memory", memorycontract.ListV3Method, query)
-	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("disable"))
+	query := testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeUser}
+	list := memoryRequest(r, installed.ID, testsupport.MemoryListV3Method, query)
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	if result := r.invoke(delivery.PluginsCall, list, ""); !errors.Is(result.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("query against disabled owner: %v", result.Failure)
 	}
-	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, true), fixtureCommandKey("reenable"))
-	r.poMCPTools(server(first.ID), memoryToolsReady)
-	other := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "second fact"}), fixtureCommandKey("other"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
+	r.poMCPTools(server, memoryToolsReady)
+	other := mustMemoryAdd(r, add("second fact"), fixtureCommandKey("other"))
 	query.Limit = generatedNumber(t, "1")
-	page := readMemoryPage(r, query)
+	page := readMemoryPage(r, installed.ID, query)
 	if len(page.Rows) != 1 || page.NextCursor == "" {
 		t.Fatalf("expected another page of facts: %+v", page)
 	}
 	query.Cursor = page.NextCursor
-	last := readMemoryPage(r, query)
+	last := readMemoryPage(r, installed.ID, query)
 	if len(last.Rows) != 1 || last.NextCursor != "" {
 		t.Fatalf("unexpected last page of facts: %+v", last)
 	}

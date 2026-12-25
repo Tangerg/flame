@@ -13,7 +13,7 @@ type Selector interface {
 }
 
 type SelectionInput struct {
-	Context  flamemodel.SelectionContext
+	Use      flamemodel.Use
 	Proposed flamemodel.Selection
 	Request  *chat.Request
 }

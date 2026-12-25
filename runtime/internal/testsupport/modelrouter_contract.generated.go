@@ -4,149 +4,113 @@ package testsupport
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type ModelrouterGetPolicyV1OutputRuleUse string
+type ModelrouterGetPolicyV2OutputRuleUse string
 
 const (
-	ModelrouterGetPolicyV1OutputRuleUseInteraction ModelrouterGetPolicyV1OutputRuleUse = "interaction"
-	ModelrouterGetPolicyV1OutputRuleUseUtility     ModelrouterGetPolicyV1OutputRuleUse = "utility"
-	ModelrouterGetPolicyV1OutputRuleUseIndependent ModelrouterGetPolicyV1OutputRuleUse = "independent"
+	ModelrouterGetPolicyV2OutputRuleUseInteraction ModelrouterGetPolicyV2OutputRuleUse = "interaction"
+	ModelrouterGetPolicyV2OutputRuleUseUtility     ModelrouterGetPolicyV2OutputRuleUse = "utility"
+	ModelrouterGetPolicyV2OutputRuleUseIndependent ModelrouterGetPolicyV2OutputRuleUse = "independent"
 )
 
-func (ModelrouterGetPolicyV1OutputRuleUse) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterGetPolicyV1OutputRuleUseInteraction), string(ModelrouterGetPolicyV1OutputRuleUseUtility), string(ModelrouterGetPolicyV1OutputRuleUseIndependent)}
+func (ModelrouterGetPolicyV2OutputRuleUse) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterGetPolicyV2OutputRuleUseInteraction), string(ModelrouterGetPolicyV2OutputRuleUseUtility), string(ModelrouterGetPolicyV2OutputRuleUseIndependent)}
 }
 
-type ModelrouterGetPolicyV1OutputSelectionLimitsInputKind string
+type ModelrouterReplacePolicyV2InputRuleUse string
 
 const (
-	ModelrouterGetPolicyV1OutputSelectionLimitsInputKindText    ModelrouterGetPolicyV1OutputSelectionLimitsInputKind = "text"
-	ModelrouterGetPolicyV1OutputSelectionLimitsInputKindRequest ModelrouterGetPolicyV1OutputSelectionLimitsInputKind = "request"
+	ModelrouterReplacePolicyV2InputRuleUseInteraction ModelrouterReplacePolicyV2InputRuleUse = "interaction"
+	ModelrouterReplacePolicyV2InputRuleUseUtility     ModelrouterReplacePolicyV2InputRuleUse = "utility"
+	ModelrouterReplacePolicyV2InputRuleUseIndependent ModelrouterReplacePolicyV2InputRuleUse = "independent"
 )
 
-func (ModelrouterGetPolicyV1OutputSelectionLimitsInputKind) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterGetPolicyV1OutputSelectionLimitsInputKindText), string(ModelrouterGetPolicyV1OutputSelectionLimitsInputKindRequest)}
+func (ModelrouterReplacePolicyV2InputRuleUse) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterReplacePolicyV2InputRuleUseInteraction), string(ModelrouterReplacePolicyV2InputRuleUseUtility), string(ModelrouterReplacePolicyV2InputRuleUseIndependent)}
 }
 
-type ModelrouterReplacePolicyV1InputRuleUse string
+type ModelrouterReplacePolicyV2OutputRuleUse string
 
 const (
-	ModelrouterReplacePolicyV1InputRuleUseInteraction ModelrouterReplacePolicyV1InputRuleUse = "interaction"
-	ModelrouterReplacePolicyV1InputRuleUseUtility     ModelrouterReplacePolicyV1InputRuleUse = "utility"
-	ModelrouterReplacePolicyV1InputRuleUseIndependent ModelrouterReplacePolicyV1InputRuleUse = "independent"
+	ModelrouterReplacePolicyV2OutputRuleUseInteraction ModelrouterReplacePolicyV2OutputRuleUse = "interaction"
+	ModelrouterReplacePolicyV2OutputRuleUseUtility     ModelrouterReplacePolicyV2OutputRuleUse = "utility"
+	ModelrouterReplacePolicyV2OutputRuleUseIndependent ModelrouterReplacePolicyV2OutputRuleUse = "independent"
 )
 
-func (ModelrouterReplacePolicyV1InputRuleUse) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1InputRuleUseInteraction), string(ModelrouterReplacePolicyV1InputRuleUseUtility), string(ModelrouterReplacePolicyV1InputRuleUseIndependent)}
+func (ModelrouterReplacePolicyV2OutputRuleUse) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterReplacePolicyV2OutputRuleUseInteraction), string(ModelrouterReplacePolicyV2OutputRuleUseUtility), string(ModelrouterReplacePolicyV2OutputRuleUseIndependent)}
 }
 
-type ModelrouterReplacePolicyV1InputSelectionLimitsInputKind string
-
-const (
-	ModelrouterReplacePolicyV1InputSelectionLimitsInputKindText    ModelrouterReplacePolicyV1InputSelectionLimitsInputKind = "text"
-	ModelrouterReplacePolicyV1InputSelectionLimitsInputKindRequest ModelrouterReplacePolicyV1InputSelectionLimitsInputKind = "request"
-)
-
-func (ModelrouterReplacePolicyV1InputSelectionLimitsInputKind) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1InputSelectionLimitsInputKindText), string(ModelrouterReplacePolicyV1InputSelectionLimitsInputKindRequest)}
+type ModelrouterGetPolicyV2Input struct {
 }
 
-type ModelrouterReplacePolicyV1OutputRuleUse string
-
-const (
-	ModelrouterReplacePolicyV1OutputRuleUseInteraction ModelrouterReplacePolicyV1OutputRuleUse = "interaction"
-	ModelrouterReplacePolicyV1OutputRuleUseUtility     ModelrouterReplacePolicyV1OutputRuleUse = "utility"
-	ModelrouterReplacePolicyV1OutputRuleUseIndependent ModelrouterReplacePolicyV1OutputRuleUse = "independent"
-)
-
-func (ModelrouterReplacePolicyV1OutputRuleUse) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1OutputRuleUseInteraction), string(ModelrouterReplacePolicyV1OutputRuleUseUtility), string(ModelrouterReplacePolicyV1OutputRuleUseIndependent)}
-}
-
-type ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind string
-
-const (
-	ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindText    ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind = "text"
-	ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindRequest ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind = "request"
-)
-
-func (ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindText), string(ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindRequest)}
-}
-
-type ModelrouterGetPolicyV1Input struct {
-}
-
-type ModelrouterGetPolicyV1Output struct {
+type ModelrouterGetPolicyV2Output struct {
 	Revision framevalue.Number                   `json:"revision"`
-	Rules    []*ModelrouterGetPolicyV1OutputRule `json:"rules"`
+	Rules    []*ModelrouterGetPolicyV2OutputRule `json:"rules"`
 }
 
-type ModelrouterGetPolicyV1OutputRule struct {
-	Ceiling   *ModelrouterGetPolicyV1OutputSelectionLimits `json:"ceiling,omitzero"`
-	Selection *ModelrouterGetPolicyV1OutputSelection       `json:"selection"`
-	Use       ModelrouterGetPolicyV1OutputRuleUse          `json:"use"`
+type ModelrouterGetPolicyV2OutputCeiling struct {
+	MaxOutputTokens framevalue.Number `json:"maxOutputTokens"`
+	MaxRequestBytes framevalue.Number `json:"maxRequestBytes"`
 }
 
-type ModelrouterGetPolicyV1OutputSelection struct {
+type ModelrouterGetPolicyV2OutputRule struct {
+	Ceiling   *ModelrouterGetPolicyV2OutputCeiling   `json:"ceiling,omitzero"`
+	Selection *ModelrouterGetPolicyV2OutputSelection `json:"selection"`
+	Use       ModelrouterGetPolicyV2OutputRuleUse    `json:"use"`
+}
+
+type ModelrouterGetPolicyV2OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type ModelrouterGetPolicyV1OutputSelectionLimits struct {
-	InputKind       ModelrouterGetPolicyV1OutputSelectionLimitsInputKind `json:"inputKind"`
-	MaxInputBytes   framevalue.Number                                    `json:"maxInputBytes"`
-	MaxOutputTokens framevalue.Number                                    `json:"maxOutputTokens"`
-}
-
-type ModelrouterReplacePolicyV1Input struct {
+type ModelrouterReplacePolicyV2Input struct {
 	ExpectedRevision framevalue.Number                      `json:"expectedRevision"`
-	Rules            []*ModelrouterReplacePolicyV1InputRule `json:"rules"`
+	Rules            []*ModelrouterReplacePolicyV2InputRule `json:"rules"`
 }
 
-type ModelrouterReplacePolicyV1InputRule struct {
-	Ceiling   *ModelrouterReplacePolicyV1InputSelectionLimits `json:"ceiling,omitzero"`
-	Selection *ModelrouterReplacePolicyV1InputSelection       `json:"selection"`
-	Use       ModelrouterReplacePolicyV1InputRuleUse          `json:"use"`
+type ModelrouterReplacePolicyV2InputCeiling struct {
+	MaxOutputTokens framevalue.Number `json:"maxOutputTokens"`
+	MaxRequestBytes framevalue.Number `json:"maxRequestBytes"`
 }
 
-type ModelrouterReplacePolicyV1InputSelection struct {
+type ModelrouterReplacePolicyV2InputRule struct {
+	Ceiling   *ModelrouterReplacePolicyV2InputCeiling   `json:"ceiling,omitzero"`
+	Selection *ModelrouterReplacePolicyV2InputSelection `json:"selection"`
+	Use       ModelrouterReplacePolicyV2InputRuleUse    `json:"use"`
+}
+
+type ModelrouterReplacePolicyV2InputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type ModelrouterReplacePolicyV1InputSelectionLimits struct {
-	InputKind       ModelrouterReplacePolicyV1InputSelectionLimitsInputKind `json:"inputKind"`
-	MaxInputBytes   framevalue.Number                                       `json:"maxInputBytes"`
-	MaxOutputTokens framevalue.Number                                       `json:"maxOutputTokens"`
-}
-
-type ModelrouterReplacePolicyV1Output struct {
+type ModelrouterReplacePolicyV2Output struct {
 	Revision framevalue.Number                       `json:"revision"`
-	Rules    []*ModelrouterReplacePolicyV1OutputRule `json:"rules"`
+	Rules    []*ModelrouterReplacePolicyV2OutputRule `json:"rules"`
 }
 
-type ModelrouterReplacePolicyV1OutputRule struct {
-	Ceiling   *ModelrouterReplacePolicyV1OutputSelectionLimits `json:"ceiling,omitzero"`
-	Selection *ModelrouterReplacePolicyV1OutputSelection       `json:"selection"`
-	Use       ModelrouterReplacePolicyV1OutputRuleUse          `json:"use"`
+type ModelrouterReplacePolicyV2OutputCeiling struct {
+	MaxOutputTokens framevalue.Number `json:"maxOutputTokens"`
+	MaxRequestBytes framevalue.Number `json:"maxRequestBytes"`
 }
 
-type ModelrouterReplacePolicyV1OutputSelection struct {
+type ModelrouterReplacePolicyV2OutputRule struct {
+	Ceiling   *ModelrouterReplacePolicyV2OutputCeiling   `json:"ceiling,omitzero"`
+	Selection *ModelrouterReplacePolicyV2OutputSelection `json:"selection"`
+	Use       ModelrouterReplacePolicyV2OutputRuleUse    `json:"use"`
+}
+
+type ModelrouterReplacePolicyV2OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type ModelrouterReplacePolicyV1OutputSelectionLimits struct {
-	InputKind       ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind `json:"inputKind"`
-	MaxInputBytes   framevalue.Number                                        `json:"maxInputBytes"`
-	MaxOutputTokens framevalue.Number                                        `json:"maxOutputTokens"`
-}
+const ModelrouterCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Inspect the private routing policy and revision before editing.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-router/get-policy.v2\",\"output\":{\"$defs\":{\"Ceiling\":{\"additionalProperties\":false,\"properties\":{\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxRequestBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"maxRequestBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/Ceiling\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"maxItems\":3,\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional ceiling its requests must fit.\",\"input\":{\"$defs\":{\"Ceiling\":{\"additionalProperties\":false,\"properties\":{\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxRequestBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"maxRequestBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/Ceiling\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"maxItems\":3,\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-router/replace-policy.v2\",\"output\":{\"$defs\":{\"Ceiling\":{\"additionalProperties\":false,\"properties\":{\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxRequestBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"maxRequestBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/Ceiling\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"maxItems\":3,\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.model-router.v2\",\"scope\":\"installation\"}"
 
-const ModelrouterCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Inspect the private routing policy and revision before editing.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-router/get-policy.v1\",\"output\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"maxItems\":3,\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.\",\"input\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"maxItems\":3,\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-router/replace-policy.v1\",\"output\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"maxItems\":3,\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.model-router.v1\",\"scope\":\"installation\"}"
+const ModelrouterGetPolicyV2Method = "flame.model-router/get-policy.v2"
 
-const ModelrouterGetPolicyV1Method = "flame.model-router/get-policy.v1"
-
-const ModelrouterReplacePolicyV1Method = "flame.model-router/replace-policy.v1"
+const ModelrouterReplacePolicyV2Method = "flame.model-router/replace-policy.v2"

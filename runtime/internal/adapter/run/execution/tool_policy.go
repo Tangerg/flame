@@ -25,10 +25,10 @@ type interactionApprovalPolicy interface {
 
 type ToolAuthorizer struct {
 	policy   interactionApprovalPolicy
-	reviewer modeladapter.AuxiliaryResolver
+	reviewer *modeladapter.UtilityWriter
 }
 
-func NewToolAuthorizer(policy interactionApprovalPolicy, reviewer modeladapter.AuxiliaryResolver) (*ToolAuthorizer, error) {
+func NewToolAuthorizer(policy interactionApprovalPolicy, reviewer *modeladapter.UtilityWriter) (*ToolAuthorizer, error) {
 	if lo.IsNil(policy) {
 		return nil, errors.New("execution: Tool approval policy is required")
 	}

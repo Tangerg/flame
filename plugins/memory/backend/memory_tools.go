@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
-	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
+	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -62,16 +62,12 @@ func viewMemory(item agentmemory.Item) memoryView {
 		SessionID: item.SessionID().String(), UpdatedAt: item.UpdatedAt()}
 }
 
-type memoryResults struct {
-	Memories []memoryView `json:"memories"`
-}
-
-func memorySearchResults(items []agentmemory.Item) memoryResults {
+func viewMemories(items []agentmemory.Item) []memoryView {
 	views := make([]memoryView, len(items))
 	for index, item := range items {
 		views[index] = viewMemory(item)
 	}
-	return memoryResults{Memories: views}
+	return views
 }
 
 type listMemoryArgs struct {
@@ -118,46 +114,30 @@ type reviewMemoryArgs struct {
 
 type memoryTools struct {
 	coordinator *coordination.Coordinator
+	read        *coordination.ReadModel
+	roots       coordination.RootResolver
 }
 
-func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Database) ([]pluginsdk.Tool, error) {
-	if coordinator == nil || !db.Valid() {
-		return nil, errors.New("memory: coordinator and database are required")
-	}
-	t := memoryTools{coordinator: coordinator}
-	list, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listMemoriesTool, Title: "List saved memories", Description: listMemoriesDescription}, t.list)
-	if err != nil {
-		return nil, err
-	}
-	add, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: addMemoryTool, Title: "Save a memory", Description: addMemoryDescription}, addMemoryTool, classify, t.add)
-	if err != nil {
-		return nil, err
-	}
-	update, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: updateMemoryTool, Title: "Update a memory", Description: updateMemoryDescription}, updateMemoryTool, classify, t.update)
-	if err != nil {
-		return nil, err
-	}
-	remove, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: deleteMemoryTool, Title: "Delete a memory", Description: deleteMemoryDescription}, deleteMemoryTool, classify, t.remove)
-	if err != nil {
-		return nil, err
-	}
-	review, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: reviewMemoryTool, Title: "Review a pending memory", Description: reviewMemoryDescription}, reviewMemoryTool, classify, t.review)
-	if err != nil {
-		return nil, err
-	}
-	return []pluginsdk.Tool{list, add, update, remove, review}, nil
+func buildMemoryTools(t memoryTools, db framesqlite.Database) ([]pluginsdk.Tool, error) {
+	search, searchErr := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: searchMemoriesTool, Title: "Search saved memories", Description: searchMemoriesDescription}, t.search)
+	list, listErr := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listMemoriesTool, Title: "List saved memories", Description: listMemoriesDescription}, t.list)
+	add, addErr := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: addMemoryTool, Title: "Save a memory", Description: addMemoryDescription}, addMemoryTool, classify, t.add)
+	update, updateErr := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: updateMemoryTool, Title: "Update a memory", Description: updateMemoryDescription}, updateMemoryTool, classify, t.update)
+	remove, removeErr := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: deleteMemoryTool, Title: "Delete a memory", Description: deleteMemoryDescription}, deleteMemoryTool, classify, t.remove)
+	review, reviewErr := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: reviewMemoryTool, Title: "Review a pending memory", Description: reviewMemoryDescription}, reviewMemoryTool, classify, t.review)
+	return []pluginsdk.Tool{search, list, add, update, remove, review}, errors.Join(searchErr, listErr, addErr, updateErr, removeErr, reviewErr)
 }
 
-func memoryToolContext(ctx context.Context) (coordination.Location, string, error) {
+func toolLocation(ctx context.Context) (coordination.Location, error) {
 	scope, err := pluginsdk.ToolContextFromContext(ctx)
 	if err != nil {
-		return coordination.Location{}, "", coordination.ErrWorkspaceUnavailable.Wrap(err)
+		return coordination.Location{}, coordination.ErrWorkspaceUnavailable.Wrap(err)
 	}
-	return coordination.Location{CWD: scope.WorkspaceCWD, Project: scope.Project}, scope.EmbeddingSpace, nil
+	return coordination.Location{CWD: scope.Workspace, Project: scope.Project}, nil
 }
 
 func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage, error) {
-	location, _, err := memoryToolContext(ctx)
+	location, err := toolLocation(ctx)
 	if err != nil {
 		return memoryPage{}, err
 	}
@@ -169,11 +149,11 @@ func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage
 	if err != nil {
 		return memoryPage{}, err
 	}
-	return memoryPage{Memories: memorySearchResults(page.Rows).Memories, NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, nil
+	return memoryPage{Memories: viewMemories(page.Rows), NextCursor: page.NextCursor, Capacity: agentmemory.MaxVisiblePerTarget}, nil
 }
 
 func (t memoryTools) add(ctx context.Context, input addMemoryArgs) (pluginstorage.CommandPlan[memoryView], error) {
-	location, _, err := memoryToolContext(ctx)
+	location, err := toolLocation(ctx)
 	if err != nil {
 		return pluginstorage.CommandPlan[memoryView]{}, err
 	}
@@ -185,7 +165,7 @@ func (t memoryTools) add(ctx context.Context, input addMemoryArgs) (pluginstorag
 }
 
 func (t memoryTools) authorize(ctx context.Context, input memoryItemArgs) error {
-	location, _, err := memoryToolContext(ctx)
+	location, err := toolLocation(ctx)
 	if err != nil {
 		return err
 	}
@@ -204,24 +184,24 @@ func (t memoryTools) update(ctx context.Context, input updateMemoryArgs) (plugin
 	return pluginstorage.NewCommandPlan(viewMemory(mutation.Item()), mutation.Apply)
 }
 
-func (t memoryTools) remove(ctx context.Context, input memoryItemArgs) (pluginstorage.CommandPlan[rpc.Ack], error) {
+func (t memoryTools) remove(ctx context.Context, input memoryItemArgs) (pluginstorage.CommandPlan[wire.Ack], error) {
 	if err := t.authorize(ctx, input); err != nil {
-		return pluginstorage.CommandPlan[rpc.Ack]{}, err
+		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
 	mutation, err := t.coordinator.PrepareDelete(ctx, input.ID, input.ExpectedRevision)
 	if err != nil {
-		return pluginstorage.CommandPlan[rpc.Ack]{}, err
+		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
-	return pluginstorage.NewCommandPlan(rpc.Ack{}, mutation.Apply)
+	return pluginstorage.NewCommandPlan(wire.Ack{}, mutation.Apply)
 }
 
-func (t memoryTools) review(ctx context.Context, input reviewMemoryArgs) (pluginstorage.CommandPlan[rpc.Ack], error) {
+func (t memoryTools) review(ctx context.Context, input reviewMemoryArgs) (pluginstorage.CommandPlan[wire.Ack], error) {
 	if err := t.authorize(ctx, input.Item); err != nil {
-		return pluginstorage.CommandPlan[rpc.Ack]{}, err
+		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
 	mutation, err := t.coordinator.PrepareReview(ctx, input.Item.ID, input.Item.ExpectedRevision, input.Decision)
 	if err != nil {
-		return pluginstorage.CommandPlan[rpc.Ack]{}, err
+		return pluginstorage.CommandPlan[wire.Ack]{}, err
 	}
-	return pluginstorage.NewCommandPlan(rpc.Ack{}, mutation.Apply)
+	return pluginstorage.NewCommandPlan(wire.Ack{}, mutation.Apply)
 }

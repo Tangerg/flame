@@ -45,22 +45,22 @@ which completes the placement or recognizes the staged file at its destination.
 
 ## Learning policy
 
-The [learner](backend/learning.go) considers every third successful complex
-root Run in a Session. A complex Run has at least eight completed Tool calls.
-Mining requires at least four committed messages. Its call-scoped grant
-allows one conversation read, one current Skill read and up to two utility
-model calls. The [contract](../../sdk/go/plugin/skilllearning/contract.go)
-sets input and output limits.
+The [learner](backend/learning.go) works after a Run, while the user can already
+continue. Every third complex root Run of a Session earns an attempt. A complex
+Run has at least eight completed Tool calls. The attempt asks the user's utility
+model for a new Skill, or for the revision of one that the user's library has.
+While another provider is selected nothing is learned.
 
 A draft must be a complete, unfenced `SKILL.md` accepted by Scope. A
-revision must retain the name of the inspected user Skill. Runtime checks
-the source and provenance. Invalid drafts settle as `invalid_skill_draft`.
-The proposal and original mining receipt commit together in
-`PLUGIN_DATA/learning.db`, so an interrupted attempt has staged nothing. A
-failed attempt keeps its reason and is not repeated.
+revision must retain the name of the inspected user Skill. Other drafts end as
+`invalid_skill_draft`. Runtime then checks, through the
+[host services](../../sdk/go/plugin/skillprovider/library.go) it grants to the
+selected provider, that it would publish the draft once a person approves it.
+The proposal, the count of complex Runs and the end of the attempt commit
+together in `PLUGIN_DATA/skills.db`, so an interrupted attempt has staged
+nothing. A failed attempt keeps its reason and is not repeated.
 
-After every Run, Runtime asks which idle Skills to archive. It checks the
-inclusive 30-day inactivity cutoff under the library lease. A first observation
-starts the grace period. Human-authored Skills stay outside automatic archival.
-A restart of the backend resets the learner's count of successful Runs and keeps
-committed decisions.
+After every Run the [archivist](backend/archive.go) asks Runtime to archive the
+Skills that an agent wrote and nobody used in the 30 days before. A first
+observation starts the grace period. Human-authored Skills stay outside
+automatic archival.

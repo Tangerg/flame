@@ -12,7 +12,7 @@ import (
 type modelEnvironment struct {
 	registry          models.ProviderRegistry
 	chatResolver      *modeladapter.ObservedResolver
-	utilityModel      modeladapter.AuxiliaryResolver
+	utilityModel      *modeladapter.UtilityWriter
 	embeddingResolver *modeladapter.EmbeddingResolver
 	liveEmbedder      *modeladapter.RoleEmbedder
 	capabilities      *modeladapter.Capabilities

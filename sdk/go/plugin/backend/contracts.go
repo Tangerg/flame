@@ -7,7 +7,7 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -33,26 +33,27 @@ func RequirementSlot(contribution, requirement string) string {
 }
 
 // HostCapability is every service Runtime offers a backend besides the Runtime
-// Protocol. Call-scoped members answer only inside the Runtime call that granted them.
+// Protocol. A member answers in every call, or only in the calls Runtime grants
+// it to because it continues them.
 func HostCapability() (frame.Capability, error) { return hostCapability() }
 
 var hostCapability = sync.OnceValues(func() (frame.Capability, error) {
+	generate, generateErr := pluginsdk.GenerateMethod()
+	embed, embedErr := pluginsdk.TextEmbeddingMethod()
+	conversation, conversationErr := pluginsdk.ConversationMethod()
+	readSkill, readSkillErr := skillprovider.ReadUserSkillMethod()
+	admitDraft, admitDraftErr := skillprovider.AdmitDraftMethod()
+	archiveIdle, archiveIdleErr := skillprovider.ArchiveIdleMethod()
 	model, modelErr := pluginsdk.ModelMethod()
 	stream, streamErr := pluginsdk.ModelStreamMethod()
-	selected, selectedErr := pluginsdk.SelectedModelMethod()
-	selectedStream, selectedStreamErr := pluginsdk.SelectedModelStreamMethod()
-	embed, embedErr := pluginsdk.TextEmbeddingMethod()
 	document, documentErr := pluginsdk.ReadDocumentRangeMethod()
-	conversation, conversationErr := skilllearning.ConversationMethod()
-	read, readErr := skilllearning.ReadSkillMethod()
-	admit, admitErr := skilllearning.AdmitMethod()
 	codeTool, codeToolErr := codemode.ToolMethod()
-	if err := errors.Join(modelErr, streamErr, selectedErr, selectedStreamErr, embedErr, documentErr, conversationErr, readErr, admitErr, codeToolErr); err != nil {
+	if err := errors.Join(generateErr, embedErr, conversationErr, readSkillErr, admitDraftErr, archiveIdleErr, modelErr, streamErr, documentErr, codeToolErr); err != nil {
 		return frame.Capability{}, err
 	}
 	return frame.NewCapability(HostReference,
-		model.Method(), stream.Method(), selected.Method(), selectedStream.Method(), embed.Method(),
-		document.Method(), conversation.Method(), read.Method(), admit.Method(), codeTool.Method())
+		generate.Method(), embed.Method(), conversation.Method(), readSkill.Method(), admitDraft.Method(), archiveIdle.Method(),
+		model.Method(), stream.Method(), document.Method(), codeTool.Method())
 })
 
 // FixedImports returns the contract of each import every backend unit declares.

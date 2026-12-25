@@ -266,8 +266,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   );
 
   it("checks the original of an unanswered command before it goes on with the task", async () => {
-    const [provider] = await fixture.client.bindings.roles({ role: "memory" }).autoPagingToArray();
-    if (!provider?.resolved) throw new Error("Runtime did not select its bundled Memory provider");
+    const [provider] = await fixture.client.bindings
+      .roles({ role: "flame.compaction.v1" })
+      .autoPagingToArray();
+    if (!provider?.resolved)
+      throw new Error("Runtime did not select its bundled compaction provider");
     const request = { role: provider.role, version: provider.version, selected: provider.resolved };
     const checking = Promise.withResolvers<void>();
     const releaseCheck = Promise.withResolvers<void>();

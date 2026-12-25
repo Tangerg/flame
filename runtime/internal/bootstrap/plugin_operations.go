@@ -9,18 +9,18 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
 
 // Only the host can reserve operations, including mixed contracts whose
 // professional methods remain independently callable.
 func hostOperations() (*plugins.HostOperations, error) {
 	return plugins.NewHostOperations(
+		plugins.Reservation{Contract: pluginsdk.RunContextReference},
 		plugins.Reservation{Contract: runmaintenance.Reference},
 		plugins.Reservation{Contract: mcpconnector.Reference},
-		plugins.Reservation{Contract: skilllearning.Reference},
+		plugins.Reservation{Contract: skillprovider.Reference},
 		plugins.Reservation{Contract: hookprovider.Reference},
 		plugins.Reservation{Contract: extension.ModelProviderContract},
 		plugins.Reservation{Contract: planworkflow.Reference},
@@ -31,6 +31,5 @@ func hostOperations() (*plugins.HostOperations, error) {
 		plugins.Reservation{Contract: pluginsdk.SessionTitleReference},
 		plugins.Reservation{Contract: pluginsdk.FeedbackReference},
 		plugins.Reservation{Contract: extension.WebContract},
-		plugins.Reservation{Contract: extension.MemoryContract, Method: memorycontract.ContextV1Method},
 	)
 }

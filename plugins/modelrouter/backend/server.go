@@ -81,7 +81,7 @@ func selectModel(ctx context.Context, store *store, request pluginsdk.ModelSelec
 	if err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}
-	selected, err := policy.Select(request.Context, proposed)
+	selected, err := policy.Select(request.Use, proposed, &request.Request)
 	if err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}

@@ -1,37 +1,75 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-// reviewCall issues command id, or queries when method is a query.
-func reviewCall[P, R any](t *testing.T, b learningBackend, method frame.TypedMethod[P, R], id string, origin framecall.Origin, p P) (R, error) {
+// openProvider prepares the production unit in this process, without a host.
+func openProvider(t *testing.T, path string) (provider frame.Service, closeProvider func()) {
 	t.Helper()
-	ctx := learningInvocation(t, id, origin)
-	if method.Method().Kind() == frame.Query {
-		return method.Query(ctx, b.exports[contribution], p)
+	db, err := openDatabase(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return method.Command(ctx, b.exports[contribution], id, p)
+	lifetime := frame.NewLifetime(t.Context())
+	var once sync.Once
+	closeProvider = func() {
+		once.Do(func() {
+			_, closeErr := lifetime.Close(context.Background())
+			if err := errors.Join(closeErr, db.Close()); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	t.Cleanup(closeProvider)
+	unit, err := newUnit(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return prepared.Exports[providerContribution], closeProvider
+}
+
+// reviewCall issues command id, or queries when method is a query.
+func reviewCall[P, R any](t *testing.T, provider frame.Service, method frame.TypedMethod[P, R], id string, origin framecall.Origin, p P) (R, error) {
+	t.Helper()
+	ctx, err := framecall.WithInvocation(t.Context(), framecall.Invocation{
+		ID: id, Origin: origin, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "skills-owner"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if method.Method().Kind() == frame.Query {
+		return method.Query(ctx, provider, p)
+	}
+	return method.Command(ctx, provider, id, p)
 }
 
 func TestReviewsKeepTheirDraftAndDecision(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "reviews.db")
-	owner := openLearning(t, db, frame.Service{})
-	propose, _ := skilllearning.ProposeMethod()
-	approve, _ := skilllearning.ApproveMethod()
-	reject, _ := skilllearning.RejectMethod()
-	list, _ := skilllearning.ReviewsMethod()
-	read, _ := skilllearning.ReviewMethod()
-	draft := skilllearning.Draft{Library: "captured-repository", Scope: "repository", Skill: skilllearning.Skill{Name: "check", Description: "Inspect the project sources", Instructions: "Read the repository."}, Origin: "requested", SourceSession: "ses_parent"}
+	owner, closeOwner := openProvider(t, db)
+	propose, _ := skillprovider.ProposeMethod()
+	approve, _ := skillprovider.ApproveMethod()
+	reject, _ := skillprovider.RejectMethod()
+	list, _ := skillprovider.ReviewsMethod()
+	read, _ := skillprovider.ReviewMethod()
+	draft := skillprovider.Draft{Repository: "captured-repository", Skill: skillprovider.Skill{Name: "check", Description: "Inspect the project sources", Instructions: "Read the repository."}, Origin: skill.Requested, SourceSession: "ses_parent"}
 	first, err := reviewCall(t, owner, propose, "initial", extension.Model, draft)
 	if err != nil {
 		t.Fatal(err)
@@ -50,8 +88,8 @@ func TestReviewsKeepTheirDraftAndDecision(t *testing.T) {
 	if _, err := reviewCall(t, owner, approve, "decision", extension.Human, current); err != nil {
 		t.Fatal(err)
 	}
-	owner.close()
-	owner = openLearning(t, db, frame.Service{})
+	closeOwner()
+	owner, _ = openProvider(t, db)
 	if _, err := reviewCall(t, owner, reject, "withdraw", extension.Human, current); err == nil {
 		t.Fatal("an approved proposal was rejected")
 	}
@@ -67,8 +105,8 @@ func TestReviewsKeepTheirDraftAndDecision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a decided review still blocks the next one: %v", err)
 	}
-	for status, want := range map[skill.ReviewStatus][]skilllearning.ReviewRef{skill.Open: {next}, skill.Approved: {current}, skill.Rejected: {}} {
-		reviews, err := reviewCall(t, owner, list, "list", extension.Human, skilllearning.ReviewFilter{Repository: draft.Library, Status: status})
+	for status, want := range map[skill.ReviewStatus][]skillprovider.ReviewRef{skill.Open: {next}, skill.Approved: {current}, skill.Rejected: {}} {
+		reviews, err := reviewCall(t, owner, list, "list", extension.Human, skillprovider.ReviewFilter{Repository: draft.Repository, Status: status})
 		if err != nil || !slices.Equal(reviews.Reviews, want) {
 			t.Fatalf("%s reviews = %+v, %v", status, reviews, err)
 		}

@@ -1,5 +1,5 @@
 {
-  "composition": "selection",
+  "composition": "collection",
   "methods": [
     {
       "description": "Add a human-authored memory item in the requested scope.",
@@ -129,73 +129,6 @@
           "item",
           "changed"
         ],
-        "type": "object"
-      },
-      "target": "installation"
-    },
-    {
-      "description": "Prepare pinned and recalled reference data from one visible memory snapshot.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "embeddingSpace": {
-            "type": "string"
-          },
-          "project": {
-            "type": "string"
-          },
-          "query": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "project",
-          "query",
-          "embeddingSpace"
-        ],
-        "type": "object"
-      },
-      "kind": "query",
-      "name": "flame.memory/context.v1",
-      "output": {
-        "$defs": {
-          "ContextSection": {
-            "additionalProperties": false,
-            "properties": {
-              "items": {
-                "items": {
-                  "$ref": "#/$defs/ItemID"
-                },
-                "minItems": 1,
-                "type": "array"
-              },
-              "text": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "items"
-            ],
-            "type": "object"
-          },
-          "ItemID": {
-            "pattern": "^mem_[0-9a-f]{32}$",
-            "type": "string"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "pinned": {
-            "$ref": "#/$defs/ContextSection"
-          },
-          "recalled": {
-            "$ref": "#/$defs/ContextSection"
-          }
-        },
         "type": "object"
       },
       "target": "installation"
@@ -379,70 +312,6 @@
       "target": "installation"
     },
     {
-      "description": "Extract and curate captured conversation under the private ledger and watermark.",
-      "input": {
-        "$defs": {
-          "Conversation": {
-            "additionalProperties": false,
-            "properties": {
-              "messageCount": {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808,
-                "type": "integer"
-              },
-              "transcript": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "messageCount",
-              "transcript"
-            ],
-            "type": "object"
-          }
-        },
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "compacted": {
-            "type": "boolean"
-          },
-          "conversation": {
-            "$ref": "#/$defs/Conversation"
-          },
-          "project": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "sessionId",
-          "project",
-          "compacted",
-          "conversation"
-        ],
-        "type": "object"
-      },
-      "kind": "command",
-      "name": "flame.memory/maintain.v2",
-      "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "published": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "published"
-        ],
-        "type": "object"
-      },
-      "target": "installation"
-    },
-    {
       "description": "Apply a human review decision to a pending memory item.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -596,6 +465,6 @@
     }
   ],
   "protocol": "io.github.tangerg.flame/plugin/2",
-  "reference": "memory",
+  "reference": "flame.memory.v1",
   "scope": "installation"
 }

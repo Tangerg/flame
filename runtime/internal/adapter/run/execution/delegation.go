@@ -16,19 +16,20 @@ func compileDelegatedInteraction(
 	build scoperun.Build,
 	name, revision string,
 	inner scoperun.Program[interaction.Input, interaction.Output],
-	instructions []corechat.Message,
+	instructions corechat.Message,
 	options corechat.Options,
 ) (scoperun.Program[delegateInput, delegateOutput], error) {
 	return workflow.Adapt(build, workflow.AdaptConfig{
 		Name: name, Description: delegateDescription, Revision: revision,
 		Configuration: struct {
-			Instructions []corechat.Message
+			Instructions corechat.Message
 			Options      corechat.Options
-		}{cloneChatMessages(instructions), options.Clone()},
+		}{instructions, options.Clone()},
 	}, inner, func(task delegateInput) (interaction.Input, error) {
-		messages := cloneChatMessages(instructions)
-		messages = append(messages, corechat.NewUserMessage(corechat.NewTextPart(task.Instructions)))
-		return interaction.Input{Messages: messages, Options: options.Clone()}, nil
+		return interaction.Input{
+			Messages: []corechat.Message{instructions.Clone(), corechat.NewUserMessage(corechat.NewTextPart(task.Instructions))},
+			Options:  options.Clone(),
+		}, nil
 	}, reportToCaller)
 }
 

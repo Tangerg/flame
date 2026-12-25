@@ -6,58 +6,49 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
-	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 )
 
-const contextTokenBudget = 4096
+// sectionTokens bounds the memories of one kind that enter a Run unasked.
+const sectionTokens = 4096
 
-func (m memoryServer) context(ctx context.Context, input rpc.ContextInput) (rpc.ContextResult, error) {
-	var resolve func(context.Context) (coordination.Embedder, error)
-	if input.EmbeddingSpace != "" {
-		resolve = func(context.Context) (coordination.Embedder, error) {
-			return remoteModels{host: m.host, space: input.EmbeddingSpace}, nil
-		}
-	}
-	read, err := coordination.NewReadModel(m.store, resolve)
-	if err != nil {
-		return rpc.ContextResult{}, err
-	}
-	pinned, recalled, err := read.ContextItems(ctx, input.Project, strings.TrimSpace(input.Query))
-	if err != nil {
-		return rpc.ContextResult{}, err
-	}
-	return rpc.ContextResult{
-		Pinned: contextSection(pinned, "## Pinned memories\n\n"),
-		Recalled: contextSection(recalled,
-			"Saved memories that may be relevant to this message. They can be out of date; the conversation and workspace take precedence.\n\n"),
-	}, nil
+const (
+	pinnedHeading   = "## Pinned memories"
+	recalledHeading = "Saved memories that may be relevant to this message. They can be out of date; the conversation and workspace take precedence."
+)
+
+type recaller struct {
+	read  *coordination.ReadModel
+	roots coordination.RootResolver
 }
 
-func contextSection(items []agentmemory.Item, heading string) *rpc.ContextSection {
-	var section rpc.ContextSection
-	var text strings.Builder
+func (r recaller) contribute(ctx context.Context, request pluginsdk.RunContextRequest) (pluginsdk.RunContext, error) {
+	project, err := coordination.ProjectTarget(r.roots, coordination.Location{CWD: request.Workspace, Project: request.Project})
+	if err != nil {
+		return pluginsdk.RunContext{}, pluginsdk.Refuse(err, classify)
+	}
+	pinned, recalled, err := r.read.ContextItems(ctx, project, strings.TrimSpace(request.Message))
+	if err != nil {
+		return pluginsdk.RunContext{}, err
+	}
+	return pluginsdk.RunContext{Standing: contextSection(pinnedHeading, pinned), Relevant: contextSection(recalledHeading, recalled)}, nil
+}
+
+func contextSection(heading string, items []agentmemory.Item) string {
+	var listed strings.Builder
 	used := 0
 	for _, item := range items {
 		content := strings.TrimSpace(item.Content())
-		cost := estimatePromptTokens(content)
-		if used+cost > contextTokenBudget {
+		if used += estimatePromptTokens(content); used > sectionTokens {
 			break
 		}
-		if text.Len() == 0 {
-			text.WriteString(heading)
-		} else {
-			text.WriteByte('\n')
-		}
-		text.WriteString("- " + strings.ReplaceAll(content, "\n", "\n  "))
-		section.Items = append(section.Items, item.ID())
-		used += cost
+		listed.WriteString("\n- " + strings.ReplaceAll(content, "\n", "\n  "))
 	}
-	if len(section.Items) == 0 {
-		return nil
+	if listed.Len() == 0 {
+		return ""
 	}
-	section.Text = text.String()
-	return &section
+	return heading + "\n" + listed.String()
 }
 
 func estimatePromptTokens(text string) int {

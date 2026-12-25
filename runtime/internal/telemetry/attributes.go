@@ -32,8 +32,6 @@ const (
 	ModelKey      attribute.Key = "gen_ai.request.model"
 	ProcessIDKey  attribute.Key = "process.id"
 	MCPServerKey  attribute.Key = "mcp.server.name"
-	// One key names the recall count on spans and the counter that totals it.
-	MemoryRecalledKey attribute.Key = "memory.recalled"
 )
 
 const (

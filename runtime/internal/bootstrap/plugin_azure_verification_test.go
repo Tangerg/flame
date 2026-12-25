@@ -61,7 +61,6 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, deployment)
-	cfg.maintenance = noMaintenance{}
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
 	endpoint := upstream.URL + "/openai/v1"

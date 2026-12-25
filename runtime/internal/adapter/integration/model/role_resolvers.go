@@ -5,11 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/samber/lo"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type roleSource interface {
@@ -19,72 +16,6 @@ type roleSource interface {
 type ChatModelResolver interface {
 	ResolveChat(context.Context, flamemodel.Selection) (ResolvedChat, error)
 	RestoreChat(context.Context, flamemodel.Selection, *ProviderCapture) (ResolvedChat, error)
-}
-
-func LiveUtilityModel(
-	resolver ChatModelResolver,
-	defaultSelection flamemodel.Selection,
-	utilityRole roleSource,
-	selector modelapp.Selector,
-) (AuxiliaryResolver, error) {
-	if lo.IsNil(resolver) {
-		return nil, errors.New("model: utility chat resolver is required")
-	}
-	if err := defaultSelection.ValidateExact(); err != nil {
-		return nil, fmt.Errorf("model: utility default selection: %w", err)
-	}
-	if lo.IsNil(utilityRole) {
-		return nil, errors.New("model: utility role source is required")
-	}
-	if selector != nil && lo.IsNil(selector) {
-		return nil, errors.New("model: utility selector is typed nil")
-	}
-	return func(ctx context.Context, budget AuxiliaryBudget) (SelectedChat, func() error, error) {
-		if err := budget.Validate(); err != nil {
-			return SelectedChat{}, nil, err
-		}
-		role, _, err := utilityRole.Load(ctx)
-		if err != nil {
-			return SelectedChat{}, nil, fmt.Errorf("auxiliary model: read utility role: %w", err)
-		}
-		selection := defaultSelection
-		if role.Configured() {
-			selection = role
-		}
-		if selector != nil {
-			selected, err := selector.SelectModel(ctx, modelapp.SelectionInput{
-				Context: flamemodel.SelectionContext{Use: flamemodel.Utility, Limits: &flamemodel.SelectionLimits{
-					InputKind: flamemodel.TextBytes, MaxInputBytes: int64(budget.MaxInputBytes), MaxOutputTokens: budget.MaxOutputTokens,
-				}},
-				Proposed: selection,
-			})
-			if err != nil {
-				return SelectedChat{}, nil, fmt.Errorf("auxiliary model: select route: %w", err)
-			}
-			if err := selected.ValidateExact(); err != nil {
-				return SelectedChat{}, nil, err
-			}
-			selection = selected
-		}
-		trace.SpanFromContext(ctx).SetAttributes(
-			telemetry.ProviderIDKey.String(selection.Provider()),
-			telemetry.ModelKey.String(selection.Model()),
-		)
-		resolved, err := resolver.ResolveChat(ctx, selection)
-		if err != nil {
-			return SelectedChat{}, nil, fmt.Errorf(
-				"auxiliary model: resolve %s/%s: %w",
-				selection.Provider(),
-				selection.Model(),
-				err,
-			)
-		}
-		capture, err := NewSelectedChat(selection, resolved)
-		if err != nil {
-			return SelectedChat{}, nil, errors.Join(err, resolved.Close(ctx))
-		}
-		return capture, func() error { return resolved.Close(ctx) }, nil
-	}, nil
 }
 
 type RoleEmbedder struct {

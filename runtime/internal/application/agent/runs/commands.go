@@ -297,17 +297,26 @@ type StartResult struct {
 }
 
 func (r RootExecutionStart) Validate() error {
-	if len(r.WorkingContext) == 0 {
+	if r.Instructions == "" {
+		return errors.New("runs: a Run requires its instructions")
+	}
+	if len(r.Conversation) == 0 {
 		return ErrInputRequired
 	}
-	for index, message := range r.WorkingContext {
+	for index, message := range r.Conversation {
 		if err := message.Validate(); err != nil {
-			return fmt.Errorf("runs: working context message[%d]: %w", index, err)
+			return fmt.Errorf("runs: conversation message[%d]: %w", index, err)
 		}
 	}
-	if r.WorkingContext[len(r.WorkingContext)-1].Role != corechat.RoleUser {
-		return errors.New("runs: fresh working context must end with the current user message")
+	if r.Conversation[len(r.Conversation)-1].Role != corechat.RoleUser {
+		return errors.New("runs: a new Run's conversation must end with its user message")
 	}
+	return r.validateTerms()
+}
+
+// validateTerms covers what the caller asks of a Run, which is known before its
+// context is composed.
+func (r RootExecutionStart) validateTerms() error {
 	if err := r.ModelSelection.ValidateExact(); err != nil {
 		return fmt.Errorf("runs: %w", err)
 	}
@@ -325,13 +334,18 @@ func (r RootExecutionStart) Clone() RootExecutionStart {
 		options := r.Options.Clone()
 		r.Options = &options
 	}
-	messages := r.WorkingContext
-	r.WorkingContext = make([]corechat.Message, len(messages))
+	messages := r.Conversation
+	r.Conversation = make([]corechat.Message, len(messages))
 	for index, message := range messages {
-		r.WorkingContext[index] = message.Clone()
+		r.Conversation[index] = message.Clone()
 	}
 	r.InterruptTypes = slices.Clone(r.InterruptTypes)
 	return r
+}
+
+// SystemMessage precedes the conversation in every model call of the Run.
+func (r RootExecutionStart) SystemMessage() corechat.Message {
+	return corechat.NewSystemMessage(r.Instructions)
 }
 
 func validateOptions(options *corechat.Options) error {
@@ -358,6 +372,19 @@ type PromptRejectedError struct {
 func (e *PromptRejectedError) Error() string {
 	return fmt.Sprintf("runs: %s rejected the prompt: %s", e.Event, e.Reason)
 }
+
+// PluginContextError names the plugin whose missing context keeps a Run from
+// starting.
+type PluginContextError struct {
+	Plugin string
+	Err    error
+}
+
+func (e *PluginContextError) Error() string {
+	return fmt.Sprintf("runs: plugin %s supplied no context: %v", e.Plugin, e.Err)
+}
+
+func (e *PluginContextError) Unwrap() error { return e.Err }
 
 type ActiveRoot struct {
 	RunID identity.RunID

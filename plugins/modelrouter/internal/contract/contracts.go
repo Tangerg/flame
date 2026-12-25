@@ -25,8 +25,8 @@ func NewContracts() (Contracts, error) {
 	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		Get:        plugincontract.Bind[struct{}, routing.Snapshot](methods, contracts.GetPolicyV1Method),
-		Replace:    plugincontract.Bind[wire.ReplaceInput, routing.Snapshot](methods, contracts.ReplacePolicyV1Method),
+		Get:        plugincontract.Bind[struct{}, routing.Snapshot](methods, contracts.GetPolicyV2Method),
+		Replace:    plugincontract.Bind[wire.ReplaceInput, routing.Snapshot](methods, contracts.ReplacePolicyV2Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

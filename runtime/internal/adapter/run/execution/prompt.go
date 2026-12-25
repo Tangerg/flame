@@ -2,78 +2,45 @@ package execution
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	goruntime "runtime"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
+
 	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/samber/lo"
 )
 
-// MemoryTarget is the Memory project target of a Run: its Project when the
-// Session has one, otherwise its workspace directory, so directory memories never
-// reach a Project implicitly.
-func MemoryTarget(project identity.ProjectID, workspaceCWD string) string {
-	if !project.IsZero() {
-		return project.String()
-	}
-	return workspaceCWD
-}
-
-func (w *WorkingContextComposer) composeSystemMessage(
+func (w *WorkingContextComposer) instructions(
 	ctx context.Context,
 	executionCWD string,
 	projectID identity.ProjectID,
-	pinned MemorySection,
-) (*corechat.Message, error) {
-	var prompt promptComposition
-	if instructions := strings.TrimSpace(w.config.DistributionInstructions); instructions != "" {
-		source := fmt.Sprintf("distribution:sha256:%x", sha256.Sum256([]byte(instructions)))
-		prompt.append(instructions, contextSourceBasePrompt.source(source))
-	}
-	prompt.append(environmentPrompt(executionCWD, w.config.Now()), contextSourceEnvironment.source(executionCWD))
+	contributed []PluginContext,
+) (string, error) {
+	sections := []string{strings.TrimSpace(w.config.DistributionInstructions), environmentPrompt(executionCWD, w.config.Now())}
 	if !projectID.IsZero() {
 		current, err := w.config.Projects.Get(ctx, projectID)
 		if err != nil {
-			return nil, fmt.Errorf("execution: load Project instructions: %w", err)
+			return "", fmt.Errorf("execution: load Project instructions: %w", err)
 		}
 		if instructions := current.Instructions(); instructions != "" {
-			prompt.append(
-				"## Project instructions: "+current.Name()+"\n\n"+instructions,
-				contextSourceProjectInstructions.source(projectID.String()+"@"+strconv.FormatUint(current.Revision(), 10)),
-			)
+			sections = append(sections, "## Project instructions: "+current.Name()+"\n\n"+instructions)
 		}
 	}
-
-	if sources := pinned.sources(contextSourcePinnedMemory); len(sources) > 0 {
-		prompt.append(pinned.Text, sources[0], sources[1:]...)
+	for _, contribution := range contributed {
+		sections = append(sections, contribution.Standing)
 	}
-
 	guidance, err := promptsource.AgentDocs{}.Find(ctx, executionCWD, w.config.UserHome)
 	if err != nil {
-		return nil, fmt.Errorf("execution: load agent documents: %w", err)
+		return "", fmt.Errorf("execution: load agent documents: %w", err)
 	}
-	if len(guidance.Files) > 0 {
-		sources := make(contextSources, 0, len(guidance.Files))
-		for _, file := range guidance.Files {
-			sources = append(sources, contextSourceAgentDocument.source(file.Path))
-		}
-		prompt.append(guidance.Text, sources[0], sources[1:]...)
-	}
-
-	if len(prompt.sections) == 0 {
-		return nil, nil
-	}
-	message, err := prompt.systemMessage()
-	return &message, err
+	return strings.Join(lo.Compact(append(sections, guidance.Text)), "\n\n"), nil
 }
 
 func environmentPrompt(cwd string, now time.Time) string {
@@ -82,7 +49,7 @@ func environmentPrompt(cwd string, now time.Time) string {
 		"Platform: " + goruntime.GOOS + "/" + goruntime.GOARCH + "\n" +
 		"Today's date: " + now.Format(time.DateOnly) + "\n\n" +
 		"Text inside <flame-context> blocks is added by Flame, not written by the user. " +
-		"These blocks carry the deferred-tools directory and available skill descriptions, recalled memories, the session's goal and plan, and shells that are still running."
+		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, and shells that are still running."
 }
 
 func (w *WorkingContextComposer) CurrentSessionState(

@@ -1,40 +1,38 @@
 package contract
 
 //go:generate sh -c "go run github.com/Tangerg/flame/plugins/memory/backend/cmd/contracts | go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature --feature - --out ../../package/io.github.tangerg.flame/contracts --ts ../../package/io.github.tangerg.flame/contracts"
-//go:generate sh -c "go run github.com/Tangerg/flame/plugins/memory/backend/cmd/contracts --caller-json ../../package/io.github.tangerg.flame/contracts/caller-policy.generated.json > /dev/null"
+//go:generate sh -c "go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract run-context > ../../package/io.github.tangerg.flame/contracts/context.generated.json"
+//go:generate sh -c "go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract run-maintenance > ../../package/io.github.tangerg.flame/contracts/maintenance.generated.json"
 
 import (
+	published "github.com/Tangerg/flame/plugins/memory/contracts"
+	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Contracts struct {
 	Capability *plugincontract.Capability
-	List       frame.TypedMethod[ListInput, Page]
-	Add        frame.TypedMethod[AddInput, AddResult]
-	Update     frame.TypedMethod[UpdateInput, Item]
-	Delete     frame.TypedMethod[ItemInput, Ack]
-	Review     frame.TypedMethod[ReviewInput, Ack]
-	Context    frame.TypedMethod[ContextInput, ContextResult]
-	Maintain   frame.TypedMethod[MaintenanceInput, MaintenanceResult]
+	List       frame.TypedMethod[wire.ListInput, wire.Page]
+	Add        frame.TypedMethod[wire.AddInput, wire.AddResult]
+	Update     frame.TypedMethod[wire.UpdateInput, wire.Item]
+	Delete     frame.TypedMethod[wire.ItemInput, wire.Ack]
+	Review     frame.TypedMethod[wire.ReviewInput, wire.Ack]
 }
 
 func NewContracts() (Contracts, error) {
-	capability, err := plugincontract.ParseCapability([]byte(memorycontract.CapabilityJSON))
+	capability, err := plugincontract.ParseCapability([]byte(published.CapabilityJSON))
 	if err != nil {
 		return Contracts{}, err
 	}
 	methods := plugincontract.NewMethodSet(capability)
 	c := Contracts{
 		Capability: capability,
-		List:       plugincontract.Bind[ListInput, Page](methods, List),
-		Add:        plugincontract.Bind[AddInput, AddResult](methods, Add),
-		Update:     plugincontract.Bind[UpdateInput, Item](methods, Update),
-		Delete:     plugincontract.Bind[ItemInput, Ack](methods, Delete),
-		Review:     plugincontract.Bind[ReviewInput, Ack](methods, Review),
-		Context:    plugincontract.Bind[ContextInput, ContextResult](methods, Context),
-		Maintain:   plugincontract.Bind[MaintenanceInput, MaintenanceResult](methods, Maintain),
+		List:       plugincontract.Bind[wire.ListInput, wire.Page](methods, wire.List),
+		Add:        plugincontract.Bind[wire.AddInput, wire.AddResult](methods, wire.Add),
+		Update:     plugincontract.Bind[wire.UpdateInput, wire.Item](methods, wire.Update),
+		Delete:     plugincontract.Bind[wire.ItemInput, wire.Ack](methods, wire.Delete),
+		Review:     plugincontract.Bind[wire.ReviewInput, wire.Ack](methods, wire.Review),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

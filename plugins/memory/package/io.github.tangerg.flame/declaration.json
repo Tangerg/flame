@@ -28,10 +28,19 @@
   ],
   "contributions": [
     {
-      "id": "memory-provider",
+      "id": "memory-operations",
       "server": "memory",
-      "afterRun": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    },
+    {
+      "id": "memory-context",
+      "server": "memory",
+      "contract": "io.github.tangerg.flame/contracts/context.generated.json"
+    },
+    {
+      "id": "memory-maintenance",
+      "server": "memory",
+      "contract": "io.github.tangerg.flame/contracts/maintenance.generated.json"
     }
   ],
   "components": [
@@ -51,7 +60,7 @@
       "placement": "workspaceView",
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Memory",
-      "contribution": "memory-provider",
+      "contribution": "memory-operations",
       "material": "memory"
     }
   ],
@@ -59,7 +68,7 @@
     {
       "id": "memory",
       "title": "Agent memory",
-      "contribution": "memory-provider",
+      "contribution": "memory-operations",
       "list": {
         "method": "flame.memory/list.v3",
         "rows": "/rows",

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.5f60c231e59ae418b4568795c1fda8d859f100264e3063b9d0f5a8d7bae693f1";
+export const PROTOCOL_VERSION = "flame.rpc.b95199544746f501a9cff3878af52fd15e873c77b20ac3cd186323d18a38204b";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -2233,7 +2233,6 @@ export interface PluginClientComponent {
 export type PluginComponentType = "manifestField" | "flameExtension" | "extensionField" | "contribution" | "skills" | "skill";
 
 export interface PluginContribution {
-  afterRun: boolean;
   background: boolean;
   composition: string;
   id: string;

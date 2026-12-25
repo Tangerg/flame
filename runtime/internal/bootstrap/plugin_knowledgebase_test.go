@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -107,11 +106,6 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		t.Fatalf("import repeated its model exchange: %+v, count=%d", replay, kb.embeddings.Load())
 	}
 	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchV2Input{Query: "apple", Limit: generatedNumber(t, "4")}, "")
-	contextContract, err := pluginsdk.ModelContextContract()
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.must(delivery.BindingsCompose, r.compose(contextContract.Config().Reference, installed.source("knowledgebase-context")), "select-knowledge-context")
 	runTask := func(project, key, task string) *protocol.SessionInfo {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: task, ProjectID: project}}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
@@ -129,7 +123,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	}
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "")
 	encoded, err := json.Marshal(items)
-	if err != nil || strings.Contains(string(encoded), "Passages from the user's documents") || strings.Contains(string(encoded), "[Reference material from") {
+	if err != nil || strings.Contains(string(encoded), "Passages from the user's documents") || strings.Contains(string(encoded), "flame-context") {
 		t.Fatalf("context contribution became authored history: %s, %v", encoded, err)
 	}
 	beforeRead := kb.embeddings.Load()
@@ -280,13 +274,12 @@ func (p *knowledgeProvider) recordTurn(input knowledgeChatRequest) (bool, error)
 			return false, err
 		}
 		if message.Role == "user" && task == "" {
-			task = content
-		}
-		if message.Role == "user" && strings.Contains(content, "[Reference material from") {
+			passages := ""
+			task, passages, _ = strings.Cut(content, `<flame-context source="knowledgebase">`)
 			p.mu.Lock()
-			p.referenced[task] += content
+			p.referenced[task] = passages
 			p.mu.Unlock()
-			if strings.Contains(content, "docs/fruit.md") {
+			if strings.Contains(passages, "docs/fruit.md") {
 				p.sawContext.Store(true)
 			}
 		}

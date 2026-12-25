@@ -71,11 +71,12 @@ together. Changing the embedding provider, model or endpoint can yield
 `embedding_space_changed` even at the same dimension. Reindex the current
 revision from its stored content. Source reads remain available.
 
-Add `knowledgebase-context` to the ordered `flame.model-context.v3` composition
-using `bindings.compose` to enable automatic retrieval. Interaction calls
-use the last 4,096 code points of the original user message to retrieve four
-chunks. Runtime labels the material as untrusted reference data. Utility and
-independent calls perform no retrieval.
+Every message that starts a Run retrieves up to four chunks from the shared
+library and the Session's Project with its last 4,096 code points. The
+[context contribution](backend/context.go) places them beside the message as
+reference data. A library without documents needs no embedding. A failed lookup
+is logged and the Run starts without passages. Disable the package to stop
+automatic retrieval.
 
 Import and reindex check the revision before embedding, and the index and its
 receipt commit together. A stale revision fails before model work, and a failed

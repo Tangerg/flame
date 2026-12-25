@@ -9,23 +9,23 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-// CWD follows execution, including an isolated worktree. A workspace grant
-// identifies the original directory independently of that execution. Project
-// is the captured Project identity when the Session belongs to one.
+// ToolContext is where a Tool call runs. CWD follows the execution into an
+// isolated worktree, and Workspace stays the Session's own directory.
 type ToolContext struct {
-	SessionID      string `json:"sessionId"`
-	CWD            string `json:"cwd"`
-	WorkspaceCWD   string `json:"workspaceCwd,omitzero"`
-	Project        string `json:"project,omitzero"`
-	EmbeddingSpace string `json:"embeddingSpace,omitzero"`
+	SessionID string `json:"sessionId"`
+	CWD       string `json:"cwd"`
+	Workspace string `json:"workspace"`
+	Project   string `json:"project,omitzero"`
 }
 
 func (c ToolContext) Validate() error {
 	if err := identity.ValidateSession(c.SessionID); err != nil {
 		return err
 	}
-	if strings.TrimSpace(c.CWD) == "" || !utf8.ValidString(c.CWD) || !utf8.ValidString(c.WorkspaceCWD) || !utf8.ValidString(c.EmbeddingSpace) {
-		return errors.New("plugin: captured Tool workspace is required")
+	for _, directory := range []string{c.CWD, c.Workspace} {
+		if strings.TrimSpace(directory) == "" || !utf8.ValidString(directory) {
+			return errors.New("plugin: a Tool call requires its working directory and workspace")
+		}
 	}
 	_, err := identity.ParseOptionalProject(c.Project)
 	return err

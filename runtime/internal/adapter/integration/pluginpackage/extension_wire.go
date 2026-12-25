@@ -13,7 +13,6 @@ import (
 type wireContribution struct {
 	ModelProviders string                `json:"modelProviders,omitzero"`
 	Background     bool                  `json:"background,omitzero"`
-	AfterRun       bool                  `json:"afterRun,omitzero"`
 	ID             plugin.ContributionID `json:"id"`
 	Server         mcpserver.ServerName  `json:"server"`
 	Contract       string                `json:"contract"`

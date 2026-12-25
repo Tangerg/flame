@@ -30,16 +30,16 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	if err != nil {
 		t.Fatal(err)
 	}
-	replace := func(revision, key string, rules ...*testsupport.ModelrouterReplacePolicyV1InputRule) {
+	replace := func(revision, key string, rules ...*testsupport.ModelrouterReplacePolicyV2InputRule) {
 		t.Helper()
-		request := makeRequest(testsupport.ModelrouterReplacePolicyV1Method, testsupport.ModelrouterReplacePolicyV1Input{
+		request := makeRequest(testsupport.ModelrouterReplacePolicyV2Method, testsupport.ModelrouterReplacePolicyV2Input{
 			ExpectedRevision: generatedNumber(t, revision), Rules: rules,
 		})
-		pluginOutput[testsupport.ModelrouterReplacePolicyV1Output](r, request, key)
+		pluginOutput[testsupport.ModelrouterReplacePolicyV2Output](r, request, key)
 	}
-	replace("1", fixtureCommandKey("route-interaction"), &testsupport.ModelrouterReplacePolicyV1InputRule{
-		Use:       testsupport.ModelrouterReplacePolicyV1InputRuleUseInteraction,
-		Selection: &testsupport.ModelrouterReplacePolicyV1InputSelection{Provider: selected.Provider(), Model: selected.Model()},
+	replace("1", fixtureCommandKey("route-interaction"), &testsupport.ModelrouterReplacePolicyV2InputRule{
+		Use:       testsupport.ModelrouterReplacePolicyV2InputRuleUseInteraction,
+		Selection: &testsupport.ModelrouterReplacePolicyV2InputSelection{Provider: selected.Provider(), Model: selected.Model()},
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)

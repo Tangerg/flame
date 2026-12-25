@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/google/uuid"
 
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
@@ -20,7 +19,6 @@ import (
 )
 
 type embed func(context.Context, []string) (pluginsdk.TextEmbeddings, error)
-type resolveEmbedding func(context.Context) (embed, error)
 
 const embeddingBatchChunks = 32
 
@@ -33,14 +31,9 @@ func embeddingFailure(err error) error {
 	return fmt.Errorf("%w: %v", errEmbedding, err)
 }
 
-func hostEmbedding(host frame.Service) resolveEmbedding {
-	return func(context.Context) (embed, error) {
-		if !host.Valid() {
-			return nil, errors.New("knowledge base: the Runtime host is required")
-		}
-		return func(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
-			return pluginsdk.CallTextEmbedding(ctx, host, uuid.NewString(), texts)
-		}, nil
+func hostEmbedding(host frame.Service) embed {
+	return func(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
+		return pluginsdk.EmbedTexts(ctx, host, texts)
 	}
 }
 
@@ -52,14 +45,14 @@ type artifactSources struct {
 type library struct {
 	artifacts artifactSources
 	store     *store
-	resolve   resolveEmbedding
+	embed     embed
 }
 
-func newLibrary(store *store, resolve resolveEmbedding, artifacts artifactSources) (*library, error) {
-	if store == nil || !store.db.Valid() || resolve == nil {
-		return nil, errors.New("knowledge base: store and embedding resolver are required")
+func newLibrary(store *store, embed embed, artifacts artifactSources) (*library, error) {
+	if store == nil || !store.db.Valid() || embed == nil {
+		return nil, errors.New("knowledge base: store and embeddings are required")
 	}
-	return &library{store: store, resolve: resolve, artifacts: artifacts}, nil
+	return &library{store: store, embed: embed, artifacts: artifacts}, nil
 }
 
 func (l *library) importDocument(ctx context.Context, invocation frame.Invocation, input wire.ImportInput) (knowledge.Header, error) {
@@ -98,15 +91,11 @@ func (l *library) indexDraft(ctx context.Context, draft knowledge.Draft, expecte
 	if err := current.CheckDraftReplacement(expected, draft); err != nil {
 		return knowledge.IndexedDraft{}, err
 	}
-	embedDocument, err := l.resolve(ctx)
-	if err != nil {
-		return knowledge.IndexedDraft{}, err
-	}
 	texts := draft.Texts()
 	vectors := make([][]float32, 0, len(texts))
 	var space string
 	for batch := range slices.Chunk(texts, embeddingBatchChunks) {
-		result, err := embedDocument(ctx, batch)
+		result, err := l.embed(ctx, batch)
 		if err != nil {
 			return knowledge.IndexedDraft{}, embeddingFailure(err)
 		}
@@ -164,21 +153,18 @@ func (l *library) search(ctx context.Context, input wire.SearchInput) ([]knowled
 	if err != nil {
 		return nil, err
 	}
+	return l.rank(ctx, documents, input.Query, input.Limit)
+}
+
+func (l *library) rank(ctx context.Context, documents []knowledge.IndexedDocument, query string, limit int) ([]knowledge.Match, error) {
+	matches := []knowledge.Match{}
 	if len(documents) == 0 {
-		return []knowledge.Match{}, nil
+		return matches, nil
 	}
-	embed, err := l.resolve(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result, err := embed(ctx, []string{input.Query})
+	result, err := l.embed(ctx, []string{query})
 	if err != nil {
 		return nil, embeddingFailure(err)
 	}
-	if len(result.Vectors) != 1 {
-		return nil, knowledge.ErrInvalidIndex
-	}
-	matches := make([]knowledge.Match, 0)
 	for _, document := range documents {
 		found, err := document.Search(result.Space, result.Vectors[0])
 		if err != nil {
@@ -186,5 +172,5 @@ func (l *library) search(ctx context.Context, input wire.SearchInput) ([]knowled
 		}
 		matches = append(matches, found...)
 	}
-	return knowledge.Rank(matches, input.Limit), nil
+	return knowledge.Rank(matches, limit), nil
 }

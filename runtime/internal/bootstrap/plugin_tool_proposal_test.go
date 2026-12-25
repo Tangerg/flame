@@ -26,7 +26,7 @@ func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace s
 	t.Helper()
 	files := testPackage(t, "example.call-contributor", map[string]any{
 		"managedBackends": []any{map[string]any{"id": "contributor", "runtime": "native", "entry": "contributor", "args": []string{mode, trace}}},
-		"contributions":   []any{map[string]any{"id": "contributor", "server": "contributor", "afterRun": mode == "completed-run", "contract": "io.github.tangerg.flame/contracts/contributor.json"}},
+		"contributions":   []any{map[string]any{"id": "contributor", "server": "contributor", "contract": "io.github.tangerg.flame/contracts/contributor.json"}},
 	})
 	files["io.github.tangerg.flame/contracts/contributor.json"] = contract.Identity().String()
 	source := poMCPPackage(t, files)

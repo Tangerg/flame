@@ -5,18 +5,18 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func discoveryQuery() (frame.Implementation, error) {
-	method, err := skilllearning.DiscoverMethod()
+	method, err := skillprovider.DiscoverMethod()
 	if err != nil {
 		return frame.Implementation{}, err
 	}
-	return method.ImplementQuery(func(_ context.Context, candidates skilllearning.Candidates) (skilllearning.Catalog, error) {
+	return method.ImplementQuery(func(_ context.Context, candidates skillprovider.Candidates) (skillprovider.Catalog, error) {
 		return selectSources(candidates), nil
 	})
 }
@@ -26,7 +26,7 @@ var sourcePrecedence = []skill.Scope{skill.Installation, skill.User, skill.Repos
 
 func sourceRank(scope skill.Scope) int { return slices.Index(sourcePrecedence, scope) + 1 }
 
-func selectSources(input skilllearning.Candidates) skilllearning.Catalog {
+func selectSources(input skillprovider.Candidates) skillprovider.Catalog {
 	type preferred struct {
 		rank   int
 		source string
@@ -42,9 +42,9 @@ func selectSources(input skilllearning.Candidates) skilllearning.Catalog {
 			choices[candidate.Name] = preferred{rank: rank}
 		}
 	}
-	catalog := skilllearning.Catalog{Entries: []skilllearning.Choice{}}
+	catalog := skillprovider.Catalog{Entries: []skillprovider.Choice{}}
 	for _, name := range slices.Sorted(maps.Keys(choices)) {
-		catalog.Entries = append(catalog.Entries, skilllearning.Choice{Name: name, Source: choices[name].source})
+		catalog.Entries = append(catalog.Entries, skillprovider.Choice{Name: name, Source: choices[name].source})
 	}
 	return catalog
 }

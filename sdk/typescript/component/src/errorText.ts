@@ -15,6 +15,7 @@ const EXPLAINED = [
   "outcome_unknown",
   "package_invalid",
   "plugin_refused",
+  "plugin_unavailable",
   "workflow_refused",
 ];
 

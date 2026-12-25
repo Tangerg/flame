@@ -148,8 +148,7 @@ type rootStartPreparation struct {
 	command         StartCommand
 	session         session.Session
 	draft           RootExecutionStart
-	currentMessage  corechat.Message
-	promptText      string
+	message         corechat.Message
 	openingUserText string
 }
 
@@ -198,14 +197,12 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		return StartResult{}, err
 	}
 	draft.RunID = c.segments.newRunID()
-	workingContext, err := c.conversation.Read(ctx, preparation.session.ID())
+	history, err := c.conversation.Read(ctx, preparation.session.ID())
 	if err != nil {
 		return StartResult{}, fmt.Errorf(
 			"runs: read conversation for session %q: %w", preparation.session.ID(), err,
 		)
 	}
-	workingContext = append(workingContext, preparation.currentMessage.Clone())
-	draft.WorkingContext = workingContext
 	execCWD, isolated, err := c.executionCWD(ctx, preparation.session)
 	if err != nil {
 		return StartResult{}, err
@@ -214,21 +211,21 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	draft.WorkspaceCWD = preparation.session.Workspace().Path()
 	draft.Project = preparation.session.Project()
 	draft.Isolated = isolated
-	draft.WorkingContext, err = c.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
-		Session:    preparation.session,
-		CWD:        execCWD,
-		PromptText: preparation.promptText,
-		Seed:       draft.WorkingContext,
-		FirstRun:   !hasRootRun,
+	composed, err := c.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
+		Session:  preparation.session,
+		CWD:      execCWD,
+		Message:  preparation.message,
+		FirstRun: !hasRootRun,
 	})
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: compose working context: %w", err)
 	}
-	request := &corechat.Request{Messages: draft.WorkingContext}
+	draft.Instructions, draft.Conversation = composed.Instructions, append(history, composed.Message)
+	request := &corechat.Request{Messages: append([]corechat.Message{draft.SystemMessage()}, draft.Conversation...)}
 	if draft.Options != nil {
 		request.Options = draft.Options.Clone()
 	}
-	selected, err := c.modelSelector.SelectModel(ctx, models.SelectionInput{Context: flamemodel.SelectionContext{Use: flamemodel.Interaction}, Proposed: draft.ModelSelection, Request: request.Clone()})
+	selected, err := c.modelSelector.SelectModel(ctx, models.SelectionInput{Use: flamemodel.Interaction, Proposed: draft.ModelSelection, Request: request.Clone()})
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: select opening model: %w", err)
 	}
@@ -253,7 +250,6 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 
 	runID := draft.RunID
 	createdAt := c.segments.publications.nowUTC()
-	conversationInput := draft.WorkingContext[len(draft.WorkingContext)-1].Clone()
 	var initial *session.Session
 	if cmd.NewSession != nil {
 		initial = &preparation.session
@@ -274,7 +270,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			CreatedAt:         createdAt,
 			OpeningUserText:   preparation.openingUserText,
 			Input:             cmd.Input,
-			ConversationInput: &conversationInput,
+			ConversationInput: new(composed.Message.Clone()),
 			ModelOnlyInput:    modelOnlyInput,
 			Capabilities:      cmd.Capabilities,
 			MaxModelCalls:     cmd.MaxModelCalls, Generation: run.GenerationFrom(draft.Options),
@@ -334,11 +330,10 @@ func (c *Openings) prepareRootStart(
 	ctx context.Context,
 	cmd StartCommand,
 ) (rootStartPreparation, error) {
-	currentMessage, err := MaterializeUserMessage(cmd.Input)
+	message, err := MaterializeUserMessage(cmd.Input)
 	if err != nil {
 		return rootStartPreparation{}, err
 	}
-	promptText := currentMessage.Text()
 	sess, effectiveSelection, err := c.resolveSessionSelection(ctx, cmd)
 	if err != nil {
 		return rootStartPreparation{}, err
@@ -358,14 +353,12 @@ func (c *Openings) prepareRootStart(
 		GoalIncarnationID:        cmd.GoalIncarnationID,
 		RestrictedTools:          cmd.restrictedTools,
 	}
-	draft.WorkingContext = []corechat.Message{currentMessage}
-	if err := draft.Validate(); err != nil {
+	if err := draft.validateTerms(); err != nil {
 		return rootStartPreparation{}, err
 	}
 	return rootStartPreparation{
-		command: cmd, session: sess,
-		draft: draft, currentMessage: currentMessage,
-		promptText: promptText, openingUserText: strings.TrimSpace(promptText),
+		command: cmd, session: sess, draft: draft,
+		message: message, openingUserText: strings.TrimSpace(message.Text()),
 	}, nil
 }
 

@@ -3,15 +3,12 @@ package main
 import (
 	"cmp"
 	"context"
-	json "encoding/json/v2"
 	"errors"
-	"strings"
 
 	rpc "github.com/Tangerg/flame/plugins/knowledgebase/internal/contract"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -20,7 +17,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/scope/core/content"
 )
 
 const (
@@ -65,7 +61,11 @@ func newUnit(store *store) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	contextContract, err := pluginsdk.ModelContextContract()
+	runContext, err := pluginsdk.RunContextContract()
+	if err != nil {
+		return backend.Unit{}, err
+	}
+	contextMethod, err := pluginsdk.RunContextMethod()
 	if err != nil {
 		return backend.Unit{}, err
 	}
@@ -78,7 +78,7 @@ func newUnit(store *store) (backend.Unit, error) {
 		Name: "knowledgebase",
 		Contributions: map[string]*plugincontract.Capability{
 			contribution:        contracts.Capability,
-			contextContribution: contextContract,
+			contextContribution: runContext,
 		},
 		Requirements: map[string]*plugincontract.Capability{
 			artifactSlot: artifacts,
@@ -93,14 +93,7 @@ func newUnit(store *store) (backend.Unit, error) {
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			contextMethod, err := pluginsdk.ModelContextMethod()
-			if err != nil {
-				return backend.Prepared{}, err
-			}
-			recall, err := contextMethod.ImplementQuery(func(ctx context.Context, input pluginsdk.ModelContextRequest) (pluginsdk.ModelContextResult, error) {
-				result, err := library.contribute(ctx, input)
-				return result, pluginsdk.Refuse(err, classify)
-			})
+			recall, err := query(contextMethod, library.contribute)
 			if err != nil {
 				return backend.Prepared{}, err
 			}
@@ -202,29 +195,4 @@ func requireHuman(ctx context.Context) error {
 		return errHumanRequired
 	}
 	return nil
-}
-
-func (l *library) contribute(ctx context.Context, input pluginsdk.ModelContextRequest) (pluginsdk.ModelContextResult, error) {
-	if err := input.Validate(); err != nil {
-		return pluginsdk.ModelContextResult{}, err
-	}
-	if input.Use != flamemodel.Interaction || input.UserMessage == nil || strings.TrimSpace(input.UserMessage.Text()) == "" {
-		return pluginsdk.ModelContextResult{Content: []content.Block{}}, nil
-	}
-	query := input.UserMessage.Text()
-	runes := []rune(query)
-	query = string(runes[max(0, len(runes)-knowledge.MaxQueryRunes):])
-	matches, err := l.search(ctx, wire.SearchInput{Query: query, Limit: defaultModelPassages, Project: input.Project})
-	if err != nil {
-		return pluginsdk.ModelContextResult{}, err
-	}
-	if len(matches) == 0 {
-		return pluginsdk.ModelContextResult{Content: []content.Block{}}, nil
-	}
-	encoded, err := json.Marshal(matches)
-	if err != nil {
-		return pluginsdk.ModelContextResult{}, err
-	}
-	material := content.Block{Kind: content.Text, Text: "Passages from the user's documents that may help with this message, as JSON with each passage's document id, revision and start position. Read around a passage with knowledgebase_read_document before relying on it.\n" + string(encoded)}
-	return pluginsdk.ModelContextResult{Content: []content.Block{material}}, nil
 }

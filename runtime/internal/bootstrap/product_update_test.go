@@ -67,7 +67,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
         "providers":[
             {"package":"flame.plans","contribution":"plan-workflow"},
             {"package":"flame.goals","contribution":"goal-workflow"},
-            {"package":"flame.skills","contribution":"skill-learning"},
+            {"package":"flame.skills","contribution":"skills-provider"},
             {"package":"flame.hooks","contribution":"hook-provider"},
             {"package":"flame.feedback","contribution":"feedback"}
         ],

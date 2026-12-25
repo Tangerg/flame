@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -51,8 +50,10 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := poMCPOpen(t, cfg)
+	runtime.startWorkers()
 	activateContinuityCompaction(t, runtime.Instance)
-	memory := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "memory"), "restart-memory", "memory", "memory-provider")
+	memory := runtime.installAndInspect(filepath.Join(firstPartyPackages, "memory"), fixtureCommandKey("install-memory"))
+	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(memory.ID, true), fixtureCommandKey("enable-memory"))
 	skills := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "skills"))
 	memorySource := installedServerKey(memory.ID, "memory")
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
@@ -74,26 +75,26 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	}
 	question := pending.Data[0]
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
+	runtime.startWorkers()
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
 	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerReady)
+	memoryLearned := watchPluginData(runtime, memory.source("memory-operations"))
+	skillLearned := watchPluginData(runtime, skills.source("skills-provider"))
 	resumed, events, err := runtime.api.respondObserved(ctx, replyTo(question, "Yes"))
 	if err != nil || resumed.RootRunID != started.RunID || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != question.ID {
 		t.Fatalf("resumed = %+v, error = %v", resumed, err)
 	}
-	awaitBoundary(t, events, "Run maintenance after the answer")
+	awaitBoundary(t, events, "the end of the Run after the answer")
 	finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, started.RunID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("resumed Run = %+v", finished.Outcome)
 	}
-	memories := readMemoryPage(runtime, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}).Rows
+	memoryLearned()
+	memories := readMemoryPage(runtime, memory.ID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}).Rows
 	if len(memories) != 1 || memories[0].Content != memoryFact || script.memoryCalls.Load() != 2 {
 		t.Errorf("memory from completed Run = %+v, model requests = %d", memories, script.memoryCalls.Load())
 	}
-	if script.miningCalls.Load() != 0 {
-		t.Fatalf("first complex Run triggered mining: %d model requests", script.miningCalls.Load())
-	}
-	followUps := []string{readingInput, lightInput, readingInput}
-	for index, input := range followUps {
+	for _, input := range []string{readingInput, lightInput, readingInput} {
 		started, sequence, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -103,10 +104,8 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("subsequent Run = %+v", finished.Outcome)
 		}
-		if index < len(followUps)-1 && script.miningCalls.Load() != 0 {
-			t.Fatalf("Skills mined before the third qualifying Run: %d model requests", script.miningCalls.Load())
-		}
 	}
+	skillLearned()
 	target := testWorkspaceID(t, runtime.api, cfg.defaultWorkspacePath)
 	proposals := runtime.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: target, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data
 	if len(proposals) != 1 || proposals[0].Name != skillName || proposals[0].SourceSessionID != session.ID ||

@@ -484,12 +484,7 @@ func currentSchema() []string {
 		pluginBindingRecordsSchema(),
 		pluginBindingUnitsSchema(),
 		`CREATE TABLE IF NOT EXISTS run_maintenance (
-			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
-			workspace TEXT NOT NULL CHECK (workspace <> ''),
-			project_id TEXT NOT NULL,
-			message_count INTEGER NOT NULL CHECK (message_count >= 0),
-			transcript TEXT NOT NULL,
-			maintainers TEXT NOT NULL CHECK (json_type(maintainers) IS 'array' AND json_array_length(maintainers) > 0)
+			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_plugin_binding_units_source
 			ON plugin_binding_units(installation_id,release_digest,unit_id)`,
@@ -922,8 +917,5 @@ func pendingReleaseReferencesSchema() string {
 		UNION
 		SELECT units.installation_id, units.release_digest
 		  FROM plugin_binding_units units
-		  JOIN pending_plugin_binding_digests pending USING (binding_digest)
-        UNION
-        SELECT json_extract(maintainer.value, '$.installationId'), json_extract(maintainer.value, '$.digest')
-          FROM run_maintenance, json_each(run_maintenance.maintainers) AS maintainer`
+		  JOIN pending_plugin_binding_digests pending USING (binding_digest)`
 }

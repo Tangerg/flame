@@ -1,24 +1,30 @@
-// Package runmaintenance defines the completed-Run event accepted by installed maintainers.
+// Package runmaintenance defines the work installed plugins do after a Run.
 package runmaintenance
 
 import (
+	"time"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-const Reference = "flame.run-maintenance.v1"
+const Reference = "flame.run-maintenance.v2"
 
+// CompletedRun states what a completed root Run did. These facts never change,
+// so a repeated command carries the same input. Everything else a plugin needs
+// it reads when it does its work.
 type CompletedRun struct {
-	RunID     string `json:"runId"`
-	SessionID string `json:"sessionId"`
-	ToolCalls int64  `json:"toolCalls" jsonschema:"minimum=0"`
-	Compacted bool   `json:"compacted"`
+	RunID      string    `json:"runId"`
+	SessionID  string    `json:"sessionId"`
+	FinishedAt time.Time `json:"finishedAt"`
+	ToolCalls  int64     `json:"toolCalls" jsonschema:"minimum=0"`
+	Compacted  bool      `json:"compacted"`
 }
 
 var completeMethod = contract.DeclareMethod(frame.NewTypedMethod[CompletedRun, struct{}], frame.MethodConfig{
-	Name: "flame.run-maintenance/complete.v1", Kind: frame.Command, Target: extension.ScopeInstallation,
-	Description: "Process the completed root Run using its original command identity.",
+	Name: "flame.run-maintenance/complete.v2", Kind: frame.Command, Target: extension.ScopeInstallation,
+	Description: "Do the plugin's own work after a root Run completed. The user can already continue the conversation meanwhile.",
 })
 
 func CompleteMethod() (frame.TypedMethod[CompletedRun, struct{}], error) { return completeMethod() }

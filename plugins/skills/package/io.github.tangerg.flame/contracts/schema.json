@@ -18,29 +18,6 @@
       "properties": {},
       "type": "object"
     },
-    "ArchiveV2Input": {
-      "additionalProperties": false,
-      "properties": {
-        "now": {
-          "format": "date-time",
-          "type": "string"
-        }
-      },
-      "required": [
-        "now"
-      ],
-      "type": "object"
-    },
-    "ArchiveV2Output": {
-      "additionalProperties": false,
-      "properties": {
-        "inactiveSince": {
-          "format": "date-time",
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
     "Candidate": {
       "additionalProperties": false,
       "properties": {
@@ -110,125 +87,56 @@
     "Draft": {
       "additionalProperties": false,
       "properties": {
-        "library": {
-          "type": "string"
-        },
         "origin": {
           "type": "string"
         },
         "previous": {
           "type": "string"
         },
-        "scope": {
+        "repository": {
           "type": "string"
         },
         "skill": {
-          "$ref": "#/$defs/ReviewV1OutputSkill"
+          "$ref": "#/$defs/ReviewV2OutputSkill"
         },
         "sourceSession": {
           "type": "string"
         }
       },
       "required": [
-        "library",
-        "scope",
         "skill",
         "origin",
         "sourceSession"
       ],
       "type": "object"
     },
-    "MineV2Input": {
+    "ProposeV2Input": {
       "additionalProperties": false,
       "properties": {
-        "library": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "toolCalls": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "library",
-        "sessionId",
-        "toolCalls"
-      ],
-      "type": "object"
-    },
-    "MineV2Output": {
-      "additionalProperties": false,
-      "properties": {
-        "opened": {
-          "$ref": "#/$defs/Mined"
-        }
-      },
-      "type": "object"
-    },
-    "MineV2OutputReviewRef": {
-      "additionalProperties": false,
-      "properties": {
-        "command": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "command"
-      ],
-      "type": "object"
-    },
-    "Mined": {
-      "additionalProperties": false,
-      "properties": {
-        "review": {
-          "$ref": "#/$defs/MineV2OutputReviewRef"
-        },
-        "revises": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "review",
-        "revises"
-      ],
-      "type": "object"
-    },
-    "ProposeV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "library": {
-          "type": "string"
-        },
         "origin": {
           "type": "string"
         },
         "previous": {
           "type": "string"
         },
-        "scope": {
+        "repository": {
           "type": "string"
         },
         "skill": {
-          "$ref": "#/$defs/ProposeV1InputSkill"
+          "$ref": "#/$defs/ProposeV2InputSkill"
         },
         "sourceSession": {
           "type": "string"
         }
       },
       "required": [
-        "library",
-        "scope",
         "skill",
         "origin",
         "sourceSession"
       ],
       "type": "object"
     },
-    "ProposeV1InputSkill": {
+    "ProposeV2InputSkill": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -248,7 +156,7 @@
       ],
       "type": "object"
     },
-    "ProposeV1Output": {
+    "ProposeV2Output": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -277,7 +185,7 @@
       "properties": {},
       "type": "object"
     },
-    "ReviewV1Input": {
+    "ReviewRef": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -289,7 +197,19 @@
       ],
       "type": "object"
     },
-    "ReviewV1Output": {
+    "ReviewV2Input": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "ReviewV2Output": {
       "additionalProperties": false,
       "properties": {
         "draft": {
@@ -305,7 +225,7 @@
       ],
       "type": "object"
     },
-    "ReviewV1OutputSkill": {
+    "ReviewV2OutputSkill": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -325,7 +245,7 @@
       ],
       "type": "object"
     },
-    "ReviewsV1Input": {
+    "ReviewsV2Input": {
       "additionalProperties": false,
       "properties": {
         "repository": {
@@ -333,41 +253,25 @@
         },
         "status": {
           "type": "string"
-        },
-        "user": {
-          "type": "string"
         }
       },
       "required": [
-        "repository",
-        "user"
+        "repository"
       ],
       "type": "object"
     },
-    "ReviewsV1Output": {
+    "ReviewsV2Output": {
       "additionalProperties": false,
       "properties": {
         "reviews": {
           "items": {
-            "$ref": "#/$defs/ReviewsV1OutputReviewRef"
+            "$ref": "#/$defs/ReviewRef"
           },
           "type": "array"
         }
       },
       "required": [
         "reviews"
-      ],
-      "type": "object"
-    },
-    "ReviewsV1OutputReviewRef": {
-      "additionalProperties": false,
-      "properties": {
-        "command": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "command"
       ],
       "type": "object"
     }

@@ -26,9 +26,6 @@ type interactionCallComposition interface {
 	ResolveInput(context.Context) ([]plugins.ContributionBinding, error)
 	ValidateInput(context.Context, []plugins.ContributionBinding) error
 	PrepareInput(context.Context, []plugins.ContributionBinding, flamemodel.Selection, *chat.Request) (*chat.Request, error)
-	ResolveContext(context.Context) ([]plugins.ContributionBinding, error)
-	ValidateContext(context.Context, []plugins.ContributionBinding) error
-	PrepareContext(context.Context, []plugins.ContributionBinding, flamemodel.Selection, flamemodel.Use, *chat.Request, *chat.Message, []chat.Message) ([]chat.Message, error)
 	Resolve(context.Context) ([]plugins.ContributionBinding, error)
 	Validate(context.Context, []plugins.ContributionBinding) error
 	HeldDependencies() []plugin.Dependency
@@ -37,7 +34,6 @@ type interactionCallComposition interface {
 
 func (i *interactionSession) compositionBindings() []plugins.ContributionBinding {
 	bindings := append([]plugins.ContributionBinding{}, i.modelObservers...)
-	bindings = append(bindings, i.modelContexts...)
 	bindings = append(bindings, i.modelInputs...)
 	bindings = append(bindings, i.toolProposals...)
 	if capture, found := i.selectedChat.Capture(); found {
@@ -129,10 +125,6 @@ func activationIdentities(activations []plugin.Activation) []string {
 func (i *interactionSession) bindCompositionActivations(activations []plugin.Activation) error {
 	var err error
 	i.modelObservers, err = plugins.BindActivations(i.modelObservers, activations)
-	if err != nil {
-		return err
-	}
-	i.modelContexts, err = plugins.BindActivations(i.modelContexts, activations)
 	if err != nil {
 		return err
 	}

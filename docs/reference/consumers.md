@@ -9,7 +9,6 @@
 | Remote Go client           | `github.com/Tangerg/flame/sdk/go/client` (package `client`)           |
 | Go backend author          | `github.com/Tangerg/flame/sdk/go/plugin`, `.../plugin/backend`         |
 | TypeScript backend author  | `@flame/backend-sdk`                                                 |
-| Memory role implementation | `github.com/Tangerg/flame/sdk/go/plugin/memory`                       |
 | Shared wire/options        | `github.com/Tangerg/flame/sdk/go/protocol`                            |
 | TypeScript Runtime client  | `@flame/runtime-client`                                              |
 | Installed React component  | `@flame/component-sdk`                                               |
@@ -62,5 +61,5 @@ input tree at a new path on a volume that supports hard links.
 
 [`make check-author`](../../tooling/check-author.mjs) exercises the exported
 projects without checkout or external network access. Go tests can use
-loopback for callbacks. Verification includes selecting an independently
-built Memory provider and recovering its original receipt after restart.
+loopback for callbacks. Verification includes running an independently built
+Memory and recovering its original receipt after restart.

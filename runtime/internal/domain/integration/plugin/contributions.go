@@ -32,7 +32,6 @@ func (id ContributionID) Validate() error {
 type Contribution struct {
 	ModelProviders []string
 	Background     bool
-	AfterRun       bool
 	ID             ContributionID
 	Server         mcpserver.ServerName
 	Contract       framevalue.JSON
@@ -89,8 +88,8 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	if !found {
 		return refuse(DiagnosticInvalidDependencies, "contribution %q requires a declared server", value.ID)
 	}
-	if server.OnDemand && (value.Background || value.AfterRun) {
-		return refuse(DiagnosticInvalidDeclaration, "on-demand server %q contributes automatic work", server.Name)
+	if server.OnDemand && value.Background {
+		return refuse(DiagnosticInvalidDeclaration, "on-demand server %q contributes background work", server.Name)
 	}
 	if value.Background && slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool {
 		return current.Background && current.Server == value.Server
@@ -107,12 +106,6 @@ func (r Release) Contribution(id ContributionID) (Contribution, bool) {
 		return Contribution{}, false
 	}
 	return r.declaration.Contributions[index].clone(), true
-}
-
-func (r Release) HasImplementation(server mcpserver.ServerName, required *plugincontract.Capability) bool {
-	return required != nil && slices.ContainsFunc(r.declaration.Contributions, func(value Contribution) bool {
-		return value.Server == server && value.Contract == required.Identity()
-	})
 }
 
 func admitModelProviders(providers []string, contract *plugincontract.Capability) error {

@@ -8,16 +8,12 @@ import (
 
 const SessionTitleReference = "flame.session-title.v1"
 
-const (
-	SessionTitleOpeningRunes = 4000
-	SessionTitleModelBytes   = 20 << 10
-	// A reasoning model spends this allowance before it writes the title.
-	SessionTitleModelTokens = int64(2048)
-)
+// SessionTitleOpeningRunes bounds the opening text a title is written from.
+const SessionTitleOpeningRunes = 4000
 
 var sessionTitleMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[string, string], frame.MethodConfig{
 	Name: "flame.session-title/generate.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
-	Description: "Propose a title for the captured opening text using the bounded utility model grant.",
+	Description: "Propose a title for a conversation from its opening text.",
 })
 
 func SessionTitleMethod() (frame.TypedMethod[string, string], error) { return sessionTitleMethod() }

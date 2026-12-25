@@ -19,7 +19,6 @@ import (
 
 	flameruntime "github.com/Tangerg/flame/runtime"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -37,8 +36,9 @@ type standaloneAuthor struct {
 	// publishedContract, when set, is the host contract the author must keep.
 	publishedContract string
 	method, input     string
-	// memoryProvider authors become the selected Memory provider.
-	memoryProvider bool
+	components        int
+	// verify reads what the command left behind after a restart.
+	verify func(t *testing.T, host *flameruntime.Runtime, request protocol.CallPluginRequest, original *protocol.PluginOutput)
 }
 
 var standaloneAuthors = []standaloneAuthor{
@@ -47,13 +47,14 @@ var standaloneAuthors = []standaloneAuthor{
 		method: firstparty.GuardrailsReplacePolicyV1Method, input: `{"expectedRevision":1,"phrases":["private phrase"]}`,
 	},
 	{
-		name: "memory", contribution: "memory-provider", publishedContract: memorycontract.CapabilityJSON,
-		method: memorycontract.AddV3Method, input: `{"scope":"user","cwd":"","content":"independent author fact"}`,
-		memoryProvider: true,
+		name: "memory", contribution: "memory-operations", publishedContract: firstparty.MemoryCapabilityJSON,
+		method: firstparty.MemoryAddV3Method, input: `{"scope":"user","cwd":"","content":"independent author fact"}`,
+		components: 1, verify: verifyIndependentMemory,
 	},
 	{
 		name: "usagereports", typescript: true, contribution: "usage-reports", publishedContract: firstparty.UsageReportsCapabilityJSON,
 		method: firstparty.UsageReportsCaptureV1Method, input: `{"period":"daily"}`,
+		components: 1,
 	},
 }
 
@@ -165,8 +166,8 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			source = contribution.Source
 		}
 	}
-	if source.ContractDigest == "" {
-		t.Fatal("author did not publish its own contract")
+	if source.ContractDigest == "" || len(release.Components) != author.components {
+		t.Fatalf("author release lost its contract or a component: %+v", release)
 	}
 	if author.publishedContract != "" {
 		published, err := plugincontract.ParseCapability([]byte(author.publishedContract))
@@ -182,19 +183,6 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		},
 		Input: []byte(author.input),
-	}
-	if author.memoryProvider {
-		if len(release.Components) == 0 {
-			t.Fatal("author release lost its component")
-		}
-		roles, err := host.ListRoles(t.Context(), protocol.ListRolesRequest{Role: "memory"})
-		if err != nil || len(roles.Data) != 1 {
-			t.Fatalf("memory role unavailable: %v", err)
-		}
-		selected, err := host.ChooseRole(t.Context(), protocol.ChooseRoleRequest{Role: "memory", Version: roles.Data[0].Version, Selected: &source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
-		if err != nil || selected.Resolved == nil || *selected.Resolved != source {
-			t.Fatalf("select independent Memory: %+v, %v", selected, err)
-		}
 	}
 	options := protocol.CommandOptions{IdempotencyKey: "fixture-command-standalone-command"}
 	original, err := host.CallPlugin(t.Context(), request, options)
@@ -216,39 +204,31 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 	if err != nil || !bytes.Equal(recovered.Output, original.Output) {
 		t.Fatalf("original command changed after restart: %+v, %v", recovered, err)
 	}
-	if author.memoryProvider {
-		providers, err := host.ListRoles(t.Context(), protocol.ListRolesRequest{Role: "memory"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		selected := false
-		for _, provider := range providers.Data {
-			if provider.Role == "memory" {
-				selected = provider.Resolved != nil && *provider.Resolved == source
-			}
-		}
-		if !selected {
-			t.Fatal("restart replaced the selected independent provider")
-		}
-		request.Operation = memorycontract.ListV3Method
-		request.Input = []byte(`{"scope":"user","cwd":"","cursor":""}`)
-		reply, err := host.CallPlugin(t.Context(), request, protocol.CommandOptions{})
-		if err != nil {
-			t.Fatalf("read independent Memory: %+v, %v", reply, err)
-		}
-		var page memorycontract.ListV3Output
-		if err := json.Unmarshal([]byte(reply.Output), &page, json.RejectUnknownMembers(true)); err != nil {
-			t.Fatal(err)
-		}
-		if len(page.Rows) != 1 || page.Rows[0] == nil || page.Rows[0].Content != "independent author fact" {
-			t.Fatalf("recovery changed the private business result: %+v", page)
-		}
-		var added memorycontract.AddV3Output
-		if err := json.Unmarshal([]byte(original.Output), &added, json.RejectUnknownMembers(true)); err != nil {
-			t.Fatal(err)
-		}
-		if added.Item == nil || string(page.Rows[0].Id) != string(added.Item.Id) {
-			t.Fatal("original command created another item")
-		}
+	if author.verify != nil {
+		author.verify(t, host, request, original)
+	}
+}
+
+func verifyIndependentMemory(t *testing.T, host *flameruntime.Runtime, request protocol.CallPluginRequest, original *protocol.PluginOutput) {
+	t.Helper()
+	request.Operation = firstparty.MemoryListV3Method
+	request.Input = []byte(`{"scope":"user","cwd":"","cursor":""}`)
+	reply, err := host.CallPlugin(t.Context(), request, protocol.CommandOptions{})
+	if err != nil {
+		t.Fatalf("read independent Memory: %+v, %v", reply, err)
+	}
+	var page firstparty.MemoryListV3Output
+	if err := json.Unmarshal([]byte(reply.Output), &page, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Rows) != 1 || page.Rows[0] == nil || page.Rows[0].Content != "independent author fact" {
+		t.Fatalf("recovery changed the private business result: %+v", page)
+	}
+	var added firstparty.MemoryAddV3Output
+	if err := json.Unmarshal([]byte(original.Output), &added, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	if added.Item == nil || string(page.Rows[0].Id) != string(added.Item.Id) {
+		t.Fatal("original command created another item")
 	}
 }

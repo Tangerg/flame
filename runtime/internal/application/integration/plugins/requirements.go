@@ -1,12 +1,10 @@
 package plugins
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
+	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -112,13 +110,6 @@ func readRequirementCatalog(ctx context.Context, store Store, selections Selecti
 	return catalog, nil
 }
 
-func compareBindings(a, b ContributionBinding) int {
-	return cmp.Or(
-		strings.Compare(a.InstallationID().String(), b.InstallationID().String()),
-		strings.Compare(a.ContributionID.String(), b.ContributionID.String()),
-	)
-}
-
 func (c requirementCatalog) candidates(required plugin.Requirement) ([]ContributionBinding, error) {
 	contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
 	if err != nil {
@@ -128,33 +119,14 @@ func (c requirementCatalog) candidates(required plugin.Requirement) ([]Contribut
 	if config.Composition == plugincontract.Decoration {
 		return c.decorators(required, contract)
 	}
-	var bindings []ContributionBinding
-	for _, snapshot := range c.installations {
-		for _, declaration := range snapshot.Selected.Declaration().Contributions {
-			if !c.implements(snapshot, declaration, contract) {
-				continue
-			}
-			binding, err := BindContribution(snapshot, declaration)
-			if err != nil {
-				return nil, err
-			}
-			bindings = append(bindings, binding)
-		}
-	}
-	slices.SortFunc(bindings, compareBindings)
-	return bindings, nil
-}
-
-func (c requirementCatalog) implements(snapshot plugin.Snapshot, declaration plugin.Contribution, contract *plugincontract.Capability) bool {
-	if declaration.Contract != contract.Identity() || !snapshot.Installation.ServerEnabled(declaration.Server) {
-		return false
-	}
-	config := contract.Config()
-	if config.Composition != plugincontract.Selection {
-		return true
+	if config.Composition == plugincontract.Collection {
+		return enabledContributions(maps.Values(c.installations), contract, nil)
 	}
 	choice, found := c.selections[config.Reference]
-	return found && choice.Matches(snapshot, declaration)
+	if !found {
+		return nil, nil
+	}
+	return enabledContributions(maps.Values(c.installations), contract, choice.Matches)
 }
 
 func (c requirementCatalog) decorators(required plugin.Requirement, contract *plugincontract.Capability) ([]ContributionBinding, error) {

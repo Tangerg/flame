@@ -305,7 +305,6 @@ async function shippedReleases(): Promise<Release[]> {
                 composition,
                 scope,
                 operations: [],
-                afterRun: false,
                 background: false,
                 requirements: (requires ?? []).map(({ id: requirement, optional = false }) => ({
                   id: requirement,

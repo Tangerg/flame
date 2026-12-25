@@ -3,57 +3,94 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 
-	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func (m memoryServer) maintain(ctx context.Context, invocation frame.Invocation, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
-	return pluginstorage.Perform(ctx, m.db, invocation, classify, pluginstorage.External[rpc.MaintenanceResult]{
-		Accept: func(context.Context) error {
-			if input.Compacted && !m.host.Valid() {
-				return errors.New("memory: the Runtime host is required")
-			}
-			return nil
-		},
-		Run: func(ctx context.Context) (pluginstorage.CommandPlan[rpc.MaintenanceResult], error) {
-			var result rpc.MaintenanceResult
-			if input.Compacted {
-				var err error
-				if result, err = m.consolidate(ctx, input); err != nil {
-					return pluginstorage.CommandPlan[rpc.MaintenanceResult]{}, err
+// learner keeps the durable facts of a conversation whose earlier messages a
+// compaction has replaced.
+type learner struct {
+	db         framesqlite.Database
+	store      store
+	roots      coordination.RootResolver
+	setup      backend.Setup
+	operations protocol.Source
+}
+
+func (l learner) complete(ctx context.Context, invocation frame.Invocation, completed runmaintenance.CompletedRun) (struct{}, error) {
+	return pluginstorage.Perform(ctx, l.db, invocation, classify, pluginstorage.External[struct{}]{
+		Run: func(ctx context.Context) (pluginstorage.CommandPlan[struct{}], error) {
+			if completed.Compacted {
+				if err := l.learn(ctx, completed.SessionID); err != nil {
+					// What it wrote is committed, and even a lost model reply left nothing in doubt.
+					return pluginstorage.CommandPlan[struct{}]{}, pluginsdk.Failed(pluginsdk.Refuse(err, classify))
 				}
 			}
-			return pluginstorage.NewCommandPlan(result, nil)
+			return pluginstorage.NewCommandPlan(struct{}{}, nil)
 		},
 	})
 }
 
-func (m memoryServer) consolidate(ctx context.Context, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
-	sessionID, err := identity.ParseOptionalSession(input.SessionID)
+func (l learner) learn(ctx context.Context, sessionID string) error {
+	id, err := identity.ParseSession(sessionID)
 	if err != nil {
-		return rpc.MaintenanceResult{}, coordination.ErrInvalidInput.Wrap(err)
+		return coordination.ErrInvalidInput.Wrap(err)
 	}
-	consolidator, err := coordination.NewMemoryConsolidator(m.store, remoteModels{host: m.host})
+	location, found, err := l.locate(ctx, sessionID)
+	if err != nil || !found {
+		return err
+	}
+	project, err := coordination.ProjectTarget(l.roots, location)
 	if err != nil {
-		return rpc.MaintenanceResult{}, err
+		return err
 	}
-	publication, err := consolidator.Prepare(ctx, sessionID, input.Project, coordination.Conversation(input.Conversation))
+	conversation, err := pluginsdk.ReadConversation(ctx, l.setup.Host, sessionID)
+	if err != nil || conversation.Transcript == "" {
+		return err
+	}
+	consolidator, err := coordination.NewMemoryConsolidator(l.store, pluginsdk.HostModel{Host: l.setup.Host})
 	if err != nil {
-		// Even a lost model reply has published nothing.
-		return rpc.MaintenanceResult{}, pluginsdk.Failed(pluginsdk.Refuse(err, classify))
+		return err
 	}
-	if publication == nil {
-		return rpc.MaintenanceResult{}, nil
+	publication, err := consolidator.Prepare(ctx, id, project, conversation.Transcript)
+	if err != nil || publication == nil {
+		return err
 	}
-	published, err := m.store.Reconcile(ctx, *publication)
-	if published {
-		coordination.RecordPublishedGeneration(ctx)
+	published, err := l.store.Reconcile(ctx, *publication)
+	if err != nil || !published {
+		return err
 	}
-	return rpc.MaintenanceResult{Published: published}, err
+	if err := l.setup.Announce(ctx, l.operations); err != nil {
+		slog.WarnContext(ctx, "memory: announce new proposals", "error", err)
+	}
+	return nil
+}
+
+// locate finds where a Session works, unless it has been deleted meanwhile.
+func (l learner) locate(ctx context.Context, sessionID string) (coordination.Location, bool, error) {
+	session, err := l.setup.Runtime.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID})
+	if errors.Is(err, protocol.ErrNotFound) {
+		return coordination.Location{}, false, nil
+	}
+	if err != nil {
+		return coordination.Location{}, false, err
+	}
+	if session.ProjectID != "" {
+		return coordination.Location{Project: session.ProjectID}, true, nil
+	}
+	workspaces, err := l.setup.Runtime.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: session.WorkspaceID})
+	if err != nil || len(workspaces.Data) == 0 {
+		return coordination.Location{}, false, err
+	}
+	return coordination.Location{CWD: workspaces.Data[0].Root.HostPath}, true, nil
 }

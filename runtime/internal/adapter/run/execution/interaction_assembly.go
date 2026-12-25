@@ -56,7 +56,7 @@ func (i *InteractionExecutor) StageRoot(
 	if err != nil {
 		return runs.ExecutorRef{}, err
 	}
-	messages := cloneChatMessages(start.WorkingContext)
+	messages := append([]corechat.Message{start.SystemMessage()}, cloneChatMessages(start.Conversation)...)
 	if err := deployments.toolGroups[domaintool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
 		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
 	}
@@ -76,7 +76,6 @@ func (i *InteractionExecutor) StageRoot(
 func (i *InteractionExecutor) captureComposition(ctx context.Context, session *interactionSession, checkpoint *interactionCheckpointState) error {
 	if checkpoint != nil {
 		session.modelObservers = slices.Clone(checkpoint.modelObservers)
-		session.modelContexts = slices.Clone(checkpoint.modelContexts)
 		session.modelInputs = slices.Clone(checkpoint.modelInputs)
 		session.toolProposals = slices.Clone(checkpoint.toolProposals)
 		return nil
@@ -84,9 +83,6 @@ func (i *InteractionExecutor) captureComposition(ctx context.Context, session *i
 	composition := i.config.CallComposition
 	var err error
 	if session.modelObservers, err = composition.Resolve(ctx); err != nil {
-		return err
-	}
-	if session.modelContexts, err = composition.ResolveContext(ctx); err != nil {
 		return err
 	}
 	if session.modelInputs, err = composition.ResolveInput(ctx); err != nil {
@@ -201,11 +197,6 @@ func (i *InteractionExecutor) bindComposition(ctx context.Context, session *inte
 			return err
 		}
 	}
-	if len(session.modelContexts) > 0 {
-		if err := composition.ValidateContext(ctx, session.modelContexts); err != nil {
-			return err
-		}
-	}
 	if len(session.modelObservers) > 0 {
 		return composition.Validate(ctx, session.modelObservers)
 	}
@@ -224,7 +215,6 @@ func (i *InteractionExecutor) interactionConfiguration(
 	group domaintool.Group,
 	toolAuthority string,
 	depth uint32,
-	instructions []corechat.Message,
 ) ([]byte, error) {
 	configuration, err := scoperun.EncodePayload(struct {
 		Provider               string                    `json:"provider"`
@@ -234,20 +224,18 @@ func (i *InteractionExecutor) interactionConfiguration(
 		ToolAuthority          string                    `json:"toolAuthority,omitempty"`
 		Depth                  uint32                    `json:"depth"`
 		DelegateOptions        corechat.Options          `json:"delegateOptions"`
-		Instructions           []corechat.Message        `json:"instructions,omitempty"`
+		Instructions           string                    `json:"instructions"`
 		ModelObservers         []contributionBindingWire `json:"modelObservers"`
 		CompositionActivations []string                  `json:"compositionActivations"`
-		ModelContexts          []contributionBindingWire `json:"modelContexts"`
 		ModelInputs            []contributionBindingWire `json:"modelInputs"`
 		ToolProposals          []contributionBindingWire `json:"toolProposals"`
 	}{
 		Provider: session.start.ModelSelection.Provider(), Model: session.start.ModelSelection.Model(),
 		Streaming: i.config.StreamModelResponses,
 		Group:     group, ToolAuthority: toolAuthority, Depth: depth,
-		Instructions: cloneChatMessages(instructions), DelegateOptions: delegatedExecutionOptions(session.start),
+		Instructions: session.start.Instructions, DelegateOptions: delegatedExecutionOptions(session.start),
 		ModelObservers:         contributionBindingsWire(session.modelObservers),
 		CompositionActivations: activationIdentities(session.compositionActivations),
-		ModelContexts:          contributionBindingsWire(session.modelContexts),
 		ModelInputs:            contributionBindingsWire(session.modelInputs),
 		ToolProposals:          contributionBindingsWire(session.toolProposals),
 	})

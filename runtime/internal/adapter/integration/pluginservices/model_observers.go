@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
@@ -23,14 +22,14 @@ type CallComposition struct {
 	calls     *CommandCalls
 	admission framehost.Admission
 	mu        sync.Mutex
-	captures  map[*modelCapture]struct{}
+	held      map[*heldExchange]struct{}
 }
 
 func NewCallComposition(calls *CommandCalls, admission framehost.Admission) (*CallComposition, error) {
 	if calls == nil || !admission.Valid() {
 		return nil, errors.New("model composition: installed calls and admission are required")
 	}
-	return &CallComposition{calls: calls, admission: admission, captures: make(map[*modelCapture]struct{})}, nil
+	return &CallComposition{calls: calls, admission: admission, held: make(map[*heldExchange]struct{})}, nil
 }
 
 func (o *CallComposition) Resolve(ctx context.Context) ([]plugins.ContributionBinding, error) {
@@ -42,27 +41,11 @@ func (o *CallComposition) Resolve(ctx context.Context) ([]plugins.ContributionBi
 }
 
 func (o *CallComposition) Validate(ctx context.Context, bindings []plugins.ContributionBinding) error {
-	for _, binding := range bindings {
-		if err := o.admitBinding(ctx, binding); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (o *CallComposition) admitBinding(ctx context.Context, binding plugins.ContributionBinding) error {
 	contract, err := pluginsdk.ModelObserverContract()
 	if err != nil {
 		return err
 	}
-	location, err := o.calls.resolveContribution(ctx, plugins.CallRequest{Installation: binding.InstallationID(), Digest: binding.Digest, Contribution: binding.ContributionID, Contract: contract})
-	if err != nil {
-		return err
-	}
-	if !location.SameContribution(binding) {
-		return plugin.ErrStale
-	}
-	return nil
+	return o.admitCaptured(ctx, contract, bindings...)
 }
 
 func (o *CallComposition) Bind(model chat.Model, streamer chat.Streamer, bindings []plugins.ContributionBinding) (chat.Model, chat.Streamer) {
@@ -94,7 +77,7 @@ func (o *observedModel) prepare(ctx context.Context, request *chat.Request) (*ba
 	if !found {
 		return nil, framecall.Invocation{}, errInvocationRequired
 	}
-	if err := o.owner.admitBinding(ctx, o.binding); err != nil {
+	if err := o.owner.Validate(ctx, []plugins.ContributionBinding{o.binding}); err != nil {
 		return nil, framecall.Invocation{}, err
 	}
 	borrowed, err := borrowContribution(ctx, o.owner.calls.backends, o.binding)

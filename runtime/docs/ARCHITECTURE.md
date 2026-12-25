@@ -11,7 +11,7 @@ original command. A stream can end before either result reaches the caller.
 | Where will the next Run work? | [Session](../internal/domain/session) holds the workspace and selections. A [Project](../../docs/decisions/project-ownership.md) groups Sessions independently of their paths. A Segment captures the applicable context when it opens. |
 | Is this still the same execution? | [Run](../internal/domain/run) spans active Segments. A resumption opens a new Segment on the original Run. Each child has its own Run and a recorded spawning Item. |
 | What did the user see? | [Transcript](../internal/domain/run/transcript) retains Items and result references. Deltas preview work in flight. A reconnect reads the committed history and resumes observation from its cursor. |
-| What will the model see? | [Conversation](../internal/domain/run/conversation) supplies history. Execution prepares the working context for the selected model. Compaction can change that context without rewriting the transcript. |
+| What will the model see? | A Run keeps the [instructions](../internal/adapter/run/execution/working_context.go) it started with. [Conversation](../internal/domain/run/conversation) supplies the messages. Compaction can shorten them without rewriting the transcript. |
 | Who authorized a Tool? | [Tool identity and policy](../../docs/decisions/tool-identity-and-policy-ownership.md) bind the proposal, source and effective arguments to the applicable approval. A rejection alone says nothing about a user's decision. |
 | Who advanced a Goal or Plan? | The author of a Goal decides each of its transitions. The selected provider writes the next Plan version. Runtime checks the Goal incarnation or Plan version and commits the decision with its author: an installation, contribution and contract, never a release. A report from a replaced Goal cannot update its successor. |
 
@@ -144,6 +144,11 @@ claim to be released or their context to end. A competing active Run still
 reports a conflict. Clients observe committed state through `sessions.watch`.
 The public boundary exposes the Session history and Run. Segment identities
 stay within the execution lifecycle.
+
+A root Run that completes owes its [maintenance](../internal/adapter/integration/pluginservices/run_maintenance.go)
+from the same commit on. Runtime tells the enabled plugins about one Run after
+the other while the Session already continues. A restart resumes with the first
+Run that is still owed.
 
 An execution tree's durable head identifies the exact committed batch. Two
 writers can propose different records at the same position in one epoch. A

@@ -1,3 +1,4 @@
 package main
 
 //go:generate sh -c "go run ./cmd/contracts | go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk feature --feature - --out ../package/io.github.tangerg.flame/contracts --ts ../package/io.github.tangerg.flame/contracts"
+//go:generate sh -c "go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract run-maintenance > ../package/io.github.tangerg.flame/contracts/maintenance.generated.json"

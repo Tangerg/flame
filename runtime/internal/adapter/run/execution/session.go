@@ -40,14 +40,12 @@ type interactionSession struct {
 	steerAdmissions        *keylock.Set
 	delegateSettlement     sync.Mutex
 	calibrations           contextCalibrations
-	maintenance            RunMaintenance
 	compactionHook         compactionHook
 	buildID                runs.BuildID
 	start                  runs.RootExecutionStart
 	modelFailures          interactionModelFailures
 	modelObservers         []plugins.ContributionBinding
 	compositionActivations []plugin.Activation
-	modelContexts          []plugins.ContributionBinding
 	modelInputs            []plugins.ContributionBinding
 	toolProposals          []plugins.ContributionBinding
 	selectedChat           modeladapter.SelectedChat
@@ -142,7 +140,6 @@ func (i *InteractionExecutor) newSession(
 		modelEvidence:   config.ModelEvidence,
 		callComposition: config.CallComposition,
 		calibrations:    newContextCalibrations(),
-		maintenance:     config.Maintenance,
 		compactionHook:  config.CompactionHook,
 		buildID:         i.buildID, start: start,
 	}
@@ -330,9 +327,6 @@ func (i *interactionSession) await() {
 	i.stopReconciliation()
 	if err == nil {
 		i.modelFailures.forget(result.ProcessID())
-		if result.Termination().Status() == scoperun.StatusCompleted {
-			i.maintainCompletedRoot()
-		}
 	} else {
 		i.publishProjectionFailure(err)
 	}

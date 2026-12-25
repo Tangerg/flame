@@ -1,18 +1,18 @@
 [
   {
-    "name": "flame.model-router/get-policy.v1",
+    "name": "flame.model-router/get-policy.v2",
     "kind": "query",
     "target": "installation",
     "description": "Inspect the private routing policy and revision before editing.",
-    "input": "schema.json#/$defs/GetPolicyV1Input",
-    "output": "schema.json#/$defs/GetPolicyV1Output"
+    "input": "schema.json#/$defs/GetPolicyV2Input",
+    "output": "schema.json#/$defs/GetPolicyV2Output"
   },
   {
-    "name": "flame.model-router/replace-policy.v1",
+    "name": "flame.model-router/replace-policy.v2",
     "kind": "command",
     "target": "installation",
-    "description": "Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.",
-    "input": "schema.json#/$defs/ReplacePolicyV1Input",
-    "output": "schema.json#/$defs/ReplacePolicyV1Output"
+    "description": "Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional ceiling its requests must fit.",
+    "input": "schema.json#/$defs/ReplacePolicyV2Input",
+    "output": "schema.json#/$defs/ReplacePolicyV2Output"
   }
 ]

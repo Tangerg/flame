@@ -457,7 +457,6 @@ type PluginContribution struct {
 	Roles        []string            `json:"roles"`
 	Requirements []PluginRequirement `json:"requirements"`
 	Background   bool                `json:"background"`
-	AfterRun     bool                `json:"afterRun"`
 	Operations   []PluginMethod      `json:"operations"`
 }
 

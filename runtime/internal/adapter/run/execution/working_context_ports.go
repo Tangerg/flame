@@ -3,10 +3,12 @@ package execution
 import (
 	"context"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
@@ -22,24 +24,16 @@ type interactionModelContextState interface {
 	CurrentSessionState(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error)
 }
 
-type MemoryContext struct {
-	Pinned   MemorySection
-	Recalled MemorySection
+type compactionHook interface {
+	BeforeCompaction(ctx context.Context, sessionID identity.SessionID, cwd string) (bool, error)
 }
 
-type MemorySection struct {
-	Text       string
-	References []string
+// PluginContext is what one plugin adds to a Run.
+type PluginContext struct {
+	Plugin string
+	pluginsdk.RunContext
 }
 
-func (m MemorySection) sources(kind contextSourceKind) contextSources {
-	sources := make(contextSources, len(m.References))
-	for index, reference := range m.References {
-		sources[index] = kind.source(reference)
-	}
-	return sources
-}
-
-type agentMemoryReader interface {
-	Context(ctx context.Context, project, query string) (MemoryContext, error)
+type runContextPlugins interface {
+	ContributeRunContext(ctx context.Context, session session.Session, message string) ([]PluginContext, error)
 }

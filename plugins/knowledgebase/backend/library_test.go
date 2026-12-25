@@ -27,18 +27,16 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 	t.Cleanup(func() { _ = store.db.Close() })
 	var calls atomic.Int32
 	var lost atomic.Bool
-	library, err := newLibrary(store, func(context.Context) (embed, error) {
-		return func(_ context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
-			calls.Add(1)
-			if lost.Load() {
-				return pluginsdk.TextEmbeddings{}, errors.New("embedding response lost")
-			}
-			vectors := make([][]float32, len(texts))
-			for i := range vectors {
-				vectors[i] = []float32{1, 0}
-			}
-			return pluginsdk.TextEmbeddings{Space: "space-a", Vectors: vectors}, nil
-		}, nil
+	library, err := newLibrary(store, func(_ context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
+		calls.Add(1)
+		if lost.Load() {
+			return pluginsdk.TextEmbeddings{}, errors.New("embedding response lost")
+		}
+		vectors := make([][]float32, len(texts))
+		for i := range vectors {
+			vectors[i] = []float32{1, 0}
+		}
+		return pluginsdk.TextEmbeddings{Space: "space-a", Vectors: vectors}, nil
 	}, artifactSources{})
 	if err != nil {
 		t.Fatal(err)
@@ -62,13 +60,6 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 		return library.importDocument(t.Context(), command(id, input), input)
 	}
 	input := wire.ImportInput{Content: knowledge.Content{ID: "guide", Title: "Guide", Source: "docs/guide.md", Text: "A source-owned document."}}
-	resolver := library.resolve
-	unavailable := errors.New("callback unavailable")
-	library.resolve = func(context.Context) (embed, error) { return nil, unavailable }
-	if _, err := imported("original", input); !errors.Is(err, unavailable) || calls.Load() != 0 {
-		t.Fatalf("unavailable callback: %v", err)
-	}
-	library.resolve = resolver
 	first, err := imported("original", input)
 	if err != nil || first.Revision != 1 {
 		t.Fatalf("import = %+v, %v", first, err)

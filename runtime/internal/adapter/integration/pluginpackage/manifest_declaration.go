@@ -307,7 +307,7 @@ func (r declarationResources) contribution(ctx context.Context, w wireContributi
 	if string(w.ID) == backend.ReceiptsExport || string(w.ID) == backend.ToolsExport {
 		return plugin.Contribution{}, fmt.Errorf("%w: contribution %q uses a reserved backend export", plugin.ErrInvalid, w.ID)
 	}
-	value := plugin.Contribution{Background: w.Background, AfterRun: w.AfterRun, ID: w.ID, Server: w.Server, Contract: contract.Identity()}
+	value := plugin.Contribution{Background: w.Background, ID: w.ID, Server: w.Server, Contract: contract.Identity()}
 	if w.ModelProviders != "" {
 		body, err := r.read(ctx, w.ModelProviders)
 		if err != nil {

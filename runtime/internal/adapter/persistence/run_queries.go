@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -14,7 +13,6 @@ import (
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_id, r.root_run_id,
@@ -241,44 +239,6 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 			return runs.CancellationTarget{}, false, fmt.Errorf("sqlite: read admitted member for Run %q: %w", runID, err)
 		}
 		return address, true, nil
-	})
-}
-
-func (r *RunStore) CompletedRunWork(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID) (rundomain.CompletedWork, error) {
-	const operation = "read completed Run work"
-	if err := validateResource(operation, sessionID); err != nil {
-		return rundomain.CompletedWork{}, err
-	}
-	if err := validateResource(operation, rootRunID); err != nil {
-		return rundomain.CompletedWork{}, err
-	}
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) (rundomain.CompletedWork, error) {
-		var work rundomain.CompletedWork
-		var finished int64
-		err := r.db.connection(ctx).QueryRowContext(ctx, `
-		SELECT (
-		    SELECT COUNT(DISTINCT attempt.call_id)
-		      FROM tool_invocations AS attempt
-		     WHERE attempt.session_id = root.session_id AND attempt.state = ?
-		       AND attempt.run_id IN (
-		           SELECT member.run_id FROM runs AS member
-		            WHERE member.session_id = root.session_id
-		              AND (member.run_id = root.run_id OR member.root_run_id = root.run_id)
-		       )
-		), EXISTS (
-		    SELECT 1 FROM history_items AS item
-		     WHERE item.session_id = root.session_id AND item.run_id = root.run_id
-		       AND json_extract(item.payload, '$.kind') = ?
-		), root.finished_at
-		FROM runs AS root
-		WHERE root.session_id = ? AND root.run_id = ? AND root.root_run_id = '' AND root.state = ? AND root.outcome = ?`,
-			string(runs.ToolInvocationCompleted), string(transcript.Compaction), sessionID, rootRunID, string(rundomain.Finished), string(runoutcome.Completed),
-		).Scan(&work.ToolCalls, &work.Compacted, &finished)
-		if err != nil {
-			return rundomain.CompletedWork{}, fmt.Errorf("sqlite: %s %q: %w", operation, rootRunID, err)
-		}
-		work.FinishedAt = time.Unix(0, finished).UTC()
-		return work, nil
 	})
 }
 

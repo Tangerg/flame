@@ -15,19 +15,17 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 // openKnowledge prepares the production unit in this process; embed answers
 // the backend's host embedding calls.
-func openKnowledge(t *testing.T, data string, embed func(context.Context, string, []string) (pluginsdk.TextEmbeddings, error)) map[string]frame.Service {
+func openKnowledge(t *testing.T, data string, embed embed) map[string]frame.Service {
 	t.Helper()
 	store, err := openStore(t.Context(), filepath.Join(data, "knowledgebase.db"))
 	if err != nil {
@@ -85,7 +83,8 @@ func callKnowledgeTool(t *testing.T, tools frame.Service, id, name string, input
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := methods.Call.Command(ctx, tools, command, pluginsdk.ToolCall{Name: name, Arguments: arguments.Bytes(), Context: pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir()}})
+	workspace := t.TempDir()
+	result, err := methods.Call.Command(ctx, tools, command, pluginsdk.ToolCall{Name: name, Arguments: arguments.Bytes(), Context: pluginsdk.ToolContext{SessionID: "ses_tools", CWD: workspace, Workspace: workspace}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +96,8 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	var space atomic.Value
 	space.Store("space-a")
 	var calls atomic.Int32
-	exports := openKnowledge(t, data, func(ctx context.Context, id string, texts []string) (pluginsdk.TextEmbeddings, error) {
-		if caller, found := framecall.InvocationFrom(ctx); !found || caller.ID != id || caller.Parent == "" {
+	exports := openKnowledge(t, data, func(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
+		if caller, found := framecall.InvocationFrom(ctx); !found || caller.Parent == "" {
 			t.Errorf("embedding lost calling owner: %+v", caller)
 		}
 		calls.Add(1)
@@ -155,33 +154,23 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if err := json.Unmarshal(readResult.Output.Details, &modelRead, json.RejectUnknownMembers(true)); err != nil || wire.DocumentRead(modelRead) != read || calls.Load() != beforeRead {
 		t.Fatalf("model and typed reads diverged or performed embedding: %+v calls=%d %v", modelRead, calls.Load(), err)
 	}
-	contextMethod, err := pluginsdk.ModelContextMethod()
+	contextMethod, err := pluginsdk.RunContextMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := pluginsdk.ModelContextRequest{Use: flamemodel.Interaction, Provider: "test", Model: "test", Request: chat.Request{Messages: []chat.Message{chat.NewUserMessage(chat.NewTextPart("apple"))}}}
-	request.UserMessage = new(request.Request.Messages[0].Clone())
-	request.Request.Messages = append(request.Request.Messages, chat.NewUserMessage(chat.NewTextPart("host-owned catalog tail")))
-	contextOwner, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: "context-entry", Origin: extension.Model, Target: framecall.Target{Scope: "call", Reference: "context-entry"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	contextResult, err := contextMethod.Query(contextOwner, exports[contextContribution], request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := contextResult.Validate(); err != nil || len(contextResult.Content) != 1 || !strings.Contains(contextResult.Content[0].Text, "docs/fruit.md") {
-		t.Fatalf("context lost citation or changed conversation roles: %+v, %v", contextResult, err)
-	}
-	if calls.Load() != 4 {
-		t.Fatalf("unexpected embedding attempts: %d", calls.Load())
-	}
-	for _, use := range []flamemodel.Use{flamemodel.Utility, flamemodel.Independent} {
-		request.Use = use
-		result, err := contextMethod.Query(contextOwner, exports[contextContribution], request)
-		if err != nil || len(result.Content) != 0 || calls.Load() != 4 {
-			t.Fatalf("%s context performed user retrieval: %+v calls=%d error=%v", use, result, calls.Load(), err)
+	contribute := func(message string) pluginsdk.RunContext {
+		t.Helper()
+		contributed, err := contextMethod.Query(owner, exports[contextContribution], pluginsdk.RunContextRequest{SessionID: "ses_context", Workspace: t.TempDir(), Message: message})
+		if err != nil {
+			t.Fatal(err)
 		}
+		return contributed
+	}
+	if contributed := contribute("apple"); contributed.Standing != "" || !strings.Contains(contributed.Relevant, "docs/fruit.md") {
+		t.Fatalf("context lost its citation: %+v", contributed)
+	}
+	if contributed := contribute(" \n"); contributed != (pluginsdk.RunContext{}) || calls.Load() != 4 {
+		t.Fatalf("context without a message = %+v, embedding calls=%d", contributed, calls.Load())
 	}
 	t.Run("source access and repair with a damaged Project index", func(t *testing.T) {
 		ctx := t.Context()
@@ -230,6 +219,9 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		t.Fatal("changed space became a successful retrieval")
 	} else if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "embedding_space_changed" {
 		t.Fatalf("changed space refusal = %v", err)
+	}
+	if contributed := contribute("apple"); contributed != (pluginsdk.RunContext{}) {
+		t.Fatalf("a failed lookup contributed %+v", contributed)
 	}
 	if result := callKnowledgeTool(t, tools, "model-search-changed", searchTool, toolQuery); result.FailureKind == "" {
 		t.Fatalf("Tool space mismatch lost its known refusal: %+v", result)

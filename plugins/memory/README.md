@@ -1,8 +1,8 @@
 # Memory
 
 Memory stores reusable facts and proposals for human review. Runtime owns
-the original conversation. The selected installation owns the facts that
-can be recalled later.
+the original conversation. The installation owns the facts that can be
+recalled later.
 
 ## Scope and review
 
@@ -30,18 +30,27 @@ Re-read after a revision conflict.
 
 ## What enters the model
 
-Search combines keyword ranking with available embeddings. Latin words
-and overlapping pairs of Chinese or Japanese characters provide lexical
-matches. An absent embedder or failed optional embedding request permits
-keyword results. A broken configured binding or storage failure remains an
-error. The [search Tool](backend/agent_memory_search.go) receives embedding
-authority only for its call.
+The [context contribution](backend/context.go) adds the pinned facts to the
+instructions of a Run and places up to five relevant ones beside the message
+that starts it. Each part holds about 4,000 tokens. The model finds the rest
+with `memory_search`.
 
-[Maintenance](backend/maintenance.go) uses the completed Run and actual
-compaction evidence to decide whether extraction or curation is due.
+Search combines keyword ranking with the user's embedding model. Latin words
+and overlapping pairs of Chinese or Japanese characters provide lexical
+matches. Without an embedding model, or when it fails, keyword results remain.
+A storage failure is an error.
+
+## What is learned
+
+After a Run whose conversation was compacted, [maintenance](backend/maintenance.go)
+reads the conversation and asks the user's utility model for facts. The user can
+already continue meanwhile. New facts first enter a ledger. Curation turns the
+first ones into proposals at once, and later ones when eight wait or a day has
+passed.
+
 Only a complete JSON array of fact strings is accepted. An empty array means
-no facts. An invalid reply settles as `invalid_facts` without advancing
-the extraction ledger or consuming pending curation work.
+no facts. An invalid reply ends as `invalid_facts` without advancing
+the ledger or consuming pending curation work.
 
 Curation can prune only automatic proposals whose exact revisions appeared
 in its input. Human edits, pins, rejections and records outside the input
@@ -55,8 +64,7 @@ the original receipt even after later edits or deletion and never repeats
 model work. Disabling withdraws capabilities. Re-enabling the same
 installation reopens its data. A separate installation gets a separate store.
 
-See the [public consumer contract](../../sdk/go/plugin/memory/README.md),
-[operation reference](package/io.github.tangerg.flame/contracts/API_REFERENCE.md),
+See the [operation reference](package/io.github.tangerg.flame/contracts/API_REFERENCE.md),
 [domain](internal/agentmemory) and [coordination](internal/coordination).
-Run `make generate` after changes to the [publisher](contractgen) or caller
-budget, then [build the package](../README.md#build-a-distribution).
+Run `make generate` after changes to the [publisher](contractgen), then
+[build the package](../README.md#build-a-distribution).

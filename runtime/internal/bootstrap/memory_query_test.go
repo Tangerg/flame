@@ -4,26 +4,31 @@ import (
 	"slices"
 	"testing"
 
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func readMemoryPage(r *poMCPRuntime, input memorycontract.ListV3Input) *memorycontract.ListV3Output {
+// memoryRequest addresses the selected release of one Memory installation.
+func memoryRequest(r *poMCPRuntime, installation, method string, input any) protocol.CallPluginRequest {
 	r.t.Helper()
-	request := r.selectedRequest("memory", memorycontract.ListV3Method, input)
-	return pluginOutput[memorycontract.ListV3Output](r, request, "")
+	return installationCall(r.pluginInstallation(installation), "memory-operations", method, generatedJSON(r.t, input).String())
 }
 
-func memoryAddRequest(r *poMCPRuntime, input memorycontract.AddV3Input) protocol.CallPluginRequest {
+func readMemoryPage(r *poMCPRuntime, installation string, input testsupport.MemoryListV3Input) *testsupport.MemoryListV3Output {
 	r.t.Helper()
-	return r.selectedRequest("memory", memorycontract.AddV3Method, input)
+	return pluginOutput[testsupport.MemoryListV3Output](r, memoryRequest(r, installation, testsupport.MemoryListV3Method, input), "")
 }
 
-func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *memorycontract.AddV3OutputItem {
+func memoryAddRequest(r *poMCPRuntime, installation string, input testsupport.MemoryAddV3Input) protocol.CallPluginRequest {
 	r.t.Helper()
-	result := pluginOutput[memorycontract.AddV3Output](r, request, key)
+	return memoryRequest(r, installation, testsupport.MemoryAddV3Method, input)
+}
+
+func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.MemoryAddV3OutputItem {
+	r.t.Helper()
+	result := pluginOutput[testsupport.MemoryAddV3Output](r, request, key)
 	if result.Item == nil {
 		r.t.Fatal("memory add returned no created item")
 	}
@@ -31,7 +36,7 @@ func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key stri
 }
 
 func memoryToolsReady(tools []protocol.MCPTool) bool {
-	return slices.ContainsFunc(tools, func(value protocol.MCPTool) bool { return value.Name == memorycontract.SearchToolName })
+	return slices.ContainsFunc(tools, func(value protocol.MCPTool) bool { return value.Name == "search" })
 }
 
 func generatedJSON(t testing.TB, value any) framevalue.JSON {

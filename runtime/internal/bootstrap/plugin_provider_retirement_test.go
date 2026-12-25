@@ -39,7 +39,6 @@ func TestRunEndsWhenItsProviderDiesAfterReleasingIt(t *testing.T) {
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, modelID)
 	cfg.approvalMode = approval.ModeYolo
-	cfg.maintenance = noMaintenance{}
 	runtime := poMCPOpen(t, cfg)
 	installed := runtime.installAndInspect(source, "install-retirement-provider")
 	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(installed.ID, true), "enable-retirement-provider")

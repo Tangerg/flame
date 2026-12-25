@@ -127,7 +127,7 @@ const proposal = (
   workspaceId: VISUAL_WORKSPACE_ID,
   author: {
     installationId: "55555555-5555-4555-8555-555555555555",
-    contributionId: "skill-learning",
+    contributionId: "skills-provider",
     contractDigest: "b".repeat(64),
   },
   sourceSessionId: VISUAL_SESSION_ID,

@@ -8,14 +8,6 @@
     "output": "schema.json#/$defs/AddV3Output"
   },
   {
-    "name": "flame.memory/context.v1",
-    "kind": "query",
-    "target": "installation",
-    "description": "Prepare pinned and recalled reference data from one visible memory snapshot.",
-    "input": "schema.json#/$defs/ContextV1Input",
-    "output": "schema.json#/$defs/ContextV1Output"
-  },
-  {
     "name": "flame.memory/delete.v3",
     "kind": "command",
     "target": "installation",
@@ -30,14 +22,6 @@
     "description": "List memory items visible in the requested scope.",
     "input": "schema.json#/$defs/ListV3Input",
     "output": "schema.json#/$defs/ListV3Output"
-  },
-  {
-    "name": "flame.memory/maintain.v2",
-    "kind": "command",
-    "target": "installation",
-    "description": "Extract and curate captured conversation under the private ledger and watermark.",
-    "input": "schema.json#/$defs/MaintainV2Input",
-    "output": "schema.json#/$defs/MaintainV2Output"
   },
   {
     "name": "flame.memory/review.v3",

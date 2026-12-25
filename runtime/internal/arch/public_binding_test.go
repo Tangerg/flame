@@ -53,7 +53,7 @@ var _ protocol.SessionEvent
 var _ = protocol.DecodeRequest
 var _ = backend.Serve
 var _ backend.Unit
-var _ = pluginsdk.CallTextEmbedding
+var _ = pluginsdk.EmbedTexts
 var _ = frame.NewTypedMethod[struct{}, string]
 var _ = frame.NewTypedStreamingMethod[struct{}, uint64, bool]
 var _ frame.MethodDescriptor
@@ -122,7 +122,7 @@ func consume(ctx context.Context, runtime *flameruntime.Runtime, request protoco
 }
 
 func TestPublicToolCollaboratorsHaveNoFeatureDependency(t *testing.T) {
-	want := pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir(), EmbeddingSpace: "captured-space"}
+	want := pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir(), Workspace: t.TempDir()}
 	ctx, err := pluginsdk.WithToolContext(t.Context(), want)
 	if err != nil {
 		t.Fatal(err)

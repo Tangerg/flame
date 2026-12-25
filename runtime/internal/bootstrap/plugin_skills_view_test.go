@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -112,7 +112,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	outstanding := submit(fixtureCommandKey("pending"), "pending", revised)
 	other := r.installAndInspect(source, fixtureCommandKey("install-alternative"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(other.ID, true), fixtureCommandKey("enable-alternative"))
-	r.must(delivery.BindingsChoose, r.choose(skilllearning.Reference, other.ID, "skill-learning"), fixtureCommandKey("select-alternative"))
+	r.must(delivery.BindingsChoose, r.choose(skillprovider.Reference, other.ID, "skills-provider"), fixtureCommandKey("select-alternative"))
 	waitCallContributorState(t, r, other.ID, protocol.MCPServerReady)
 	const alternative = "Only the replacement provider owns these instructions."
 	replacement := submit(fixtureCommandKey("other-decision"), outstanding.Name, alternative)

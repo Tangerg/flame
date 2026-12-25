@@ -55,7 +55,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
 
   it.each([
     [
-      "flame.skill-learning.v2",
+      "flame.skills.v1",
       ["bindings", "skills", "tools"],
       ["list_skills", "load_skill", "read_skill_resource", "propose_skill", "search_tools"],
     ],
@@ -415,35 +415,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
 
   it("discloses a provider operation reserved for the host without granting it", async () => {
     const memory = await fixture.packageNamed("flame.memory");
-    const { source } = memory.release.contributions.find(
-      (entry) => entry.id === "memory-provider",
-    )!;
-    const doc = await fixture.client.plugins.contract({ source });
-    expect(doc.source).toEqual(source);
-    const signature = (name: string) =>
-      doc.signatures!.find((entry) => entry.operation.name === name)!;
-    const reserved = signature("flame.memory/context.v1");
+    const signature = async (contribution: string, operation: string) => {
+      const { source } = memory.release.contributions.find(({ id }) => id === contribution)!;
+      const doc = await fixture.client.plugins.contract({ source });
+      expect(doc.source).toEqual(source);
+      return doc.signatures!.find((entry) => entry.operation.name === operation)!;
+    };
+    const reserved = await signature("memory-context", "flame.run-context/contribute.v1");
     expect(reserved).toMatchObject({
-      source,
       operation: { audience: "host", callable: false, kind: "query" },
       input: expect.any(Object),
       output: expect.any(Object),
     });
-    expect(signature("flame.memory/list.v3").operation).toMatchObject({
+    const listing = await signature("memory-operations", "flame.memory/list.v3");
+    expect(listing.operation).toMatchObject({
       audience: "professional",
       callable: true,
       kind: "query",
     });
     await expect(
       fixture.client.plugins.call({
-        source,
+        source: reserved.source,
         operation: reserved.operation.name,
         target: { scope: "installation", reference: memory.id },
-        input: { project: "fixture", query: "fixture", embeddingSpace: "" },
+        input: { sessionId: "ses_fixture", workspace: "/fixture", message: "fixture" },
       }),
     ).rejects.toMatchObject({ data: { code: "audience_forbidden" } });
     await expect(
-      fixture.client.plugins.contract({ source: { ...source, contractDigest: source.release } }),
+      fixture.client.plugins.contract({
+        source: { ...listing.source, contractDigest: listing.source.release },
+      }),
     ).rejects.toMatchObject({ data: { code: "source_changed" } });
   });
 

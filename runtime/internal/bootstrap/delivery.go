@@ -35,7 +35,7 @@ type runtimeApplication struct {
 type runtimeWorkers struct {
 	expireStagedContent func(context.Context)
 	recovery            *ownership.RecoveryCoordinator
-	resumeMaintenance   func(context.Context)
+	maintainRuns        func(context.Context)
 	followReleases      func(context.Context)
 }
 
@@ -94,17 +94,8 @@ func (i *Instance) startWorkers() {
 			return
 		case <-h.pluginsReady:
 		}
-		workers.Go(func() { h.runRecovery(ctx) })
+		workers.Go(func() { h.workers.recovery.RunWorker(ctx, h.recoverUncertainExecutions) })
+		workers.Go(func() { h.workers.maintainRuns(ctx) })
 		workers.Go(func() { h.workers.followReleases(ctx) })
 	}()
-}
-
-func (h *runtimeApplication) runRecovery(ctx context.Context) {
-	h.workers.recovery.RunWorker(ctx, func(ctx context.Context) error {
-		if err := h.recoverUncertainExecutions(ctx); err != nil {
-			return err
-		}
-		h.workers.resumeMaintenance(ctx)
-		return nil
-	})
 }

@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -34,11 +33,6 @@ type backendPlans interface {
 type serverRegistry interface {
 	Definition(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
 }
-
-// ToolPreparation captures what one installed Tool call carries besides its
-// arguments: the Run's context and the host services only that call grants.
-// A non-nil release runs once the call settles.
-type ToolPreparation func(ctx context.Context, selected plugin.Release, server mcpserver.ServerName, tool string) (_ pluginsdk.ToolContext, scoped []frame.Implementation, release func() error, _ error)
 
 type Config struct {
 	Host          framehost.Host
@@ -64,7 +58,6 @@ type Backends struct {
 	mu       sync.Mutex
 	entries  map[mcpserver.ID]*entry
 	sink     func([]Tool) bool
-	prepare  ToolPreparation
 	closed   bool
 	attempts sync.WaitGroup
 	watchers sync.WaitGroup
@@ -106,13 +99,13 @@ func NewBackends(config Config) (*Backends, error) {
 
 // SetToolSink publishes every live backend's Tools. The sink runs under the
 // Backends lock, so it can only replace the snapshot and report visible changes.
-func (b *Backends) SetToolSink(sink func([]Tool) bool, prepare ToolPreparation) error {
-	if sink == nil || prepare == nil {
-		return errors.New("backend: tool sink and preparation are required")
+func (b *Backends) SetToolSink(sink func([]Tool) bool) error {
+	if sink == nil {
+		return errors.New("backend: tool sink is required")
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.sink, b.prepare = sink, prepare
+	b.sink = sink
 	b.publishToolsLocked()
 	return nil
 }

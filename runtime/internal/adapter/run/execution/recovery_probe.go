@@ -104,7 +104,6 @@ func (i *InteractionExecutor) probeAssembledTree(ctx context.Context, continuati
 
 func (i *InteractionExecutor) probeCapturedContributions(ctx context.Context, continuation runs.ExecutionContinuation, state interactionCheckpointState) (runs.WaitingResumption, error) {
 	bindings := slices.Clone(state.modelObservers)
-	bindings = append(bindings, state.modelContexts...)
 	bindings = append(bindings, state.modelInputs...)
 	bindings = append(bindings, state.toolProposals...)
 	if state.modelProvider != nil {

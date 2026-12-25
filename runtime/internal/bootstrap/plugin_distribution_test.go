@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -52,22 +51,22 @@ func listedInstallations(r *poMCPRuntime) map[string]protocol.PluginInstallation
 
 func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.T) {
 	cfg := distributionRuntime(t, `{
-        "packages":{"memory":true,"guardrails":true,"feedback":true,"brand":false,"locale-zh":true},
-        "providers":[{"package":"flame.memory","contribution":"memory-provider"},{"package":"flame.feedback","contribution":"feedback"}],
+        "packages":{"schedules":true,"guardrails":true,"feedback":true,"brand":false,"locale-zh":true},
+        "providers":[{"package":"flame.schedules","contribution":"schedules-provider"},{"package":"flame.feedback","contribution":"feedback"}],
         "workspaceTools":"read-only"
     }`)
 	r := poMCPOpen(t, cfg)
 	first := listedInstallations(r)
-	memory := first["flame.memory"]
-	server := new(installedServerKey(memory.ID, "memory"))
-	r.poMCPTools(server, memoryToolsReady)
-	original := r.role("memory")
-	if original.Choice == nil || original.Resolved == nil || original.Resolved.Release != memory.Selected.Digest {
+	schedules := first["flame.schedules"]
+	server := new(installedServerKey(schedules.ID, "schedules"))
+	r.poMCPTools(server, scheduleToolsReady)
+	original := r.role("schedules")
+	if original.Choice == nil || original.Resolved == nil || original.Resolved.Release != schedules.Selected.Digest {
 		t.Fatalf("missing initial choice: %+v", original)
 	}
-	input := memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "kept across distributions"}
-	request := memoryAddRequest(r, input)
-	key := fixtureCommandKey("add-before-upgrade")
+	input := testsupport.SchedulesCreateV2Input{Title: "Kept across distributions", Instructions: "Inspect progress.", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}
+	request := scheduleCreateRequest(r, input)
+	key := fixtureCommandKey("create-before-upgrade")
 	r.must(delivery.PluginsCall, request, key)
 	guard := r.pluginInstallation(first["flame.guardrails"].ID)
 	ref := testsupport.Must(pluginsdk.ModelInputContract()).Config().Reference
@@ -114,11 +113,11 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	if second["flame.feedback"].Enabled || r.role(feedback.Role).Choice != nil {
 		t.Fatal("upgrade reapplied first-run defaults")
 	}
-	active := r.role("memory")
-	if active.Choice == nil || *active.Choice != *original.Choice || active.Resolved == nil || active.Resolved.Release != second["flame.memory"].Selected.Digest || active.Version == original.Version {
+	active := r.role("schedules")
+	if active.Choice == nil || *active.Choice != *original.Choice || active.Resolved == nil || active.Resolved.Release != second["flame.schedules"].Selected.Digest || active.Version == original.Version {
 		t.Fatalf("role did not resolve through the upgraded installation: %+v", active)
 	}
-	r.mustFail(delivery.BindingsChoose, protocol.ChooseRoleRequest{Role: "memory", Version: original.Version, Selected: original.Resolved}, fixtureCommandKey("stale-editor"), protocol.ErrSourceChanged)
+	r.mustFail(delivery.BindingsChoose, protocol.ChooseRoleRequest{Role: "schedules", Version: original.Version, Selected: original.Resolved}, fixtureCommandKey("stale-editor"), protocol.ErrSourceChanged)
 	current := r.composition(ref)
 	if len(current.Members) != 1 || current.Members[0].Choice != composed.Members[0].Choice || current.Members[0].Resolved == nil || current.Members[0].Resolved.Release != second["flame.guardrails"].Selected.Digest {
 		t.Fatalf("ordered binding was not preserved: %+v", current)
@@ -131,10 +130,10 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	if lookup.Receipt == nil || !lookup.Receipt.MatchesPlugin(request.InvocationTarget) {
 		t.Fatal("command receipt was reattributed to the new release")
 	}
-	r.poMCPTools(server, memoryToolsReady)
+	r.poMCPTools(server, scheduleToolsReady)
 	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("stale-source"), protocol.ErrSourceChanged)
-	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
-	if len(page.Rows) != 1 || page.Rows[0].Content != input.Content {
+	page := readSchedulePage(r)
+	if len(page.Rows) != 1 || page.Rows[0].Title != input.Title {
 		t.Fatalf("installation data was lost or original command was resubmitted: %+v", page.Rows)
 	}
 	enrollment := protocol.SetPluginManagementRequest{ReleaseID: selectedRelease(pinned), Version: pinned.Version, Management: protocol.PluginDistribution}
@@ -146,7 +145,7 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	if item := r.installation(locale.ID); item.Selected.Digest != second[locale.Selected.Name].DistributionDigest {
 		t.Fatal("enrollment did not take effect on restart")
 	}
-	if r.role("memory").Version != active.Version || r.installation(memory.ID).Version != second["flame.memory"].Version || r.composition(ref).Version != current.Version {
+	if r.role("schedules").Version != active.Version || r.installation(schedules.ID).Version != second["flame.schedules"].Version || r.composition(ref).Version != current.Version {
 		t.Fatal("unchanged restart advanced an installation or binding")
 	}
 }

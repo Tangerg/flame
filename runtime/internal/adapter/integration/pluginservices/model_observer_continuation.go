@@ -14,6 +14,8 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
+const refusalObserverContract = "observer_contract"
+
 type continuationState uint8
 
 const (

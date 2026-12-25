@@ -1,219 +1,119 @@
 package pluginservices
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/chat"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/samber/lo"
 )
 
-type maintenanceCall func(context.Context, plugins.ContributionBinding, runs.MaintenancePlan, run.CompletedWork) error
-
-type maintenanceStore interface {
-	CaptureMaintenance(context.Context, runs.MaintenancePlan) error
-	PendingMaintenance(context.Context, identity.RunID) (runs.MaintenancePlan, bool, error)
-	MaintenanceRuns(context.Context) ([]identity.RunID, error)
-	AdvanceMaintenance(context.Context, identity.RunID, int) error
-	CompletedRunWork(context.Context, identity.SessionID, identity.RunID) (run.CompletedWork, error)
+type maintenanceQueue interface {
+	DueMaintenance(context.Context) (run.CompletedWork, bool, error)
+	SettleMaintenance(context.Context, identity.RunID) error
 }
 
-type maintenanceSessions interface {
-	Get(context.Context, identity.SessionID) (session.Session, error)
-}
-
-type conversationReader interface {
-	Read(context.Context, identity.SessionID) ([]chat.Message, error)
-}
-
+// RunMaintenance tells plugins about completed root Runs, one Run after the
+// other. A Run stays due until every enabled maintainer was told, and a repeated
+// notice only learns how the first one ended.
 type RunMaintenance struct {
-	commands           *CommandCalls
-	store              maintenanceStore
-	sessions           maintenanceSessions
-	conversation       conversationReader
-	completionContract framevalue.JSON
-	handlers           map[framevalue.JSON]maintenanceCall
+	commands *CommandCalls
+	queue    maintenanceQueue
+	contract *plugincontract.Capability
+	complete frame.TypedMethod[runmaintenance.CompletedRun, struct{}]
+	due      chan struct{}
 }
 
-func NewRunMaintenance(commands *CommandCalls, memory *Memory, skills *SkillLearning, store maintenanceStore, sessions maintenanceSessions, conversation conversationReader) (*RunMaintenance, error) {
-	if commands == nil || memory == nil || skills == nil || lo.IsNil(store) || lo.IsNil(sessions) || lo.IsNil(conversation) {
-		return nil, errors.New("run maintenance: command routing, committed work and grant owners are required")
+func NewRunMaintenance(commands *CommandCalls, queue maintenanceQueue) (*RunMaintenance, error) {
+	if commands == nil || lo.IsNil(queue) {
+		return nil, errors.New("run maintenance: command routing and the queue of completed Runs are required")
 	}
 	contract, err := runmaintenance.Contract()
 	if err != nil {
 		return nil, err
 	}
-	method, err := runmaintenance.CompleteMethod()
+	complete, err := runmaintenance.CompleteMethod()
 	if err != nil {
 		return nil, err
 	}
-	return &RunMaintenance{
-		commands: commands, store: store, sessions: sessions, conversation: conversation,
-		completionContract: contract.Identity(),
-		handlers: map[framevalue.JSON]maintenanceCall{
-			contract.Identity(): func(ctx context.Context, source plugins.ContributionBinding, plan runs.MaintenancePlan, work run.CompletedWork) error {
-				request := runmaintenance.CompletedRun{
-					RunID: plan.RunID.String(), SessionID: plan.SessionID.String(), ToolCalls: work.ToolCalls, Compacted: work.Compacted,
-				}
-				call := maintenanceInvocation(ctx, method.Method().Name(), plan, source)
-				_, err := invokeResolvedCommand(call, commands, method, request, boundTo(source))
-				return err
-			},
-			memory.contract.Identity(): memory.maintain,
-			skills.contract.Identity(): skills.maintain,
-		},
-	}, nil
+	return &RunMaintenance{commands: commands, queue: queue, contract: contract, complete: complete, due: make(chan struct{}, 1)}, nil
 }
 
-// Capture joins the terminal Run transaction before a later Segment can rewrite
-// the conversation or a provider selection can change.
-func (m *RunMaintenance) Capture(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) error {
-	installed, err := m.commands.installations.List(ctx)
-	if err != nil {
-		return err
+// Wake tells the worker that a Run may have completed.
+func (m *RunMaintenance) Wake() {
+	select {
+	case m.due <- struct{}{}:
+	default:
 	}
-	selections, err := m.commands.selections.List(ctx)
-	if err != nil {
-		return err
-	}
-	plan := runs.MaintenancePlan{RunID: runID, SessionID: sessionID}
-	needsConversation := false
-	for _, snapshot := range installed {
-		id := snapshot.Installation.ID()
-		for _, contribution := range snapshot.Selected.Declaration().Contributions {
-			if !contribution.AfterRun || !snapshot.Installation.ServerEnabled(contribution.Server) ||
-				!selectedMaintainer(snapshot, contribution, selections) {
-				continue
-			}
-			plan.Maintainers = append(plan.Maintainers, runs.Maintainer{
-				Release:      plugin.Dependency{InstallationID: id, Digest: snapshot.Selected.Digest()},
-				Contribution: contribution.ID,
-			})
-			needsConversation = needsConversation || contribution.Contract != m.completionContract
+}
+
+func (m *RunMaintenance) RunWorker(ctx context.Context) {
+	for {
+		if err := m.drain(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "runtime: completed Runs still await their maintenance", telemetry.Error(err))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.due:
 		}
 	}
-	if len(plan.Maintainers) == 0 {
-		return nil
-	}
-	slices.SortFunc(plan.Maintainers, func(a, b runs.Maintainer) int {
-		if order := cmp.Compare(a.Release.InstallationID.String(), b.Release.InstallationID.String()); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.Contribution, b.Contribution)
-	})
-	current, err := m.sessions.Get(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	plan.Workspace, plan.Project = current.Workspace().Path(), current.Project()
-	if needsConversation {
-		messages, err := m.conversation.Read(ctx, sessionID)
-		if err != nil {
+}
+
+func (m *RunMaintenance) drain(ctx context.Context) error {
+	for {
+		work, due, err := m.queue.DueMaintenance(ctx)
+		if err != nil || !due {
 			return err
 		}
-		plan.MessageCount, plan.Transcript = len(messages), modeladapter.RenderTranscript(messages)
+		if err := m.maintain(ctx, work); err != nil {
+			return err
+		}
+		if err := m.queue.SettleMaintenance(ctx, work.RunID); err != nil {
+			return err
+		}
 	}
-	return m.store.CaptureMaintenance(ctx, plan)
 }
 
-// Recovery captures only the previous process's plans before admitting new
-// Runs. A live executor continues to drain its own plan.
-func (m *RunMaintenance) Recovery(ctx context.Context) (func(context.Context), error) {
-	ids, err := m.store.MaintenanceRuns(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return func(ctx context.Context) {
-		for _, id := range ids {
-			if ctx.Err() != nil {
-				return
-			}
-			for _, err := range m.Maintain(ctx, id) {
-				slog.ErrorContext(ctx, "runtime: recover completed Run maintenance", telemetry.RunID(id), telemetry.Error(err))
-			}
-		}
-	}, nil
-}
-
-func (m *RunMaintenance) Maintain(ctx context.Context, runID identity.RunID) []error {
-	plan, found, err := m.store.PendingMaintenance(ctx, runID)
-	if err != nil {
-		return []error{err}
-	}
-	if !found {
-		return nil
-	}
-	work, err := m.store.CompletedRunWork(ctx, plan.SessionID, runID)
-	if err != nil {
-		return []error{err}
-	}
-	var failures []error
-	for index, source := range plan.Maintainers {
-		if ctx.Err() != nil {
-			break
-		}
-		if err := m.invoke(ctx, source, plan, work); err != nil {
-			failures = append(failures, fmt.Errorf("run maintenance: %s/%s: %w", source.Release.InstallationID, source.Contribution, err))
-		}
-		if ctx.Err() != nil {
-			break
-		}
-		if err := m.store.AdvanceMaintenance(ctx, runID, len(plan.Maintainers)-index); err != nil {
-			return append(failures, err)
-		}
-	}
-	return failures
-}
-
-func (m *RunMaintenance) invoke(ctx context.Context, source runs.Maintainer, plan runs.MaintenancePlan, work run.CompletedWork) error {
-	id := source.Release.InstallationID
-	installed, found, err := m.commands.installations.Get(ctx, id)
+// maintain leaves a failed maintainer behind, because the others own their work.
+func (m *RunMaintenance) maintain(ctx context.Context, work run.CompletedWork) error {
+	maintainers, err := plugins.EnabledContributions(ctx, m.commands.installations, m.contract)
 	if err != nil {
 		return err
 	}
-	if !found || installed.Selected.Digest() != source.Release.Digest {
-		return plugin.ErrUnavailable
+	for _, maintainer := range maintainers {
+		err := m.tell(ctx, maintainer, work)
+		if ctx.Err() != nil {
+			return frame.ContextError(ctx)
+		}
+		if err != nil {
+			slog.ErrorContext(ctx, "runtime: a plugin did not maintain a completed Run", telemetry.RunID(work.RunID),
+				telemetry.Error(fmt.Errorf("%s/%s: %w", maintainer.InstallationID(), maintainer.ContributionID, err)))
+		}
 	}
-	contribution, found := installed.Selected.Contribution(source.Contribution)
-	if !found || !installed.Installation.ServerEnabled(contribution.Server) {
-		return plugin.ErrUnavailable
-	}
-	binding, err := plugins.BindContribution(installed, contribution)
-	if err != nil {
-		return err
-	}
-	handler, found := m.handlers[binding.Contract]
-	if !found {
-		return errors.New("run maintenance: unsupported contribution contract")
-	}
-	return handler(ctx, binding, plan, work)
+	return nil
 }
 
-func selectedMaintainer(snapshot plugin.Snapshot, contribution plugin.Contribution, selections []plugin.ProviderSelection) bool {
-	roles := contribution.SelectionRoles()
-	return len(roles) == 0 || slices.ContainsFunc(selections, func(selection plugin.ProviderSelection) bool {
-		current := selection.Snapshot()
-		return current.Matches(snapshot, contribution)
-	})
-}
-
-func maintenanceInvocation(ctx context.Context, method string, plan runs.MaintenancePlan, source plugins.ContributionBinding) context.Context {
-	return operation.Start(ctx, extension.Automatic, method,
-		plan.RunID.String()+"/"+source.InstallationID().String()+"/"+source.ContributionID.String())
+func (m *RunMaintenance) tell(ctx context.Context, maintainer plugins.ContributionBinding, work run.CompletedWork) error {
+	// The provider calls made meanwhile are attributed to the Session.
+	ctx = executionctx.WithSessionScope(ctx, work.SessionID, "")
+	ctx = operation.Start(ctx, extension.Automatic, m.complete.Method().Name(),
+		work.RunID.String()+"/"+maintainer.InstallationID().String()+"/"+maintainer.ContributionID.String())
+	_, err := invokeResolvedCommand(ctx, m.commands, m.complete, runmaintenance.CompletedRun{
+		RunID: work.RunID.String(), SessionID: work.SessionID.String(), FinishedAt: work.FinishedAt,
+		ToolCalls: work.ToolCalls, Compacted: work.Compacted,
+	}, boundTo(maintainer))
+	return err
 }

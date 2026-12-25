@@ -28,7 +28,7 @@ type interactionModelContextReducer struct {
 	state        interactionModelContextState
 	session      *interactionSession
 	start        runs.RootExecutionStart
-	instructions []corechat.Message
+	instructions corechat.Message
 	catalog      []corechat.Message
 	rebind       func([]corechat.Message) error
 	counter      modelContextInputTokenCounter
@@ -39,7 +39,7 @@ func newInteractionModelContextReducer(
 	state interactionModelContextState,
 	session *interactionSession,
 	start runs.RootExecutionStart,
-	instructions []corechat.Message,
+	instructions corechat.Message,
 	manifest toolset.Manifest,
 	counter modelContextInputTokenCounter,
 ) *interactionModelContextReducer {
@@ -48,7 +48,7 @@ func newInteractionModelContextReducer(
 		state:        state,
 		session:      session,
 		start:        start,
-		instructions: cloneChatMessages(instructions),
+		instructions: instructions,
 		catalog:      deferredCatalogMessage(manifest),
 		rebind:       manifest.RebindDisclosures,
 		counter:      counter,
@@ -98,20 +98,12 @@ func (i *interactionModelContextReducer) validateContextSources(ctx context.Cont
 	if !slices.EqualFunc(activations, i.session.compositionActivations, plugin.Activation.Equal) {
 		return plugin.ErrStale
 	}
-	prefixMatches, err := sameInteractionMessages(
-		request.Messages[:min(len(request.Messages), len(i.instructions))],
-		i.instructions,
-	)
+	instructed, err := sameInteractionMessages(request.Messages[:min(len(request.Messages), 1)], []corechat.Message{i.instructions})
 	if err != nil {
 		return err
 	}
-	if len(request.Messages) <= len(i.instructions) || !prefixMatches {
-		return fmt.Errorf(
-			"execution: model context no longer starts with its frozen instructions (messages=%d instructions=%d prefix_matches=%t)",
-			len(request.Messages),
-			len(i.instructions),
-			prefixMatches,
-		)
+	if !instructed || len(request.Messages) == 1 {
+		return fmt.Errorf("execution: model context lost its frozen instructions or its conversation (messages=%d)", len(request.Messages))
 	}
 	return nil
 }
@@ -130,21 +122,8 @@ func (i *interactionModelContextReducer) prepareContextView(ctx context.Context,
 	if err != nil {
 		return nil, modelRequestContext{}, nil, err
 	}
-	var material []corechat.Message
-	if len(i.session.modelContexts) > 0 {
-		userMessage, err := originalUserMessage(request.Messages)
-		if err != nil {
-			return nil, modelRequestContext{}, nil, err
-		}
-		material, err = i.session.callComposition.PrepareContext(calling, i.session.modelContexts, i.start.ModelSelection, model.Interaction, request.Clone(), userMessage, tail)
-		if err != nil {
-			return nil, modelRequestContext{}, nil, err
-		}
-	}
-	instructions := request.Messages[:len(i.instructions)]
-	candidate := slices.Clip(request.Messages[len(instructions):])
-	contextView := modelRequestContext{request: request, instructions: instructions, tail: append(cloneChatMessages(tail), cloneChatMessages(material)...)}
-	return calling, contextView, candidate, nil
+	contextView := modelRequestContext{request: request, instructions: request.Messages[:1], tail: tail}
+	return calling, contextView, slices.Clip(request.Messages[1:]), nil
 }
 
 // compactContext retains the reduced history and commits the request the call

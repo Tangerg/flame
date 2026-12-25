@@ -103,7 +103,6 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "frozen-model")
 	cfg.approvalMode = approval.ModeYolo
-	cfg.maintenance = noMaintenance{}
 	r := poMCPOpen(t, cfg)
 	installed := activateModelProviders(r)
 	configure := func(endpoint, key, command string) {
@@ -196,7 +195,6 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai", "gpt-5.6-sol")
-	cfg.maintenance = noMaintenance{}
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
 	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, "openai").Version,
@@ -264,7 +262,6 @@ func TestFailedModelCallLeavesTheSessionReady(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection("openai", completedResponsesModel)
-	cfg.maintenance = noMaintenance{}
 	r := poMCPOpen(t, cfg)
 	activateModelProviders(r)
 	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, "openai").Version,
@@ -348,7 +345,6 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, "model-test")
-	cfg.maintenance = noMaintenance{}
 	runtime := poMCPOpen(t, cfg)
 	installed := runtime.installAndInspect(source, fixtureCommandKey("install-provider"))
 	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(installed.ID, true), fixtureCommandKey("enable-provider"))
@@ -404,7 +400,6 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, "model-test")
-	cfg.maintenance = noMaintenance{}
 	r := poMCPOpen(t, cfg)
 	installed := r.installAndInspect(source, fixtureCommandKey("install-provider"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-provider"))

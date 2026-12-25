@@ -1,11 +1,13 @@
 package routing
 
 import (
+	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
@@ -17,10 +19,37 @@ var (
 
 const MaxRules = 3
 
+// Rule sends every request of one use to a model. With a ceiling it sends only
+// the requests that fit it.
 type Rule struct {
-	Use       model.Use              `json:"use"`
-	Selection model.Selection        `json:"selection"`
-	Ceiling   *model.SelectionLimits `json:"ceiling,omitzero"`
+	Use       model.Use       `json:"use"`
+	Selection model.Selection `json:"selection"`
+	Ceiling   *Ceiling        `json:"ceiling,omitzero"`
+}
+
+type Ceiling struct {
+	MaxRequestBytes int64 `json:"maxRequestBytes" jsonschema:"minimum=1"`
+	MaxOutputTokens int64 `json:"maxOutputTokens" jsonschema:"minimum=1"`
+}
+
+// A conversation outgrows the request that opens it, so its first request says
+// nothing about the ones that follow.
+func (c Ceiling) validate(use model.Use) error {
+	if use == model.Interaction {
+		return errors.New("model router: a conversation has no ceiling")
+	}
+	if c.MaxRequestBytes <= 0 || c.MaxOutputTokens <= 0 {
+		return errors.New("model router: a ceiling requires positive limits")
+	}
+	return nil
+}
+
+func (c Ceiling) admits(request *chat.Request) (bool, error) {
+	if output := request.Options.MaxOutputTokens; output == nil || *output > c.MaxOutputTokens {
+		return false, nil
+	}
+	encoded, err := json.Marshal(request)
+	return err == nil && int64(len(encoded)) <= c.MaxRequestBytes, err
 }
 
 type Snapshot struct {
@@ -57,7 +86,7 @@ func Restore(snapshot Snapshot) (Policy, error) {
 			return Policy{}, ErrInvalidPolicy.Wrap(err)
 		}
 		if rule.Ceiling != nil {
-			if err := (model.SelectionContext{Use: rule.Use, Limits: rule.Ceiling}).Validate(); err != nil {
+			if err := rule.Ceiling.validate(rule.Use); err != nil {
 				return Policy{}, ErrInvalidPolicy.Wrap(err)
 			}
 		}
@@ -83,29 +112,26 @@ func (p Policy) Replace(expected int64, rules []Rule) (Policy, error) {
 	return Restore(Snapshot{Revision: p.revision + 1, Rules: rules})
 }
 
-func (p Policy) Select(context model.SelectionContext, proposed model.Selection) (model.Selection, error) {
+func (p Policy) Select(use model.Use, proposed model.Selection, request *chat.Request) (model.Selection, error) {
 	if p.revision < 1 {
 		return model.Selection{}, ErrInvalidPolicy
 	}
-	if err := context.Validate(); err != nil {
-		return model.Selection{}, err
-	}
-	if err := proposed.ValidateExact(); err != nil {
-		return model.Selection{}, err
-	}
 	for _, rule := range p.rules {
-		if rule.Use != context.Use {
+		if rule.Use != use {
 			continue
 		}
-		if rule.Ceiling == nil || within(context.Limits, *rule.Ceiling) {
+		if rule.Ceiling == nil {
+			return rule.Selection, nil
+		}
+		admitted, err := rule.Ceiling.admits(request)
+		if err != nil {
+			return model.Selection{}, err
+		}
+		if admitted {
 			return rule.Selection, nil
 		}
 	}
 	return proposed, nil
-}
-
-func within(limits *model.SelectionLimits, ceiling model.SelectionLimits) bool {
-	return limits != nil && limits.InputKind == ceiling.InputKind && limits.MaxInputBytes <= ceiling.MaxInputBytes && limits.MaxOutputTokens <= ceiling.MaxOutputTokens
 }
 
 func cloneRules(rules []Rule) []Rule {

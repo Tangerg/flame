@@ -110,7 +110,6 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	upstream := httptest.NewServer(http.HandlerFunc(serveCompletedResponses))
 	t.Cleanup(upstream.Close)
 	cfg := testRuntimeConfig(t)
-	cfg.maintenance = noMaintenance{}
 	var material string
 	if scope != protocol.RollbackHistory {
 		material = prepareRollbackWorkspace(t, &cfg, originalFile)
@@ -241,7 +240,6 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 // checkpoints and returns the file the scenario edits.
 func prepareRollbackWorkspace(t *testing.T, cfg *assemblyConfig, original string) string {
 	t.Helper()
-	cfg.maintenance = nil
 	cfg.checkpointDir = filepath.Join(cfg.stores.DataDirectory, "checkpoints")
 	if output, err := exec.CommandContext(t.Context(), "git", "-C", cfg.defaultWorkspacePath, "init", "--quiet").CombinedOutput(); err != nil {
 		t.Fatalf("initialize disposable workspace: %v\n%s", err, output)

@@ -12,17 +12,17 @@ import (
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
 
 // SkillSelection is what a Run chose to read when it started. The Run keeps
 // it, so no later provider, release or directory replaces a choice.
 type SkillSelection struct {
-	Choices  []skilllearning.Choice
+	Choices  []skillprovider.Choice
 	Packages []plugin.Dependency
 }
 
-type DiscoverSkills func(context.Context, skilllearning.Candidates) (skilllearning.Catalog, error)
+type DiscoverSkills func(context.Context, skillprovider.Candidates) (skillprovider.Catalog, error)
 
 type SkillSources struct {
 	Packages PackageSkills
@@ -37,19 +37,19 @@ func (s SkillSources) Validate() error {
 }
 
 type candidates struct {
-	readers map[skilllearning.Choice]selectedSkill
-	items   []skilllearning.Candidate
+	readers map[skillprovider.Choice]selectedSkill
+	items   []skillprovider.Candidate
 	// copies counts the installed packages that supply each name.
 	copies map[string]int
 }
 
 func (c *candidates) add(name, source string, scope skill.Scope, reader selectedSkill) error {
-	ref := skilllearning.Choice{Name: name, Source: source}
+	ref := skillprovider.Choice{Name: name, Source: source}
 	if _, exists := c.readers[ref]; exists {
 		return errors.New("skill discovery: duplicate admitted source")
 	}
 	c.readers[ref] = reader
-	c.items = append(c.items, skilllearning.Candidate{Name: name, Source: source, Scope: scope})
+	c.items = append(c.items, skillprovider.Candidate{Name: name, Source: source, Scope: scope})
 	if scope == skill.Installation {
 		c.copies[name]++
 	}
@@ -97,14 +97,14 @@ func (c *candidates) bundles(bundles []PackageSkillBundle, packages PackageSkill
 	return nil
 }
 
-func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) ([]skilllearning.Choice, error) {
+func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) ([]skillprovider.Choice, error) {
 	if len(c.items) == 0 {
 		return nil, nil
 	}
-	slices.SortFunc(c.items, func(a, b skilllearning.Candidate) int {
+	slices.SortFunc(c.items, func(a, b skillprovider.Candidate) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Source, b.Source))
 	})
-	catalog, err := discover(ctx, skilllearning.Candidates{Items: c.items})
+	catalog, err := discover(ctx, skillprovider.Candidates{Items: c.items})
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) ([]ski
 
 // read leaves out a chosen Skill whose directory is gone, so that a waiting
 // Run resumes and is told that the Skill no longer exists.
-func (c *candidates) read(choices []skilllearning.Choice) map[string]selectedSkill {
+func (c *candidates) read(choices []skillprovider.Choice) map[string]selectedSkill {
 	byName := make(map[string]selectedSkill, len(choices))
 	for _, choice := range choices {
 		reader, found := c.readers[choice]

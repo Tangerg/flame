@@ -1,8 +1,8 @@
-# `flame.model-router.v1`
+# `flame.model-router.v2`
 
-Contract digest: `c3a4c93ba94681cb02e45c7a4be845dd11d023b7b972a9670773667de96e3d3a`
+Contract digest: `26a784b45a874452a52cb732af7dca04c344352d7c11a08fbbef93ed7ee99481`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
-| `flame.model-router/get-policy.v1` | query | installation | Inspect the private routing policy and revision before editing. |
-| `flame.model-router/replace-policy.v1` | command | installation | Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling. |
+| `flame.model-router/get-policy.v2` | query | installation | Inspect the private routing policy and revision before editing. |
+| `flame.model-router/replace-policy.v2` | command | installation | Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional ceiling its requests must fit. |

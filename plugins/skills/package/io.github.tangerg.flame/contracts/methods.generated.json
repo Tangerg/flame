@@ -1,21 +1,5 @@
 [
   {
-    "name": "flame.skill-learning/archive.v2",
-    "kind": "query",
-    "target": "installation",
-    "description": "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival.",
-    "input": "schema.json#/$defs/ArchiveV2Input",
-    "output": "schema.json#/$defs/ArchiveV2Output"
-  },
-  {
-    "name": "flame.skill-learning/mine.v2",
-    "kind": "command",
-    "target": "installation",
-    "description": "Mine a completed Run using bounded collaborators. Open a review of an admitted proposal under this command.",
-    "input": "schema.json#/$defs/MineV2Input",
-    "output": "schema.json#/$defs/MineV2Output"
-  },
-  {
     "name": "flame.skills/approve.v1",
     "kind": "command",
     "target": "installation",
@@ -32,12 +16,12 @@
     "output": "schema.json#/$defs/DiscoverV1Output"
   },
   {
-    "name": "flame.skills/propose.v1",
+    "name": "flame.skills/propose.v2",
     "kind": "command",
     "target": "installation",
     "description": "Open a review of a draft under its originating command. It replaces the open review of the same skill in the same library.",
-    "input": "schema.json#/$defs/ProposeV1Input",
-    "output": "schema.json#/$defs/ProposeV1Output"
+    "input": "schema.json#/$defs/ProposeV2Input",
+    "output": "schema.json#/$defs/ProposeV2Output"
   },
   {
     "name": "flame.skills/reject.v1",
@@ -48,19 +32,19 @@
     "output": "schema.json#/$defs/RejectV1Output"
   },
   {
-    "name": "flame.skills/review.v1",
+    "name": "flame.skills/review.v2",
     "kind": "query",
     "target": "installation",
     "description": "Read one review with its complete draft and the decision made on it.",
-    "input": "schema.json#/$defs/ReviewV1Input",
-    "output": "schema.json#/$defs/ReviewV1Output"
+    "input": "schema.json#/$defs/ReviewV2Input",
+    "output": "schema.json#/$defs/ReviewV2Output"
   },
   {
-    "name": "flame.skills/reviews.v1",
+    "name": "flame.skills/reviews.v2",
     "kind": "query",
     "target": "installation",
-    "description": "List the reviews of the admitted libraries, including the decided ones.",
-    "input": "schema.json#/$defs/ReviewsV1Input",
-    "output": "schema.json#/$defs/ReviewsV1Output"
+    "description": "List the reviews of the user's library and of one repository, including the decided ones.",
+    "input": "schema.json#/$defs/ReviewsV2Input",
+    "output": "schema.json#/$defs/ReviewsV2Output"
   }
 ]
