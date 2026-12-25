@@ -43,7 +43,7 @@ func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, pl
 	if err != nil {
 		return workspaceapp.FilePage{}, err
 	}
-	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
+	defer func() { err = errors.Join(err, catalog.scope.directories.Close()) }()
 	return catalog.listEntries(ctx, b.repository(ctx), plan)
 }
 

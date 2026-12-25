@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -44,7 +42,7 @@ func (b FileBrowser) SearchFiles(ctx context.Context, root session.Workspace, se
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
+	defer func() { err = errors.Join(err, catalog.scope.directories.Close()) }()
 	slices.Sort(catalog.paths)
 	entries := make([]workspaceapp.FileEntry, 0, len(catalog.paths))
 	for _, candidate := range catalog.paths {
@@ -75,13 +73,14 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
 	}
-	scope.handle, err = openBoundRoot(scope.root)
+	handle, err := openBoundRoot(scope.root)
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("open listing root: %w", err)
 	}
+	scope.directories = &directoryTrail{root: handle}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, scope.handle.Close())
+			err = errors.Join(err, scope.directories.Close())
 		}
 	}()
 	if insideGitMetadata(scope.physical) {
@@ -165,11 +164,11 @@ func (scope fileSelection) backstopExcluded() bool {
 }
 
 type fileSelection struct {
-	root      session.Workspace
-	logical   string
-	physical  string
-	directory bool
-	handle    *os.Root
+	root        session.Workspace
+	logical     string
+	physical    string
+	directory   bool
+	directories *directoryTrail
 }
 
 func resolveFileSelection(root session.Workspace, sub string) (fileSelection, error) {
@@ -216,30 +215,45 @@ func (scope fileSelection) selectedPath() string {
 }
 
 func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
-	_, info, err := scope.lstat(logical)
-	if info == nil || err != nil {
+	found, exists, err := scope.find(logical)
+	if !exists || err != nil {
 		return workspaceapp.FileEntry{}, false, err
 	}
-	var kind workspaceapp.FileEntryKind
-	switch {
-	case info.Mode()&os.ModeSymlink != 0:
-		kind = workspaceapp.FileEntrySymlink
-	case info.IsDir():
-		kind = workspaceapp.FileEntryDir
-	case info.Mode().IsRegular():
-		kind = workspaceapp.FileEntryFile
-	default:
-		return workspaceapp.FileEntry{}, false, nil
-	}
-	return workspaceapp.FileEntry{
-		Path: logical, Version: fileVersion(logical, info),
-		Kind:       kind,
-		SizeBytes:  info.Size(),
-		ModifiedAt: info.ModTime(),
-	}, true, nil
+	entry, listed := found.entry(logical)
+	return entry, listed, nil
 }
 
-func (scope fileSelection) lstat(logical string) (string, os.FileInfo, error) {
+type foundEntry struct {
+	path string
+	info os.FileInfo
+	// The directory that holds the entry stays open until the next lookup.
+	directory *os.Root
+}
+
+func (e foundEntry) name() string { return path.Base(e.path) }
+
+// Pipes, sockets and devices are not entries of a workspace.
+func (e foundEntry) entry(logical string) (workspaceapp.FileEntry, bool) {
+	var kind workspaceapp.FileEntryKind
+	switch {
+	case e.info.Mode()&os.ModeSymlink != 0:
+		kind = workspaceapp.FileEntrySymlink
+	case e.info.IsDir():
+		kind = workspaceapp.FileEntryDir
+	case e.info.Mode().IsRegular():
+		kind = workspaceapp.FileEntryFile
+	default:
+		return workspaceapp.FileEntry{}, false
+	}
+	return workspaceapp.FileEntry{
+		Path: logical, Version: fileVersion(logical, e.info),
+		Kind:       kind,
+		SizeBytes:  e.info.Size(),
+		ModifiedAt: e.info.ModTime(),
+	}, true
+}
+
+func (scope fileSelection) find(logical string) (foundEntry, bool, error) {
 	physical := logical
 	if scope.logical != scope.physical {
 		if !scope.directory && logical == scope.logical {
@@ -247,51 +261,27 @@ func (scope fileSelection) lstat(logical string) (string, os.FileInfo, error) {
 		} else {
 			relative, ok := listingRelativePath(logical, scope.logical)
 			if !ok {
-				return "", nil, nil
+				return foundEntry{}, false, nil
 			}
 			physical = path.Join(scope.physical, relative)
 		}
 	}
-	info, err := scope.handle.Lstat(filepath.FromSlash(physical))
+	directory, exists, err := scope.directories.enter(path.Dir(physical))
+	if err != nil {
+		return foundEntry{}, false, fmt.Errorf("inspect %q: %w", logical, err)
+	}
+	if !exists {
+		return foundEntry{}, false, nil
+	}
+	info, err := directory.Lstat(path.Base(physical))
 	if errors.Is(err, os.ErrNotExist) {
 		// git ls-files includes tracked deletions.
-		return "", nil, nil
+		return foundEntry{}, false, nil
 	}
 	if err != nil {
-		return "", nil, fmt.Errorf("inspect %q: %w", logical, err)
+		return foundEntry{}, false, fmt.Errorf("inspect %q: %w", logical, err)
 	}
-	return physical, info, nil
-}
-
-func readDirectoryEntries(root *os.Root, directory string, limit int) (_ []fs.DirEntry, err error) {
-	if limit < 0 {
-		return nil, errors.New("workspace: directory entry limit must not be negative")
-	}
-	name := rootPath(directory)
-	dir, _, err := filesystem.OpenDirectoryAt(root, name)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) || errors.Is(err, filesystem.ErrNotDirectory) || errors.Is(err, filesystem.ErrChanged) {
-			return nil, fmt.Errorf("%w: %q: %w", workspaceapp.ErrWorkspaceChanged, directory, err)
-		}
-		return nil, fmt.Errorf("list %q: %w", directory, err)
-	}
-	defer func() {
-		if closeErr := dir.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close listing directory %q: %w", directory, closeErr))
-		}
-	}()
-
-	// Read one sentinel entry beyond the contract limit. os.ReadDir(directory)
-	// would materialize an unbounded directory before the safety policy had a
-	// chance to reject it.
-	children, err := dir.ReadDir(limit + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("list %q: %w", directory, err)
-	}
-	if len(children) > limit {
-		return nil, workspaceapp.ErrFileListTooLarge
-	}
-	return children, nil
+	return foundEntry{path: physical, info: info, directory: directory}, true, nil
 }
 
 func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, maximumEntries int) ([]string, error) {
@@ -305,7 +295,7 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 		directory := pendingDirectories[0]
 		pendingDirectories[0] = ""
 		pendingDirectories = pendingDirectories[1:]
-		children, err := readDirectoryEntries(scope.handle, directory, maximumEntries-visitedEntries)
+		children, err := scope.directories.read(directory, maximumEntries-visitedEntries)
 		if err != nil {
 			return nil, err
 		}

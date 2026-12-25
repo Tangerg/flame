@@ -33,14 +33,14 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, 
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory root: %w", err)
 	}
-	defer func() { err = errors.Join(err, handle.Close()) }()
+	scope.directories = &directoryTrail{root: handle}
+	defer func() { err = errors.Join(err, scope.directories.Close()) }()
 	name := rootPath(scope.physical)
 	directory, info, err := filesystem.OpenDirectoryAt(handle, name)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory page: %w", err)
 	}
 	defer func() { err = errors.Join(err, directory.Close()) }()
-	scope.handle = handle
 	result, err := scope.readPage(ctx, b.repository(ctx), directory, plan, fileVersion(name, info))
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
@@ -164,14 +164,14 @@ func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory
 			if entry.Name() != git.MetadataDirectory {
 				// A child can be rewritten without updating its parent directory timestamp.
 				name := path.Join(scope.logical, entry.Name())
-				_, info, err := scope.lstat(name)
+				found, exists, err := scope.find(name)
 				if err != nil {
 					return nil, err
 				}
-				if info == nil {
+				if !exists {
 					return nil, workspaceapp.ErrWorkspaceChanged
 				}
-				if _, err := io.WriteString(digest, fileVersion(name, info)); err != nil {
+				if _, err := io.WriteString(digest, fileVersion(name, found.info)); err != nil {
 					return nil, err
 				}
 			}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"math"
 	pathpkg "path"
-	"path/filepath"
 	"slices"
 	"unicode/utf8"
 
@@ -41,7 +40,7 @@ func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input wor
 	if err != nil {
 		return workspaceapp.GrepResult{}, err
 	}
-	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
+	defer func() { err = errors.Join(err, catalog.scope.directories.Close()) }()
 	var entries map[string]workspaceapp.FileEntry
 	var revision string
 	index := 0
@@ -111,17 +110,22 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 	if cause := frame.ContextError(search.ctx); cause != nil {
 		return false, cause
 	}
-	path, info, err := search.scope.lstat(logical)
+	found, exists, err := search.scope.find(logical)
 	if err != nil {
 		return false, err
 	}
-	entry, exists := search.entries[logical]
-	if search.plan.Position != nil && (exists != (info != nil) || exists && entry.Version != fileVersion(logical, info)) {
+	var current workspaceapp.FileEntry
+	if exists {
+		current, exists = found.entry(logical)
+	}
+	entry := search.entries[logical]
+	if search.plan.Position != nil && entry.Version != current.Version {
 		return false, workspaceapp.ErrWorkspaceChanged
 	}
-	if info == nil {
+	if !exists {
 		return true, nil
 	}
+	path, info := found.path, found.info
 	if search.plan.Names {
 		search.result.Coverage.ScannedFiles++
 		if search.plan.Pattern.MatchString(pathpkg.Base(logical)) {
@@ -140,8 +144,7 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 	if info.Size() > search.remainingSource {
 		return false, nil
 	}
-	name := filepath.FromSlash(path)
-	file, opened, err := filesystem.OpenFileAtExpected(search.scope.handle, name, info, workspaceapp.MaxGrepFileBytes)
+	file, opened, err := filesystem.OpenFileAtExpected(found.directory, found.name(), info, workspaceapp.MaxGrepFileBytes)
 	if err != nil {
 		return false, fmt.Errorf("workspace: open search file %q: %w", path, err)
 	}
@@ -159,7 +162,7 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 		matchLimit,
 		resultBytes,
 	)
-	verifyErr := filesystem.VerifyAtVersion(file, opened, search.scope.handle, name)
+	verifyErr := filesystem.VerifyAtVersion(file, opened, found.directory, found.name())
 	if verifyErr != nil {
 		verifyErr = fmt.Errorf("workspace: verify search file %q after reading: %w", path, verifyErr)
 	}
