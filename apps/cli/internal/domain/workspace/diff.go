@@ -15,7 +15,6 @@ type Change struct {
 	Added        *int
 	Removed      *int
 	Binary       bool
-	NonUTF8Patch bool
 }
 
 type DiffRequest struct {
@@ -57,6 +56,8 @@ func (d DiffRequest) Validate() error {
 type FileDiff struct {
 	Change
 	Rows []protocol.DiffRow
+	// Reason says why there are no rows.
+	Reason protocol.DiffReason
 }
 
 type Diff struct {
@@ -79,8 +80,8 @@ func (d Diff) Validate() error {
 			return fmt.Errorf("file diff %d repeats path %q", index, file.Path)
 		}
 		paths[file.Path] = struct{}{}
-		if file.Binary && len(file.Rows) != 0 {
-			return fmt.Errorf("file diff %d: binary file has text rows", index)
+		if file.Reason != "" && len(file.Rows) != 0 {
+			return fmt.Errorf("file diff %d has rows although its reason is %q", index, file.Reason)
 		}
 	}
 	return nil

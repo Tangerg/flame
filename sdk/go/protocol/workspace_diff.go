@@ -57,6 +57,8 @@ const (
 	DiffReasonEmpty    DiffReason = "empty"
 	DiffReasonSummary  DiffReason = "summary"
 	DiffReasonNonUTF8  DiffReason = "nonUtf8"
+	// DiffReasonRepository stands for a folder with a repository of its own.
+	DiffReasonRepository DiffReason = "repository"
 )
 
 //flame:enum

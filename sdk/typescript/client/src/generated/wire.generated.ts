@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.4e579cabced66fc5219b79b2a12bc559bd19c17ed3e772c88cf0a3f4f478dd80";
+export const PROTOCOL_VERSION = "flame.rpc.3f943294216105770bf094df55ecc3df212ddc6e0b822e1d75deda7c8a628786";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -1038,7 +1038,7 @@ export interface DiffFile {
 
 export type DiffFormat = "unified" | "rows" | "summary";
 
-export type DiffReason = "binary" | "conflict" | "empty" | "summary" | "nonUtf8";
+export type DiffReason = "binary" | "conflict" | "empty" | "summary" | "nonUtf8" | "repository";
 
 export type DiffRow =
   | { kind: "hunk"; noNewline: boolean; text: string }
@@ -3957,7 +3957,7 @@ export const WIRE_ENUMS = {
   DeliveryOrigin: ["opening", "response", "steer"],
   DependencyState: ["satisfied", "optionalEmpty", "missing"],
   DiffFormat: ["unified", "rows", "summary"],
-  DiffReason: ["binary", "conflict", "empty", "summary", "nonUtf8"],
+  DiffReason: ["binary", "conflict", "empty", "summary", "nonUtf8", "repository"],
   DiffRowKind: ["hunk", "context", "added", "deleted"],
   DraftUnavailable: ["expired", "revoked", "removed", "noOpening"],
   ExportFormat: ["archive", "trajectory", "markdown"],

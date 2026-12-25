@@ -675,7 +675,13 @@ change on its own remains available.
 
 Workspace content search opens candidate files as needed under one captured
 root. Its `remainingPaths` coverage counts uninspected catalog paths, including
-tracked paths whose current existence has yet to be checked.
+tracked paths whose current existence has yet to be checked. A file or folder
+that cannot be opened counts as skipped and does not stop a search or a listing
+of the files beside it.
+
+A comparison names an untracked repository inside the working tree by its
+folder, with the diff reason `repository`. Its files belong to that repository.
+A handoff of a task worktree still refuses it, because no patch can carry it.
 
 Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
 Handoff requires a current preview of the original branch and commit. An

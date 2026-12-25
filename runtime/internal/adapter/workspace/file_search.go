@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	pathpkg "path"
 	"slices"
@@ -71,6 +72,10 @@ func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input wor
 		remainingSource: int64(workspaceapp.MaxGrepSourceBytes),
 		collectMatches:  true,
 	}
+	if position := input.Position; position == nil || position.Index == 0 && position.Line == 0 {
+		// No later page has a path to report them for.
+		search.result.Coverage.SkippedFiles = catalog.closed
+	}
 	for ; index < len(catalog.paths); index++ {
 		if !search.wantsMore() {
 			break
@@ -111,6 +116,10 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 		return false, cause
 	}
 	found, exists, err := search.scope.find(logical)
+	if errors.Is(err, fs.ErrPermission) {
+		search.result.Coverage.SkippedFiles++
+		return true, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -145,6 +154,10 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 		return false, nil
 	}
 	file, opened, err := filesystem.OpenFileAtExpected(found.directory, found.name(), info, workspaceapp.MaxGrepFileBytes)
+	if errors.Is(err, fs.ErrPermission) {
+		search.result.Coverage.SkippedFiles++
+		return true, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("workspace: open search file %q: %w", path, err)
 	}

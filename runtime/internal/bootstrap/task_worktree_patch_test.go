@@ -173,17 +173,10 @@ func TestWorkspacePatchRefusesUntrackedRepository(t *testing.T) {
 		t.Fatalf("untracked paths = %q; want one untracked repository directory", paths)
 	}
 
-	for _, query := range []struct {
-		method delivery.Name
-		input  any
-	}{
-		{delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}},
-		{delivery.WorkspaceChangesList, protocol.ListChangesRequest{WorkspaceID: task.WorkspaceID, Mode: protocol.CompareAll}},
-	} {
-		result := r.Endpoint().Invoke(t.Context(), query.method, query.input, protocol.CommandOptions{})
-		if !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name+"/") {
-			t.Errorf("%s with an untracked repository = %+v, %v; want explicit patch refusal", query.method, result.Value, result.Failure)
-		}
+	request := protocol.TaskKey{TaskID: task.ID, Version: task.Version}
+	result := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesPreview, request, protocol.CommandOptions{})
+	if !errors.Is(result.Failure, protocol.ErrInvalidParams) || !strings.Contains(result.Failure.Error(), name) {
+		t.Errorf("handoff with an untracked repository = %+v, %v; want explicit patch refusal", result.Value, result.Failure)
 	}
 	if err := os.Rename(nested, filepath.Join(t.TempDir(), name)); err != nil {
 		t.Fatal(err)
@@ -192,7 +185,7 @@ func TestWorkspacePatchRefusesUntrackedRepository(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, empty), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
+	preview := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
 	if !strings.Contains(readTaskPatch(t, r, preview), empty) {
 		t.Fatalf("handoff omitted the ordinary empty file: %q", readTaskPatch(t, r, preview))
 	}

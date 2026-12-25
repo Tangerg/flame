@@ -60,6 +60,55 @@ func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testin
 	}
 }
 
+func TestWorkspaceChangesNameTheRepositoriesInside(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	bare, _ := taskWorktreeTestRepository(t)
+	write := func(root, path, contents string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(source, "tracked.txt", "one\n")
+	git("add", "--", "tracked.txt")
+	git("commit", "--quiet", "-m", "start")
+	write(source, "tracked.txt", "two\n")
+	const committed, fresh = "vendored/committed", "fresh"
+	for _, inside := range []string{filepath.Join(source, committed), filepath.Join(source, fresh), filepath.Join(bare, fresh)} {
+		write(inside, "inside.txt", "inside\n")
+		git("-C", inside, "init", "--quiet", "--template=")
+	}
+	git("-C", filepath.Join(source, committed), "add", "--all")
+	git("-C", filepath.Join(source, committed), "commit", "--quiet", "-m", "inside")
+
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	request := protocol.GetDiffRequest{WorkspaceID: testWorkspaceID(t, r.api, source), Mode: protocol.CompareUnstaged, Format: protocol.DiffFormatRows}
+	compared, err := r.api.query[*protocol.Diff](t.Context(), delivery.WorkspaceDiffGet, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown []string
+	for _, file := range compared.Files {
+		shown = append(shown, fmt.Sprintf("%s %s %s %d", file.Change.Path, file.Change.Kind, file.Reason, len(file.Rows)))
+	}
+	if want := []string{fresh + " untracked repository 0", "tracked.txt modified  3", committed + " untracked repository 0"}; !slices.Equal(shown, want) {
+		t.Fatalf("changes beside two repositories = %q; want %q", shown, want)
+	}
+	if err := os.RemoveAll(filepath.Join(source, fresh)); err != nil {
+		t.Fatal(err)
+	}
+	request.Revision = compared.Comparison.Revision
+	if _, err := r.api.query[*protocol.Diff](t.Context(), delivery.WorkspaceDiffGet, request); !errors.Is(err, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("the old revision still stood for a repository that is gone: %v", err)
+	}
+	if listed := r.changes(bare, protocol.CompareAll).Data; len(listed) != 1 || listed[0].Path != fresh || listed[0].Kind != protocol.ChangeUntracked || listed[0].AddedLines != nil {
+		t.Fatalf("changes of a folder with nothing but a repository = %+v", listed)
+	}
+}
+
 func (r *poMCPRuntime) changes(path string, mode protocol.ComparisonMode) *protocol.Changes {
 	r.t.Helper()
 	return r.must(delivery.WorkspaceChangesList, protocol.ListChangesRequest{WorkspaceID: testWorkspaceID(r.t, r.api, path), Mode: mode}, "").(*protocol.Changes)

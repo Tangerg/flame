@@ -261,7 +261,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 			break
 		}
 		remaining -= len(file.Rows)
-		result.Files = append(result.Files, workspace.FileDiff{Change: projectChange(file.Change), Rows: file.Rows})
+		result.Files = append(result.Files, workspace.FileDiff{Change: projectChange(file.Change), Rows: file.Rows, Reason: file.Reason})
 	}
 	result.Patch = text.String()
 	return result, result.Validate()
@@ -456,5 +456,5 @@ func projectWorkspaceSummary(value protocol.Workspace) workspace.Summary {
 }
 
 func projectChange(value protocol.FileChange) workspace.Change {
-	return workspace.Change{Path: value.Path, Status: value.Kind, PreviousPath: value.OldPath, Added: value.AddedLines, Removed: value.DeletedLines, Binary: value.Binary, NonUTF8Patch: value.NonUTF8}
+	return workspace.Change{Path: value.Path, Status: value.Kind, PreviousPath: value.OldPath, Added: value.AddedLines, Removed: value.DeletedLines, Binary: value.Binary}
 }

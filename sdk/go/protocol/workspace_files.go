@@ -129,8 +129,10 @@ type Match struct {
 
 type Search struct {
 	Page[Match]
-	Revision       string        `json:"revision"`
-	ScannedPaths   int           `json:"scannedPaths"`
+	Revision     string `json:"revision"`
+	ScannedPaths int    `json:"scannedPaths"`
+	// SkippedFiles counts files that are too large or not text, and files and
+	// folders that cannot be opened.
 	SkippedFiles   int           `json:"skippedFiles"`
 	SourceBytes    string        `json:"sourceBytes"`
 	RemainingPaths int           `json:"remainingPaths"`

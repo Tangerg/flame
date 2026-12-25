@@ -44,6 +44,8 @@ func (s *Handler) verifyFileRead(ctx context.Context, id string, err error) erro
 	switch {
 	case errors.Is(err, filesystem.ErrChanged):
 		return protocol.ErrWorkspaceChanged
+	case errors.Is(err, fs.ErrPermission):
+		return protocol.NewFailure(protocol.ErrForbidden, "permission denied", err)
 	case err != nil && !missing:
 		return wireWorkspaceError(err)
 	}

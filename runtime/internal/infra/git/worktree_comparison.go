@@ -69,6 +69,9 @@ func (comparison worktreeComparison) read(ctx context.Context, command process.E
 			if err != nil {
 				return process.Result{}, err
 			}
+			if len(files.repositories) > 0 {
+				return process.Result{}, fmt.Errorf("%w: repository %q inside the working tree", ErrUnpatchablePath, files.repositories[0])
+			}
 			if untracked, err = files.admit(query); err != nil {
 				return process.Result{}, err
 			}
@@ -82,8 +85,9 @@ func (comparison worktreeComparison) read(ctx context.Context, command process.E
 	return worktreeComparisonOutput{data: data, untracked: untracked}, nil
 }
 
-// unindexedFiles are what the index alone would report wrongly.
-type unindexedFiles struct{ unchangedLFS, untracked []string }
+// unindexedFiles are what the index alone would report wrongly. Git keeps a
+// repository inside the working tree to itself and names only its folder.
+type unindexedFiles struct{ unchangedLFS, untracked, repositories []string }
 
 func readUnindexedFiles(query process.WorktreeQuery, dir, pathspec string) (files unindexedFiles, err error) {
 	var reads errgroup.Group
@@ -92,7 +96,7 @@ func readUnindexedFiles(query process.WorktreeQuery, dir, pathspec string) (file
 		return err
 	})
 	reads.Go(func() (err error) {
-		files.untracked, err = untrackedPaths(query, pathspec)
+		files.untracked, files.repositories, err = untrackedPaths(query, pathspec)
 		return err
 	})
 	err = reads.Wait()
@@ -114,31 +118,31 @@ func (f unindexedFiles) admit(query process.WorktreeQuery) (map[string]struct{},
 	return untracked, nil
 }
 
-func untrackedPaths(query process.WorktreeQuery, pathspec string) ([]string, error) {
+func untrackedPaths(query process.WorktreeQuery, pathspec string) (files, repositories []string, err error) {
 	args := []string{"ls-files", "--others", "--exclude-standard", "-z", "--", pathspec}
 	result, err := query(nil, args...)
 	out, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var paths []string
 	for raw := range bytes.SplitSeq(out, []byte{0}) {
 		if len(raw) == 0 {
 			continue
 		}
 		path := string(raw)
 		if !filepath.IsLocal(path) {
-			return nil, fmt.Errorf("git: untracked path %q lies outside the working tree", path)
+			return nil, nil, fmt.Errorf("git: untracked path %q lies outside the working tree", path)
 		}
-		if strings.HasSuffix(path, "/") {
-			return nil, fmt.Errorf("%w: untracked directory %q", ErrUnpatchablePath, path)
+		if len(files)+len(repositories) >= maxUntrackedDiffPaths {
+			return nil, nil, fmt.Errorf("%w: more than %d untracked diff paths", ErrResultTooLarge, maxUntrackedDiffPaths)
 		}
-		if len(paths) >= maxUntrackedDiffPaths {
-			return nil, fmt.Errorf("%w: more than %d untracked diff paths", ErrResultTooLarge, maxUntrackedDiffPaths)
+		if folder, repository := strings.CutSuffix(path, "/"); repository {
+			repositories = append(repositories, folder)
+		} else {
+			files = append(files, path)
 		}
-		paths = append(paths, path)
 	}
-	return paths, nil
+	return files, repositories, nil
 }
 
 func includeUntrackedPaths(query process.WorktreeQuery, paths []string) error {

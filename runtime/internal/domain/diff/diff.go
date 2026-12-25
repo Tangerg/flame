@@ -26,8 +26,11 @@ type Change struct {
 	PreviousPath              string
 	Binary                    bool
 	NonUTF8Patch              bool
-	Added                     int
-	Removed                   int
+	// Repository marks a folder with a repository of its own, whose files this
+	// comparison does not look into.
+	Repository bool
+	Added      int
+	Removed    int
 }
 
 type RowType string

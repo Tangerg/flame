@@ -95,6 +95,9 @@ func patchedFiles(patch string) []workspace.FileDiff {
 	for i, file := range parsed {
 		before, after := name(file.OldName), name(file.NewName)
 		change := workspace.Change{Path: after, Status: protocol.ChangeModified, Binary: file.IsBinary}
+		if file.IsBinary {
+			files[i].Reason = protocol.DiffReasonBinary
+		}
 		switch {
 		case file.IsNew || before == "":
 			change.Status = protocol.ChangeAdded
@@ -218,14 +221,22 @@ func changedSource(look terminalAppearance, file workspace.FileDiff, limit int) 
 		shown := file.Rows[:min(limit, len(file.Rows))]
 		return newDiff(look, file.Path, shown, len(file.Rows)-len(shown))
 	}
-	note := "No text changes."
-	switch {
-	case file.NonUTF8Patch:
-		note = "The change contains bytes that are not UTF-8 text."
-	case file.Binary:
-		note = "Binary file."
+	return kit.NewParagraph(withoutRows(file.Reason), look.theme.Muted)
+}
+
+func withoutRows(reason protocol.DiffReason) string {
+	switch reason {
+	case protocol.DiffReasonBinary:
+		return "Binary file."
+	case protocol.DiffReasonNonUTF8:
+		return "The change contains bytes that are not UTF-8 text."
+	case protocol.DiffReasonConflict:
+		return "This file has a merge conflict. /read shows both sides."
+	case protocol.DiffReasonRepository:
+		return "This folder is a Git repository of its own."
+	default:
+		return "No text changes."
 	}
-	return kit.NewParagraph(note, look.theme.Muted)
 }
 
 // patchText writes changes the way Git does, for a copy that can be applied.

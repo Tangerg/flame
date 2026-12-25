@@ -1477,7 +1477,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     text: text(),
   }, ["change"]),
   DiffFormat: enumOf(["unified", "rows", "summary"]),
-  DiffReason: enumOf(["binary", "conflict", "empty", "summary", "nonUtf8"]),
+  DiffReason: enumOf(["binary", "conflict", "empty", "summary", "nonUtf8", "repository"]),
   DiffRow: allOf([
     object({
       kind: ref(() => CHECKS.DiffRowKind),

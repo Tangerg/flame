@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -63,6 +64,9 @@ func (b FileBrowser) SearchFiles(ctx context.Context, root session.Workspace, se
 type fileCatalog struct {
 	scope fileSelection
 	paths []string
+	// closed counts the folders that could not be opened. What is beside them
+	// is still in the catalog.
+	closed int
 }
 
 func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspace, pattern string, includeIgnored bool) (_ fileCatalog, err error) {
@@ -93,6 +97,7 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	if len(paths) > maxListEntries {
 		return fileCatalog{}, workspaceapp.ErrFileListTooLarge
 	}
+	closed := 0
 	if !tracked {
 		switch {
 		case !includeIgnored && scope.backstopExcluded():
@@ -100,7 +105,7 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 		case !scope.directory:
 			paths = []string{scope.logical}
 		default:
-			paths, err = walkFiles(ctx, scope, includeIgnored, maxListEntries)
+			paths, closed, err = walkFiles(ctx, scope, includeIgnored, maxListEntries)
 			if err != nil {
 				return fileCatalog{}, err
 			}
@@ -118,7 +123,7 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 		}
 		paths = matches
 	}
-	return fileCatalog{scope: scope, paths: paths}, nil
+	return fileCatalog{scope: scope, paths: paths, closed: closed}, nil
 }
 
 func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspace, includeIgnored bool) ([]string, bool, error) {
@@ -219,6 +224,10 @@ func (scope fileSelection) selectedPath() string {
 
 func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
 	found, exists, err := scope.find(logical)
+	if errors.Is(err, fs.ErrPermission) {
+		// Git also lists the files of a folder that cannot be opened.
+		return workspaceapp.FileEntry{}, false, nil
+	}
 	if !exists || err != nil {
 		return workspaceapp.FileEntry{}, false, err
 	}
@@ -287,28 +296,31 @@ func (scope fileSelection) find(logical string) (foundEntry, bool, error) {
 	return foundEntry{path: physical, info: info, directory: directory}, true, nil
 }
 
-func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, maximumEntries int) ([]string, error) {
-	var files []string
+func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, maximumEntries int) (files []string, closed int, err error) {
 	pendingDirectories := []string{scope.physical}
 	visitedEntries := 0
 	for len(pendingDirectories) > 0 {
 		if err := frame.ContextError(ctx); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		directory := pendingDirectories[0]
 		pendingDirectories[0] = ""
 		pendingDirectories = pendingDirectories[1:]
 		children, more, err := scope.directories.read(directory, maximumEntries-visitedEntries)
+		if errors.Is(err, fs.ErrPermission) && directory != scope.physical {
+			closed++
+			continue
+		}
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if more {
-			return nil, workspaceapp.ErrFileListTooLarge
+			return nil, 0, workspaceapp.ErrFileListTooLarge
 		}
 		visitedEntries += len(children)
 		for _, child := range children {
 			if err := frame.ContextError(ctx); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			if child.Name() == git.MetadataDirectory {
 				continue
@@ -323,12 +335,12 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 			}
 			relative, inside := listingRelativePath(candidate, scope.physical)
 			if !inside {
-				return nil, fmt.Errorf("walk path %q is outside root %q", candidate, scope.physical)
+				return nil, 0, fmt.Errorf("walk path %q is outside root %q", candidate, scope.physical)
 			}
 			files = append(files, path.Join(scope.logical, relative))
 		}
 	}
-	return files, nil
+	return files, closed, nil
 }
 
 func listingRelativePath(file, sub string) (string, bool) {

@@ -229,6 +229,7 @@ func (DiffReason) wireEnumValues() []string {
 		string(DiffReasonEmpty),
 		string(DiffReasonSummary),
 		string(DiffReasonNonUTF8),
+		string(DiffReasonRepository),
 	}
 }
 

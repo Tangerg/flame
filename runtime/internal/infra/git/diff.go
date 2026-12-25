@@ -63,6 +63,16 @@ type comparedTrees struct {
 	entries         []byte
 	conflicts       map[string]bool
 	untracked       map[string]struct{}
+	// repositories inside the working tree are in neither tree.
+	repositories []string
+}
+
+// digest names the working tree together with what is only named in it.
+func (t comparedTrees) digest() string {
+	if t.worktree == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(append([]string{t.worktree}, t.repositories...), "\x00"))))
 }
 
 func (v treeComparison) capture(withWorktree bool) (comparedTrees, error) {
@@ -112,8 +122,13 @@ func (v treeComparison) capture(withWorktree bool) (comparedTrees, error) {
 	if err != nil {
 		return comparedTrees{}, err
 	}
+	trees.repositories = files.repositories
 	if len(entries) != 0 || len(files.untracked) != 0 {
-		if _, err := privateRead(q, nil, "add", "--all", "--", comparedPaths); err != nil {
+		added := []string{comparedPaths}
+		for _, repository := range files.repositories {
+			added = append(added, ":(exclude,literal)"+repository)
+		}
+		if _, err := privateRead(q, nulTerminated(added), "add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"); err != nil {
 			return comparedTrees{}, err
 		}
 	}
@@ -129,9 +144,7 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 		return result, err
 	}
 	result.IndexDigest = fmt.Sprintf("%x", sha256.Sum256(trees.entries))
-	if trees.worktree != "" {
-		result.TreeDigest = fmt.Sprintf("%x", sha256.Sum256([]byte(trees.worktree)))
-	}
+	result.TreeDigest = trees.digest()
 	base := baseline.Commit
 	if baseline.Type == diff.BaselineEmptyTree {
 		empty, err := privateRead(q, nil, "hash-object", "-w", "-t", "tree", "--stdin")
@@ -212,6 +225,9 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 				result.Files = append(result.Files, diff.File{Change: diff.Change{Path: path, Status: diff.StatusModified, Staged: true, Unstaged: true}})
 			}
 		}
+	}
+	for _, path := range trees.repositories {
+		result.Files = append(result.Files, diff.File{Change: diff.Change{Path: path, Status: diff.StatusUntracked, Repository: true, Unstaged: true}})
 	}
 	if len(result.Files) > v.budget.Files {
 		return result, ErrResultTooLarge

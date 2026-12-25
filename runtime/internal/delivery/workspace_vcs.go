@@ -98,7 +98,7 @@ func (s *Handler) checkCheckoutRevision(ctx context.Context, workspaceID, revisi
 
 func presentChange(comparison protocol.Comparison, value diff.Change) protocol.FileChange {
 	change := protocol.FileChange{ID: protocol.ContentDigest([]byte(comparison.Revision + "\x00" + value.PreviousPath + "\x00" + value.Path)), Path: value.Path, OldPath: value.PreviousPath, Kind: changeKinds.mustWire(value.Status), Staged: value.Staged, Unstaged: value.Unstaged, Binary: value.Binary, NonUTF8: value.NonUTF8Patch, BeforeDigest: value.BeforeDigest, AfterDigest: value.AfterDigest}
-	if !value.Binary && value.Status != diff.StatusConflict {
+	if !value.Binary && !value.Repository && value.Status != diff.StatusConflict {
 		change.AddedLines, change.DeletedLines = new(value.Added), new(value.Removed)
 	}
 	return change
@@ -200,6 +200,8 @@ func (s *Handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 			value.Reason = protocol.DiffReasonBinary
 		case file.NonUTF8Patch:
 			value.Reason = protocol.DiffReasonNonUTF8
+		case file.Repository:
+			value.Reason = protocol.DiffReasonRepository
 		case in.Format == protocol.DiffFormatSummary:
 			value.Reason = protocol.DiffReasonSummary
 		case file.Patch == "":
