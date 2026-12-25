@@ -11,24 +11,33 @@ import {
 } from "@/features/connection/application/runtimeService";
 import {
   RuntimeConnectionGeneration,
+  RuntimeProcess,
   type RuntimeServerScope,
   type RuntimeStoreObserver,
+  type RuntimeStream,
 } from "@/features/connection/public/services";
+
 interface RuntimeConnectionState {
-  connectionGeneration: RuntimeConnectionGeneration | null;
+  // The window keeps showing this process and what it can do until another one answers.
+  process: RuntimeProcess | null;
   capabilities: ServerCapabilities | null;
-  storeNamespace: string | null;
+  connection: RuntimeConnectionGeneration | null;
+  /** The last connection that heard every change. */
+  observing: RuntimeConnectionGeneration | null;
   service: RuntimeServiceSnapshot;
 }
 
 function initialConnectionState(): RuntimeConnectionState {
   return {
-    connectionGeneration: null,
+    process: null,
     capabilities: null,
-    storeNamespace: null,
+    connection: null,
+    observing: null,
     service: { phase: "checking", observation: null, failure: null },
   };
 }
+
+const storeOf = (state: RuntimeConnectionState) => state.process?.storeNamespace ?? null;
 
 export function createRuntimeConnectionProjection() {
   const useRuntimeConnectionStore = create<RuntimeConnectionState>(() => initialConnectionState());
@@ -49,11 +58,10 @@ export function createRuntimeConnectionProjection() {
     current: () => useRuntimeConnectionStore.getState().capabilities,
   };
 
-  interface RuntimeConnectionOwner extends RuntimeServerScope {
-    connectionGeneration(): RuntimeConnectionGeneration | null;
-    subscribeConnection(onChange: () => void): () => void;
+  interface RuntimeConnectionOwner extends RuntimeServerScope, RuntimeStream {
     replaceEndpoint(commit: () => void): Promise<void>;
-    reportConnectionLoss(expectedGeneration: RuntimeConnectionGeneration): void;
+    /** Tries a lost connection at once instead of after the next pause. */
+    wake(): void;
     dispose(): void;
   }
 
@@ -74,10 +82,17 @@ export function createRuntimeConnectionProjection() {
       return this.#ownsGeneration() ? this.#controller.refresh() : Promise.resolve();
     }
 
+    process(): RuntimeProcess | null {
+      return this.#ownsGeneration() ? useRuntimeConnectionStore.getState().process : null;
+    }
+
     connectionGeneration(): RuntimeConnectionGeneration | null {
-      return this.#ownsGeneration()
-        ? useRuntimeConnectionStore.getState().connectionGeneration
-        : null;
+      return this.#ownsGeneration() ? useRuntimeConnectionStore.getState().connection : null;
+    }
+
+    catalogGeneration(): RuntimeConnectionGeneration | null {
+      const connection = this.connectionGeneration();
+      return useRuntimeConnectionStore.getState().observing === connection ? connection : null;
     }
 
     subscribeConnection(onChange: () => void): () => void {
@@ -85,26 +100,27 @@ export function createRuntimeConnectionProjection() {
       let current = useRuntimeConnectionStore.getState();
       return useRuntimeConnectionStore.subscribe((state) => {
         if (!this.#ownsGeneration()) return;
-        if (
-          state.connectionGeneration === current.connectionGeneration &&
-          state.capabilities === current.capabilities
-        ) {
-          current = state;
-          return;
-        }
+        const previous = current;
         current = state;
-        onChange();
+        if (
+          state.process !== previous.process ||
+          state.connection !== previous.connection ||
+          state.observing !== previous.observing ||
+          state.capabilities !== previous.capabilities
+        )
+          onChange();
       });
     }
 
     followStore(onStore: RuntimeStoreObserver): () => void {
       if (!this.#ownsGeneration()) return () => undefined;
-      let namespace = useRuntimeConnectionStore.getState().storeNamespace;
+      let namespace = storeOf(useRuntimeConnectionStore.getState());
       onStore(namespace, null);
       return useRuntimeConnectionStore.subscribe((state) => {
-        if (!this.#ownsGeneration() || state.storeNamespace === namespace) return;
+        const next = storeOf(state);
+        if (!this.#ownsGeneration() || next === namespace) return;
         const previous = namespace;
-        namespace = state.storeNamespace;
+        namespace = next;
         onStore(namespace, previous);
       });
     }
@@ -132,17 +148,22 @@ export function createRuntimeConnectionProjection() {
       return this.#controller.replace();
     }
 
-    reportConnectionLoss(expectedGeneration: RuntimeConnectionGeneration): void {
-      if (!this.#ownsGeneration()) return;
-      const current = useRuntimeConnectionStore.getState();
-      if (current.connectionGeneration !== expectedGeneration) return;
+    openCatalogs(generation: RuntimeConnectionGeneration): void {
+      if (this.connectionGeneration() === generation)
+        useRuntimeConnectionStore.setState({ observing: generation });
+    }
 
+    reportConnectionLoss(expectedGeneration: RuntimeConnectionGeneration): void {
+      if (this.connectionGeneration() !== expectedGeneration) return;
       useRuntimeConnectionStore.setState({
-        connectionGeneration: null,
-        capabilities: null,
+        connection: null,
         service: { phase: "reconnecting", observation: null, failure: null },
       });
       this.#controller.recover();
+    }
+
+    wake(): void {
+      this.#controller.wake();
     }
 
     #ownsGeneration(): boolean {
@@ -160,19 +181,22 @@ export function createRuntimeConnectionProjection() {
     #replace(inspection: RuntimeConnectionInspection<ServerCapabilities>): void {
       if (!this.#ownsGeneration()) return;
       const current = useRuntimeConnectionStore.getState();
-      const storeNamespace = inspection.capabilities.scope;
-      const replacedStore =
-        current.storeNamespace !== null && current.storeNamespace !== storeNamespace;
-      const { processGeneration, endpoint } = inspection;
-      const connectionGeneration =
-        current.connectionGeneration?.belongsTo(processGeneration, storeNamespace, endpoint) ===
-        true
-          ? current.connectionGeneration
-          : RuntimeConnectionGeneration.forProcess(processGeneration, storeNamespace, endpoint);
+      const { processGeneration, endpoint, capabilities } = inspection;
+      const known = current.process;
+      const process =
+        known?.id === processGeneration &&
+        known.storeNamespace === capabilities.scope &&
+        known.endpoint === endpoint
+          ? known
+          : new RuntimeProcess(processGeneration, capabilities.scope, endpoint);
+      const replacedStore = known !== null && known.storeNamespace !== process.storeNamespace;
       useRuntimeConnectionStore.setState({
-        connectionGeneration,
-        capabilities: inspection.capabilities,
-        storeNamespace,
+        process,
+        capabilities,
+        connection:
+          current.connection?.process === process
+            ? current.connection
+            : new RuntimeConnectionGeneration(process),
         service: {
           phase: inspection.service.health,
           observation: inspection.service,
@@ -189,8 +213,7 @@ export function createRuntimeConnectionProjection() {
     #unavailable(failure: RuntimeServiceFailure): void {
       if (!this.#ownsGeneration()) return;
       useRuntimeConnectionStore.setState({
-        connectionGeneration: null,
-        capabilities: null,
+        connection: null,
         service: { phase: "unavailable", observation: null, failure },
       });
     }
@@ -223,11 +246,14 @@ export function createRuntimeConnectionProjection() {
     if (!owner) throw new Error("Runtime connection is not ready");
     return owner;
   };
-  const stream = {
+  const stream: RuntimeStream = {
+    process: () => runtimeConnectionPublication.current()?.process() ?? null,
     connectionGeneration: () =>
       runtimeConnectionPublication.current()?.connectionGeneration() ?? null,
-    subscribeConnection: (onChange: () => void) => current().subscribeConnection(onChange),
-    reportConnectionLoss: (expected: RuntimeConnectionGeneration) =>
+    catalogGeneration: () => runtimeConnectionPublication.current()?.catalogGeneration() ?? null,
+    subscribeConnection: (onChange) => current().subscribeConnection(onChange),
+    openCatalogs: (generation) => runtimeConnectionPublication.current()?.openCatalogs(generation),
+    reportConnectionLoss: (expected) =>
       runtimeConnectionPublication.current()?.reportConnectionLoss(expected),
   };
   const scope: RuntimeServerScope = {
@@ -236,7 +262,7 @@ export function createRuntimeConnectionProjection() {
   };
   return {
     store: useRuntimeConnectionStore,
-    useStoreNamespace: () => useRuntimeConnectionStore((state) => state.storeNamespace),
+    useStoreNamespace: () => useRuntimeConnectionStore(storeOf),
     capabilities,
     status,
     stream,

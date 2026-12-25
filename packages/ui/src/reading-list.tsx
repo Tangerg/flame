@@ -24,6 +24,29 @@ import {
 import { scrollWithHorizontalArrow } from "./scroll-region";
 
 export type ReadingListHandle = LegendListRef;
+
+/**
+ * How many rows lie below the one at the reader's eyes, and how far into it they
+ * are. Counted from the end, it holds when earlier rows load or keys change.
+ */
+export interface ReadingPlace {
+  below: number;
+  offset: number;
+}
+
+/** Undefined while the reader is at the end, which is where a list opens anyway. */
+export function readingPlace(
+  list: ReadingListHandle,
+): ReadingPlace | undefined {
+  const { isAtEnd, isFollowingEnd, data, indexByKey } = list.getState();
+  if (isAtEnd || isFollowingEnd) return undefined;
+  const anchor = list.anchorVisibleContent({ hold: false });
+  const index = anchor && indexByKey(anchor.key);
+  return anchor && index !== undefined
+    ? { below: data.length - 1 - index, offset: anchor.offset }
+    : undefined;
+}
+
 // Nested readers reuse the row attribute, so a row counts only inside the list's own item.
 export function readingRow(
   list: ReadingListHandle,
@@ -402,6 +425,7 @@ export function ReadingList<T>({
   trackScrollEdges = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
+  initialPlace,
   arrival,
   onFollowChange,
 }: {
@@ -420,6 +444,8 @@ export function ReadingList<T>({
   trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
+  // Where the reader left these rows. Without it the list opens at its end.
+  initialPlace?: ReadingPlace;
   // How the reader is taken to an item they just added, wherever they were reading.
   // Any other new row takes its place at once, so a stream never lags behind.
   arrival?(item: T): "glide" | "jump" | undefined;
@@ -448,7 +474,16 @@ export function ReadingList<T>({
   const [windowed, setWindowed] = useState<{
     generation: number;
     anchor: { index: number; viewOffset: number } | null;
-  }>({ generation: 0, anchor: null });
+  }>(() => {
+    const index = initialPlace ? data.length - 1 - initialPlace.below : -1;
+    return {
+      generation: 0,
+      anchor:
+        initialPlace && index >= 0
+          ? { index, viewOffset: -initialPlace.offset }
+          : null,
+    };
+  });
   const visible = useContentVisible();
   const initialEnd = useInitialEndPlacement({
     list,

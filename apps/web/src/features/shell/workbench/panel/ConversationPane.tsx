@@ -15,9 +15,9 @@ import {
 } from "@/features/workspace/public/navigation";
 import { Slot } from "@/extensions/host/Slot";
 import { ChatStream } from "@/features/shell/workbench/panel/ChatStream";
-import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
-import { readingColumn as rc } from "@/features/chat/public/message/rendering";
+import { ConnectionPage } from "@/features/shell/workbench/panel/ConnectionPage";
 import { space } from "@flame/ui/tokens.stylex";
+import { type RuntimePresence } from "@/features/connection/public/serviceStatus";
 import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
@@ -25,12 +25,12 @@ import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 
 interface ConversationContentProps {
-  ready: boolean;
+  runtime: RuntimePresence;
   sessionId: string;
   fullWidth: boolean;
 }
 
-function ConversationContent({ ready, sessionId, fullWidth }: ConversationContentProps) {
+function ConversationContent({ runtime, sessionId, fullWidth }: ConversationContentProps) {
   const t = useT();
   const summary = useAgentSessionSummary(sessionId || undefined);
   const { data: sessions } = useAgentSessions();
@@ -41,22 +41,19 @@ function ConversationContent({ ready, sessionId, fullWidth }: ConversationConten
   return (
     <>
       <AgentSurfaceHeader corner="window" className="agent-conversation-header">
-        {ready && (
+        {runtime === "reached" && (
           <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
         )}
       </AgentSurfaceHeader>
       <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>
-        {ready ? (
+        {runtime === "reached" && (
           <>
             <Slot name="chat.search" className={stylex.props(paneStyles.find).className} />
             <ChatStream fullWidth={fullWidth} />
             <RunAnnouncer />
           </>
-        ) : (
-          <div {...stylex.props(rc.box, rc.gutter, paneStyles.pendingConnection)}>
-            <RuntimeConnectionNotice />
-          </div>
         )}
+        {runtime === "missing" && <ConnectionPage />}
       </div>
     </>
   );
@@ -161,7 +158,6 @@ export const paneStyles = stylex.create({
     marginBlockStart: "calc(-1 * var(--window-header-height))",
     height: "calc(100% + var(--window-header-height))",
   },
-  pendingConnection: { paddingBlock: space.s4 },
   // Over the text, so opening it moves nothing.
   find: {
     position: "absolute",

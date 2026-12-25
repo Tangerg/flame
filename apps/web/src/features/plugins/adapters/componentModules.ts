@@ -43,7 +43,11 @@ import {
   type SourceComponent,
 } from "@/features/plugins/adapters/NativeComponentMount";
 import { releaseComponent } from "./componentLifetime";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import {
+  type RuntimeConnectionGeneration,
+  type RuntimeProcess,
+} from "@/features/connection/public/services";
+import { settleBeforeAbort } from "@/lib/asyncOwnership";
 
 export interface HostedComponent {
   component: HostComponent;
@@ -132,7 +136,9 @@ export class ComponentModules {
   readonly #wrap: (children: ReactNode) => ReactNode;
   #attachedGeneration?: RuntimeConnectionGeneration;
   #rpc?: RealmRPC;
-  #selectedHost?: RuntimeConnectionGeneration;
+  #host: RuntimeConnectionGeneration | null = null;
+  #arrival = Promise.withResolvers<void>();
+  #selectedHost?: RuntimeProcess;
   #session?: RealmOpened;
   readonly #clientId = crypto.randomUUID();
   readonly #sealKey = crypto.randomUUID();
@@ -157,7 +163,12 @@ export class ComponentModules {
 
   observeHost(host: RuntimeConnectionGeneration | null): void {
     const previous = this.reloadRequired();
-    if (host) this.#selectedHost = host;
+    this.#host = host;
+    if (host) {
+      this.#selectedHost = host.process;
+      this.#arrival.resolve();
+      this.#arrival = Promise.withResolvers();
+    }
     if (previous !== this.reloadRequired()) this.#announceReload();
     // An admitted Realm can owe exit proofs even when no component is mounted.
     if (host && this.#session && !this.#storeChanged() && !this.#bootstrap.signal.aborted)
@@ -168,18 +179,35 @@ export class ComponentModules {
     return Boolean(
       this.#rpc &&
       this.#selectedHost &&
-      this.#rpc.generation.storeNamespace !== this.#selectedHost.storeNamespace,
+      this.#rpc.generation.process.storeNamespace !== this.#selectedHost.storeNamespace,
     );
   }
 
-  #addressDisplaced(host: RuntimeConnectionGeneration): boolean {
+  #addressDisplaced({ process }: RuntimeConnectionGeneration): boolean {
     return (
-      this.#selectedHost?.endpoint === host.endpoint &&
-      this.#selectedHost.storeNamespace !== host.storeNamespace
+      this.#selectedHost?.endpoint === process.endpoint &&
+      this.#selectedHost.storeNamespace !== process.storeNamespace
     );
+  }
+
+  // What is opened while the Runtime is away waits for it to come back.
+  async #connected(
+    process: RuntimeProcess,
+    signal: AbortSignal,
+  ): Promise<RuntimeConnectionGeneration> {
+    while (this.#host?.process !== process) {
+      await settleBeforeAbort(this.#arrival.promise, signal);
+      signal.throwIfAborted();
+    }
+    return this.#host;
   }
 
   readonly reloadRequired = (): boolean => this.#phase !== "active" || this.#storeChanged();
+
+  // The Runtime these components came from is gone, whoever answers now.
+  readonly orphaned = (): boolean =>
+    this.#phase !== "retiring" &&
+    (this.#runtime?.connection === "cleanupOnly" || this.#storeChanged());
 
   #changePhase(phase: DocumentPhase): void {
     const previous = this.reloadRequired();
@@ -200,7 +228,10 @@ export class ComponentModules {
     this.#bootstrap.assertOpen();
     if (this.#connection) await this.#connection;
     const preceding = this.#rpc;
-    if (preceding && preceding.generation.storeNamespace !== generation.storeNamespace)
+    if (
+      preceding &&
+      preceding.generation.process.storeNamespace !== generation.process.storeNamespace
+    )
       throw new RealmError(
         "reload_required",
         "an evaluated browser Realm belongs to its original Runtime store",
@@ -324,10 +355,10 @@ export class ComponentModules {
     { realm, credential }: RealmOpened,
     generation: RuntimeConnectionGeneration,
   ): RealmTransport {
-    const endpoint = new URL(realm.controlEndpoint, generation.endpoint);
+    const endpoint = new URL(realm.controlEndpoint, generation.process.endpoint);
     if (
       realm.protocol !== PROTOCOL ||
-      endpoint.origin !== new URL(generation.endpoint).origin ||
+      endpoint.origin !== new URL(generation.process.endpoint).origin ||
       endpoint.username ||
       endpoint.password ||
       endpoint.search ||
@@ -413,7 +444,7 @@ export class ComponentModules {
 
   component(
     scope: ContributionScope,
-    generation: RuntimeConnectionGeneration,
+    process: RuntimeProcess,
     installation: PluginInstallation,
     entry: PluginClientComponent,
   ): HostedComponent {
@@ -428,7 +459,7 @@ export class ComponentModules {
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
       const owners = AbortSignal.any([mountSignal, context.signal, scope.lifetime.signal]);
-      owners.throwIfAborted();
+      const generation = await this.#connected(process, owners);
       await this.#connect(generation);
       owners.throwIfAborted();
       if (this.#phase !== "active")
@@ -531,7 +562,7 @@ export class ComponentModules {
         ]);
         try {
           const component = definition.create(
-            Object.freeze({ runtimeIdentity: generation, component: request, signal }),
+            Object.freeze({ runtimeIdentity: process, component: request, signal }),
           );
           if (
             !component ||

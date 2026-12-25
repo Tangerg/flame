@@ -1,4 +1,4 @@
-import { RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { RuntimeProcess } from "@/features/connection/public/services";
 import { GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
 import { type ServerCapabilities } from "@flame/runtime-client/wire";
 export const VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW = 1_050_000;
@@ -52,11 +52,10 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
 };
 
 export const VISUAL_RUNTIME_ENDPOINT = "https://visual.flame.test";
-export const VISUAL_RUNTIME_GENERATION = RuntimeConnectionGeneration.forProcess(
+export const VISUAL_RUNTIME_PROCESS = new RuntimeProcess(
   "visual-runtime-connection",
   VISUAL_CAPABILITIES.scope,
   VISUAL_RUNTIME_ENDPOINT,
 );
-VISUAL_RUNTIME_GENERATION.openCatalog();
 
 export const VISUAL_PLUGIN_DIGEST = "a".repeat(64);

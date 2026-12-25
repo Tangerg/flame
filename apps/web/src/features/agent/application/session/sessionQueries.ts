@@ -1,8 +1,10 @@
 import type { SessionDefaults } from "@flame/runtime-client/wire";
 import { type SessionStatus } from "@/foundation/protocolValues.generated";
-import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
-import { createParameterizedDataQuery, fetchParameterizedData } from "@/extensions/dataQuery";
-import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
+import {
+  createDataQuery,
+  createParameterizedDataQuery,
+  fetchParameterizedData,
+} from "@/extensions/dataQuery";
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
@@ -41,16 +43,11 @@ export interface AgentSessionSummary {
 export const AGENT_SESSIONS_KEY = "sessions";
 export const AGENT_SESSION_SUMMARY_KEY = "agent.sessionSummary";
 
-export const useAgentSessions =
-  createRuntimeCatalogQuery<AgentSessionSummary[]>(AGENT_SESSIONS_KEY);
-const useSessionSummary = createParameterizedDataQuery<string, AgentSessionSummary | null>(
-  AGENT_SESSION_SUMMARY_KEY,
-);
-
-export function useAgentSessionSummary(sessionId: string | undefined) {
-  const generation = useRuntimeCatalogGeneration();
-  return useSessionSummary(generation ? sessionId : undefined);
-}
+export const useAgentSessions = createDataQuery<AgentSessionSummary[]>(AGENT_SESSIONS_KEY);
+export const useAgentSessionSummary = createParameterizedDataQuery<
+  string,
+  AgentSessionSummary | null
+>(AGENT_SESSION_SUMMARY_KEY);
 
 export function fetchAgentSessionSummary(sessionId: string): Promise<AgentSessionSummary | null> {
   return fetchParameterizedData<string, AgentSessionSummary | null>(

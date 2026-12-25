@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { type AgentSessions } from "@/features/agent/public/services";
-import { followRuntimeGeneration, type RuntimeStream } from "@/features/connection/public/services";
+import { followRuntime, type RuntimeStream } from "@/features/connection/public/services";
 import {
   type ComposerEditor,
   type ComposerFocusPresentation,
@@ -343,14 +343,14 @@ export function createComposer(
       if (owner.activateStore(storeNamespace)) advanceInputScope();
       useComposerStore.getState().loadSession(activeSessionId);
     };
-    const stopGeneration = followRuntimeGeneration(stream, advanceInputScope);
+    const stopProcess = followRuntime(stream, stream.process, advanceInputScope);
     const stopLifecycle = sessions.subscribeLifecycle(sync);
     const stopDeletion = sessions.subscribeDeleted((sessionId) =>
       useComposerStore.getState().discardSession(sessionId),
     );
     sync(sessions.getLifecycleSnapshot());
     const stop = () => {
-      stopGeneration();
+      stopProcess();
       stopLifecycle();
       stopDeletion();
     };

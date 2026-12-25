@@ -5,7 +5,7 @@ import { type ContributionScope } from "@/extensions/definePlugin";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import {
   VISUAL_COMPONENT_INSTALLATION,
-  VISUAL_RUNTIME_GENERATION,
+  VISUAL_RUNTIME_PROCESS,
   VISUAL_PLUGIN_DIGEST,
 } from "./agentFixtureFacts";
 export function visualComponentProps(
@@ -18,7 +18,7 @@ export function visualComponentProps(
     runtime,
     lifetime,
     resources: lifetime.lifetime.signal,
-    generation: VISUAL_RUNTIME_GENERATION,
+    process: VISUAL_RUNTIME_PROCESS,
     component: {
       installationId: binding?.installationId ?? VISUAL_COMPONENT_INSTALLATION,
       release: binding?.release ?? VISUAL_PLUGIN_DIGEST,

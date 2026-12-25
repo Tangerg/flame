@@ -38,8 +38,11 @@ that may have changed during the interruption.
 Session observation can resume after a Runtime restart while installed
 components still require a new document. Frame revalidates the original
 executions against their authority. If it returns `cleanupOnly`, the window
-keeps the transcript and offers **Reload window** to open a new Realm.
-The old Realm can finish cleanup but cannot originate new component work.
+keeps the transcript and has to load again to open a new Realm. The old Realm
+can finish cleanup but cannot originate new component work. A window without
+focus reloads itself once its drafts are saved, no dialog or filled field is
+open and no typed token would be lost. In every other case it offers
+**Reload window**. A conversation opens where its reader left it.
 
 The composer and submission path select a single input action from the observed
 Session. They use the current root's steer condition or the Session's start

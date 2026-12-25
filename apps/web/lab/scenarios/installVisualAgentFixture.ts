@@ -594,13 +594,7 @@ export async function installVisualAgentFixture(
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { staleTime: Infinity });
   queryClient.setQueryDefaults([APPROVAL_MODE_KEY], { staleTime: Infinity });
   queryClient.setQueryData<WorkspaceFolderSummary[]>([WORKSPACE_FOLDERS_KEY], []);
-  const generation = visual.stream.connectionGeneration();
-  if (generation) {
-    queryClient.setQueryData<Policy>(
-      [APPROVAL_MODE_KEY, generation],
-      await runtimeClient().approval.getMode(),
-    );
-  }
+  queryClient.setQueryData<Policy>([APPROVAL_MODE_KEY], await runtimeClient().approval.getMode());
   await loadPluginsForTest(
     flameLight(visual.theme.access.preference),
     defaultAccents,

@@ -162,7 +162,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       const capabilities = projection.capabilities.current();
       if (
         projection.stream.connectionGeneration() !== generation ||
-        generation.endpoint !== endpoint ||
+        generation.process.endpoint !== endpoint ||
         !capabilities
       )
         throw new GenerationRetiredError("browser_realm");
@@ -189,7 +189,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
         createHttpTransport({
           baseUrl: endpoint,
           localToken,
-          expectedScope: generation.storeNamespace,
+          expectedScope: generation.process.storeNamespace,
           browser,
           streams: streamsAt(endpoint),
         }),

@@ -1,34 +1,36 @@
-import { type RuntimeAccess, useRuntime, useRuntimeGeneration } from "./runtime";
-import { type RuntimeConnectionGeneration } from "./services";
+import { type RuntimeAccess, useRuntime, useRuntimeProcess } from "./runtime";
+import { type RuntimeProcess } from "./services";
 import { type Translate, useT } from "@/lib/i18n/index";
 
 function runtimeLocationName(
   runtime: RuntimeAccess,
-  generation: RuntimeConnectionGeneration | undefined,
+  process: RuntimeProcess | undefined,
   onThisComputer: boolean,
   t: Translate,
 ): string | undefined {
   if (onThisComputer) return t("connection.location.local");
-  if (!generation) return undefined;
+  if (!process) return undefined;
   const profile = runtime.endpoint.trustedRuntime();
-  if (profile?.endpoint === generation.endpoint && profile.store === generation.storeNamespace) {
+  if (profile?.endpoint === process.endpoint && profile.store === process.storeNamespace) {
     return t("connection.location.remote", { name: profile.name });
   }
   return undefined;
 }
 
-function addressLabel(endpoint: string): string {
+export function runtimeAddressLabel(endpoint: string): string {
   return endpoint.replace(/^https?:\/\//, "");
 }
 
 export function runtimeLocationLabel(
   runtime: RuntimeAccess,
-  generation: RuntimeConnectionGeneration,
+  process: RuntimeProcess,
   t: Translate,
 ): string {
   const onThisComputer =
-    runtime.connection.connectionGeneration() === generation && runtime.localWorkspaceAvailable();
-  return runtimeLocationName(runtime, generation, onThisComputer, t) ?? addressLabel(generation.endpoint);
+    runtime.connection.process() === process && runtime.localWorkspaceAvailable();
+  return (
+    runtimeLocationName(runtime, process, onThisComputer, t) ?? runtimeAddressLabel(process.endpoint)
+  );
 }
 
 export function RuntimeLocation({
@@ -39,11 +41,11 @@ export function RuntimeLocation({
   onThisComputer: boolean;
 }) {
   const runtime = useRuntime();
-  const generation = useRuntimeGeneration();
+  const process = useRuntimeProcess();
   const t = useT();
   if (!endpoint) return t("settings.connection.status.unavailable");
 
-  const active = generation?.endpoint === endpoint ? generation : undefined;
+  const active = process?.endpoint === endpoint ? process : undefined;
   const label = runtimeLocationName(runtime, active, onThisComputer, t);
-  return label ? <bdi>{label}</bdi> : <bdi dir="ltr">{addressLabel(endpoint)}</bdi>;
+  return label ? <bdi>{label}</bdi> : <bdi dir="ltr">{runtimeAddressLabel(endpoint)}</bdi>;
 }

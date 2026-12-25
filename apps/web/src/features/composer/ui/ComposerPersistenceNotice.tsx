@@ -4,18 +4,25 @@ import { space } from "@flame/ui/tokens.stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { type ComposerAccess } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
+import { useHeld } from "@/lib/useHeld";
 import { TextButton } from "@/ui/index";
 
 const styles = stylex.create({
   actions: { display: "flex", flexWrap: "wrap", gap: space.s3, marginTop: space.s1 },
 });
 
+// The editor's place is held from the start, and drafts are usually back within a frame or two.
+const LOADING_WORTH_SAYING_MS = 1_000;
+
 export function ComposerPersistenceNotice() {
   const composer = useComposer();
   const persistence = composer.usePersistenceState();
   const t = useT();
   const copyDrafts = useCopy(composer.getRecoveryDrafts(), t("composer.persistence.copy"));
+  const loading = persistence.status === "loading";
+  const loadingLong = useHeld(loading, LOADING_WORTH_SAYING_MS);
 
+  if (loading && !loadingLong) return null;
   if (persistence.status === "saved" || (persistence.status === "pending" && !persistence.retrying))
     return null;
 

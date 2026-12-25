@@ -29,8 +29,12 @@ lookup independently of the shell.
 the React root and teardown. Closing a window or replacing a module retires
 pending startup too. A late bootstrap result cannot mount over a new renderer.
 
-[Catalog reads](src/features/connection/public/catalogQuery.ts) wait for
-discovery and the first `runtime.watch` acknowledgement for that generation.
+[Runtime services](src/features/connection/public/services.ts) keep the process
+a window shows apart from its connection to it. A lost connection leaves that
+process in place: views keep their last answer, reads pause and commands wait
+until it answers again. Another process replaces what belongs to the first.
+A read is current only from the first `runtime.watch` acknowledgement of its
+connection, and that acknowledgement also releases the paused reads.
 [Workspace events](src/features/workspace/events.ts) refresh Session, Project,
 workspace and policy queries for writes by any client. A command receipt can
 select the created resource or settle its own action. Refetching the catalog

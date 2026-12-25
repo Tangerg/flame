@@ -1,7 +1,7 @@
 import { SkeletonList } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { useAgentSessions } from "@/features/agent/public/session";
-import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
+import { useRuntimePresence } from "@/features/connection/public/serviceStatus";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";
@@ -28,14 +28,13 @@ function PinnedSection() {
 function RecentSection() {
   const t = useT();
   const catalog = useAgentSessions();
-  const { phase } = useRuntimeServiceStatus();
+  const runtime = useRuntimePresence();
   const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
   const sessions = recents.filter((session) => !session.favorite);
 
   if (catalog.data !== undefined && sessions.length === 0) return null;
-  // The connection notice explains an outage, and reconnecting reloads the catalog.
-  if (catalog.isError && (phase === "unavailable" || phase === "reconnecting")) return null;
+  if (runtime === "missing") return null;
 
   return (
     <CollectionSection section="recent">

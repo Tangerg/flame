@@ -15,9 +15,13 @@ import {
   vocab,
   Input,
 } from "@flame/ui";
-import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
-import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
-import { useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useT, type MessageKey } from "@/lib/i18n/index";
+import {
+  endpointRejectionText,
+  useRuntime,
+  type RuntimeEndpointRejection,
+} from "@/features/connection/public/endpoint";
+import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import {
   CONNECTION_FIELDS,
@@ -25,6 +29,7 @@ import {
   useSettingsField,
 } from "@/features/settings/public/fieldFocus";
 import {
+  runtimeRefusal,
   runtimeTokenProblem,
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
@@ -61,43 +66,24 @@ const STATUS_TONE: Record<RuntimeServicePhase, "ok" | "running" | "waiting" | "e
 
 const STATUS_KEY: Record<RuntimeServicePhase, MessageKey> = {
   checking: "settings.connection.status.checking",
-  reconnecting: "settings.connection.status.reconnecting",
+  reconnecting: "runtime.connection.reconnecting",
   ready: "settings.connection.status.ready",
   unhealthy: "settings.connection.status.unhealthy",
   unavailable: "settings.connection.status.unavailable",
 };
 
-function rejectionMessage(reason: RuntimeEndpointRejection, translate: Translate): string {
-  switch (reason) {
-    case "invalid_url":
-      return translate("connection.error.invalidUrl");
-    case "unsupported_scheme":
-      return translate("connection.error.urlScheme");
-    case "insecure_bearer":
-      return translate("connection.error.insecureBearer");
-    case "storage_failed":
-      return translate("connection.error.storage");
-    case "invalid_token":
-      return translate("connection.error.token");
-    case "token_required":
-      return translate("connection.error.tokenRequired");
-    case "trust_failed":
-      return translate("connection.error.trust");
-  }
-}
-
 function RuntimeServiceStatus({
   service,
   endpoint,
   label,
-  tokenProblem,
+  refusal,
   refreshing,
   onRefresh,
 }: {
   service: ReturnType<typeof useRuntimeServiceStatus>;
   endpoint: string;
   label: string;
-  tokenProblem: ReturnType<typeof runtimeTokenProblem>;
+  refusal: ReturnType<typeof runtimeRefusal>;
   refreshing: boolean;
   onRefresh(): void;
 }) {
@@ -106,7 +92,7 @@ function RuntimeServiceStatus({
   const detailsLabel = t("settings.connection.status.details");
   const addressLabel = t("settings.connection.status.address");
   const status =
-    tokenProblem ??
+    refusal ??
     (failure?.reason === "timeout" ? "settings.connection.status.timeout" : STATUS_KEY[phase]);
   return (
     <div {...stylex.props(ss.split)}>
@@ -197,10 +183,10 @@ export function ConnectionPane() {
   } = runtime.endpoint;
   const t = useT();
   const appliedEndpoint = currentRuntimeEndpoint();
-  const generation = useRuntimeGeneration();
+  const process = useRuntimeProcess();
   const appliedLabel =
-    generation?.endpoint === appliedEndpoint
-      ? runtimeLocationLabel(runtime, generation, t)
+    process?.endpoint === appliedEndpoint
+      ? runtimeLocationLabel(runtime, process, t)
       : appliedEndpoint;
   const defaultEndpoint = defaultRuntimeEndpoint();
   const usingDefaultConnection = usesDefaultRuntimeConnection();
@@ -337,7 +323,7 @@ export function ConnectionPane() {
           service={service}
           endpoint={appliedEndpoint}
           label={appliedLabel}
-          tokenProblem={tokenProblem}
+          refusal={runtimeRefusal(service, tokenStored)}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
         />
@@ -374,7 +360,7 @@ export function ConnectionPane() {
               </SegmentedControl.Item>
             </SegmentedControl>
           </FormField>
-          <FormField label={urlField.label} error={urlError && rejectionMessage(urlError, t)}>
+          <FormField label={urlField.label} error={urlError && endpointRejectionText(urlError, t)}>
             <Input
               ref={urlField.ref}
               id="runtime-base-url"
@@ -399,7 +385,7 @@ export function ConnectionPane() {
             hint={<span aria-live="polite">{t(tokenHint)}</span>}
             error={
               tokenError
-                ? rejectionMessage(tokenError, t)
+                ? endpointRejectionText(tokenError, t)
                 : draftTokenProblem && t(draftTokenProblem)
             }
           >
@@ -457,7 +443,7 @@ export function ConnectionPane() {
                 <Alert status="danger">
                   <Alert.Indicator />
                   <Alert.Content>
-                    <Alert.Description>{rejectionMessage(actionError, t)}</Alert.Description>
+                    <Alert.Description>{endpointRejectionText(actionError, t)}</Alert.Description>
                   </Alert.Content>
                 </Alert>
               )

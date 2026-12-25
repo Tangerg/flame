@@ -223,7 +223,7 @@ export function ModelPicker() {
       {...stylex.props(!readFailed && styles.secondaryAction)}
       isPending={isFetching}
     >
-      <Icon name="loop" />
+      <Icon name="refresh" />
       {readFailed && refreshLabel}
     </Button>
   );

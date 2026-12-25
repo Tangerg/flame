@@ -6,6 +6,7 @@ import {
   WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
+import { type RuntimePresence } from "@/features/connection/public/serviceStatus";
 import { composerFocusRegion } from "@/features/shell/workbench/panel/FloatingComposer";
 import { type Translate } from "@/lib/i18n/index";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
@@ -109,27 +110,28 @@ export function workspacePresentation({
   settingsOpen,
   inspection,
   dockFits,
-  conversationReady,
+  runtime,
 }: {
   dock: WorkspaceDock;
   workspaceMainViewId: string | null;
   settingsOpen: boolean;
   inspection: WorkspaceInspection;
   dockFits: boolean | null;
-  conversationReady: boolean;
+  runtime: RuntimePresence;
 }) {
-  const { fullPaneViewId, dockFills, dockVisible } = dockPlacement({
-    dock,
-    activeMainView: workspaceMainViewId,
-    dockFits,
-  });
+  // Every view reads from the Runtime, so the page that says how to reach one has the room to itself.
+  const { fullPaneViewId, dockFills, dockVisible } =
+    runtime === "missing"
+      ? { fullPaneViewId: null, dockFills: false, dockVisible: false }
+      : dockPlacement({ dock, activeMainView: workspaceMainViewId, dockFits });
   const main = fullPaneViewId !== null;
   const openViewIds = new Set(dock.tabs.map(({ viewId }) => viewId));
   if (workspaceMainViewId !== null) openViewIds.add(workspaceMainViewId);
   const mountedViewIds = mountedWorkspaceViews(openViewIds, inspection);
   const settingsMounted = mountedViewIds.delete(WORKSPACE_SETTINGS_VIEW) || settingsOpen;
   // Views mount once a conversation, a main view or an open dock can show them.
-  const viewsReady = conversationReady || workspaceMainViewId !== null || dock.open;
+  const viewsReady =
+    runtime === "reached" || (runtime === "awaited" && (workspaceMainViewId !== null || dock.open));
   return {
     settingsMounted,
     dockVisible,

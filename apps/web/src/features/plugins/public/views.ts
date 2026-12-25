@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-import { useRuntime } from "@/features/connection/public/runtime";
 import {
   installedWorkspaceViewTitle,
   installationTarget,
@@ -20,16 +18,10 @@ export type InstalledViewIssue = { title?: WorkspaceViewTitle; settingsTarget?: 
 );
 
 export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | undefined {
-  const { connection } = useRuntime();
-  const generation = useSyncExternalStore(
-    connection.subscribeConnection,
-    connection.connectionGeneration,
-    () => null,
-  );
   const settlement = useInstalledPlugins().useSettlement();
   return (id) => {
     if (!id.startsWith(PACKAGE_ID_PREFIX)) return undefined;
-    if (!settlement || settlement.generation !== generation) return { kind: "checking" };
+    if (!settlement) return { kind: "checking" };
     if (settlement.failure) return { kind: "failed", failure: settlement.failure };
     for (const [installationId, failure] of settlement.failures) {
       if (id.startsWith(packageScopedId(installationId, ""))) {

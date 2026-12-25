@@ -1,4 +1,5 @@
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
+import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
 import { t } from "@/lib/i18n/index";
 
 export function prepareWindowExit(
@@ -28,6 +29,39 @@ export function prepareWindowExit(
   };
   if (hasUnconfirmedDrafts()) confirm(t("window.exit.drafts"), retire);
   else retire();
+}
+
+// A dialog or a filled field holds what a new document could not bring back.
+function holdsInput({ body }: Document): boolean {
+  if (body.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
+  const fields = body.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    "input:not([type=checkbox], [type=radio]), textarea",
+  );
+  return [...fields].some((field) => field.value !== "");
+}
+
+/**
+ * Once the Runtime behind the open panels is gone, only a new document can show
+ * them again. A window nobody is looking at starts over by itself; in front of
+ * its reader it waits to be asked.
+ */
+export function bindUnseenReload(
+  view: Window,
+  panels: Pick<InstalledPluginsOwner, "orphaned" | "reload" | "report" | "subscribeReloadRequired">,
+  returnsAlone: () => boolean,
+): () => void {
+  const attempt = () => {
+    const { document } = view;
+    if (!panels.orphaned() || document.hasFocus() || holdsInput(document) || !returnsAlone())
+      return;
+    void panels.reload().catch(panels.report);
+  };
+  const unsubscribe = panels.subscribeReloadRequired(attempt);
+  view.addEventListener("blur", attempt);
+  return () => {
+    unsubscribe();
+    view.removeEventListener("blur", attempt);
+  };
 }
 
 export function bindClientPageLifecycle(

@@ -88,10 +88,10 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
   const t = useT();
   const { folder, projectId, fixed } = place;
   const name = useFolderName(folder);
-  const { connection, onThisComputer, checkout, checkoutLabel } = useSessionEnvironment(
+  const { process, onThisComputer, checkout, checkoutLabel } = useSessionEnvironment(
     folder?.workspaceId,
   );
-  const elsewhere = connection && !onThisComputer && !isLoopbackEndpoint(connection.endpoint);
+  const elsewhere = process && !onThisComputer && !isLoopbackEndpoint(process.endpoint);
   return (
     <div role="group" aria-label={t("session.environment.label")} {...stylex.props(styles.row)}>
       {!fixed ? (
@@ -126,7 +126,7 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
       )}
       {elsewhere && (
         <Fact icon="server" label={t("connection.location.label")}>
-          <RuntimeLocation endpoint={connection.endpoint} onThisComputer={false} />
+          <RuntimeLocation endpoint={process.endpoint} onThisComputer={false} />
         </Fact>
       )}
     </div>

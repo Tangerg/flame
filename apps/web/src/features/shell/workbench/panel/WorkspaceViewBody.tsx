@@ -15,14 +15,8 @@ import { Waiting } from "@/ui/deferred";
 import { Button, EmptyState, handoffFocus, useContentVisible, useFieldVisibility } from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
-import { readingColumn } from "@/features/chat/public/message/rendering";
-import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
-import {
-  runtimeTokenProblem,
-  useRuntimeServiceStatus,
-} from "@/features/connection/public/serviceStatus";
-import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
-import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
+import { useRuntimeProcess } from "@/features/connection/public/runtime";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { AgentDockPanel } from "@/ui/agent/context-dock";
 import { type InstalledViewIssue, useEnableViewPlugin } from "@/features/plugins/public/views";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
@@ -32,7 +26,7 @@ import {
   restoreWorkspaceViewFocus,
   workspaceViewAttribute,
 } from "@/features/workspace/public/viewReloadFocus";
-import { color, edge, layout, type } from "@flame/ui/tokens.stylex";
+import { edge, layout } from "@flame/ui/tokens.stylex";
 interface Props {
   viewId: string;
   component?: ComponentType;
@@ -69,12 +63,6 @@ const styles = stylex.create({
     },
     borderStyle: "solid",
     borderColor: "transparent",
-  },
-  dockConnection: {
-    margin: 0,
-    paddingInline: layout.compactGutter,
-    paddingBlock: layout.compactGutter,
-    color: color.muted,
   },
   recovery: { paddingInline: layout.compactGutter },
   actions: { display: "flex", flexWrap: "wrap", gap: layout.contentGap },
@@ -167,39 +155,17 @@ function WorkspaceViewRecovery({
 
 function UnavailableWorkspaceView({
   issue,
-  presentation,
   onClose,
   panel,
   waiting,
-}: Pick<Props, "issue" | "presentation" | "onClose"> & {
+}: Pick<Props, "issue" | "onClose"> & {
   panel: RefObject<HTMLDivElement | null>;
   waiting: ReactNode;
 }) {
-  const t = useT();
-  const { endpoint } = useRuntime();
-  const service = useRuntimeServiceStatus();
-  const { phase } = service;
-  if (phase !== "reconnecting" && phase !== "unavailable") {
-    if (issue?.kind === "checking") return waiting;
-    return <WorkspaceViewRecovery issue={issue} panel={panel} onClose={onClose} />;
-  }
-  if (presentation === "main") {
-    return (
-      <div {...stylex.props(readingColumn.box, readingColumn.gutter, paneStyles.pendingConnection)}>
-        <RuntimeConnectionNotice />
-      </div>
-    );
-  }
-  return (
-    <p {...stylex.props(type.uiSm, styles.dockConnection)}>
-      {t(
-        runtimeTokenProblem(service, endpoint.hasRuntimeAccessToken()) ??
-          (phase === "reconnecting"
-            ? "runtime.connection.reconnecting"
-            : "runtime.connection.unavailable"),
-      )}
-    </p>
-  );
+  // While the Runtime is away nobody can say what became of the view.
+  const reachable = useRuntimeCommandsAvailable();
+  if (!reachable || issue?.kind === "checking") return waiting;
+  return <WorkspaceViewRecovery issue={issue} panel={panel} onClose={onClose} />;
 }
 
 export function WorkspaceViewBody({
@@ -216,7 +182,7 @@ export function WorkspaceViewBody({
   const scroll = useScrollReach().props;
   const element = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();
-  const store = useRuntimeGeneration()?.storeNamespace;
+  const store = useRuntimeProcess()?.storeNamespace;
   useLayoutEffect(() => {
     if (visible && store && element.current) restoreWorkspaceViewFocus(element.current, viewId, store);
   }, [visible, store, viewId]);
@@ -257,7 +223,6 @@ export function WorkspaceViewBody({
       ) : (
         <UnavailableWorkspaceView
           issue={issue}
-          presentation={presentation}
           onClose={onClose}
           panel={element}
           waiting={waiting}

@@ -6,13 +6,17 @@ import {
 import { type RuntimeEndpoint } from "@/features/connection/application/runtimeEndpoint";
 import {
   type RuntimeConnectionGeneration,
+  type RuntimeProcess,
   type RuntimeStream,
 } from "@/features/connection/public/services";
 export interface RuntimeAccess {
   readonly capabilities: RuntimeCapabilityPort;
   readonly status: RuntimeServiceStatusPort;
   readonly endpoint: RuntimeEndpoint;
-  readonly connection: Pick<RuntimeStream, "connectionGeneration" | "subscribeConnection">;
+  readonly connection: Pick<
+    RuntimeStream,
+    "process" | "connectionGeneration" | "catalogGeneration" | "subscribeConnection"
+  >;
   readonly localWorkspaceAvailable: () => boolean;
 }
 const RuntimeContext = createContext<RuntimeAccess | null>(null);
@@ -31,16 +35,14 @@ export function useRuntime(): RuntimeAccess {
   return value;
 }
 
-export function useRuntimeGeneration(): RuntimeConnectionGeneration | null {
+/** The Runtime process this window shows, whether or not a connection to it is up. */
+export function useRuntimeProcess(): RuntimeProcess | null {
   const { connection } = useRuntime();
-  return useSyncExternalStore(connection.subscribeConnection, connection.connectionGeneration);
+  return useSyncExternalStore(connection.subscribeConnection, connection.process);
 }
 
-const disconnected = () => () => {};
-
+/** The connection in use, for work that must stop with it and start again on the next one. */
 export function useRuntimeCatalogGeneration(): RuntimeConnectionGeneration | null {
-  const generation = useRuntimeGeneration();
-  return useSyncExternalStore(generation?.subscribeCatalogReady ?? disconnected, () =>
-    generation?.catalogReady ? generation : null,
-  );
+  const { connection } = useRuntime();
+  return useSyncExternalStore(connection.subscribeConnection, connection.catalogGeneration);
 }

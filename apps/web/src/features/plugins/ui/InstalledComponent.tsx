@@ -15,8 +15,7 @@ import {
 } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { Refresh } from "@flame/icons/react";
-import { useContentVisible, Alert, Icon, Button } from "@flame/ui";
+import { useContentVisible, EmptyState, Button } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { RealmError } from "@frame/runtime/browser";
@@ -68,8 +67,12 @@ import { type ComponentScope, type PluginClientComponent } from "@flame/runtime-
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
-import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { type RuntimeProcess } from "@/features/connection/public/services";
+import {
+  useRuntime,
+  useRuntimeCatalogGeneration,
+  useRuntimeProcess,
+} from "@/features/connection/public/runtime";
 import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
 import {
@@ -92,13 +95,12 @@ import {
 } from "@/features/plugins/adapters/clientNotifications";
 export function componentFailureScope(
   component: ComponentReference,
-  generation: RuntimeConnectionGeneration,
+  process: RuntimeProcess,
 ): string {
-  return `installed component\ninstallation: ${component.installationId}\nrelease: ${component.release}\ncomponent: ${component.componentId}\nruntime generation: ${generation.processGeneration}`;
+  return `installed component\ninstallation: ${component.installationId}\nrelease: ${component.release}\ncomponent: ${component.componentId}\nruntime: ${process.id}`;
 }
 
 type ComponentFailure = { kind: "render"; diagnostics?: string } | { kind: "reload_required" };
-type ComponentRecoveryState = ComponentFailure | { kind: "connection" };
 
 export class ComponentBoundary extends Component<
   {
@@ -143,6 +145,8 @@ export class ComponentBoundary extends Component<
     const { failure } = this.state;
     if (!failure) return this.props.children;
     if (this.props.report) return null;
+    // The window says once what a reload is for. Content the host can show itself stays.
+    if (failure.kind === "reload_required" && this.props.fallback) return this.props.fallback;
     return (
       <>
         {this.props.fallback}
@@ -153,7 +157,6 @@ export class ComponentBoundary extends Component<
 }
 
 const placeholderStyles = stylex.create({
-  notice: { display: "flex", flexDirection: "column", gap: layout.contentGap },
   compact: { paddingInline: layout.compactGutter, paddingBlock: layout.compactGutter },
   page: { paddingBlock: space.s4 },
 });
@@ -182,13 +185,13 @@ function ComponentRecovery({
   failure,
   reload,
 }: {
-  failure: ComponentRecoveryState;
+  failure: ComponentFailure;
   reload?: () => Promise<void>;
 }) {
   const t = useT();
   const gutters = useHostGutters();
   const visible = useContentVisible();
-  const runtimeStore = useRuntimeGeneration()?.storeNamespace;
+  const runtimeStore = useRuntimeProcess()?.storeNamespace;
   const [pending, setPending] = useState(false);
   const [reloadError, setReloadError] = useState<string>();
   const retry = async (origin: HTMLElement) => {
@@ -205,45 +208,32 @@ function ComponentRecovery({
     }
   };
   const reloadRequired = failure.kind === "reload_required";
-  const reloadWarning = reloadRequired && !reloadError;
   const diagnostics = [failure.kind === "render" ? failure.diagnostics : undefined, reloadError]
     .filter(Boolean)
     .join("\n\n");
   return (
     <div
+      role={reloadRequired && !reloadError ? "status" : "alert"}
       data-slot={reloadRequired && visible && reload ? "installed-component-reload" : undefined}
-      {...stylex.props(placeholderStyles.notice, gutters)}
+      {...stylex.props(gutters)}
     >
-      <Alert
-        role={reloadWarning ? "status" : "alert"}
-        status={reloadWarning ? "warning" : "danger"}
-      >
-        <Alert.Indicator>
-          {reloadWarning ? <Icon glyph={Refresh} size="md" /> : undefined}
-        </Alert.Indicator>
-        <Alert.Content>
-          <Alert.Description>
-            {t(
-              reloadRequired
-                ? "packages.reloadRequired"
-                : failure.kind === "render"
-                  ? "packages.module.failed"
-                  : "packages.module.unavailable",
-            )}
-          </Alert.Description>
-        </Alert.Content>
-        {reload && (
-          <Button
-            size="sm"
-            variant="tertiary"
-            isPending={pending}
-            onClick={(event) => void retry(event.currentTarget)}
-          >
-            {t("packages.module.reload")}
-          </Button>
-        )}
-      </Alert>
-      {diagnostics && <FailureDetails diagnostics={diagnostics} />}
+      <EmptyState
+        align="start"
+        title={t(reloadRequired ? "window.reload.panels" : "packages.module.failed")}
+        sub={diagnostics && <FailureDetails diagnostics={diagnostics} />}
+        action={
+          reload && (
+            <Button
+              size="sm"
+              variant="tertiary"
+              isPending={pending}
+              onClick={(event) => void retry(event.currentTarget)}
+            >
+              {t("window.reload")}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }
@@ -421,7 +411,7 @@ class ComponentInstance {
         : undefined;
     const context: HostContext = Object.freeze({
       runtime,
-      runtimeIdentity: this.sources.generation,
+      runtimeIdentity: this.sources.process,
       historyId: this.sources.historyId,
 
       component,
@@ -616,7 +606,6 @@ function RenderingInstance({
   children,
   fallback,
   report,
-  reload,
   locale,
   runtimeLabel,
 }: InstalledComponentProps & {
@@ -633,21 +622,20 @@ function RenderingInstance({
         : captured,
     [captured, runtimeLabel],
   );
+  const waiting = report ? null : <ComponentLoading />;
   return context ? (
     <Entry
       context={context}
       locale={locale}
       input={input}
       contribution={contribution}
-      waiting={report ? null : <ComponentLoading />}
+      waiting={waiting}
+      fallback={fallback ?? waiting}
     >
       {children}
     </Entry>
   ) : (
-    <>
-      {fallback}
-      {!report && <ComponentRecovery failure={{ kind: "connection" }} reload={reload} />}
-    </>
+    (fallback ?? waiting)
   );
 }
 
@@ -691,7 +679,7 @@ export function RenderingComponent(
     project,
     sessionId,
     historyId,
-    generation,
+    process,
     file,
     message,
     block,
@@ -705,9 +693,7 @@ export function RenderingComponent(
     placement,
   } = props;
   const runtimeLabel =
-    placement === "settingsPane"
-      ? runtimeLocationLabel(runtimeAccess, props.generation, t)
-      : undefined;
+    placement === "settingsPane" ? runtimeLocationLabel(runtimeAccess, process, t) : undefined;
   const instance = useMemo(
     () =>
       new ComponentInstance({
@@ -720,7 +706,7 @@ export function RenderingComponent(
         project,
         sessionId,
         historyId,
-        generation,
+        process,
         file,
         message,
         block,
@@ -754,7 +740,7 @@ export function RenderingComponent(
       project,
       sessionId,
       historyId,
-      generation,
+      process,
       file,
       message,
       block,
@@ -775,11 +761,14 @@ export function RenderingComponent(
       subscribeRootRunSettlements,
     ],
   );
+  // What failed for want of a connection gets another try on the next one.
+  const connection = useRuntimeCatalogGeneration();
+  const resetKey = useMemo(() => ({ instance, connection }), [instance, connection]);
   return (
     <ComponentBoundary
-      scope={componentFailureScope(component, props.generation)}
+      scope={componentFailureScope(component, process)}
       fallback={props.fallback}
-      resetKey={instance}
+      resetKey={resetKey}
       report={props.report}
       onFailure={instance.retire}
       reload={props.reload}
@@ -801,7 +790,7 @@ export type InstalledComponentProps = {
   fallback?: ReactNode;
   entry: HostComponent;
   component: ComponentReference;
-  generation: RuntimeConnectionGeneration;
+  process: RuntimeProcess;
   compose: (context: HostContext, composition: ComponentComposition) => ReactNode;
   saveFile: HostContext["saveFile"];
   input?: unknown;
@@ -816,7 +805,7 @@ export type InstalledComponentProps = {
 type ComponentSources = Pick<
   InstalledComponentProps,
   | "runtime"
-  | "generation"
+  | "process"
   | "binding"
   | "lifetime"
   | "resources"

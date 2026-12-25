@@ -4,7 +4,7 @@ import { TextButton, useCodeActionLabels } from "@/ui/index";
 import { useAgent } from "@/features/agent/public/agent";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
-import { useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { rpcErrorText } from "@/lib/rpcErrors";
@@ -12,12 +12,12 @@ import { useT } from "@/lib/i18n/index";
 
 export function PendingSubmissions() {
   const sessionId = useActiveSessionId();
-  const generation = useRuntimeGeneration();
+  const process = useRuntimeProcess();
   const available = useRuntimeCommandsAvailable();
-  if (!sessionId || !generation || !available) return null;
+  if (!sessionId || !process || !available) return null;
   return (
     <SubmissionRecovery
-      key={JSON.stringify([generation.storeNamespace, generation.processGeneration, sessionId])}
+      key={JSON.stringify([process.storeNamespace, process.id, sessionId])}
       sessionId={sessionId}
     />
   );

@@ -4,10 +4,9 @@ import { useRuntimeCapability } from "@/features/connection/public/capabilities"
 import type { DirectoryEntry } from "@flame/component-sdk";
 import type { FileQuote } from "@/features/workspace/public/fileReference";
 import { type Files, type Checkout, type FileChange } from "@flame/runtime-client/wire";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
-import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
 import {
+  createDataQuery,
   createPagedDataQuery,
   createParameterizedDataQuery,
 } from "@/extensions/dataQuery";
@@ -21,7 +20,6 @@ export interface WorkspaceFolderSummary {
 
 export interface WorkspaceCheckoutQuery {
   workspaceId: string;
-  connection: RuntimeConnectionGeneration;
 }
 
 export interface WorkspaceFileChangesQuery {
@@ -75,7 +73,7 @@ export function refreshWorkspaceFileRead(path: string): Promise<void> {
 }
 
 export const useWorkspaceFolders =
-  createRuntimeCatalogQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
+  createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
 
 export const useWorkspaceCheckout = createParameterizedDataQuery<
   WorkspaceCheckoutQuery,

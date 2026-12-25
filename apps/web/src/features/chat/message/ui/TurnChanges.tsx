@@ -5,7 +5,6 @@ import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex"
 import { changedLines, type FileChange } from "@/features/agent/public/messagePresentation";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { useRuntimeGeneration } from "@/features/connection/public/runtime";
 import { openWorkspaceFile, openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
@@ -43,11 +42,10 @@ export function TurnChanges({
   const t = useT();
   const workspace = useWorkspace();
   const { data: session } = useAgentSessionSummary(sessionId);
-  const connection = useRuntimeGeneration();
   const canReadGit = useRuntimeCapability("git");
   const workspaceId = session?.workspace.id;
   const { data: checkout } = useWorkspaceCheckout(
-    canReadGit && workspaceId && connection ? { workspaceId, connection } : undefined,
+    canReadGit && workspaceId ? { workspaceId } : undefined,
   );
   const diffViews = useWorkspaceViews().filter(({ material }) => material === "diff");
   const diffView = checkout !== null && diffViews.length === 1 ? diffViews[0] : undefined;

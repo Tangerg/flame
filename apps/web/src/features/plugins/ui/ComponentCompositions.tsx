@@ -23,7 +23,7 @@ import {
   RenderingComponent,
   componentFailureScope,
 } from "@/features/plugins/ui/InstalledComponent";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { type RuntimeProcess } from "@/features/connection/public/services";
 import { packageId } from "@/features/plugins/adapters/packages";
 interface BoundContribution extends HostedComponent {
   valueSource: unknown;
@@ -83,7 +83,7 @@ export class ComponentCompositions {
   constructor(
     readonly client: FlameClient,
     private readonly modules: ComponentModules,
-    readonly generation: RuntimeConnectionGeneration,
+    readonly process: RuntimeProcess,
     private readonly moduleScope: ContributionScope,
   ) {}
 
@@ -141,7 +141,7 @@ export class ComponentCompositions {
         );
       assertCapturedScope(entry.scope, context);
       return {
-        ...this.modules.component(this.moduleScope, this.generation, installation, entry),
+        ...this.modules.component(this.moduleScope, this.process, installation, entry),
         valueSource: binding.value,
         key: `${binding.source.installationId}/${binding.source.release}/${binding.source.contributionId}`,
         reference,
@@ -179,7 +179,7 @@ function ComposedComponents(props: CompositionProps) {
   );
   return (
     <ComponentBoundary
-      scope={componentFailureScope(props.context.component, props.host.generation)}
+      scope={componentFailureScope(props.context.component, props.host.process)}
       resetKey={resetKey}
       reload={props.host.reload}
     >
@@ -394,7 +394,7 @@ function InstalledComposition({
       binding={entry.binding}
       lifetime={result.lifetime}
       component={entry.reference}
-      generation={host.generation}
+      process={host.process}
       compose={entry.compose}
       saveFile={context.saveFile}
       workspace={context.workspace}

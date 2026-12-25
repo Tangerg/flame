@@ -13,7 +13,6 @@ import {
   APPROVAL_RULES_KEY,
   SESSION_APPROVAL_MODE_KEY,
   type ApprovalRulesQuery,
-  type SessionApprovalModeQuery,
 } from "@/features/agent/application/approvalPolicyQueries";
 import {
   AGENT_SESSIONS_KEY,
@@ -44,11 +43,11 @@ export function registerAgentDataProviders(
   ctx.add(DATA_PROVIDER, {
     key: PENDING_RUN_INPUTS_KEY,
     fetcher: async (_params, signal): Promise<PendingRunInputRead> => {
-      const generation = connectionGeneration();
-      if (!generation) throw new GenerationRetiredError("pending_inputs_read");
-      const pending = await runtimeClient().requests.list(undefined, signal).autoPagingToArray();
-      if (connectionGeneration() !== generation)
-        throw new GenerationRetiredError("pending_inputs_read");
+      const { generation, value: pending } = await readWithin(
+        connectionGeneration,
+        "pending_inputs_read",
+        () => runtimeClient().requests.list(undefined, signal).autoPagingToArray(),
+      );
       return {
         generation,
         items: pending.map((request): PendingRunInput => ({
@@ -71,46 +70,47 @@ export function registerAgentDataProviders(
   registerApprovalPolicyDataProviders(ctx, runtimeClient, connectionGeneration);
 }
 
+// An answer that comes after its connection is gone can already be out of date.
+async function readWithin<T>(
+  connectionGeneration: () => RuntimeConnectionGeneration | null,
+  owner: string,
+  read: () => Promise<T>,
+) {
+  const generation = connectionGeneration();
+  if (!generation) throw new GenerationRetiredError(owner);
+  const value = await read();
+  if (connectionGeneration() !== generation) throw new GenerationRetiredError(owner);
+  return { generation, value };
+}
+
 export function registerApprovalPolicyDataProviders(
   ctx: Contributor,
   runtimeClient: () => FlameClient,
   connectionGeneration: () => RuntimeConnectionGeneration | null,
 ): void {
-  async function readPolicy<T>(
-    generation: RuntimeConnectionGeneration,
-    read: (client: FlameClient) => Promise<T>,
-  ): Promise<T> {
-    if (connectionGeneration() !== generation) throw new GenerationRetiredError("approval_read");
-    const value = await read(runtimeClient());
-    if (connectionGeneration() !== generation) throw new GenerationRetiredError("approval_read");
-    return value;
-  }
+  const readPolicy = async <T>(read: (client: FlameClient) => Promise<T>) =>
+    (await readWithin(connectionGeneration, "approval_read", () => read(runtimeClient()))).value;
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_MODE_KEY,
-    fetcher: (params, signal) =>
-      readPolicy(requiredParams<RuntimeConnectionGeneration>(APPROVAL_MODE_KEY, params), (client) =>
-        client.approval.getMode(signal),
-      ),
+    fetcher: (_params, signal) => readPolicy((client) => client.approval.getMode(signal)),
   });
   ctx.add(DATA_PROVIDER, {
     key: SESSION_APPROVAL_MODE_KEY,
-    fetcher: (params, signal) => {
-      const { generation, sessionId } = requiredParams<SessionApprovalModeQuery>(
-        SESSION_APPROVAL_MODE_KEY,
-        params,
-      );
-      return readPolicy(generation, (client) =>
-        client.approval.getSessionMode(asSessionId(sessionId), signal),
-      );
-    },
+    fetcher: (params, signal) =>
+      readPolicy((client) =>
+        client.approval.getSessionMode(
+          asSessionId(requiredParams<string>(SESSION_APPROVAL_MODE_KEY, params)),
+          signal,
+        ),
+      ),
   });
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_RULES_KEY,
-    fetcher: async (params, signal) => {
-      const query = requiredParams<ApprovalRulesQuery>(APPROVAL_RULES_KEY, params);
-      return readPolicy(query.generation, (client) =>
-        client.rules.list({ sessionId: query.sessionId }, signal).autoPagingToArray(),
-      );
-    },
+    fetcher: (params, signal) =>
+      readPolicy((client) =>
+        client.rules
+          .list(requiredParams<ApprovalRulesQuery>(APPROVAL_RULES_KEY, params), signal)
+          .autoPagingToArray(),
+      ),
   });
 }

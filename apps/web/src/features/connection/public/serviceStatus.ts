@@ -1,6 +1,11 @@
 import { type RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
-import { type RuntimeAccess, useRuntime } from "@/features/connection/public/runtime";
+import {
+  type RuntimeAccess,
+  useRuntime,
+  useRuntimeProcess,
+} from "@/features/connection/public/runtime";
 import { runtimeServiceAcceptsCommands } from "@/features/connection/application/runtimeCommandAvailability";
+import { useHeld } from "@/lib/useHeld";
 export type {
   RuntimeServicePhase,
   RuntimeServiceSnapshot,
@@ -12,6 +17,25 @@ export function useRuntimeServiceStatus() {
 export function runtimeTokenProblem(service: RuntimeServiceSnapshot, hasToken: boolean) {
   if (service.failure?.reason !== "unauthenticated") return null;
   return hasToken ? "runtime.connection.tokenRejected" : "runtime.connection.tokenRequired";
+}
+/** What keeps the window out until someone changes something, where trying again does not help. */
+export function runtimeRefusal(service: RuntimeServiceSnapshot, hasToken: boolean) {
+  if (service.failure?.reason === "incompatible") return "runtime.connection.incompatible";
+  return runtimeTokenProblem(service, hasToken);
+}
+/** Whether the window has a Runtime to show, still waits for its first one, or has to say how to reach it. */
+export type RuntimePresence = "reached" | "awaited" | "missing";
+
+// A Runtime on this computer answers well within this.
+const FIRST_ANSWER_MS = 800;
+
+export function useRuntimePresence(): RuntimePresence {
+  const { endpoint } = useRuntime();
+  const service = useRuntimeServiceStatus();
+  const reached = useRuntimeProcess() !== null;
+  const late = useHeld(!reached, FIRST_ANSWER_MS);
+  if (reached) return "reached";
+  return late || runtimeRefusal(service, endpoint.hasRuntimeAccessToken()) ? "missing" : "awaited";
 }
 export function useRuntimeCommandsAvailable(): boolean {
   return runtimeServiceAcceptsCommands(useRuntimeServiceStatus());

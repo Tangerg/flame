@@ -21,5 +21,7 @@ export type HostComponent = ComponentType<
   PluginComponentProps<unknown, unknown, HostContext> & {
     /** What shows until the component has drawn. */
     waiting?: ReactNode;
+    /** What shows once its Runtime has closed the component. */
+    fallback?: ReactNode;
   }
 >;

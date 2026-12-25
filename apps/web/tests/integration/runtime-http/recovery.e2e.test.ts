@@ -676,7 +676,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const initial = connection.stream.connectionGeneration();
     if (!initial) throw new Error("missing the initial Runtime connection");
     const retired = expect(
-      fetchParameterizedData(APPROVAL_MODE_KEY, initial),
+      fetchParameterizedData(APPROVAL_MODE_KEY, undefined),
     ).rejects.toBeInstanceOf(GenerationRetiredError);
     try {
       await within(received.promise, "the approval policy response");
@@ -688,8 +688,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await retired;
     const reconnected = connection.stream.connectionGeneration();
     expect(reconnected).not.toBe(initial);
-    if (!reconnected) throw new Error("the Runtime did not reconnect");
-    await expect(fetchParameterizedData(APPROVAL_MODE_KEY, reconnected)).resolves.toEqual(
+    expect(reconnected?.process).toBe(initial.process);
+    await expect(fetchParameterizedData(APPROVAL_MODE_KEY, undefined)).resolves.toEqual(
       await fixture.client.approval.getMode(),
     );
   }, 30_000);
@@ -783,7 +783,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(web.connection.stream.connectionGeneration()).toBeNull();
       await web.connection.status.refresh();
       const restored = web.connection.stream.connectionGeneration();
-      expect(restored?.processGeneration).toBe(generation.processGeneration);
+      expect(restored?.process).toBe(generation.process);
       expect(restored).not.toBe(generation);
       release.resolve();
       await within(listing.promise, "the catalog read after import");

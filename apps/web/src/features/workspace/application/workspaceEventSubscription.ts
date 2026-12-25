@@ -3,7 +3,7 @@ import {
   type WorkspaceReadTarget,
 } from "@/features/workspace/application/workspaceEventLoop";
 import {
-  followRuntimeGeneration,
+  followRuntime,
   type RuntimeConnectionGeneration,
   type RuntimeStream,
 } from "@/features/connection/public/services";
@@ -30,11 +30,12 @@ export function startWorkspaceEventSubscription(
   const update = () => ports.loop.retarget(ports.readTargets());
   update();
   const unsubscribeReads = ports.subscribeReadTargets(update);
-  const unsubscribeConnection = followRuntimeGeneration(ports.stream, (generation) => {
+  const { connectionGeneration } = ports.stream;
+  const unsubscribeConnection = followRuntime(ports.stream, connectionGeneration, (generation) => {
     ports.retireReadModels();
     start(generation);
   });
-  start(ports.stream.connectionGeneration());
+  start(connectionGeneration());
   return () => {
     unsubscribeConnection();
     unsubscribeReads();

@@ -11,7 +11,7 @@ import {
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { ComposerEnvironment } from "@/features/shell/workbench/panel/ComposerEnvironment";
-import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
+import { ConnectionRow } from "@/features/shell/workbench/panel/ConnectionRow";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
@@ -124,8 +124,8 @@ function ComposerNotices({
       styles={fc.notices}
     >
       {children}
-      <RuntimeConnectionNotice />
       <AgentComposerTray>
+        <ConnectionRow />
         <Slot name="composer.overlay.top" />
         {!waitingForInput && (
           <div ref={retainStatusFocus}>

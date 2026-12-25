@@ -1,4 +1,4 @@
-import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
+import { createDataQuery } from "@/extensions/dataQuery";
 
 export interface ProjectSummary {
   id: string;
@@ -11,4 +11,4 @@ export interface ProjectSummary {
 
 export const PROJECTS_KEY = "projects";
 
-export const useProjects = createRuntimeCatalogQuery<ProjectSummary[]>(PROJECTS_KEY);
+export const useProjects = createDataQuery<ProjectSummary[]>(PROJECTS_KEY);

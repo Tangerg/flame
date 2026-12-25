@@ -34,6 +34,7 @@ export function createWorkspaceEventsPlugin(
           subscribeRuntimeWorkspaceEvents(runtimeClient, reads, signal),
         handleEvent: invalidateWorkspaceEvent.bind(null, agentAccess),
         invalidateAll: replaceWorkspaceReadModels.bind(null, agentAccess),
+        openCatalogs: ctx.dependencies.runtime.openCatalogs,
         reportDisconnect: (connectionGeneration) => {
           ctx.dependencies.runtime.reportConnectionLoss(connectionGeneration);
         },

@@ -32,8 +32,6 @@ import {
   Alert,
 } from "@flame/ui";
 import { useActiveSessionId } from "@/features/agent/public/session";
-import { useRuntime } from "@/features/connection/public/runtime";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { Trans, useT, type Translate } from "@/lib/i18n/index";
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
@@ -91,7 +89,6 @@ const r = stylex.create({
 });
 
 interface RemovalReview {
-  generation: RuntimeConnectionGeneration;
   sessionId: string;
   rules: readonly Rule[];
 }
@@ -102,16 +99,11 @@ interface RemovalReceipt {
   incomplete: boolean;
 }
 
-export function RulesSection({ generation }: { generation: RuntimeConnectionGeneration }) {
+export function RulesSection() {
   const agentAccess = useAgent();
-  const { connection } = useRuntime();
-
   const t = useT();
   const sessionId = useActiveSessionId();
-  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({
-    generation,
-    sessionId,
-  });
+  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({ sessionId });
   const { busy, run } = useCommandAction({
     wasRetired: wasGenerationRetired,
     fallback: t("approvals.error.forget"),
@@ -131,20 +123,15 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
   useLayoutEffect(() => {
     setReview(null);
     setReceipt(null);
-  }, [agentAccess, generation, sessionId]);
+  }, [agentAccess, sessionId]);
 
-  const reviewing =
-    review?.generation === generation && review?.sessionId === sessionId ? review : null;
-  const visibleReceipt =
-    receipt?.review.generation === generation && receipt?.review.sessionId === sessionId
-      ? receipt
-      : null;
+  const reviewing = review?.sessionId === sessionId ? review : null;
+  const visibleReceipt = receipt?.review.sessionId === sessionId ? receipt : null;
   const removeReviewed = (reviewed: RemovalReview) => {
     const current = () =>
       context.current?.isConnected === true &&
       source.current.agentAccess === agentAccess &&
-      source.current.sessionId === reviewed.sessionId &&
-      connection.connectionGeneration() === reviewed.generation;
+      source.current.sessionId === reviewed.sessionId;
     setReview(null);
     if (!current()) return;
     removeConfirmed.current = true;
@@ -194,7 +181,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
             disabled={busy && removal?.kind !== "batch"}
             onClick={() => {
               removeConfirmed.current = false;
-              setReview({ generation, sessionId, rules: data });
+              setReview({ sessionId, rules: data });
             }}
           >
             {t("approvals.remove.review", { count: data.length })}
@@ -253,15 +240,13 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
                       context={context}
                       current={() =>
                         source.current.agentAccess === agentAccess &&
-                        source.current.sessionId === sessionId &&
-                        connection.connectionGeneration() === generation
+                        source.current.sessionId === sessionId
                       }
                       name={t("approvals.forget", { tool: rule.tool.name })}
                       descriptionId={descriptionId}
                       pending={busy && removal?.kind === "rule" && removal.id === rule.id}
                       disabled={busy}
                       onClick={() => {
-                        if (connection.connectionGeneration() !== generation) return;
                         setReceipt(null);
                         setRemoval({ kind: "rule", id: rule.id });
                         run(() => agentAccess.forgetRules([rule]));

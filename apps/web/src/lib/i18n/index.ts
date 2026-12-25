@@ -14,6 +14,10 @@ const initial = initialLocale();
 const stored = readStoredDictionary(initial);
 let provisional: Locale | undefined = stored?.locale;
 const mountedSources = new Map<Locale, string>();
+const builtInDictionaries = import.meta.glob<Record<string, string>>(
+  "../../../../../plugins/locale-*/package/io.github.tangerg.flame/messages.json",
+  { import: "default" },
+);
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
@@ -51,6 +55,20 @@ void i18next
     interpolation: { escapeValue: false, alwaysFormat: true },
     returnNull: false,
   });
+
+/**
+ * Languages come from the Runtime's packages, and a window that has never reached one
+ * has none. It starts from the copy its own build took of them.
+ */
+export async function prepareLanguage(): Promise<void> {
+  if (stored || initial === "en") return;
+  const folder = `/locale-${initial.toLowerCase()}/`;
+  const path = Object.keys(builtInDictionaries).find((path) => path.includes(folder));
+  if (!path) return;
+  const messages = await builtInDictionaries[path]!();
+  provisional = initial;
+  i18next.addResourceBundle(initial, "translation", messages);
+}
 
 function syncHtmlLang(loc: Locale): void {
   if (typeof document === "undefined") return;

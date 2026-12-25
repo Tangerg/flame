@@ -24,9 +24,8 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
   const [, setReveal] = useTranscriptReveal();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   const inputFailure = available ? inputs.error : null;
-  const currentInputs = inputs.isCurrent ? inputs.data : undefined;
   const pendingInputs =
-    currentInputs?.flatMap((input) => {
+    inputs.data?.flatMap((input) => {
       const session = sessionById.get(input.sessionId);
       if (!session) return [];
       return [

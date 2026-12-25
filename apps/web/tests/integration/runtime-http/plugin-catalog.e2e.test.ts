@@ -156,10 +156,15 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         sidecar,
       }));
       const admit = Promise.withResolvers<void>();
+      let restarts = 0;
       connection.start({
         async inspect(signal) {
           await admit.promise;
-          return inspector.inspect(signal);
+          const inspection = await inspector.inspect(signal);
+          return {
+            ...inspection,
+            processGeneration: `${inspection.processGeneration}.${restarts}`,
+          };
         },
       });
       const rollback = Promise.withResolvers<void>();
@@ -224,6 +229,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         await within(retiring.promise, "generation rollback");
         const previous = connection.stream.connectionGeneration();
         if (!previous) throw new Error("missing first generation");
+        restarts++;
         connection.stream.reportConnectionLoss(previous);
         await connection.status.refresh();
         expect(attempts).toBe(1);
@@ -405,7 +411,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     }
   }, 30_000);
 
-  it("does not publish a stale catalog after a newer settings query", async () => {
+  it("does not publish a stale catalog after a newer settings query or a lost connection", async () => {
     const initial = await fixture.packageNamed("flame.trajectory");
     if (!initial) throw new Error("the bundled trajectory package is not enabled");
     const oldRead = Promise.withResolvers<void>();
@@ -479,24 +485,16 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         close();
       }
 
+      // A gap in the connection must not take away what the Runtime already installed.
       const original = web.connection.stream.connectionGeneration();
       if (!original) throw new Error("the installed catalog lost its connection");
-      const next = Promise.withResolvers<void>();
-      const stop = providers.subscribe(() => {
-        const replacement = packageProvider();
-        if (replacement && replacement !== publication) next.resolve();
-      });
-      try {
-        web.connection.stream.reportConnectionLoss(original);
-        await web.connection.status.refresh();
-        await within(next.promise, "the catalog owned by the reconnected Runtime");
-        const selected = providers.get().filter(({ key }) => key === PACKAGES_KEY);
-        expect(selected).toHaveLength(1);
-        const rows = (await selected[0]!.value.fetcher()) as PluginInstallation[];
-        expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);
-      } finally {
-        stop();
-      }
+      web.connection.stream.reportConnectionLoss(original);
+      expect(packageProvider()).toBe(publication);
+      await web.connection.status.refresh();
+      expect(web.connection.stream.connectionGeneration()).not.toBe(original);
+      expect(packageProvider()).toBe(publication);
+      const rows = (await publication.value.fetcher()) as PluginInstallation[];
+      expect(rows.find(({ id }) => id === initial.id)?.enabled).toBe(false);
     } finally {
       release.resolve();
       await stopKernel(host);

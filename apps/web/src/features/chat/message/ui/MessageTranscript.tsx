@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { ReadingList, type ReadingListHandle } from "@flame/ui";
+import { ReadingList, type ReadingListHandle, type ReadingPlace } from "@flame/ui";
 import {
   memo,
   useCallback,
@@ -41,6 +41,7 @@ interface Props {
   footer?: ReactNode;
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
+  initialPlace?: ReadingPlace;
   maintainScrollAtEndThreshold?: number;
   onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
 }
@@ -162,6 +163,7 @@ export function MessageTranscript({
   footer,
   renderAll,
   initialEndLayoutReady,
+  initialPlace,
   maintainScrollAtEndThreshold,
   onFollowChange,
 }: Props) {
@@ -229,6 +231,7 @@ export function MessageTranscript({
           renderAll={renderAll}
           trackScrollEdges
           initialEndLayoutReady={initialEndLayoutReady}
+          initialPlace={initialPlace}
           maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
           onFollowChange={onFollowChange}
           arrival={({ row }) => {

@@ -179,7 +179,7 @@ function AtomsGallery() {
                       isIconOnly
                       size="md"
                     >
-                      <Icon name="loop" size="md" />
+                      <Icon name="refresh" size="md" />
                     </Button>
                     <Tooltip.Content>Refresh</Tooltip.Content>
                   </Tooltip>

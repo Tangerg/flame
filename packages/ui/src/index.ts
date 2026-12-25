@@ -319,8 +319,10 @@ export { caretToEnd, handoffFocus, isConcealed, useFocusReturn } from "./focus";
 
 export {
   ReadingList,
+  readingPlace,
   readingRow,
   type ReadingListHandle,
+  type ReadingPlace,
 } from "./reading-list";
 
 export { codeSyntaxColors } from "./code-syntax";

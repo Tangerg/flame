@@ -31,13 +31,14 @@ import { createRuntimeConnection } from "@/features/connection/adapters/runtimeC
 import { createBuiltinPlugins } from "@/app/builtinPlugins";
 import { createClientHost } from "@/platform/clientHost";
 import { installExternalLinks } from "@/platform/externalLinks";
-import { t } from "@/lib/i18n/index";
+import { prepareLanguage, t } from "@/lib/i18n/index";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { ClientRenderer } from "@/app/renderer";
 import {
   bindClientPageLifecycle,
   bindDraftExitWarning,
+  bindUnseenReload,
   prepareWindowExit,
 } from "@/app/pageLifecycle";
 import { DesktopStartup, FAILURE_SCOPE, RootBoundary, StartupFailure } from "@/app/Startup";
@@ -258,6 +259,15 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     });
   });
   const stopDraftWarning = bindDraftExitWarning(window, composer);
+  const { endpoint } = connection.access;
+  const stopUnseenReload = bindUnseenReload(
+    window,
+    installedPlugins,
+    // A token someone typed lives only in this document.
+    () =>
+      (endpoint.usesDefaultRuntimeConnection() || !endpoint.hasRuntimeAccessToken()) &&
+      !composer.hasUnconfirmedDrafts(),
+  );
 
   void renderer.start().catch((error: unknown) => {
     console.error("[desktop] startup failed:", error);
@@ -267,10 +277,15 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     rootAttached = false;
     unbindExit?.();
     stopDraftWarning();
+    stopUnseenReload();
     unbindPageLifecycle();
     teardown();
   };
 }
+
+await prepareLanguage().catch((error: unknown) => {
+  console.error("[desktop] built-in language unavailable:", error);
+});
 
 root.render(
   <RootBoundary reload={async () => window.location.reload()}>

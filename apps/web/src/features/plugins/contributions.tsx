@@ -6,7 +6,7 @@ import { type ThemeAccess } from "@/features/theme/public/theme";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
 import { isCancellationReason, type ChildLifetime } from "dougong";
-import { type FlameClient } from "@flame/runtime-client";
+import { type FlameClient, RpcConnectionError } from "@flame/runtime-client";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
@@ -18,13 +18,12 @@ import { retainThemeSelection } from "@/features/theme/public/appearance";
 import { reportPluginError } from "@/extensions/errors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { type RuntimeProcess, type RuntimeStream } from "@/features/connection/public/services";
 import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerSelectionCommands";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import {
   type InstalledPackageState,
   type PackageRealizationFailure,
-  type PackageRealizationOutcome,
   type PackageRealizationSettlement,
   INSTALLED_PLUGIN_LOADER,
   PACKAGE_ID_PREFIX,
@@ -40,13 +39,13 @@ function createPackageReconciler(
   scope: ContributionScope,
   client: FlameClient,
   modules: ComponentModules,
-  generation: RuntimeConnectionGeneration,
+  process: RuntimeProcess,
   moduleScope: ContributionScope,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
   saveFile: WorkbenchContext["saveFile"],
 ) {
-  const compositions = new ComponentCompositions(client, modules, generation, moduleScope);
+  const compositions = new ComponentCompositions(client, modules, process, moduleScope);
   const resources = new Map<string, { signature: string; lifetime: ChildLifetime }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
     reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", error),
@@ -60,20 +59,20 @@ function createPackageReconciler(
         release: release.release,
         componentId: entry.id,
       };
-      const hosted = modules.component(moduleScope, generation, installation, entry);
+      const hosted = modules.component(moduleScope, process, installation, entry);
       contributeComponent(
         {
           lifetime,
           installation,
           entry,
           id: packageScopedId(installation.id, entry.id),
-          failureScope: componentFailureScope(component, generation),
+          failureScope: componentFailureScope(component, process),
           modules,
           rendering: {
             entry: hosted.component,
             reload: hosted.reload,
             component,
-            generation,
+            process,
             compose: compositions.renderer(lifetime, [component]),
             saveFile,
             resources: hosted.signal,
@@ -139,7 +138,8 @@ export function registerPackageContributions(
   scope: ContributionScope,
   client: FlameClient,
   modules: ComponentModules,
-  generation: RuntimeConnectionGeneration,
+  process: RuntimeProcess,
+  runtime: Pick<RuntimeStream, "connectionGeneration" | "reportConnectionLoss">,
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
   saveFile: WorkbenchContext["saveFile"],
@@ -224,18 +224,16 @@ export function registerPackageContributions(
 
   let pending = Promise.withResolvers<void>();
   const requestRefresh = () => pending.resolve();
-  lifetime.defer(generation.subscribeCatalogReady(requestRefresh));
   lifetime.defer(
-    generation.subscribeCatalogChanges((topics) => {
+    process.followCatalogs((topics) => {
       if (topics.includes("bindings")) void replaceCachedRead({ queryKey: [PROVIDERS_KEY] });
       if (topics.includes("plugins")) requestRefresh();
     }),
   );
-  if (generation.catalogReady) requestRefresh();
 
   let settlement: PackageRealizationSettlement | null = null;
-  const publishSettlement = (outcome: PackageRealizationOutcome) => {
-    settlement = { generation, ...outcome };
+  const publishSettlement = (outcome: PackageRealizationSettlement) => {
+    settlement = outcome;
     packages.publishSettlement(settlement);
   };
   const withdrawSettlement = () => {
@@ -251,13 +249,13 @@ export function registerPackageContributions(
       contributions,
       client,
       modules,
-      generation,
+      process,
       scope,
       workspace,
       themeAccess,
       saveFile,
     );
-    // The generation owns the task so it can join its contribution scope on failure.
+    // The process owns the task so it can join its contribution scope on failure.
     lifetime.spawn(async () => {
       try {
         while (!signal.aborted) {
@@ -266,8 +264,15 @@ export function registerPackageContributions(
           // Capture changes during the read before yielding to the transport.
           pending = Promise.withResolvers<void>();
           void replaceCachedRead({ queryKey: [PACKAGES_KEY] });
-          const { installations, failures } = await readPackages();
+          const connection = runtime.connectionGeneration();
+          const read = await readPackages().catch((error: unknown) => {
+            if (!(error instanceof RpcConnectionError)) throw error;
+            // The next connection announces every catalog, which asks for this read again.
+            if (connection) runtime.reportConnectionLoss(connection);
+          });
           if (signal.aborted) return;
+          if (!read) continue;
+          const { installations, failures } = read;
           withdrawSettlement();
           await reconcile(installations, failures);
           if (signal.aborted) return;

@@ -32,6 +32,7 @@ interface WorkspaceEventLoopDeps {
   ): Promise<AsyncIterable<WorkspaceInvalidationEvent>>;
   handleEvent(ev: WorkspaceInvalidationEvent): void;
   invalidateAll(): void;
+  openCatalogs(connectionGeneration: RuntimeConnectionGeneration): void;
   reportDisconnect(connectionGeneration: RuntimeConnectionGeneration, error?: unknown): void;
   reportWatchFailure(error: unknown): void;
 }
@@ -63,7 +64,7 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
       };
       signal.addEventListener("abort", close, { once: true });
       const receive = (event: WorkspaceInvalidationEvent) => {
-        generation.invalidateCatalog(event.topics);
+        generation.process.announceCatalogs(event.topics);
         deps.handleEvent(event);
         return true;
       };
@@ -72,6 +73,7 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
       // is listening, so retargeting a file cannot lose an unrelated change.
       let failed: { reads: readonly WorkspaceReadTarget[]; error: RpcStreamError } | undefined;
       let streamFailures = 0;
+      let opened = false;
       const observe = async (reads: readonly WorkspaceReadTarget[]) => {
         opening?.abort();
         const scope = new AbortController();
@@ -107,13 +109,16 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
             opening = undefined;
             previous?.abort();
             if (!previous) {
-              if (generation.catalogReady) {
+              const everything = [...workspaceCatalogTopics, "workspace"] as const;
+              if (opened) {
                 // Close the catalog gap without replacing the connection or live Session watches.
-                receive({ topics: [...workspaceCatalogTopics, "workspace"] });
+                receive({ topics: everything });
               } else {
+                opened = true;
                 deps.invalidateAll();
                 if (lifetime.aborted) return;
-                generation.openCatalog();
+                generation.process.announceCatalogs(everything);
+                deps.openCatalogs(generation);
               }
               if (target.length && !opening && !lifetime.aborted) void observe(target);
             }

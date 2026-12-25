@@ -895,6 +895,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         if (event.topics.length === 1 && event.topics.includes("models")) modelChange.resolve();
       },
       invalidateAll: () => replaceWorkspaceReadModels(web.agent.access),
+      openCatalogs: web.connection.stream.openCatalogs,
       reportDisconnect: (lost) => web.connection.stream.reportConnectionLoss(lost),
       reportWatchFailure: (error) => failures.push(error),
     });

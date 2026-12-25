@@ -1,9 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
-  useReducer,
   useRef,
   useState,
   type ComponentProps,
@@ -183,7 +183,14 @@ function Drawn({ onDrawn, children }: { onDrawn(): void; children: ReactNode }) 
   return children;
 }
 
-export function NativeComponentMount({ acquire, wrap, report, waiting, ...input }: Props) {
+export function NativeComponentMount({
+  acquire,
+  wrap,
+  report,
+  waiting,
+  fallback,
+  ...input
+}: Props) {
   const parent = useContext(ComponentUse);
   const visible = useContentVisible();
   const container = useRef<HTMLDivElement>(null);
@@ -200,7 +207,8 @@ export function NativeComponentMount({ acquire, wrap, report, waiting, ...input 
   const placement = usePlacement();
   const latestPlacement = useRef<Placement>(placement);
   const [failure, setFailure] = useState<{ error: unknown }>();
-  const [drawn, onDrawn] = useReducer(() => true, false);
+  const [stage, setStage] = useState<"opening" | "drawn" | "closed">("opening");
+  const onDrawn = useCallback(() => setStage("drawn"), []);
   useLayoutEffect(() => {
     latest.current = input;
     latestPlacement.current = placement;
@@ -289,6 +297,8 @@ export function NativeComponentMount({ acquire, wrap, report, waiting, ...input 
         await releaseComponent(acquisition.use, acquisition.flush, rendered);
       } else {
         current.current = ownedState.value = { acquisition, mount: rendered, projection };
+        const closed = acquisition.use.lifetime.signal;
+        closed.addEventListener("abort", () => setStage("closed"), { once: true, signal });
         if (latest.current !== initial)
           await rendered.render(ownedInput(latest.current, acquisition, projection));
       }
@@ -314,7 +324,8 @@ export function NativeComponentMount({ acquire, wrap, report, waiting, ...input 
   if (failure) throw failure.error;
   return (
     <>
-      {!drawn && waiting}
+      {stage === "opening" && waiting}
+      {stage === "closed" && fallback}
       <div
         ref={container}
         data-slot="installed-component-mount"

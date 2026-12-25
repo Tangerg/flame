@@ -1,4 +1,4 @@
-import { RpcTransportError, type WireFeature } from "@flame/runtime-client";
+import { RpcTransportError, runtimeFailure, type WireFeature } from "@flame/runtime-client";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeDeadline } from "@/lib/asyncOwnership";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
 export type RuntimeServiceHealth = "ready" | "unhealthy";
@@ -29,16 +29,27 @@ interface RuntimeServiceSink<Capabilities> {
 }
 
 export type RuntimeServiceFailure =
-  { reason: "timeout" } | { reason: "unauthenticated" } | { reason: "failed"; detail: string };
+  | { reason: "timeout" }
+  | { reason: "unauthenticated" }
+  | { reason: "incompatible" }
+  | { reason: "failed"; detail: string };
 
 export function isRuntimeAuthenticationFailure(error: unknown): boolean {
   return error instanceof RpcTransportError && error.status === 401;
+}
+
+function serviceFailure(error: unknown): RuntimeServiceFailure {
+  if (isRuntimeAuthenticationFailure(error)) return { reason: "unauthenticated" };
+  if (runtimeFailure(error)?.code === "revision_mismatch") return { reason: "incompatible" };
+  return { reason: "failed", detail: error instanceof Error ? error.message : String(error) };
 }
 
 export interface RuntimeServiceController {
   refresh(): Promise<void>;
   replace(): Promise<void>;
   recover(): void;
+  /** Cuts the pause before the next attempt short. */
+  wake(): void;
   dispose(): void;
 }
 
@@ -46,9 +57,9 @@ const RUNTIME_SERVICE_INSPECTION_TIMEOUT_MS = 10_000;
 
 const RUNTIME_SERVICE_HEALTHY_POLL_MS = 30_000;
 
-const RUNTIME_SERVICE_RETRY_BASE_MS = 1_000;
+const RUNTIME_SERVICE_RETRY_BASE_MS = 250;
 
-const RUNTIME_SERVICE_RETRY_CAP_MS = 30_000;
+const RUNTIME_SERVICE_RETRY_CAP_MS = 2_000;
 
 export function createRuntimeServiceController<Capabilities>(
   inspector: RuntimeConnectionInspector<Capabilities>,
@@ -58,14 +69,14 @@ export function createRuntimeServiceController<Capabilities>(
 
   let active = true;
   let failures = 0;
-  let scheduled: ReturnType<typeof setTimeout> | undefined;
+  let scheduled: { kind: "poll" | "retry"; timer: ReturnType<typeof setTimeout> } | undefined;
   let attempt: {
     controller: AbortController;
     promise: Promise<void>;
   } | null = null;
 
   const clearSchedule = () => {
-    if (scheduled !== undefined) clearTimeout(scheduled);
+    clearTimeout(scheduled?.timer);
     scheduled = undefined;
   };
 
@@ -80,11 +91,12 @@ export function createRuntimeServiceController<Capabilities>(
             RUNTIME_SERVICE_RETRY_BASE_MS,
             RUNTIME_SERVICE_RETRY_CAP_MS,
           );
-    scheduled = setTimeout(() => {
+    const timer = setTimeout(() => {
       scheduled = undefined;
       if (kind === "poll") failures = 0;
       void inspect("quiet");
     }, delay);
+    scheduled = { kind, timer };
   };
 
   const runInspection = async (signal: AbortSignal, presence: InspectionPresence) => {
@@ -104,14 +116,7 @@ export function createRuntimeServiceController<Capabilities>(
     } catch (error) {
       if (signal.aborted) return;
       failures += 1;
-      if (error === timeout) sink.unavailable({ reason: "timeout" });
-      else if (isRuntimeAuthenticationFailure(error))
-        sink.unavailable({ reason: "unauthenticated" });
-      else
-        sink.unavailable({
-          reason: "failed",
-          detail: error instanceof Error ? error.message : String(error),
-        });
+      sink.unavailable(error === timeout ? { reason: "timeout" } : serviceFailure(error));
     } finally {
       if (attempt?.controller.signal === signal) {
         attempt = null;
@@ -154,6 +159,9 @@ export function createRuntimeServiceController<Capabilities>(
       retireInspection();
       failures += 1;
       scheduleNext("retry");
+    },
+    wake() {
+      if (scheduled?.kind === "retry") void inspect("quiet");
     },
     dispose() {
       if (!active) return;

@@ -28,8 +28,12 @@ import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlu
 import { InstalledPluginsProvider } from "@/features/plugins/context";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { ThemeProvider } from "@/features/theme/public/theme";
-import { VISUAL_RUNTIME_ENDPOINT, VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
-import { type RuntimeServerScope } from "@/features/connection/public/services";
+import { VISUAL_RUNTIME_ENDPOINT, VISUAL_RUNTIME_PROCESS } from "./agentFixtureFacts";
+import {
+  RuntimeConnectionGeneration,
+  type RuntimeServerScope,
+  type RuntimeStream,
+} from "@/features/connection/public/services";
 
 /** One browser fixture owns these feature instances; production has no default instance. */
 export function createVisualClient(runtimeClient: () => FlameClient, messages: NotificationFeed) {
@@ -37,14 +41,16 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   const theme = createTheme(document, window);
   const navigation = createMemoryNavigator();
   const projection = createRuntimeConnectionProjection();
+  const connection = new RuntimeConnectionGeneration(VISUAL_RUNTIME_PROCESS);
   projection.store.setState({
-    connectionGeneration: VISUAL_RUNTIME_GENERATION,
-    storeNamespace: VISUAL_RUNTIME_GENERATION.storeNamespace,
+    process: VISUAL_RUNTIME_PROCESS,
+    connection,
+    observing: connection,
   });
   const replacements = new Set<() => void>();
   const scope: RuntimeServerScope = {
     followStore(onStore) {
-      onStore(VISUAL_RUNTIME_GENERATION.storeNamespace, null);
+      onStore(VISUAL_RUNTIME_PROCESS.storeNamespace, null);
       return () => undefined;
     },
     subscribeReplacement(listener: () => void) {
@@ -65,9 +71,12 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       throw new Error("Visual Runtime endpoint is not bound");
     },
   };
-  const stream = {
-    connectionGeneration: () => projection.store.getState().connectionGeneration,
-    subscribeConnection: (listener: () => void) => projection.store.subscribe(listener),
+  const stream: RuntimeStream = {
+    process: () => projection.store.getState().process,
+    connectionGeneration: () => projection.store.getState().connection,
+    catalogGeneration: () => projection.store.getState().connection,
+    subscribeConnection: (listener) => projection.store.subscribe(listener),
+    openCatalogs: () => undefined,
     reportConnectionLoss: () => undefined,
   };
   const runtime: RuntimeAccess = {
@@ -109,7 +118,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   );
   const workspace = createWorkspace(navigation, host, runtime.localWorkspaceAvailable);
   const projects = createProjects(runtimeClient, workspace.access);
-  workspace.dock.activate(VISUAL_RUNTIME_GENERATION.storeNamespace);
+  workspace.dock.activate(VISUAL_RUNTIME_PROCESS.storeNamespace);
   const directory = createWorkingDirectoryPicker(
     async () => "/Users/visual/selected-project",
     () => true,

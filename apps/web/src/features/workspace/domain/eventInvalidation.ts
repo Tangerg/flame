@@ -98,7 +98,7 @@ const TOPIC_INVALIDATIONS = {
   models: ["providers", "models"],
   policy: ["approvalMode", "sessionApprovalMode", "approvalRules"],
   projects: ["projects"],
-  // Consumers of the generation handle these catalogs directly.
+  // The installed plugins follow these catalogs themselves.
   plugins: [],
   bindings: [],
 } as const satisfies Partial<Record<TopicName, readonly WorkspaceInvalidationTarget[]>>;

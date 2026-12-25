@@ -1,57 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
-import { companion } from "@flame/brand-assets";
 import { AnimatePresence, motion } from "motion/react";
 import { ButtonPrimitive } from "@flame/ui";
-import {
-  color,
-  motion as motionToken,
-  space,
-  type as typeStep,
-  weight,
-} from "@flame/ui/tokens.stylex";
+import { color, motion as motionToken } from "@flame/ui/tokens.stylex";
 import { Slot } from "@/extensions/host/Slot";
 import { Trans, useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { splitFilePath } from "@/lib/path";
-import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { FolderPicker } from "./FolderPicker";
+import { OpeningPage, openingStyles } from "./OpeningPage";
 import { useStartingPlace, type StartingPlace } from "./startingPlace";
 
-const short = "@container (max-height: 16rem)";
-
 const styles = stylex.create({
-  stage: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "safe center",
-    overflow: "hidden",
-    pointerEvents: "none",
-  },
-  content: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: space.s4,
-  },
-  companion: {
-    display: { default: "block", [short]: "none" },
-    flexShrink: 0,
-    width: space.s16,
-    height: space.s16,
-    objectFit: "contain",
-  },
-  heading: {
-    maxWidth: "100%",
-    margin: 0,
-    textWrap: "balance",
-    textAlign: "center",
-    overflowWrap: "anywhere",
-    color: color.foreground,
-    fontWeight: weight.medium,
-  },
+  /** Clicks beside the page reach the reading area under it. */
+  still: { pointerEvents: "none" },
   folder: {
     pointerEvents: "auto",
     font: "inherit",
@@ -84,43 +45,29 @@ export function SessionWelcome({ shown }: { shown: boolean }) {
           animate={{ opacity: 1, transition: placementTransition }}
           // The area grows as the tray folds. Rising by as much holds the title still while it fades.
           exit={{ opacity: 0, y: -18, transition: disclosureExitTransition }}
-          {...stylex.props(styles.stage)}
+          {...stylex.props(openingStyles.stage, styles.still)}
         >
-          <div {...stylex.props(rc.box, rc.gutter, styles.content)}>
-            <img
-              src={companion}
-              alt=""
-              width={1024}
-              height={1024}
-              draggable={false}
-              {...stylex.props(styles.companion)}
-            />
-            <WelcomeHeading place={place} />
+          <OpeningPage title={<WelcomeTitle place={place} />}>
             <Slot name="chat.empty" className={stylex.props(styles.setup).className} />
-          </div>
+          </OpeningPage>
         </motion.div>
       )}
     </AnimatePresence>
   );
 }
 
-function WelcomeHeading({ place }: { place: StartingPlace }) {
+function WelcomeTitle({ place }: { place: StartingPlace }) {
   const t = useT();
   const folder = place.folder && splitFilePath(place.folder.path).name;
+  if (!folder) return t("welcome.title");
   return (
-    <h2 {...stylex.props(styles.heading, typeStep.displayLg)}>
-      {folder ? (
-        <Trans
-          i18nKey="welcome.titleInFolder"
-          values={{ folder }}
-          components={{
-            folder: place.fixed ? <span /> : <WelcomeFolder place={place} name={folder} />,
-          }}
-        />
-      ) : (
-        t("welcome.title")
-      )}
-    </h2>
+    <Trans
+      i18nKey="welcome.titleInFolder"
+      values={{ folder }}
+      components={{
+        folder: place.fixed ? <span /> : <WelcomeFolder place={place} name={folder} />,
+      }}
+    />
   );
 }
 

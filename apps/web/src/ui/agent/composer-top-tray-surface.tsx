@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, radius } from "@flame/ui/tokens.stylex";
+import { vocab } from "@flame/ui";
+import { color, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode } from "react";
 import { useMotion } from "@/lib/motion";
@@ -20,6 +21,24 @@ const styles = stylex.create({
     backdropFilter: "var(--composer-tray-backdrop)",
   },
   row: { overflow: "clip" },
+  notice: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minWidth: 0,
+    gap: space.s1,
+    paddingInline: space.s1,
+    paddingBlock: space.s1,
+  },
+  state: {
+    display: "flex",
+    alignItems: "center",
+    minWidth: 0,
+    minHeight: "var(--control-height-sm)",
+    gap: space.s1_5,
+    paddingInline: space.s2,
+    color: color.muted,
+  },
 });
 
 export function AgentComposerTray({ children }: { children: ReactNode }) {
@@ -47,5 +66,30 @@ export function AgentTrayRow({ shown, children }: { shown: boolean; children: Re
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** One quiet sentence about the window, with at most one thing to do about it. */
+export function AgentTrayNotice({
+  shown,
+  mark,
+  action,
+  children,
+}: {
+  shown: boolean;
+  mark: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <AgentTrayRow shown={shown}>
+      <div data-slot="tray-notice" {...stylex.props(styles.notice)}>
+        <span role="status" {...stylex.props(styles.state, typeStep.uiSm)}>
+          {mark}
+          <span {...stylex.props(vocab.truncate)}>{children}</span>
+        </span>
+        {action}
+      </div>
+    </AgentTrayRow>
   );
 }

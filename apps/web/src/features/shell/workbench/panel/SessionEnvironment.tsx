@@ -4,7 +4,7 @@ import { useContentVisible, vocab, Alert, Button, Disclosure, Metadata, Tooltip 
 import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
@@ -56,14 +56,12 @@ function EnvironmentFact({
 }
 
 export function useSessionEnvironment(workspaceId?: string) {
-  const runtime = useRuntime();
   const { local } = useWorkspace();
-  const connection = useRuntimeGeneration();
-  const onThisComputer = connection !== null && local.available();
+  const process = useRuntimeProcess();
+  const onThisComputer = process !== null && local.available();
   const canReadGit = useRuntimeCapability("git");
   const visible = useContentVisible();
-  const request =
-    canReadGit && visible && workspaceId && connection ? { workspaceId, connection } : undefined;
+  const request = canReadGit && visible && workspaceId ? { workspaceId } : undefined;
   const git = useWorkspaceCheckout(request);
   const checkout = request && git.isSuccess ? git.data : undefined;
   const checkoutStatus =
@@ -75,7 +73,7 @@ export function useSessionEnvironment(workspaceId?: string) {
   const checkoutLabel = checkout?.linked
     ? "session.environment.worktree"
     : "session.environment.branch";
-  return { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } as const;
+  return { process, onThisComputer, checkout, checkoutStatus, checkoutLabel } as const;
 }
 
 export function EnvironmentDetails({
@@ -88,7 +86,7 @@ export function EnvironmentDetails({
   available: boolean;
 }) {
   const t = useT();
-  const { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
+  const { process, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
     useSessionEnvironment(available ? workspaceId : undefined);
   const workspace = useWorkspace();
   const { messages } = useNotifications();
@@ -105,13 +103,12 @@ export function EnvironmentDetails({
             <Tooltip>
               <Button
                 aria-label={t("session.environment.openFolder")}
-                onClick={() => {
-                  if (runtime.connection.connectionGeneration() !== connection) return;
+                onClick={() =>
                   void run(
                     () => revealLocalPath(messages, workspace, path),
                     t("file.revealFailed", { path }),
-                  );
-                }}
+                  )
+                }
                 variant="ghost"
                 isIconOnly
                 isPending={feedback.state === "busy"}
@@ -132,10 +129,10 @@ export function EnvironmentDetails({
           </Alert>
         )}
       </EnvironmentFact>
-      {connection && (
+      {process && (
         <EnvironmentFact icon="server" label={t("settings.connection.url")}>
           <code dir="ltr" {...stylex.props(face.mono)}>
-            {connection.endpoint}
+            {process.endpoint}
           </code>
         </EnvironmentFact>
       )}
@@ -178,7 +175,7 @@ export function EnvironmentDetails({
             {workspaceLabels([path]).get(path) ?? path}
           </bdi>
           <span {...stylex.props(styles.summaryLocation, vocab.muted, vocab.truncate)}>
-            <RuntimeLocation endpoint={connection?.endpoint} onThisComputer={onThisComputer} />
+            <RuntimeLocation endpoint={process?.endpoint} onThisComputer={onThisComputer} />
           </span>
           <Disclosure.Indicator />
         </Disclosure.Trigger>

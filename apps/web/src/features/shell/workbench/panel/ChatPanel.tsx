@@ -26,15 +26,8 @@ import {
   AgentDockToggle,
   type AgentDockTab,
 } from "@/ui/agent/index";
-import {
-  useActiveSessionId,
-  useAgentSessionSummary,
-  useConversationKey,
-} from "@/features/agent/public/session";
-import {
-  useRuntimeCommandsAvailable,
-  useRuntimeServiceStatus,
-} from "@/features/connection/public/serviceStatus";
+import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";
+import { useRuntimePresence } from "@/features/connection/public/serviceStatus";
 import { type InstalledViewIssue, useInstalledViewIssues } from "@/features/plugins/public/views";
 import { registerComposerFocusPresentation } from "@/features/composer/public/focus";
 import {
@@ -241,9 +234,7 @@ export function ChatPanel({ ref }: Props) {
   const [settingsTitleSlot, setSettingsTitleSlot] = useState<HTMLDivElement | null>(null);
   const activeSessionId = useActiveSessionId();
   const conversationKey = useConversationKey();
-  const { data: activeSession } = useAgentSessionSummary(activeSessionId || undefined);
-  const runtimeReady = useRuntimeCommandsAvailable();
-  const conversationReady = runtimeReady || activeSession != null;
+  const runtime = useRuntimePresence();
   const t = useT();
   const inspection = useWorkspaceInspection();
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
@@ -284,7 +275,7 @@ export function ChatPanel({ ref }: Props) {
     settingsOpen,
     inspection,
     dockFits: dockAllocation === undefined ? null : dockAvailable,
-    conversationReady,
+    runtime,
   });
   const {
     workspaceLayerRef,
@@ -332,12 +323,11 @@ export function ChatPanel({ ref }: Props) {
   const materialReturn = returnToTaskSource
     ? { label: t("dock.action.returnToTask"), onReturn: returnToTaskSource }
     : returnAction(t, inspectionReturn, dock.tabs, viewTitle);
-  const { phase } = useRuntimeServiceStatus();
-  const isViewLoading = (id: string) =>
-    issues.get(id)?.kind === "checking" && phase !== "reconnecting" && phase !== "unavailable";
   const describePanel = (id: string): WorkspaceViewDisplayTitle =>
     displayTitle(id) ?? {
-      label: t(isViewLoading(id) ? "common.loading" : "workspace.view.unavailable.title"),
+      label: t(
+        issues.get(id)?.kind === "checking" ? "common.loading" : "workspace.view.unavailable.title",
+      ),
     };
   const panelTitle = (id: string) => describePanel(id).label;
   const dockTabs = useDockTabs(
@@ -409,7 +399,7 @@ export function ChatPanel({ ref }: Props) {
                   belowHeader={!dockFills}
                   fullWidth={!dockVisible}
                   fallbackFocus={presentationRef}
-                  ready={conversationReady}
+                  runtime={runtime}
                   sessionId={activeSessionId}
                 />
               </Panel>

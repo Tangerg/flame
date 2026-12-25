@@ -8,12 +8,13 @@ import { readingColumn, type BlockCtx } from "@/features/chat/public/message/ren
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
 import { useCallback, useState } from "react";
-import { useIsCurrentRootRunning } from "@/features/agent/public/run";
+import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { MessageTranscript, ReplyWait } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { Button, handoffFocus, ButtonPrimitive, Link } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useHistoryLoading } from "./historyLoading";
+import { useReadingPlace } from "./readingPlaces";
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
@@ -37,9 +38,11 @@ interface Props {
 
 export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: Props) {
   const t = useT();
-  const running = useIsCurrentRootRunning();
+  const root = useCurrentRootMaterial();
+  const { running } = root;
   const [reader, setReader] = useState<TranscriptReader | null>(null);
   usePublishTranscriptReader(reader);
+  const place = useReadingPlace(sessionId, historyId, root, reader?.list);
   const renderAll = useCompleteTranscriptRequired();
   const { status, load } = useHistoryLoading();
   const draftLoading = useComposer().useDraftLoading();
@@ -93,6 +96,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
         </>
       }
       initialEndLayoutReady={!draftLoading}
+      initialPlace={place}
       // Keep the reader's chosen position when the latest reply grows.
       maintainScrollAtEndThreshold={0}
       onFollowChange={(list, atEnd) =>

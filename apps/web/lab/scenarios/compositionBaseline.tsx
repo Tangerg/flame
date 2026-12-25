@@ -9,14 +9,14 @@ import { definePlugin, type ContributionScope } from "@/extensions/definePlugin"
 import { loadPluginsForTest } from "@/test/kernel";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { queryClient } from "@/lib/queryClient";
-import { RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { RuntimeConnectionGeneration, RuntimeProcess } from "@/features/connection/public/services";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
 import { RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
 import { PACKAGES_KEY } from "@/features/plugins/adapters/packages";
 import { COMPOSITION_SAMPLES } from "./compositionFixtureStates";
 import { createCompositionTransport } from "./compositionTransport";
-import { VISUAL_RUNTIME_GENERATION } from "./agentFixtureFacts";
+import { VISUAL_RUNTIME_PROCESS } from "./agentFixtureFacts";
 import declaration from "../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/declaration.json";
 import frames from "../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/contracts/frames.json";
 
@@ -95,12 +95,13 @@ export async function createCompositionFixture(
     }),
   );
   queryClient.setQueryData([PACKAGES_KEY], rows);
-  const generation = RuntimeConnectionGeneration.forProcess(
+  const process = new RuntimeProcess(
     "composition-lab",
-    VISUAL_RUNTIME_GENERATION.storeNamespace,
+    VISUAL_RUNTIME_PROCESS.storeNamespace,
     location.origin,
   );
-  const compositions = new ComponentCompositions(runtime, modules, generation, lifetime);
+  modules.observeHost(new RuntimeConnectionGeneration(process));
+  const compositions = new ComponentCompositions(runtime, modules, process, lifetime);
   function Board({ context }: { context: WorkbenchContext }) {
     return context.compose({
       pointId: "frames",
@@ -125,7 +126,7 @@ export async function createCompositionFixture(
             <RenderingComponent
               entry={Board}
               component={reference}
-              generation={generation}
+              process={process}
               compose={compositions.renderer(lifetime, [reference])}
               saveFile={async () => "requested"}
               runtime={runtime}

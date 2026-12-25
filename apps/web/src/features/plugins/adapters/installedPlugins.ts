@@ -5,7 +5,7 @@ import { type FlameClient } from "@flame/runtime-client";
 import { type WorkbenchContext } from "@flame/component-sdk";
 import { type PluginContext } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { type RuntimeStream, followRuntimeGeneration } from "@/features/connection/public/services";
+import { type RuntimeStream, followRuntime } from "@/features/connection/public/services";
 import { registerPackageContributions } from "@/features/plugins/contributions";
 import {
   ComponentModules,
@@ -32,45 +32,42 @@ export function createInstalledPlugins(
 ) {
   const access = createInstalledPackageState(connection.useStoreNamespace);
   const modules = new ComponentModules(connection.openBrowserRealmClient, wrap);
-  let stopGenerations: (() => Promise<void>) | undefined;
+  let withdraw: (() => Promise<void>) | undefined;
   let disposal: Promise<void> | undefined;
   return {
     access,
     prepareWindowExit: () => modules.close(),
     reload: () => modules.reload(),
     reloadRequired: modules.reloadRequired,
+    orphaned: modules.orphaned,
     subscribeReloadRequired: modules.subscribeReloadRequired,
     report: modules.report,
     start(ctx: Pick<PluginContext<{}>, "contributions" | "lifetime">, runtime: RuntimeStream) {
       if (disposal) throw new Error("Installed plugins are disposed");
-      if (stopGenerations) throw new Error("Installed plugins are already started");
+      if (withdraw) throw new Error("Installed plugins are already started");
       modules.observeHost(runtime.connectionGeneration());
-      stopGenerations = observe(
+      ctx.lifetime.defer(
+        followRuntime(runtime, runtime.connectionGeneration, (host) => modules.observeHost(host)),
+      );
+      withdraw = observe(
         ctx.lifetime,
-        {
-          get: runtime.connectionGeneration,
-          // A Frame exit proof can arrive while Dougong is still retiring the old contributions.
-          subscribe: (notify) =>
-            followRuntimeGeneration(runtime, (generation) => {
-              modules.observeHost(generation);
-              notify();
-            }),
-        },
-        (generation, lifetime) => {
-          if (!generation) return;
+        { get: runtime.process, subscribe: runtime.subscribeConnection },
+        (process, lifetime) => {
+          if (!process) return;
           try {
             registerPackageContributions(
               access,
               ctx.contributions.within(lifetime),
               connection.client(),
               modules,
-              generation,
+              process,
+              runtime,
               workspace,
               themeAccess,
               saveFile,
             );
           } catch (error) {
-            // observe joins this same child exit before admitting the next generation.
+            // observe joins this same child exit before admitting the next process.
             void lifetime
               .dispose()
               .catch((cleanup) => reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", cleanup));
@@ -84,7 +81,7 @@ export function createInstalledPlugins(
       // Withdrawn observers can synchronously reenter and must join this same exit.
       const completion = Promise.withResolvers<void>();
       disposal = completion.promise;
-      const releases = [() => modules.close(), () => stopGenerations?.(), () => access.clear()];
+      const releases = [() => modules.close(), () => withdraw?.(), () => access.clear()];
       void Promise.allSettled(releases.map(async (release) => release()))
         .then((retirements) => {
           const failures = retirements.flatMap((result) =>

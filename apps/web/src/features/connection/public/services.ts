@@ -1,75 +1,62 @@
 import { service } from "dougong/contracts";
 import type { TopicName } from "@flame/runtime-client/wire";
 
-export class RuntimeConnectionGeneration {
-  #awaitingCatalog: Set<() => void> | null = new Set();
-  #listeners = new Set<(topics: readonly TopicName[]) => void>();
+type CatalogListener = (topics: readonly TopicName[]) => void;
 
-  get catalogReady(): boolean {
-    return this.#awaitingCatalog === null;
-  }
+/** One Runtime process. Connections to it come and go, and what belongs to it stays. */
+export class RuntimeProcess {
+  readonly #announced = new Set<TopicName>();
+  readonly #listeners = new Set<CatalogListener>();
 
-  readonly subscribeCatalogReady = (listener: () => void) => {
-    this.#awaitingCatalog?.add(listener);
-    return () => this.#awaitingCatalog?.delete(listener);
-  };
-
-  openCatalog() {
-    const waiting = this.#awaitingCatalog;
-    this.#awaitingCatalog = null;
-    waiting?.forEach((notify) => notify());
-  }
-
-  subscribeCatalogChanges(listener: (topics: readonly TopicName[]) => void) {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
-  }
-
-  invalidateCatalog(topics: readonly TopicName[]) {
-    for (const listener of this.#listeners) listener(topics);
-  }
-
-  private constructor(
-    readonly processGeneration: string,
+  constructor(
+    readonly id: string,
     readonly storeNamespace: string,
     readonly endpoint: string,
   ) {}
 
-  static forProcess(
-    processGeneration: string,
-    storeNamespace: string,
-    endpoint: string,
-  ): RuntimeConnectionGeneration {
-    return new RuntimeConnectionGeneration(processGeneration, storeNamespace, endpoint);
+  announceCatalogs(topics: readonly TopicName[]) {
+    for (const topic of topics) this.#announced.add(topic);
+    for (const listener of this.#listeners) listener(topics);
   }
 
-  belongsTo(processGeneration: string, storeNamespace: string, endpoint: string): boolean {
-    return (
-      this.processGeneration === processGeneration &&
-      this.storeNamespace === storeNamespace &&
-      this.endpoint === endpoint
-    );
+  /** A late listener starts with everything announced before it. */
+  followCatalogs(listener: CatalogListener) {
+    this.#listeners.add(listener);
+    if (this.#announced.size) listener([...this.#announced]);
+    return () => this.#listeners.delete(listener);
   }
 }
 
+/** One connection to a Runtime process. A read that outlives it may have missed a change. */
+export class RuntimeConnectionGeneration {
+  constructor(readonly process: RuntimeProcess) {}
+}
+
 export interface RuntimeStream {
+  /** The last process reached. A lost connection to it changes nothing here. */
+  process: () => RuntimeProcess | null;
   connectionGeneration: () => RuntimeConnectionGeneration | null;
+  /** The connection once it hears every change, so that what is read now stays current. */
+  catalogGeneration: () => RuntimeConnectionGeneration | null;
   subscribeConnection: (onChange: () => void) => () => void;
+  openCatalogs: (generation: RuntimeConnectionGeneration) => void;
   reportConnectionLoss: (expectedGeneration: RuntimeConnectionGeneration) => void;
 }
 
 export const RUNTIME_STREAM = service<RuntimeStream>("flame.runtime.stream");
 
-export function followRuntimeGeneration(
-  ports: RuntimeStream,
-  onAdvance: (generation: RuntimeConnectionGeneration | null) => void,
+/** Calls back whenever one fact of the connection has another value. */
+export function followRuntime<T>(
+  stream: Pick<RuntimeStream, "subscribeConnection">,
+  read: () => T,
+  onChange: (value: T) => void,
 ): () => void {
-  let current = ports.connectionGeneration();
-  return ports.subscribeConnection(() => {
-    const next = ports.connectionGeneration();
+  let current = read();
+  return stream.subscribeConnection(() => {
+    const next = read();
     if (next === current) return;
     current = next;
-    onAdvance(next);
+    onChange(next);
   });
 }
 

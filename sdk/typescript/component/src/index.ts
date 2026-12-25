@@ -16,6 +16,7 @@ import {
 } from "react";
 import {
   RpcConnectionError,
+  RpcStreamError,
   type FlameClient,
   type FileComponentRuntime,
   type SessionRuntime,
@@ -793,11 +794,10 @@ export function contributionTopic(
   return { name: "contribution", source: context.binding };
 }
 
-// Calls changed once the subscription is live, so a reader catches up on what
-// happened before it subscribed, and again on every event of the subscribed
-// topics or a resync. The initial call has no event. Rejects on observation failure.
-export async function watchRuntimeTopics(
-  runtime: { runtime: Pick<FlameClient["runtime"], "watch"> },
+type TopicSource = { runtime: Pick<FlameClient["runtime"], "watch"> };
+
+async function watchOnce(
+  runtime: TopicSource,
   request: WatchRuntimeRequest,
   signal: AbortSignal,
   changed: (event?: CatalogEvent) => void,
@@ -819,11 +819,57 @@ export async function watchRuntimeTopics(
   }
 }
 
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
+  });
+}
+
+const RETRY_BASE_MS = 250;
+const RETRY_CAP_MS = 2_000;
+
+// Calls changed once the subscription is live, so a reader catches up on what
+// happened before it subscribed, and again on every event of the subscribed
+// topics or a resync. That call has no event. A lost connection is subscribed
+// to again, which starts over with such a call; any other failure rejects.
+export async function watchRuntimeTopics(
+  runtime: TopicSource,
+  request: WatchRuntimeRequest,
+  signal: AbortSignal,
+  changed: (event?: CatalogEvent) => void,
+): Promise<void> {
+  let failures = 0;
+  while (!signal.aborted) {
+    try {
+      await watchOnce(runtime, request, signal, (event) => {
+        failures = 0;
+        changed(event);
+      });
+    } catch (error) {
+      if (signal.aborted) return;
+      const lost =
+        error instanceof RpcConnectionError ||
+        (error instanceof RpcStreamError && error.reconnect);
+      if (!lost) throw error;
+      await pause(
+        Math.min(RETRY_BASE_MS * 2 ** failures++, RETRY_CAP_MS),
+        signal,
+      );
+    }
+  }
+}
+
 // A readable catalog can still show a snapshot when live updates are unavailable.
 // Subscribe before the first read so a change during that read cannot be missed.
 export function observeRuntimeSnapshot(
   context: ComponentLifetime & {
-    readonly runtime: Parameters<typeof watchRuntimeTopics>[0];
+    readonly runtime: TopicSource;
   },
   request: WatchRuntimeRequest,
   read: (signal: AbortSignal, event?: CatalogEvent) => void,

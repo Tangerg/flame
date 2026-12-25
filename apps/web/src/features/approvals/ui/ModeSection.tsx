@@ -11,7 +11,7 @@ import {
 import { type ApprovalMode, type Policy } from "@/features/agent/public/approvalPolicy";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useRuntime } from "@/features/connection/public/runtime";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useId, useState } from "react";
@@ -31,13 +31,7 @@ const m = stylex.create({
   heading: { width: "fit-content", maxWidth: "100%" },
 });
 
-export function ModeSection({
-  approval,
-  generation,
-}: {
-  approval: Policy | undefined;
-  generation: RuntimeConnectionGeneration;
-}) {
+export function ModeSection({ approval }: { approval: Policy | undefined }) {
   const t = useT();
   const labelId = useId();
   const scopeId = useId();
@@ -52,12 +46,7 @@ export function ModeSection({
           label={t("common.loading")}
         />
       ) : (
-        <ModeChoices
-          approval={approval}
-          generation={generation}
-          labelId={labelId}
-          scopeId={scopeId}
-        />
+        <ModeChoices approval={approval} labelId={labelId} scopeId={scopeId} />
       )}
     </PanelSection>
   );
@@ -65,17 +54,15 @@ export function ModeSection({
 
 function ModeChoices({
   approval: { mode, allowed, gates: currentGates, version },
-  generation,
   labelId,
   scopeId,
 }: {
   approval: Policy;
-  generation: RuntimeConnectionGeneration;
   labelId: string;
   scopeId: string;
 }) {
   const agentAccess = useAgent();
-  const { connection } = useRuntime();
+  const runtime = useRuntime();
   const locale = useLocale();
   const t = useT();
   const { ref: selectedRef } = useSettingsField<HTMLButtonElement>(APPROVAL_FIELDS.mode);
@@ -87,8 +74,7 @@ function ModeChoices({
   });
 
   const onChange = (next: ApprovalMode) => {
-    if (pending !== null || next === mode || connection.connectionGeneration() !== generation)
-      return;
+    if (pending !== null || next === mode || !runtimeCommandsAvailable(runtime)) return;
     modeAction.run(async () => {
       setPending(next);
       try {

@@ -381,7 +381,7 @@ function visualEntry<Context>(
   sources: ReturnType<typeof visualComponentProps>,
 ) {
   return definition.create({
-    runtimeIdentity: sources.generation,
+    runtimeIdentity: sources.process,
     component: sources.component,
     signal: sources.resources,
   });

@@ -16,7 +16,11 @@ export {
   AgentComposerSurface,
   retainDraftFocus,
 } from "@/ui/agent/composer-surface";
-export { AgentComposerTray, AgentTrayRow } from "@/ui/agent/composer-top-tray-surface";
+export {
+  AgentComposerTray,
+  AgentTrayNotice,
+  AgentTrayRow,
+} from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";
 export { AgentDockLauncher, AgentDockMenu } from "@/ui/agent/dock-launcher";
 export {

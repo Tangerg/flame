@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useMemo, useSyncExternalStore } from "react";
+import { useId, useMemo } from "react";
 import { FileIcon, FileName, formatClock, formatDay, formatRelative, vocab } from "@flame/ui";
 import { color, leading, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
@@ -14,7 +14,7 @@ import {
   useHiddenSessions,
 } from "@/features/agent/public/session";
 import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
-import { useRuntime } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeProcess } from "@/features/connection/public/runtime";
 import {
   runtimeCommandsAvailable,
   useRuntimeCommandsAvailable,
@@ -70,11 +70,8 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const { messages } = useNotifications();
   const descriptionId = useId();
   const { connection } = runtime;
-  const generation = useSyncExternalStore(
-    connection.subscribeConnection,
-    connection.connectionGeneration,
-  );
-  const available = useRuntimeCommandsAvailable() && generation !== null;
+  const process = useRuntimeProcess();
+  const available = useRuntimeCommandsAvailable();
   const activeSessionId = useActiveSessionId();
   const workspaceId = useActivePlace()?.folder?.workspaceId;
   const sessions = useAgentSessions();
@@ -99,9 +96,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const pending = (open && available && sessions.isPending) || files.isPending;
 
   const currentRuntime = () =>
-    generation !== null &&
-    connection.connectionGeneration() === generation &&
-    runtimeCommandsAvailable(runtime);
+    connection.process() === process && runtimeCommandsAvailable(runtime);
   const warn = (message: string, description?: string) =>
     messages.notify("warn", message, { source: "search", description });
   const selectSession = async (id: string) => {

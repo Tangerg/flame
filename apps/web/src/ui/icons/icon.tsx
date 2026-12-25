@@ -188,7 +188,7 @@ const DRAWINGS = {
   "shield-alert": ShieldAlert,
   "shield-check": ShieldCheck,
   "shield-lock": ShieldLock,
-  loop: Refresh,
+  refresh: Refresh,
   rerun: RotateRight,
   copy: Copy,
   "chevron-up": ChevronUp,
