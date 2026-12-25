@@ -174,6 +174,9 @@ func (q *questionnaire) planDecision(decision protocol.AnswerDecision) questionC
 // collect returns the responses with the edits in the visible form.
 func (q *questionnaire) collect() []questionResponse {
 	responses := slices.Clone(q.responses)
+	if q.form == nil {
+		return responses
+	}
 	response := &responses[q.current]
 	if q.form.single != nil {
 		response.single = q.form.single.Value()
@@ -285,12 +288,16 @@ func (q *questionResponse) customValue() (string, error) {
 }
 
 func (p *interruptPrompts) prepareQuestion(question conversation.Question, previous conversation.Answer) {
-	question.Title = p.runs().requestTitle(question, p.theme.Glyphs)
-	review, err := newQuestionnaire(question, previous)
-	if err != nil {
-		p.run.fail(err)
-		return
+	review := p.review.questionnaires[question.ItemID]
+	if review == nil {
+		started, err := newQuestionnaire(question, previous)
+		if err != nil {
+			p.run.fail(err)
+			return
+		}
+		review = started
 	}
+	review.question.Title = p.runs().requestTitle(question, p.theme.Glyphs)
 	p.questionnaire = review
 	p.prepareQuestionField()
 }

@@ -30,7 +30,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	const original = "Accepted archive title"
 	const changed = "Updated after export"
 	invokeTerminalAction(t, host, "/rename "+original)
-	host.Shows(t, "renamed session to "+original)
+	host.Shows(t, "Flame  "+original)
 	invokeTerminalAction(t, host, "/export archive original.json")
 	host.Shows(t, "exported session")
 	data, err := os.ReadFile(filepath.Join(localDirectory, "original.json"))
@@ -45,7 +45,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 		t.Fatalf("archive contains Session %s %q", archive.Session.ID, archive.Session.Title)
 	}
 	invokeTerminalAction(t, host, "/rename "+changed)
-	host.Shows(t, "renamed session to "+changed)
+	host.Shows(t, "Flame  "+changed)
 
 	invokeTerminalAction(t, host, "/import original.json")
 	host.Shows(t, "Import and replace")

@@ -2,8 +2,6 @@ package terminal
 
 import "time"
 
-const confirmationWindow = 800 * time.Millisecond
-
 type confirmationKind uint8
 
 const (
@@ -12,6 +10,17 @@ const (
 	confirmNewSession
 	confirmTimeline
 )
+
+// window leaves time to read which key to repeat. Escape has other uses in
+// quick succession.
+func (k confirmationKind) window() time.Duration {
+	switch k {
+	case confirmQuit, confirmNewSession:
+		return 2 * time.Second
+	default:
+		return 800 * time.Millisecond
+	}
+}
 
 type pressConfirmation struct {
 	kind     confirmationKind
@@ -24,7 +33,7 @@ func (p *pressConfirmation) Confirm(kind confirmationKind, now time.Time) bool {
 		return true
 	}
 	p.kind = kind
-	p.deadline = now.Add(confirmationWindow)
+	p.deadline = now.Add(kind.window())
 	return false
 }
 

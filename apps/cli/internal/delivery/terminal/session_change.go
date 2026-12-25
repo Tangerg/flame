@@ -164,10 +164,10 @@ func (r *runs) detachBlocker() error {
 	if !r.observing() {
 		return nil
 	}
-	if r.conversation().Phase() == conversation.Waiting {
-		return errors.New("resolve the pending decision before switching sessions")
-	}
-	if r.conversation().Phase() != conversation.Running || r.conversation().RunID() == "" ||
+	phase := r.conversation().Phase()
+	// Runtime streams nothing for a waiting Run until it has the decisions.
+	deciding := phase == conversation.Waiting && r.following()
+	if phase == conversation.Idle || deciding || r.conversation().RunID() == "" ||
 		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
 		return errors.New("wait for the current run action to finish")
 	}

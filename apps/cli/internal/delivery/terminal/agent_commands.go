@@ -142,8 +142,8 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "stop", Title: "confirm stopping the selected run"}, func(session conversation.Session, _ string) error {
-			if session.Status != protocol.SessionStatusRunning || d.activeRunID == "" {
-				return errors.New("the selected agent has no running turn to stop")
+			if !d.stoppable(session) {
+				return errors.New("the selected agent has no run to stop")
 			}
 			d.stopRun(session, d.activeRunID)
 			return nil

@@ -558,7 +558,7 @@ func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 	writeTerminalInput(t, session, "/permissions")
 	waitForVisibleTerminalText(t, session, "/approval", "enter run")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "enter send")
+	waitForVisibleTerminalText(t, session, "❯ /permissions", "enter run", "ctrl+x shortcuts")
 	writeTerminalInput(t, session, "\x15")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "\x10")

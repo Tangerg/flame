@@ -31,7 +31,7 @@ func (a *app) retryInput(key string) error {
 		if a.operations.Active(resumeRecoveryOperation) {
 			return resumeRecoveryOperation.busy()
 		}
-		review := &interruptReview{decisions: pending.Decisions.Clone(), current: len(pending.Decisions)}
+		review := answeredReview(pending.Decisions)
 		a.prompts.adopt(review)
 		a.runs.deliverInterruptResume(review, pending)
 		return nil

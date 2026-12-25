@@ -51,6 +51,16 @@ func (w *workspaceScene) opener() (request *decisionSheet, parent *dialogFrame) 
 	return request, nil
 }
 
+// leaveDialog closes the dialog in front as its own key for that does.
+func (w *workspaceScene) leaveDialog() bool {
+	_, front := w.opener()
+	if front == nil {
+		return false
+	}
+	front.run(base.Close)
+	return true
+}
+
 func (w *workspaceScene) hasModal() bool {
 	_, open := w.Top()
 	return open

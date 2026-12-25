@@ -368,17 +368,24 @@ func approvalRisk(level protocol.RiskLevel) string {
 	return strings.ToUpper(name[:min(1, len(name))]) + name[min(1, len(name)):] + " risk"
 }
 
+// approvalEntry is what the user has chosen and written for an approval.
+type approvalEntry struct {
+	action   approvalAction
+	feedback string
+	override *conversation.ToolArgumentOverride
+}
+
 func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previous conversation.Answer) {
-	p.approval = &approval
-	var feedback string
-	p.approvalOverride = nil
-	initial := p.defaultApprovalAction()
-	if answer, ok := previous.(conversation.ApprovalAnswer); ok {
-		initial = approvalAction{answer.Decision, answer.Remember}
-		feedback = answer.Reason
-		p.approvalOverride = answer.ArgumentOverride
+	p.approval, p.approvalOverride = &approval, nil
+	entry, entered := p.review.approvals[approval.ItemID]
+	if !entered {
+		entry.action = p.defaultApprovalAction()
+		if answer, ok := previous.(conversation.ApprovalAnswer); ok {
+			entry = approvalEntry{approvalAction{answer.Decision, answer.Remember}, answer.Reason, answer.ArgumentOverride}
+		}
 	}
-	p.setApprovalForm(initial, feedback)
+	p.approvalOverride = entry.override
+	p.setApprovalForm(entry.action, entry.feedback)
 	p.approvalPane.title = p.runs().requestTitle(approval, p.theme.Glyphs)
 	riskStyle := p.theme.Subtle
 	switch approval.Risk {

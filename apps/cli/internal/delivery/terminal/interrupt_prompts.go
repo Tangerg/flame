@@ -32,6 +32,7 @@ type interruptPrompts struct {
 	terminalAppearance
 	clipboard program.Clipboard
 
+	held   heldReviews
 	review *interruptReview
 	keys   *keymap.Map
 	shell  *shellView
@@ -58,6 +59,7 @@ type interruptPromptsConfig struct {
 	remember    func() settings.RememberPreference
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	runs        func() *transcriptHistory
+	held        heldReviews
 	stack       *workspaceScene
 	appearance  terminalAppearance
 	clipboard   program.Clipboard
@@ -68,7 +70,7 @@ type interruptPromptsConfig struct {
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
-		run: cfg.run, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember,
+		run: cfg.run, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember, held: cfg.held,
 		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, terminalAppearance: cfg.appearance, clipboard: cfg.clipboard,
 	}
@@ -92,10 +94,6 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		},
 	})
 	return p
-}
-
-func (p *interruptPrompts) answering() bool {
-	return p.approval != nil || p.questionnaire != nil
 }
 
 // Only a deliberate decision may resolve the first unanswered request.
@@ -155,6 +153,20 @@ func (p *interruptPrompts) parked() bool {
 	return p.shortcut().dialog != nil
 }
 
+// sheet is the form of the current step.
+func (p *interruptPrompts) sheet() *decisionSheet {
+	switch {
+	case p.approval != nil:
+		return p.approvalDialog
+	case p.questionnaire != nil:
+		return p.questionnaire.sheet
+	case p.summary != nil:
+		return p.summary.sheet
+	default:
+		return nil
+	}
+}
+
 func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 	if shown.dialog != nil && shown == p.shortcut() {
 		p.returnToForm(shown.dialog)
@@ -196,17 +208,16 @@ func (p *interruptPrompts) restoreDraftFocus() {
 	}
 }
 
-func (p *interruptPrompts) decline() bool {
+func (p *interruptPrompts) decline() {
 	switch {
 	case p.approval != nil:
 		deny := approvalAction{decision: protocol.DecisionDeny}
 		p.acceptAnswer(deny.answer(p.approvalPane.reason.Text(), nil))
 	case p.questionnaire != nil:
 		p.cancelQuestionnaire()
-	default:
-		return false
+	case p.summary != nil:
+		p.abort(interruptReviewCancellationReason)
 	}
-	return true
 }
 
 func (p *interruptPrompts) adopt(review *interruptReview) {
@@ -219,7 +230,7 @@ func (p *interruptPrompts) release() {
 }
 
 func (p *interruptPrompts) abort(reason string) {
-	p.dismiss()
+	p.suspend()
 	p.run.abortRun(reason)
 }
 
@@ -227,15 +238,30 @@ func (p *interruptPrompts) dismiss() {
 	if p.reader.showing(&p.details) {
 		p.reader.dismiss()
 	}
-	p.review = nil
 	p.closeForm()
+	p.review = nil
+}
+
+// suspend clears the page of requests that still wait. They open again with
+// what the user has entered.
+func (p *interruptPrompts) suspend() {
+	review := p.review
+	p.dismiss()
+	if review != nil {
+		p.held.hold(review)
+	}
 }
 
 func (p *interruptPrompts) closeForm() {
 	if p.approval != nil {
+		p.review.approvals[p.approval.ItemID] = approvalEntry{
+			p.approvalPane.choice.action(), p.approvalPane.reason.Text(), p.approvalOverride,
+		}
 		p.closeApproval()
 	}
 	if review := p.questionnaire; review != nil {
+		review.responses = review.collect()
+		p.review.questionnaires[review.question.ItemID] = review
 		p.questionnaire = nil
 		review.dismissField()
 	}
@@ -250,7 +276,7 @@ func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
 		p.run.fail(errors.New("runtime opened interrupts while another set is active"))
 		return false
 	}
-	review, err := newInterruptReview(interrupts)
+	review, err := p.held.open(interrupts)
 	if err != nil {
 		p.run.fail(fmt.Errorf("runtime interrupts: %w", err))
 		return false

@@ -46,8 +46,8 @@ func (a *app) matchConfiguredAction(key input.Key) (matched, handled bool) {
 	route := a.stack.Element()
 	if a.stack.hasModal() {
 		keys = a.keys.global
-		if a.prompts.approvalDialog.Foreground() {
-			keys, route = a.keys.approval, a.prompts.approvalPane.Element()
+		if sheet := a.prompts.sheet(); sheet != nil && sheet.Foreground() {
+			keys, route = a.keys.decision, sheet.Element()
 		} else if a.queueEditor.dialog.Foreground() {
 			drawer := a.queueEditor.drawer
 			if drawer.Editing() {
@@ -86,34 +86,11 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		a.handleQuit()
 		return true
 	case cancelRun:
-		switch {
-		case a.search.bar.FocusedWithin():
+		if a.search.bar.FocusedWithin() {
 			a.search.dismiss()
 			return true
-		case a.reviewReader.cancel() || a.reader.cancel():
-			return true
-		case a.confirm.dialog != nil && a.confirm.dialog.Foreground():
-			a.confirm.dismiss()
-			return true
-		case a.screens.approvals.modes.dialog.Foreground():
-			a.screens.approvals.modes.dialog.Dismiss()
-			return true
-		case a.screens.approvals.rules.dialog.Foreground():
-			a.screens.approvals.rules.dialog.Dismiss()
-			return true
-		case a.prompts.approvalEditor != nil:
-			a.prompts.approvalEditor.close()
-			return true
-		case a.shellPicker.dialog.Foreground():
-			a.shellPicker.dialog.Dismiss()
-			return true
 		}
-		if a.inputDialog != nil && a.inputDialog.Foreground() {
-			a.inputDialog.Dismiss()
-			return true
-		}
-		if a.voice != nil {
-			a.voice.dialog.Dismiss()
+		if a.reviewReader.cancel() || a.reader.cancel() || a.stack.leaveDialog() {
 			return true
 		}
 		if a.sessions.dashboardOpen() {
@@ -128,14 +105,9 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 			a.queueEditor.drawer.cancelEdit()
 			return true
 		}
-		// Only the active form may interpret cancellation as a decision.
-		if a.prompts.parked() {
-			if a.shell.PromptFocused() && a.composer.recall != nil {
-				a.prompt.leaveHistory()
-			}
-			return true
-		}
-		if a.queueEditor.dialog.Foreground() {
+		if sheet := a.prompts.sheet(); sheet != nil && sheet.Foreground() {
+			a.prompts.decline()
+		} else if a.queueEditor.dialog.Foreground() {
 			a.runs.cancel()
 		} else {
 			a.handleCancelGesture()
@@ -143,31 +115,17 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return true
 	}
 	if a.stack.hasModal() {
-		if a.prompts.approvalDialog.Foreground() {
-			switch action {
-			case approvalMode:
-				return a.handleSessionAction(action)
-			case alwaysApprove:
-				a.runCommand(string(alwaysApprove), "", func() {})
-				return true
-			}
+		if sheet := a.prompts.sheet(); sheet != nil && sheet.Foreground() {
+			return a.handleDecisionAction(action)
 		}
 		if a.queueEditor.dialog.Foreground() {
 			return a.queueEditor.drawer.handleAction(action)
 		}
 		return a.sessions.dashboardOpen() && a.sessions.dialog.Foreground() && a.sessions.pane.handleDashboardAction(action)
 	}
-	if a.prompts.parked() {
-		switch action {
-		case scrollPageUp, scrollPageDown, scrollTop, scrollBottom, jumpTurn, toggleSidebar, showPlan, approvalMode, searchTranscript, clearSearch, nextMatch, previousMatch, toggleDetails, showShortcuts:
-			return a.handleSessionAction(action)
-		case sendPrompt, insertNewline, historyPrevious, historyNext, toggleMultiline, stashPrompt:
-			if !a.shell.PromptFocused() {
-				return false
-			}
-		default:
-			return false
-		}
+	if key := a.prompt.reviewKey(); action == chooseModel && a.prompts.parked() && key == input.Shift.With(input.Tab) {
+		// Completion needs Tab, so this key leads to the request.
+		return false
 	}
 	if a.handleSessionAction(action) {
 		return true
@@ -195,6 +153,27 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 	}
 }
 
+// handleDecisionAction runs what goes on beside an open request.
+func (a *app) handleDecisionAction(action keymap.Action) bool {
+	approving := a.prompts.approval != nil
+	switch action {
+	case showDashboard:
+		return a.handleSessionAction(action)
+	case showSessions:
+		// The same key restores edited arguments.
+		return a.prompts.approvalOverride == nil && a.handleSessionAction(action)
+	case approvalMode:
+		return approving && a.handleSessionAction(action)
+	case alwaysApprove:
+		if approving {
+			a.runCommand(string(alwaysApprove), "", func() {})
+		}
+		return approving
+	default:
+		return false
+	}
+}
+
 func (a *app) handlePromptKey(key input.Key) bool {
 	if key.Code == input.Tab && a.prompts.parked() && key.Chord() == a.prompt.reviewKey() {
 		if key.Transition == input.Press {
@@ -210,7 +189,7 @@ func (a *app) handlePromptKey(key input.Key) bool {
 	}
 	switch key.Code {
 	case input.Up:
-		if !a.prompts.parked() && a.composer.Controller().Empty() && a.queueEditor.openLatest() {
+		if a.composer.Controller().Empty() && a.queueEditor.openLatest() {
 			return true
 		}
 		if a.composer.Controller().Empty() || a.composer.recall != nil {
@@ -252,7 +231,7 @@ func (a *app) handleTranscriptKey(key input.Key) bool {
 }
 
 // readsOnly reports whether typing at the conversation leaves the draft alone.
-func (a *app) readsOnly() bool { return a.prompts.parked() || a.settings.UI.VimMode }
+func (a *app) readsOnly() bool { return a.settings.UI.VimMode }
 
 func (a *app) handlePaste(event scene.Event) scene.EventResult {
 	paste, ok := event.Input().(input.Paste)
@@ -266,35 +245,25 @@ func (a *app) handlePaste(event scene.Event) scene.EventResult {
 }
 
 func (a *app) handleTranscriptAction(action keymap.Action) bool {
-	parked := a.prompts.parked()
 	switch action {
-	case searchTranscript, nextMatch, previousMatch, clearSearch:
+	case searchTranscript, nextMatch, previousMatch, clearSearch, commandPalette:
 		return a.handleSessionAction(action)
 	case transcriptPrompt:
-		if !parked {
+		if a.prompts.parked() {
+			a.prompt.resumeReview()
+		} else {
 			a.focusPrompt()
-			return true
-		}
-		a.prompt.resumeReview()
-		return true
-	case commandPalette:
-		if !parked {
-			a.showCommandPalette()
 		}
 		return true
 	case openReader:
 		a.OpenReader()
 		return true
 	case quoteSelection:
-		if !parked {
-			a.quoteSelection()
-		}
+		a.quoteSelection()
 		return true
 	case reusePrompt:
-		if !parked {
-			if user, ok := a.transcript.userTurn(a.transcript.selectedID()); ok && user.prompt != "" && a.focusPrompt() {
-				a.composer.Controller().Insert(user.prompt)
-			}
+		if user, ok := a.transcript.userTurn(a.transcript.selectedID()); ok && user.prompt != "" && a.focusPrompt() {
+			a.composer.Controller().Insert(user.prompt)
 		}
 		return true
 	case openSource:
@@ -387,7 +356,7 @@ func (a *app) handleEscape() bool {
 		if a.confirmation.Confirm(confirmTimeline, time.Now()) {
 			a.ShowTimeline()
 		} else {
-			a.prompt.flash("press Esc again for the timeline", confirmationWindow)
+			a.prompt.flash("press Esc again for the timeline", confirmTimeline.window())
 		}
 		return true
 	}
@@ -396,7 +365,7 @@ func (a *app) handleEscape() bool {
 		return false
 	}
 	if !a.confirmation.Confirm(confirmClearDraft, time.Now()) {
-		a.prompt.flash("press Esc again to stash the draft", confirmationWindow)
+		a.prompt.flash("press Esc again to stash the draft", confirmClearDraft.window())
 		return true
 	}
 	if err := a.composer.stashPrompt(); err != nil {
@@ -407,14 +376,14 @@ func (a *app) handleEscape() bool {
 
 func (a *app) handleQuit() {
 	if !a.confirmation.Confirm(confirmQuit, time.Now()) {
-		a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, quitApp, " or ")+" to quit", confirmationWindow)
+		a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, quitApp, " or ")+" to quit", confirmQuit.window())
 		return
 	}
 	a.loop.Quit()
 }
 
 func (a *app) handleCancelGesture() {
-	if a.prompts.answering() || a.operations.Active(inputPreparationOperation) {
+	if a.operations.Active(inputPreparationOperation) {
 		a.runs.cancel()
 		return
 	}
@@ -449,7 +418,7 @@ func (a *app) handleSessionAction(action keymap.Action) bool {
 	switch action {
 	case newSession:
 		if !a.confirmation.Confirm(confirmNewSession, time.Now()) {
-			a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, newSession, " or ")+" for a new session", confirmationWindow)
+			a.prompt.flash("repeat "+formatKeyBindings(a.keys.application, newSession, " or ")+" for a new session", confirmNewSession.window())
 			return true
 		}
 		a.runCommand("new", "", func() {})

@@ -203,6 +203,9 @@ func (a *app) presentSession(session conversation.Session, changed bool) {
 	}
 	a.header.SetSession(session)
 	if a.prompt != nil {
+		if changed {
+			a.prompt.clearNotice()
+		}
 		a.prompt.SetOptions(a.displayOptions())
 	}
 	a.setWindowTitle()

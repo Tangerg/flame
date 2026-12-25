@@ -213,7 +213,7 @@ func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 	case agentGroup:
 		s.toggleGrouping()
 	case agentStop:
-		if selected && session.Status == protocol.SessionStatusRunning && d.activeRunID != "" {
+		if selected && d.stoppable(session) {
 			d.stopRun(session, d.activeRunID)
 		} else if selected && session.Status == protocol.SessionStatusIdle {
 			s.delete(session)

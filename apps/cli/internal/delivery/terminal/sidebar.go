@@ -65,7 +65,7 @@ func (a *app) openSidebarTarget(target sidebarTarget) {
 		a.goToTurn(target.turn)
 	case target.changes:
 		a.showWorkspaceChanges()
-	case target.file != "" && !a.prompts.parked():
+	case target.file != "":
 		a.screens.inspection.showDiff(workspace.DiffRequest{
 			Workspace: a.lifecycle.state.current.Workspace.Path, Path: target.file,
 			Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
@@ -93,7 +93,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 		kit.Split{Start: text.Of(label, theme.Muted), End: text.Of(keys, theme.Subtle)}.Draw(view.Sub(grid.Area(0, end, w, 1)))
 		rows[end] = sidebarTarget{action: action}
 	}
-	if !a.prompts.parked() && h >= 6 {
+	if h >= 6 {
 		hint(showTimeline, "Full timeline")
 	}
 	y := 0
@@ -104,7 +104,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 		}
 		y = n + 1
 	}
-	if !a.prompts.parked() && len(a.header.changes) > 0 && end-y >= 7 {
+	if len(a.header.changes) > 0 && end-y >= 7 {
 		count := min(len(a.header.changes), (end-y)/3)
 		end -= count + 1
 		a.drawChangedFiles(view.Sub(grid.Area(0, end, w, count+1)), rows[end:end+count+1])
@@ -142,9 +142,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 }
 
 func (a *app) showWorkspaceChanges() {
-	if !a.prompts.parked() {
-		a.screens.inspection.ShowWorkspaceChanges(a.lifecycle.state.current.Workspace.Path)
-	}
+	a.screens.inspection.ShowWorkspaceChanges(a.lifecycle.state.current.Workspace.Path)
 }
 
 func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {

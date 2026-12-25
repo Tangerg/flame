@@ -39,7 +39,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "tab approval", "printf original", "esc deselect")
 
 	// The digit is draft text, even though it would broaden the approval scope in the form.
-	writeTerminalInput(t, session, "2\x03")
+	writeTerminalInput(t, session, "2")
 	waitForVisibleTerminalText(t, session, "检查第2项", "tab approval", "enter queue")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once", "esc back")
@@ -150,6 +150,70 @@ func TestInteractiveApprovalDoesNotTakeTheNextMessage(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 29}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the question branch\r")
+	waitForVisibleTerminalText(t, session, "╭─ Question ", "Describe intent", "enter submit")
+	asked := readPTYSession(t, connection).Session
+	writeTerminalInput(t, session, "ship safely\r")
+	waitForVisibleTerminalText(t, session, "Choose platform", "● 1. Linux")
+	writeTerminalInput(t, session, "2\x1c")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 waiting")
+	writeTerminalInput(t, session, "\x0echeck the notes\x13")
+	waitForVisibleTerminalText(t, session, "❯ check the notes", "input received", "tab read")
+	if waiting, err := connection.GetSession(t.Context(), asked.ID); err != nil || len(waiting.Interrupts) != 1 {
+		t.Fatalf("leaving the session settled its question: %+v, %v", waiting.Interrupts, err)
+	}
+
+	writeTerminalInput(t, session, "\x12")
+	waitForVisibleTerminalText(t, session, "╭─ Sessions ", "search sessions", "waiting")
+	writeTerminalInput(t, session, "s:waiting")
+	waitForVisibleTerminalText(t, session, "❯ s:waiting", "exercise the question branch")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "❯ exercise the question branch", "Choose platform", "● 2. Darwin")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration")
+	writeTerminalInput(t, session, "1\r")
+	waitForVisibleTerminalText(t, session, "❯ ship safely", "❯ Darwin", "❯ Unit", "branch completed", "tab read")
+	answered, err := connection.ReadSessionTranscript(t.Context(), asked.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(answered.Transcript, func(block conversation.Block) bool { return reviewedChoices(block, "Unit") }) {
+		t.Fatalf("answers given before and after the other session = %+v", answered.Transcript)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 29}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the question branch\r")
+	waitForVisibleTerminalText(t, session, "╭─ Question ", "Describe intent", "esc read chat")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "waiting for your input", "ctrl+c stop", "tab question")
+	writeTerminalInput(t, session, "a later note\x10")
+	waitForVisibleTerminalText(t, session, "╭─ Commands ", "search commands")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "❯ a later note", "waiting for your input", "tab question")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "draft cleared · repeat ctrl+c to stop", "ctrl+c stop", "tab question")
+	if waiting := readPTYSession(t, connection); len(waiting.Interrupts) != 1 {
+		t.Fatalf("clearing the draft settled the question: %+v", waiting.Interrupts)
+	}
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "Not answered", "canceled", "tab read")
+	requireSingleCanceledRun(t, readPTYSession(t, connection).Runs)
+	writeTerminalInput(t, session, "\x1b[A")
+	waitForVisibleTerminalText(t, session, "❯ a later note")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
 	connection := observePTYRuntime(t, hosted.remote)
@@ -161,7 +225,7 @@ func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "draft!", "VIM", "i prompt")
 	respond()
 	waitForVisibleTerminalText(t, s, "VIM", "i approval", "draft!")
-	writeTerminalInput(t, s, "g2\x03v")
+	writeTerminalInput(t, s, "g2v")
 	waitForVisibleTerminalText(t, s, "esc close", "exercise the shell branch", "tab approval")
 	writeTerminalInput(t, s, "q")
 	waitForVisibleTerminalText(t, s, "VIM", "i approval", "esc draft")

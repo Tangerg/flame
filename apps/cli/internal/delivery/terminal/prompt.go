@@ -277,7 +277,7 @@ func (p *promptView) reviewKey() input.Chord {
 	if !p.composer.popup.Open() && !p.composer.popup.Pending() && len(p.focus.KeysAfter(base.FocusNext, p.keys)) > 0 {
 		return input.Chord{Code: input.Tab}
 	}
-	// The model picker is unavailable during review. Leave other bindings intact.
+	// Completion needs Tab, so the request borrows the model picker's key. Leave other bindings intact.
 	prev := input.Shift.With(input.Tab)
 	if action, _ := p.keys.Action(prev); action == chooseModel || len(p.focus.KeysAfter(base.FocusPrev, p.keys)) > 0 {
 		return prev
@@ -745,12 +745,10 @@ func (p *promptView) readingHints() []keyHint {
 	}
 	if selecting {
 		read(base.Copy, "copy")
-		if !parked {
-			read(quoteSelection, "quote")
-		}
+		read(quoteSelection, "quote")
 		return hints
 	}
-	if user, ok := t.userTurn(t.selectedID()); ok && user.prompt != "" && !parked {
+	if user, ok := t.userTurn(t.selectedID()); ok && user.prompt != "" {
 		read(reusePrompt, "reuse")
 	}
 	if !searching {
@@ -766,9 +764,7 @@ func (p *promptView) readingHints() []keyHint {
 		}
 	}
 	read(openReader, "read full")
-	if !parked {
-		read(base.Copy, "copy")
-	}
+	read(base.Copy, "copy")
 	return hints
 }
 
@@ -806,9 +802,12 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		return false
 	}
 	empty := p.composer.Controller().Empty()
+	_, _, command := parseSlashCommand(p.composer.Controller().Text())
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {
+	case command:
+		action(sendPrompt, "run")
 	case actions.sealed:
 		action(newSession, "new session")
 	case !empty && actions.deferred:
@@ -836,23 +835,18 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		}
 		return false
 	}
-	if parked {
-		if t.search.Query() == "" && p.suggest().suffix == "" {
-			action(base.Dismiss, "read")
-		}
-		return true
-	}
-	if !empty {
-		if actions.active && actions.canSteer {
-			action(steerPrompt, "steer")
-		} else {
-			action(insertNewline, "newline")
-		}
-		return true
+	if parked && t.search.Query() == "" && p.suggest().suffix == "" {
+		action(base.Dismiss, "read")
 	}
 	switch {
-	case len(p.queue.snapshot.Waiting()) > 0 && p.queueHidden():
+	case command:
+	case empty && len(p.queue.snapshot.Waiting()) > 0 && p.queueHidden():
 		action(manageQueue, "queue")
+	case parked:
+	case !empty && actions.active && actions.canSteer:
+		action(steerPrompt, "steer")
+	case !empty:
+		action(insertNewline, "newline")
 	case p.composer.workbench.StashCount() > 0:
 		action(stashPrompt, "restore")
 	case !actions.deferred && t.content.Len() > 0:

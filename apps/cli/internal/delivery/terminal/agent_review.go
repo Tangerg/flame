@@ -53,7 +53,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 
 func (b *sessionBrowser) closeAgentReview() {
 	if b.review != nil {
-		b.review.dismiss()
+		b.review.suspend()
 		b.review = nil
 	}
 }

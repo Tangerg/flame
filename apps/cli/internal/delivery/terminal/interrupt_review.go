@@ -10,6 +10,36 @@ type interruptReview struct {
 	decisions         conversation.InterruptDecisions
 	current           int
 	submissionFailure string
+	// A closed form leaves its entries here by item. They need not add up to an
+	// answer yet.
+	approvals      map[string]approvalEntry
+	questionnaires map[string]*questionnaire
+}
+
+// heldReviews are the ones whose requests still wait while another session or
+// the dashboard is on the page, by session.
+type heldReviews map[string]*interruptReview
+
+func (h heldReviews) hold(review *interruptReview) {
+	h[review.decisions[0].Interrupt.Target().SessionID] = review
+}
+
+// open goes on with the held review of these requests, or starts one.
+func (h heldReviews) open(interrupts []conversation.Interrupt) (*interruptReview, error) {
+	review, err := newInterruptReview(interrupts)
+	if err != nil {
+		return nil, err
+	}
+	session := interrupts[0].Target().SessionID
+	held := h[session]
+	delete(h, session)
+	if held == nil || !conversation.InterruptsEqual(held.decisions.Interrupts(), interrupts) {
+		return review, nil
+	}
+	if held.completed() {
+		held.Back()
+	}
+	return held, nil
 }
 
 func newInterruptReview(items []conversation.Interrupt) (*interruptReview, error) {
@@ -20,7 +50,20 @@ func newInterruptReview(items []conversation.Interrupt) (*interruptReview, error
 	for index, item := range items {
 		decisions[index].Interrupt = conversation.CloneInterrupt(item)
 	}
-	return &interruptReview{decisions: decisions}, nil
+	return reviewOf(decisions), nil
+}
+
+// answeredReview has every decision, ready to be sent.
+func answeredReview(decisions conversation.InterruptDecisions) *interruptReview {
+	review := reviewOf(decisions.Clone())
+	review.current = len(decisions)
+	return review
+}
+
+func reviewOf(decisions conversation.InterruptDecisions) *interruptReview {
+	return &interruptReview{
+		decisions: decisions, approvals: make(map[string]approvalEntry), questionnaires: make(map[string]*questionnaire),
+	}
 }
 
 // Current borrows the review's request and prior answer for a read-only projection.

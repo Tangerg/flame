@@ -195,7 +195,11 @@ original and cannot authorize a changed request under that key.
   and undo history. Oolong restores focus when the form pauses. Form
   submission checks the current field before the questionnaire advances.
   The review accepts an answer and advances to the next interrupt in one
-  operation. Request details use a separate reader to preserve the original
+  operation. A closed form leaves its entries with the
+  [review](internal/delivery/terminal/interrupt_review.go). The attached
+  Session and the dashboard share one review per waiting Session, so a request
+  opens again with those entries as long as Runtime still waits for it.
+  Request details use a separate reader to preserve the original
   search, scroll position and live output subscription.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the

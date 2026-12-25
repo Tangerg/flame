@@ -408,7 +408,7 @@ func (a *app) enableReaderQuotes() {
 	r := a.reader
 	session := a.lifecycle.state.context
 	r.pane.quote = func(value string) {
-		if r.dialog.Foreground() && session.current(a.lifecycle.state.context) && !a.prompts.parked() {
+		if r.dialog.Foreground() && session.current(a.lifecycle.state.context) {
 			r.dismiss()
 			a.insertQuote(value)
 		}

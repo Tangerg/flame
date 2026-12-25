@@ -56,31 +56,6 @@ func (l *sessionLifecycle) NewSession() {
 	l.startSessionInWorkspace(l.state.current.Workspace.Path)
 }
 
-func (l *sessionLifecycle) RenameSession(title string) {
-	if l.runs.observing() {
-		l.root.message("finish or cancel the current run before renaming the session")
-		return
-	}
-	title = strings.TrimSpace(title)
-	if title == "" {
-		l.root.message("/rename needs a non-empty title")
-		return
-	}
-	target := l.state.current
-	l.runSessionChange("renaming session", editSession,
-		func(ctx context.Context) (conversation.Session, error) {
-			return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
-				SessionID: target.ID, Title: &title, Version: target.Version,
-			})
-		},
-		func(updated conversation.Session) error {
-			l.setActiveSession(updated)
-			l.root.message("renamed session to " + updated.Title)
-			return nil
-		},
-	)
-}
-
 func (l *sessionLifecycle) ForkSession(title string) {
 	l.forkSession(conversation.ForkSession{SessionID: l.state.current.ID, Title: strings.TrimSpace(title)})
 }

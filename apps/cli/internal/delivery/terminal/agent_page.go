@@ -278,13 +278,14 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 		return hints
 	}
 	hints = append(hints, s.picker.hints(func(conversation.Session) string { return "open" })...)
-	if selected, ok := s.picker.List().Current(); ok && selected.Status == protocol.SessionStatusWaiting {
+	selected, ok := s.picker.List().Current()
+	if ok && selected.Status == protocol.SessionStatusWaiting {
 		hint(agentSwitch, "review")
 	} else {
 		hint(agentSwitch, "reply")
 	}
 	hint(newSession, "new")
-	if d.activeRunID != "" {
+	if ok && d.stoppable(selected) {
 		hint(agentStop, "stop")
 	}
 	if s.catalog.traversal.Cursor() != "" {

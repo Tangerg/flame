@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -26,10 +27,13 @@ func builtinCommands() []localCommand {
 			localCommand{Shortcut: showDashboard, Descriptor: extensions.CommandDescriptor{Name: "dashboard", Title: "dispatch agents, reply or open a session"}, Run: func(a *app, _ string) error { a.showDashboard(); return nil }},
 			localCommand{Shortcut: showSessions, Descriptor: extensions.CommandDescriptor{Name: "sessions", Title: "search and switch sessions", Aliases: []string{"resume"}}, Run: func(a *app, _ string) error { a.sessions.showCatalog(nil); return nil }},
 			localCommand{Shortcut: showTimeline, Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "browse runs and live subagents in the current session"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "start a new session"}, Available: availableWithoutActiveRun, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspace", Title: "start a session in a recent or specified workspace", Arguments: extensions.Optional("[path]")}, Available: availableWithoutActiveRun, Run: func(a *app, path string) error { return a.lifecycle.chooseWorkspace(path) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "new", Title: "start a new session"}, Available: availableToLeave, Run: func(a *app, _ string) error { a.lifecycle.NewSession(); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "workspace", Title: "start a session in a recent or specified workspace", Arguments: extensions.Optional("[path]")}, Available: availableToLeave, Run: func(a *app, path string) error { return a.lifecycle.chooseWorkspace(path) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "relocate", Title: "move the current session to another workspace", Arguments: extensions.Required("<path>")}, Available: availableForRelocation, Run: func(a *app, path string) error { return a.lifecycle.RelocateSession(path) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.Required("<title>")}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.RenameSession(title); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "rename the current session", Arguments: extensions.Required("<title>")}, Run: func(a *app, title string) error {
+				a.sessions.renameFromCenter(a.lifecycle.state.current, strings.TrimSpace(title), nil)
+				return nil
+			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "fork the complete current session", Arguments: extensions.Optional("[title]")}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rollback", Title: "go back to before an earlier prompt", Aliases: []string{"rewind"}, Arguments: extensions.Optional("[run-id|all] [history|files|both]")}, Available: availableForRollback, Run: func(a *app, argument string) error { return a.rollBack(argument) }},
 		),
@@ -185,7 +189,7 @@ func availableForRollback(a *app) extensions.CommandAvailability {
 
 func availableWithSteer(a *app) extensions.CommandAvailability {
 	if a.runs.conversation().SteerCondition() == "" {
-		return extensions.CommandUnavailable("no observed run is executing")
+		return extensions.CommandUnavailable("nothing is running")
 	}
 	return extensions.CommandAvailable()
 }
@@ -199,7 +203,15 @@ func commandGroup(category string, commands ...localCommand) []localCommand {
 
 func availableWithoutActiveRun(a *app) extensions.CommandAvailability {
 	if a.runs.blocksAdmission() {
-		return extensions.CommandUnavailable("an active run owns this session")
+		return extensions.CommandUnavailable("a run is active")
+	}
+	return extensions.CommandAvailable()
+}
+
+// availableToLeave asks for a session whose Run can go on without this terminal.
+func availableToLeave(a *app) extensions.CommandAvailability {
+	if err := a.runs.detachBlocker(); err != nil {
+		return extensions.CommandUnavailable(err.Error())
 	}
 	return extensions.CommandAvailable()
 }
@@ -224,10 +236,6 @@ func availableWithDraft(a *app) extensions.CommandAvailability {
 }
 
 func (a *app) Clear() {
-	if a.runs.observing() {
-		a.status.doing = "the active run owns the transcript"
-		return
-	}
 	a.runs.clearPresentation()
 	a.transcript.Reset()
 	a.activity.Reset()

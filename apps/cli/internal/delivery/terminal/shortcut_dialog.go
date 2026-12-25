@@ -80,7 +80,7 @@ func (a *app) shortcutRows() []shortcutRow {
 		{area: commandCategoryComposer, action: editPrompt, description: "edit prompt in external editor", keys: applicationKeys},
 		{area: commandCategoryComposer, action: voiceInput, description: "voice input, Esc to discard", keys: applicationKeys},
 		{area: commandCategoryRuntime, action: approvalMode, description: "change the default approval mode or enter Plan", keys: applicationKeys},
-		{area: "Tool approval", action: alwaysApprove, description: "make YOLO the default approval mode, or Safe again", keys: keys.approval},
+		{area: "Tool approval", action: alwaysApprove, description: "make YOLO the default approval mode, or Safe again", keys: keys.decision},
 		{area: commandCategoryComposer, action: chooseModel, description: "choose provider and model", keys: applicationKeys},
 		{area: commandCategoryApplication, action: commandPalette, description: "open command palette", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showShortcuts, description: "show shortcut keys", keys: applicationKeys},

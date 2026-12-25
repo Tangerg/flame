@@ -34,7 +34,7 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, work
 	observed := s.runs.conversation()
 	runID, condition := observed.RunID(), observed.SteerCondition()
 	if condition == "" {
-		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("no observed run is available to steer")
+		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("nothing is running")
 	}
 	draft, err := editorDraft(s.composer.Controller())
 	if err != nil {

@@ -73,11 +73,7 @@ func (a *app) queuePanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			var manage keyHint
-			if !a.prompts.parked() {
-				manage = keyHint{key: firstKey(a.keys.application, manageQueue), label: "manage"}
-			}
-			rows := a.queueView.draw(frame.View, manage)
+			rows := a.queueView.draw(frame.View, keyHint{key: firstKey(a.keys.application, manageQueue), label: "manage"})
 			shown.Stage(frame, queueFrame{a.lifecycle.state.context, rows})
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -94,7 +90,7 @@ func (a *app) queuePanel() scene.Element {
 				}
 				return target
 			})
-			if !a.lifecycle.state.context.current(target.session) || a.prompts.parked() {
+			if !a.lifecycle.state.context.current(target.session) {
 				return event.Result(true)
 			}
 			if target.entry != "" {

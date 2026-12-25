@@ -85,7 +85,7 @@ type keyBindings struct {
 	application *keymap.Map
 	reading     *keymap.Map
 	global      *keymap.Map
-	approval    *keymap.Map
+	decision    *keymap.Map
 	dashboard   *keymap.Map
 }
 
@@ -116,7 +116,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		application: &keymap.Map{},
 		reading:     &keymap.Map{},
 		global:      &keymap.Map{},
-		approval:    &keymap.Map{},
+		decision:    &keymap.Map{},
 		dashboard:   dashboardKeys(),
 		queue:       queueBindings(),
 	}
@@ -124,8 +124,8 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		keys.Bind(base.Dismiss, input.Chord{Code: input.Esc})
 		keys.SetPressOnly(base.Dismiss, true)
 	}
-	bindings.approval.Bind(alwaysApprove, input.Ctrl.Rune('o'))
-	bindings.approval.SetPressOnly(alwaysApprove, true)
+	bindings.decision.Bind(alwaysApprove, input.Ctrl.Rune('o'))
+	bindings.decision.SetPressOnly(alwaysApprove, true)
 	bindings.queue.text = bindings.editor
 	parsed, err := keybinding.Parse(configured.Keys)
 	if err != nil {
@@ -147,16 +147,19 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 		switch action {
 		case cancelRun, quitApp, voiceInput:
 			bind(bindings.global)
-			bind(bindings.approval)
+			bind(bindings.decision)
 			bind(bindings.queue.list)
 			bind(bindings.dashboard)
 			bind(bindings.queue.editor)
 		case sendPrompt, insertNewline:
 			bind(bindings.dashboard)
 			bind(bindings.queue.editor)
-		case approvalMode:
-			bind(bindings.approval)
-		case showDashboard, commandPalette, newSession, searchTranscript:
+		case approvalMode, showSessions:
+			bind(bindings.decision)
+		case showDashboard:
+			bind(bindings.decision)
+			bind(bindings.dashboard)
+		case commandPalette, newSession, searchTranscript:
 			bind(bindings.dashboard)
 		}
 	}
@@ -164,7 +167,7 @@ func configuredKeyBindings(configured settings.Config) (keyBindings, error) {
 }
 
 func (k keyBindings) setResolver(resolve keymap.Resolver) {
-	for _, keys := range []*keymap.Map{k.application, k.reading, k.global, k.approval, k.dashboard, k.queue.list, k.queue.editor} {
+	for _, keys := range []*keymap.Map{k.application, k.reading, k.global, k.decision, k.dashboard, k.queue.list, k.queue.editor} {
 		if keys != nil {
 			keys.SetResolver(resolve)
 		}

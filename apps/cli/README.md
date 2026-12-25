@@ -182,9 +182,10 @@ picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys,
 and `Ctrl+Home` and `Ctrl+End` select the first and last row. `Home` and
 `End` move in the search text.
 
-While a Run is active, `Ctrl+C` in an empty composer requests cancellation.
-With a draft, click `[stop]` to do the same and keep your text. The final
-status comes from Runtime. Click the queue count to manage waiting prompts or
+While a Run is active or waits for a decision, `Ctrl+C` in an empty composer
+requests cancellation. With a draft, click `[stop]` to do the same and keep
+your text. The final status comes from Runtime. In a dialog, `Ctrl+C` closes
+only the dialog. Click the queue count to manage waiting prompts or
 a row to edit that prompt. Terminals shorter than 30 rows show only the next
 prompt and the current plan step. The header shows the context size, and a
 settled turn its rounded cost. Click either one or run `/usage` for exact
@@ -544,9 +545,11 @@ and never answers the request. Only a choice that takes words, such as a denial,
 keeps them. No letter is a shortcut there.
 
 While the request waits, `Enter` on a follow-up queues it for a later turn.
-An empty prompt leaves the queue alone. Finish the review before running
-slash commands or managing the queue. Outside the form, `Ctrl+C` leaves
-the request pending. In the composer it also preserves the draft.
+An empty prompt leaves the queue alone. Commands and shortcuts work as usual,
+so you can read a file, open another session or start a new one before you
+decide. The request waits with its session and opens again with what you have
+entered. `Ctrl+R` and `Ctrl+\` also work from the form. Outside the form,
+`Ctrl+C` clears a draft to history first and then stops the Run.
 
 On the first step, `Esc` returns to your draft, search or reading position
 without answering. When the form opens automatically on an empty prompt,
@@ -567,8 +570,8 @@ first. The preview shows the selected session's goal and pending decisions,
 then its latest prompt and reply as the conversation shows them. `Alt+R`,
 `Alt+F` and `Alt+D` rename, favorite and delete it. `Esc` returns to the draft.
 You can browse while a Run is active. Switching sessions leaves accepted work
-running in Runtime. Finish pending decisions and wait for queued prompts or
-remove them before switching away from an active Run.
+running in Runtime and a pending decision waiting there. Wait for queued
+prompts or remove them before switching away from an active Run.
 
 Sessions that were opened and left without a message are not listed, here or
 in the dashboard. A search with `id:` finds them too.
@@ -592,7 +595,7 @@ actions. Press `?` in the list for every shortcut.
 | Choose a Runtime workspace for new agents | `Ctrl+L`. The attached session keeps its workspace. |
 | Isolate a task in Git | Press `Ctrl+W` with an empty input to choose a task worktree, return to the source checkout or confirm a new detached checkout from `HEAD`. |
 | Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. |
-| Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard without answering. |
+| Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard and keeps your entries. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
 | Return to the list with a draft | `Tab` or `Esc`. The dashboard preserves the draft, inline attachment positions and caret for each agent and dispatch workspace until the terminal exits. |
@@ -603,7 +606,7 @@ actions. Press `?` in the list for every shortcut.
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
 | Open a session | `Enter` in the list or an empty reply |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
-| Confirm stopping a running turn or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
+| Confirm stopping an agent that works or waits, or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
 | Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |
 
 Use `s:running`, `s:waiting` or `s:idle` to filter by Runtime status. A row

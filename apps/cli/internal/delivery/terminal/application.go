@@ -83,6 +83,7 @@ type app struct {
 	reader           *readerSurface
 	reviewReader     *readerSurface
 	prompts          *interruptPrompts
+	heldReviews      heldReviews
 	confirm          *confirmPrompt
 	sessions         *sessionBrowser
 	voice            *voiceCapture
@@ -177,6 +178,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		options:        cfg.options,
 		appearance:     appearance,
 		attention:      newAttentionCenter(),
+		heldReviews:    make(heldReviews),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
 	a.stack = newWorkspaceScene(appearance.theme, a.handleKey, a.observeInput, func() { a.status.notify("") })
@@ -334,7 +336,7 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 func (a *app) interruptForms(run interruptRun, history func() *transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
-		stack: a.stack, appearance: a.appearance,
+		held: a.heldReviews, stack: a.stack, appearance: a.appearance,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
 }
@@ -349,9 +351,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt.completion = a.completion
 	a.prompt.read = a.handleTranscriptAction
 	a.prompt.activate = func(action keymap.Action) {
-		if a.prompts.parked() {
-			a.handleConfiguredAction(action)
-		} else if action == scrollBottom || action == approvalMode || a.focusPrompt() {
+		if action == scrollBottom || action == approvalMode || a.focusPrompt() {
 			a.handleSessionAction(action)
 		}
 	}
@@ -471,10 +471,6 @@ func (a *app) submit() {
 		return
 	}
 	if name, arg, command := parseSlashCommand(message.Text); command {
-		if a.prompts.parked() {
-			a.message("answer the pending request before running a command")
-			return
-		}
 		a.runCommand(name, arg, func() {
 			a.composer.replaceDraft(message.WithText(""))
 		})

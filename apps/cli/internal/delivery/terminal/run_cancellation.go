@@ -20,9 +20,6 @@ const (
 )
 
 func (r *runs) cancel() {
-	if r.prompts.decline() {
-		return
-	}
 	if r.tasks.operations.Active(inputPreparationOperation) {
 		r.tasks.operations.Cancel(inputPreparationOperation)
 		r.queue.ReleasePreparation(r.session.current.ID)
@@ -39,6 +36,7 @@ func (r *runs) cancel() {
 		return
 	}
 	if runID := r.execution.cancelTarget(); runID != "" {
+		r.prompts.suspend()
 		r.status.doing = statusCanceling
 		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: "canceled by the terminal user"})
 		return

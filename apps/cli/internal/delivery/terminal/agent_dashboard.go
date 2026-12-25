@@ -78,7 +78,7 @@ func (a *app) showDashboard() {
 				return false
 			}
 			return session.ID != d.currentID || a.runs.conversation().RunID() == runID &&
-				a.runs.conversation().Phase() == conversation.Running && !a.runs.cancelPending()
+				a.runs.conversation().Busy() && !a.runs.cancelPending()
 		}
 		if !active() {
 			return
@@ -96,6 +96,12 @@ func (a *app) showDashboard() {
 		return
 	}
 	b.showCatalog(d)
+}
+
+// stoppable reports whether the selected agent has a Run that still works or
+// waits. One that already stops needs no second request.
+func (d *agentDashboard) stoppable(session conversation.Session) bool {
+	return d.activeRunID != "" && (session.Status == protocol.SessionStatusRunning || session.Status == protocol.SessionStatusWaiting)
 }
 
 func (b *sessionBrowser) dashboardOpen() bool {

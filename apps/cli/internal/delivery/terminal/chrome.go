@@ -472,8 +472,8 @@ func (a *app) statusPanel() scene.Element {
 	var shown scene.Snapshot[[]statusControl]
 	canStop := func() bool {
 		current := a.runs.conversation()
-		return current.Phase() == conversation.Running && current.CancelCondition() != "" && a.runs.following() &&
-			!a.runs.cancelPending() && !a.prompts.answering() && !a.operations.Active(inputPreparationOperation)
+		return current.CancelCondition() != "" && (a.runs.following() || current.Phase() == conversation.Waiting) &&
+			!a.runs.cancelPending() && !a.operations.Active(inputPreparationOperation)
 	}
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
@@ -495,9 +495,9 @@ func (a *app) statusPanel() scene.Element {
 				w -= used + controlGap
 			}
 			current := a.runs.conversation()
-			if (current.Busy() || a.operations.Active(inputPreparationOperation)) && !a.prompts.parked() {
+			if current.Busy() || a.operations.Active(inputPreparationOperation) {
 				place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
-				if entry := a.transcript.liveEntry(); entry != nil {
+				if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
 					place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
 				}
 			}
@@ -520,7 +520,7 @@ func (a *app) statusPanel() scene.Element {
 				}
 				return statusTarget{}
 			})
-			if !a.lifecycle.state.context.current(target.session) || a.prompts.parked() {
+			if !a.lifecycle.state.context.current(target.session) {
 				return event.Result(true)
 			}
 			switch target.action {

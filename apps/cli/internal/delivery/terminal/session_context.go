@@ -50,7 +50,7 @@ func (a *app) dismissModals() {
 	if a.voice != nil {
 		a.voice.dialog.Dismiss()
 	}
-	a.prompts.dismiss()
+	a.prompts.suspend()
 	a.confirm.dismiss()
 	a.reader.dismiss()
 	a.search.dismiss()
