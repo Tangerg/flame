@@ -22,14 +22,19 @@ export function returnAction(
   return { label: returnLabel(t, inspection, tabs, viewTitle), onReturn };
 }
 
-/** Whether what was read before gave up its own tab, which leaves no tab to go back to. */
+/**
+ * Whether what was read before gave up its own tab, which leaves no tab to go back to. The page
+ * of a subagent has a way back of its own.
+ */
 export function returnsWithinTab(
   returning: InspectionFocus["inspectionReturn"],
   tabs: WorkspaceDock["tabs"],
 ): boolean {
   if (!returning) return false;
-  const { inspection } = returning;
-  return resolveInspectionReturn(inspection, tabs).viewId === inspection.viewId;
+  const { viewId } = returning.inspection;
+  return (
+    viewId !== "subagents" && resolveInspectionReturn(returning.inspection, tabs).viewId === viewId
+  );
 }
 
 function returnLabel(

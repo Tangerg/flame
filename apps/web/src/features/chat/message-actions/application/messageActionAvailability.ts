@@ -19,17 +19,27 @@ export function canEditMessage(
   return canRollbackMessage(message, rootMessages) && messageHasDraftContent(message);
 }
 
-export function canForkMessage(message: Message): message is Message & { runId: string } {
-  return message.role === "user" && Boolean(message.runId);
+// A subagent works in a conversation of its own, which cannot be taken up from here.
+function belongsTo(
+  conversation: readonly Message[],
+  message: Message,
+): message is Message & { runId: string } {
+  return (
+    Boolean(message.runId) &&
+    conversation.some(({ id, runId }) => id === message.id && runId === message.runId)
+  );
+}
+
+export function canForkMessage(
+  message: Message,
+  conversation: readonly Message[],
+): message is Message & { runId: string } {
+  return message.role === "user" && belongsTo(conversation, message);
 }
 
 export function canRegenerateMessage(
   message: Message,
   conversation: readonly Message[],
 ): message is Message & { runId: string } {
-  return (
-    message.role === "assistant" &&
-    Boolean(message.runId) &&
-    conversation.some(({ id, runId }) => id === message.id && runId === message.runId)
-  );
+  return message.role === "assistant" && belongsTo(conversation, message);
 }

@@ -150,6 +150,6 @@ function restoreCopy(restoreType: RollbackScope): string {
 
 export function forkFromMessage(agentAccess: AgentAccess, msg: Message): void {
   const conversation = agentAccess.activeAgentConversation();
-  if (!conversation || !canForkMessage(msg)) return;
+  if (!conversation || !canForkMessage(msg, conversation.messages)) return;
   void agentAccess.forkAgentSession(conversation.sessionId, msg.runId);
 }

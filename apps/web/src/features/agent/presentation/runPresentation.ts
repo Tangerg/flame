@@ -2,14 +2,12 @@ import {
   type AgentProblem,
   type AgentRunFailureOutcome,
   type AgentRunView,
-  type ToolCall,
 } from "@/features/agent/public/sessionView";
-import { approvalHeadline, toolActionLabel } from "@/features/agent/presentation/toolLabel";
+import { approvalHeadline } from "@/features/agent/presentation/toolLabel";
 import type { PendingRunInput } from "@/features/agent/application/run/pendingInputs";
 import { type Translate } from "@/lib/i18n/index";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import {
-  isAgentRunFailure,
   runFailureProblem,
   terminalRunPresentationState,
   type TerminalRunPresentationState,
@@ -75,24 +73,4 @@ function pendingRunInputSubject(t: Translate, input: PendingRunInput): string {
 export function pendingRunInputTitle(t: Translate, input: PendingRunInput): string {
   const action = pendingRunInputSubject(t, input);
   return input.childRunId ? t("workIndex.pending.subagent", { action }) : action;
-}
-
-export function agentRunDetail(
-  t: Translate,
-  run: AgentRunView,
-  tools: Readonly<Record<string, ToolCall>>,
-): string | null {
-  if (run.status === "waiting") return null;
-  if (agentRunIsRunning(run)) {
-    const tool = Object.values(tools).find((t) => t.runId === run.id && t.status === "running");
-    return tool ? toolActionLabel(t, tool, "doing").value : null;
-  }
-  if (isAgentRunFailure(run.outcome)) return describeRunFailure(t, run.outcome).headline;
-  switch (run.outcome?.type) {
-    case "canceled":
-      return run.outcome.detail ?? null;
-    case "completed":
-    case undefined:
-      return null;
-  }
 }

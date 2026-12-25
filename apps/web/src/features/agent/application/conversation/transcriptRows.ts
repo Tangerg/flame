@@ -61,68 +61,49 @@ const NO_FACTS: TurnFacts = {
   awaiting: NO_AWAITING,
 };
 
-const NO_ROWS: readonly TranscriptRow[] = [];
+// A list draws and measures anew every row that is another object, so a row stays the
+// same one while nothing that it shows has changed.
+const drawn = new WeakMap<Message, { row: TranscriptRow; identities: readonly unknown[] }>();
 
-interface CachedRow {
-  row: TranscriptRow;
-  identities: readonly unknown[];
+function transcriptRow(
+  message: Message,
+  runOwner: TranscriptRunOwner,
+  known: TurnFacts,
+  terminalRun: TerminalRun | undefined,
+): TranscriptRow {
+  const inputFeedback = steerInputFeedback(message);
+  const { facts, identities: read } = readTurnFacts(message, known);
+  const identities = [
+    runOwnerIdentity(runOwner),
+    inputFeedback,
+    terminalRun?.outcome,
+    terminalRun?.worked,
+    ...read,
+  ];
+  const last = drawn.get(message);
+  if (last && sameIdentities(last.identities, identities)) return last.row;
+  const row: TranscriptRow = {
+    message,
+    runOwner,
+    facts,
+    ...(inputFeedback ? { inputFeedback } : {}),
+    ...(terminalRun ? { terminalRun } : {}),
+  };
+  drawn.set(message, { row, identities });
+  return row;
 }
 
-export type TranscriptRowCache = ReadonlyMap<string, CachedRow>;
-
-export const EMPTY_TRANSCRIPT_ROW_CACHE: TranscriptRowCache = new Map();
-
-interface TranscriptRowBuild {
-  rows: readonly TranscriptRow[];
-  cache: TranscriptRowCache;
-}
-
-export function buildTranscriptRows(
-  view: AgentSessionView,
-  previous: TranscriptRowCache,
-): TranscriptRowBuild {
+export function buildTranscriptRows(view: AgentSessionView): readonly TranscriptRow[] {
   const messages = selectTranscriptMessages(view);
-  if (messages.length === 0) return { rows: NO_ROWS, cache: EMPTY_TRANSCRIPT_ROW_CACHE };
-
-  const delegated = selectDelegatedRunNarratives(view);
-  const awaiting = selectOpenRequests(view);
+  const known: TurnFacts = {
+    toolCalls: view.toolCalls,
+    delegatedRuns: selectDelegatedRunNarratives(view),
+    awaiting: selectOpenRequests(view),
+  };
   const terminalRuns = terminalRunRows(messages, view);
-  const rows: TranscriptRow[] = [];
-  const cache = new Map<string, CachedRow>();
-
-  for (const message of messages) {
-    const inputFeedback = steerInputFeedback(message);
-    const runOwner = transcriptRunOwner(message, view);
-    const { facts, identities } = readTurnFacts(message, view.toolCalls, delegated, awaiting);
-    const terminalRun = terminalRuns.get(message.id);
-    const rowIdentities = [
-      runOwnerIdentity(runOwner),
-      inputFeedback,
-      terminalRun?.outcome,
-      terminalRun?.worked,
-      ...identities,
-    ];
-    const cached = previous.get(message.id);
-    if (cached !== undefined && sameIdentities(cached.identities, rowIdentities)) {
-      rows.push(cached.row);
-      cache.set(message.id, cached);
-      continue;
-    }
-    const entry: CachedRow = {
-      row: {
-        message,
-        runOwner,
-        facts,
-        ...(inputFeedback ? { inputFeedback } : {}),
-        ...(terminalRun ? { terminalRun } : {}),
-      },
-      identities: rowIdentities,
-    };
-    rows.push(entry.row);
-    cache.set(message.id, entry);
-  }
-
-  return { rows, cache };
+  return messages.map((message) =>
+    transcriptRow(message, transcriptRunOwner(message, view), known, terminalRuns.get(message.id)),
+  );
 }
 
 /** The rows before a Run, and the message that opened it if that is sent again. */
@@ -201,16 +182,24 @@ function terminalRunRows(
   );
 }
 
+/** What a subagent was told, did and came to. */
 export function delegatedTranscriptRows(
   { run, messages }: DelegatedRunNarrative,
   facts: TurnFacts,
 ): TranscriptRow[] {
-  return messages.map((message) => ({
-    message,
-    runOwner: { kind: "owned", runId: run.id, status: run.status },
-    inputFeedback: steerInputFeedback(message),
-    facts: readTurnFacts(message, facts.toolCalls, facts.delegatedRuns, facts.awaiting).facts,
-  }));
+  const { status, outcome, finishedAt } = run;
+  const terminalRun: TerminalRun | undefined =
+    status === "finished" && outcome && hasRunOutcomeDetails(outcome)
+      ? { outcome, finishedAt, worked: messages.some(({ role }) => role !== "user") }
+      : undefined;
+  return messages.map((message, index) =>
+    transcriptRow(
+      message,
+      { kind: "owned", runId: run.id, status },
+      facts,
+      index === messages.length - 1 ? terminalRun : undefined,
+    ),
+  );
 }
 
 function transcriptRunOwner(message: Message, view: AgentSessionView): TranscriptRunOwner {
@@ -235,21 +224,12 @@ class TurnFactCollector {
   #delegatedRuns: DelegatedRunNarrativesByItemId | undefined;
   #awaiting: Map<string, Request> | undefined;
   readonly #visitedRuns = new Set<string>();
-  readonly #sessionToolCalls: Record<string, ToolCall>;
-  readonly #delegated: DelegatedRunNarrativesByItemId;
-  readonly #sessionAwaiting: ReadonlyMap<string, Request>;
+  readonly #known: TurnFacts;
 
-  constructor(
-    message: Message,
-    sessionToolCalls: Record<string, ToolCall>,
-    delegated: DelegatedRunNarrativesByItemId,
-    sessionAwaiting: ReadonlyMap<string, Request>,
-  ) {
+  constructor(message: Message, known: TurnFacts) {
     this.identities = [message];
     this.pending = [message];
-    this.#sessionToolCalls = sessionToolCalls;
-    this.#delegated = delegated;
-    this.#sessionAwaiting = sessionAwaiting;
+    this.#known = known;
   }
 
   visit(block: Message["blocks"][number]): void {
@@ -277,7 +257,7 @@ class TurnFactCollector {
   #awaitable(block: Message["blocks"][number]): void {
     const itemId = awaitableItemId(block);
     if (itemId === undefined || this.#awaiting?.has(itemId)) return;
-    const awaiting = this.#sessionAwaiting.get(itemId);
+    const awaiting = this.#known.awaiting.get(itemId);
     if (awaiting === undefined) return;
     this.#awaiting ??= new Map();
     this.#awaiting.set(itemId, awaiting);
@@ -285,7 +265,7 @@ class TurnFactCollector {
   }
 
   #toolCall(toolCallId: string): void {
-    const call = this.#sessionToolCalls[toolCallId];
+    const call = this.#known.toolCalls[toolCallId];
     if (call === undefined) return;
     this.#toolCalls ??= {};
     if (this.#toolCalls[toolCallId] !== undefined) return;
@@ -294,7 +274,7 @@ class TurnFactCollector {
   }
 
   #delegatedNarratives(toolCallId: string): void {
-    const narratives = this.#delegated[toolCallId];
+    const narratives = this.#known.delegatedRuns[toolCallId];
     if (narratives === undefined) return;
     this.#delegatedRuns ??= {};
     this.#delegatedRuns[toolCallId] = narratives;
@@ -312,11 +292,9 @@ class TurnFactCollector {
 
 function readTurnFacts(
   message: Message,
-  sessionToolCalls: Record<string, ToolCall>,
-  delegated: DelegatedRunNarrativesByItemId,
-  sessionAwaiting: ReadonlyMap<string, Request>,
+  known: TurnFacts,
 ): { facts: TurnFacts; identities: readonly unknown[] } {
-  const collector = new TurnFactCollector(message, sessionToolCalls, delegated, sessionAwaiting);
+  const collector = new TurnFactCollector(message, known);
   for (let cursor = 0; cursor < collector.pending.length; cursor += 1) {
     for (const block of collector.pending[cursor]!.blocks) collector.visit(block);
   }

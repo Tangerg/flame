@@ -121,10 +121,9 @@ function ownResult(tool: ToolCall): ReactNode {
 
 export function ToolPreview({
   tool,
-  reason,
   raw,
   expandedPath,
-}: ToolPreviewProps & { reason?: string; raw?: boolean; expandedPath?: string }) {
+}: ToolPreviewProps & { raw?: boolean; expandedPath?: string }) {
   const declined = tool.status === "denied";
   const inspected = declined ? { ...tool, result: undefined } : tool;
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
@@ -135,7 +134,7 @@ export function ToolPreview({
   const broken = tool.status === "err" || tool.status === "unknown";
   // Some failures return the same diagnostic as both the error and the copyable result.
   const showReason =
-    declined || ((stopped || broken) && (own || renderer || reason !== tool.result));
+    declined || ((stopped || broken) && (own || renderer || tool.error !== tool.result));
   return (
     <>
       {expandedPath !== undefined && (
@@ -151,12 +150,12 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      {showReason && reason && (
+      {showReason && tool.error && (
         <p
           data-copyable=""
           {...stylex.props(styles.reason, (declined || stopped) && vocab.muted, typeStep.uiSm)}
         >
-          {reason}
+          {tool.error}
         </p>
       )}
       {own ?? (

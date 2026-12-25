@@ -7,6 +7,7 @@ export {
   activityLine,
   AgentActivityBody,
   AgentActivityDisclosure,
+  AgentActivityLink,
   SETTLED_APPROVAL_SLOT,
 } from "@/ui/agent/activity-disclosure";
 export { ArrivingText } from "@/ui/agent/arriving-text";

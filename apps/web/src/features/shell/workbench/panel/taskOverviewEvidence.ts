@@ -1,12 +1,11 @@
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { isAttached, type AttachedItem } from "@/features/chat/public/message/rendering";
-import { subagentEntries } from "@/features/chat/public/message/subagents";
+import { subagentsOf } from "@/features/chat/public/message/subagents";
 import { tupleKey } from "@/lib/tupleKey";
 
 export function taskOverviewEvidence(rows: readonly TranscriptRow[]) {
   const successfulTools = new Map<string, ToolCall>();
-  const children = subagentEntries(rows);
   const sources: AttachedItem[] = [];
 
   for (const { message, facts } of rows) {
@@ -22,6 +21,6 @@ export function taskOverviewEvidence(rows: readonly TranscriptRow[]) {
   return {
     sources: sources.reverse(),
     successfulTools: [...successfulTools.values()].reverse(),
-    running: children.filter(({ narrative }) => narrative.run.status === "running"),
+    running: subagentsOf(rows).filter(({ run }) => run.status === "running"),
   };
 }

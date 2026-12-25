@@ -19,7 +19,11 @@ export {
   requestedFileChanges,
   toolArguments,
 } from "@/features/agent/presentation/fileChanges";
-export { activityStatus, summarizeActivity } from "@/features/agent/presentation/activitySummary";
+export {
+  activityStatus,
+  failedDelegations,
+  summarizeActivity,
+} from "@/features/agent/presentation/activitySummary";
 export {
   changedFiles,
   settledApproval,

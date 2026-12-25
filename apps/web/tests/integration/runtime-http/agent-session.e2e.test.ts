@@ -13,10 +13,7 @@ import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
-import {
-  buildTranscriptRows,
-  EMPTY_TRANSCRIPT_ROW_CACHE,
-} from "@/features/agent/application/conversation/transcriptRows";
+import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
 import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { DraftContent } from "@/features/composer/domain/draft";
@@ -1038,7 +1035,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         true,
       );
       const view = web.agent.dependencies.view.getCurrentView();
-      const { rows } = buildTranscriptRows(view, EMPTY_TRANSCRIPT_ROW_CACHE);
+      const rows = buildTranscriptRows(view);
       const failedRows = rows.filter((row) => row.terminalRun?.outcome.type === "failed");
       expect(failedRows).toHaveLength(1);
       expect(failedRows[0]).toMatchObject({

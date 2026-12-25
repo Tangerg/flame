@@ -1,105 +1,92 @@
-import type { ReadingListHandle } from "@flame/ui";
-import { useWorkspace } from "@/features/workspace/public/workspace";
-import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
   Activity,
-  Component,
   useEffect,
-  useId,
-  useState,
   useLayoutEffect,
   useMemo,
   useRef,
-  type ReactNode,
+  useState,
   type RefObject,
 } from "react";
-import { useT } from "@/lib/i18n/index";
-import { useMotionScale } from "@/lib/appearance";
-import { useActiveConversationRows } from "@/features/agent/public/conversation";
 import {
-  useActiveSession,
-  useActiveSessionId,
-  useMarkChildFailureRead,
-} from "@/features/agent/public/session";
+  bequeathFocus,
+  EmptyState,
+  Panel,
+  PanelCenter,
+  RecordBar,
+  RecordButton,
+  RecordExcerpt,
+  RecordGroup,
+  RecordSummary,
+  type ReadingListHandle,
+} from "@flame/ui";
+import { layout, space } from "@flame/ui/tokens.stylex";
+import {
+  delegatedTranscriptRows,
+  useActiveConversationRows,
+} from "@/features/agent/public/conversation";
 import { isAgentRunFailure, useActiveRun } from "@/features/agent/public/run";
+import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
+import { useActiveSession, useActiveSessionId } from "@/features/agent/public/session";
+import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 import {
+  messageRowKey,
   type AgentRunFailureOutcome,
   type AgentRunView,
 } from "@/features/agent/public/sessionView";
-import { delegatedTranscriptRows } from "@/features/agent/public/conversation";
-import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
+import { subagentPreview } from "@/features/chat/message/application/subagentPreview";
+import {
+  subagentName,
+  subagentPrompt,
+  subagentsOf,
+  type Subagent,
+} from "@/features/chat/message/application/subagents";
+import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
+import { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
+import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
+import { SubagentStopButton } from "@/features/chat/message/ui/SubagentStopButton";
+import { useNotifications } from "@/features/notifications/public/notifier";
 import {
   openWorkspaceSubagentRun,
   useActiveWorkspaceViewId,
-  useWorkspaceSubagentRunId,
   useExpandedWorkspaceToolIds,
   useSetWorkspaceToolExpanded,
   useWorkspaceInspection,
+  useWorkspaceSubagentRunId,
   type WorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { ScrollArea } from "@/ui/index";
-import { SectionLabel } from "@/ui/index";
-import { StatusDot } from "@/ui/index";
-import { ContentVisibility, useContentVisible } from "@/ui/index";
-import { EmptyState, RecordBody, toneInk, vocab, isConcealed, BackButton } from "@flame/ui";
+import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
+import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useMotionScale } from "@/lib/appearance";
+import { useT } from "@/lib/i18n/index";
 import { AgentJumpToBottom } from "@/ui/agent/index";
-import { AgentWorkspaceView } from "@/ui/agent/index";
-import { layout, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { subagentEntries, type SubagentEntry } from "@/features/chat/message/application/subagents";
-import {
-  delegatedRunSummary,
-  type DelegatedRunSummary,
-} from "@/features/chat/message/application/delegatedRunSummary";
-import {
-  closestDelegatedRun,
-  DelegatedRunLink,
-  delegatedRunOpener,
-} from "@/features/chat/message/ui/DelegatedRunLink";
-import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
-import { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
-import { ReplyWait } from "./ReplyWait";
-import { readingColumn as rc } from "./readingColumn";
-import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
-import {
-  isSubagentStopButton,
-  SubagentStopButton,
-} from "@/features/chat/message/ui/SubagentStopButton";
-import { TranscriptReadingSurface } from "./TranscriptReadingSurface";
-import { revealTranscriptInterrupt, transcriptInterruptMessageId } from "./revealTranscriptTarget";
-import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
-import { useNotifications } from "@/features/notifications/public/notifier";
+import { iconGlyph } from "@/ui/icons/index";
+import { ContentVisibility, ScrollArea, useContentVisible } from "@/ui/index";
+import {
+  revealTranscriptInterrupt,
+  revealTranscriptRunOutcome,
+  transcriptInterruptMessageId,
+} from "./revealTranscriptTarget";
+import { SUBAGENT_RUN, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
+import { TranscriptReadingSurface } from "./TranscriptReadingSurface";
+import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
+
 const styles = stylex.create({
-  header: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: space.s2,
-    flexShrink: 0,
-    minWidth: 0,
-    minHeight: "var(--surface-header-height)",
-    // Status and controls must still leave one complete line for the scrollable title.
-    maxHeight: "max(calc(100% / 3), calc(var(--surface-header-height) + 1lh))",
+  list: {
+    width: "100%",
+    maxWidth: layout.pageWidth,
+    marginInline: "auto",
     paddingInline: layout.compactGutter,
-    paddingBlock: space.s2,
+    paddingBlock: layout.controlGap,
   },
-  overview: { paddingBlock: space.s3, paddingInline: layout.compactGutter },
-  group: { marginBottom: space.s4 },
-  title: { marginBottom: space.s2 },
-  delegation: { marginBlockEnd: space.s2 },
-  delegationTitle: {
-    display: "block",
-    paddingBlock: space.s1,
-    overflowWrap: "anywhere",
-    textWrap: "pretty",
-  },
-  readerSlot: {
+  pageList: { paddingInline: layout.pageGutter },
+  pages: {
     position: "relative",
     display: "flex",
     flexDirection: "column",
-    minHeight: 0,
     flex: 1,
+    minHeight: 0,
   },
   reader: {
     position: "absolute",
@@ -113,398 +100,218 @@ const styles = stylex.create({
   },
   // In the Dock the transcript starts on the Dock's text edge, not the conversation's.
   dockGutter: {
-    "--reading-gutter": "var(--layout-compact-gutter)",
-    "--reading-gutter-wide": "var(--layout-compact-gutter)",
+    "--reading-gutter": layout.edgeGutter,
+    "--reading-gutter-wide": layout.edgeGutter,
   },
   // Keeping the layout box preserves WebKit's retained scroll position.
   inactiveReader: { visibility: "hidden" },
-  // Keep the gap inside the measured header of the virtual list.
-  evidence: { paddingBottom: space.s6 },
   edge: { height: space.s3 },
-  summary: {
-    display: "flex",
-    flexDirection: "column",
-    alignSelf: "stretch",
-    gap: space.s0_5,
-    minWidth: 0,
-    minHeight: 0,
-    flex: 1,
-  },
-  identity: {
-    flex: "0 1 auto",
-    minWidth: 0,
-    // Keep the scrollport's focus perimeter outside the name/status reading edge.
-    marginInline: `calc(-1 * ${space.s0_5})`,
-  },
-  name: {
-    display: "block",
-    overflowWrap: "anywhere",
-    textWrap: "balance",
-    fontWeight: weight.medium,
-  },
+  failure: { padding: layout.edgeGutter },
 });
 
-interface SubagentPanelLayoutProps {
-  panel: RefObject<HTMLDivElement | null>;
-  back: RefObject<HTMLButtonElement | null>;
-  sessionId: string;
-  selectedId: string | null;
-  visible: boolean;
-  label: string;
-  children: ReactNode;
+const PAGE = '[data-slot="subagent-page"]:not([inert])';
+
+// Focus is the panel's to move while it rests on the panel, around it, or where the panel was
+// opened from.
+function panelOwnsFocus(panel: HTMLElement, inspection: WorkspaceInspection | null): boolean {
+  const { activeElement } = panel.ownerDocument;
+  return (
+    activeElement === null ||
+    activeElement === inspection?.activeElement ||
+    activeElement.contains(panel) ||
+    panel.contains(activeElement)
+  );
 }
 
-interface RetiredSubagentControl {
-  source: HTMLElement;
-  runId: string | null;
+/** Puts the focus on the page that opens, and on the row it was opened from once that shows again. */
+function usePageFocus(panelRef: RefObject<HTMLElement | null>, runId: string | null) {
+  const visible = useContentVisible();
+  const inspection = useWorkspaceInspection();
+  // A lazy panel can mount after its inspection returned to the conversation.
+  const shownRun = useRef(inspection?.viewId === "subagents" ? null : runId);
+  useLayoutEffect(() => {
+    const fromRun = shownRun.current;
+    shownRun.current = runId;
+    if (!visible || fromRun === runId) return;
+    const panel = panelRef.current;
+    if (!panel || !panelOwnsFocus(panel, inspection)) return;
+    const row = fromRun && subagentOpener(panel, fromRun);
+    if (row) row.focus();
+    else panel.focus({ preventScroll: true });
+  }, [panelRef, runId, inspection, visible]);
 }
 
-class SubagentPanelLayout extends Component<
-  SubagentPanelLayoutProps,
-  unknown,
-  RetiredSubagentControl | null
-> {
-  // Completion can move a task between groups before layout effects can observe its focused node.
-  override getSnapshotBeforeUpdate(
-    previous: SubagentPanelLayoutProps,
-  ): RetiredSubagentControl | null {
-    if (
-      !this.props.visible ||
-      !previous.visible ||
-      previous.sessionId !== this.props.sessionId ||
-      previous.selectedId !== this.props.selectedId
-    )
-      return null;
-    const panel = this.props.panel.current;
-    const source = panel?.ownerDocument.activeElement;
-    if (
-      !panel ||
-      !(source instanceof HTMLElement) ||
-      !panel.contains(source) ||
-      isConcealed(source)
-    )
-      return null;
-    const run = closestDelegatedRun(source);
-    // The selected reader's deferred message rows reclaim their own focus.
-    if (run) return this.props.selectedId === null ? { source, runId: run.runId } : null;
-    return isSubagentStopButton(source) ? { source, runId: null } : null;
-  }
-
-  override componentDidUpdate(
-    _previous: SubagentPanelLayoutProps,
-    _state: unknown,
-    retired: RetiredSubagentControl | null,
-  ) {
-    const panel = this.props.panel.current;
-    if (
-      !retired ||
-      !panel ||
-      isConcealed(panel) ||
-      retired.source.isConnected ||
-      panel.ownerDocument.activeElement !== panel.ownerDocument.body
-    )
-      return;
-    if (retired.runId) (delegatedRunOpener(panel, retired.runId) ?? panel).focus();
-    else this.props.back.current?.focus({ preventScroll: true });
-  }
-
-  override render() {
-    return (
-      <AgentWorkspaceView ref={this.props.panel} tabIndex={-1} ariaLabel={this.props.label}>
-        {this.props.children}
-      </AgentWorkspaceView>
-    );
-  }
-}
-
-// Returning from an inspection restores its own focus; the panel does not move it.
-function returnedFromInspection(
-  from: WorkspaceInspection | null,
-  current: WorkspaceInspection | null,
-  selectedId: string | null,
-): boolean {
-  return from?.previous === current && from.returnSubagentRunId === selectedId;
-}
-
-// Focus is the panel's to move when it rests on the body, inside the panel, or
-// on the link that opened the selected run.
-function panelOwnsFocus(panel: HTMLElement, selectedId: string | null): boolean {
-  const active = panel.ownerDocument.activeElement;
-  if (active === panel.ownerDocument.body || panel.contains(active)) return true;
-  const source = active ? closestDelegatedRun(active) : undefined;
-  return selectedId !== null && source?.runId === selectedId && source.opener === active;
-}
-
+/** The subagents of a conversation: a list, and a page for each. */
 export function SubagentsPanel() {
-  const workspaceAccess = useWorkspace();
-
   const t = useT();
-  const sessionId = useActiveSessionId();
+  const workspace = useWorkspace();
   const visible = useContentVisible();
   const fullWidth = useActiveWorkspaceViewId() !== null;
-  const statusId = useId();
+  const sessionId = useActiveSessionId();
+  const session = useActiveSession();
+  const loading = useSessionContent(sessionId) === "loading";
   const rows = useActiveConversationRows();
-  const entries = useMemo(() => subagentEntries(rows), [rows]);
+  const subagents = useMemo(() => subagentsOf(rows.toReversed()), [rows]);
   const selectedId = useWorkspaceSubagentRunId();
-  const inspection = useWorkspaceInspection();
-  const selected = entries.find(({ narrative }) => narrative.run.id === selectedId);
-  const storedRun = useActiveRun(selected ? null : selectedId);
-  const catalog = useActiveSession();
-  const storedFailure =
-    storedRun?.parentRunId && isAgentRunFailure(storedRun.outcome) ? storedRun : null;
-  const storedLabel = catalog?.childFailures?.find(({ runId }) => runId === selectedId)?.taskLabel;
+  const selected = subagents.find(({ run }) => run.id === selectedId);
+  const parent = subagents.find(({ run }) => run.id === selected?.run.parentRunId);
+  // The conversation may not be loaded back to where it handed the task over.
+  const unloaded = useActiveRun(selected ? null : selectedId);
+  const unloadedName = session?.childFailures?.find(({ runId }) => runId === selectedId)?.taskLabel;
+  const failure = unloaded?.parentRunId && isAgentRunFailure(unloaded.outcome) && unloaded.outcome;
   const [visitedRunIds, setVisitedRunIds] = useState<ReadonlySet<string>>(() => new Set());
-  if (visible && selected && !visitedRunIds.has(selected.narrative.run.id)) {
-    setVisitedRunIds(new Set(visitedRunIds).add(selected.narrative.run.id));
+  if (visible && selected && !visitedRunIds.has(selected.run.id)) {
+    setVisitedRunIds(new Set(visitedRunIds).add(selected.run.id));
   }
-  const panelRef = useRef<HTMLDivElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
-  // A lazy panel can mount after its inspection returned to the conversation.
-  const previousRun = useRef(inspection?.viewId === "subagents" ? null : selectedId);
-  const previousInspection = useRef(inspection);
-  useLayoutEffect(() => {
-    const fromRun = previousRun.current;
-    const fromInspection = previousInspection.current;
-    previousRun.current = selectedId;
-    previousInspection.current = inspection;
-    if (!visible || fromRun === selectedId) return;
-    if (returnedFromInspection(fromInspection, inspection, selectedId)) return;
-    const panel = panelRef.current;
-    if (!panel || !panelOwnsFocus(panel, selectedId)) return;
-    if (selectedId) {
-      backRef.current?.focus({ preventScroll: true });
-    } else if (fromRun) {
-      (delegatedRunOpener(panel, fromRun) ?? panel).focus();
-    }
-  }, [selectedId, inspection, visible]);
-  const summary = selected
-    ? delegatedRunSummary(
-        t,
-        selected.narrative.run,
-        selected.ordinal,
-        selected.siblingCount,
-        selected.taskLabel,
-        selected.facts,
-      )
-    : storedFailure
-      ? delegatedRunSummary(t, storedFailure, 1, 1, storedLabel)
-      : null;
+  const panelRef = useRef<HTMLElement>(null);
+  usePageFocus(panelRef, selectedId);
+  const name = selected
+    ? subagentName(t, selected.call)
+    : unloadedName || t("agent.runTree.delegated.one");
   return (
-    <SubagentPanelLayout
-      panel={panelRef}
-      back={backRef}
-      sessionId={sessionId}
-      selectedId={selectedId}
-      visible={visible}
+    <Panel
+      ref={panelRef}
+      tabIndex={-1}
       label={t("subagents.title")}
-    >
-      {selectedId && (
-        <header data-slot="subagent-header" {...stylex.props(styles.header)}>
-          <BackButton
-            ref={backRef}
-            label={t("subagents.all")}
-            onClick={() => openWorkspaceSubagentRun(workspaceAccess, null)}
+      edgeToEdge
+      onFocus={({ target, currentTarget }) => {
+        if (target === currentTarget)
+          currentTarget.querySelector<HTMLElement>(PAGE)?.focus({ preventScroll: true });
+      }}
+      controls={
+        selectedId ? (
+          <RecordBar
+            title={name}
+            backLabel={
+              parent
+                ? t("dock.action.returnToView", { view: subagentName(t, parent.call) })
+                : t("subagents.all")
+            }
+            onBack={() => openWorkspaceSubagentRun(workspace, parent?.run.id ?? null)}
+            actions={
+              selected &&
+              !agentRunIsFinished(selected.run) && (
+                <span key={selected.run.id} ref={bequeathFocus}>
+                  <SubagentStopButton run={selected.run} runLabel={name} />
+                </span>
+              )
+            }
           />
-          {summary && (
-            <div {...stylex.props(styles.summary)}>
-              <ScrollArea
-                tabIndex={0}
-                role="group"
-                aria-label={summary.label}
-                className={stylex.props(styles.identity).className}
-              >
-                <span data-slot="subagent-identity" {...stylex.props(styles.name, typeStep.uiSm)}>
-                  {summary.title}
-                </span>
-              </ScrollArea>
-              <span {...stylex.props(vocab.line, vocab.hold, typeStep.uiXs)}>
-                {summary.sibling && <span {...stylex.props(vocab.muted)}>{summary.sibling}</span>}
-                <span id={statusId} {...stylex.props(vocab.line, vocab.hold, toneInk[summary.ink])}>
-                  <StatusDot tone={summary.dotTone} />
-                  {summary.statusLabel}
-                </span>
-              </span>
-            </div>
-          )}
-          {selected && summary?.cancelable && (
-            <SubagentStopButton
-              run={selected.narrative.run}
-              runLabel={summary.label}
-              descriptionId={statusId}
-            />
-          )}
-        </header>
-      )}
-      <div {...stylex.props(styles.readerSlot)}>
-        <Activity
-          key={entries[0]?.narrative.run.sessionId}
-          mode={selectedId ? "hidden" : "visible"}
-        >
-          <ScrollArea className={stylex.props(styles.overview).className}>
-            {entries.length === 0 ? (
-              <EmptyState icon={iconGlyph("bot")} title={t("subagents.empty")} />
-            ) : (
-              <div role="group" aria-label={t("subagents.title")} inert={Boolean(selectedId)}>
-                <SubagentGroup
-                  title={t("subagents.active")}
-                  entries={entries.filter(({ narrative }) => !agentRunIsFinished(narrative.run))}
-                />
-                <SubagentGroup
-                  title={t("subagents.finished")}
-                  entries={entries.filter(({ narrative }) => agentRunIsFinished(narrative.run))}
-                />
+        ) : undefined
+      }
+    >
+      <div {...stylex.props(styles.pages)}>
+        <Activity key={sessionId} mode={selectedId ? "hidden" : "visible"}>
+          {subagents.length > 0 ? (
+            <ScrollArea>
+              <div {...stylex.props(styles.list, fullWidth && styles.pageList)}>
+                <RecordGroup
+                  variant="list"
+                  aria-label={t("subagents.title")}
+                  inert={Boolean(selectedId)}
+                >
+                  {subagents.map((subagent) => (
+                    <SubagentRecord
+                      key={subagent.run.id}
+                      subagent={subagent}
+                      workspacePath={session?.workspace.path}
+                    />
+                  ))}
+                </RecordGroup>
               </div>
-            )}
-          </ScrollArea>
+            </ScrollArea>
+          ) : (
+            !loading && (
+              <PanelCenter>
+                <EmptyState icon={iconGlyph("bot")} title={t("subagents.empty")} />
+              </PanelCenter>
+            )
+          )}
         </Activity>
-        {entries
-          .filter(({ narrative }) => visitedRunIds.has(narrative.run.id))
-          .sort((left, right) => left.narrative.run.id.localeCompare(right.narrative.run.id))
-          .map((entry) => {
-            const run = entry.narrative.run;
-            const active = run.id === selectedId;
-            return (
-              <ContentVisibility visible={active} key={run.id}>
-                <SubagentTranscript
-                  active={active}
-                  fullWidth={fullWidth}
-                  entry={entry}
-                  summary={delegatedRunSummary(
-                    t,
-                    run,
-                    entry.ordinal,
-                    entry.siblingCount,
-                    entry.taskLabel,
-                    entry.facts,
-                  )}
-                />
-              </ContentVisibility>
-            );
-          })}
-        {!selected && storedFailure && isAgentRunFailure(storedFailure.outcome) && (
-          <ScrollArea className={stylex.props(styles.overview).className}>
-            <ChildFailureDetails run={storedFailure} outcome={storedFailure.outcome} />
-          </ScrollArea>
+        {subagents
+          .filter(({ run }) => visitedRunIds.has(run.id))
+          .sort((left, right) => left.run.id.localeCompare(right.run.id))
+          .map((subagent) => (
+            <ContentVisibility visible={subagent.run.id === selectedId} key={subagent.run.id}>
+              <SubagentPage
+                subagent={subagent}
+                active={subagent.run.id === selectedId}
+                fullWidth={fullWidth}
+              />
+            </ContentVisibility>
+          ))}
+        {unloaded && failure && <FailedRun run={unloaded} outcome={failure} />}
+        {selectedId && !selected && !failure && !loading && (
+          <PanelCenter>
+            <EmptyState icon={iconGlyph("bot")} title={t("subagents.unavailable")} />
+          </PanelCenter>
         )}
-        {!selected && selectedId && !storedFailure ? (
-          <EmptyState icon={iconGlyph("alert")} tone="danger" title={t("subagents.unavailable")} />
-        ) : null}
       </div>
-    </SubagentPanelLayout>
+    </Panel>
   );
 }
 
-function ChildFailureDetails({
-  run,
-  outcome,
+function SubagentRecord({
+  subagent,
+  workspacePath,
 }: {
-  run: AgentRunView;
-  outcome: AgentRunFailureOutcome;
+  subagent: Subagent;
+  workspacePath: string | undefined;
 }) {
-  const visible = useContentVisible();
-  const [reveal, setReveal] = useTranscriptReveal();
-  const markRead = useMarkChildFailureRead();
-  const targetRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (
-      !visible ||
-      !setReveal ||
-      reveal?.kind !== "childFailure" ||
-      reveal.sessionId !== run.sessionId ||
-      reveal.runId !== run.id
-    )
-      return;
-    const target = targetRef.current;
-    if (!target || isConcealed(target)) return;
-    target.scrollIntoView({ block: "nearest", inline: "nearest" });
-    target.focus({ preventScroll: true });
-    if (target.ownerDocument.activeElement !== target) return;
-    markRead(run.sessionId, { runId: run.id, rootRunId: run.rootRunId });
-    setReveal((current) => (current === reveal ? null : current));
-  }, [visible, reveal, setReveal, run, markRead]);
-  return <RootRunOutcome ref={targetRef} runId={run.id} outcome={outcome} />;
-}
-
-// Retain the task grouping when a Run moves between active and finished.
-function delegations(entries: readonly SubagentEntry[]): SubagentEntry[][] {
-  const runs: SubagentEntry[][] = [];
-  for (const entry of entries) {
-    const last = runs.at(-1);
-    if (last?.[0]?.groupId === entry.groupId) last.push(entry);
-    else runs.push([entry]);
-  }
-  return runs;
-}
-
-function SubagentGroup({ title, entries }: { title: string; entries: SubagentEntry[] }) {
-  const workspaceAccess = useWorkspace();
-
-  if (entries.length === 0) return null;
-  const link = (
-    { narrative, facts, ordinal, siblingCount, taskLabel, subject }: SubagentEntry,
-    taskLabelInParent = false,
-  ) => (
-    <DelegatedRunLink
-      key={narrative.run.id}
-      run={narrative.run}
-      facts={facts}
-      taskLabel={taskLabel}
-      taskLabelInParent={taskLabelInParent}
-      subject={subject}
-      ordinal={ordinal}
-      siblingCount={siblingCount}
-      onOpen={() => openWorkspaceSubagentRun(workspaceAccess, narrative.run.id)}
-    />
-  );
+  const t = useT();
+  const workspace = useWorkspace();
+  const { run, call } = subagent;
+  const preview = subagentPreview(t, subagent, workspacePath);
   return (
-    <div {...stylex.props(styles.group)}>
-      <SectionLabel className={stylex.props(styles.title).className}>
-        {title} · {entries.length}
-      </SectionLabel>
-      {delegations(entries).map((members) => {
-        const [first] = members;
-        if (!first || first.siblingCount === 1 || !first.taskLabel)
-          return members.map((entry) => link(entry));
-        return (
-          <div
-            key={first.narrative.run.id}
-            role="group"
-            aria-label={first.taskLabel}
-            {...stylex.props(styles.delegation)}
-          >
-            <span aria-hidden {...stylex.props(styles.delegationTitle, vocab.muted, typeStep.uiSm)}>
-              {first.taskLabel}
-            </span>
-            {members.map((entry) => link(entry, true))}
-          </div>
-        );
-      })}
-    </div>
+    <RecordButton
+      {...{ [SUBAGENT_RUN]: run.id }}
+      onClick={({ currentTarget }) => openWorkspaceSubagentRun(workspace, run.id, currentTarget)}
+    >
+      <RecordSummary
+        title={<bdi>{subagentName(t, call)}</bdi>}
+        description={preview && <RecordExcerpt>{preview}</RecordExcerpt>}
+        time={<SubagentStanding subagent={subagent} />}
+      />
+    </RecordButton>
   );
 }
 
-function SubagentTranscript({
-  entry,
-  summary,
+function FailedRun({ run, outcome }: { run: AgentRunView; outcome: AgentRunFailureOutcome }) {
+  const place = useRef<HTMLDivElement>(null);
+  useFailureSeen(place, run, useContentVisible());
+  return (
+    <ScrollArea className={stylex.props(styles.failure).className}>
+      <RootRunOutcome ref={place} runId={run.id} outcome={outcome} />
+    </ScrollArea>
+  );
+}
+
+/** What a subagent was told, did and came to. */
+function SubagentPage({
+  subagent,
   active,
   fullWidth,
 }: {
-  entry: SubagentEntry;
-  summary: DelegatedRunSummary;
+  subagent: Subagent;
   active: boolean;
   fullWidth: boolean;
 }) {
   const t = useT();
   const visible = useContentVisible();
+  const { run, messages, call, facts } = subagent;
+  const { id: childRunId, sessionId } = run;
   const [reader, setReader] = useState<{
     list: ReadingListHandle;
     atEnd: boolean | undefined;
   } | null>(null);
   const expandedIds = useExpandedWorkspaceToolIds();
   const onExpandedChange = useSetWorkspaceToolExpanded();
-  const { narrative, facts } = entry;
-  const rows = useMemo(() => delegatedTranscriptRows(narrative, facts), [narrative, facts]);
-  const { id: childRunId, sessionId } = narrative.run;
+  const prompt = useMemo(() => subagentPrompt(run, call), [run, call]);
+  const rows = useMemo(
+    () =>
+      delegatedTranscriptRows({ run, messages: prompt ? [prompt, ...messages] : messages }, facts),
+    [run, messages, prompt, facts],
+  );
   const pendingJump = usePendingRequestJump(childRunId);
   const inspecting = useWorkspaceInspection()?.viewId === "subagents";
   const list = reader?.atEnd === undefined ? undefined : reader.list;
@@ -513,43 +320,62 @@ function SubagentTranscript({
     () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId }),
     [sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId],
   );
-  const outcome = narrative.run.outcome;
-  const failure = isAgentRunFailure(outcome) ? outcome : null;
-  const hasRunDetails = Boolean(failure || summary.detail);
-  const { messages } = useNotifications();
+
+  const place = useRef<HTMLDivElement>(null);
+  useFailureSeen(place, run, active && visible && reader?.atEnd === true);
+
+  const { messages: notices } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
-  const request =
-    reveal?.kind === "request" && reveal.childRunId === narrative.run.id ? reveal : null;
-  const messageId = request ? transcriptInterruptMessageId(rows, request.itemId) : undefined;
+  const wanted =
+    (reveal?.kind === "request" && reveal.childRunId === childRunId) ||
+    (reveal?.kind === "childFailure" && reveal.runId === childRunId)
+      ? reveal
+      : undefined;
+  const lastRow = rows.at(-1);
+  const rowKey =
+    wanted?.kind === "request"
+      ? transcriptInterruptMessageId(rows, wanted.itemId)
+      : lastRow && messageRowKey(lastRow.message);
   const motionScale = useMotionScale();
   useEffect(() => {
-    if (!active || !visible || !request || !setReveal || !messageId || !list) return;
+    if (!active || !visible || !wanted || !setReveal || !rowKey || !list) return;
     const attempt = new AbortController();
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
-      setReveal((current) => (current === request ? null : current));
-      if (!shown) messages.notify("info", t("taskOverview.requestUnavailable"));
+      setReveal((current) => (current === wanted ? null : current));
+      if (!shown && wanted.kind === "request")
+        notices.notify("info", t("taskOverview.requestUnavailable"));
     };
-    void revealTranscriptInterrupt(
-      list,
-      messageId,
-      request.itemId,
-      attempt.signal,
-      motionScale > 0,
-    ).then(settle, () => settle(false));
+    const shown =
+      wanted.kind === "request"
+        ? revealTranscriptInterrupt(list, rowKey, wanted.itemId, attempt.signal, motionScale > 0)
+        : revealTranscriptRunOutcome(list, rowKey, childRunId, attempt.signal);
+    void shown.then(settle, () => settle(false));
     return () => attempt.abort();
-  }, [active, visible, request, setReveal, messageId, list, messages, t, motionScale]);
+  }, [active, visible, wanted, setReveal, rowKey, list, childRunId, notices, t, motionScale]);
+
+  // The keyboard scrolls the list, not the page around it. Until its first placement the list
+  // would take the focus for the wish to stay where it is.
+  const readOn = () => list?.getScrollableNode()?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (list && place.current?.ownerDocument.activeElement === place.current)
+      list.getScrollableNode()?.focus({ preventScroll: true });
+  }, [list]);
   return (
     <TranscriptReadingSurface
+      containerRef={place}
       reader={reader?.list ?? null}
       visible={visible}
       fullWidth={fullWidth}
       role="region"
-      aria-label={summary.label}
+      aria-label={subagentName(t, call)}
       tabIndex={-1}
-      data-slot="subagent-transcript"
+      data-slot="subagent-page"
       inert={!active}
       aria-hidden={!active || undefined}
+      onFocus={({ target, currentTarget }) => {
+        if (target === currentTarget) readOn();
+      }}
       {...stylex.props(
         styles.reader,
         !fullWidth && styles.dockGutter,
@@ -561,40 +387,12 @@ function SubagentTranscript({
         initialEndLayoutReady
         maintainScrollAtEndThreshold={0}
         onFollowChange={(list, atEnd) => setReader({ list, atEnd })}
+        header={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
         footer={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
-        header={
-          <>
-            <div aria-hidden="true" {...stylex.props(styles.edge)} />
-            {hasRunDetails && (
-              <div {...stylex.props(rc.box, rc.gutter, styles.evidence)}>
-                {failure ? (
-                  <ChildFailureDetails run={narrative.run} outcome={failure} />
-                ) : (
-                  <div {...stylex.props(typeStep.uiSm, toneInk[summary.ink])}>
-                    <RecordBody>{summary.detail}</RecordBody>
-                  </div>
-                )}
-              </div>
-            )}
-            {narrative.run.status === "running" ? (
-              <ReplyWait
-                waiting={rows.length === 0 && !hasRunDetails}
-                styles={[rc.box, rc.gutter, rc.messageTextStart]}
-              />
-            ) : (
-              rows.length === 0 &&
-              !hasRunDetails && (
-                <p {...stylex.props(rc.box, rc.gutter, vocab.muted, typeStep.uiSm)}>
-                  {t("agent.runTree.material.empty")}
-                </p>
-              )
-            )}
-          </>
-        }
         rows={rows}
         ctx={ctx}
-        sessionId={narrative.run.sessionId}
-        isRunning={agentRunIsRunning(narrative.run)}
+        sessionId={sessionId}
+        isRunning={agentRunIsRunning(run)}
       />
       <AgentJumpToBottom
         reader={reader}

@@ -1660,15 +1660,57 @@ const BASE: RuntimeAgentSessionSnapshot = {
   items: [],
 };
 
-const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: Run["outcome"] }> = [
+const after = (time: string, seconds: number) =>
+  new Date(Date.parse(time) + seconds * 1000).toISOString();
+
+/** The call that hands a task over. It stays open until the subagent is done. */
+function handOver(
+  id: string,
+  runId: string,
+  createdAt: string,
+  task: { summary: string; instructions: string },
+  ended?: { finishedAt: string; reply?: string; problem?: string },
+): Item {
+  return {
+    ...item(id, runId, createdAt),
+    kind: "tool",
+    state: ended ? "settled" : "open",
+    ...(ended ? { finishedAt: ended.finishedAt } : {}),
+    body: toolBody("delegate_task", {
+      arguments: task,
+      result: ended?.reply === undefined ? undefined : { reply: ended.reply },
+      problem: ended?.problem,
+    }),
+  };
+}
+
+const FINISHED_SUBAGENTS: ReadonlyArray<{
+  id: string;
+  seconds: number;
+  task: { summary: string; instructions: string };
+  outcome: Run["outcome"];
+  reply?: string;
+  problem?: string;
+}> = [
   {
     id: "run_fan_ok",
-    summary: "Check the module graph",
+    seconds: 41,
+    task: {
+      summary: "Check the module graph",
+      instructions:
+        "List what `runtime/internal` imports, package by package.\n\nName every import that points from the domain to an adapter.",
+    },
     outcome: { kind: "completed" },
+    reply:
+      "The graph is clean. **214 packages**, and none of them imports an adapter from `domain`.\n\n- `application` reaches storage through four interfaces\n- `bootstrap` is the only package that sees both sides",
   },
   {
     id: "run_fan_err",
-    summary: "Rebuild the provider fixtures",
+    seconds: 12,
+    task: {
+      summary: "Rebuild the provider fixtures",
+      instructions: "Run the fixture generator and say which files change.",
+    },
     outcome: {
       kind: "failed",
       problem: {
@@ -1677,46 +1719,51 @@ const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: Run
         message: "The fixture generator exited 1.",
       },
     },
+    problem: "The fixture generator exited 1.",
   },
   {
     id: "run_fan_canceled",
-    summary: "Survey the CLI surface",
-    outcome: {
-      kind: "canceled",
-      detail: "Stopped once the answer was already known.",
+    seconds: 9,
+    task: {
+      summary: "Survey the CLI surface",
+      instructions: "List every command of the CLI with its flags.",
     },
+    outcome: { kind: "canceled", detail: "The user canceled this delegation." },
+    problem: "The user canceled this delegation.",
   },
   {
     id: "run_fan_trace",
-    summary: "Trace every call path",
-    outcome: { kind: "canceled", detail: "The user canceled this delegation." },
+    seconds: 134,
+    task: {
+      summary: "Trace every call that can write to the session store while a Run is still open",
+      instructions: "Follow each writer back to the command that starts it.",
+    },
+    outcome: { kind: "completed" },
+    reply:
+      "Three commands can write while a Run is open: sending a message, answering a request and stopping the Run. Each of them goes through the same transaction, so a reader sees either all of a change or none of it.",
   },
 ];
 
-const FANOUT_RUNS: Run[] = FANOUT_OUTCOMES.map((fan, index) =>
+const FINISHED_SUBAGENT_RUNS: Run[] = FINISHED_SUBAGENTS.map(({ id, seconds, outcome }) =>
   run("finished", {
-    id: fan.id,
+    id,
     createdAt: "2026-07-31T08:00:07.000Z",
-    finishedAt: `2026-07-31T08:00:${String(8 + index).padStart(2, "0")}.000Z`,
-    outcome: fan.outcome,
+    finishedAt: after("2026-07-31T08:00:07.000Z", seconds),
+    outcome,
     parentRunId: ROOT_RUN_ID,
     rootRunId: ROOT_RUN_ID,
-    spawnedByItemId: "item_fanout",
+    spawnedByItemId: `item_${id}`,
   }),
 );
 
-const FANOUT_DELEGATE: Item = {
-  ...item("item_fanout", ROOT_RUN_ID, "2026-07-31T08:00:07.000Z"),
-  kind: "tool",
-  state: "settled",
-  finishedAt: "2026-07-31T08:00:12.000Z",
-  body: toolBody("delegate_task", {
-    arguments: {
-      summary: "Audit persistence boundaries across Runtime, Framework and delegated agents",
-      instructions: "…",
-    },
-  }),
-};
+const FINISHED_SUBAGENT_CALLS: Item[] = FINISHED_SUBAGENTS.map(
+  ({ id, seconds, task, reply, problem }) =>
+    handOver(`item_${id}`, ROOT_RUN_ID, "2026-07-31T08:00:07.000Z", task, {
+      finishedAt: after("2026-07-31T08:00:07.000Z", seconds),
+      reply,
+      problem,
+    }),
+);
 
 export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   Record<VisualAgentState, RuntimeAgentSessionSnapshot>
@@ -1958,7 +2005,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         rootRunId: ROOT_RUN_ID,
         spawnedByItemId: "item_delegate",
       }),
-      ...FANOUT_RUNS,
+      ...FINISHED_SUBAGENT_RUNS,
       run("running", {
         id: "run_nested",
         createdAt: "2026-07-31T08:00:05.000Z",
@@ -1970,15 +2017,11 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [
       PROMPT,
       COMMENTARY_RESPONSE,
-      {
-        ...item("item_delegate", ROOT_RUN_ID, "2026-07-31T08:00:02.000Z"),
-        kind: "tool",
-        state: "settled",
-        finishedAt: "2026-07-31T08:00:02.940Z",
-        body: toolBody("delegate_task", {
-          arguments: { summary: "Audit Agent Framework ownership", instructions: "…" },
-        }),
-      },
+      handOver("item_delegate", ROOT_RUN_ID, "2026-07-31T08:00:02.000Z", {
+        summary: "Audit Agent Framework ownership",
+        instructions:
+          "Read the packages of the Agent Framework and say what each of them owns.\n\n- Start with `agent/run`\n- Look for application types that leaked into it\n- Run `go list -deps` once you know which packages matter",
+      }),
       message(
         "assistant",
         "item_child_response",
@@ -1986,15 +2029,10 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         "run_child",
         "commentary",
       ),
-      {
-        ...item("item_nested_delegate", "run_child", "2026-07-31T08:00:04.000Z"),
-        kind: "tool",
-        state: "settled",
-        finishedAt: "2026-07-31T08:00:04.610Z",
-        body: toolBody("delegate_task", {
-          arguments: { summary: "Verify package dependencies", instructions: "…" },
-        }),
-      },
+      handOver("item_nested_delegate", "run_child", "2026-07-31T08:00:04.000Z", {
+        summary: "Verify package dependencies",
+        instructions: "Search the runtime for imports that skip a layer.",
+      }),
       message(
         "assistant",
         "item_nested_response",
@@ -2003,8 +2041,10 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         "commentary",
       ),
       CHILD_TOOL,
-      FANOUT_DELEGATE,
-      message("assistant", "item_fan_ok_answer", LONG_RESPONSE_MARKDOWN, "run_fan_ok"),
+      ...FINISHED_SUBAGENT_CALLS,
+      ...FINISHED_SUBAGENTS.flatMap(({ id, reply }) =>
+        reply ? [message("assistant", `item_${id}_answer`, reply, id)] : [],
+      ),
       {
         ...item("item_nested_running", "run_nested", "2026-07-31T08:00:06.000Z"),
         kind: "tool",
@@ -2371,13 +2411,17 @@ export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
       });
     return value;
   });
+  const results: Record<string, unknown> = {
+    item_nested_running: { hits: [] },
+    item_nested_delegate: { reply: "No import skips a layer." },
+  };
   snapshot.items = snapshot.items.map((value) =>
-    value.body.type === "tool" && value.id === "item_nested_running"
+    value.body.type === "tool" && value.id in results
       ? {
           ...value,
           state: "settled",
           finishedAt: "2026-07-31T08:00:07.000Z",
-          body: { ...value.body, structured: { hits: [] } },
+          body: { ...value.body, structured: results[value.id] },
         }
       : value,
   );

@@ -35,7 +35,7 @@ export function messageContextMenuModel({
 }): MessageContextMenuModel {
   const canEdit = canEditMessage(msg, conversation);
   const canRollback = canRollbackMessage(msg, conversation);
-  const canFork = canForkMessage(msg);
+  const canFork = canForkMessage(msg, conversation);
   const canRegenerate = canRegenerateMessage(msg, conversation);
 
   return {

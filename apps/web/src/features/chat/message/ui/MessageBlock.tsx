@@ -33,10 +33,6 @@ import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMen
 import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
 import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
-import {
-  closestDelegatedRun,
-  delegatedRunOpener,
-} from "@/features/chat/message/ui/DelegatedRunLink";
 import { SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
@@ -84,9 +80,7 @@ function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow)
 // Pointer focus has no keyboard position to keep, and a focused row would
 // stop the transcript from following the stream.
 function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
-  const lastFocused = useRef<{ element: Element; block: Element | null; runId?: string } | null>(
-    null,
-  );
+  const lastFocused = useRef<{ element: Element; block: Element | null } | null>(null);
   useEffect(() => {
     const node = column.current;
     const prior = lastFocused.current;
@@ -95,8 +89,7 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
     if (doc.activeElement !== doc.body) return;
     lastFocused.current = null;
     if (prior.element.isConnected) return;
-    if (prior.runId) delegatedRunOpener(node, prior.runId)?.focus({ preventScroll: true });
-    if (doc.activeElement === doc.body && prior.block && node.contains(prior.block))
+    if (prior.block && node.contains(prior.block))
       prior.block
         .querySelector<HTMLElement>(`[data-slot="${SETTLED_APPROVAL_SLOT}"]`)
         ?.focus({ preventScroll: true });
@@ -113,7 +106,6 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
       lastFocused.current = {
         element,
         block: event.currentTarget.contains(block) ? block : null,
-        runId: closestDelegatedRun(element)?.runId,
       };
     },
     onBlurCapture: (event: FocusEvent<HTMLDivElement>) => {
@@ -231,7 +223,10 @@ function MessageBlockInner({
       outcome={terminalRun.outcome}
       actions={
         isLast &&
-        !isRunning && <RunRecovery sessionId={sessionId} runId={msg.runId} run={terminalRun} />
+        !isRunning &&
+        ctx.childRunId === undefined && (
+          <RunRecovery sessionId={sessionId} runId={msg.runId} run={terminalRun} />
+        )
       }
     />
   );
@@ -253,7 +248,8 @@ function MessageBlockInner({
     );
   }
 
-  const roleLabel = t(isUser ? "role.user" : "role.assistant");
+  const userRole = ctx.childRunId === undefined ? "role.user" : "role.task";
+  const roleLabel = t(isUser ? userRole : "role.assistant");
 
   const changed = (
     <AnimatePresence initial={false}>

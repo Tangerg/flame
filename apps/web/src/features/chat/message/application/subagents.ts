@@ -1,79 +1,122 @@
-import { type DelegatedRunNarrative } from "@/features/agent/public/conversation";
-import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
-import { type ToolDetail } from "@/features/agent/public/messagePresentation";
-import { tupleKey } from "@/lib/tupleKey";
+import { type Tone } from "@flame/ui";
+import {
+  type DelegatedRunNarrative,
+  type TranscriptRow,
+  type TurnFacts,
+} from "@/features/agent/public/conversation";
+import {
+  toolArguments,
+  toolIntent,
+  toolMetaItems,
+} from "@/features/agent/public/messagePresentation";
+import { describeRunFailure, isAgentRunFailure } from "@/features/agent/public/run";
+import {
+  agentRunPresentationState,
+  type AgentRunPresentationState,
+} from "@/features/agent/public/runPresentation";
+import {
+  type AgentRunView,
+  type Message,
+  type ToolCall,
+} from "@/features/agent/public/sessionView";
+import { type Translate } from "@/lib/i18n/index";
 
-interface SubagentMaterial {
-  narrative: DelegatedRunNarrative;
-  groupId: string;
-  taskLabel?: string;
+/** A Run that works on a task another Run handed over. */
+export interface Subagent extends DelegatedRunNarrative {
+  /** The call that handed the task over. */
+  call: ToolCall;
   facts: TurnFacts;
 }
 
-export interface SubagentEntry extends SubagentMaterial {
-  subject?: ToolDetail;
-  ordinal: number;
-  siblingCount: number;
+/** The subagents of some messages, each followed by its own. */
+function handedOver(messages: readonly Message[], facts: TurnFacts): Subagent[] {
+  return messages.flatMap(({ blocks }) =>
+    blocks.flatMap((block) => {
+      const call = block.kind === "tool" ? facts.toolCalls[block.itemId] : undefined;
+      if (!call) return [];
+      return (facts.delegatedRuns[call.id] ?? []).flatMap((narrative) => [
+        { ...narrative, call, facts },
+        ...handedOver(narrative.messages, facts),
+      ]);
+    }),
+  );
 }
 
-function childSubject({ narrative, facts }: SubagentMaterial): ToolDetail | undefined {
-  for (const message of narrative.messages.toReversed()) {
-    for (const block of message.blocks.toReversed()) {
-      if (block.kind === "question" && block.questions.length === 1) {
-        const prompt = block.questions[0]?.prompt.trim();
-        if (prompt) return { kind: "prose", value: prompt };
-      }
-      if (block.kind === "tool") {
-        const tool = facts.toolCalls[block.itemId];
-        if (tool?.runId === narrative.run.id && tool.fnKind === "path" && tool.fn)
-          return { kind: "path", value: tool.fn };
-      }
-    }
-  }
-  return undefined;
+export function subagentsOf(rows: readonly TranscriptRow[]): Subagent[] {
+  return rows.flatMap(({ message, facts }) => handedOver([message], facts));
 }
 
-export function subagentEntries(rows: readonly TranscriptRow[]): SubagentEntry[] {
-  const entries = new Map<string, SubagentMaterial>();
-  for (const row of rows) {
-    for (const [itemId, siblings] of Object.entries(row.facts.delegatedRuns)) {
-      const call = row.facts.toolCalls[itemId];
-      const taskLabel = call?.fnKind === "prose" ? call.fn.trim() || undefined : undefined;
-      for (const narrative of siblings) {
-        const { id, parentRunId } = narrative.run;
-        // The heading is shared only within the same parent; each child still owns its run.
-        const groupId =
-          taskLabel && parentRunId
-            ? tupleKey("task", parentRunId, taskLabel)
-            : tupleKey("delegation", itemId);
-        entries.set(id, { narrative, groupId, taskLabel, facts: row.facts });
-      }
+export function subagentName(t: Translate, call: ToolCall | undefined): string {
+  return (call?.fnKind === "prose" && call.fn.trim()) || t("agent.runTree.delegated.one");
+}
+
+export function subagentTask(call: ToolCall): string | undefined {
+  const text = toolArguments(call)?.instructions;
+  return typeof text === "string" && text.trim() ? text : undefined;
+}
+
+/** The task as the message that opens its conversation. */
+export function subagentPrompt(run: AgentRunView, call: ToolCall): Message | undefined {
+  const text = subagentTask(call);
+  if (!text) return undefined;
+  return {
+    id: call.id,
+    role: "user",
+    createdAt: run.createdAt,
+    runId: run.id,
+    blocks: [{ kind: "text", text, status: "complete" }],
+  };
+}
+
+interface SubagentStanding {
+  state: AgentRunPresentationState;
+  /** Nothing where it is done and took no time to speak of. */
+  label: string | undefined;
+  tone: Tone;
+}
+
+export function subagentStanding(t: Translate, { run, call, facts }: Subagent): SubagentStanding {
+  const state = agentRunPresentationState(run);
+  switch (state) {
+    case "running":
+      return { state, label: t("agent.runTree.status.running"), tone: "default" };
+    case "waiting": {
+      const approval = [...facts.awaiting.values()].some(
+        ({ runId, kind }) => runId === run.id && kind === "approval",
+      );
+      const label = t(approval ? "agent.runTree.status.approval" : "agent.runTree.status.waiting");
+      return { state, label, tone: "warning" };
+    }
+    case "error":
+      return { state, label: t("tool.state.failed"), tone: "danger" };
+    case "unconfirmed":
+      return { state, label: t("tool.state.unknown"), tone: "warning" };
+    case "canceled":
+      return { state, label: t("tool.meta.stopped"), tone: "default" };
+    case "finished":
+      return { state, label: toolMetaItems(t, call)[0]?.label, tone: "default" };
+  }
+}
+
+function latestStep({ messages, facts }: Subagent): ToolCall | undefined {
+  for (const { blocks } of messages.toReversed()) {
+    for (const block of blocks.toReversed()) {
+      const call = block.kind === "tool" ? facts.toolCalls[block.itemId] : undefined;
+      if (call) return call;
     }
   }
+}
 
-  const groups = new Map<string, SubagentMaterial[]>();
-  for (const entry of entries.values()) {
-    const group = groups.get(entry.groupId);
-    if (group) group.push(entry);
-    else groups.set(entry.groupId, [entry]);
-  }
-
-  return [...groups.values()].flatMap((group) => {
-    const subjects = group.map((entry) =>
-      group.length > 1 || !entry.taskLabel ? childSubject(entry) : undefined,
-    );
-    const counts = new Map<string, number>();
-    for (const subject of subjects) {
-      if (subject) counts.set(subject.value, (counts.get(subject.value) ?? 0) + 1);
-    }
-    return group.map((entry, index) => {
-      const subject = subjects[index];
-      return {
-        ...entry,
-        subject: subject && counts.get(subject.value) === 1 ? subject : undefined,
-        ordinal: index + 1,
-        siblingCount: group.length,
-      };
-    });
-  });
+/** The step it is at, or what kept it from its answer. */
+export function subagentNote(
+  t: Translate,
+  subagent: Subagent,
+  workspacePath?: string,
+): string | undefined {
+  const { run } = subagent;
+  if (isAgentRunFailure(run.outcome)) return describeRunFailure(t, run.outcome).headline;
+  const step = run.status === "finished" ? undefined : latestStep(subagent);
+  if (!step) return undefined;
+  const { label, detail } = toolIntent(t, step, workspacePath);
+  return detail ? `${label.value} ${detail.value}` : label.value;
 }

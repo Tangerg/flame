@@ -6,10 +6,7 @@ import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGatew
 import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
-import {
-  buildTranscriptRows,
-  EMPTY_TRANSCRIPT_ROW_CACHE,
-} from "@/features/agent/application/conversation/transcriptRows";
+import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { planRenderUnits, waveToolCalls } from "@/features/agent/public/messagePresentation";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
@@ -385,7 +382,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       waiting,
     );
     const waitingView = projectAgentSessionSnapshot(waitingMaterial.snapshot);
-    const waitingRows = buildTranscriptRows(waitingView, EMPTY_TRANSCRIPT_ROW_CACHE).rows;
+    const waitingRows = buildTranscriptRows(waitingView);
     const requests = waitingRows.flatMap(({ message, facts }) =>
       planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
     );
@@ -459,7 +456,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       cold,
     );
     const view = projectAgentSessionSnapshot(material.snapshot);
-    const { rows } = buildTranscriptRows(view, EMPTY_TRANSCRIPT_ROW_CACHE);
+    const rows = buildTranscriptRows(view);
     const units = rows.flatMap(({ message, facts }) =>
       planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
     );

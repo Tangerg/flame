@@ -1,6 +1,7 @@
 export {
   WORKSPACE_DOCK_LAUNCHER,
   useWorkspaceSubagentRunId,
+  useShownSubagentRunId,
   openWorkspaceSubagentRun,
   closeActiveWorkspaceView,
   collapseWorkspaceDock,

@@ -193,7 +193,9 @@ focus, or the `initialFocus` where its reader goes on. The commands go in
 `RecordActions`, inside whichever part of the record knows them. Put notices
 that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
-record that has several with the `view` of what is `opened`.
+record that has several with the `view` of what is `opened`. A panel that
+keeps its records mounted, so that each stays where it was read, takes the bar
+alone: `RecordBar`.
 
 In a history, `DaySections` lists the records under the days they happened on.
 A `RecordSummary` takes the `time` and shows it at the end of the title's line;

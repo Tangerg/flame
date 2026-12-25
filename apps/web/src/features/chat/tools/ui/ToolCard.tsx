@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, type ReactNode } from "react";
-import { type AgentProblem, type ToolCall } from "@/features/agent/public/sessionView";
-import { describeSessionProblem } from "@/features/agent/public/run";
+import { useId } from "react";
+import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
 import { DiffStat, vocab } from "@flame/ui";
@@ -27,12 +26,6 @@ interface Props {
   inlineRenderer?: ToolResultRendererSpec;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
-  /** Replaces the call's own mark. */
-  status?: ReactNode;
-  controls?: ReactNode;
-  /** What went wrong, where the call's own error only repeats it. */
-  problem?: AgentProblem;
-  children?: ReactNode;
 }
 
 const tc = stylex.create({
@@ -53,26 +46,14 @@ const tc = stylex.create({
   },
 });
 
-export function ToolCard({
-  tool,
-  inlineRenderer,
-  expanded,
-  onExpandedChange,
-  status,
-  controls,
-  problem,
-  children,
-}: Props) {
+export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: Props) {
   const t = useT();
   const model = toolCardModel(t, tool, useToolPathRoot());
   const summaryId = useId();
   const { label, detail } = model.intent;
   const { actions, feedback } = useToolRowActions(tool, detail, summaryId);
   const background = useBackgroundCommand(tool);
-  const mark = status ?? background?.status;
-  const commands = controls ?? background?.controls;
   const approval = settledApproval(t, tool);
-  const groupLabel = approval ? `${approval.label} · ${tool.fn}` : children ? tool.fn : undefined;
   const { pathRef, expandedPath } = useExpandedToolPath(
     detail,
     !inlineRenderer && expanded && model.disclosable,
@@ -82,8 +63,8 @@ export function ToolCard({
     <div
       id={tool.id}
       {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
-      role={groupLabel !== undefined ? "group" : undefined}
-      aria-label={groupLabel}
+      role={approval ? "group" : undefined}
+      aria-label={approval && `${approval.label} · ${tool.fn}`}
       tabIndex={approval ? -1 : undefined}
       data-slot={approval ? SETTLED_APPROVAL_SLOT : undefined}
       data-reading-focus={approval ? "follow" : undefined}
@@ -125,16 +106,16 @@ export function ToolCard({
             )}
             {model.counts && <DiffStat {...model.counts} />}
             <ToolMeta items={model.metaItems} />
-            {mark ??
+            {background?.status ??
               ((model.status !== "denied" || tool.approvalDecision !== "deny") && (
                 <ToolStatusMarks status={model.status} />
               ))}
           </>
         }
         actions={
-          commands || actions.length > 0 ? (
+          background?.controls || actions.length > 0 ? (
             <ToolRowActions>
-              {commands}
+              {background?.controls}
               {actions}
             </ToolRowActions>
           ) : undefined
@@ -144,15 +125,9 @@ export function ToolCard({
         onOpenChange={onExpandedChange}
       >
         {model.disclosable ? (
-          <ToolPreview
-            tool={tool}
-            reason={problem ? describeSessionProblem(t, problem).headline : tool.error}
-            raw={inlineRenderer !== undefined}
-            expandedPath={expandedPath}
-          />
+          <ToolPreview tool={tool} raw={inlineRenderer !== undefined} expandedPath={expandedPath} />
         ) : undefined}
       </AgentActivityDisclosure>
-      {children}
     </div>
   );
 }

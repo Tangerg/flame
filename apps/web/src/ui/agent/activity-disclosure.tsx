@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { reveal } from "@/ui/atoms/reveal";
-import { type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Children, useId, useLayoutEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import {
@@ -19,6 +19,7 @@ import {
   Disclosure,
   ContentVisibility,
   ProgressBar,
+  handoffFocus,
   Tooltip,
   type Tone,
 } from "@flame/ui";
@@ -112,9 +113,20 @@ const styles = stylex.create({
     "--row-ink": { default: color.muted, ":hover": color.foreground },
     "--row-detail-ink": { default: color.foregroundFaint, ":hover": color.muted },
   },
+  headerCurrent: { "--row-ink": color.foreground, "--row-detail-ink": color.muted },
   headerPublishesDim: {
     "--row-ink": { default: color.foregroundFaint, ":hover": color.muted },
     "--row-detail-ink": color.foregroundFaint,
+  },
+  // The name of what has a page carries the line, as the name of a file does.
+  name: { color: "var(--row-ink)" },
+  note: { flex: "1 1 0", minWidth: 0, color: color.foregroundFaint },
+  // In line with the icon of a borderless button in the rows around it.
+  leads: {
+    display: "flex",
+    flexShrink: 0,
+    marginInlineEnd: "calc(var(--spacing) * 1 + (var(--control-height-sm) - var(--icon-md)) / 2)",
+    color: "var(--row-ink)",
   },
   chevron: {
     pointerEvents: "none",
@@ -233,16 +245,6 @@ export function AgentActivityDisclosure({
   const triggerId = summaryId ?? ownSummaryId;
   const disclosable = children != null;
   const hasActions = Children.count(actions) > 0;
-  const detailElement = detail != null && (
-    <span {...stylex.props(styles.detail, vocab.truncate, skin.text)}>
-      {/* Text in a flex box clips without an ellipsis. */}
-      {typeof detail === "string" ? (
-        <span {...stylex.props(vocab.truncate)}>{detail}</span>
-      ) : (
-        detail
-      )}
-    </span>
-  );
   return (
     <Disclosure.Root
       {...props}
@@ -278,21 +280,7 @@ export function AgentActivityDisclosure({
           }
         >
           <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
-          <span
-            data-slot="agent-activity-label"
-            {...stylex.props(
-              styles.label,
-              vocab.truncate,
-              skin.text,
-              detail != null && styles.labelBeforeDetail,
-            )}
-          >
-            {label}
-          </span>
-          {detailElement}
-          {trailing != null && (
-            <span {...stylex.props(styles.trailing, skin.text)}>{trailing}</span>
-          )}
+          <ActivityWords label={label} detail={detail} trailing={trailing} text={skin.text} />
           {disclosable && <ActivityChevron open={open} />}
         </TriggerShell>
         {preview != null && (
@@ -331,6 +319,130 @@ export function AgentActivityDisclosure({
         </ActivityPanel>
       )}
     </Disclosure.Root>
+  );
+}
+
+type ActivityWordsProps = Pick<AgentActivityDisclosureProps, "label" | "detail" | "trailing"> & {
+  text: (typeof SHELL_SKINS)[ActivityShell]["text"];
+};
+
+function ActivityWords({ label, detail, trailing, text }: ActivityWordsProps) {
+  return (
+    <>
+      <span
+        data-slot="agent-activity-label"
+        {...stylex.props(
+          styles.label,
+          vocab.truncate,
+          text,
+          detail != null && styles.labelBeforeDetail,
+        )}
+      >
+        {label}
+      </span>
+      {detail != null && (
+        <span {...stylex.props(styles.detail, vocab.truncate, text)}>
+          {/* Text in a flex box clips without an ellipsis. */}
+          {typeof detail === "string" ? (
+            <span {...stylex.props(vocab.truncate)}>{detail}</span>
+          ) : (
+            detail
+          )}
+        </span>
+      )}
+      {trailing != null && <span {...stylex.props(styles.trailing, text)}>{trailing}</span>}
+    </>
+  );
+}
+
+type AgentActivityLinkProps = Omit<ComponentPropsWithoutRef<"div">, "children"> &
+  Pick<AgentActivityDisclosureProps, "label" | "trailing" | "fullText" | "actions"> & {
+    icon: IconName;
+    name: string;
+    /** What goes on there, in the room the line has left. */
+    note?: ReactNode;
+    /** Its page is the one that shows. */
+    current?: boolean;
+    onOpen(origin: HTMLElement): void;
+  };
+
+// Controls that go once they are used leave the focus to their line.
+function leaveFocusToLine(controls: HTMLElement | null) {
+  if (!controls) return;
+  const line = controls.parentElement?.querySelector<HTMLElement>(
+    '[data-slot="agent-activity-trigger"]',
+  );
+  return () => void handoffFocus(controls, line);
+}
+
+/** A line like those that open in place, for a step with a page of its own beside the conversation. */
+export function AgentActivityLink({
+  icon,
+  label,
+  name,
+  fullText,
+  trailing,
+  note,
+  actions,
+  current = false,
+  onOpen,
+  className,
+  ...props
+}: AgentActivityLinkProps) {
+  const { text, trigger, iconSize } = SHELL_SKINS.line;
+  const hasActions = Children.count(actions) > 0;
+  return (
+    <div
+      {...props}
+      data-slot="agent-activity-link"
+      className={clsx(stylex.props(styles.frame).className, className)}
+    >
+      <div
+        data-slot="agent-activity-header"
+        {...stylex.props(
+          reveal.host,
+          styles.header,
+          styles.headerPublishes,
+          current && styles.headerCurrent,
+        )}
+      >
+        <Tooltip disabled={fullText === undefined} canOpen={cutsText}>
+          <ButtonPrimitive
+            data-slot="agent-activity-trigger"
+            data-chrome-focus=""
+            aria-current={current ? "true" : undefined}
+            onClick={({ currentTarget }) => onOpen(currentTarget)}
+            className={stylex.props(styles.trigger, trigger).className}
+          >
+            <ActivityMark icon={icon} leading={undefined} tone="default" shell="line" />
+            <ActivityWords
+              label={label}
+              detail={<bdi {...stylex.props(vocab.truncate, styles.name)}>{name}</bdi>}
+              trailing={trailing}
+              text={text}
+            />
+            <span {...stylex.props(styles.note, vocab.truncate, text)}>{note}</span>
+            <span
+              aria-hidden
+              data-reveal={current ? undefined : "hover"}
+              {...stylex.props(styles.leads, !current && reveal.shown)}
+            >
+              <Icon name="panel-r" size={iconSize} />
+            </span>
+          </ButtonPrimitive>
+          <Tooltip.Content>
+            <span aria-hidden="true" dir="auto">
+              {fullText}
+            </span>
+          </Tooltip.Content>
+        </Tooltip>
+        {hasActions && (
+          <div ref={leaveFocusToLine} data-focus-inset="" {...stylex.props(styles.actions)}>
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

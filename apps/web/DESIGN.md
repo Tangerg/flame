@@ -185,6 +185,13 @@ for inspection. Exclude time spent waiting for a decision from execution time.
 Display provider-defined targets as text unless their owner supplies a safe
 open action.
 
+Show a subagent on one line at the step that started it: its task, how it
+stands, and the step it is at or why it failed. The line opens its page in the
+Dock. The page is a conversation that begins with the task. A subagent it
+started itself opens from there and leads back there. List the subagents of a
+Session newest first, each with the beginning of what it came to. A folded
+group says how many of its subagents failed.
+
 Copy a settled message from its source. A block action copies only that block.
 A selection copies visible text. Follow the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
 Check cross-message selection in the native WebKit host. Controls, gutters

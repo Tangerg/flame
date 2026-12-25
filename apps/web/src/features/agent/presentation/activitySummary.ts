@@ -81,6 +81,12 @@ export function activityStatus(tools: readonly ToolCall[]): ToolCall["status"] {
   return OUTCOMES.find((status) => tools.some((tool) => tool.status === status)) ?? "ok";
 }
 
+/** How many subagents came to nothing among several steps that otherwise went on. */
+export function failedDelegations(tools: readonly ToolCall[]): number {
+  if (activityStatus(tools) === "err") return 0;
+  return tools.filter((tool) => tool.status === "err" && toolActivity(tool) === "delegate").length;
+}
+
 // These took place even when they failed or were stopped.
 const ATTEMPTS = new Set<Activity>(["run", "delegate", "call"]);
 

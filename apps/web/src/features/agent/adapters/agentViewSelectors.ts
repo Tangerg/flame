@@ -22,9 +22,7 @@ import { type DisplayedSessionProblem } from "@/features/agent/application/view/
 import { hasSettledSteerFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import {
   buildTranscriptRows,
-  EMPTY_TRANSCRIPT_ROW_CACHE,
   type TranscriptRow,
-  type TranscriptRowCache,
 } from "@/features/agent/application/conversation/transcriptRows";
 import {
   type AgentProjectionMaterial,
@@ -56,7 +54,6 @@ export function createAgentViewSelectors(
   type AgentStoreState = ReturnType<typeof useAgentStore.getState>;
 
   class TranscriptRowsProjection {
-    private cache: TranscriptRowCache = EMPTY_TRANSCRIPT_ROW_CACHE;
     private rows: readonly TranscriptRow[] = [];
     private previous?: AgentStoreState["sessions"][string];
 
@@ -70,18 +67,9 @@ export function createAgentViewSelectors(
         return this.rows;
       this.previous = entry;
       const view = entry?.view ?? EMPTY_AGENT_SESSION_VIEW;
-      const built = buildTranscriptRows(
-        entry ? withSessionPreviews(view, entry.previews) : view,
-        this.cache,
-      );
-      this.cache = built.cache;
-      if (
-        built.rows.length === this.rows.length &&
-        built.rows.every((row, index) => row === this.rows[index])
-      ) {
-        return this.rows;
-      }
-      this.rows = built.rows;
+      const rows = buildTranscriptRows(entry ? withSessionPreviews(view, entry.previews) : view);
+      if (rows.length !== this.rows.length || !rows.every((row, index) => row === this.rows[index]))
+        this.rows = rows;
       return this.rows;
     }
   }

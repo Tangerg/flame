@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
-import { space } from "@flame/ui/tokens.stylex";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { messageRowKey, type ToolCall } from "@/features/agent/public/sessionView";
@@ -35,12 +34,7 @@ import {
 } from "@/features/chat/message/application/renderUnitAnchor";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
-import { isAgentRunFailure, runFailureProblem } from "@/features/agent/public/run";
-import {
-  DelegatedRunControls,
-  DelegatedRunLink,
-  DelegatedRunStatus,
-} from "@/features/chat/message/ui/DelegatedRunLink";
+import { SubagentRow } from "@/features/chat/message/ui/SubagentRow";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
 import {
   AttachedRows,
@@ -54,8 +48,6 @@ export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
   arrival: { position: "relative" },
-  // Delegated runs sit under the tool's label column as its children.
-  delegatedRuns: { paddingInlineStart: space.s6 },
 });
 
 function renderToolBlock(
@@ -65,9 +57,11 @@ function renderToolBlock(
   inlineRenderer: ToolResultRendererSpec | undefined,
 ) {
   if (!tool) return null;
-  const delegatedRuns = facts.delegatedRuns[tool.id] ?? [];
-  const [only] = delegatedRuns.length === 1 ? delegatedRuns : [];
-  const outcome = only?.run.outcome;
+  const subagents = facts.delegatedRuns[tool.id];
+  if (subagents)
+    return subagents.map((narrative) => (
+      <SubagentRow key={narrative.run.id} subagent={{ ...narrative, call: tool, facts }} />
+    ));
   return (
     <ToolCard
       key={tool.id}
@@ -75,27 +69,7 @@ function renderToolBlock(
       inlineRenderer={inlineRenderer}
       expanded={ctx.expandedIds.has(tool.id)}
       onExpandedChange={(expanded) => ctx.onExpandedChange(tool.id, expanded)}
-      status={only && <DelegatedRunStatus run={only.run} facts={facts} />}
-      controls={only && <DelegatedRunControls run={only.run} taskLabel={tool.fn} />}
-      problem={isAgentRunFailure(outcome) ? runFailureProblem(outcome) : undefined}
-    >
-      {delegatedRuns.length > 1 && (
-        <div {...stylex.props(styles.delegatedRuns)}>
-          {delegatedRuns.map((narrative, index) => (
-            <DelegatedRunLink
-              key={narrative.run.id}
-              run={narrative.run}
-              facts={facts}
-              taskLabel={tool.fn}
-              taskLabelInParent
-              ordinal={index + 1}
-              siblingCount={delegatedRuns.length}
-              size="sm"
-            />
-          ))}
-        </div>
-      )}
-    </ToolCard>
+    />
   );
 }
 
@@ -287,14 +261,16 @@ export function renderMessageBlocks(
       unit.kind === "block" &&
       unit.block.kind === "text" &&
       !previous;
-    // Approval controls and the focus they hand back to the settled row hold
-    // no reader state, so they must not keep the process from folding.
+    // Approval controls, the focus they hand back to the settled row, and a row that
+    // leads to a page hold no reader state, so they must not keep the process from folding.
     const activity =
       unit.kind === "toolGroup" ||
       (unit.kind === "block" &&
         !unit.approval &&
         (unit.block.kind === "reasoning" ||
-          (unit.block.kind === "tool" && !standaloneResults.has(unit.block.itemId))));
+          (unit.block.kind === "tool" &&
+            !standaloneResults.has(unit.block.itemId) &&
+            !facts.delegatedRuns[unit.block.itemId])));
     return (
       <motion.div
         key={renderUnitKey(rowKey, unit)}

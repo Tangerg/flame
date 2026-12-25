@@ -59,6 +59,35 @@ const styles = stylex.create({
   },
 });
 
+/** The way back from an opened record, its name and what can be done with it. */
+export function RecordBar({
+  title,
+  titleId,
+  backLabel,
+  onBack,
+  actions,
+}: {
+  title: string;
+  titleId?: string;
+  backLabel: string;
+  onBack(): void;
+  actions?: ReactNode;
+}) {
+  return (
+    // Without a place for them the bar would be built anew once its actions go.
+    <Toolbar label={title} actions={<>{actions}</>}>
+      <div {...stylex.props(styles.heading)}>
+        <BackButton label={backLabel} onClick={onBack} />
+        <div data-name={title} {...stylex.props(styles.name, type.displaySm)}>
+          <PanelTitle id={titleId} size="sm" aria-level={2}>
+            {title}
+          </PanelTitle>
+        </div>
+      </div>
+    </Toolbar>
+  );
+}
+
 interface Opened {
   /** Where the bar over the record has room for its commands. */
   bar: HTMLElement | null;
@@ -177,22 +206,13 @@ export function RecordPanel({
       }}
       controls={
         opened ? (
-          <Toolbar
-            label={opened.title}
+          <RecordBar
+            title={opened.title}
+            titleId={title}
+            backLabel={opened.backLabel}
+            onBack={opened.onBack}
             actions={<div ref={setBar} {...stylex.props(styles.actions)} />}
-          >
-            <div {...stylex.props(styles.heading)}>
-              <BackButton label={opened.backLabel} onClick={opened.onBack} />
-              <div
-                data-name={opened.title}
-                {...stylex.props(styles.name, type.displaySm)}
-              >
-                <PanelTitle id={title} size="sm" aria-level={2}>
-                  {opened.title}
-                </PanelTitle>
-              </div>
-            </div>
-          </Toolbar>
+          />
         ) : (
           controls
         )

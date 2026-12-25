@@ -1,11 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
-import { activityStatus, summarizeActivity } from "@/features/agent/public/messagePresentation";
+import {
+  activityStatus,
+  failedDelegations,
+  summarizeActivity,
+} from "@/features/agent/public/messagePresentation";
 import { waveStepCount, waveToolCalls } from "@/features/agent/public/messagePresentation";
 import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
 import { ToolGroupRows, ToolStatusMarks } from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
+import { vocab } from "@flame/ui";
 import { type TurnFacts } from "@/features/agent/public/conversation";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { renderUnitKey } from "@/features/chat/message/application/renderUnitAnchor";
@@ -37,6 +42,7 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
     if (revealing) setOpen(true);
   }, [revealing]);
   const open = revealing || (expanded ?? showActivitySteps);
+  const failed = open ? 0 : failedDelegations(tools);
   const summary = summarizeActivity(t, tools) || t("agent.steps", { count: waveStepCount(units) });
 
   return (
@@ -47,7 +53,14 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
       icon={tools.length > 0 ? toolGroupIconFor(tools) : "brain"}
       label={summary}
       fullText={summary}
-      trailing={open ? undefined : <ToolStatusMarks status={activityStatus(tools)} />}
+      trailing={
+        <>
+          {!open && <ToolStatusMarks status={activityStatus(tools)} />}
+          {failed > 0 && (
+            <span {...stylex.props(vocab.danger)}>{t("tool.group.failed", { count: failed })}</span>
+          )}
+        </>
+      }
       open={open}
       onOpenChange={setOpen}
     >

@@ -45,7 +45,7 @@ import {
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { MessageAttachments } from "@/features/chat/public/message/rendering";
-import { delegatedRunSummary, SubagentStopButton } from "@/features/chat/public/message/subagents";
+import { subagentName, SubagentStopButton } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
@@ -302,8 +302,8 @@ function Overview({ session }: { session: AgentSessionSummary }) {
       )}
       {(shells.length > 0 || evidence.running.length > 0) && (
         <GlanceSection title={t("taskOverview.running")}>
-          {evidence.running.map(({ narrative: { run }, ordinal, siblingCount, taskLabel }) => {
-            const { label } = delegatedRunSummary(t, run, ordinal, siblingCount, taskLabel);
+          {evidence.running.map(({ run, call }) => {
+            const label = subagentName(t, call);
             return (
               <GlanceRow
                 key={run.id}

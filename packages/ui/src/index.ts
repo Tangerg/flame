@@ -163,6 +163,7 @@ export {
 } from "./panel";
 export {
   RecordActions,
+  RecordBar,
   RecordPanel,
   type OpenedRecord,
   type RecordPanelProps,

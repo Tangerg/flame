@@ -41,6 +41,7 @@ import { useT } from "@/lib/i18n/index";
 import { useMotionScale } from "@/lib/appearance";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
+import { useSeen } from "@/ui/atoms/use-seen";
 import { AgentJumpToBottom, useAgentNotificationLayer } from "@/ui/agent/index";
 import {
   NOTIFICATION_BOTTOM_PROPERTY,
@@ -142,36 +143,14 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       : undefined;
   const outcomeRowKey = outcomeRow && messageRowKey(outcomeRow.message);
 
-  useEffect(() => {
-    const { runId, finishedAt, status } = root;
-    if (
-      !visible ||
-      !atEnd ||
-      !runId ||
-      !finishedAt ||
-      status !== "finished" ||
-      !rows.some(({ message }) => message.runId === runId)
-    )
-      return;
-    const markRead = () => {
-      const pane = paneRef.current;
-      if (
-        pane &&
-        !isConcealed(pane) &&
-        document.visibilityState === "visible" &&
-        document.hasFocus()
-      ) {
-        markRunOutcomeRead(sessionId, { runId, activityAt: finishedAt });
-      }
-    };
-    markRead();
-    window.addEventListener("focus", markRead);
-    document.addEventListener("visibilitychange", markRead);
-    return () => {
-      window.removeEventListener("focus", markRead);
-      document.removeEventListener("visibilitychange", markRead);
-    };
-  }, [visible, atEnd, root, sessionId, rows, markRunOutcomeRead]);
+  const { runId, finishedAt } = root;
+  const ended =
+    root.status === "finished" &&
+    finishedAt !== null &&
+    rows.some(({ message }) => message.runId === runId);
+  useSeen(paneRef, visible && atEnd && ended && runId ? runId : undefined, () => {
+    if (runId && finishedAt) markRunOutcomeRead(sessionId, { runId, activityAt: finishedAt });
+  });
 
   useEffect(() => {
     if (
