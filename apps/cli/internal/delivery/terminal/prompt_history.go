@@ -148,7 +148,7 @@ func (p *promptView) previewPrompt(message authoring.Message, query string, widt
 		return nil
 	}
 	// Replacing each LF with one space keeps match offsets in the original lines.
-	match, _ := fuzzy.Score(query, strings.ReplaceAll(source, "\n", " "))
+	match, _ := fuzzy.Score(query, withoutCapitals(strings.ReplaceAll(source, "\n", " ")))
 	start := 0
 	if len(match.At) != 0 {
 		// A fuzzy match may start in the body and finish several files later.

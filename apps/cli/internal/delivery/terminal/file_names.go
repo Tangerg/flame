@@ -126,8 +126,7 @@ func (n *namedFiles) has(name namedFile) bool {
 
 // namedFile is a path to search for. That of a folder ends in a slash.
 type namedFile struct {
-	path string
-	// folded is the path without capitals, unless that would move its bytes.
+	path   string
 	folded string
 	// name is where the last part starts. People type it more often than the
 	// folders before it.
@@ -140,10 +139,7 @@ const hiddenFar = 1 << 16
 
 func newNamedFile(path string) namedFile {
 	above := strings.TrimSuffix(path, "/")
-	file := namedFile{path: path, folded: strings.ToLower(path), name: strings.LastIndexByte(above, '/') + 1, far: strings.Count(above, "/")}
-	if len(file.folded) != len(path) {
-		file.folded = path
-	}
+	file := namedFile{path: path, folded: withoutCapitals(path), name: strings.LastIndexByte(above, '/') + 1, far: strings.Count(above, "/")}
 	if strings.HasPrefix(path, ".") || strings.Contains(path, "/.") {
 		file.far += hiddenFar
 	}

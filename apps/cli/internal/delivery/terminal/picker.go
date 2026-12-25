@@ -375,7 +375,16 @@ func (p *picker[T]) text(item T) string {
 		return ""
 	}
 	label, detail, aside := p.parts(item)
-	return label + " " + detail + " " + aside.String()
+	return withoutCapitals(label + " " + detail + " " + aside.String())
+}
+
+// withoutCapitals is for a search that prefers matches in the case of the query
+// to better ones. A text whose bytes would move stays as it is.
+func withoutCapitals(value string) string {
+	if lower := strings.ToLower(value); len(lower) == len(value) {
+		return lower
+	}
+	return value
 }
 
 func (p *picker[T]) row(view base.RowView, row base.Row[T]) {
