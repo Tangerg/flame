@@ -11,6 +11,24 @@ export const ViewsContext = createContext<Views>({
   places: new Map(),
 });
 
+const keyOf = (name: string, view: string | undefined) =>
+  view === undefined ? undefined : `${name} ${view}`;
+
+/** The body of a panel, unlike a table that fills it. */
+export const BODY = "";
+
+/**
+ * For a part that brings itself into view as the panel turns to it. The body
+ * then stays there instead of going to where its reader left that view.
+ */
+export function useArrival() {
+  const { view, places } = useContext(ViewsContext);
+  return (body: HTMLElement) => {
+    const key = keyOf(BODY, view);
+    if (key !== undefined) places.set(key, body.scrollTop);
+  };
+}
+
 /**
  * Brings a scroller back to where its reader left the panel's view. A view seen
  * for the first time starts at its top.
@@ -21,7 +39,7 @@ export function useViewPlace<E extends HTMLElement>(
 ) {
   const scroller = useRef<E>(null);
   const shown = useRef<string>(undefined);
-  const key = view === undefined ? undefined : `${name} ${view}`;
+  const key = keyOf(name, view);
   useLayoutEffect(() => {
     if (key === shown.current) return;
     shown.current = key;

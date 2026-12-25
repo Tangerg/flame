@@ -389,7 +389,11 @@ export function RecordMeta({
 }
 export function RecordTitle({ children }: { children: ReactNode }) {
   const Tag = useHeadingTag();
-  return <Tag {...stylex.props(styles.title, type.displaySm)}>{children}</Tag>;
+  return (
+    <Tag data-copyable="" {...stylex.props(styles.title, type.displaySm)}>
+      {children}
+    </Tag>
+  );
 }
 const SUMMARY_TYPE = {
   sm: { line: type.uiSm, description: type.uiXs },

@@ -281,8 +281,32 @@ function selectsWholeContent(range: Range, content: Element): boolean {
   );
 }
 
-// Marked virtual lines contain exactly their presented text. DOM UTF-16 offsets
-// therefore address the same source, including styled spans, Unicode and blank lines.
+/**
+ * The selected part of a marked reader, as offsets in its text. Marked virtual
+ * lines contain exactly their presented text. DOM UTF-16 offsets therefore address
+ * the same source, including styled spans, Unicode and blank lines.
+ */
+export function selectedSourceRange(
+  content: Element,
+  text: string,
+): readonly [start: number, end: number] | null {
+  const range = selectedRange(content);
+  if (!range || range.collapsed) return null;
+  if (selectsWholeContent(range, content)) return [0, text.length];
+  if (!content.matches(MARKED) && !content.querySelector(MARKED)) return null;
+  const start = sourceOffset(
+    content,
+    text,
+    range.startContainer,
+    range.startOffset,
+  );
+  const end = sourceOffset(content, text, range.endContainer, range.endOffset);
+  if (start === null || end === null || start > end) {
+    throw new Error("reader selection does not map to its presented source");
+  }
+  return [start, end];
+}
+
 export function copyReaderSelection(
   event: ClipboardEvent<HTMLElement>,
   text: string,
@@ -295,20 +319,8 @@ export function copyReaderSelection(
     isEditableTarget(reader, event.target)
   )
     return;
-  const range = selectedRange(content);
-  if (!range || range.collapsed) return;
-  const whole = selectsWholeContent(range, content);
-  if (!whole && !content.matches(MARKED) && !content.querySelector(MARKED))
-    return;
+  const selected = selectedSourceRange(content, text);
+  if (!selected) return;
   event.preventDefault();
-  const [start, end] = whole
-    ? [0, text.length]
-    : [
-        sourceOffset(content, text, range.startContainer, range.startOffset),
-        sourceOffset(content, text, range.endContainer, range.endOffset),
-      ];
-  if (start === null || end === null || start > end) {
-    throw new Error("reader selection does not map to its presented source");
-  }
-  event.clipboardData.setData("text/plain", text.slice(start, end));
+  event.clipboardData.setData("text/plain", text.slice(...selected));
 }

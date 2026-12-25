@@ -169,6 +169,10 @@ export {
   type RecordPanelProps,
 } from "./record-panel";
 export { PinnedList } from "./pinned-list";
+export { SelectionBar } from "./selection-bar";
+export { PageStepper } from "./page-stepper";
+export { isSamePassage, passageAt, passageText, type Passage } from "./passage";
+export { PassageReader, type PassageReaderProps } from "./passage-reader";
 export {
   Conversation,
   SentMessage,

@@ -16,7 +16,7 @@ import { bequeathFocus } from "./focus";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
 import { useSharedRef } from "./shared-ref";
 import { SurfaceContext } from "./surface-context";
-import { useViewPlace, ViewsContext } from "./view-places";
+import { BODY, useViewPlace, ViewsContext } from "./view-places";
 import { clsx } from "clsx";
 import {
   color,
@@ -670,7 +670,10 @@ export function Panel({
   const visible = useContentVisible();
   const [places] = useState(() => new Map<string, number>());
   const views = useMemo(() => ({ view, places }), [view, places]);
-  const { scroller: body, onScroll } = useViewPlace<HTMLDivElement>("", views);
+  const { scroller: body, onScroll } = useViewPlace<HTMLDivElement>(
+    BODY,
+    views,
+  );
   const attachBody = useSharedRef(body, bodyViewportRef);
   return (
     <section

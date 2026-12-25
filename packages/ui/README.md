@@ -103,6 +103,8 @@ promise settles.
 | Look back on what happened | `DaySections`, each record a `Disclosure` | The records in their order and how earlier ones are reached |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
 | Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
+| Cite from an exact text | `PassageReader`, and a `SelectionBar` for what can be done with the passage | The text, the passage and how its place is called |
+| Turn the pages of a document | `PageStepper` | The page, how many there are and labels |
 | Show what somebody wrote in Markdown | `Markdown`, or `InlineMarkdown` for a line | Whether its line breaks count and whether its HTML is layout or text |
 | Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
 | Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
@@ -309,6 +311,12 @@ Focus on the status preserves automatic scrolling until it leaves the
 viewport, when focus returns to the reader. Focusing a control inside
 the status pauses following as usual.
 
+`PassageReader` shows a text exactly as it was written, line by line. Its reader
+chooses a passage by selecting words or by the numbers of the lines. A passage
+that comes from elsewhere, such as a link, is brought into view. Say what can be
+done with it in a `SelectionBar`, as the last child of the panel's body, and let
+Escape take the passage back before it leaves the record.
+
 `Markdown` lays out a text as its author meant it: pass `breaks` for messages,
 where every line break counts, and `html` for a text written for GitHub or a
 similar reader. Such HTML is limited to what GitHub allows. Without `html` it
@@ -333,10 +341,10 @@ trigger disappears on activation.
 
 ## Interaction and appearance
 
-- Text selection is opt-in. Use `DocumentBody`, `RecordBody`, code, record
-  values and editable fields for material a user can copy. For plain text
-  outside those components, put `data-copyable` on its text element. Keep
-  surrounding rows, controls and layout surfaces unselectable.
+- Text selection is opt-in. Use `DocumentBody`, `RecordTitle`, `RecordBody`,
+  code, record values and editable fields for material a user can copy. For
+  plain text outside those components, put `data-copyable` on its text element.
+  Keep surrounding rows, controls and layout surfaces unselectable.
 - Use native focus visibility. An inset ring fits a clipped row. Keep an
   outset ring clear of neighboring controls. Preserve system outlines in
   forced colors. Use [focus handoff](src/focus.ts) when removing an opener.
