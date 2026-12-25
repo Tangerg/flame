@@ -118,6 +118,7 @@ export {
   useProviderGlyph,
 } from "./provider-icon";
 export { FileName } from "./file-name";
+export { ColorField, type ColorFieldProps } from "./color-field";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
 export {

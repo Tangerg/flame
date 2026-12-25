@@ -1,7 +1,7 @@
 # Custom theme editor
 
-`flame.custom-theme-editor` adds the color editor to Appearance when the
-Custom theme is selected. Choose background and text colors, preview their
-contrast and apply them together. The Host computes the effective contrast
-and commits readable colors to its appearance preferences. Disabling the
-editor withdraws its controls and keeps the applied palette.
+`flame.custom-theme-editor` adds a background and a text color to Appearance
+while the Custom theme is selected. The Host computes the effective contrast
+and takes a pair of colors as soon as text can be read in them. Until then the
+editor holds the pair and says what is missing. Disabling the editor withdraws
+its controls and keeps the applied palette.

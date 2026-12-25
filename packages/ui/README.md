@@ -84,6 +84,7 @@ promise settles.
 | Find text on a page | `FindBar`, floating over the page's top corner | Matches, the one that is shown and where focus returns |
 | Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds | Bounds, precision and names for the step buttons |
 | Write what is often the same | `SuggestField`, or `TimeField` for a time of day | The texts to offer |
+| Choose a color | `ColorField` | Which colors are accepted, what they apply to and wording |
 | Take a file from the disk | `FileField` | Accepted types, checks on the file and wording |
 | Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
 | Show a measured share | `Meter` | Measured value, positive range and handling of unavailable values |

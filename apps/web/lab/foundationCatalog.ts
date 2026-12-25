@@ -233,6 +233,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.TimeFieldExample })),
   },
   {
+    id: "color-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ColorField", "zh-CN": "颜色 ColorField" },
+    summary: {
+      en: "Write a color as its hex value, or pick it from the swatch.",
+      "zh-CN": "直接写十六进制色值，也可以点色块取色。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/color-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.disabled, views.invalid],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.ColorFieldExample })),
+  },
+  {
     id: "file-field",
     kind: "component",
     panel: "foundation",

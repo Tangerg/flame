@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type MouseEvent } from "react";
 
 // Hidden, inert and aria-hidden subtrees are not presented to every user, so
 // focus must never land in one.
@@ -30,6 +30,15 @@ export function handoffFocus(
     return false;
   target.focus({ preventScroll: true });
   return target.ownerDocument.activeElement === target;
+}
+
+/** As with Tab, a press selects the whole value for the next one to replace. */
+export function selectOnPress(event: MouseEvent<HTMLInputElement>): void {
+  const input = event.currentTarget;
+  if (input === input.ownerDocument.activeElement) return;
+  event.preventDefault();
+  input.focus();
+  input.select();
 }
 
 /** The ref of an auto-focused field that holds text: typing continues that text. */

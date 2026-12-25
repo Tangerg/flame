@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  ColorField,
   FileField,
   FormField,
   SearchField,
@@ -334,6 +335,27 @@ export function TimeFieldExample({ variant, locale, observe }: LabExampleProps) 
     <FormField label={copy.time}>
       <TimeField
         locale={locale}
+        disabled={variant === views.disabled.id}
+        value={value}
+        onValueChange={(next) => {
+          setValue(next);
+          observe("valueChange", next);
+        }}
+      />
+    </FormField>
+  );
+}
+
+export function ColorFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [value, setValue] = useState("#0f1117");
+  return (
+    <FormField
+      label={copy.color}
+      error={variant === views.invalid.id ? copy.colorUnreadable : undefined}
+    >
+      <ColorField
+        pickLabel={copy.pickColor}
         disabled={variant === views.disabled.id}
         value={value}
         onValueChange={(next) => {

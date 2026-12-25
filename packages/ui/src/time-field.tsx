@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatClock } from "./date-time";
+import { selectOnPress } from "./focus";
 import { SuggestField, type SuggestFieldProps } from "./suggest-field";
 
 export interface TimeFieldProps extends Omit<SuggestFieldProps, "suggestions"> {
@@ -97,12 +98,7 @@ export function TimeField({
       }}
       onMouseDown={(event) => {
         onMouseDown?.(event);
-        // As with Tab, the whole time is selected for the next one to replace.
-        const input = event.currentTarget;
-        if (input === input.ownerDocument.activeElement) return;
-        event.preventDefault();
-        input.focus();
-        input.select();
+        selectOnPress(event);
       }}
       onKeyDown={(event) => {
         onKeyDown?.(event);
