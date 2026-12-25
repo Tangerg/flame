@@ -7,7 +7,7 @@ import { METHODS } from "../../../../plugins/github/component/methods";
 import { VISUAL_NOW } from "./agentFixtureFacts";
 import { VISUAL_PULL_REQUESTS_BINDING } from "./componentSnapshots";
 import { VISUAL_PROJECTS } from "./scheduleSnapshot";
-import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, visualPluginRefusal, VisualRefusal } from "./visualRefusal";
 
 type Pull = MethodOutputs[typeof METHODS.pull];
 type ChangedFile = MethodOutputs[typeof METHODS.files]["files"][number];
@@ -809,7 +809,8 @@ export class VisualPullRequests {
   }
 
   #publish(input: MethodInputs[typeof METHODS.publish]): MethodOutputs[typeof METHODS.publish] {
-    if (this.state === "unconfirmed") throw new VisualLostReply();
+    if (this.state === "unconfirmed")
+      throw new VisualRefusal("outcome_unknown", "github: the connection closed", true);
     const { head, url } = this.#pull(input, METHODS.publish);
     if (input.commitId !== head.sha)
       return refuse(

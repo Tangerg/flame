@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
+import { isErrorType } from "@flame/runtime-client";
 import {
   FormDialog,
   FormField,
@@ -198,7 +199,7 @@ function CommentDialog({
 }) {
   const { command, t } = dialog;
   const [sent, setSent] = useState(false);
-  const { unconfirmed } = command;
+  const unconfirmed = isErrorType(command.error, "outcome_unknown");
   return (
     <TextEditorDialog
       {...running(dialog)}

@@ -5,7 +5,7 @@ import type { Command } from "./useCommand";
 
 /** What became of the last command, unless the view already shows it. */
 export function CommandNotice({
-  command: { error, unanswered, unconfirmed, checking, check },
+  command: { error, unanswered, checking, check },
   t,
 }: {
   command: Command;
@@ -22,7 +22,7 @@ export function CommandNotice({
           isPending: checking,
         }}
       >
-        {error !== undefined && !unconfirmed && refusalText(error, t)}
+        {error !== undefined && refusalText(error, t)}
       </Notice>
     );
   return (
