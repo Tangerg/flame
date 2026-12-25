@@ -13,12 +13,14 @@ import {
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey, type Message } from "@/features/agent/public/sessionView";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
+import { useComposer } from "@/features/composer/public/composer";
 import { useMotionScale } from "@/lib/appearance";
 import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
 import { useT } from "@/lib/i18n/index";
 import { TranscriptMark } from "@/ui/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
+import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
@@ -83,6 +85,8 @@ interface TranscriptItem {
   next?: Message;
   isLast: boolean;
   opensDay: boolean;
+  /** Goes once a message above it that is being changed is sent. */
+  replaced: boolean;
   changes?: readonly FileChange[];
 }
 
@@ -111,8 +115,11 @@ const itemByRow = new WeakMap<TranscriptRow, TranscriptItem>();
 function transcriptItems(
   rows: readonly TranscriptRow[],
   changes: ReadonlyMap<string, readonly FileChange[]> | undefined,
+  edited: readonly string[],
 ): TranscriptItem[] {
   const dayBreaks = transcriptDayBreaks(rows);
+  const isEdited = (row: TranscriptRow) => edited.includes(row.message.id);
+  const firstEdited = edited.length > 0 ? rows.findIndex(isEdited) : -1;
   return rows.map((row, index) => {
     const item: TranscriptItem = {
       row,
@@ -120,6 +127,7 @@ function transcriptItems(
       next: rows[index + 1]?.message,
       isLast: index === rows.length - 1,
       opensDay: dayBreaks[index] ?? false,
+      replaced: firstEdited >= 0 && index > firstEdited && !isEdited(row),
       changes: changes?.get(row.message.id),
     };
     const kept = itemByRow.get(row);
@@ -129,6 +137,7 @@ function transcriptItems(
       kept.next === item.next &&
       kept.isLast === item.isLast &&
       kept.opensDay === item.opensDay &&
+      kept.replaced === item.replaced &&
       sameChanges(kept.changes, item.changes)
     )
       return kept;
@@ -139,16 +148,20 @@ function transcriptItems(
 
 const TranscriptTurn = memo(function TranscriptTurn({
   opensDay,
+  replaced,
   ...props
-}: Omit<ComponentProps<typeof MessageTurn>, "className"> & { opensDay: boolean }) {
+}: Omit<ComponentProps<typeof MessageTurn>, "className"> & {
+  opensDay: boolean;
+  replaced: boolean;
+}) {
   return (
-    <>
+    <div {...stylex.props(messageStyles.replaceable, replaced && messageStyles.replaced)}>
       {opensDay && <DaySeparator createdAt={props.row.message.createdAt} />}
       <MessageTurn
         {...props}
         className={stylex.props(rc.box, rc.gutter, rc.messageTextStart).className}
       />
-    </>
+    </div>
   );
 });
 
@@ -176,7 +189,8 @@ export function MessageTranscript({
     () => (ctx.childRunId === undefined ? changesByMessage(rows, workspacePath) : undefined),
     [ctx.childRunId, rows, workspacePath],
   );
-  const items = useMemo(() => transcriptItems(rows, changes), [rows, changes]);
+  const edited = useComposer().messageDrafts.useEditedMessages(sessionId);
+  const items = useMemo(() => transcriptItems(rows, changes, edited), [rows, changes, edited]);
   const renderItem = useCallback(
     (item: TranscriptItem) => (
       <TurnErrorBoundary key={itemKey(item)} resetKey={itemKey(item)}>
@@ -191,6 +205,7 @@ export function MessageTranscript({
           previous={item.previous}
           next={item.next}
           opensDay={item.opensDay}
+          replaced={item.replaced}
         />
       </TurnErrorBoundary>
     ),

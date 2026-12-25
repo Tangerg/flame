@@ -9,9 +9,7 @@ interface MessageContextMenuModel {
   copy: boolean;
   user: {
     visible: boolean;
-    editInComposer: boolean;
-    editRerun: boolean;
-    editRerunRestore: boolean;
+    edit: boolean;
     restore: boolean;
     restoreFiles: boolean;
     restoreBoth: boolean;
@@ -35,7 +33,7 @@ export function messageContextMenuModel({
   canRestoreFilesBeforeRun: boolean;
   conversation: readonly Message[];
 }): MessageContextMenuModel {
-  const canEdit = canEditMessage(msg);
+  const canEdit = canEditMessage(msg, conversation);
   const canRollback = canRollbackMessage(msg, conversation);
   const canFork = canForkMessage(msg);
   const canRegenerate = canRegenerateMessage(msg, conversation);
@@ -43,10 +41,8 @@ export function messageContextMenuModel({
   return {
     copy: copyText.length > 0,
     user: {
-      visible: canEdit || canRollback || canFork,
-      editInComposer: canEdit,
-      editRerun: canEdit && canRollback,
-      editRerunRestore: canEdit && canRollback && canRestoreFilesBeforeRun,
+      visible: canRollback || canFork,
+      edit: canEdit,
       restore: canRollback,
       restoreFiles: canRollback && canRestoreFilesBeforeRun,
       restoreBoth: canRollback && canRestoreFilesBeforeRun,

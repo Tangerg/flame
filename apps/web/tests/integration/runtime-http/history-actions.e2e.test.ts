@@ -1,21 +1,14 @@
 import { readArchive, restoreArchive } from "./transfer";
 
-import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { stageInput } from "@/features/agent/adapters/runtimeContent";
 import { asItemId, asRunId, asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
-import {
-  editAndRerunMessage,
-  editMessageInComposer,
-} from "@/features/chat/message-actions/public/messageActions";
-import { DraftContent } from "@/features/composer/domain/draft";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { awaitRun, within } from "./observation";
-import { openWebComposer, openWebSession } from "./webSessionFixture";
+import { openWebConversation, openWebSession, resendWebMessage } from "./webSessionFixture";
 
 describe("Web history actions through Runtime", () => {
   const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
@@ -160,7 +153,7 @@ describe("Web history actions through Runtime", () => {
           canRestoreFilesBeforeRun: false,
           conversation: recent,
         }).user,
-      ).toMatchObject({ editInComposer: true, editRerun: false, restore: false });
+      ).toMatchObject({ edit: false, restore: false });
 
       await access.loadEarlierSessionHistory(sessionId);
       expect(historyQueries).toBe(1);
@@ -244,11 +237,6 @@ describe("Web history actions through Runtime", () => {
 
     const marker = "E2E_STEER_HISTORY";
     const openingText = marker + " Open the second turn.";
-    const steerText = "This instruction joins the second turn.";
-    const steerInput: DraftPart[] = [
-      { kind: "reference", label: "Review notes", text: "Read the preceding turn first." },
-      { kind: "text", text: steerText },
-    ];
     const gate = createProviderGate(marker);
     fixture.providerGate = gate;
     const second = await fixture.client.runs.start({
@@ -262,7 +250,7 @@ describe("Web history actions through Runtime", () => {
       await within(gate.arrived.promise, "the second Run reaching its model");
       await fixture.client.runs.steer({
         ...(await fixture.steerTarget(session.card.session, secondRunId)),
-        input: await stageInput(fixture.client, steerInput),
+        input: [{ kind: "text", text: "This instruction joins the second turn." }],
       });
     } finally {
       gate.release.resolve();
@@ -304,14 +292,13 @@ describe("Web history actions through Runtime", () => {
       }),
     });
 
-    const web = openWebSession(fixture.client, sessionId);
-    const composer = openWebComposer(web, sessionId);
+    const web = await openWebConversation(fixture.baseUrl, fixture.client, sessionId);
+    const { composer } = web;
     const access = web.agent.access;
     try {
-      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
-      expect(selectCurrentRootRun(web.agent.dependencies.view.getCurrentView())?.id).toBe(
-        secondRunId,
-      );
+      await expect
+        .poll(() => selectCurrentRootRun(web.agent.dependencies.view.getCurrentView())?.id)
+        .toBe(secondRunId);
       const messages = access.activeAgentConversation()?.messages ?? [];
       const [opening, steer] = messages.filter(
         ({ role, runId }) => role === "user" && runId === secondRunId,
@@ -324,17 +311,9 @@ describe("Web history actions through Runtime", () => {
           canRestoreFilesBeforeRun: true,
           conversation: messages,
         }).user;
-      expect(menu(opening)).toMatchObject({ editInComposer: true, editRerun: true, restore: true });
-      expect.soft(menu(steer)).toMatchObject({
-        editInComposer: true,
-        editRerun: false,
-        restore: false,
-      });
-      let steerConfirmation = false;
-      editAndRerunMessage(web.notifications, access, composer.access, steer, "history", () => {
-        steerConfirmation = true;
-      });
-      expect.soft(steerConfirmation).toBe(false);
+      expect(menu(opening)).toMatchObject({ edit: true, restore: true });
+      expect.soft(menu(steer)).toMatchObject({ edit: false, restore: false });
+      await resendWebMessage(web, composer, steer, "Take only this instruction back.");
       await expect(
         access.rollbackSessionFromMessage(sessionId, { id: steer.id, runId: secondRunId }),
       ).resolves.toEqual({ status: "unavailable" });
@@ -342,54 +321,63 @@ describe("Web history actions through Runtime", () => {
         items: [{ id: secondRunId }, { id: first.runId }],
       });
 
-      const unsent = "These notes have not been sent.";
-      composer.access.checkpoint(DraftContent.fromText(unsent));
-      let replaceDraft: (() => boolean) | undefined;
-      editMessageInComposer(composer.access, steer, (apply) => {
-        replaceDraft = apply;
-      });
-      expect(composer.access.captureSubmission().draft.value).toBe(unsent);
-      expect(replaceDraft?.()).toBe(true);
-      editMessageInComposer(composer.access, steer, () => {
-        throw new Error("the message is already in the composer");
-      });
-      expect(composer.access.captureSubmission().draft.toInput()).toEqual(steerInput);
-
-      const personalNote = { label: "Draft notes", text: "These notes have not been sent." };
-      expect(composer.access.captureAddReference()(personalNote)).toBe(true);
-      let replaceWithDifferentAttachments: (() => boolean) | undefined;
-      editMessageInComposer(composer.access, steer, (apply) => {
-        replaceWithDifferentAttachments = apply;
-      });
-      expect(composer.access.captureSubmission().draft.toInput()).toEqual([
-        ...steerInput,
-        { kind: "reference", ...personalNote },
-      ]);
-      expect(replaceWithDifferentAttachments?.()).toBe(true);
-      expect(composer.access.captureSubmission().draft.toInput()).toEqual(steerInput);
-
-      let rewind: (() => boolean) | undefined;
-      editAndRerunMessage(
-        web.notifications,
-        access,
-        composer.access,
-        opening,
-        "history",
-        (_scope, apply) => {
-          rewind = apply;
-        },
-      );
-      expect(composer.access.captureSubmission().draft.value).toBe(steerText);
-      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
-        items: [{ id: secondRunId }, { id: first.runId }],
-      });
-      expect(rewind?.()).toBe(true);
-      await expect.poll(() => composer.access.captureSubmission().draft.value).toBe(openingText);
-      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
-        items: [{ id: first.runId }],
-      });
+      const revised = "Open the second turn another way.";
+      await resendWebMessage(web, composer, opening, revised);
+      const { items: runs } = await fixture.client.runs.list({ sessionId });
+      expect(runs).toMatchObject([{}, { id: first.runId }]);
+      const { id: rerunId, historyId } = runs[0]!;
+      expect(rerunId).not.toBe(secondRunId);
+      await awaitRun(fixture.client, { sessionId, historyId, runId: rerunId });
+      expect(
+        access
+          .activeAgentConversation()
+          ?.messages.filter(({ role }) => role === "user")
+          .map(({ blocks }) => blocks),
+      ).toMatchObject([[{ text: "Keep this turn." }], [{ text: revised }]]);
     } finally {
-      composer.dispose();
+      web.dispose();
+    }
+  }, 30_000);
+
+  it("stops the turn under way for a message that is sent again with other words", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    onTestFinished(async () => {
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    });
+    const gate = createProviderGate("E2E_EDIT_DURING_TURN");
+    fixture.providerGate = gate;
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: gate.marker }],
+    });
+    const web = await openWebConversation(fixture.baseUrl, fixture.client, sessionId);
+    const { access, dependencies } = web.agent;
+    try {
+      await within(gate.arrived.promise, "the turn waiting for its provider");
+      const opening = () =>
+        access
+          .activeAgentConversation()
+          ?.messages.find(({ role, runId }) => role === "user" && runId === started.runId);
+      await expect.poll(() => Boolean(opening())).toBe(true);
+
+      const revised = "Answer this instead.";
+      await resendWebMessage(web, web.composer, opening()!, revised);
+      await within(gate.closed.promise, "the first turn giving up its provider");
+      const { items: runs } = await fixture.client.runs.list({ sessionId });
+      const [rerun] = runs;
+      if (runs.length !== 1 || !rerun || rerun.id === started.runId)
+        throw new Error("the edited message did not replace the turn");
+      await awaitRun(fixture.client, { sessionId, historyId: rerun.historyId, runId: rerun.id });
+      await expect
+        .poll(() => selectCurrentRootRun(dependencies.view.getCurrentView())?.status)
+        .toBe("finished");
+      const [message, reply] = access.activeAgentConversation()?.messages ?? [];
+      expect(message).toMatchObject({ role: "user", blocks: [{ text: revised }] });
+      expect(reply).toMatchObject({ role: "assistant", runId: rerun.id });
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
       web.dispose();
     }
   }, 30_000);

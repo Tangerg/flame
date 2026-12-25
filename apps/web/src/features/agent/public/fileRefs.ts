@@ -80,6 +80,7 @@ const FILE_EXT = new Set([
 const FILE_PATH_CHARACTERS = String.raw`\p{L}\p{M}\p{N}._/-`;
 const NON_BARE_FILE_CHARACTER = new RegExp(String.raw`[^${FILE_PATH_CHARACTERS}]`, "u");
 const QUOTED_FILE_MENTION = /^@"((?:[^"\\]|\\["\\])+)"$/u;
+const FILE_MENTION = /(?<!\S)@(?:"(?:[^"\\]|\\["\\])+"|\S+)/gu;
 
 const TOKEN = new RegExp(
   String.raw`(?<![@${FILE_PATH_CHARACTERS}])([${FILE_PATH_CHARACTERS}]+)(?::(\d+))?(?::(\d+))?`,
@@ -144,6 +145,21 @@ export function parseWorkspaceFileMention(token: string): string | null {
   if (!token.startsWith("@")) return null;
   const path = token.slice(1);
   return isBareFileMention(path) ? path : null;
+}
+
+/** Text, and the files mentioned in it the way a draft writes them. */
+export function splitWorkspaceFileMentions(text: string): (string | { path: string })[] {
+  const parts: (string | { path: string })[] = [];
+  let last = 0;
+  for (const { 0: token, index } of text.matchAll(FILE_MENTION)) {
+    const path = parseWorkspaceFileMention(token);
+    if (path === null || formatWorkspaceFileMention(path) !== token) continue;
+    if (index > last) parts.push(text.slice(last, index));
+    parts.push({ path });
+    last = index + token.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
 }
 
 export function parseFileRefs(text: string): RefSegment[] {

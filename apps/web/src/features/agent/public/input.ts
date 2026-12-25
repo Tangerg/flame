@@ -6,10 +6,12 @@ import { submitCapturedAgentInput } from "@/features/agent/application/input/sub
 export {
   useAgentInputAvailability,
   useMessageUnderWay,
+  useResendAvailable,
   useSubmitChatInput,
   type SubmitChatInput,
 } from "@/features/agent/application/input/chatSend";
 export { type AgentInputSettlement } from "@/features/agent/application/input/inputSubmission";
+export { withSavedContents } from "@/features/agent/application/session/historyActions";
 export {
   useUnansweredInput,
   type UnansweredInput,

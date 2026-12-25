@@ -51,49 +51,68 @@ export function AgentComposerTray({ children }: { children: ReactNode }) {
   );
 }
 
-/** Unfolds into the tray and folds away behind the composer. Rows that trade places keep its height. */
-export function AgentTrayRow({ shown, children }: { shown: boolean; children: ReactNode }) {
+function Fold({ children }: { children: ReactNode }) {
   const { disclosureTransition } = useMotion();
   return (
-    <AnimatePresence initial={false}>
-      {shown && (
-        // Animating the height lays the closed row out once to measure it, which moves the
-        // conversation above.
-        <motion.div
-          initial={{ gridTemplateRows: "0fr" }}
-          animate={{ gridTemplateRows: "1fr" }}
-          exit={{ gridTemplateRows: "0fr" }}
-          transition={disclosureTransition}
-          {...stylex.props(styles.row)}
-        >
-          <div {...stylex.props(styles.fold)}>{children}</div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    // Animating the height lays the closed row out once to measure it, which moves the
+    // conversation above.
+    <motion.div
+      initial={{ gridTemplateRows: "0fr" }}
+      animate={{ gridTemplateRows: "1fr" }}
+      exit={{ gridTemplateRows: "0fr" }}
+      transition={disclosureTransition}
+      {...stylex.props(styles.row)}
+    >
+      <div {...stylex.props(styles.fold)}>{children}</div>
+    </motion.div>
+  );
+}
+
+/** Unfolds into the tray and folds away behind the composer. Rows that trade places keep its height. */
+export function AgentTrayRow({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return <AnimatePresence initial={false}>{shown && <Fold>{children}</Fold>}</AnimatePresence>;
+}
+
+interface NoticeProps {
+  mark: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+function Notice({ mark, action, children }: NoticeProps) {
+  return (
+    <div data-slot="tray-notice" {...stylex.props(styles.notice)}>
+      <span role="status" {...stylex.props(styles.state, typeStep.uiSm)}>
+        {mark}
+        <span {...stylex.props(styles.text)}>{children}</span>
+      </span>
+      {action && <div {...stylex.props(styles.action)}>{action}</div>}
+    </div>
   );
 }
 
 /** One quiet sentence about the window, with at most one thing to do about it. */
-export function AgentTrayNotice({
-  shown,
-  mark,
-  action,
-  children,
-}: {
-  shown: boolean;
-  mark: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+export function AgentTrayNotice({ shown, ...notice }: NoticeProps & { shown: boolean }) {
   return (
     <AgentTrayRow shown={shown}>
-      <div data-slot="tray-notice" {...stylex.props(styles.notice)}>
-        <span role="status" {...stylex.props(styles.state, typeStep.uiSm)}>
-          {mark}
-          <span {...stylex.props(styles.text)}>{children}</span>
-        </span>
-        {action && <div {...stylex.props(styles.action)}>{action}</div>}
-      </div>
+      <Notice {...notice} />
     </AgentTrayRow>
+  );
+}
+
+/** One such sentence for each thing of a kind. */
+export function AgentTrayNotices({
+  notices,
+}: {
+  notices: readonly (NoticeProps & { id: string })[];
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {notices.map(({ id, ...notice }) => (
+        <Fold key={id}>
+          <Notice {...notice} />
+        </Fold>
+      ))}
+    </AnimatePresence>
   );
 }

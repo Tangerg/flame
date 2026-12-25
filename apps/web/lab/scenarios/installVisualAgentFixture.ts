@@ -42,6 +42,7 @@ import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
+import { DraftContent } from "@/features/composer/domain/draft";
 import contextUsage from "@/features/chat/context-usage/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
@@ -542,7 +543,8 @@ function seedComposer(
   fileListState: VisualFileListState | undefined,
 ) {
   if (state === "idle" && !fileListState) return;
-  composer.replaceDraft([{ kind: "text", text: seededDraft(state, fileListState) }]);
+  composer.clear();
+  composer.checkpoint(DraftContent.fromText(seededDraft(state, fileListState)));
 }
 
 function seededDraft(state: VisualAgentState, fileListState: VisualFileListState | undefined) {

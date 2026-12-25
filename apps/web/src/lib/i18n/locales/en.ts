@@ -34,11 +34,9 @@ export const en = {
   "approval.reason.catastrophicCommand": "This command is very likely to cause serious damage.",
   "approval.reason.scriptTools": "Lets a script call tools that need your approval.",
   "approval.reason.externalTool": "Calls a tool provided by an MCP server.",
-  "session.editRerun.draftRetained":
-    "History was restored in the original conversation. Your current draft was kept.",
-  "session.restore.files": "Working tree restored to this checkpoint.",
-  "session.restore.both": "Conversation and files restored to this checkpoint.",
-  "session.restore.history": "Conversation rewound to this checkpoint.",
+  "session.restore.files": "Files restored to before this message.",
+  "session.restore.both": "Conversation and files restored to before this message.",
+  "session.restore.history": "Conversation restored to before this message.",
   "shortcut.closeWorkspaceView": "Close workspace view",
   "markdown.diagram": "Diagram",
   "theme.switchToDark": "Switch to dark",
@@ -233,21 +231,8 @@ export const en = {
   "message.table.closePreview": "Close table preview",
   "message.math.expression": "Mathematical expression",
   "msgActions.copy": "Copy message",
-  "msgActions.editInComposer": "Edit in composer",
-  "msgActions.replaceDraft.title": "Replace current draft?",
-  "msgActions.replaceDraft.body":
-    "This will replace the draft and its attachments with the selected message.",
-  "msgActions.replaceDraft.confirm": "Replace draft",
-  "msgActions.replaceDraft.changed":
-    "Your draft or this message changed. Reopen the message to continue.",
-  "msgActions.replaceDraft.historyBody":
-    "This rewinds the conversation to before the selected message and loads it for editing. The current draft and attachments will be replaced.",
-  "msgActions.replaceDraft.historyConfirm": "Rewind and edit",
-  "msgActions.replaceDraft.historyFilesBody":
-    "This rewinds the conversation and restores files from the preceding checkpoint. The selected message replaces the current draft and attachments.",
-  "msgActions.replaceDraft.historyFilesConfirm": "Restore files and edit",
-  "msgActions.editRerun": "Edit & rerun from here",
-  "msgActions.editRerunRestore": "Edit & rerun, restore files",
+  "msgActions.edit": "Edit message",
+  "msgActions.editRestoreFiles": "Also restore files",
   "msgActions.fork": "Fork up to here",
   "msgActions.restore": "Restore to here",
   "msgActions.restoreConversation": "Conversation only",
@@ -1372,6 +1357,8 @@ export const en = {
   "session.regenerate.notReady": "Couldn’t resend your message. Check the draft before sending.",
   "session.regenerate.noInput": "History restored. The original message is unavailable.",
   "session.unfinished.rollback": "Going back in this session didn’t finish.",
+  "session.unfinished.draftKept":
+    "History was restored in the original conversation. Your current draft was kept.",
   "session.unfinished.fork": "A copy of this session didn’t finish.",
   "session.unfinished.resume": "Finish",
   "session.unfinished.failed": "Couldn’t finish it. Try again.",

@@ -6,11 +6,10 @@ import { SelectionItems } from "@/features/composer/public/SelectionItems";
 import { captureTextSelection } from "@/features/composer/public/textSelection";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { type Message } from "@/features/agent/public/sessionView";
-import { type ReactElement, type ReactNode, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { Icon } from "@/ui/index";
 import { useCopy, ContextMenu, Separator, Label } from "@flame/ui";
 import {
-  editAndRerunMessage,
   forkFromMessage,
   regenerateMessage,
   restoreCheckpoint,
@@ -107,11 +106,10 @@ function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["as
 }
 
 export function MessageContextMenu({ msg, label, disabled, children }: Props) {
-  const { messages } = useNotifications();
   const agentAccess = useAgent();
   const composerAccess = useComposer();
   const runtimeAccess = useRuntime();
-  const { editInComposer, confirmHistoryEdit } = useMessageContext();
+  const { edit } = useMessageContext();
 
   const t = useT();
   const [selection, setSelection] = useState<TextSelectionInvocation | null>(null);
@@ -155,44 +153,10 @@ export function MessageContextMenu({ msg, label, disabled, children }: Props) {
           )}
           {menu.user.visible && (
             <>
-              {menu.user.editInComposer && (
-                <ContextMenu.Item onAfterClose={editInComposer}>
+              {menu.user.edit && (
+                <ContextMenu.Item onAfterClose={edit}>
                   <Icon name="edit" />
-                  <Label>{t("msgActions.editInComposer")}</Label>
-                </ContextMenu.Item>
-              )}
-              {menu.user.editRerun && (
-                <ContextMenu.Item
-                  onAfterClose={() =>
-                    editAndRerunMessage(
-                      messages,
-                      agentAccess,
-                      composerAccess,
-                      msg,
-                      "history",
-                      confirmHistoryEdit,
-                    )
-                  }
-                >
-                  <Icon name="rerun" />
-                  <Label>{t("msgActions.editRerun")}</Label>
-                </ContextMenu.Item>
-              )}
-              {menu.user.editRerunRestore && (
-                <ContextMenu.Item
-                  onAfterClose={() =>
-                    editAndRerunMessage(
-                      messages,
-                      agentAccess,
-                      composerAccess,
-                      msg,
-                      "historyAndFiles",
-                      confirmHistoryEdit,
-                    )
-                  }
-                >
-                  <Icon name="folder-clock" />
-                  <Label>{t("msgActions.editRerunRestore")}</Label>
+                  <Label>{t("msgActions.edit")}</Label>
                 </ContextMenu.Item>
               )}
               {menu.user.restore && <RestoreSubmenu msg={msg} options={menu.user} />}

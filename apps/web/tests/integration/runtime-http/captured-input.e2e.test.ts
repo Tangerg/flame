@@ -9,10 +9,6 @@ import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { DraftContent } from "@/features/composer/domain/draft";
-import {
-  editAndRerunMessage,
-  editMessageInComposer,
-} from "@/features/chat/message-actions/public/messageActions";
 import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
 import { captureInteraction } from "@/features/plugins/adapters/interaction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
@@ -24,6 +20,7 @@ import {
   openWebComposer,
   openWebConversation,
   openWebSession,
+  resendWebMessage,
   sendWebInput,
 } from "./webSessionFixture";
 
@@ -75,7 +72,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         settled.resolve();
     });
     try {
-      composer.store.getState().replaceDraft([
+      composer.access.captureDraftRecovery("")([
         { kind: "text", text },
         { kind: "image", mime: pixel.mime, data: pixel.data },
       ]);
@@ -288,85 +285,54 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     }
   });
 
-  it.each(["copy", "rewind"] as const)(
-    "resubmits the edited parts in order after %s",
-    async (action) => {
-      const session = await fixture.client.sessions.create({
-        workspaceId: fixture.workspaceId,
-        title: "Mixed input",
-      });
-      const sessionId = asSessionId(session.card.session.id);
-      const image: DraftPart = { kind: "image", mime: pixel.mime, data: pixel.data };
-      const input: DraftPart[] = [
-        image,
-        { kind: "text", text: "Read the first image." },
-        { kind: "reference", label: "Source", text: "Use the second measurement." },
-        { kind: "text", text: "Compare it with the second image." },
-        image,
-      ];
-      const initial = await fixture.client.runs.start({
-        target: await fixture.startTarget(sessionId),
-        input: await stageInput(fixture.client, input),
-      });
-      await awaitRun(fixture.client, initial);
-      const web = openWebSession(fixture.client, sessionId);
-      const composer = openWebComposer(web, sessionId);
-      const unbind = bindAgentSession(
-        web.agent.sessionDependencies(),
-        () => fixture.client,
-        sessionId,
-        () => {},
+  it("sends an edited message again with its parts in order", async () => {
+    const session = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      title: "Mixed input",
+    });
+    const sessionId = asSessionId(session.card.session.id);
+    const image: DraftPart = { kind: "image", mime: pixel.mime, data: pixel.data };
+    const input: DraftPart[] = [
+      image,
+      { kind: "text", text: "Read the first image." },
+      { kind: "reference", label: "Source", text: "Use the second measurement." },
+      { kind: "text", text: "Compare it with the second image." },
+      image,
+    ];
+    const initial = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: await stageInput(fixture.client, input),
+    });
+    await awaitRun(fixture.client, initial);
+    const web = await openWebConversation(fixture.baseUrl, fixture.client, sessionId);
+    const { composer } = web;
+    const unsent = "These notes have not been sent.";
+    try {
+      const openings = () =>
+        web.agent.access
+          .activeAgentConversation()
+          ?.messages.filter(({ role }) => role === "user") ?? [];
+      await expect.poll(() => openings().map(({ id }) => id)).toEqual([initial.userItemId]);
+      composer.access.checkpoint(DraftContent.fromText(unsent));
+      const revised = "Read the labels in the first image.";
+      await resendWebMessage(web, composer, openings()[0]!, revised);
+
+      const { items: runs } = await fixture.client.runs.list({ sessionId });
+      const [rerun] = runs;
+      if (runs.length !== 1 || !rerun || rerun.id === initial.runId)
+        throw new Error("the edited message did not replace its Run");
+      const [saved] = await fixture.client.items
+        .list({ ...runKey({ ...rerun, runId: rerun.id }), kind: ["user"] })
+        .autoPagingToArray();
+      if (saved?.body.type !== "message") throw new Error("rerun input is missing");
+      expect(await openingDraft(fixture.client, saved.body.blocks)).toEqual(
+        input.toSpliced(1, 1, { kind: "text", text: revised }),
       );
-      try {
-        expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
-        const opening = web.agent.dependencies.view
-          .getCurrentView()
-          .messages.find(({ id }) => id === initial.userItemId);
-        if (!opening) throw new Error("missing the original mixed input");
-        if (action === "copy") editMessageInComposer(composer.access, opening, (apply) => apply());
-        else
-          editAndRerunMessage(
-            web.notifications,
-            web.agent.access,
-            composer.access,
-            opening,
-            "history",
-            (_scope, apply) => apply(),
-          );
-        await expect
-          .poll(() => composer.access.captureSubmission().draft.value)
-          .toBe("Read the first image.");
-        const expected = [...input];
-        if (action === "rewind") {
-          const revised = "Read the labels in the first image.";
-          composer.access.checkpoint(DraftContent.fromText(revised));
-          expected[1] = { kind: "text", text: revised };
-        }
-        const { events } = await watchCatalog(fixture.client, { topics: [{ name: "runs" }] });
-        sendWebInput(web, composer);
-        const saved = await observeInvalidation(
-          events,
-          "the edited input to be recorded",
-          async () => {
-            const snapshot = await fixture.client.sessions.snapshot({ sessionId });
-            const { active, latest } = snapshot.info.current;
-            const next = active ?? latest;
-            if (next && next.id !== initial.runId)
-              return snapshot.items.items.find(
-                (item) => item.runId === next.id && item.kind === "user",
-              );
-          },
-        );
-        if (saved.body.type !== "message") throw new Error("rerun input is missing");
-        expect(await openingDraft(fixture.client, saved.body.blocks)).toEqual(expected);
-      } finally {
-        unbind();
-        composer.dispose();
-        web.dispose();
-      }
-    },
-    30_000,
-  );
+      expect(composer.access.captureSubmission().draft.value).toBe(unsent);
+    } finally {
+      web.dispose();
+    }
+  }, 30_000);
 
   it("recovers the same assistant followup with its exact payload after remount", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

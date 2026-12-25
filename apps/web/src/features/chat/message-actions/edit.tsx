@@ -1,20 +1,23 @@
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
+import { useActiveConversationMessages } from "@/features/agent/public/conversation";
 import { useMessageContext } from "@/features/chat/public/messageContext";
 import { canEditMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
 import { MessageActionButton } from "@/features/chat/message-actions/MessageActionButton";
 function EditButton() {
   const t = useT();
-  const { message: msg, runActive, editInComposer } = useMessageContext();
-  if (runActive || !canEditMessage(msg)) return null;
+  const { message, edit, editButton } = useMessageContext();
+  const messages = useActiveConversationMessages();
+  if (!canEditMessage(message, messages)) return null;
 
   return (
     <MessageActionButton
+      ref={editButton}
       icon="edit"
-      aria-label={t("msgActions.editInComposer")}
-      role={msg.role}
-      onClick={(event) => editInComposer(event.currentTarget)}
+      aria-label={t("msgActions.edit")}
+      role={message.role}
+      onClick={edit}
     />
   );
 }

@@ -179,37 +179,6 @@ export class ComposerDraft {
     return parts.concat(this.afterEditor.map(inputPart));
   }
 
-  matchesInput(input: readonly DraftPart[]): boolean {
-    if (!this.attachmentsReady) return false;
-    const parts = this.toInput();
-    if (parts.length !== input.length) return false;
-    return parts.every((part, index) => {
-      const other = input[index]!;
-      switch (part.kind) {
-        case "text":
-          return other.kind === "text" && part.text === other.text;
-        case "image":
-          return (
-            other.kind === "image" &&
-            part.mime === other.mime &&
-            part.data === other.data &&
-            part.label === other.label
-          );
-        case "attachment":
-          return (
-            other.kind === "attachment" &&
-            part.content.sha256 === other.content.sha256 &&
-            part.content.mediaType === other.content.mediaType &&
-            part.label === other.label
-          );
-        case "reference":
-          return (
-            other.kind === "reference" && part.label === other.label && part.text === other.text
-          );
-      }
-    });
-  }
-
   hasSameDurableContent(other: ComposerDraft): boolean {
     return (
       this === other ||

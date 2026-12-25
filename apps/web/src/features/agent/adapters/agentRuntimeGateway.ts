@@ -383,6 +383,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       throw new Error("Rollback returned an unrelated opening");
     return {
       restoredHistoryId,
+      openingItemId: draft.openingItemId,
       draftId: draft.id,
       userInput: await openingDraft(client, draft.blocks),
       acknowledge,

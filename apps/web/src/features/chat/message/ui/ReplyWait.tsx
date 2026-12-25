@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useContentVisible } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { motion } from "motion/react";
+import { useMessageUnderWay } from "@/features/agent/public/input";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { useMotion } from "@/lib/motion";
 import { useT } from "@/lib/i18n";
@@ -18,24 +19,25 @@ const styles = stylex.create({
   },
 });
 
-export function ReplyWait({
-  waiting,
-  styles: placement,
-}: {
-  waiting: boolean;
+interface WaitProps {
+  /** Whether it waits for a Run that is still to start. */
+  opening?: boolean;
   styles?: stylex.StyleXStyles;
-}) {
-  // The first assistant row takes the same place. An exit would paint both labels.
-  return waiting ? <Waiting styles={placement} /> : null;
 }
 
-function Waiting({ styles: placement }: { styles?: stylex.StyleXStyles }) {
+export function ReplyWait({ waiting, ...props }: WaitProps & { waiting: boolean }) {
+  // The first assistant row takes the same place. An exit would paint both labels.
+  return waiting ? <Waiting {...props} /> : null;
+}
+
+function Waiting({ opening = false, styles: placement }: WaitProps) {
   const t = useT();
   const visible = useContentVisible();
   // Out of reach, nobody can tell what the model is doing.
   const away = useRuntimeAway();
+  const underWay = useMessageUnderWay();
   const { disclosureTransition } = useMotion();
-  if (!visible || away) return null;
+  if (!visible || away || (opening && !underWay)) return null;
   return (
     <motion.div
       role="status"

@@ -7,6 +7,7 @@ import { normalizeHotkey } from "@tanstack/hotkeys";
 import { useMemo } from "react";
 import { useContributions } from "@/extensions/kernel";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
+import { type Label } from "@/lib/i18n/index";
 export const SLASH_COMMAND = defineExtensionPoint<SlashCommandSpec>({
   id: "flame.composer.slashCommand",
   keying: "single",
@@ -20,7 +21,12 @@ export const COMPOSER_KEY_BINDING = defineExtensionPoint<ComposerKeyBindingSpec>
   normalizeKey: normalizeHotkey,
 });
 
-export function useSlashCommandSuggestions() {
+export interface SlashCommandSuggestion {
+  readonly command: string;
+  readonly description: Label;
+}
+
+export function useSlashCommandSuggestions(): readonly SlashCommandSuggestion[] {
   const entries = useContributions(SLASH_COMMAND);
   return useMemo(
     () =>

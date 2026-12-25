@@ -1,13 +1,15 @@
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { createPublicationSlot } from "@/lib/publicationSlot";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
 import { tupleKey } from "@/lib/tupleKey";
 
 const AGENT_COMMAND_OWNER = "agent_command_owner";
-/** A history on its way back to before a Run, whose message may be sent again. */
+/** A history on its way back to before a Run. */
 export interface HistoryRewrite {
   readonly runId: string;
-  readonly resending: boolean;
+  /** Its message goes out again, with what it says now if that has changed. */
+  readonly resending: { readonly input?: readonly DraftPart[] } | null;
 }
 
 interface SessionRollbackLease {

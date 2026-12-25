@@ -6,9 +6,9 @@ import {
   type ComposerEditor,
   type ComposerFocusPresentation,
   type ComposerStatePort,
-  type RequestDraftReplacementConfirmation,
 } from "@/features/composer/application/state";
-import { createComposerStore, type DraftCapture } from "@/features/composer/adapters/composerStore";
+import { createComposerStore } from "@/features/composer/adapters/composerStore";
+import { createMessageDrafts } from "@/features/composer/adapters/messageDrafts";
 export function createComposer(
   sessions: Pick<
     AgentSessions,
@@ -18,6 +18,7 @@ export function createComposer(
 ) {
   const owner = createComposerStore();
   const useComposerStore = owner.store;
+  const messageDrafts = createMessageDrafts();
   const draftKey = (sessionId: string) => owner.draftKey(sessions.conversationKey(sessionId));
   let stopSessionSync: (() => void) | null = null;
   let disposed = false;
@@ -71,20 +72,8 @@ export function createComposer(
     const { activeSessionId, draft } = useComposerStore.getState().composer;
     if (editor?.draftKey === draftKey(activeSessionId)) editor.restore(draft.content);
   };
-  const withDraftConfirmation = (
-    requestConfirmation: RequestDraftReplacementConfirmation,
-    begin: (capture: DraftCapture) => boolean,
-    sessionId?: string,
-  ): void => {
-    const state = useComposerStore.getState();
-    const { draft } = state.composer;
-    const capture = state.captureDraft(sessionId);
-    if (!capture.current()) return;
-    const apply = () => capture.current() && begin(capture);
-    if (draft.isEmpty) apply();
-    else requestConfirmation(apply);
-  };
   const access: ComposerStatePort = {
+    messageDrafts,
     useDraftKey: () => useComposerStore((state) => draftKey(state.composer.activeSessionId)),
     initialContent: () => useComposerStore.getState().composer.draft.content,
     registerEditor: (value) => {
@@ -217,49 +206,11 @@ export function createComposer(
     captureDraftRecovery: (sessionId) => {
       const { recover } = useComposerStore.getState().captureDraft(sessionId);
       return (input, draftId, acknowledge) => {
-        const outcome = recover(input, "preserveCurrent", draftId, acknowledge);
+        const outcome = recover(input, draftId, acknowledge);
         if (outcome === "active") presentDraft();
         return outcome !== "retired";
       };
     },
-    replaceDraft: (input, requestConfirmation) => {
-      if (useComposerStore.getState().composer.draft.matchesInput(input)) {
-        presentFocus(focus);
-        return;
-      }
-      withDraftConfirmation(requestConfirmation, ({ replace }) => {
-        if (!replace(input)) return false;
-        presentDraft();
-        presentFocus(focus);
-        return true;
-      });
-    },
-    beginDraftRecovery: (sessionId, requestConfirmation, begin) =>
-      withDraftConfirmation(
-        requestConfirmation,
-        ({ recover }) => {
-          const target = focusTarget;
-          const started = begin((input, draftId, acknowledge) => {
-            const outcome = recover(input, "replaceCaptured", draftId, acknowledge);
-            if (outcome === "retired") return false;
-            if (outcome === "stored") return true;
-            presentDraft();
-            // A fast rollback can settle before the original presentation request.
-            const element = target?.element;
-            if (
-              element &&
-              focusTarget === target &&
-              element.ownerDocument.activeElement === element
-            ) {
-              editor?.focus();
-            }
-            return true;
-          });
-          if (started) presentFocus(() => focus());
-          return started;
-        },
-        sessionId,
-      ),
     captureAddReference: () => {
       const source = inputScope;
       return (reference) => {
@@ -347,9 +298,10 @@ export function createComposer(
     };
     const stopProcess = followRuntime(stream, stream.process, advanceInputScope);
     const stopLifecycle = sessions.subscribeLifecycle(sync);
-    const stopDeletion = sessions.subscribeDeleted((sessionId) =>
-      useComposerStore.getState().discardSession(sessionId),
-    );
+    const stopDeletion = sessions.subscribeDeleted((sessionId) => {
+      useComposerStore.getState().discardSession(sessionId);
+      messageDrafts.discardSession(sessionId);
+    });
     sync(sessions.getLifecycleSnapshot());
     const stop = () => {
       stopProcess();

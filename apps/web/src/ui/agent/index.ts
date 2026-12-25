@@ -19,6 +19,7 @@ export {
 export {
   AgentComposerTray,
   AgentTrayNotice,
+  AgentTrayNotices,
   AgentTrayRow,
 } from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";

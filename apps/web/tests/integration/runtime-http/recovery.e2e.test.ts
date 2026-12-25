@@ -36,10 +36,7 @@ import {
   fetchAgentSessionSummary,
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
-import {
-  editAndRerunMessage,
-  regenerateMessage,
-} from "@/features/chat/message-actions/public/messageActions";
+import { regenerateMessage } from "@/features/chat/message-actions/public/messageActions";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
@@ -70,6 +67,7 @@ import {
   openWebComposer,
   openWebConversation,
   openWebSession,
+  resendWebMessage,
   sendWebInput,
 } from "./webSessionFixture";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
@@ -1101,9 +1099,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const first = open("decision");
     try {
       await expect(
-        first.access.rollbackSessionFromMessage(sessionId, {
-          id: run.userItemId,
-          runId: run.runId,
+        first.access.resendRunMessage(sessionId, run.runId, {
+          handBack: () => {
+            throw new Error("the lost decision cannot hand anything back");
+          },
         }),
       ).rejects.toThrow();
       expect(writes).toHaveLength(1);
@@ -1159,13 +1158,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     }
   }, 30000);
 
-  it("returns the committed rollback input when the next Session read fails", async () => {
+  it("reports a restored Session that could not be read again", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
-    const input = "The input belongs to the committed rollback receipt.";
     const run = await fixture.client.runs.start({
       target: await fixture.startTarget(sessionId),
-      input: [{ kind: "text", text: input }],
+      input: [{ kind: "text", text: "This turn is taken back." }],
     });
     await awaitRun(fixture.client, run);
     const { runId, userItemId } = run;
@@ -1194,12 +1192,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         .toBe(true);
       await expect(
         agent.access.rollbackSessionFromMessage(sessionId, { id: userItemId, runId }),
-      ).resolves.toEqual({
-        status: "committed",
-        draftId: expect.any(String),
-        acknowledge: expect.any(Function),
-        userInput: [{ kind: "text", text: input }],
-      });
+      ).resolves.toEqual({ status: "committed" });
       await within(refreshing.promise, "Session refresh after the committed rollback");
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         info: { card: { activity: "idle" } },
@@ -1215,17 +1208,26 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     }
   }, 30_000);
 
-  it("recovers the original message and references beside edits made during rollback", async () => {
+  it("hands an edited message and its references back beside a draft written meanwhile", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
-    const input = "The original input is available in the rollback receipt.";
     const originalReference = { label: "notes.md:1", text: "Reference from the original input" };
+    const report = Buffer.from("%PDF-1.7");
+    const { value: file } = await fixture.client.content.stage({
+      purpose: "attachment",
+      mediaType: "application/pdf",
+      name: "report.pdf",
+      data: report,
+    });
     const run = await fixture.client.runs.start({
       target: await fixture.startTarget(sessionId),
-      input: await stageInput(fixture.client, [
-        { kind: "text", text: input },
-        { kind: "reference", ...originalReference },
-      ]),
+      input: [
+        ...(await stageInput(fixture.client, [
+          { kind: "text", text: "What the message said at first." },
+          { kind: "reference", ...originalReference },
+        ])),
+        { kind: "attachment", ref: file.ref, sha256: file.sha256 },
+      ],
     });
     await awaitRun(fixture.client, run);
 
@@ -1240,8 +1242,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       return response;
     });
     const web = openWebSession(client, sessionId);
-    const { agent, notifications, dispose } = web;
-    const access = agent.access;
+    const { access } = web.agent;
     const composer = openWebComposer(web, sessionId);
     try {
       await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
@@ -1249,14 +1250,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         .activeAgentConversation()
         ?.messages.find((message) => message.role === "user" && message.runId === run.runId);
       if (!opening) throw new Error("the Web projection omitted the original message");
-      editAndRerunMessage(
-        notifications,
-        access,
-        composer.access,
-        opening,
-        "history",
-        (_type, apply) => apply(),
-      );
+      const revised = "What the message says now.";
+      const resent = resendWebMessage(web, composer, opening, revised);
       await within(committed.promise, "rollback acknowledgement before draft recovery");
 
       const laterText = "A new note written while the original command was pending.";
@@ -1272,11 +1267,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const restoredInput = () =>
         composer.store.getState().composer.activate(sessionId).draft.toInput();
       await expect.poll(restoredInput).toEqual([
-        { kind: "text", text: input },
+        { kind: "text", text: revised },
         { kind: "reference", ...originalReference },
+        {
+          kind: "attachment",
+          label: "report.pdf",
+          content: expect.objectContaining({ mediaType: "application/pdf" }),
+          data: report.toString("base64"),
+        },
         { kind: "text", text: laterText },
         { kind: "reference", ...laterReference },
       ]);
+      await resent;
       expect(composer.access.captureSubmission().draft.value).toBe(scratch);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
         info: { card: { activity: "idle" } },
@@ -1285,7 +1287,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     } finally {
       release.resolve();
       composer.dispose();
-      dispose();
+      web.dispose();
       await client.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }

@@ -4,7 +4,7 @@ import { useUnansweredInput, type UnansweredInput } from "@/features/agent/publi
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
-import { AgentTrayNotice } from "@/ui/agent/index";
+import { AgentTrayNotices } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 
 // The conversation above shows the message itself.
@@ -25,18 +25,15 @@ export function UnansweredInputRows() {
     const refused = await input.sendAgain();
     if (refused.length) restore(refused);
   };
-  return useUnansweredInput().map((input) => (
-    <AgentTrayNotice
-      key={input.idempotencyKey}
-      shown
-      mark={<Icon name="alert" size="sm" className={stylex.props(vocab.hold).className} />}
-      action={
-        <Button size="sm" variant="ghost" onClick={() => void sendAgain(input)}>
-          {t("agent.command.retry")}
-        </Button>
-      }
-    >
-      {t(NOTICE[input.operation][input.receipt])}
-    </AgentTrayNotice>
-  ));
+  const notices = useUnansweredInput().map((input) => ({
+    id: input.idempotencyKey,
+    mark: <Icon name="alert" size="sm" className={stylex.props(vocab.hold).className} />,
+    action: (
+      <Button size="sm" variant="ghost" onClick={() => void sendAgain(input)}>
+        {t("agent.command.retry")}
+      </Button>
+    ),
+    children: t(NOTICE[input.operation][input.receipt]),
+  }));
+  return <AgentTrayNotices key={sessionId} notices={notices} />;
 }

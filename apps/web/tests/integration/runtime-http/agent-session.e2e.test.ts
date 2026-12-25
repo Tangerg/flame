@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { stageInput } from "@/features/agent/adapters/runtimeContent";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   asRunId,
   asSessionId,
@@ -18,6 +18,7 @@ import {
   EMPTY_TRANSCRIPT_ROW_CACHE,
 } from "@/features/agent/application/conversation/transcriptRows";
 import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
+import { type AgentAccess } from "@/features/agent/public/agent";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
@@ -37,6 +38,10 @@ import {
 } from "./observation";
 import { transformSSE } from "./transportFaults";
 import { openWebConversation, openWebSession, sendWebInput } from "./webSessionFixture";
+
+const handBack: Parameters<AgentAccess["resendRunMessage"]>[2]["handBack"] = () => {
+  throw new Error("the message was handed back");
+};
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
@@ -616,8 +621,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await expect
         .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
         .toBe(true);
-      const result = await web.agent.access.regenerateSessionRun(sessionId, original.runId);
-      expect(result.status).toBe("submitted");
+      await expect(
+        web.agent.access.resendRunMessage(sessionId, original.runId, { handBack }),
+      ).resolves.toEqual({ status: "submitted" });
       const { items } = await fixture.client.runs.list({ sessionId });
       expect(items).toHaveLength(1);
       const replacement = items[0]!;
@@ -669,7 +675,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         await expect
           .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
           .toBe(true);
-        const regenerated = web.agent.access.regenerateSessionRun(sessionId, original.runId);
+        const regenerated = web.agent.access.resendRunMessage(sessionId, original.runId, {
+          handBack,
+        });
         await expect.poll(() => web.connection.stream.connectionGeneration()).toBeNull();
         expect(sends).toBe(0);
 
@@ -739,12 +747,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await expect
         .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
         .toBe(true);
+      const handedBack = vi.fn<typeof handBack>();
       await expect(
-        web.agent.access.regenerateSessionRun(sessionId, original.runId),
-      ).resolves.toMatchObject({
-        status: "notReady",
-        userInput: [{ kind: "text", text }],
-      });
+        web.agent.access.resendRunMessage(sessionId, original.runId, { handBack: handedBack }),
+      ).resolves.toEqual({ status: "handedBack" });
+      expect(handedBack.mock.calls.map(([input]) => input)).toEqual([[{ kind: "text", text }]]);
       expect((await fixture.client.runs.list({ sessionId })).items).toEqual([]);
       expect(client.history.pendingRollbacks(sessionId)).toHaveLength(1);
     } finally {
@@ -802,7 +809,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
         .toBe(true);
       const { runtime } = web.agent.dependencies;
-      const regenerated = web.agent.access.regenerateSessionRun(sessionId, started.runId);
+      const regenerated = web.agent.access.resendRunMessage(sessionId, started.runId, { handBack });
       await within(lost.promise, "losing the regenerated opening");
       const [unanswered] = runtime.resumeOpenings();
       await expect(unanswered?.opening).rejects.toThrow();

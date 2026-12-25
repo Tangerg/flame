@@ -1,14 +1,14 @@
 import { type Message } from "@/features/agent/public/sessionView";
-import { type HistoryEditScope } from "@/features/chat/message-actions/public/messageActions";
-import { createContext, use } from "react";
+import { createContext, use, type RefObject } from "react";
 
 interface MessageContextValue {
   sessionId: string;
   message: Message;
-  // History-changing actions wait for the transcript's run to settle; reading ones do not.
   runActive: boolean;
-  editInComposer(origin?: HTMLElement): void;
-  confirmHistoryEdit(scope: HistoryEditScope, apply: () => boolean): void;
+  /** Opens the message for changes, in its own place. */
+  edit(): void;
+  /** Gets the focus back when they are given up. */
+  editButton: RefObject<HTMLButtonElement | null>;
 }
 
 export const MessageContext = createContext<MessageContextValue | null>(null);

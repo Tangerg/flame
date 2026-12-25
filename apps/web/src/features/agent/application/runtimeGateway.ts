@@ -77,6 +77,7 @@ export interface AgentUnresolvedSteer {
 
 export interface RecoveredOpening {
   restoredHistoryId?: string;
+  openingItemId?: string;
   draftId?: string;
   userInput?: DraftPart[];
   acknowledge?: () => void;

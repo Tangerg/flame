@@ -1,4 +1,7 @@
-import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
+import {
+  formatWorkspaceFileMention,
+  splitWorkspaceFileMentions,
+} from "@/features/agent/public/fileRefs";
 
 export interface InputImage {
   readonly label?: string;
@@ -67,7 +70,11 @@ export class DraftContent {
   }
 
   static fromText(text: string): DraftContent {
-    return DraftContent.of([{ kind: "text", text }]);
+    return DraftContent.of(
+      splitWorkspaceFileMentions(text).map((part) =>
+        typeof part === "string" ? { kind: "text", text: part } : { kind: "file", ...part },
+      ),
+    );
   }
 
   static of(segments: readonly DraftSegment[]): DraftContent {
@@ -104,9 +111,7 @@ export class DraftContent {
   }
 
   append(text: string): DraftContent {
-    if (!text) return this;
-    const base = this.trimEnd();
-    return base.isEmpty ? DraftContent.fromText(text) : base.concat(PARAGRAPH_BREAK + text);
+    return text ? DraftContent.fromText(text).prepend(this.trimEnd()) : this;
   }
 
   prepend(before: DraftContent): DraftContent {
@@ -130,7 +135,9 @@ export class DraftContent {
     if (leading?.kind !== "text" || slash?.command !== command) return this;
 
     if (edit === "prepareArguments") {
-      return slash.args || /\s$/.test(this.text) ? this : this.concat(" ");
+      return slash.args || /\s$/.test(this.text)
+        ? this
+        : DraftContent.of([...this.segments, { kind: "text", text: " " }]);
     }
     const text = leading.text.trimStart().slice(command.length).trimStart();
     return DraftContent.of([{ ...leading, text }, ...this.segments.slice(1)]);
@@ -143,9 +150,5 @@ export class DraftContent {
       ...this.segments.slice(0, -1),
       { kind: "text", text: last.text.trimEnd() },
     ]);
-  }
-
-  private concat(text: string): DraftContent {
-    return DraftContent.of([...this.segments, { kind: "text", text }]);
   }
 }

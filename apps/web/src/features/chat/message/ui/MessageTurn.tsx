@@ -71,7 +71,13 @@ export function MessageTurn({
       )}
     >
       <MessageBlock {...props} answerFollows={finalAnswerFollows(message, next)} />
-      {message.role === "user" && <ReplyWait waiting={awaitsReply} styles={styles.response} />}
+      {message.role === "user" && (
+        <ReplyWait
+          waiting={awaitsReply}
+          opening={runOwner.kind === "unassigned"}
+          styles={styles.response}
+        />
+      )}
       {message.role === "assistant" && <ReplyWait waiting={awaitsNextTurn} styles={styles.next} />}
     </motion.div>
   );

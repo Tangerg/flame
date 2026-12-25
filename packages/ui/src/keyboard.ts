@@ -5,6 +5,27 @@ export function isImeKey(event: {
   return event.isComposing === true || event.keyCode === 229;
 }
 
+const FOCUS_KEYS = new Set([
+  "Tab",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+]);
+
+let lastKey = "";
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", ({ key }) => (lastKey = key), true);
+  window.addEventListener("pointerdown", () => (lastKey = ""), true);
+}
+
+/** Whether the focus goes where someone takes it, not to where a closed popup gives it back. */
+export function focusFollowsKeys(): boolean {
+  return FOCUS_KEYS.has(lastKey);
+}
+
 const onMac = () => /mac/i.test(navigator.platform);
 
 export function findKeyLabel(): string {

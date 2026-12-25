@@ -10,8 +10,10 @@ import {
   $isLineBreakNode,
   $isTextNode,
   DecoratorNode,
+  SKIP_DOM_SELECTION_TAG,
   type DOMExportOutput,
   type EditorState,
+  type LexicalEditor,
   type LexicalNode,
   type NodeKey,
   type SerializedLexicalNode,
@@ -114,5 +116,17 @@ export function readContent(state: EditorState): DraftContent {
         visit(paragraph);
       });
     return DraftContent.of(segments);
+  });
+}
+
+/** Gives a mounted editor another text. Its focus stays where it is. */
+export function restoreEditor(editor: LexicalEditor, content: DraftContent): void {
+  if (readContent(editor.getEditorState()).equals(content)) return;
+  const root = editor.getRootElement();
+  // Updating a retained DOM selection can move focus back into the editor in WebKit.
+  const focused = root?.contains(root.ownerDocument.activeElement);
+  editor.update(() => $restoreContent(content), {
+    discrete: true,
+    tag: focused ? undefined : SKIP_DOM_SELECTION_TAG,
   });
 }

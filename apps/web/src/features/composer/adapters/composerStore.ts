@@ -33,10 +33,8 @@ interface InputDeliveryClaim {
 
 export interface DraftCapture {
   current(): boolean;
-  replace(input: DraftPart[]): boolean;
   recover(
     input: DraftPart[],
-    policy: "preserveCurrent" | "replaceCaptured",
     draftId?: string,
     acknowledge?: () => void,
   ): "active" | "stored" | "retired";
@@ -54,7 +52,6 @@ interface ComposerActions {
   clear(): void;
   takeBackSend(): boolean;
   captureSubmission(sessionId?: string): ComposerSubmission;
-  replaceDraft(input: DraftPart[]): void;
   captureDraft(sessionId?: string): DraftCapture;
   addImageFiles(files: File[]): void;
   removeAttachment(id: string): void;
@@ -111,8 +108,7 @@ function recoverableDrafts(state: ComposerState) {
   let { composer } = state;
   for (const [sessionId, { detachedDraft }] of state.pendingInputDeliveries) {
     if (detachedDraft)
-      composer =
-        composer.recoverDraft(sessionId, detachedDraft, newAttachmentId)?.composer ?? composer;
+      composer = composer.recoverDraft(sessionId, detachedDraft, newAttachmentId) ?? composer;
   }
   return composer.durableDrafts();
 }
@@ -433,8 +429,7 @@ export function createComposerStore() {
                 if (action === "consume") composer = before.consumeDraft(sessionId, draft);
                 else if (claim.detachedDraft)
                   composer =
-                    before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId)
-                      ?.composer ?? before;
+                    before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId) ?? before;
                 const changed =
                   before.activate(sessionId).draft !== composer.activate(sessionId).draft;
                 publish(
@@ -466,10 +461,6 @@ export function createComposerStore() {
           },
         };
       },
-      replaceDraft: (input) => {
-        cancelReads(current, current.state.composer.activeSessionId);
-        edit(() => ComposerDraft.fromInput(input, newAttachmentId), "replaced");
-      },
       captureDraft: (sessionId = get().composer.activeSessionId) => {
         const target = current;
         const generation = storageGeneration;
@@ -484,12 +475,7 @@ export function createComposerStore() {
         };
         return {
           current: isCurrent,
-          replace(input) {
-            if (!isCurrent()) return false;
-            get().replaceDraft(input);
-            return true;
-          },
-          recover(input, policy, draftId, acknowledge) {
+          recover(input, draftId, acknowledge) {
             if (generation !== storageGeneration) return "retired";
             if (draftId) {
               if (target.delivered.has(draftId)) {
@@ -504,20 +490,18 @@ export function createComposerStore() {
               if (target.transfers.has(draftId)) return "stored";
               if (target.hydration !== "loaded") return "retired";
             }
-            const recovery = target.state.composer.recoverDraft(
+            const composer = target.state.composer.recoverDraft(
               sessionId,
               ComposerDraft.fromInput(input, newAttachmentId, !!draftId),
               newAttachmentId,
-              policy === "replaceCaptured" ? draft : undefined,
             );
-            if (!recovery) return "retired";
+            if (!composer) return "retired";
             if (draftId) {
               if (acknowledge && target.runtimeStore !== null)
                 target.transfers.set(draftId, { sessionId, acknowledge });
               else target.delivered.add(draftId);
             }
-            publish({ composer: recovery.composer }, { sessionId, text: "replaced" });
-            if (recovery.replaced) cancelReads(target, sessionId);
+            publish({ composer }, { sessionId, text: "replaced" });
             if (target.runtimeStore === null) acknowledge?.();
             return target.state.composer.activeSessionId === sessionId ? "active" : "stored";
           },

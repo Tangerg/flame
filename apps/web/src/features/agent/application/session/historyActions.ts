@@ -11,7 +11,7 @@ import {
   type RecoveredOpening,
   type RollbackScope,
 } from "@/features/agent/application/runtimeGateway";
-
+import { cancelSessionRun } from "@/features/agent/application/run/runCommands";
 import {
   selectCurrentRootRun,
   selectRootNarrativeMessages,
@@ -28,15 +28,9 @@ type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
 
 type SessionRollbackResult = ({ status: "committed" } & RecoveredOpening) | RollbackRefusal;
 
-type SessionRegenerationResult =
+type MessageResendResult =
   | { status: "submitted" | "noInput" }
-  | {
-      status: "notReady";
-      draftId?: string;
-      acknowledge?: () => void;
-      userInput: DraftPart[];
-      refusal?: { error: unknown };
-    }
+  | { status: "handedBack"; refusal?: { error: unknown } }
   | RollbackRefusal;
 
 interface ActiveAgentConversation {
@@ -60,109 +54,165 @@ export function rollbackSessionFromMessage(
   sessionId: string,
   { id, runId }: { id: string; runId: string },
   restoreType: RollbackScope = "history",
-  handoff = true,
-) {
-  const rewrite = restoreType === "files" ? null : { runId, resending: false };
+): Promise<{ status: "committed" } | RollbackRefusal> {
+  const rewrite = restoreType === "files" ? null : { runId, resending: null };
   return withSessionRollback(agentAccess, sessionId, rewrite, async (owner) => {
     const replaced = agentAccess.view.getSession(sessionId)?.view.historyId ?? null;
-    const rollback = await rollbackBeforeRun(
-      agentAccess,
-      owner,
-      sessionId,
-      runId,
-      restoreType,
-      id,
-      handoff,
-    );
+    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, {
+      openingItemId: id,
+      handoff: false,
+    });
     if (rollback.status !== "committed") return rollback;
-    const { restoredHistoryId: restored, ...opening } = rollback;
+    const { restoredHistoryId: restored } = rollback;
     const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restored);
     if (refreshed && rewrite)
       await owner.run((signal) =>
         restoredOnPage(agentAccess, sessionId, { restored, replaced }, signal),
       );
-    return opening;
+    return { status: "committed" };
   });
 }
 
-export function regenerateSessionRun(
+/** Takes the conversation back to before a Run and sends its message again. */
+export function resendRunMessage(
   agentAccess: AgentDependencies,
   sessionId: string,
   runId: string,
-  restoreType: RollbackScope = "history",
-): Promise<SessionRegenerationResult> {
+  {
+    restoreType = "history",
+    input,
+    handBack,
+  }: {
+    restoreType?: RollbackScope;
+    /** What it says now, if that has changed. */
+    input?: DraftPart[];
+    /** Takes a message that could not go out, once the conversation no longer has it. */
+    handBack(input: DraftPart[], draftId?: string, acknowledge?: () => void): void;
+  },
+): Promise<MessageResendResult> {
   const resend = async (
     owner: AgentCommandOwner,
     resent: () => void,
-  ): Promise<SessionRegenerationResult> => {
+  ): Promise<MessageResendResult> => {
     const { messages = [], historyId: replaced = null } =
       agentAccess.view.getSession(sessionId)?.view ?? {};
     const message = selectOpeningUserMessage(messages, runId);
-    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType);
+    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, {
+      handoff: true,
+    });
     if (rollback.status !== "committed") return rollback;
-    const { restoredHistoryId, userInput } = rollback;
+    const { restoredHistoryId, draftId, acknowledge } = rollback;
     const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restoredHistoryId);
     owner.assertCurrent();
-    if (!userInput) return { status: "noInput" };
-    const unsent = {
-      status: "notReady",
-      userInput,
-      draftId: rollback.draftId,
-      acknowledge: rollback.acknowledge,
-    } as const;
+    const sending = input ? withSavedContents(input, rollback.userInput) : rollback.userInput;
+    if (!sending) return { status: "noInput" };
+    const handedBack = (refusal?: { error: unknown }): MessageResendResult => {
+      handBack(sending, draftId, acknowledge);
+      return { status: "handedBack", refusal };
+    };
     const history = { restored: restoredHistoryId, replaced };
     const session =
       refreshed &&
       (await owner.run((signal) =>
         restoredOnPage(agentAccess, sessionId, history, signal, ({ actions }) => actions !== null),
       ));
-    if (!session || !session.actions) return unsent;
+    if (!session || !session.actions) return handedBack();
     const root = selectCurrentRootRun(session.view);
-    if (root && root.status !== "finished") return unsent;
+    if (root && root.status !== "finished") return handedBack();
     const { send } = session.actions;
     try {
-      const sent = owner.run(() => send(userInput, message && messageRowKey(message)));
+      const sent = owner.run(() => send(sending, message && messageRowKey(message)));
       resent();
       const opening = await sent;
       if (opening?.status === "unknown") await opening.answered;
-      else if (opening?.status !== "accepted") return unsent;
+      else if (opening?.status !== "accepted") return handedBack();
     } catch (error) {
       owner.assertCurrent();
-      return { ...unsent, refusal: { error } };
+      return handedBack({ error });
     }
-    rollback.acknowledge?.();
+    acknowledge?.();
     return { status: "submitted" };
   };
-  return withSessionRollback(agentAccess, sessionId, { runId, resending: true }, resend);
+  return withSessionRollback(agentAccess, sessionId, { runId, resending: { input } }, resend);
 }
 
-/**
- * The Session once it shows its restored history. Null when that is not coming any more: the
- * reader has left the page, or another client has rewritten the history as well.
- */
-async function restoredOnPage(
-  { state, view }: AgentDependencies,
+/** An attachment left in a changed message needs the contents read back for the original one. */
+export function withSavedContents(input: DraftPart[], original: DraftPart[] = []): DraftPart[] {
+  return input.map((part) => {
+    if (part.kind !== "attachment" || part.data !== undefined) return part;
+    const { sha256 } = part.content;
+    return (
+      original.find((saved) => saved.kind === "attachment" && saved.content.sha256 === sha256) ??
+      part
+    );
+  });
+}
+
+/** The first thing to be seen of a Session on the page. Null once the reader has left it. */
+async function seenOnPage<T>(
+  { state, stops, view }: AgentDependencies,
   sessionId: string,
-  history: { restored: string | undefined; replaced: string | null },
   signal: AbortSignal,
-  ready: (session: AgentSessionViewEntry) => boolean = () => true,
-): Promise<AgentSessionViewEntry | null> {
-  const { promise, resolve } = Promise.withResolvers<AgentSessionViewEntry | null>();
+  look: (session: AgentSessionViewEntry) => T | undefined,
+): Promise<T | null> {
+  const { promise, resolve } = Promise.withResolvers<T | null>();
   const check = () => {
     const session = view.getSession(sessionId);
-    if (!session || state.getActiveSessionId() !== sessionId) return resolve(null);
-    const { historyId } = session.view;
-    if (!historyId || historyId === history.replaced || !ready(session)) return;
-    resolve(historyId === history.restored ? session : null);
+    const onPage = session && state.getActiveSessionId() === sessionId;
+    const seen = onPage ? look(session) : null;
+    if (seen !== undefined) resolve(seen);
   };
-  const leave = [view.subscribeSessions(check), state.subscribeActiveSessionId(check)];
+  const leave = [
+    view.subscribeSessions(check),
+    state.subscribeActiveSessionId(check),
+    stops.subscribe(check),
+  ];
   try {
     check();
-    const session = await settleBeforeAbort(promise, signal);
-    return session === ASYNC_OWNERSHIP_RETIRED ? null : session;
+    const seen = await settleBeforeAbort(promise, signal);
+    return seen === ASYNC_OWNERSHIP_RETIRED ? null : seen;
   } finally {
     for (const stop of leave) stop();
   }
+}
+
+/** The Session once it shows its restored history, unless another client has rewritten that too. */
+function restoredOnPage(
+  agentAccess: AgentDependencies,
+  sessionId: string,
+  { restored, replaced }: { restored: string | undefined; replaced: string | null },
+  signal: AbortSignal,
+  ready: (session: AgentSessionViewEntry) => boolean = () => true,
+): Promise<AgentSessionViewEntry | null> {
+  return seenOnPage(agentAccess, sessionId, signal, (session) => {
+    const { historyId } = session.view;
+    if (!historyId || historyId === replaced || !ready(session)) return undefined;
+    return historyId === restored ? session : null;
+  });
+}
+
+/**
+ * Stops the turn under way, whose history can only be taken back once it has ended. False when
+ * the reader left before that.
+ */
+async function endCurrentTurn(
+  agentAccess: AgentDependencies,
+  owner: AgentCommandOwner,
+  sessionId: string,
+): Promise<boolean> {
+  const view = agentAccess.view.getSession(sessionId)?.view;
+  const turn = view && selectCurrentRootRun(view);
+  if (!turn || turn.status === "finished") return true;
+  cancelSessionRun(agentAccess, { sessionId, runId: turn.id });
+  const ended = await owner.run((signal) =>
+    seenOnPage(agentAccess, sessionId, signal, (session) => {
+      const run = session.view.runsById.get(turn.id);
+      const stopping = run?.stopping || agentAccess.stops.isRequested(turn.id);
+      // The Runtime tells why a turn that goes on cannot be taken back.
+      return run && run.status !== "finished" && stopping ? undefined : true;
+    }),
+  );
+  return ended !== null;
 }
 
 async function withSessionRollback<T>(
@@ -192,10 +242,10 @@ async function rollbackBeforeRun(
   sessionId: string,
   runId: string,
   restoreType: RollbackScope,
-  openingItemId?: string,
-  handoff = true,
+  { openingItemId, handoff }: { openingItemId?: string; handoff: boolean },
 ): Promise<SessionRollbackResult> {
   const { connection, runtime, view } = agentAccess;
+  if (!(await endCurrentTurn(agentAccess, owner, sessionId))) return { status: "unavailable" };
   const historyId = view.getSession(sessionId)?.view.historyId ?? undefined;
   const result = await acrossConnections(connection, owner, async () => {
     const sent = runtime
@@ -208,7 +258,7 @@ async function rollbackBeforeRun(
       runId,
       scope: restoreType,
       openingItemId,
-      handoff: handoff && restoreType !== "files",
+      handoff,
     });
   });
   owner.assertCurrent();

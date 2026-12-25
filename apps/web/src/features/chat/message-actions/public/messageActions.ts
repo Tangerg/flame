@@ -1,11 +1,9 @@
 export {
-  editAndRerunMessage,
-  editMessageInComposer,
   forkFromMessage,
   regenerateMessage,
+  resendEditedMessage,
   resendRun,
   restoreCheckpoint,
-  type HistoryEditScope,
 } from "@/features/chat/message-actions/application/messageActions";
 export {
   messageActionsVisibility,

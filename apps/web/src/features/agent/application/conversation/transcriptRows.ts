@@ -18,6 +18,7 @@ import {
 } from "@/features/agent/application/view/runTree";
 import { selectOpenRequests } from "@/features/agent/application/view/openRequests";
 import { hasRunOutcomeDetails } from "@/features/agent/application/view/runOutcome";
+import { sentBlocks } from "@/features/agent/application/view/sentBlocks";
 import {
   hasSettledSteerFeedback,
   steerInputFeedback,
@@ -124,7 +125,7 @@ export function buildTranscriptRows(
   return { rows, cache };
 }
 
-/** The rows before a Run, and the message that opened it if that waits for its reply again. */
+/** The rows before a Run, and the message that opened it if that is sent again. */
 export function rewrittenTranscriptRows(
   rows: readonly TranscriptRow[],
   { runId, resending }: HistoryRewrite,
@@ -137,7 +138,10 @@ export function rewrittenTranscriptRows(
   const index = rows.findIndex((row) => row.message === message);
   const kept = rows.slice(0, index);
   const { facts } = rows[index]!;
-  return resending ? [...kept, { message, facts, runOwner: { kind: "unassigned" } }] : kept;
+  if (!resending) return kept;
+  const { input } = resending;
+  const sent = input ? { ...message, blocks: sentBlocks(input) } : message;
+  return [...kept, { message: sent, facts, runOwner: { kind: "unassigned" } }];
 }
 
 function selectTranscriptMessages(view: AgentSessionView): Message[] {

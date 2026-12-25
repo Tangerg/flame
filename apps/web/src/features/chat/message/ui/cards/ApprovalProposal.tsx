@@ -1,15 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
-import { Activity, type ReactNode, useLayoutEffect, useRef } from "react";
+import { Activity, type ReactNode } from "react";
 import type { Proposal } from "@flame/runtime-client/wire";
 import { isJSONObject, prettyJSON } from "@frame/sdk/json";
 import { describeApprovalRuleTool } from "@/features/agent/public/approvalPolicy";
 import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
-import { useAppearanceProjection, useMotionScale } from "@/lib/appearance";
 import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
 import { Icon, Well } from "@/ui/index";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
+import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { Disclosure, vocab } from "@flame/ui";
 import { color, face, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { shellApprovalPreview } from "./shellApprovalPreview";
@@ -38,41 +38,6 @@ const styles = stylex.create({
   added: { backgroundColor: surface.successSoft, color: color.successSoftForeground },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
-
-function useProposalHeight(step: ApprovalEditField | "read" | "review") {
-  const body = useRef<HTMLDivElement>(null);
-  const height = useRef(0);
-  const appearance = useAppearanceProjection();
-  const scale = useMotionScale();
-  useLayoutEffect(() => {
-    const node = body.current;
-    if (!node || !scale) return;
-    // Track typing and manual resizing without animating either. A mode
-    // change starts at the last painted height, even after a quick Escape.
-    const observer = new ResizeObserver(([entry]) => {
-      height.current = entry!.borderBoxSize[0]!.blockSize;
-    });
-    observer.observe(node);
-    const from = height.current;
-    const to = node.getBoundingClientRect().height;
-    const { fastMs, easeOut } = appearance.read().motion;
-    const transition =
-      from && Math.abs(to - from) > 1
-        ? node.animate(
-            { height: [`${from}px`, `${to}px`], overflow: ["clip", "clip"] },
-            {
-              duration: fastMs * scale,
-              easing: `cubic-bezier(${easeOut.join(",")})`,
-            },
-          )
-        : undefined;
-    return () => {
-      observer.disconnect();
-      transition?.cancel();
-    };
-  }, [step, appearance, scale]);
-  return body;
-}
 
 function Replacement({ before, after }: { before: string; after?: string }) {
   const t = useT();
@@ -145,7 +110,7 @@ export function ApprovalProposal({
   const t = useT();
   const proposal = preview ?? original;
   const step = preview ? "review" : (editing ?? "read");
-  const body = useProposalHeight(step);
+  const body = useStepResize(step);
   const { tool: source, targetLabel, risk } = proposal;
   const tool = {
     name: source.name,

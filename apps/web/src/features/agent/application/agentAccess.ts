@@ -6,7 +6,7 @@ import {
   activeAgentConversation,
   refreshAfterRollback,
   rollbackSessionFromMessage,
-  regenerateSessionRun,
+  resendRunMessage,
 } from "./session/historyActions";
 import { forkSession } from "./session/forkSession";
 import { synchronizeRewrittenSessionView } from "./session/synchronizeRewrittenSessionView";
@@ -89,7 +89,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
       return () => leave.forEach((stop) => stop());
     },
     rollbackSessionFromMessage: rollbackSessionFromMessage.bind(undefined, dependencies),
-    regenerateSessionRun: regenerateSessionRun.bind(undefined, dependencies),
+    resendRunMessage: resendRunMessage.bind(undefined, dependencies),
     synchronizeRewrittenSessionView: synchronizeRewrittenSessionView.bind(undefined, dependencies),
     synchronizeMountedAgentSessions: synchronizeMountedAgentSessions.bind(undefined, dependencies),
     stepActiveAgentSession: stepActiveAgentSession.bind(undefined, dependencies),

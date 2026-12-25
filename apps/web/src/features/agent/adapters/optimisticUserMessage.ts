@@ -4,6 +4,7 @@ import {
   OPTIMISTIC_USER_MESSAGE_PREFIX,
   openingMessageId,
 } from "@/features/agent/application/view/optimisticMessageIdentity";
+import { sentBlocks } from "@/features/agent/application/view/sentBlocks";
 import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 import { ExactSequence } from "@/foundation/exactSequence";
 const optimisticMessageIds = new ExactSequence();
@@ -22,7 +23,7 @@ export function localUserMessage(messageId: string, input: DraftPart[]): Message
     role: "user",
     runId: null,
     createdAt: new Date().toISOString(),
-    blocks: input.map((part) => (part.kind === "text" ? { ...part, status: "complete" } : part)),
+    blocks: sentBlocks(input),
   };
 }
 

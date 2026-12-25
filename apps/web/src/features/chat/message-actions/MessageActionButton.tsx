@@ -1,8 +1,9 @@
 import { type Message } from "@/features/agent/public/sessionView";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
 import { Tooltip, Icon } from "@flame/ui";
-import { type MouseEventHandler } from "react";
+import { type MouseEventHandler, type Ref } from "react";
 interface MessageActionButtonProps {
+  ref?: Ref<HTMLButtonElement>;
   icon: IconName;
   role: Message["role"];
   onClick?: MouseEventHandler<HTMLButtonElement>;

@@ -234,8 +234,12 @@ function useEndHeldThroughLayout(list: ReadingListHandle | null) {
       if (following) return;
       const now = measure();
       const moved = now.height > end.height || now.content < end.content;
-      if (moved && now.top < end.top)
-        queueMicrotask(() => void list.scrollToEnd({ animated: false }));
+      if (!moved || now.top >= end.top) return;
+      queueMicrotask(() => {
+        // Each scroll to the end interrupts the following that it then resumes.
+        if (!list.getState().isFollowingEnd)
+          void list.scrollToEnd({ animated: false });
+      });
     });
     return () => {
       viewport.removeEventListener("scroll", read);

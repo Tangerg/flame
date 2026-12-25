@@ -141,18 +141,12 @@ export class Composer {
     return new Composer(drafts, this.rings, this.activeSessionId, NOT_RECALLING);
   }
 
-  recoverDraft(
-    sessionId: string,
-    recovered: ComposerDraft,
-    newId: () => string,
-    replaceIfUnchanged?: ComposerDraft,
-  ) {
+  recoverDraft(sessionId: string, recovered: ComposerDraft, newId: () => string): Composer | null {
     const current = this.drafts.get(sessionId);
     if (!current) return null;
-    const replaced = current === replaceIfUnchanged;
-    const draft = replaced ? recovered : current.prependRecoveredInput(recovered, newId);
+    const draft = current.prependRecoveredInput(recovered, newId);
     const recall = sessionId === this.activeSessionId ? NOT_RECALLING : this.recall;
-    return { composer: this.replaceDraft(draft, recall, sessionId), replaced };
+    return this.replaceDraft(draft, recall, sessionId);
   }
 
   discardSession(sessionId: string): Composer {

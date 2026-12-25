@@ -28,7 +28,6 @@ export type ComposerDraftRecovery = (
   draftId?: string,
   acknowledge?: () => void,
 ) => boolean;
-export type RequestDraftReplacementConfirmation = (replace: () => boolean) => void;
 export type ComposerFocusPresentation = (focus: () => void, source?: "reference") => void;
 
 export type ComposerPersistenceState =
@@ -53,6 +52,29 @@ export interface HeldReferences {
   subscribe(listener: () => void): () => void;
 }
 
+/** A sent message someone is changing. */
+export interface MessageDraft {
+  readonly draft: ComposerDraft;
+  /** Whether the files go back with the conversation once it is sent. */
+  readonly restoresFiles: boolean;
+}
+
+/** Each is kept until it is sent or given up. */
+export interface MessageDrafts {
+  useDraft(messageId: string): MessageDraft | null;
+  useEditedMessages(sessionId: string): readonly string[];
+  begin(sessionId: string, messageId: string, input: DraftPart[]): void;
+  /** Returns what the draft is now. */
+  change(
+    messageId: string,
+    change: (draft: ComposerDraft) => ComposerDraft,
+  ): ComposerDraft | undefined;
+  setRestoresFiles(messageId: string, restoresFiles: boolean): void;
+  addImageFiles(messageId: string, files: File[]): void;
+  /** Returns what it was. */
+  discard(messageId: string): ComposerDraft | undefined;
+}
+
 // The mounted editor owns the live document; the store keeps its checkpoint.
 export interface ComposerEditor {
   readonly draftKey: string;
@@ -64,6 +86,7 @@ export interface ComposerEditor {
 }
 
 export interface ComposerStatePort {
+  readonly messageDrafts: MessageDrafts;
   focus(): void;
   captureFocus(): () => void;
   // Without an explicit target, capture only a selection still inside the editor.
@@ -93,12 +116,6 @@ export interface ComposerStatePort {
   /** Hands over what was typed when the page turns from one conversation to another. */
   moveDraft(from: string, to: string): void;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
-  replaceDraft(input: DraftPart[], requestConfirmation: RequestDraftReplacementConfirmation): void;
-  beginDraftRecovery(
-    sessionId: string,
-    requestConfirmation: RequestDraftReplacementConfirmation,
-    begin: (recover: ComposerDraftRecovery) => boolean,
-  ): void;
   // The returned function adds to the draft that was current when it was
   // captured and reports false once another draft has replaced it.
   captureAddReference(): (reference: ComposerReference) => boolean;

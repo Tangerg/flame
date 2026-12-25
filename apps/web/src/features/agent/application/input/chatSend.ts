@@ -26,8 +26,8 @@ export function useSubmitChatInput(): SubmitChatInput {
 }
 
 export function useMessageUnderWay(): boolean {
-  const resending = useHistoryRewrite()?.resending === true;
-  return useAgentDependencies().view.useMessageUnderWay() || resending;
+  const resending = useHistoryRewrite()?.resending;
+  return useAgentDependencies().view.useMessageUnderWay() || Boolean(resending);
 }
 
 export function useAgentInputAvailability() {
@@ -47,4 +47,10 @@ export function useAgentInputAvailability() {
     // is stopping.
     pending: Boolean(sessionId) && !editing && !ready && !reason,
   };
+}
+
+/** A message can also go out again during a turn, which is then stopped for it. */
+export function useResendAvailable(): boolean {
+  const { allowed, reason } = useAgentInputAvailability();
+  return allowed || reason === "run_waiting";
 }

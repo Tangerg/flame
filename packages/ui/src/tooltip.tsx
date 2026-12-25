@@ -17,6 +17,7 @@ import { Button, type ButtonProps } from "./button";
 import { composeClassName } from "./class-name";
 import { cssTime } from "./css-variable";
 import { Kbd } from "./kbd";
+import { focusFollowsKeys } from "./keyboard";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
@@ -66,7 +67,12 @@ function TooltipRoot({
     defaultOpen,
     actionsRef,
     onOpenChange: (next, details) => {
-      if (next && canOpen && (!details.trigger || !canOpen(details.trigger))) {
+      const { reason, trigger } = details;
+      if (
+        next &&
+        ((reason === "trigger-focus" && !focusFollowsKeys()) ||
+          (canOpen && (!trigger || !canOpen(trigger))))
+      ) {
         details.cancel();
         return;
       }

@@ -7,7 +7,6 @@ import {
   memo,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,23 +14,23 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { Slot } from "@/extensions/host/Slot";
 import { MessageContext } from "@/features/chat/public/messageContext";
 import {
-  editMessageInComposer,
   messageActionsVisibility,
-  type HistoryEditScope,
+  messageDraftContent,
   type MessageActionsVisibility,
 } from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
-import { useNotifications } from "@/features/notifications/public/notifier";
 import { messageActionMaterialization } from "@/features/chat/message/application/messageBlockModel";
 import { BLOCK_ANCHOR_ATTR } from "@/features/chat/message/application/renderUnitAnchor";
 import { clsx } from "clsx";
-import { useT, type MessageKey } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { stepEnter } from "@/lib/motion";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
+import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
 import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
 import {
@@ -45,8 +44,9 @@ import {
   MessageVisibleMaterialProvider,
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
-import { reveal, useContentVisible } from "@/ui/index";
-import { ConfirmDialog, quoteSourceProps, Tooltip } from "@flame/ui";
+import { reveal } from "@/ui/index";
+import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
+import { quoteSourceProps, Tooltip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -54,88 +54,29 @@ import { RunRecovery } from "@/features/chat/message/ui/RunRecovery";
 import { TurnChanges } from "@/features/chat/message/ui/TurnChanges";
 import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 
-type DraftReplacementScope = "draft" | HistoryEditScope;
-
-const draftReplacementCopy = {
-  draft: { body: "msgActions.replaceDraft.body", confirm: "msgActions.replaceDraft.confirm" },
-  history: {
-    body: "msgActions.replaceDraft.historyBody",
-    confirm: "msgActions.replaceDraft.historyConfirm",
-  },
-  historyAndFiles: {
-    body: "msgActions.replaceDraft.historyFilesBody",
-    confirm: "msgActions.replaceDraft.historyFilesConfirm",
-  },
-} satisfies Record<DraftReplacementScope, { body: MessageKey; confirm: MessageKey }>;
-
-interface DraftReplacement {
-  status: "confirming" | "dismissed" | "confirmed" | "ready";
-  scope: DraftReplacementScope;
-  origin: HTMLElement | null;
-  apply: () => boolean;
-}
-
-// A replacement is confirmed in a dialog and applied only after the dialog and
-// its focus manager are gone, so the Composer can take focus cleanly.
-function useDraftReplacement(column: RefObject<HTMLDivElement | null>) {
-  const t = useT();
-  const { messages } = useNotifications();
-  const visible = useContentVisible();
-  const [replacement, setReplacement] = useState<DraftReplacement | null>(null);
-  useLayoutEffect(() => {
-    if (replacement?.status !== "ready") return;
-    setReplacement(null);
-    if (replacement.apply()) return;
-    const origin = replacement.origin?.isConnected ? replacement.origin : column.current;
-    if (visible && origin && origin.ownerDocument.activeElement === origin.ownerDocument.body)
-      origin.focus({ preventScroll: true });
-    messages.notify("info", t("msgActions.replaceDraft.changed"), { source: "composer" });
-  }, [replacement, messages, t, visible, column]);
-  const confirm = useCallback(
-    (scope: DraftReplacementScope, apply: () => boolean, origin?: HTMLElement) => {
-      setReplacement({ status: "confirming", scope, origin: origin ?? column.current, apply });
-    },
-    [column],
-  );
-  return { replacement, setReplacement, confirm, visible };
-}
-
-function DraftReplacementDialog({
-  replacement,
-  visible,
-  column,
-  onChange,
-}: {
-  replacement: DraftReplacement;
-  visible: boolean;
-  column: RefObject<HTMLDivElement | null>;
-  onChange: (next: DraftReplacement | null) => void;
-}) {
-  const t = useT();
-  const copy = draftReplacementCopy[replacement.scope];
-  return (
-    <ConfirmDialog
-      open={visible && replacement.status === "confirming"}
-      onCancel={() => {
-        if (replacement.status === "confirming") onChange({ ...replacement, status: "dismissed" });
-      }}
-      onOpenChangeComplete={(open) => {
-        if (open) return;
-        onChange(replacement.status === "confirmed" ? { ...replacement, status: "ready" } : null);
-      }}
-      title={t("msgActions.replaceDraft.title")}
-      description={t(copy.body)}
-      confirmLabel={t(copy.confirm)}
-      cancelLabel={t("common.cancel")}
-      destructive
-      finalFocus={
-        replacement.status === "confirmed"
-          ? false
-          : () => (replacement.origin?.isConnected ? replacement.origin : (column.current ?? false))
-      }
-      onConfirm={() => onChange({ ...replacement, status: "confirmed" })}
-    />
-  );
+/** Opens a sent message for changes, and holds them until it is sent again or they are given up. */
+function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow) {
+  const { messageDrafts } = useComposer();
+  const kept = messageDrafts.useDraft(message.id);
+  // On its way out again it shows what was sent. If that fails, its changes are here again.
+  const draft = runOwner.kind === "owned" ? kept : null;
+  const button = useRef<HTMLButtonElement>(null);
+  const opened = useRef(false);
+  const editing = draft !== null;
+  useEffect(() => {
+    opened.current = false;
+  }, [editing]);
+  const edit = useCallback(() => {
+    opened.current = true;
+    messageDrafts.begin(sessionId, message.id, messageDraftContent(message));
+  }, [messageDrafts, sessionId, message]);
+  const cancel = useCallback(() => {
+    flushSync(() => messageDrafts.discard(message.id));
+    button.current?.focus({ preventScroll: true });
+  }, [messageDrafts, message.id]);
+  // A message that scrolls back into view does not take the focus along.
+  const startsSelected = useCallback(() => opened.current, []);
+  return { draft, edit, cancel, startsSelected, button };
 }
 
 // Reclaim only the focus the stream took: a child that had focus and is now
@@ -181,31 +122,34 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
   };
 }
 
-function MessageContentBody({
-  user,
-  itemId,
-  children,
-}: {
-  user: boolean;
-  itemId?: string;
-  children: ReactNode;
-}) {
+function MessageContentBody({ itemId, children }: { itemId?: string; children: ReactNode }) {
   return (
     <div
-      data-user-message-bubble={user ? "" : undefined}
       {...{ [TRANSCRIPT_MESSAGE_ITEM]: itemId }}
       {...MESSAGE_QUOTE_SOURCE}
+      {...KEEPS_LINES}
       className={clsx(
         MESSAGE_CONTENT_CLASS,
-        stylex.props(
-          messageStyles.body,
-          typeStep.prose,
-          user && messageStyles.bubble,
-          user && corner.bubble,
-        ).className,
+        stylex.props(messageStyles.body, typeStep.prose).className,
       )}
     >
       <AnimatePresence initial={false}>{children}</AnimatePresence>
+    </div>
+  );
+}
+
+/** What someone said, on the surface it is also changed on. */
+function Prompt({ editor, body }: { editor?: ReactNode; body: ReactNode }) {
+  const surface = useStepResize(editor ? "edit" : "read");
+  if (!editor && !body) return null;
+  return (
+    <div
+      ref={surface}
+      data-user-message-bubble=""
+      data-reading-focus={editor ? "group" : undefined}
+      {...stylex.props(messageStyles.bubble, corner.bubble, !!editor && messageStyles.bubbleOpen)}
+    >
+      {editor ?? body}
     </div>
   );
 }
@@ -256,32 +200,12 @@ function MessageBlockInner({
   const msg = row.message;
   const isUser = msg.role === "user";
   const t = useT();
-  const composer = useComposer();
   const columnRef = useRef<HTMLDivElement>(null);
   const [retainedActivity, setRetainedActivity] = useState<ReadonlySet<string>>(() => new Set());
-  const {
-    replacement: draftReplacement,
-    setReplacement: setDraftReplacement,
-    confirm: confirmDraftReplacement,
-    visible,
-  } = useDraftReplacement(columnRef);
-  const editInComposer = useCallback(
-    (origin?: HTMLElement) => {
-      editMessageInComposer(composer, msg, (apply) =>
-        confirmDraftReplacement("draft", apply, origin),
-      );
-    },
-    [composer, msg, confirmDraftReplacement],
-  );
+  const { draft: edited, edit, cancel, startsSelected, button } = useMessageEdit(sessionId, row);
   const messageContext = useMemo(
-    () => ({
-      sessionId,
-      message: msg,
-      runActive: isRunning,
-      editInComposer,
-      confirmHistoryEdit: confirmDraftReplacement,
-    }),
-    [sessionId, msg, isRunning, editInComposer, confirmDraftReplacement],
+    () => ({ sessionId, message: msg, runActive: isRunning, edit, editButton: button }),
+    [sessionId, msg, isRunning, edit, button],
   );
 
   const [visibleMaterialOwner] = useState(() => new MessageVisibleMaterialOwner());
@@ -311,15 +235,6 @@ function MessageBlockInner({
       }
     />
   );
-  const dialog = draftReplacement && draftReplacement.status !== "ready" && (
-    <DraftReplacementDialog
-      replacement={draftReplacement}
-      visible={visible}
-      column={columnRef}
-      onChange={setDraftReplacement}
-    />
-  );
-
   const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows, {
     retainedActivity,
     retainActivity(anchor) {
@@ -334,7 +249,6 @@ function MessageBlockInner({
       <MessageContext.Provider value={messageContext}>
         <div className={MESSAGE_CONTENT_CLASS}>{content}</div>
         {outcome}
-        {dialog}
       </MessageContext.Provider>
     );
   }
@@ -355,21 +269,20 @@ function MessageBlockInner({
         isAttached(block) ? [{ id: String(index), block }] : [],
       )
     : [];
-  if (content.length === 0 && attached.length === 0)
+  if (content.length === 0 && attached.length === 0 && !edited)
     return (
       <>
         {changed}
         {outcome}
-        {dialog}
       </>
     );
 
   const body = content.length > 0 && (
-    <MessageContentBody user={isUser} itemId={isUser && msg.runId ? msg.id : undefined}>
+    <MessageContentBody itemId={isUser && msg.runId ? msg.id : undefined}>
       {content}
     </MessageContentBody>
   );
-  const actions = actionsVisibility !== "absent" && (
+  const actions = actionsVisibility !== "absent" && !edited && (
     <MessageActionsRow visibility={actionsVisibility} user={isUser} />
   );
   const messageColumn = (
@@ -390,12 +303,26 @@ function MessageBlockInner({
       </h2>
       {isUser ? (
         <>
-          <div {...stylex.props(reveal.host, messageStyles.prompt)}>
+          <div
+            {...stylex.props(reveal.host, messageStyles.prompt, edited && messageStyles.promptOpen)}
+          >
             <div {...stylex.props(messageStyles.promptContent)}>
-              {attached.length > 0 && (
+              {attached.length > 0 && !edited && (
                 <MessageAttachments items={attached} pictures="small" align="end" />
               )}
-              {body}
+              <Prompt
+                body={body}
+                editor={
+                  edited && (
+                    <MessageEditor
+                      message={msg}
+                      edit={edited}
+                      startsSelected={startsSelected}
+                      onCancel={cancel}
+                    />
+                  )
+                }
+              />
             </div>
             {actions}
           </div>
@@ -422,11 +349,20 @@ function MessageBlockInner({
         owner={visibleMaterialOwner}
         source={acceptedActionMaterialization}
       >
-        <MessageContextMenu msg={msg} label={roleLabel} disabled={!closesReply}>
+        <MessageContextMenu msg={msg} label={roleLabel} disabled={!closesReply || edited !== null}>
           {messageColumn}
         </MessageContextMenu>
-        {isUser && outcome && <div {...stylex.props(messageStyles.unanswered)}>{outcome}</div>}
-        {dialog}
+        {isUser && outcome && (
+          <div
+            {...stylex.props(
+              messageStyles.unanswered,
+              messageStyles.replaceable,
+              edited && messageStyles.replaced,
+            )}
+          >
+            {outcome}
+          </div>
+        )}
       </MessageVisibleMaterialProvider>
     </MessageContext.Provider>
   );

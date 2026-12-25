@@ -1,0 +1,57 @@
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useAppearanceProjection, useMotionScale } from "@/lib/appearance";
+
+/** Marks text inside a surface that changes its width, so that its lines break only once. */
+export const KEEPS_LINES = { "data-keeps-lines": "" };
+
+/**
+ * Carries a surface to the size of its next step, with its end edge in place. Typing and
+ * resizing by hand within a step take effect at once.
+ */
+export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
+  const surface = useRef<HTMLDivElement>(null);
+  const painted = useRef({ width: 0, height: 0 });
+  const appearance = useAppearanceProjection();
+  const scale = useMotionScale();
+  useLayoutEffect(() => {
+    const node = surface.current;
+    if (!node || !scale) return;
+    // A change starts at the last painted size, even one that turns another back half way.
+    const observer = new ResizeObserver(([entry]) => {
+      const { inlineSize: width, blockSize: height } = entry!.borderBoxSize[0]!;
+      painted.current = { width, height };
+    });
+    observer.observe(node);
+    const from = painted.current;
+    const to = node.getBoundingClientRect();
+    const wider = to.width - from.width;
+    const animations: Animation[] = [];
+    if (from.height && (Math.abs(wider) > 1 || Math.abs(to.height - from.height) > 1)) {
+      const { mediumMs, easeOut } = appearance.read().motion;
+      const timing = { duration: mediumMs * scale, easing: `cubic-bezier(${easeOut.join(",")})` };
+      if (Math.abs(wider) > 1) {
+        for (const text of node.querySelectorAll("[data-keeps-lines]")) {
+          const { width } = getComputedStyle(text);
+          animations.push(text.animate({ width: [width, width] }, timing));
+        }
+      }
+      animations.push(
+        node.animate(
+          {
+            width: [`${from.width}px`, `${to.width}px`],
+            maxWidth: ["none", "none"],
+            marginInlineStart: [`${wider}px`, "0px"],
+            height: [`${from.height}px`, `${to.height}px`],
+            overflow: ["clip", "clip"],
+          },
+          timing,
+        ),
+      );
+    }
+    return () => {
+      observer.disconnect();
+      for (const animation of animations) animation.cancel();
+    };
+  }, [step, appearance, scale]);
+  return surface;
+}

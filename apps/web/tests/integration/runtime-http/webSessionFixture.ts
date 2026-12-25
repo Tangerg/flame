@@ -7,6 +7,12 @@ import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeS
 import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { submitComposer } from "@/features/composer/application/submitComposer";
 import type { WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
+import { DraftContent } from "@/features/composer/domain/draft";
+import type { Message } from "@/features/agent/public/sessionView";
+import {
+  messageDraftContent,
+  resendEditedMessage,
+} from "@/features/chat/message-actions/public/messageActions";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
@@ -155,6 +161,25 @@ export function sendWebInput(
     sendInput: (id, input) => submitAgentInput(agent.dependencies, id, input),
     rejectsImages: false,
     readiness: () => "ready",
+  });
+}
+
+/** Opens a sent message, gives it another text and sends it again, as its editor does. */
+export async function resendWebMessage(
+  { agent, notifications }: ReturnType<typeof openWebSession>,
+  { access }: ReturnType<typeof openWebComposer>,
+  message: Message,
+  text: string,
+) {
+  const { messageDrafts } = access;
+  messageDrafts.begin(agent.access.getActiveSessionId(), message.id, messageDraftContent(message));
+  const draft = messageDrafts.change(message.id, (current) =>
+    current.withContent(DraftContent.fromText(text)),
+  );
+  if (!draft) throw new Error("the message is not open for changes");
+  await resendEditedMessage(notifications, agent.access, access, message, {
+    draft,
+    restoresFiles: false,
   });
 }
 

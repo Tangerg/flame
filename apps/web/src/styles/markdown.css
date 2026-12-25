@@ -35,10 +35,11 @@
 [data-slot="message-text"] > .md :is(p, li, blockquote) {
   text-wrap: stable;
 }
-[data-slot="message-text"] > .md {
+[data-slot="message-text"] > .md,
+[data-slot="message-form"] {
   --leading-prose: var(--leading-relaxed);
 }
-[data-slot="message-text"] > .md[data-han] {
+:is([data-slot="message-text"] > .md, [data-slot="message-form"])[data-han] {
   --leading-prose: 1.7;
 }
 [data-slot="message-text"] > .md > p + p,
