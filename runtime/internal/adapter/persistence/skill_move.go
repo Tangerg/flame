@@ -22,7 +22,7 @@ func (b *Bundle) SkillMoves(encode func(error) ([]byte, error)) *SkillMoveStore 
 
 func (s *SkillMoveStore) Prepare(ctx context.Context, move skillauthoring.LifecycleMove) error {
 	return s.db.independent(ctx, func(tx context.Context) error {
-		_, claimed, err := s.receipts.Claim(tx, move.Receipt, operation.WorkflowSettlement)
+		_, claimed, err := s.receipts.Claim(tx, move.Receipt, operation.WorkflowSettlement, nil)
 		if err != nil {
 			return err
 		}

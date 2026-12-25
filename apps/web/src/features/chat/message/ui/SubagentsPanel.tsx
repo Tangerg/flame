@@ -61,7 +61,6 @@ import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
 import { ReplyWait } from "./ReplyWait";
 import { readingColumn as rc } from "./readingColumn";
-import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 import {
   isSubagentStopButton,
@@ -516,7 +515,7 @@ function SubagentTranscript({
   );
   const outcome = narrative.run.outcome;
   const failure = isAgentRunFailure(outcome) ? outcome : null;
-  const hasRunDetails = Boolean(failure || summary.detail || outcome?.unresolvedEffects?.length);
+  const hasRunDetails = Boolean(failure || summary.detail);
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const request =
@@ -571,14 +570,9 @@ function SubagentTranscript({
                 {failure ? (
                   <ChildFailureDetails run={narrative.run} outcome={failure} />
                 ) : (
-                  <>
-                    {summary.detail && (
-                      <div {...stylex.props(typeStep.uiSm, toneInk[summary.ink])}>
-                        <RecordBody>{summary.detail}</RecordBody>
-                      </div>
-                    )}
-                    <UnresolvedRunEffects outcome={outcome} />
-                  </>
+                  <div {...stylex.props(typeStep.uiSm, toneInk[summary.ink])}>
+                    <RecordBody>{summary.detail}</RecordBody>
+                  </div>
                 )}
               </div>
             )}

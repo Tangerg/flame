@@ -153,7 +153,9 @@ export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
 }
 
 export function toolGroupNeedsAttention(tools: readonly ToolCall[]): boolean {
-  return tools.some((tool) => tool.status === "running" || tool.status === "err");
+  return tools.some(
+    ({ status }) => status === "running" || status === "err" || status === "unknown",
+  );
 }
 
 function text(value: string | undefined): ToolDetail | undefined {

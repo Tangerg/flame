@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 	otelagent "github.com/Tangerg/scope/otel/agent"
@@ -54,7 +53,6 @@ type interactionSession struct {
 	selectedChat           modeladapter.SelectedChat
 	modelEvidence          interactionModelEvidence
 	callComposition        interactionCallComposition
-	effectFailures         interactionEffectFailures
 	segmentClock           interactionSegmentClock
 	telemetry              *otelagent.Observer
 	observations           *taskgroup.Group
@@ -82,7 +80,6 @@ type interactionState struct {
 	cancellationsInFlight int
 	subtreeChange         *interactionWaitingSubtreeChange
 	subtreePrepared       chan struct{}
-	unknownReported       bool
 	deployments           *interactionDeploymentSet
 	delegateCalls         map[delegateCallIdentity]*managedDelegateCall
 	delegateChildren      map[scoperun.ProcessID]*managedDelegateCall
@@ -332,9 +329,8 @@ func (i *interactionSession) await() {
 	result, err := i.awaitExit(joinCtx, i.state.process)
 	i.stopReconciliation()
 	if err == nil {
-		ending := i.endingForProcess(result.ProcessID(), result.Termination())
 		i.modelFailures.forget(result.ProcessID())
-		if ending.Outcome() == runoutcome.Completed {
+		if result.Termination().Status() == scoperun.StatusCompleted {
 			i.maintainCompletedRoot()
 		}
 	} else {
@@ -350,12 +346,12 @@ func (i *interactionSession) reportProjectionFailure(err error) {
 }
 
 func (i *interactionSession) publishProjectionFailure(cause error) {
-	if detail, stopped := writerFailure(cause); stopped {
-		if err := i.publishRuntimeFailure(cause, detail); err == nil {
+	if writerFailed(cause) {
+		err := i.publishRuntimeFailure(cause)
+		if err == nil {
 			return
-		} else {
-			cause = errors.Join(cause, err)
 		}
+		cause = errors.Join(cause, err)
 	}
 	failure := run.Failure{
 		Kind:   run.FailureInternal,

@@ -32,11 +32,10 @@ export const RELEASE_TASK_WORKTREE = "tasks.release";
 
 export type JournalMethod = WireMethodName | "content.stage";
 
-export type RuntimeCommandMethod = {
-  [M in WireMutationMethodName]: (typeof WIRE_METHOD_POLICY)[M]["idempotency"] extends "ownerRun"
-    ? never
-    : M;
-}[WireMutationMethodName];
+export type RuntimeCommandMethod = Exclude<
+  WireMutationMethodName,
+  `runs.${RunCommand["operation"]}`
+>;
 
 export interface MutationKey {
   readonly namespace: string;
@@ -48,10 +47,11 @@ export interface PendingRuntimeCommand extends MutationKey {
 }
 
 function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandMethod {
-  if (typeof value !== "string" || !Object.hasOwn(WIRE_METHOD_POLICY, value)) return false;
-  const method = value as WireMethodName;
   return (
-    wireMethodRequiresIdempotency(method) && WIRE_METHOD_POLICY[method].idempotency !== "ownerRun"
+    typeof value === "string" &&
+    Object.hasOwn(WIRE_METHOD_POLICY, value) &&
+    wireMethodRequiresIdempotency(value as WireMethodName) &&
+    !runCommand.options.some(({ shape }) => value === `runs.${shape.operation.value}`)
   );
 }
 

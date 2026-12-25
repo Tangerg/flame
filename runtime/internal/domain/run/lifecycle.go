@@ -1,7 +1,6 @@
 package run
 
 import (
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -32,10 +31,9 @@ type ActiveSegment struct {
 type Parked struct{}
 
 type Termination struct {
-	Ending            Ending
-	UnresolvedEffects []UnresolvedEffect
-	FinishedAt        time.Time
-	MessageMark       MessageMark
+	Ending      Ending
+	FinishedAt  time.Time
+	MessageMark MessageMark
 }
 
 func (ActiveSegment) state() State { return Running }
@@ -43,6 +41,5 @@ func (Parked) state() State        { return Waiting }
 func (Termination) state() State   { return Finished }
 
 func (t Termination) equal(other Termination) bool {
-	return t.Ending == other.Ending && t.FinishedAt.Equal(other.FinishedAt) &&
-		t.MessageMark == other.MessageMark && slices.Equal(t.UnresolvedEffects, other.UnresolvedEffects)
+	return t.Ending == other.Ending && t.FinishedAt.Equal(other.FinishedAt) && t.MessageMark == other.MessageMark
 }

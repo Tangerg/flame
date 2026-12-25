@@ -70,7 +70,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
         items: [
           expect.objectContaining({
             status: "finished",
-            outcome: { kind: "canceled", unresolved: [] },
+            outcome: { kind: "canceled" },
           }),
         ],
       });
@@ -158,7 +158,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
           expect.objectContaining({
             id: runId,
             status: "finished",
-            outcome: { kind: "completed", unresolved: [] },
+            outcome: { kind: "completed" },
           }),
         ],
       });

@@ -17,12 +17,13 @@ import (
 type Info struct {
 	AnnotationCount int64
 	CatalogEntry
-	Project              project.Project
-	Policy               approvals.Policy
-	Plan                 plan.Current
-	Goal                 *goal.Goal
-	Maintenance          *Maintenance
-	HasUnresolvedEffects bool
+	Project     project.Project
+	Policy      approvals.Policy
+	Plan        plan.Current
+	Goal        *goal.Goal
+	Maintenance *Maintenance
+	// Calls that may have taken effect and that nobody has acknowledged.
+	Unresolved []transcript.Item
 }
 
 // A Goal may queue behind the current root, but it cannot cross a history
@@ -31,7 +32,7 @@ func (i Info) CheckExecution() error {
 	if i.Maintenance != nil {
 		return ErrMaintenancePending
 	}
-	if i.HasUnresolvedEffects {
+	if len(i.Unresolved) > 0 {
 		return ErrUnresolvedHistory
 	}
 	return i.Project.CheckWork()

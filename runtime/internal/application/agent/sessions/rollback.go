@@ -17,7 +17,7 @@ type RollbackResult struct {
 	Opening     *InputRecord
 }
 
-func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID, basis RestoreBasis, complete operation.Reply[RollbackResult]) error {
+func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID, basis HistoryBasis, complete operation.Reply[RollbackResult]) error {
 	release, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err

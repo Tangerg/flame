@@ -10,6 +10,10 @@ import {
   selectRootNarrativeMessages,
   selectRootRollbackBoundary,
 } from "@/features/agent/application/view/runTree";
+import {
+  selectUnknownOutcomes,
+  type UnknownOutcome,
+} from "@/features/agent/application/view/unknownOutcomes";
 import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 import { hasSettledSteerFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import {
@@ -134,6 +138,11 @@ export function createAgentViewSelectors(
     return useMemo(() => selectRootNarrativeMessages(view), [view]);
   }
 
+  function useUnknownOutcomes(): readonly UnknownOutcome[] {
+    const view = useActiveAgentView((current) => current);
+    return useMemo(() => selectUnknownOutcomes(view), [view]);
+  }
+
   function useSteerInputs(): Message[] {
     const messages = useActiveAgentView((view) => view.messages);
     return useMemo(
@@ -208,6 +217,7 @@ export function createAgentViewSelectors(
     useStopAction,
     useInputTarget,
     useRootNarrativeMessages,
+    useUnknownOutcomes,
     useSteerInputs,
     useTranscriptRows,
     useHistoryId: () => useActiveAgentView((view) => view.historyId),

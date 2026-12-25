@@ -18,12 +18,12 @@ type Registry struct {
 }
 
 type Method struct {
-	Meta         MethodMeta
-	invoke       func(*Handler, context.Context, any) rawResult
-	prepare      func(*Handler, context.Context, any) (*Method, error)
-	ownedReplay  ownedReplay
-	dispatchLoss error
-	plugin       plugins.Call
+	Meta        MethodMeta
+	invoke      func(*Handler, context.Context, any) rawResult
+	prepare     func(*Handler, context.Context, any) (*Method, error)
+	ownedReplay ownedReplay
+	external    bool
+	plugin      plugins.Call
 }
 
 type rawResult struct {
@@ -112,11 +112,8 @@ func (r *Registry) runCommand[Params, Response any](meta MethodMeta, call func(*
 }
 
 // The endpoint only dispatches a value inspected or decoded as Meta.Params.
-func (r *Registry) external[Params any](meta MethodMeta, loss protocol.ProblemKind, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {
-	if protocol.ProblemScope(loss.Code()) == protocol.ProblemMethod && !slices.Contains(meta.Errors, loss) {
-		meta.Errors = append(slices.Clone(meta.Errors), loss)
-	}
-	r.command(meta, settle).dispatchLoss = loss
+func (r *Registry) external[Params any](meta MethodMeta, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {
+	r.command(meta, settle).external = true
 }
 
 // Register a single invocation path for each kind of receipt owner.

@@ -298,6 +298,9 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		tool.Status = conversation.ToolCanceled
 	case protocol.ItemFailed:
 		tool.Status = conversation.ToolError
+		if body.Problem != nil && body.Problem.Code == protocol.ProblemOutcomeUnknown {
+			tool.Status = conversation.ToolUnknown
+		}
 	default:
 		return tool, runtimeContractViolation("unknown tool state %q", item.State)
 	}

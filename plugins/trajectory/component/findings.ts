@@ -49,10 +49,7 @@ function rowProblems(row: ObservationRow, t: Translate) {
 
 /** Why the record needs a look. */
 export const problems = (row: ObservationRow, t: Translate) =>
-  [
-    ...rowProblems(row, t),
-    ...row.trace.effects.map((effect) => effect.problem?.message),
-  ].filter((message) => message !== undefined);
+  rowProblems(row, t).filter((message) => message !== undefined);
 
 const TOKENS = [
   ["input", "fact.inputTokens"],

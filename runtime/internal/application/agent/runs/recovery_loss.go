@@ -42,6 +42,7 @@ func recoverLostTree(
 	finishedAt time.Time,
 	ending rundomain.Lost,
 	models []ModelInvocationRecovery,
+	tools []ToolInvocationRecovery,
 	independent []modelref.EndpointObservation,
 ) (LostTreeRecovery, error) {
 	lost := LostTreeRecovery{
@@ -55,7 +56,13 @@ func recoverLostTree(
 			if item.RunID() != active.ID() || item.Status() != transcript.ItemRunning {
 				continue
 			}
-			itemReplacement, err := item.AbandonToolCall(UnansweredToolCall(ending), finishedAt)
+			failure := AbandonedToolCall(ending)
+			for _, open := range tools {
+				if open.ItemID == item.ID() {
+					failure = open.lost(ending)
+				}
+			}
+			itemReplacement, err := item.AbandonToolCall(failure, finishedAt)
 			if err != nil {
 				return LostTreeRecovery{}, fmt.Errorf("runs: recover lost Item %q: %w", item.ID(), err)
 			}

@@ -13,6 +13,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type toolCallCapture struct {
@@ -34,7 +35,7 @@ type toolCallCaptureWire struct {
 	ToolName          string               `json:"toolName"`
 	Title             string               `json:"title,omitempty"`
 	Arguments         tool.Arguments       `json:"arguments"`
-	SafetyClass       tool.SafetyClass     `json:"safetyClass"`
+	Effect            toolcontract.Effect  `json:"effect"`
 }
 
 func (t toolCallCapture) wire() toolCallCaptureWire {
@@ -43,7 +44,7 @@ func (t toolCallCapture) wire() toolCallCaptureWire {
 		Receipt: t.Receipt, ProcessID: t.ProcessID,
 		CallID: start.CallID, ModelCallSequence: start.ModelCallSequence, ToolCallIndex: start.ToolCallIndex,
 		SourceCallID: start.SourceCallID, Source: start.Source, SourceFingerprint: start.SourceFingerprint, ToolName: start.ToolName, Title: start.Title,
-		Arguments: start.Input.Arguments(), SafetyClass: start.SafetyClass,
+		Arguments: start.Input.Arguments(), Effect: start.Effect,
 	}
 }
 
@@ -53,7 +54,7 @@ func (w toolCallCaptureWire) capture(member scoperun.ProcessID) toolCallCapture 
 		Start: runs.ToolCallStarted{
 			CallID: w.CallID, ModelCallSequence: w.ModelCallSequence, ToolCallIndex: w.ToolCallIndex,
 			SourceCallID: w.SourceCallID, Source: w.Source, SourceFingerprint: w.SourceFingerprint, ToolName: w.ToolName, Title: w.Title,
-			Input: transcript.AdmittedInput(w.Arguments), SafetyClass: w.SafetyClass,
+			Input: transcript.AdmittedInput(w.Arguments), Effect: w.Effect,
 		},
 	}
 }
@@ -102,6 +103,9 @@ func (t toolCallCapture) validate() error {
 		if err := t.Receipt.validate(t.ProcessID, t.Start.Source); err != nil {
 			return err
 		}
+	}
+	if !t.Start.Effect.Valid() {
+		return errors.New("execution: invalid captured Tool effect")
 	}
 	if _, rejected := t.Start.Input.Rejected(); rejected {
 		return errors.New("execution: captured Tool input was never admitted")
@@ -162,9 +166,8 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 		}
 	}
 	published := *presentation
-	if kind := call.failureKind(); kind != "" {
-		detail, _ := entry.Result.Output.Text()
-		published.Failure = &tool.Failure{Kind: kind, Detail: detail}
+	if failure := call.failure(); failure != nil {
+		published.Failure = failure
 	}
 	encoded, err := json.Marshal(entry, json.Deterministic(true))
 	if err != nil {
@@ -215,12 +218,13 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 	for ref, observed := range deployments.toolGroups[group].observed {
 		if definition := observed.Definition(); definition.Name == proposed.Name {
 			start.Source, start.SourceFingerprint, start.Title = ref, observed.sourceFingerprint, definition.Title
+			start.Effect = observed.contract.Effect()
 			break
 		}
 	}
 	if len(deployments.delegatesByParent) > 0 && proposed.Name == deployments.delegateSource.ModelName() {
 		name, _ := deployments.delegateSource.BuiltIn()
-		start.Source, start.Title = deployments.delegateSource, name.Title()
+		start.Source, start.Title, start.Effect = deployments.delegateSource, name.Title(), toolcontract.EffectSafe
 	}
 	return start, nil, nil
 }

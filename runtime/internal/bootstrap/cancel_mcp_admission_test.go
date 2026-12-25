@@ -4,13 +4,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T) {
+func TestWaitingChildCancellationWaitsForItsOriginalMCP(t *testing.T) {
 	upstream := newHeldMCPReconnect(t, acceptedCrashMCPTool)
 	defer upstream.release()
 	cfg := testRuntimeConfig(t)
@@ -41,36 +40,26 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 		t.Fatal("the root Run asked the child's question")
 	}
 	request := cancelRequest(t, r.api, interruption.RunID, waitingChildRecoveryReason)
-	options := protocol.CommandOptions{IdempotencyKey: waitingChildRecoveryKey}
 
 	r.close()
 	upstream.cold.Store(true)
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to enter the held transport")
-	result := r.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
-	if result.Failure == nil {
-		t.Fatalf("cancellation was admitted while the original source was still connecting: %+v", result.Value)
+	reply, err := stopRun(ctx, r.Instance, request, stopKey(waitingChildRecoveryKey))
+	failure, ok := errors.AsType[protocol.Failure](err)
+	if !ok || !errors.Is(failure, protocol.ErrUnavailable) || failure.Problem().Recovery != protocol.RecoverWait ||
+		failure.Problem().Recorded == nil || !*failure.Problem().Recorded {
+		t.Fatalf("the stop does not say that it waits for the original tools: %+v, %v", reply, err)
 	}
-	firstFailure := result.Failure
 	stillOpen, err := r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: opening.RunID})
 	if err != nil || len(stillOpen.Data) != 1 || stillOpen.Data[0].ItemID != interruption.ItemID {
-		t.Fatalf("a pre-admission refusal changed the waiting tree: %+v, %v", stillOpen, err)
+		t.Fatalf("the stop changed the waiting tree without its tools: %+v, %v", stillOpen, err)
 	}
 
 	upstream.release()
 	r.poMCPTools(&server, continuationMCPToolReady)
-	result = r.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
-	if result.Failure != nil {
-		t.Fatalf("original key replayed the transient failure after the source connected: before=%v, after=%v", firstFailure, result.Failure)
-	}
-	problem := firstFailure.Problem()
-	if !errors.Is(firstFailure, protocol.ErrUnavailable) || problem.Recovery != protocol.RecoverWait || problem.Recorded == nil || *problem.Recorded {
-		t.Fatalf("waiting for the original tool must leave cancellation unregistered and retryable: %+v", problem)
-	}
-	canceled := result.Value.(*protocol.Cancellation)
-	if canceled.State != protocol.CancellationAlreadyEnded || canceled.RunID != interruption.RunID || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
-		t.Fatalf("retry did not cancel the original child: %+v", canceled)
-	}
+	reply, err = stopRun(ctx, r.Instance, request, stopKey(waitingChildRecoveryKey))
+	requireStopEnded(t, reply, err, interruption.RunID, runoutcome.Canceled, waitingChildRecoveryReason)
 	waitForProtocolRunTerminal(t, ctx, r.api, opening.RunID)
 	parent, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, opening.RunID))
 	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Completed {

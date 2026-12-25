@@ -6,12 +6,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
@@ -19,12 +16,11 @@ import (
 )
 
 const (
-	idempotencyPendingResponse     = "pending_response"
-	idempotencyResponse            = "response"
-	idempotencyRunAcceptance       = "run_acceptance"
-	idempotencyPlugin              = "plugin"
-	idempotencyExpired             = "expired"
-	idempotencyCancellationRefusal = "cancellation_refusal"
+	idempotencyPendingResponse = "pending_response"
+	idempotencyResponse        = "response"
+	idempotencyRunAcceptance   = "run_acceptance"
+	idempotencyPlugin          = "plugin"
+	idempotencyExpired         = "expired"
 )
 
 type idempotencyStore struct {
@@ -60,10 +56,8 @@ func (i *idempotencyStore) Transact(ctx context.Context, write func(context.Cont
 	return i.db.write(ctx, write)
 }
 
-var expiringRecordKinds = []any{idempotencyResponse, idempotencyCancellationRefusal}
-
 func expiredRecord(kind string, expiry sql.NullInt64) bool {
-	return kind == idempotencyExpired || (expiry.Valid && slices.Contains(expiringRecordKinds, any(kind)) && expiry.Int64 <= time.Now().UnixMilli())
+	return kind == idempotencyExpired || kind == idempotencyResponse && expiry.Int64 <= time.Now().UnixMilli()
 }
 
 func (i *idempotencyStore) Lookup(ctx context.Context, key, fingerprint string) (operation.ReplayRecord, bool, error) {
@@ -112,8 +106,6 @@ func readReplayRecord(row *framesqlite.Row, key, fingerprint string) (operation.
 		record.Payload = payload
 	case idempotencyPendingResponse:
 		record.Settlement = payload
-	case idempotencyCancellationRefusal:
-		record.Refusal = cancellationRefusal(payload).cause()
 	case idempotencyRunAcceptance:
 	default:
 		return operation.ReplayRecord{}, false, fmt.Errorf("sqlite: unknown idempotency record kind %q", kind)
@@ -125,7 +117,7 @@ func readReplayRecord(row *framesqlite.Row, key, fingerprint string) (operation.
 // caller's transaction is live would deadlock. A pending reservation never expires
 // on wall time: releasing it could re-execute a mutation that committed before a
 // crash.
-func (i *idempotencyStore) Claim(ctx context.Context, claim operation.ReplayClaim, settlement operation.SettlementOwner) (record operation.ReplayRecord, claimed bool, err error) {
+func (i *idempotencyStore) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner, settlement []byte) (record operation.ReplayRecord, claimed bool, err error) {
 	if claim.Key == "" || claim.Fingerprint == "" {
 		return operation.ReplayRecord{}, false, errors.New("sqlite: an idempotency claim requires its key and fingerprint")
 	}
@@ -135,24 +127,15 @@ func (i *idempotencyStore) Claim(ctx context.Context, claim operation.ReplayClai
 		// A delayed copy must never turn into a second write after its reply expires.
 		if _, execContextErr := db.ExecContext(ctx, `UPDATE idempotency_records
 			SET kind = ?, fingerprint = '', method = '', request_id = '', decided_at = 0, payload = NULL, expires_at = NULL
-			WHERE kind IN (`+placeholders(len(expiringRecordKinds))+`) AND expires_at <= ?`,
-			slices.Concat([]any{idempotencyExpired}, expiringRecordKinds, []any{now.UnixMilli()})...); execContextErr != nil {
+			WHERE kind = ? AND expires_at <= ?`, idempotencyExpired, idempotencyResponse, now.UnixMilli()); execContextErr != nil {
 			return fmt.Errorf("sqlite: prune idempotency records: %w", execContextErr)
-		}
-		kind, payload, owner := idempotencyPendingResponse, []byte{}, claim.RunID
-		refusal, err := i.refuseLateCancellation(ctx, claim.RunID)
-		if err != nil {
-			return err
-		}
-		if refusal != "" {
-			kind, payload, owner = idempotencyCancellationRefusal, []byte(refusal), identity.RunID{}
 		}
 		origin := operation.OriginatingCommand(ctx)
 		res, execContextErr := db.ExecContext(ctx, `INSERT INTO idempotency_records(
-				key, kind, fingerprint, payload, expires_at, material_run_id, method, request_id, decided_at,settlement_owner
-			) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?,?)
-			ON CONFLICT(key) DO NOTHING`, claim.Key, kind, claim.Fingerprint, payload,
-			now.Add(operation.ReplayRetention).UnixMilli(), owner, origin.Method, origin.RequestID, now.UnixMilli(), settlement)
+				key, kind, fingerprint, payload, expires_at, method, request_id, decided_at,settlement_owner
+			) VALUES (?, ?, ?, COALESCE(?, X''), ?, ?, ?, ?,?)
+			ON CONFLICT(key) DO NOTHING`, claim.Key, idempotencyPendingResponse, claim.Fingerprint, settlement,
+			now.Add(operation.ReplayRetention).UnixMilli(), origin.Method, origin.RequestID, now.UnixMilli(), owner)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: insert idempotency claim: %w", execContextErr)
 		}
@@ -160,8 +143,8 @@ func (i *idempotencyStore) Claim(ctx context.Context, claim operation.ReplayClai
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: inspect idempotency claim: %w", execContextErr)
 		}
-		if changed != 0 && kind == idempotencyPendingResponse {
-			record, claimed = operation.ReplayRecord{Key: claim.Key, Fingerprint: claim.Fingerprint}, true
+		if changed != 0 {
+			record, claimed = operation.ReplayRecord{Key: claim.Key, Fingerprint: claim.Fingerprint, Settlement: settlement}, true
 			return nil
 		}
 		row := db.QueryRowContext(ctx, `SELECT kind, fingerprint, payload, expires_at FROM idempotency_records WHERE key = ?`, claim.Key)
@@ -181,30 +164,8 @@ func (i *idempotencyStore) Claim(ctx context.Context, claim operation.ReplayClai
 	return record, claimed, nil
 }
 
-func (i *idempotencyStore) StageSettlement(ctx context.Context, record operation.ReplayRecord) error {
-	if len(record.Settlement) == 0 || len(record.Payload) != 0 {
-		return errors.New("sqlite: a staged settlement requires its unfinished work")
-	}
-	return i.db.write(ctx, func(ctx context.Context) error {
-		result, err := i.db.connection(ctx).ExecContext(ctx, `UPDATE idempotency_records
-		  SET payload = ? WHERE key = ? AND fingerprint = ? AND kind = ? AND length(payload) = 0`,
-			record.Settlement, record.Key, record.Fingerprint, idempotencyPendingResponse)
-		if err != nil {
-			return fmt.Errorf("sqlite: stage idempotency settlement: %w", err)
-		}
-		changed, err := result.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect idempotency settlement: %w", err)
-		}
-		if changed != 1 {
-			return operation.ErrClaimLost
-		}
-		return nil
-	})
-}
-
 func (i *idempotencyStore) Complete(ctx context.Context, record operation.ReplayRecord) (operation.ReplayRecord, error) {
-	if len(record.Payload) == 0 || record.Refusal != nil {
+	if len(record.Payload) == 0 {
 		return operation.ReplayRecord{}, errors.New("sqlite: an idempotency completion requires its encoded outcome")
 	}
 	var settled operation.ReplayRecord
@@ -215,7 +176,7 @@ func (i *idempotencyStore) Complete(ctx context.Context, record operation.Replay
 			expected = []byte{}
 		}
 		res, err := i.db.connection(ctx).ExecContext(ctx, `UPDATE idempotency_records
-		 SET kind = ?, payload = ?, decided_at = CASE WHEN settlement_owner = 'local' THEN ? ELSE decided_at END, expires_at = ?, material_run_id = NULL
+		 SET kind = ?, payload = ?, decided_at = CASE WHEN settlement_owner = 'local' THEN ? ELSE decided_at END, expires_at = ?
 		 WHERE key = ? AND fingerprint = ? AND kind = ? AND payload = ?`,
 			idempotencyResponse, record.Payload, now.UnixMilli(), now.Add(operation.ReplayRetention).UnixMilli(),
 			record.Key, record.Fingerprint, idempotencyPendingResponse, expected)
@@ -231,8 +192,7 @@ func (i *idempotencyStore) Complete(ctx context.Context, record operation.Replay
 			return nil
 		}
 		row := i.db.connection(ctx).QueryRowContext(ctx, `SELECT kind, fingerprint, payload, expires_at FROM idempotency_records
-			WHERE key = ? AND kind IN (`+placeholders(len(expiringRecordKinds))+`) AND expires_at > ?`,
-			slices.Concat([]any{record.Key}, expiringRecordKinds, []any{now.UnixMilli()})...)
+			WHERE key = ? AND kind = ? AND expires_at > ?`, record.Key, idempotencyResponse, now.UnixMilli())
 		prior, found, err := readReplayRecord(row, record.Key, record.Fingerprint)
 		if err != nil {
 			return fmt.Errorf("sqlite: inspect completed idempotency claim: %w", err)
@@ -240,8 +200,7 @@ func (i *idempotencyStore) Complete(ctx context.Context, record operation.Replay
 		if !found {
 			return operation.ErrClaimLost
 		}
-		if prior.Refusal != nil && len(record.Settlement) != 0 ||
-			prior.Refusal == nil && !bytes.Equal(prior.Payload, record.Payload) {
+		if !bytes.Equal(prior.Payload, record.Payload) {
 			return operation.ErrOutcomeConflict
 		}
 		settled = prior

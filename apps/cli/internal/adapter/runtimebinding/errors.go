@@ -83,7 +83,6 @@ func classifyError(err error) error {
 		{protocol.ErrNotFound, conversation.ErrNotFound},
 		{protocol.ErrRequestClosed, conversation.ErrRequestClosed},
 		{protocol.ErrRunWaiting, conversation.ErrRunWaiting},
-		{protocol.ErrRunFinished, conversation.ErrRunFinished},
 		{protocol.ErrSessionBusy, conversation.ErrSessionBusy},
 		{protocol.ErrSourceChanged, conversation.ErrPluginChanged},
 		{protocol.ErrVersionConflict, conversation.ErrRevisionConflict},

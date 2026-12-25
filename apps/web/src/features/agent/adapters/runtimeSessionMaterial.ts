@@ -257,6 +257,7 @@ async function materialize(
     ...history,
     historyId: key.historyId,
     start: current.start,
+    unresolved: current.unresolved,
     openSet,
     inputs,
     ...(plan ? { plan: { version: plan.version, steps: plan.steps } } : {}),

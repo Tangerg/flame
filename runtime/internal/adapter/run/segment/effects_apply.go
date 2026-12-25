@@ -31,7 +31,6 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 		e.closeToolRound,
 		e.applyModelInvocations,
 		e.applyRun,
-		recordChildCancellation,
 		e.recordRunCommit,
 	} {
 		if err := apply(ctx, commit); err != nil {
@@ -59,7 +58,7 @@ func (e *Effects) closeToolRound(ctx context.Context, commit runs.EventCommit) e
 	var closure []chat.Message
 	if ends {
 		ending, _ := commit.Run.Ending()
-		closure, err = runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest}, ending)
+		closure, err = runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest}, ending, commit.UnansweredToolCalls())
 	} else {
 		closure, err = runs.SettledToolRound(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest})
 	}
@@ -95,13 +94,6 @@ func (e *Effects) appendConversation(ctx context.Context, sessionID identity.Ses
 	}
 	if err := e.conversation.Write(ctx, sessionID, messages...); err != nil {
 		return fmt.Errorf("segment: append conversation messages: %w", err)
-	}
-	return nil
-}
-
-func recordChildCancellation(ctx context.Context, commit runs.EventCommit) error {
-	if err := commit.RecordChildCancellation(ctx); err != nil {
-		return fmt.Errorf("segment: record confirmed active child cancellation: %w", err)
 	}
 	return nil
 }
@@ -165,11 +157,8 @@ func (e *Effects) terminalize(ctx context.Context, commit runs.EventCommit) erro
 	if err != nil {
 		return err
 	}
-	if err := e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID, commit.WinningCancellationKey()); err != nil {
+	if err := e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID); err != nil {
 		return err
-	}
-	if err := commit.RecordRootCancellation(ctx, finished); err != nil {
-		return fmt.Errorf("segment: record confirmed root cancellation: %w", err)
 	}
 	if finished.Lineage().IsChild() {
 		return nil

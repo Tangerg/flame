@@ -260,6 +260,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 	}
 	sessionDependencies := sessions.Dependencies{
 		Sessions:              cfg.stores.Sessions,
+		Transcript:            cfg.stores.Transcript,
 		Interrupts:            cfg.stores.Interrupts,
 		Runs:                  cfg.stores.Runs,
 		Snapshots:             sessionStores,

@@ -20,11 +20,8 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 	ctx context.Context,
 	ref runs.ExecutorRef,
 	memberID string,
-	cancellation runs.CancellationID,
+	reason string,
 ) error {
-	if cancellation.IsZero() {
-		return errors.New("execution: child cancellation identity is required")
-	}
 	session, err := i.session(ref)
 	if err != nil {
 		return err
@@ -38,9 +35,7 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 		return err
 	}
 	defer session.releaseSubtreeCancellation()
-	if err := root.Cancel(runExecutionContext(ctx, session.scope, session.start), scoperun.Cancellation{
-		Target: processID, Reason: runCancellationStopReason, CorrelationID: cancellation.String(),
-	}); err != nil {
+	if err := root.Cancel(runExecutionContext(ctx, session.scope, session.start), stopCancellation(processID, reason)); err != nil {
 		return fmt.Errorf("execution: cancel running Interaction member %s: %w", processID, err)
 	}
 	return nil
@@ -163,39 +158,6 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 		return strings.Compare(left.RequestID, right.RequestID)
 	})
 	return interruptions, nil
-}
-
-// unknownEffectIDs finds the Effects the tree cannot continue without. A process
-// that has ended waits for no model reply.
-func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.EffectID, error) {
-	if i.state.processHandle() == nil {
-		return nil, runs.ErrExecutorNotLive
-	}
-	inspection, err := i.inspectCommittedTree(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]scoperun.EffectID, 0)
-	for _, member := range inspection.Processes {
-		if member.Status.Terminal() {
-			continue
-		}
-		for _, pending := range member.PendingEffects {
-			if pending.Outcome.Status() != scoperun.SettlementStatusUnknown {
-				continue
-			}
-			effect, err := i.observeUnresolvedEffect(pending)
-			if err != nil {
-				return nil, err
-			}
-			if member.Status != scoperun.StatusDraining || effect.modelCallID == "" {
-				ids = append(ids, effect.id)
-			}
-		}
-	}
-	slices.SortFunc(ids, scoperun.EffectID.Compare)
-	ids = slices.Compact(ids)
-	return ids, nil
 }
 
 // resumeTree ends the pause that holds the tree, which one at the root does for

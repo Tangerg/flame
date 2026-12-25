@@ -47,8 +47,11 @@ func (target DeleteTarget) check(entry Info) error {
 	if entry.Maintenance != nil {
 		return ErrMaintenancePending
 	}
-	if entry.ActiveRoot != nil || entry.Goal != nil || entry.HasUnresolvedEffects {
+	if entry.ActiveRoot != nil || entry.Goal != nil {
 		return run.ErrSessionBusy
+	}
+	if len(entry.Unresolved) > 0 {
+		return ErrUnresolvedHistory
 	}
 	var latest identity.RunID
 	if entry.LastRoot != nil {

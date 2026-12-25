@@ -11,11 +11,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type openTool struct {
 	callID            string
 	sourceCallID      string
+	effect            toolcontract.Effect
 	modelCallSequence uint64
 	toolCallIndex     uint32
 	item              transcript.Item
@@ -26,7 +29,7 @@ type openTool struct {
 func (t *openTool) startedAs(start ToolCallStarted) bool {
 	call, _ := t.item.ToolCall()
 	return t.modelCallSequence == start.ModelCallSequence && t.toolCallIndex == start.ToolCallIndex &&
-		t.sourceCallID == start.SourceCallID && call.Invocation.MatchesSource(start.ToolName, start.Source, start.SourceFingerprint) &&
+		t.sourceCallID == start.SourceCallID && t.effect == start.Effect && call.Invocation.MatchesSource(start.ToolName, start.Source, start.SourceFingerprint) &&
 		t.attemptInvocation.Input.Equal(start.Input)
 }
 
@@ -55,6 +58,7 @@ func (r *reducer) prepareToolCall(prepared ToolCallPrepared) (reduction, error) 
 
 func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvocation) error {
 	if attempt.CallID != started.CallID || r.resume.callItems[started.CallID].ID() != attempt.ItemID ||
+		attempt.SourceCallID != started.SourceCallID || attempt.Effect != started.Effect ||
 		attempt.SessionID != r.cfg.Opened.SessionID() {
 		return fmt.Errorf("%w: restored Tool attempt %q differs from its durable Item", errExecutorContract, started.CallID)
 	}
@@ -83,7 +87,7 @@ func (r *reducer) startToolCall(started ToolCallStarted) (reduction, error) {
 
 func (t *openTool) attempt(segmentID identity.SegmentID, state ToolInvocationState, finishedAt time.Time) ToolAttempt {
 	return ToolAttempt{
-		CallID: t.callID, ItemID: t.item.ID(), SegmentID: segmentID,
+		CallID: t.callID, SourceCallID: t.sourceCallID, Effect: t.effect, ItemID: t.item.ID(), SegmentID: segmentID,
 		State: state, StartedAt: t.attemptStartedAt, FinishedAt: finishedAt,
 	}
 }
@@ -99,11 +103,10 @@ func (r *reducer) takeTools() []*openTool {
 	return ordered
 }
 
-func (r *reducer) abandonTools(out *reduction, ending run.Ending) error {
-	failure := UnansweredToolCall(ending)
+func (r *reducer) abandonTools(out *reduction, ending run.Ending, unknownCalls map[string]string) error {
 	for _, drained := range r.resume.remainingDrainedTools() {
 		item := r.resume.callItems[drained.CallID]
-		settlement, err := item.AbandonToolCall(failure, r.now())
+		settlement, err := item.AbandonToolCall(AbandonedToolCall(ending), r.now())
 		if err != nil {
 			return fmt.Errorf("abandon resumed tool call %q: %w", drained.CallID, err)
 		}
@@ -112,6 +115,7 @@ func (r *reducer) abandonTools(out *reduction, ending run.Ending) error {
 	}
 	for _, ref := range r.takeTools() {
 		finishedAt := r.now()
+		failure := UnansweredToolCall(ending, ref.effect, unknownCalls[ref.callID])
 		settlement, err := ref.item.AbandonStartedToolCall(ref.attemptInvocation, failure, ref.attemptStartedAt, finishedAt)
 		if err != nil {
 			return err

@@ -44,7 +44,7 @@ func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, h
 	return out, err
 }
 
-func (s *SessionStores) checkRestoreBasis(ctx context.Context, id identity.SessionID, expected sessions.RestoreBasis) error {
+func (s *SessionStores) checkRestoreBasis(ctx context.Context, id identity.SessionID, expected sessions.HistoryBasis) error {
 	info, err := s.readInfo(ctx, id)
 	if errors.Is(err, session.ErrNotFound) {
 		if expected.HistoryID == "" {
@@ -55,7 +55,7 @@ func (s *SessionStores) checkRestoreBasis(ctx context.Context, id identity.Sessi
 	if err != nil {
 		return err
 	}
-	current, err := info.RestoreBasis()
+	current, err := info.RemovableBasis()
 	if err != nil {
 		return err
 	}

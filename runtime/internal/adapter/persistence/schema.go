@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 // Canonical postorder places the owning Run last in every parked or accepted tree.
@@ -58,7 +59,6 @@ func currentSchema() []string {
 			admitted_at INTEGER NOT NULL,
  retired_outcome TEXT CHECK(retired_outcome != ''),
  retired_ending TEXT,
- retired_effects TEXT,
  retired_finished_at INTEGER,
  UNIQUE (installation_id, contribution, source_name, source_id, source_version)
 		)`,
@@ -161,7 +161,6 @@ func currentSchema() []string {
 				(json_type(usage,'$.unreportedModels') IS 'array' AND json_remove(usage,'$.unreportedModels') = '{}')
 			))),
 			context_tokens     INTEGER NOT NULL DEFAULT 0 CHECK (context_tokens >= 0),
-			unresolved_effects TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(unresolved_effects) AND json_type(unresolved_effects) = 'array'),
 			capabilities       TEXT    NOT NULL DEFAULT '' CHECK (capabilities = '' OR json_valid(capabilities)),
 			max_model_calls    INTEGER NOT NULL DEFAULT 0 CHECK (max_model_calls >= 0),
 			generation         TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(generation)),
@@ -196,7 +195,7 @@ func currentSchema() []string {
 		`CREATE TRIGGER IF NOT EXISTS retain_background_settlement BEFORE DELETE ON runs
  BEGIN
  UPDATE project_background_runs SET retired_outcome=OLD.outcome,retired_ending=OLD.ending,
- retired_effects=OLD.unresolved_effects,retired_finished_at=OLD.finished_at WHERE run_id=OLD.run_id AND retired_finished_at IS NULL;
+ retired_finished_at=OLD.finished_at WHERE run_id=OLD.run_id AND retired_finished_at IS NULL;
  END`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_session_active
 			ON runs(session_id) WHERE ` + activeRootRunPredicate,
@@ -276,6 +275,8 @@ func currentSchema() []string {
 		`CREATE TRIGGER IF NOT EXISTS immutable_installed_tool_caller BEFORE UPDATE ON installed_tool_callers BEGIN SELECT RAISE(ABORT,'installed Tool caller is immutable'); END`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS tool_invocations (
 			call_id     TEXT    NOT NULL,
+			source_call_id TEXT NOT NULL CHECK (source_call_id != ''),
+			effect      TEXT    NOT NULL CHECK (effect IN ('%[4]s', '%[5]s', '%[6]s')),
 			item_id     TEXT    NOT NULL,
 			session_id  TEXT    NOT NULL,
 			run_id      TEXT    NOT NULL,
@@ -303,6 +304,7 @@ func currentSchema() []string {
 			string(runs.ToolInvocationStarted),
 			string(runs.ToolInvocationCompleted),
 			string(runs.ToolInvocationIncomplete),
+			string(toolcontract.EffectUnsafe), string(toolcontract.EffectIdempotent), string(toolcontract.EffectSafe),
 		),
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_session
 			ON tool_invocations(session_id, started_at, call_id, segment_id)`,
@@ -434,6 +436,8 @@ func currentSchema() []string {
 			ON history_items(session_id, occurred_at, item_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results
 			ON history_items(` + recordedToolSource + `, seq) WHERE ` + completedToolResult,
+		`CREATE INDEX IF NOT EXISTS idx_history_items_unknown_outcome
+			ON history_items(session_id, seq) WHERE ` + unknownOutcome,
 		`CREATE TABLE IF NOT EXISTS providers (
 			id        TEXT PRIMARY KEY,
 			enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
@@ -701,7 +705,7 @@ func currentSchema() []string {
 		)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS idempotency_records (
 			key          TEXT PRIMARY KEY,
-			kind         TEXT NOT NULL CHECK (kind IN ('%[1]s','%[2]s','%[3]s','%[8]s','%[12]s','%[13]s')),
+			kind         TEXT NOT NULL CHECK (kind IN ('%[1]s','%[2]s','%[3]s','%[9]s','%[10]s')),
 			fingerprint  TEXT NOT NULL,
 			method       TEXT NOT NULL,
 			request_id   TEXT NOT NULL,
@@ -717,30 +721,29 @@ func currentSchema() []string {
 			user_item_id TEXT,
 			admitted_history_id TEXT,
 			steer_input BLOB,
+			cancel_reason TEXT,
 			material_run_id TEXT REFERENCES runs(run_id) ON DELETE SET NULL,
-			CHECK ((kind = '%[12]s') = (plugin_id IS NOT NULL)),
+			CHECK ((kind = '%[9]s') = (plugin_id IS NOT NULL)),
 			CHECK ((kind = '%[3]s') = (admitted_history_id IS NOT NULL)),
-			CHECK (kind <> '%[3]s' OR material_run_id IS NULL OR material_run_id = run_id),
+			CHECK ((operation IS '%[6]s') = (steer_input IS NOT NULL)),
+			CHECK ((operation IS '%[8]s') = (cancel_reason IS NOT NULL)),
+			CHECK (material_run_id IS NULL OR material_run_id = run_id),
 			CHECK (
-				(kind IN ('%[1]s','%[2]s','%[8]s')
+				(kind IN ('%[1]s','%[2]s')
 					AND payload IS NOT NULL AND expires_at IS NOT NULL
 					AND operation IS NULL AND session_id IS NULL AND run_id IS NULL
-					AND segment_id IS NULL AND user_item_id IS NULL AND steer_input IS NULL
-					AND (kind = '%[1]s' OR material_run_id IS NULL)
-					AND (kind <> '%[8]s' OR CAST(payload AS TEXT) IN ('%[9]s','%[10]s','%[11]s')))
-				OR (kind = '%[12]s' AND payload IS NULL AND expires_at IS NULL AND operation IS NULL AND run_id IS NULL AND material_run_id IS NULL)
-				OR (kind = '%[13]s' AND payload IS NULL AND expires_at IS NULL AND material_run_id IS NULL
-					AND operation IS NULL AND run_id IS NULL AND session_id IS NULL AND steer_input IS NULL)
+					AND segment_id IS NULL AND user_item_id IS NULL AND material_run_id IS NULL)
+				OR (kind = '%[9]s' AND payload IS NULL AND expires_at IS NULL AND operation IS NULL AND run_id IS NULL AND material_run_id IS NULL)
+				OR (kind = '%[10]s' AND payload IS NULL AND expires_at IS NULL AND material_run_id IS NULL
+					AND operation IS NULL AND run_id IS NULL AND session_id IS NULL)
 				OR (kind = '%[3]s'
 					AND payload IS NULL AND expires_at IS NULL
-					AND operation IS NOT NULL AND session_id IS NOT NULL AND run_id IS NOT NULL
-					AND segment_id IS NOT NULL AND user_item_id IS NOT NULL
-					AND ((operation IN ('%[4]s','%[5]s','%[7]s') AND steer_input IS NULL)
-						OR (operation = '%[6]s' AND steer_input IS NOT NULL)))
+					AND operation IN ('%[4]s','%[5]s','%[6]s','%[7]s','%[8]s') AND session_id IS NOT NULL AND run_id IS NOT NULL
+					AND segment_id IS NOT NULL AND user_item_id IS NOT NULL)
 			)
 		)`, idempotencyPendingResponse, idempotencyResponse, idempotencyRunAcceptance,
-			runs.CommandStartOpening, runs.CommandResumeOpening, runs.CommandSteerInput, runs.CommandGoalRoundOpening,
-			idempotencyCancellationRefusal, cancellationTargetFinished, cancellationTargetMissing, cancellationUnconfirmed, idempotencyPlugin, idempotencyExpired),
+			runs.CommandStartOpening, runs.CommandResumeOpening, runs.CommandSteerInput, runs.CommandGoalRoundOpening, runs.CommandCancellation,
+			idempotencyPlugin, idempotencyExpired),
 		`CREATE INDEX IF NOT EXISTS idx_idempotency_records_expires_at
 			ON idempotency_records(expires_at) WHERE expires_at IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_idempotency_records_material_run
@@ -809,7 +812,7 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_session ON session_annotations(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_run ON session_annotations(run_id)`,
 		// Project every source into one monotonic item revision in its
-		// owner's transaction. Counting unresolved effects could go backwards.
+		// owner's transaction.
 		`CREATE TRIGGER IF NOT EXISTS revise_observed_inputs AFTER UPDATE OF outcome_evidence ON model_attempts
 		 WHEN OLD.outcome_evidence IS NULL AND NEW.outcome_evidence IS NOT NULL BEGIN
 			UPDATE history_items SET revision=revision+1 WHERE item_id IN
@@ -823,14 +826,6 @@ func currentSchema() []string {
 		END`,
 		`CREATE TRIGGER IF NOT EXISTS revise_parent_item AFTER INSERT ON runs WHEN NEW.spawned_by_item_id!='' BEGIN
 			UPDATE history_items SET revision=revision+1 WHERE item_id=NEW.spawned_by_item_id;
-		END`,
-		`CREATE TRIGGER IF NOT EXISTS revise_effect_items AFTER UPDATE OF unresolved_effects ON runs
-		 WHEN OLD.unresolved_effects!=NEW.unresolved_effects BEGIN
-			UPDATE history_items SET revision=revision+1 WHERE item_id IN (
-				SELECT item_id FROM tool_invocations WHERE run_id=NEW.run_id AND call_id IN (
-					SELECT value ->> '$.effectId' FROM json_each(OLD.unresolved_effects)
-					UNION SELECT value ->> '$.effectId' FROM json_each(NEW.unresolved_effects)
-				));
 		END`,
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_item ON session_annotations(item_id)`,
 	}

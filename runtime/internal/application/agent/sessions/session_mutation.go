@@ -59,7 +59,7 @@ func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, co
 		})
 }
 
-func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, expected RestoreBasis, complete operation.Reply[Info]) error {
+func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, expected HistoryBasis, complete operation.Reply[Info]) error {
 	sessionID := snapshot.Session.ID()
 	releaseSession, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {

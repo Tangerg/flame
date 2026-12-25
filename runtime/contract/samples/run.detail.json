@@ -10,8 +10,8 @@
     "createdAt": "2026-07-07T10:00:00Z",
     "finishedAt": "2026-07-07T10:00:12Z",
     "outcome": {
-      "kind": "completed",
-      "unresolved": []
+      "kind": "lost",
+      "lossReason": "unresolvedEffects"
     },
     "historyId": "history01",
     "rootRunId": "run_02",
@@ -41,7 +41,26 @@
     "input": "1200",
     "output": "340"
   },
-  "effects": [],
+  "effects": [
+    {
+      "id": "item_12",
+      "kind": "toolCall",
+      "title": "Shell",
+      "target": "npm publish",
+      "state": "unknown",
+      "subject": {
+        "type": "Item",
+        "id": "item_12"
+      },
+      "updatedAt": "2026-07-07T10:00:12Z",
+      "acknowledgedAt": "2026-07-07T10:05:00Z",
+      "problem": {
+        "code": "outcome_unknown",
+        "message": "tool call may have taken effect, but its result is unknown",
+        "recovery": "lookup"
+      }
+    }
+  ],
   "requiredFeatures": [],
   "requiredCount": 0,
   "options": {},

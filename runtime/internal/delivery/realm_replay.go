@@ -24,9 +24,9 @@ func registerRealmCommand[P, T any](registry *Registry, name Name, goName string
 			}
 			return call.method.Meta.ValidateResult(value)
 		}
-		payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, call.admit, func(c *operation.DeferredCompletion) ([]byte, error) {
-			return nil, c.Stage(ctx, operation.LocalSettlement, func(context.Context) ([]byte, error) { return []byte(name), nil })
-		}, func(_ []byte, recovering bool) ([]byte, error) {
+		payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, operation.LocalSettlement, call.admit, func() (settlement, outcome []byte, err error) {
+			return []byte(name), nil, nil
+		}, func([]byte, bool) ([]byte, error) {
 			if err := invoke(); err != nil {
 				if ctx.Err() != nil {
 					return nil, context.Cause(ctx)

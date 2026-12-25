@@ -99,11 +99,42 @@ func TestAcceptedContinuationKeepsOwnershipWhileMCPReconnects(t *testing.T) {
 	})
 }
 
-func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outcome runoutcome.Kind) {
+func TestRecoveringRunStopsBeforeItsApprovedAction(t *testing.T) {
+	f := startRecoveringMCPRun(t, acceptedCrashMCPTool)
+	ctx := acceptedCrashContext(t)
+	recovering, err := f.host.Endpoint().Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, f.lookup(t, f.id), protocol.CommandOptions{})
+	if err != nil || !recovering.Run.Recovering || !recovering.Run.Actions.Cancel.Allowed {
+		t.Fatalf("the recovering Run cannot be stopped: %+v, %v", recovering, err)
+	}
+	const key, reason = "stop-of-the-recovering-run", "Stop before the original tools are back."
+	request := protocol.CancelRunRequest{SessionKey: recovering.Run.Key(), RunID: f.id, Condition: recovering.Run.Actions.Cancel.Condition.Token, Reason: reason}
+	reply, err := stopRun(ctx, f.host, request, acceptedStop(key))
+	requireStopRequested(t, reply, err, f.id)
+	f.upstream.release()
+	reply, err = stopRun(ctx, f.host, request, stopKey(key))
+	requireStopEnded(t, reply, err, f.id, runoutcome.Canceled, reason)
+	if effect, err := os.ReadFile(filepath.Join(f.home, "effect.txt")); !os.IsNotExist(err) {
+		t.Fatalf("the stopped Run still carried out its approved action: %q, %v", effect, err)
+	}
+}
+
+// recoveringMCPRun is a Run whose approval was accepted before a crash and whose
+// Tools come from an MCP server that is still connecting.
+type recoveringMCPRun struct {
+	host         *Instance
+	info         protocol.ServerInfo
+	home         string
+	id           string
+	unrelatedID  string
+	inputItemID  string
+	upstream     *heldMCPReconnect
+	enteredModel <-chan struct{}
+	releaseModel func()
+}
+
+func startRecoveringMCPRun(t *testing.T, restoredTool string) recoveringMCPRun {
 	t.Helper()
 	upstream := newHeldMCPReconnect(t, restoredTool)
-	defer upstream.release()
-
 	runnerDir := disttest.TempDirectory(t)
 	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	probe := filepath.Join(t.TempDir(), "unrelated-run")
@@ -117,10 +148,8 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if err != nil || len(accepted) != 1 {
 		t.Fatalf("process did not commit the original Resume: %+v, %v", accepted, err)
 	}
-	id := accepted[0].RootRunID().String()
 	upstream.cold.Store(true)
 	model, enteredModel, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
-	defer releaseModel()
 	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
 	cfg.approvalMode = approval.ModeSafe
 	host, err := assemble(t.Context(), cfg, newRuntimeLifetime(t.Context(), cfg.resources), buildToolEnvironment)
@@ -128,6 +157,8 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		upstream.release()
+		releaseModel()
 		if err := host.Close(); err != nil {
 			t.Error(err)
 		}
@@ -151,19 +182,30 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		t.Fatal("Runtime startup waited for the original MCP handshake")
 	}
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to reach the held transport")
+	return recoveringMCPRun{
+		host: host, info: info, home: home, id: accepted[0].RootRunID().String(), unrelatedID: string(unrelatedID),
+		inputItemID: accepted[0].InputItemID.String(), upstream: upstream, enteredModel: enteredModel, releaseModel: releaseModel,
+	}
+}
+
+func (r recoveringMCPRun) lookup(t *testing.T, id string) protocol.GetRunRequest {
+	t.Helper()
+	request, found := findRun(t, func(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+		return r.host.Endpoint().Call[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.RunsList, in, protocol.CommandOptions{})
+	}, id)
+	if !found {
+		t.Fatalf("missing run %s in catalog", id)
+	}
+	return request
+}
+
+func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outcome runoutcome.Kind) {
+	t.Helper()
+	f := startRecoveringMCPRun(t, restoredTool)
+	host, id, home, upstream := f.host, f.id, f.home, f.upstream
 	ctx := acceptedCrashContext(t)
 	endpoint := host.Endpoint()
-	lookup := func(id string) protocol.GetRunRequest {
-		t.Helper()
-		request, found := findRun(t, func(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
-			return endpoint.Call[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.RunsList, in, protocol.CommandOptions{})
-		}, id)
-		if !found {
-			t.Fatalf("missing run %s in catalog", id)
-		}
-		return request
-	}
-	get := lookup(id)
+	get := f.lookup(t, id)
 	readRun := func(ctx context.Context) (*protocol.RunDetail, error) {
 		return endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, get, protocol.CommandOptions{})
 	}
@@ -171,7 +213,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if err != nil || held.Run.Status != protocol.RunStatusRunning || !held.Run.Recovering || held.Run.Actions.Steer.Allowed {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
-	client := connectRunObserver(t, host, info)
+	client := connectRunObserver(t, host, f.info)
 	target := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: get.SessionID}, Previews: new(false)}
 
 	steer := protocol.SteerRunRequest{
@@ -202,7 +244,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		}
 	}
 	unrelated, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet,
-		lookup(string(unrelatedID)), protocol.CommandOptions{})
+		f.lookup(t, f.unrelatedID), protocol.CommandOptions{})
 	if err != nil || unrelated.Run.Outcome == nil || unrelated.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("the connecting source blocked recovery of an unrelated Run: %+v, %v", unrelated, err)
 	}
@@ -215,7 +257,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	upstream.release()
 	if outcome == runoutcome.Canceled {
-		waitForSignal(t, enteredModel, "the restored model call after the approved effect")
+		waitForSignal(t, f.enteredModel, "the restored model call after the approved effect")
 		live, err := client.GetRun(ctx, get)
 		if err != nil || live.Run.Actions.Steer.Condition == nil || live.Run.Actions.Cancel.Condition == nil {
 			t.Fatalf("read steerable run: %+v %v", live, err)
@@ -237,7 +279,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 			t.Fatalf("steer acceptance changed after cancel = %+v, %v", replayed, err)
 		}
 	}
-	releaseModel()
+	f.releaseModel()
 	cursor := resumed.After
 	observed := false
 	for event, err := range changes {
@@ -284,7 +326,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		t.Fatalf("replay the original acceptance: %v", replay.Failure)
 	}
 	reply := replay.Value.(*protocol.Responded)
-	if reply.RootRunID != id || len(reply.Resolutions) != 1 || reply.Resolutions[0].RequestID != request.Answers[0].RequestID || reply.Delivery == nil || reply.Delivery.UserItemID != accepted[0].InputItemID.String() {
+	if reply.RootRunID != id || len(reply.Resolutions) != 1 || reply.Resolutions[0].RequestID != request.Answers[0].RequestID || reply.Delivery == nil || reply.Delivery.UserItemID != f.inputItemID {
 		t.Fatalf("Resume receipt changed across recovery: %+v", reply)
 	}
 	if replay.Events != nil {

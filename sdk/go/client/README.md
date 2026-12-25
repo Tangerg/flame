@@ -91,7 +91,8 @@ Check the current history before reattaching. `WatchSession` acknowledges
 a snapshot or a replay position. The SDK ignores a repeated current cursor
 and rejects gaps. Apply each delivered change atomically before saving its
 cursor. Reopen without `After` when a reset allows a fresh snapshot.
-`CancelRun` requests cancellation. Read the Run outcome to confirm it.
+`CancelRun` returns the outcome of a Run that ends within `WaitMs`. A reply of
+`requested` leaves the stop in force. Follow the Run to its end.
 
 `WatchRuntimeTopics` reports a resync of the watched topics each time its
 subscription opens and then each change on those topics, so a background worker

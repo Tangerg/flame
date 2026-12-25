@@ -17,6 +17,8 @@ import type * as Wire from "./wire.generated";
 /** Every shape the protocol publishes. */
 export type WireTypeName =
   | "AccessMode"
+  | "AcknowledgeEffectsRequest"
+  | "AcknowledgedEffects"
   | "AcquireComponentRequest"
   | "Action"
   | "Actor"
@@ -582,6 +584,14 @@ export type WireTypeName =
 
 const CHECKS: Record<WireTypeName, WireCheck> = {
   AccessMode: enumOf(["hostOwner", "roots"]),
+  AcknowledgeEffectsRequest: object({
+    effectIds: allOf([array(text()), minItems(1), uniqueItems()]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["effectIds", "historyId", "sessionId"]),
+  AcknowledgedEffects: object({
+    effects: array(ref(() => CHECKS.Effect)),
+  }, ["effects"]),
   AcquireComponentRequest: object({
     command: ref(() => CHECKS.PluginBrowserCommandID),
     componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
@@ -698,7 +708,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.ArchiveItem)),
     messages: array(ref(() => CHECKS.ModelMessage)),
     plan: ref(() => CHECKS.Plan),
-    revision: allOf([text(), pattern("^flame\\.archive\\.3$")]),
+    revision: allOf([text(), pattern("^flame\\.archive\\.4$")]),
     runs: array(ref(() => CHECKS.ArchiveRun)),
     session: ref(() => CHECKS.ArchiveSession),
     toolResults: array(ref(() => CHECKS.ArchiveResult)),
@@ -740,7 +750,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       activeMs: text(),
       contextTokens: text(),
-      effects: array(ref(() => CHECKS.Effect)),
       endedAt: text(),
       id: allOf([text(), minLength(1)]),
       messageMark: text(),
@@ -755,7 +764,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       startedAt: text(),
       steps: integer(),
       usage: ref(() => CHECKS.TokenUsage),
-    }, ["effects", "endedAt", "id", "model", "options", "outcome", "requiredFeatures", "rootRunId", "startedAt", "usage"]),
+    }, ["endedAt", "id", "model", "options", "outcome", "requiredFeatures", "rootRunId", "startedAt", "usage"]),
     ifThen(
       fields({}, ["parentRunId"]),
       fields({
@@ -1017,15 +1026,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         state: literal("requested"),
       }, ["runId", "state"]),
       fields({
-        outcome: absent(),
-        state: literal("alreadyStopping"),
-      }, ["runId", "state"]),
-      fields({
         state: literal("alreadyEnded"),
       }, ["outcome", "runId", "state"]),
     ]),
   ]),
-  CancellationState: enumOf(["requested", "alreadyStopping", "alreadyEnded"]),
+  CancellationState: enumOf(["requested", "alreadyEnded"]),
   CatalogEntry: object({
     catalogId: text(),
     description: text(),
@@ -1430,7 +1435,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     plan: ref(() => CHECKS.PlanRef),
     policy: ref(() => CHECKS.EffectiveMode),
     start: ref(() => CHECKS.Action),
-  }, ["policy", "start"]),
+    unresolved: array(ref(() => CHECKS.Effect)),
+  }, ["policy", "start", "unresolved"]),
   DecisionState: enumOf(["done", "pending", "failed", "unconfirmed", "retired"]),
   DeleteSessionRequest: object({
     expectedLatestRootId: anyOf([text(), literal(null)]),
@@ -1528,11 +1534,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["diagnostics", "items"]),
   DraftUnavailable: enumOf(["expired", "revoked", "removed", "noOpening"]),
   Effect: object({
+    acknowledgedAt: text(),
     id: text(),
     kind: text(),
     problem: ref(() => CHECKS.FailureData),
     state: ref(() => CHECKS.EffectState),
     subject: ref(() => CHECKS.Ref),
+    target: text(),
+    title: text(),
     updatedAt: text(),
   }, ["id", "kind", "state", "updatedAt"]),
   EffectState: enumOf(["prepared", "dispatched", "confirmed", "failed", "unknown"]),
@@ -3097,7 +3106,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       kind: ref(() => CHECKS.RunOutcomeType),
       lossReason: ref(() => CHECKS.LossReason),
       problem: ref(() => CHECKS.FailureData),
-      unresolved: array(ref(() => CHECKS.Effect)),
     }, []),
     oneOf([
       fields({
@@ -3105,26 +3113,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         kind: literal("completed"),
         lossReason: absent(),
         problem: absent(),
-      }, ["kind", "unresolved"]),
+      }, ["kind"]),
       fields({
         detail: absent(),
         kind: literal("timedOut"),
         lossReason: absent(),
-      }, ["kind", "problem", "unresolved"]),
+      }, ["kind", "problem"]),
       fields({
         detail: absent(),
         kind: literal("failed"),
         lossReason: absent(),
-      }, ["kind", "problem", "unresolved"]),
+      }, ["kind", "problem"]),
       fields({
         kind: literal("canceled"),
         lossReason: absent(),
         problem: absent(),
-      }, ["kind", "unresolved"]),
+      }, ["kind"]),
       fields({
         kind: literal("lost"),
         problem: absent(),
-      }, ["kind", "lossReason", "unresolved"]),
+      }, ["kind", "lossReason"]),
     ]),
   ]),
   PackageSource: allOf([
@@ -4316,14 +4324,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ResultRecord: object({
     blocks: array(ref(() => CHECKS.Block)),
     content: ref(() => CHECKS.Content),
-    effects: array(ref(() => CHECKS.Effect)),
     historyId: text(),
     itemId: text(),
     modelOnly: ref(() => CHECKS.Content),
     sessionId: text(),
     structured: anything(),
     tool: ref(() => CHECKS.ToolID),
-  }, ["blocks", "effects", "historyId", "itemId", "sessionId", "tool"]),
+  }, ["blocks", "historyId", "itemId", "sessionId", "tool"]),
   ResultShape: enumOf(["search", "patch", "command"]),
   ResyncReason: enumOf(["gap", "accessChanged", "overload"]),
   Retention: object({
@@ -5278,7 +5285,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     historyId: text(),
     items: array(ref(() => CHECKS.Item)),
     observedAt: text(),
-    revision: allOf([text(), pattern("^flame\\.trajectory\\.3$")]),
+    revision: allOf([text(), pattern("^flame\\.trajectory\\.4$")]),
     runs: array(ref(() => CHECKS.Run)),
     sessionId: text(),
   }, ["attempts", "blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
@@ -5499,6 +5506,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "sessions.create": ref(() => CHECKS.CreateSessionRequest),
   "sessions.update": ref(() => CHECKS.UpdateSessionRequest),
   "sessions.delete": ref(() => CHECKS.DeleteSessionRequest),
+  "sessions.acknowledgeEffects": ref(() => CHECKS.AcknowledgeEffectsRequest),
   "history.preview": ref(() => CHECKS.HistoryProposal),
   "history.operation": ref(() => CHECKS.HistoryOperationRequest),
   "history.fork": ref(() => CHECKS.Confirmation),
@@ -5643,6 +5651,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "sessions.create": ref(() => CHECKS.SessionInfo),
   "sessions.update": ref(() => CHECKS.Session),
   "sessions.delete": ref(() => CHECKS.Removed),
+  "sessions.acknowledgeEffects": ref(() => CHECKS.AcknowledgedEffects),
   "history.preview": ref(() => CHECKS.HistoryPreview),
   "history.operation": ref(() => CHECKS.Maintenance),
   "history.fork": ref(() => CHECKS.Forked),

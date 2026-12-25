@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"log/slog"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -123,9 +125,9 @@ func (o *observedInteractionModel) Stream(
 			return
 		}
 		if stopped {
+			// Yielding again would violate the stream.
 			if err := o.settleFailedCall(callCtx, dispatch, streamed.observation(), streamed.firstOutputLatencyMillis); err != nil {
-				// Preserve the settlement failure locally; yielding again violates the stream.
-				o.session.effectFailures.record(dispatch.source.effect, err)
+				slog.ErrorContext(callCtx, "execution: abandoned model stream was not settled", telemetry.Error(err))
 			}
 			return
 		}
@@ -160,6 +162,8 @@ func (s *streamedResponse) observation() runs.ModelObservation {
 	return runs.ObserveModelOutput(s.accumulated.Parts())
 }
 
+// finishFailedCall ends the call for its Run. The ledger keeps a physical attempt
+// whose reply was lost as unknown, but the conversation has no answer either way.
 func (o *observedInteractionModel) finishFailedCall(
 	ctx context.Context,
 	dispatch modelDispatch,
@@ -167,8 +171,18 @@ func (o *observedInteractionModel) finishFailedCall(
 	firstOutputLatencyMillis *int64,
 	cause error,
 ) error {
-	projectionErr := o.settleFailedCall(ctx, dispatch, observation, firstOutputLatencyMillis)
-	return o.stopFailedCall(ctx, dispatch.source, cause, projectionErr)
+	if err := o.settleFailedCall(ctx, dispatch, observation, firstOutputLatencyMillis); err != nil {
+		return errors.Join(cause, err)
+	}
+	if ctx.Err() == nil {
+		if err := o.session.rememberModelFailure(dispatch.source.effect.Process, cause); err != nil {
+			return errors.Join(cause, err)
+		}
+	}
+	if coreinvocation.ClassifyFailure(cause) == coreinvocation.FailureUnknown {
+		return &coreinvocation.Failure{Kind: coreinvocation.FailureFailed, Cause: cause}
+	}
+	return cause
 }
 
 func (o *observedInteractionModel) endpoint(ctx context.Context, callID string) (*modelref.EndpointObservation, error) {
@@ -184,22 +198,6 @@ func (o *observedInteractionModel) endpoint(ctx context.Context, callID string) 
 		return nil, errors.New("execution: physical model evidence differs from captured call")
 	}
 	return &row, nil
-}
-
-func (o *observedInteractionModel) stopFailedCall(ctx context.Context, invocation modelCallSource, cause, projectionErr error) error {
-	if projectionErr == nil {
-		if ctx.Err() == nil && !errors.Is(cause, context.Canceled) {
-			if err := o.session.rememberModelFailure(invocation.effect.Process, cause); err != nil {
-				return errors.Join(cause, err)
-			}
-		}
-		kind := coreinvocation.ClassifyFailure(cause)
-		if kind == coreinvocation.FailureFailed || kind == coreinvocation.FailureNotExecuted {
-			return cause
-		}
-		return errors.Join(cause, o.session.stopModelProcess(ctx, invocation.effect.Process))
-	}
-	return errors.Join(cause, projectionErr)
 }
 
 func (o *observedInteractionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation, latency *int64) error {

@@ -69,13 +69,14 @@ const HOUSEKEEPING = new Set<Activity>(["output", "lookUp"]);
 
 const OUTCOMES = [
   "running",
+  "unknown",
   "ok",
   "err",
   "canceled",
   "denied",
 ] as const satisfies ToolCall["status"][];
 
-/** What came of several calls. One that worked speaks for all of them. */
+/** What came of several calls. One that worked speaks for all whose result is known. */
 export function activityStatus(tools: readonly ToolCall[]): ToolCall["status"] {
   return OUTCOMES.find((status) => tools.some((tool) => tool.status === status)) ?? "ok";
 }

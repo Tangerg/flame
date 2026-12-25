@@ -60,7 +60,6 @@ export const ja = {
     "受信トレイの確認が完了していません。未表示の項目がある可能性があります。",
   inboxErrorDetails: "エラーの詳細",
   inboxNoProjects: "確認するプロジェクトはありません。",
-  inboxUnconfirmed: "外部操作の結果は未確認です",
   inboxOpenSession: "元のセッションを開く",
   inboxWorkAccepted: "確認済みの成果物",
   inboxWorkRecheck: "更新の再確認が必要",

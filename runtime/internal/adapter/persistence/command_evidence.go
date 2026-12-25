@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (operation.CommandEvidence, bool, error) {
@@ -46,12 +49,17 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 		}
 		switch kind {
 		case idempotencyRunAcceptance:
-			if result.RunOperation == string(runs.CommandResumeOpening) && !result.Removed {
-				var err error
+			if result.Removed {
+				break
+			}
+			switch runs.CommandOperation(result.RunOperation) {
+			case runs.CommandResumeOpening:
 				result.Answered, err = newTranscriptStore(i.db).listMatching(ctx, `h.session_id=? AND (h.payload ->> '$.decision.segmentId')=?`, result.SessionID, result.SegmentID)
-				if err != nil {
-					return result, false, err
-				}
+			case runs.CommandCancellation:
+				result.CancelTarget, err = i.cancelTarget(ctx, result.RunID)
+			}
+			if err != nil {
+				return result, false, err
 			}
 		case idempotencyPlugin:
 			// The original binding is the authority for both delivery and
@@ -66,9 +74,19 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 			result.Plugin = command
 		case idempotencyResponse:
 			result.Payload = payload
-		case idempotencyCancellationRefusal:
-			result.Refusal = cancellationRefusal(payload).cause()
 		}
 		return result, true, nil
 	})
+}
+
+func (i *idempotencyStore) cancelTarget(ctx context.Context, id string) (rundomain.Run, error) {
+	runID, err := identity.ParseRun(id)
+	if err != nil {
+		return rundomain.Run{}, err
+	}
+	target, found, err := newRunStore(i.db).Run(ctx, runID)
+	if err == nil && !found {
+		err = fmt.Errorf("sqlite: cancellation names missing Run %q", runID)
+	}
+	return target, err
 }

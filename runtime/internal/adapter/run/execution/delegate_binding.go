@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type delegateCallIdentity struct {
@@ -60,13 +61,15 @@ func (s *interactionState) projectedDelegate(processID scoperun.ProcessID) bool 
 	return managed != nil && managed.projected()
 }
 
+// The child Run owns what it changed, so the call that started it has no effect
+// of its own.
 func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
 	name, _ := m.source.BuiltIn()
 	return runs.ToolCallStarted{
 		CallID: m.callID.String(), ModelCallSequence: m.modelCallSequence,
 		ToolCallIndex: m.toolCallIndex, SourceCallID: m.call.ID,
 		ToolName: m.call.Name, Title: name.Title(), Source: m.source,
-		Input: transcript.AdmittedInput(m.arguments), SafetyClass: m.source.SafetyClass(),
+		Input: transcript.AdmittedInput(m.arguments), Effect: toolcontract.EffectSafe,
 	}
 }
 

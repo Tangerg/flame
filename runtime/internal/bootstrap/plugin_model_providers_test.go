@@ -225,16 +225,16 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			awaitBoundary(t, events, "model exchange to settle")
+			current := awaitBoundary(t, events, "model exchange to settle").Info.Current
+			if len(current.Unresolved) != 0 || !current.Start.Allowed {
+				t.Fatalf("a model call without a response holds the session: %+v, start = %+v", current.Unresolved, current.Start)
+			}
 			settled, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-			if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil {
-				t.Fatalf("Run did not settle: %+v, %v", settled, err)
+			if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != runoutcome.Failed {
+				t.Fatalf("Run = %+v, %v, want failed", settled, err)
 			}
-			if !wantDispatch && settled.Run.Outcome.Kind != runoutcome.Failed {
-				t.Fatalf("preparation refusal outcome = %+v, want failed", settled.Run.Outcome)
-			}
-			if settled.Steps != test.wantSteps || (len(settled.Run.Outcome.Unresolved) != 0) != wantDispatch {
-				t.Fatalf("Run metrics = %+v, outcome = %+v", settled, settled.Run.Outcome)
+			if settled.Steps != test.wantSteps {
+				t.Fatalf("Run metrics = %+v, want %d steps", settled, test.wantSteps)
 			}
 			calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
 			if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed {
@@ -254,7 +254,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 	}
 }
 
-func TestDefiniteProviderFailureLeavesTheSessionReady(t *testing.T) {
+func TestFailedModelCallLeavesTheSessionReady(t *testing.T) {
 	var respond http.HandlerFunc
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) { respond(w, request) }))
 	t.Cleanup(upstream.Close)
@@ -284,6 +284,12 @@ func TestDefiniteProviderFailureLeavesTheSessionReady(t *testing.T) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.failed","response":{"id":"response","status":"failed","error":{"code":"server_error","message":"overloaded"}}}`)
 		}},
+		{name: "connection lost during the reply", problem: protocol.ProblemReplyInterrupted, respond: func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.created","response":{"id":"response","status":"in_progress"}}`)
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}},
 		{name: "no connection", problem: protocol.ProblemProviderUnavailable},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -307,8 +313,8 @@ func TestDefiniteProviderFailureLeavesTheSessionReady(t *testing.T) {
 			if outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != test.problem {
 				t.Fatalf("Run outcome = %+v, want failure %s", outcome, test.problem)
 			}
-			if len(outcome.Unresolved) != 0 || !current.Start.Allowed {
-				t.Fatalf("a definite failure blocked the session: %+v, start = %+v", outcome, current.Start)
+			if len(current.Unresolved) != 0 || !current.Start.Allowed {
+				t.Fatalf("a failed model call blocked the session: %+v, start = %+v", outcome, current.Start)
 			}
 		})
 	}
@@ -366,8 +372,8 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("Run accepted an inconsistent receipt: %+v, %v", settled, err)
 	}
-	if dispatched.Load() != 1 || settled.Steps != 1 || len(settled.Run.Outcome.Unresolved) != 1 {
-		t.Fatalf("dispatches = %d, metrics = %+v, outcome = %+v", dispatched.Load(), settled, settled.Run.Outcome)
+	if dispatched.Load() != 1 || settled.Steps != 1 {
+		t.Fatalf("dispatches = %d, metrics = %+v", dispatched.Load(), settled)
 	}
 	calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed || calls.Data[0].ObservedText != "" {

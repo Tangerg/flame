@@ -28,7 +28,7 @@ func (i *InteractionExecutor) PrepareWaitingSubtreeCancellation(
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}
-	control, err := waitingControl(request)
+	control, err := waitingStop(request)
 	if err != nil {
 		return runs.PreparedWaitingSubtreeCancellation{}, err
 	}

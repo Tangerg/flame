@@ -124,8 +124,8 @@ type commandReservationGate struct {
 	proceed  <-chan struct{}
 }
 
-func (g commandReservationGate) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner) (operation.ReplayRecord, bool, error) {
-	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner)
+func (g commandReservationGate) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner, settlement []byte) (operation.ReplayRecord, bool, error) {
+	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner, settlement)
 	if err == nil && claimed && claim.Key == g.key {
 		close(g.reserved)
 		<-g.proceed

@@ -88,7 +88,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		if index == 0 {
 			artifact.Runs[0].RequiredFeatures = []string{protocol.FeatureChildRuns}
 			appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Title: name, Target: &name, Arguments: []byte("{}"), Decisions: []protocol.Resolution{}, ChildIDs: []string{childID}, Effects: []protocol.Effect{}, Result: []protocol.Block{{Kind: protocol.BlockText, Text: "Finished"}}})
-			artifact.ToolResults = []protocol.ArchiveResult{{ItemID: spawnItem, Tool: tool, Invocation: []byte(`{"name":"delegate_task","arguments":{},"safety":"safe","durationNs":"1000000000"}`), Result: []byte(`"Finished"`)}}
+			artifact.ToolResults = []protocol.ArchiveResult{{ItemID: spawnItem, Tool: tool, Invocation: []byte(`{"name":"delegate_task","arguments":{},"durationNs":"1000000000"}`), Result: []byte(`"Finished"`)}}
 			appendItem("item_timeline_first_answer", id, protocol.ItemAssistant, closedAt, closedAt, protocol.ItemBody{Type: protocol.BodyMessage, Phase: protocol.MessagePhaseFinalAnswer, Blocks: []protocol.Block{{Kind: protocol.BlockText, Text: firstAnswer}}})
 		}
 		if index == 1 {

@@ -62,7 +62,7 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) err
 			Name: name, Title: prompt.Title, Source: prompt.Tool, SourceFingerprint: prompt.SourceFingerprint, Input: transcript.AdmittedInput(arguments),
 		}
 		var err error
-		item, err = r.reuseOrCreateToolItem(prompt.CallID, invocation, prompt.Tool.SafetyClass())
+		item, err = r.reuseOrCreateToolItem(prompt.CallID, invocation)
 		if err != nil {
 			return err
 		}

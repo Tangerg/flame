@@ -37,8 +37,7 @@ func validateConversationOutput(candidate interaction.CompletionCandidate) (inte
 }
 
 func (i *interactionSession) endingForProcess(owner scoperun.ProcessID, termination scoperun.Termination) run.Ending {
-	if termination.Status() == scoperun.StatusFailed ||
-		termination.Cause() == scoperun.TerminationCauseHostCancellation && termination.CorrelationID() == modelStopCorrelation {
+	if termination.Status() == scoperun.StatusFailed {
 		if classified, found := i.modelFailures.lookup(owner); found {
 			return run.Failed{Failure: classified}
 		}
@@ -56,10 +55,10 @@ func terminationEnding(termination scoperun.Termination) run.Ending {
 	case scoperun.TerminationCauseParentDeadline, scoperun.TerminationCauseHostDeadline:
 		return run.TimedOut{Detail: "executor deadline reached"}
 	case scoperun.TerminationCauseParentCancellation, scoperun.TerminationCauseHostCancellation:
-		if termination.Cause() == scoperun.TerminationCauseHostCancellation && termination.CorrelationID() == unresolvedEffectsCorrelation {
-			return run.Lost{Loss: run.Loss{Reason: run.LossUnresolvedEffects}}
+		if loss, lost := lossFromTermination(termination); lost {
+			return run.Lost{Loss: loss}
 		}
-		return run.Canceled{}
+		return run.Canceled{Detail: stopReason(termination)}
 	case scoperun.TerminationCauseExecutionFailure:
 		failure, _ := termination.Failure()
 		kind := run.FailureAgentStuck
@@ -84,5 +83,3 @@ func terminationEnding(termination scoperun.Termination) run.Ending {
 		return failed(run.FailureInternal, "executor returned an unknown terminal cause")
 	}
 }
-
-const unresolvedEffectsStopReason = "runtime unresolved external effects"

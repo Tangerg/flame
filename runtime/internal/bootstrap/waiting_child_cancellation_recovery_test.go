@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql/driver"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,8 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -148,15 +145,8 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 				WHEN OLD.canceled_run_id IS NOT NULL
 				BEGIN SELECT RAISE(ABORT, 'test refused cancellation retirement'); END`)
 		}
-		result, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason))
-		switch {
-		case cut == waitingChildRetirementRefused:
-			if settlement, ok := errors.AsType[*runs.CancellationSettlementError](err); !ok || !strings.Contains(settlement.Error(), "refused cancellation retirement") {
-				t.Fatalf("the original retirement write was not refused: %+v, %v", result, err)
-			}
-		case err != nil || result.RunID != marker.ChildID || result.Outcome == nil || result.Outcome.Kind != runoutcome.Canceled:
-			t.Fatalf("the cancellation did not release the parent: %+v, %v", result, err)
-		}
+		reply, err := stopRun(ctx, host, cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason), stopKey(waitingChildRecoveryKey))
+		requireStopEnded(t, reply, err, marker.ChildID, runoutcome.Canceled, waitingChildRecoveryReason)
 		accepted, err := stores.AcceptedContinuations.SubtreeCancellations(ctx, testsupport.MustRunID(marker.RootID))
 		if err != nil || (len(accepted) != 0) != (cut == waitingChildRetirementRefused) {
 			t.Fatalf("unexpected retained cancellation after Scope release: %+v, %v", accepted, err)
@@ -177,8 +167,9 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		BEGIN SELECT test_crash_waiting_child_cancel(
 			(`+testScopeBatches+` WHERE root_id=OLD.root_id), (SELECT active_segment_id FROM runs WHERE run_id = '%s')
 		); END`, session.ID, marker.ChildID, marker.RootID))
-	result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, saveCancelRequest(t, os.Getenv(waitingChildMarkerEnv), cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason)), protocol.CommandOptions{IdempotencyKey: waitingChildRecoveryKey})
-	t.Fatalf("cancellation did not reach the %s cut: %+v", cut, result)
+	request := saveCancelRequest(t, os.Getenv(waitingChildMarkerEnv), cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason))
+	reply, err := stopRun(ctx, host, request, stopKey(waitingChildRecoveryKey))
+	t.Fatalf("cancellation did not reach the %s cut: %+v, %v", cut, reply, err)
 }
 
 func TestReleasedChildCancellationLeavesSubsequentModelLossToRunRecovery(t *testing.T) {
@@ -309,8 +300,8 @@ func requireOriginalChildCancellation(t *testing.T, home string, marker waitingC
 	t.Helper()
 	for _, entry := range readWaitingChildScopeLog(t, home).Entries {
 		if exit, ok := entry.Record.(scoperun.Exited); ok && exit.Process.String() == marker.ChildMember {
-			if exit.Termination.Cause() != scoperun.TerminationCauseHostCancellation || exit.Termination.CorrelationID() != "waiting:"+marker.ChildID {
-				t.Fatalf("the child ended for another reason: %s %q", exit.Termination.Cause(), exit.Termination.CorrelationID())
+			if exit.Termination.Cause() != scoperun.TerminationCauseHostCancellation || exit.Termination.Reason() != waitingChildRecoveryReason {
+				t.Fatalf("the child ended for another reason: %s %q", exit.Termination.Cause(), exit.Termination.Reason())
 			}
 			return
 		}

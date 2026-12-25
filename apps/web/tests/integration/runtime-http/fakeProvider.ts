@@ -357,7 +357,10 @@ const SCRIPT: readonly ScriptRule[] = [
     reply: () => call("search_tools", { names: [killedMCPToolName] }),
   },
   {
-    when: (turn) => said(turn, "E2E_FORCE_KILL_TOOL") && turn.tools.has(killedMCPToolName),
+    when: (turn) =>
+      said(turn, "E2E_FORCE_KILL_TOOL") &&
+      turn.tools.has(killedMCPToolName) &&
+      turn.toolResults === 1,
     reply: () => call(killedMCPToolName, {}),
   },
 ];

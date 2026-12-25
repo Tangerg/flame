@@ -28,8 +28,6 @@ it("reports older failed runs by session title and distinguishes an incomplete s
   gate.release.resolve();
   await awaitRun(fixture.client, failed);
   fixture.providerGate = undefined;
-  const blocked = await runtime.sessions.get(asSessionId(session.card.session.id));
-  expect(blocked.current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
 
   const newer = await runtime.sessions.create({ workspaceId: fixture.workspaceId });
   const sessionId = asSessionId(newer.card.session.id);
@@ -68,7 +66,7 @@ it("reports older failed runs by session title and distinguishes an incomplete s
     issues: [
       {
         run: { id: failed.runId, outcome: { kind: "failed" } },
-        state: "inboxUnconfirmed",
+        state: "inboxFailed",
         title,
       },
     ],

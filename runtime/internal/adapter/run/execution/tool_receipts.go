@@ -7,7 +7,6 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -20,36 +19,19 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, error) {
-	if i.state.processHandle() == nil {
-		return 0, runs.ErrExecutorNotLive
-	}
+func (i *interactionSession) investigateToolReceipts(ctx context.Context) error {
 	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
-		return 0, err
+		return err
 	}
-	resolved := 0
-	for _, snapshot := range inspection.Processes {
-		if snapshot.Status.Terminal() {
-			continue
-		}
-		if _, owned := i.state.deployments.interactions[snapshot.Program]; !owned {
-			continue
-		}
-		for _, pending := range snapshot.PendingEffects {
-			if pending.Outcome.Status() != scoperun.SettlementStatusUnknown {
-				continue
-			}
-			confirmed, err := i.investigateToolReceipt(ctx, pending.Request)
-			if err != nil {
-				return resolved, err
-			}
-			if confirmed {
-				resolved++
+	for _, process := range inspection.Processes {
+		for _, pending := range unresolvedEffects(process) {
+			if err := i.investigateToolReceipt(ctx, pending.Request); err != nil {
+				return err
 			}
 		}
 	}
-	return resolved, nil
+	return nil
 }
 
 func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest) (toolCallCapture, *observedInteractionTool, error) {
@@ -80,41 +62,41 @@ func (o *observedInteractionTool) matchesReceipt(proof toolReceiptEvidence) bool
 	return o != nil && o.receiptRelease != nil && *o.receiptRelease == proof.Release && o.sourceFingerprint == proof.Authority
 }
 
-func (i *interactionSession) investigateToolReceipt(ctx context.Context, request scoperun.EffectRequest) (bool, error) {
+func (i *interactionSession) investigateToolReceipt(ctx context.Context, request scoperun.EffectRequest) error {
 	metadata, owner, err := i.retainedToolReceipt(request)
 	if err != nil || owner == nil {
-		return false, err
+		return err
 	}
 	proof := *metadata.Receipt
 	activation, err := toolset.InstallationActivation(owner.inner)
 	if err != nil {
-		return false, err
+		return err
 	}
 	original, err := originalToolActivation(metadata.Start.Source, proof.Release, []plugin.Activation{activation})
 	if err != nil {
-		return false, err
+		return err
 	}
 	queryCtx, stop := context.WithTimeout(ctx, auxiliaryOperationTimeout)
 	result, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Source, proof.Release, proof.Authority, original, metadata.Start.CallID, metadata.Start.Input.Arguments())
 	stop()
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return err
 	}
 	// An unavailable, absent, conflicting, or malformed receipt proves nothing
 	// about the original mutation. The Effect remains Unknown.
 	if queryErr != nil {
 		slog.WarnContext(ctx, "execution: original Tool result is inconclusive", telemetry.ToolCallID(metadata.Start.CallID), telemetry.Error(queryErr))
-		return false, nil
+		return nil
 	}
 	if result == nil {
-		return false, nil
+		return nil
 	}
 	publicationCtx, stop := i.lifetime.publicationContext(ctx)
 	defer stop()
 	return i.publishToolReceipt(publicationCtx, request, owner, metadata, *result)
 }
 
-func (i *interactionSession) publishToolReceipt(ctx context.Context, request scoperun.EffectRequest, owner *observedInteractionTool, capture toolCallCapture, receipt pluginsdk.ToolResult) (bool, error) {
+func (i *interactionSession) publishToolReceipt(ctx context.Context, request scoperun.EffectRequest, owner *observedInteractionTool, capture toolCallCapture, receipt pluginsdk.ToolResult) error {
 	result, outcomeErr := owner.outcome(receipt.ToolOutcome())
 	failure, _ := toolcontract.ClassifyFailure(outcomeErr)
 	projection := owner.projectToolResult(result.Output, failure, nil)
@@ -128,21 +110,13 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 	i.presentToolCall(capture.Start.CallID, projection.presentation)
 	settlement, err := interaction.SettleToolResult(i.state.deployments.interactions[request.ProgramRef()], request, toolcontract.Result{Output: projection.output}, state)
 	if err != nil {
-		return false, err
+		return err
 	}
-	process := i.engine.Process(request.ID().Process)
-	err = process.ResolveUnknownEffect(ctx, request.ID(), settlement)
-	if errors.Is(err, scoperun.ErrProcessFinished) {
-		result, awaitErr := process.Await(ctx)
-		if awaitErr == nil && result.Termination().Status().Terminal() {
-			return false, nil
-		}
-		err = errors.Join(err, awaitErr)
+	err = i.engine.Process(request.ID().Process).ResolveUnknownEffect(ctx, request.ID(), settlement)
+	if err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
+		return fmt.Errorf("execution: publish original Tool result: %w", err)
 	}
-	if err != nil {
-		return false, fmt.Errorf("execution: publish original Tool result: %w", err)
-	}
-	return true, nil
+	return nil
 }
 
 func originalToolActivation(ref tool.Ref, release framevalue.Digest, bindings []plugin.Activation) (plugin.Activation, error) {

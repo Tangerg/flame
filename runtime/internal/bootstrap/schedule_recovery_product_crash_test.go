@@ -211,8 +211,8 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatalf("the backend did not commit the original create: %s, %v", created, err)
 			}
 			if cut.Inconclusive() {
-				if cut != testsupport.ScheduleCrashDisabled && len(recoveredRun.UnresolvedEffects()) != 1 {
-					t.Fatalf("inconclusive proof lost its Unknown Effect: %+v", recoveredRun.UnresolvedEffects())
+				if call, _ := recovered.ToolCall(); !call.OutcomeUnknown() {
+					t.Fatalf("inconclusive proof decided the create: %+v", call.Failure)
 				}
 				if _, err := os.Stat(filepath.Join(home, "recovered-model-result.json")); !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("inconclusive evidence became a model result: %v", err)

@@ -22,6 +22,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
@@ -276,8 +277,9 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	if err != nil || recovered.RunID != started.RunID || sent.Load() != 1 {
 		t.Fatalf("original decision = %+v after %d dispatches, %v", recovered, sent.Load(), err)
 	}
-	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, conversation.ErrRunFinished) {
-		t.Fatalf("new cancellation after settlement = %v", err)
+	again, err := connection.CancelRun(ctx, cancel)
+	if err != nil || again.State != protocol.CancellationAlreadyEnded || again.Outcome == nil || again.Outcome.Kind != runoutcome.Canceled {
+		t.Fatalf("new cancellation after settlement = %+v, %v", again, err)
 	}
 	if pending, err := store.PendingWrites(); err != nil || len(pending) != 0 || sent.Load() != 1 {
 		t.Fatalf("cancellation left pending = %+v, dispatches %d, %v", pending, sent.Load(), err)

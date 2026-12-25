@@ -107,10 +107,10 @@ func NewQuestion(identity ItemIdentity, question Question) (Item, error) {
 	return RestoreItem(ItemSnapshot{Identity: identity, Status: ItemCompleted, Body: QuestionBody{Question: question}})
 }
 
-func NewToolCall(identity ItemIdentity, invocation ToolInvocation, safetyClass tool.SafetyClass) (Item, error) {
+func NewToolCall(identity ItemIdentity, invocation ToolInvocation) (Item, error) {
 	return RestoreItem(ItemSnapshot{
 		Identity: identity, Status: ItemRunning,
-		Body: ToolCallBody{Invocation: invocation, SafetyClass: safetyClass},
+		Body: ToolCallBody{Invocation: invocation},
 	})
 }
 
@@ -187,6 +187,21 @@ func (i Item) AbandonStartedToolCall(
 	finishedAt time.Time,
 ) (Replacement, error) {
 	return i.settleToolCall(invocation, nil, &failure, ItemIncomplete, executionStartedAt, finishedAt)
+}
+
+// AcknowledgeOutcome lets work go on without knowing what the call did. The
+// outcome itself stays unknown.
+func (i Item) AcknowledgeOutcome(at time.Time) (Replacement, error) {
+	call, ok := i.body.(ToolCallBody)
+	if !ok || !call.OutcomeUnknown() || !call.AcknowledgedAt.IsZero() {
+		return Replacement{}, errors.New("transcript: ToolCall has no unknown outcome to acknowledge")
+	}
+	// The clock may have been set back since the call ended.
+	if at.Before(call.FinishedAt) {
+		at = call.FinishedAt
+	}
+	call.AcknowledgedAt = at.UTC()
+	return i.replacedBy(i.with(i.status, call))
 }
 
 func (i Item) ResolveToolApproval(resolution approval.Resolution, stamp DecisionStamp) (Replacement, error) {

@@ -15,7 +15,7 @@ import (
 type ForkPlan struct {
 	parentID        identity.SessionID
 	parentWorkspace session.Workspace
-	basis           RestoreBasis
+	basis           HistoryBasis
 	origin          ForkOrigin
 	history         HistorySnapshot
 	planBoundaries  []RunPlanBoundary
@@ -24,6 +24,7 @@ type ForkPlan struct {
 
 func newForkPlan(
 	parent session.Session,
+	basis HistoryBasis,
 	material ForkMaterial,
 	planReplacement *plan.Replacement,
 ) (ForkPlan, error) {
@@ -55,7 +56,7 @@ func newForkPlan(
 		planReplacement = new(*planReplacement)
 	}
 	return ForkPlan{
-		parentID: parentID, parentWorkspace: parent.Workspace(), basis: material.Basis, origin: material.Origin, history: owned, planBoundaries: boundaries, planReplacement: planReplacement,
+		parentID: parentID, parentWorkspace: parent.Workspace(), basis: basis, origin: material.Origin, history: owned, planBoundaries: boundaries, planReplacement: planReplacement,
 	}, nil
 }
 
@@ -81,7 +82,7 @@ func ownForkPlanBoundaries(runs []run.Run, captures []RunPlanBoundary) ([]RunPla
 func (f ForkPlan) ParentID() identity.SessionID { return f.parentID }
 
 func (f ForkPlan) ParentMatches(parent Info) bool {
-	basis, err := parent.RestoreBasis()
+	basis, err := parent.HistoryBasis()
 	return err == nil && parent.Session.Workspace() == f.parentWorkspace && basis == f.basis
 }
 

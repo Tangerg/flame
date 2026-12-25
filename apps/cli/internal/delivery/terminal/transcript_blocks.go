@@ -42,8 +42,8 @@ func (t *transcriptView) echoPrompt(message authoring.Message) {
 	t.echoed = true
 }
 
-func (t *transcriptView) endTurn(run conversation.Run, sealed bool) {
-	if block := newOutcomeBlock(t.blockPresentation, run, sealed); block != nil {
+func (t *transcriptView) endTurn(run conversation.Run) {
+	if block := newOutcomeBlock(t.blockPresentation, run); block != nil {
 		t.sealToolGroup()
 		t.place(t.newEntry(block, entryOrigin{run: run.ID, block: outcomeOrigin}), settledEntry)
 	}

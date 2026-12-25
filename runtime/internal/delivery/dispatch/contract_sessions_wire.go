@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"reflect"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -59,6 +60,10 @@ func registerSessionValues(s *Shapes) {
 	nonEmpty[protocol.HistoryProposal](s, "sessionId", "historyId")
 	nonEmpty[protocol.HistoryOperationRequest](s, "sessionId", "operationId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DeleteSessionRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.AcknowledgeEffectsRequest](), Constraints: slices.Concat(
+		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"),
+		[]FieldConstraint{{Field: "effectIds", Kind: ConstraintNonEmptyItems}, {Field: "effectIds", Kind: ConstraintUniqueItems}},
+	)})
 	constraints := append(requiredResourceIdentity("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionModel](), Constraints: append([]FieldConstraint{
 		{Field: "provider", Kind: ConstraintNonEmpty}, {Field: "model", Kind: ConstraintNonEmpty},

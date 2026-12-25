@@ -10,11 +10,13 @@ const (
 	FailureExecution        FailureKind = "tool_failed"
 	FailureChildRunCanceled FailureKind = "child_run_canceled"
 	FailureCanceled         FailureKind = "tool_canceled"
+	// The call may have taken effect. No later event of its Run can tell.
+	FailureUnknown FailureKind = "outcome_unknown"
 )
 
 func (f FailureKind) Valid() bool {
 	switch f {
-	case FailureInternal, FailureRejected, FailureExecution, FailureChildRunCanceled, FailureCanceled:
+	case FailureInternal, FailureRejected, FailureExecution, FailureChildRunCanceled, FailureCanceled, FailureUnknown:
 		return true
 	default:
 		return false

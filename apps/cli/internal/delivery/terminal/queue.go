@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -231,7 +232,7 @@ func (r *runs) drainQueue() bool {
 			return false
 		}
 	}
-	if r.runAdmissionBlocked() || r.session.current.Sealed() || r.tasks.operations.Active(pendingRunRecoveryOperation) {
+	if r.runAdmissionBlocked() || r.session.current.Held() || r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
 	}
 	pending, ok := r.queue.BeginDispatch(r.session.current.ID)
@@ -364,6 +365,9 @@ func (r *runs) queueSendBlocked() error {
 	}
 	if r.session.freshness == sessionMissing {
 		return errSessionRequiredForPrompt
+	}
+	if r.session.current.Held() {
+		return conversation.ErrSessionHeld
 	}
 	if !r.blocksAdmission() && r.runtimeChangeBlocksRunAdmission() {
 		return errors.New("the session is still updating · try again in a moment")

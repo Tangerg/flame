@@ -3,6 +3,7 @@ package conversation
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -17,7 +18,10 @@ import (
 )
 
 type Session struct {
-	Start           protocol.Action
+	Start protocol.Action
+	// Unresolved lists the actions that may have taken effect and that nobody
+	// has checked yet.
+	Unresolved      []protocol.Effect
 	HistoryID       string
 	LastRootID      string
 	ID              string
@@ -43,14 +47,15 @@ func (s Session) Key() protocol.SessionKey {
 	return protocol.SessionKey{SessionID: s.ID, HistoryID: s.HistoryID}
 }
 
-// Sealed reports a Session that an unconfirmed action closed to further turns.
-// Only a new Session leaves that action behind.
-func (s Session) Sealed() bool {
+// Held reports a Session that takes no message until the user has checked its
+// unresolved actions.
+func (s Session) Held() bool {
 	return !s.Start.Allowed && s.Start.Reason == string(protocol.ErrEffectUnresolved)
 }
 
 func (s Session) Equal(other Session) bool {
-	return equalAction(s.Start, other.Start) && s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
+	return equalAction(s.Start, other.Start) && reflect.DeepEqual(s.Unresolved, other.Unresolved) &&
+		s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
 		s.LastRootOutcome == other.LastRootOutcome &&
 		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
 		s.Workspace == other.Workspace &&

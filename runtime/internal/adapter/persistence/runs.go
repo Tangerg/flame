@@ -341,11 +341,7 @@ func (r *RunStore) UpdateProgress(ctx context.Context, progressed rundomain.Run,
 
 const terminalizeOperation = "terminalize"
 
-func (r *RunStore) Terminalize(ctx context.Context, replacement rundomain.Replacement, winningCancellationKey string) error {
-	return r.replace(ctx, terminalizeOperation, replacement, winningCancellationKey)
-}
-
-func (r *RunStore) TerminalizeEvent(ctx context.Context, value rundomain.Run, segmentID identity.SegmentID, commitID runs.CommitID, winningCancellationKey string) error {
+func (r *RunStore) TerminalizeEvent(ctx context.Context, value rundomain.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
 	marker, err := newRunCommitMarker(value.SessionID(), value.ID(), segmentID, commitID)
 	if err != nil {
 		return err
@@ -354,7 +350,7 @@ func (r *RunStore) TerminalizeEvent(ctx context.Context, value rundomain.Run, se
 		if err := r.requireAdvance(ctx, terminalizeOperation, value); err != nil {
 			return err
 		}
-		return r.finish(ctx, terminalizeOperation, value, marker, winningCancellationKey, `state = ? AND active_segment_id = ?`, string(rundomain.Running), segmentID)
+		return r.finish(ctx, value, marker, `state = ? AND active_segment_id = ?`, string(rundomain.Running), segmentID)
 	})
 }
 
@@ -389,20 +385,17 @@ func (r *RunStore) RebaseMessageMark(ctx context.Context, change rundomain.Repla
 	})
 }
 
-func (r *RunStore) RecoverLost(ctx context.Context, replacement rundomain.Replacement) error {
-	return r.replace(ctx, "recover lost", replacement, "")
-}
-
-func (r *RunStore) replace(ctx context.Context, op string, replacement rundomain.Replacement, winningCancellationKey string) error {
+// Terminalize ends a Run that no Segment executes any more.
+func (r *RunStore) Terminalize(ctx context.Context, replacement rundomain.Replacement) error {
 	if err := replacement.Validate(); err != nil {
-		return fmt.Errorf("sqlite: %s run: %w", op, err)
+		return fmt.Errorf("sqlite: %s run: %w", terminalizeOperation, err)
 	}
 	expected := replacement.Expected()
 	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := r.requireExpected(ctx, op, expected); err != nil {
+		if err := r.requireExpected(ctx, terminalizeOperation, expected); err != nil {
 			return err
 		}
-		return r.finish(ctx, op, replacement.State(), nil, winningCancellationKey, `state = ? AND active_segment_id = ? AND updated_at = ?`, string(expected.State()), expected.ActiveSegmentID(), expected.UpdatedAt().UTC().UnixNano())
+		return r.finish(ctx, replacement.State(), nil, `state = ? AND active_segment_id = ? AND updated_at = ?`, string(expected.State()), expected.ActiveSegmentID(), expected.UpdatedAt().UTC().UnixNano())
 	})
 }
 
@@ -436,48 +429,38 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 
 // The Plan boundary and Goal receipt share this terminal CAS so recovery sees
 // the Run outcome and its downstream inputs together.
-func (r *RunStore) finish(ctx context.Context, op string, value rundomain.Run, marker *runCommitMarker, winningCancellationKey string, fence string, fenceArgs ...any) error {
+func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runCommitMarker, fence string, fenceArgs ...any) error {
 	ending, finished := value.Ending()
 	if !finished {
-		return fmt.Errorf("sqlite: %s Run %q has no ending", op, value.ID())
-	}
-	if winningCancellationKey != "" && !value.Canceled() {
-		return errors.New("sqlite: a winning cancellation key requires a canceled Run")
+		return fmt.Errorf("sqlite: %s Run %q has no ending", terminalizeOperation, value.ID())
 	}
 	metrics, err := runMetricsRow(value.Metrics())
 	if err != nil {
-		return fmt.Errorf("sqlite: %s run %q: %w", op, value.ID(), err)
-	}
-	encodedEffects, err := encodeUnresolvedEffects(value.UnresolvedEffects())
-	if err != nil {
-		return err
+		return fmt.Errorf("sqlite: %s run %q: %w", terminalizeOperation, value.ID(), err)
 	}
 	outcome, encodedEnding, err := encodeRunEnding(ending)
 	if err != nil {
-		return fmt.Errorf("sqlite: %s run %q: %w", op, value.ID(), err)
+		return fmt.Errorf("sqlite: %s run %q: %w", terminalizeOperation, value.ID(), err)
 	}
 	commitSegmentID, commitID := marker.databaseValues()
 	query := `UPDATE runs SET
 		   active_segment_id = '', commit_segment_id = ?, commit_id = ?,
 		   outcome = ?, ending = ?, steps = ?, active_duration_ns = ?,
-		   usage = ?, context_tokens = ?, unresolved_effects = ?, message_mark = ?, finished_at = ?, updated_at = ?
+		   usage = ?, context_tokens = ?, message_mark = ?, finished_at = ?, updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND ` + fence
-	args := []any{commitSegmentID, commitID, outcome, encodedEnding, metrics.steps, metrics.durationNs, metrics.usage, value.ContextTokens(), encodedEffects, messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
+	args := []any{commitSegmentID, commitID, outcome, encodedEnding, metrics.steps, metrics.durationNs, metrics.usage, value.ContextTokens(), messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
 	args = append(args, fenceArgs...)
 	return r.db.write(ctx, func(ctx context.Context) error {
 		res, err := r.db.connection(ctx).ExecContext(ctx, query, args...)
 		if err != nil {
-			return fmt.Errorf("sqlite: %s run: %w", op, err)
+			return fmt.Errorf("sqlite: %s run: %w", terminalizeOperation, err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: %s run: read affected rows: %w", op, err)
+			return fmt.Errorf("sqlite: %s run: read affected rows: %w", terminalizeOperation, err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: %s run %q: Run changed after the application prepared its terminal state", op, value.ID())
-		}
-		if err := r.settleCancellationRefusals(ctx, value, winningCancellationKey); err != nil {
-			return err
+			return fmt.Errorf("sqlite: %s run %q: Run changed after the application prepared its terminal state", terminalizeOperation, value.ID())
 		}
 		if value.Lineage().IsChild() {
 			return nil
@@ -505,12 +488,12 @@ func (r *RunStore) Restore(ctx context.Context, value rundomain.Run) error {
 		_, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
 		   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 		   outcome, provider, model, reasoning_effort, goal_incarnation_id,
-		   ending, steps, active_duration_ns, usage, context_tokens, unresolved_effects,
+		   ending, steps, active_duration_ns, usage, context_tokens,
 		   capabilities, max_model_calls,generation, message_mark, created_at, finished_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
 			row.Outcome, row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
-			row.Ending, row.Steps, row.DurationNs, row.Usage, row.ContextTokens, row.UnresolvedEffects,
+			row.Ending, row.Steps, row.DurationNs, row.Usage, row.ContextTokens,
 			row.Capabilities, row.MaxModelCalls, row.Generation, row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
 		if isPrimaryKeyViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, row.ID)

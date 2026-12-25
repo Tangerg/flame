@@ -240,7 +240,7 @@ func (receipt Receipt) FailureDecision(failure Failure) (*CommandDecision, error
 	switch {
 	case errors.Is(failure, ErrCommandProcessing):
 		decision.State = DecisionPending
-	case errors.Is(failure, ErrDispatchUnconfirmed), errors.Is(failure, ErrOutcomeUnknown), errors.Is(failure, ErrEffectUnresolved):
+	case errors.Is(failure, ErrDispatchUnconfirmed):
 		decision.State = DecisionUnconfirmed
 		decision.Failure = new(failure.Problem())
 	case errors.Is(failure, ErrPluginRefused), receipt.Source == nil:

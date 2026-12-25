@@ -41,17 +41,17 @@ type recoveryAdmissions interface {
 }
 
 type Recovery struct {
-	store                RecoveryStore
-	subtreeCancellations *Cancellations
-	resumability         WaitingExecutionResumability
-	admissions           recoveryAdmissions
-	invalidations        invalidation.Publish
-	now                  func() time.Time
+	store         RecoveryStore
+	cancellations *Cancellations
+	resumability  WaitingExecutionResumability
+	admissions    recoveryAdmissions
+	invalidations invalidation.Publish
+	now           func() time.Time
 }
 
 func NewRecovery(
 	store RecoveryStore,
-	subtreeCancellations *Cancellations,
+	cancellations *Cancellations,
 	resumability WaitingExecutionResumability,
 	admissions recoveryAdmissions,
 	invalidations invalidation.Publish,
@@ -59,8 +59,8 @@ func NewRecovery(
 	if lo.IsNil(store) {
 		return nil, errors.New("runs: recovery store is required")
 	}
-	if subtreeCancellations == nil {
-		return nil, errors.New("runs: accepted subtree cancellations are required")
+	if cancellations == nil {
+		return nil, errors.New("runs: cancellations are required")
 	}
 	if lo.IsNil(resumability) {
 		return nil, errors.New("runs: waiting execution resumability is required")
@@ -72,17 +72,17 @@ func NewRecovery(
 		return nil, errors.New("runs: recovery invalidations are required")
 	}
 	return &Recovery{
-		store:                store,
-		subtreeCancellations: subtreeCancellations,
-		resumability:         resumability,
-		admissions:           admissions,
-		invalidations:        invalidations,
-		now:                  time.Now,
+		store:         store,
+		cancellations: cancellations,
+		resumability:  resumability,
+		admissions:    admissions,
+		invalidations: invalidations,
+		now:           time.Now,
 	}, nil
 }
 
 func (r *Recovery) Reconcile(ctx context.Context) error {
-	if err := r.subtreeCancellations.ReviveAcceptedSubtreeCancellations(ctx); err != nil {
+	if err := r.cancellations.ReviveAcceptedSubtreeCancellations(ctx); err != nil {
 		return err
 	}
 	claims, err := r.claimAbandonedSessions(ctx)
@@ -102,7 +102,7 @@ func (r *Recovery) Reconcile(ctx context.Context) error {
 		return fmt.Errorf("runs: commit ownership recovery: %w", err)
 	}
 	r.publishRecoveredReadModels(commit)
-	return nil
+	return r.cancellations.ResumeAccepted(ctx)
 }
 
 type recoverySessionClaims struct {

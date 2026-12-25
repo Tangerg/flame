@@ -66,7 +66,7 @@ export const ko: Record<string, string> = {
     "이 실행은 다른 Runtime 버전이 기록한 상태로 대기 중이었습니다.",
   "loss.waitingStateUnavailable": "이 실행의 대기 상태를 복원할 수 없습니다.",
   "loss.configurationChanged": "대기하는 동안 이 실행의 구성이 변경되었습니다.",
-  "loss.unresolvedEffects": "이 실행의 외부 작업에는 확인된 결과가 없습니다.",
+  "loss.unresolvedEffects": "결과를 알 수 없는 작업이 있습니다.",
   "loss.unresolvedModelCall": "모델 응답은 미확인 상태입니다.",
   "image.alt": "기록된 {{mime}} 이미지",
   "fact.settlement": "알 수 없음으로 표시한 시각",

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -61,85 +59,51 @@ func (calls *OpenToolCalls) open(call chat.ToolCall) {
 
 func (calls *OpenToolCalls) Empty() bool { return len(calls.current) == 0 }
 
-// AnsweredBy reports whether results settle every open call.
-func (calls *OpenToolCalls) AnsweredBy(results []chat.ToolResult) bool {
-	for id := range calls.current {
-		if !slices.ContainsFunc(results, func(result chat.ToolResult) bool { return result.ID == id }) {
-			return false
-		}
-	}
-	return !calls.Empty()
-}
-
-func (calls *OpenToolCalls) Close(fallback string, resultsFromTools []chat.ToolResult) ([]chat.Message, error) {
-	completed, err := newCompletedToolResults(resultsFromTools)
-	if err != nil {
-		return nil, err
-	}
-	results := make([]chat.ToolResult, 0, len(calls.current))
-	for position, unresolved := range calls.ordered {
-		if opened, present := calls.current[unresolved.ID]; !present || opened != position {
+// Unanswered lists the open calls without one of these results, in call order.
+func (calls *OpenToolCalls) Unanswered(results []chat.ToolResult) []chat.ToolCall {
+	var unanswered []chat.ToolCall
+	for position, call := range calls.ordered {
+		if opened, present := calls.current[call.ID]; !present || opened != position {
 			continue
 		}
-		result, err := completed.resolve(unresolved, fallback)
-		if err != nil {
-			return nil, err
+		if !slices.ContainsFunc(results, func(result chat.ToolResult) bool { return result.ID == call.ID }) {
+			unanswered = append(unanswered, call)
 		}
-		results = append(results, result)
 	}
-	for id := range completed {
-		return nil, fmt.Errorf(
-			"%w: completed ToolResult %q has no unresolved ToolCall",
-			errInvalid,
-			id,
-		)
+	return unanswered
+}
+
+// Close answers every open call in one Tool message.
+func (calls *OpenToolCalls) Close(results []chat.ToolResult) ([]chat.Message, error) {
+	byCall := make(map[string]chat.ToolResult, len(results))
+	for _, result := range results {
+		if _, repeated := byCall[result.ID]; repeated {
+			return nil, fmt.Errorf("%w: ToolResult %q is repeated", errInvalid, result.ID)
+		}
+		byCall[result.ID] = result
 	}
-	if len(results) == 0 {
+	open := calls.Unanswered(nil)
+	ordered := make([]chat.ToolResult, 0, len(open))
+	for _, call := range open {
+		result, found := byCall[call.ID]
+		switch {
+		case !found:
+			return nil, fmt.Errorf("%w: ToolCall %q has no ToolResult", errInvalid, call.ID)
+		case result.Name != call.Name:
+			return nil, fmt.Errorf("%w: ToolResult %q names %q, want %q", errInvalid, result.ID, result.Name, call.Name)
+		}
+		delete(byCall, call.ID)
+		ordered = append(ordered, result)
+	}
+	for id := range byCall {
+		return nil, fmt.Errorf("%w: ToolResult %q has no unresolved ToolCall", errInvalid, id)
+	}
+	if len(ordered) == 0 {
 		return nil, nil
 	}
-	message := chat.NewToolMessage(results...)
+	message := chat.NewToolMessage(ordered...)
 	if err := message.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: closing Tool message: %w", errInvalid, err)
 	}
 	return []chat.Message{message}, nil
-}
-
-type completedToolResults map[string]chat.ToolResult
-
-func newCompletedToolResults(results []chat.ToolResult) (completedToolResults, error) {
-	completed := make(completedToolResults, len(results))
-	for _, result := range results {
-		if _, duplicate := completed[result.ID]; duplicate {
-			return nil, fmt.Errorf(
-				"%w: completed ToolResult %q is repeated",
-				errInvalid,
-				result.ID,
-			)
-		}
-		completed[result.ID] = result
-	}
-	return completed, nil
-}
-
-func (results completedToolResults) resolve(
-	call chat.ToolCall,
-	fallback string,
-) (chat.ToolResult, error) {
-	if result, found := results[call.ID]; found {
-		if result.Name != call.Name {
-			return chat.ToolResult{}, fmt.Errorf(
-				"%w: completed ToolResult %q names %q, want %q",
-				errInvalid,
-				result.ID,
-				result.Name,
-				call.Name,
-			)
-		}
-		delete(results, call.ID)
-		return result, nil
-	}
-	return chat.ToolResult{
-		ID: call.ID, Name: call.Name,
-		Output: toolcontract.NewTextOutput(fallback), IsError: true,
-	}, nil
 }

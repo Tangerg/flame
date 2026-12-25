@@ -48,11 +48,6 @@ export function describeRunFailure(
 ): { headline: string; detail?: string } {
   if (outcome.type === "timedOut") return { headline: t("agent.runOutcome.timedOut") };
   const problem = runFailureProblem(outcome);
-  if (
-    problem.code === "provider_unavailable" &&
-    outcome.unresolvedEffects?.some(({ subject }) => subject?.type === "Invocation")
-  )
-    return { headline: t("agent.runOutcome.cutOff") };
   const { headline, detail } = describeSessionProblem(t, problem);
   return { headline, detail: problem.code === "internal" ? detail : undefined };
 }

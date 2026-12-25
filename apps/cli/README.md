@@ -79,12 +79,19 @@ Read the Run outcome to distinguish cancellation from failure.
 The Workbench keeps observing after a stop request until Runtime reports the
 outcome. A Run that finished before cancellation can still show as completed.
 
-In JSON and NDJSON, `outcome.kind` describes the ending and `outcome.unresolved`
-retains uncertain effects. Run summaries include `stopping` and `recovering`.
+In JSON and NDJSON, `outcome.kind` describes the ending. A tool call with the
+status `unknown` may have taken effect. Run summaries include `stopping` and
+`recovering`.
 `runs ls --json` omits usage. When detailed usage is present, check
 `usage.completeness` and read token counts and `activeMs` as decimal strings.
 An absent measurement carries no numerical value. Cost retains the original
 amount and currency. `runs show --json` returns Runtime's detailed record.
+
+An action that may have taken effect holds its Session until you have checked it.
+The Workbench names it when you press `Enter`, and an ACP editor asks for
+permission to continue. For scripts, `flame sessions acknowledge ses_example`
+prints the actions and `--yes` continues the Session. The session JSON lists
+them as `unresolved`.
 
 An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
 display the explanation for that cause. A saved Workbench review keeps the
@@ -203,9 +210,6 @@ Prompts, answers and stops go on by themselves once it is. `Ctrl+C` takes a
 prompt back that has not become a Run. A prompt that is refused returns to the
 composer with the reason in the conversation. While another one is queued or
 in the composer, it stays first in the queue and `Enter` sends it again.
-While the result of an earlier action is unknown, the session cannot take
-another message. Press `Ctrl+N` twice to continue in a new session. Your draft
-and queued prompts move into its composer for review.
 With a draft in progress, press `Ctrl+P`, select `/status`, then press
 `Esc` to return to the same draft. The report stays out of the transcript.
 

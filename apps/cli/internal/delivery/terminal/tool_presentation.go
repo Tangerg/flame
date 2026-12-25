@@ -326,9 +326,6 @@ func searchOutput(result builtin.SearchResult) toolSection {
 
 func requestMetadata(call conversation.ToolCall) []string {
 	var metadata []string
-	if call.Safety != "" {
-		metadata = append(metadata, "safety   "+string(call.Safety))
-	}
 	if !call.StartedAt.IsZero() {
 		metadata = append(metadata, "created  "+call.StartedAt.Format(time.RFC3339))
 	}

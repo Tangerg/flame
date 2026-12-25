@@ -150,5 +150,4 @@ type ResultRecord struct {
 	Structured jsontext.Value `json:"structured,omitzero"`
 	Content    *Content       `json:"content,omitzero"`
 	ModelOnly  *Content       `json:"modelOnly,omitzero"`
-	Effects    []Effect       `json:"effects"`
 }

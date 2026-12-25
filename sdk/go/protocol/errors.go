@@ -19,12 +19,14 @@ const (
 	ProblemTimeout             = "timeout"
 	ProblemProviderUnavailable = "provider_unavailable"
 	ProblemProviderRejected    = "provider_rejected"
+	ProblemReplyInterrupted    = "reply_interrupted"
 	ProblemModelCallLimit      = "model_call_limit"
 	ProblemIncompleteOutput    = "incomplete_output"
 	ProblemToolRejected        = "tool_rejected"
 	ProblemToolFailed          = "tool_failed"
 	ProblemToolCanceled        = "tool_canceled"
 	ProblemChildRunCanceled    = "child_run_canceled"
+	ProblemOutcomeUnknown      = "outcome_unknown"
 )
 
 type ProblemKind string
@@ -67,7 +69,7 @@ const (
 	ErrUnavailable           = ProblemKind("unavailable")
 	ErrDeadline              = ProblemKind("deadline")
 	ErrInterrupted           = ProblemKind("interrupted")
-	ErrOutcomeUnknown        = ProblemKind("outcome_unknown")
+	ErrOutcomeUnknown        = ProblemKind(ProblemOutcomeUnknown)
 	ErrAnswerInvalid         = ProblemKind("answer_invalid")
 	ErrAnswersIncomplete     = ProblemKind("answers_incomplete")
 	ErrArchiveInvalid        = ProblemKind("archive_invalid")
@@ -139,7 +141,6 @@ const (
 	ErrRuleConflict          = ProblemKind("rule_conflict")
 	ErrRuleInvalid           = ProblemKind("rule_invalid")
 	ErrRunFinished           = ProblemKind("run_finished")
-	ErrRunNotCancellable     = ProblemKind("run_not_cancellable")
 	ErrRunStopping           = ProblemKind("run_stopping")
 	ErrRunWaiting            = ProblemKind("run_waiting")
 	ErrSecretInvalid         = ProblemKind("secret_invalid")

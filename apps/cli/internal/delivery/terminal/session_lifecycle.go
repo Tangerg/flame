@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
@@ -53,6 +54,25 @@ type sessionLifecycle struct {
 
 func (l *sessionLifecycle) NewSession() {
 	l.startSessionInWorkspace(l.state.current.Workspace.Path)
+}
+
+// continueHeld releases the session once the user has checked the actions that
+// hold it.
+func (l *sessionLifecycle) continueHeld(proceed func()) {
+	held := l.state.current
+	admitted := func() bool { return l.state.current.Held() }
+	l.confirm.askWhile(format.ContinueHeld, "Continue", format.Unresolved(held.Unresolved), admitted, func() {
+		l.runSessionChange("continuing session", editSession,
+			func(ctx context.Context) (conversation.Session, error) {
+				return l.runtime.AcknowledgeEffects(ctx, held)
+			},
+			func(updated conversation.Session) error {
+				l.setActiveSession(updated)
+				proceed()
+				return nil
+			},
+		)
+	})
 }
 
 func (l *sessionLifecycle) ForkSession(title string) {
@@ -130,9 +150,7 @@ func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session
 	if session.ID != l.state.current.ID {
 		if l.state.freshness == sessionMissing {
 			activation = activation.ReplacingDeletedSession(l.state.current.ID)
-		} else if change := l.state.change; change != nil && change.created && l.state.current.Sealed() {
-			activation = activation.LeavingSealedSession(l.state.current.ID)
-		} else if change != nil {
+		} else if change := l.state.change; change != nil {
 			activation = activation.TransferringDraftFrom(l.state.current.ID, change.baseline)
 		}
 	}

@@ -23,7 +23,7 @@ func newToolInvocationStore(db *database) *ToolInvocationStore {
 func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OpenToolInvocation, error) {
 	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]runs.OpenToolInvocation, error) {
 		rows, err := t.db.connection(ctx).QueryContext(ctx, `
-		SELECT session_id, run_id, segment_id, call_id, item_id, started_at
+		SELECT session_id, run_id, segment_id, call_id, source_call_id, effect, item_id, started_at
 		  FROM tool_invocations
 		 WHERE state = ?
 		 ORDER BY session_id, run_id, segment_id, call_id, item_id
@@ -36,7 +36,7 @@ func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context) ([]ru
 		for rows.Next() {
 			var invocation runs.OpenToolInvocation
 			var startedAt int64
-			if err := rows.Scan(&invocation.SessionID, &invocation.RunID, &invocation.SegmentID, &invocation.CallID, &invocation.ItemID, &startedAt); err != nil {
+			if err := rows.Scan(&invocation.SessionID, &invocation.RunID, &invocation.SegmentID, &invocation.CallID, &invocation.SourceCallID, &invocation.Effect, &invocation.ItemID, &startedAt); err != nil {
 				return nil, fmt.Errorf("sqlite: scan started Tool invocation: %w", err)
 			}
 			invocation.StartedAt = time.Unix(0, startedAt).UTC()
@@ -80,10 +80,10 @@ func (t *ToolInvocationStore) start(ctx context.Context, sessionID identity.Sess
 			}
 		}
 		result, err := t.db.connection(ctx).ExecContext(ctx, `INSERT INTO tool_invocations(
-		   call_id, item_id, session_id, run_id, segment_id, state, started_at, finished_at)
-		 SELECT ?, ?, session_id, run_id, ?, ?, ?, NULL
+		   call_id, source_call_id, effect, item_id, session_id, run_id, segment_id, state, started_at, finished_at)
+		 SELECT ?, ?, ?, ?, session_id, run_id, ?, ?, ?, NULL
 		   FROM runs
-		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano(), runID, sessionID, string(rundomain.Running), invocation.SegmentID)
+		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano(), runID, sessionID, string(rundomain.Running), invocation.SegmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: start Tool invocation %q: %w", invocation.CallID, err)
 		}
@@ -110,9 +110,9 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 		}
 		// Only a root Run answers the Session's conversation.
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
-		INSERT INTO tool_invocations(call_id, item_id, session_id, run_id, segment_id, state, started_at, finished_at,
+		INSERT INTO tool_invocations(call_id, source_call_id, effect, item_id, session_id, run_id, segment_id, state, started_at, finished_at,
 			result_digest, model_result, source_message_seq)
-		SELECT ?, ?, session_id, run_id, ?, ?, ?, ?, ?, ?,
+		SELECT ?, ?, ?, ?, session_id, run_id, ?, ?, ?, ?, ?, ?,
 			(SELECT max(seq) FROM messages WHERE messages.session_id = runs.session_id AND runs.parent_run_id = '')
 		FROM runs WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?
 		ON CONFLICT(call_id, segment_id) DO UPDATE SET
@@ -121,7 +121,8 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 			source_message_seq = excluded.source_message_seq
 		WHERE tool_invocations.state = ? AND tool_invocations.item_id = excluded.item_id
 		AND tool_invocations.session_id = excluded.session_id AND tool_invocations.run_id = excluded.run_id
-		AND tool_invocations.started_at = excluded.started_at`, invocation.CallID, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationCompleted), invocation.StartedAt.UTC().UnixNano(), invocation.FinishedAt.UTC().UnixNano(),
+		AND tool_invocations.source_call_id = excluded.source_call_id AND tool_invocations.effect = excluded.effect
+		AND tool_invocations.started_at = excluded.started_at`, invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationCompleted), invocation.StartedAt.UTC().UnixNano(), invocation.FinishedAt.UTC().UnixNano(),
 			publication.Digest.String(), string(encoded), sessionID, runID, string(rundomain.Running), invocation.SegmentID, string(runs.ToolInvocationStarted))
 		if err != nil {
 			return fmt.Errorf("sqlite: complete Tool invocation %q: %w", invocation.CallID, err)
@@ -166,7 +167,7 @@ func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identit
 			return nil, err
 		}
 		rows, err := t.db.connection(ctx).QueryContext(ctx, `
-		SELECT call_id, item_id, run_id, segment_id, state, started_at, finished_at
+		SELECT call_id, source_call_id, effect, item_id, run_id, segment_id, state, started_at, finished_at
 		  FROM tool_invocations
 		 WHERE session_id = ?
 		 ORDER BY started_at, call_id, segment_id`, sessionID)
@@ -180,7 +181,7 @@ func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identit
 			attempt := &record.Invocation
 			var startedAt int64
 			var finishedAt sql.NullInt64
-			if err := rows.Scan(&attempt.CallID, &attempt.ItemID, &record.RunID, &attempt.SegmentID, &attempt.State, &startedAt, &finishedAt); err != nil {
+			if err := rows.Scan(&attempt.CallID, &attempt.SourceCallID, &attempt.Effect, &attempt.ItemID, &record.RunID, &attempt.SegmentID, &attempt.State, &startedAt, &finishedAt); err != nil {
 				return nil, fmt.Errorf("sqlite: scan session tool invocation: %w", err)
 			}
 			if err := record.RunID.Validate(); err != nil {

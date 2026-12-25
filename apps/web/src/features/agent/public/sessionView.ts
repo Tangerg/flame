@@ -72,12 +72,7 @@ export interface AgentProblem {
 }
 
 export type AgentRunFailureOutcome =
-  | {
-      type: "timedOut" | "failed";
-      error: AgentProblem;
-      unresolvedEffects?: Effect[];
-    }
-  | { type: "lost"; loss: AgentRunLoss; unresolvedEffects?: Effect[] };
+  { type: "timedOut" | "failed"; error: AgentProblem } | { type: "lost"; loss: AgentRunLoss };
 
 interface AgentRunLoss {
   reason: LossReason;
@@ -86,9 +81,7 @@ interface AgentRunLoss {
 }
 
 export type AgentRunOutcome =
-  | { type: "completed"; unresolvedEffects?: Effect[] }
-  | AgentRunFailureOutcome
-  | { type: "canceled"; detail?: string; unresolvedEffects?: Effect[] };
+  { type: "completed" } | AgentRunFailureOutcome | { type: "canceled"; detail?: string };
 
 export interface AgentModelSelection {
   provider: string;
@@ -124,6 +117,8 @@ export interface AgentSessionView {
   assistantTurnByRunId: Record<string, string>;
   openSet: AnswerSet | null;
   start: Action | null;
+  /** Actions with an unknown result that the owner has not acknowledged. */
+  unresolved: readonly Effect[];
   plan: AgentPlan | null;
   shared: Record<string, unknown>;
 }
@@ -137,6 +132,7 @@ export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   assistantTurnByRunId: {},
   openSet: null,
   start: null,
+  unresolved: [],
   plan: null,
   shared: {},
 };

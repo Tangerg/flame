@@ -21,7 +21,6 @@ type sessionActivationSource struct {
 	sessionID string
 	remaining Draft
 	retired   bool
-	sealed    bool
 }
 
 func (a SessionActivation) TransferringDraftFrom(sessionID string, remaining Draft) SessionActivation {
@@ -31,14 +30,6 @@ func (a SessionActivation) TransferringDraftFrom(sessionID string, remaining Dra
 
 func (a SessionActivation) ReplacingDeletedSession(sessionID string) SessionActivation {
 	a.source = &sessionActivationSource{sessionID: sessionID, retired: true}
-	return a
-}
-
-// LeavingSealedSession moves out everything that the source can no longer send.
-// Queued prompts followed a conversation that the new session has not seen, so
-// they join the draft for review instead of starting by themselves.
-func (a SessionActivation) LeavingSealedSession(sessionID string) SessionActivation {
-	a.source = &sessionActivationSource{sessionID: sessionID, sealed: true}
 	return a
 }
 
@@ -85,18 +76,6 @@ func (s *Store) ActivateSession(input SessionActivation) (ActivatedSession, erro
 	var activated ActivatedSession
 	if source != nil {
 		origin := s.sessionUpdate(source.sessionID)
-		waiting := len(origin.runs)
-		if source.sealed {
-			waiting = firstWaitingPrompt(origin.runs)
-		}
-		for _, pending := range origin.runs[waiting:] {
-			destination.draft, err = mergeSessionDraft(destination.draft, Draft{Message: pending.Command.Message})
-			if err != nil {
-				return ActivatedSession{}, fmt.Errorf("merge queued prompt: %w", err)
-			}
-		}
-		moved := waiting < len(origin.runs)
-		origin.runs = slices.Clone(origin.runs[:waiting])
 		// Moving the caret while a session loads must not transfer the source text.
 		if !origin.draft.Message.Equal(source.remaining.Message) {
 			destination.draft, err = mergeSessionDraft(destination.draft, origin.draft)
@@ -104,10 +83,9 @@ func (s *Store) ActivateSession(input SessionActivation) (ActivatedSession, erro
 				return ActivatedSession{}, fmt.Errorf("merge transferred draft: %w", err)
 			}
 			origin.draft = source.remaining
-			moved = true
-		}
-		if moved && !source.retired {
-			updates = append(updates, origin)
+			if !source.retired {
+				updates = append(updates, origin)
+			}
 		}
 		if source.retired {
 			activated.DiscardedPrompts = len(origin.runs)

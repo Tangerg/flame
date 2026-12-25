@@ -23,6 +23,7 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[CreateSessionRequest, *SessionInfo]("sessions.create", frame.Command),
 	unaryRuntimeMethod[UpdateSessionRequest, *Session]("sessions.update", frame.Command),
 	unaryRuntimeMethod[DeleteSessionRequest, *Removed]("sessions.delete", frame.Command),
+	unaryRuntimeMethod[AcknowledgeEffectsRequest, *AcknowledgedEffects]("sessions.acknowledgeEffects", frame.Command),
 	unaryRuntimeMethod[HistoryProposal, *HistoryPreview]("history.preview", frame.Query),
 	unaryRuntimeMethod[HistoryOperationRequest, *Maintenance]("history.operation", frame.Query),
 	unaryRuntimeMethod[Confirmation, *Forked]("history.fork", frame.Command),

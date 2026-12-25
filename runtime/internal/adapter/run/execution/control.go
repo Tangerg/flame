@@ -4,18 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-const modelProcessStopReason = "model call cannot continue"
-const runCancellationStopReason = "run cancellation requested"
-const modelStopCorrelation = "flame.model-stop"
-const unresolvedEffectsCorrelation = "flame.unresolved-effects"
+const (
+	lossCorrelation = "flame.loss:"
+	stopCorrelation = "flame.stop"
+)
 
 func steerSignalID(itemID identity.ItemID) (scoperun.SignalID, error) {
 	if err := itemID.Validate(); err != nil {
@@ -24,24 +26,40 @@ func steerSignalID(itemID identity.ItemID) (scoperun.SignalID, error) {
 	return scoperun.ParseSignalID("steer:" + itemID.String())
 }
 
-// A waiting Run can be retired once. Its durable product ID identifies that
-// transition when an accepted cancellation is restored after a restart.
-func waitingControl(request runs.WaitingSubtreeCancellationRequest) (scoperun.Cancellation, error) {
-	runID, member := request.Target()
-	target, err := scoperun.ParseProcessID(member)
+// stopCancellation hands Scope the reason a Run is stopped for. Every member the
+// stop ends reads it from its own termination, also after a restart. Scope wants
+// a reason, so the correlation tells the caller's own words from the stand-in.
+func stopCancellation(target scoperun.ProcessID, reason string) scoperun.Cancellation {
+	if reason == "" {
+		return scoperun.Cancellation{Target: target, Reason: "run cancellation requested"}
+	}
+	return scoperun.Cancellation{Target: target, Reason: reason, CorrelationID: stopCorrelation}
+}
+
+func stopReason(termination scoperun.Termination) string {
+	if termination.CorrelationID() != stopCorrelation {
+		return ""
+	}
+	return termination.Reason()
+}
+
+func waitingStop(request runs.WaitingSubtreeCancellationRequest) (scoperun.Cancellation, error) {
+	target, err := scoperun.ParseProcessID(request.MemberID())
 	if err != nil {
 		return scoperun.Cancellation{}, err
 	}
-	return scoperun.Cancellation{Target: target, Reason: runCancellationStopReason, CorrelationID: "waiting:" + runID.String()}, nil
+	return stopCancellation(target, request.Reason()), nil
 }
 
-func cancellationFromTermination(termination scoperun.Termination) (runs.CancellationID, bool) {
-	switch termination.Cause() {
-	case scoperun.TerminationCauseHostCancellation, scoperun.TerminationCauseParentCancellation:
-	default:
-		return runs.CancellationID{}, false
-	}
-	return runs.ParseCancellationID(termination.CorrelationID())
+// A tree the Runtime cannot continue is stopped with its loss, so every member
+// reads the loss from its own termination.
+func lossCancellation(root scoperun.ProcessID, loss run.Loss) scoperun.Cancellation {
+	return scoperun.Cancellation{Target: root, Reason: loss.Detail, CorrelationID: lossCorrelation + string(loss.Reason)}
+}
+
+func lossFromTermination(termination scoperun.Termination) (run.Loss, bool) {
+	reason, lost := strings.CutPrefix(termination.CorrelationID(), lossCorrelation)
+	return run.Loss{Reason: run.LossReason(reason), Detail: run.Diagnostic(errors.New(termination.Reason()))}, lost
 }
 
 func (i *interactionSession) awaitDispatchSegment(ctx context.Context) error {
@@ -61,15 +79,6 @@ func (i *interactionSession) awaitDispatchSegment(ctx context.Context) error {
 		}
 	}
 	return context.Cause(ctx)
-}
-
-func (i *interactionSession) stopModelProcess(ctx context.Context, processID scoperun.ProcessID) error {
-	controlCtx, cancel := i.lifetime.publicationContext(ctx)
-	defer cancel()
-	if err := i.engine.Process(processID).Cancel(controlCtx, scoperun.Cancellation{Target: processID, Reason: modelProcessStopReason, CorrelationID: modelStopCorrelation}); err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
-		return fmt.Errorf("execution: stop model process: %w", err)
-	}
-	return nil
 }
 
 func (i *interactionSession) submitSteer(

@@ -56,6 +56,10 @@ export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle"
 export { useDeleteSession } from "@/features/agent/application/session/deleteSession";
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";
 export {
+  useAcknowledgeEffects,
+  useUnknownOutcomes,
+} from "@/features/agent/application/session/unknownOutcomes";
+export {
   useSetSessionModel,
   useSessionFork,
 } from "@/features/agent/application/session/useSessionCommands";

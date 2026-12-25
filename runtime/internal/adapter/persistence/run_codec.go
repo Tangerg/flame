@@ -251,7 +251,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 		&r.SpawnedByItemID, &r.ParentRunID, &r.RootRunID,
 		&r.ActiveSegmentID, &r.Outcome,
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, &r.Ending,
-		&r.Steps, &r.DurationNs, &r.Usage, &r.ContextTokens, &r.UnresolvedEffects,
+		&r.Steps, &r.DurationNs, &r.Usage, &r.ContextTokens,
 		&r.Capabilities, &r.MaxModelCalls, &r.Generation,
 		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
 	}
@@ -288,7 +288,6 @@ type runRow struct {
 	Steps             int
 	Usage             string
 	ContextTokens     int64
-	UnresolvedEffects string
 
 	MessageMark   sql.NullInt64
 	Capabilities  string
@@ -310,10 +309,6 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 	if err != nil {
 		return runRow{}, fmt.Errorf("sqlite: restore run %q: %w", value.ID(), err)
 	}
-	effects, err := encodeUnresolvedEffects(value.UnresolvedEffects())
-	if err != nil {
-		return runRow{}, err
-	}
 	outcome, encodedEnding, err := encodeRunEnding(ending)
 	if err != nil {
 		return runRow{}, err
@@ -333,7 +328,7 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 		Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort(),
 		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: encodedEnding,
 		Steps: metrics.steps, DurationNs: metrics.durationNs, Usage: metrics.usage,
-		ContextTokens: value.ContextTokens(), UnresolvedEffects: effects, Capabilities: capabilities,
+		ContextTokens: value.ContextTokens(), Capabilities: capabilities,
 		MaxModelCalls: value.MaxModelCalls(), Generation: string(generation),
 		MessageMark: messageMarkValue(value.MessageMark()),
 		CreatedAt:   value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
@@ -379,10 +374,6 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 }
 
 func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
-	effects, err := decodeUnresolvedEffects(r.UnresolvedEffects)
-	if err != nil {
-		return nil, fmt.Errorf("decode effects: %w", err)
-	}
 	if r.Outcome != "" {
 		if !r.ActiveSegmentID.IsZero() {
 			return nil, errors.New("a terminal Run stores an active Segment")
@@ -392,11 +383,11 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 			return nil, fmt.Errorf("decode ending: %w", err)
 		}
 		return rundomain.Termination{
-			Ending: ending, UnresolvedEffects: effects,
+			Ending:     ending,
 			FinishedAt: time.Unix(0, r.FinishedAt).UTC(), MessageMark: decodeMessageMark(r.MessageMark),
 		}, nil
 	}
-	if r.Ending != "" || len(effects) != 0 || r.FinishedAt != 0 || r.MessageMark.Valid {
+	if r.Ending != "" || r.FinishedAt != 0 || r.MessageMark.Valid {
 		return nil, errors.New("an open Run stores terminal facts")
 	}
 	if !r.ActiveSegmentID.IsZero() {

@@ -59,7 +59,6 @@ export const ko = {
     "받은 편지함 확인을 완료하지 못했습니다. 일부 항목이 누락되었을 수 있습니다.",
   inboxErrorDetails: "오류 세부 정보",
   inboxNoProjects: "검토할 프로젝트가 없습니다.",
-  inboxUnconfirmed: "외부 작업 결과 미확인",
   inboxOpenSession: "원래 세션 열기",
   inboxWorkAccepted: "검토 완료된 결과물",
   inboxWorkRecheck: "업데이트 검토 필요",

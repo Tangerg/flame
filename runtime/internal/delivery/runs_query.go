@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -52,7 +51,7 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 		Options:        protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
 		Usage:          presentRunUsage(metrics),
 		LocalCallsUsed: detail.LocalCallsUsed, Steps: metrics.Steps(), ActiveMS: strconv.FormatInt(metrics.ActiveDuration().Milliseconds(), 10),
-		Effects:          presentEffects(detail.Run),
+		Effects:          presentEffects(detail.UnknownOutcomes),
 		RequiredFeatures: requiredRunFeatures(detail.Capabilities()), RequiredCount: detail.RequiredCount,
 	}
 	if detail.CallLimit > 0 {
@@ -78,32 +77,6 @@ func presentRunUsage(metrics run.Metrics) protocol.TokenUsage {
 		}
 	}
 
-	return out
-}
-
-func presentEffects(value run.Run) []protocol.Effect {
-	return itemEffects(value.UnresolvedEffects(), value.FinishedAt())
-}
-func itemEffects(effects []run.UnresolvedEffect, at time.Time) []protocol.Effect {
-	out := make([]protocol.Effect, 0, len(effects))
-	for _, effect := range effects {
-		message := effect.Detail()
-		if message == "" {
-			message = effect.Reason()
-		}
-		if message == "" {
-			message = "the external effect could not be confirmed"
-		}
-		kind, subject := "process", protocol.Ref{Type: "process", ID: effect.ProcessID()}
-		if id := effect.ModelCallID(); id != "" {
-			kind, subject = "modelCall", protocol.Ref{Type: "Invocation", ID: id}
-		}
-		out = append(out, protocol.Effect{
-			ID: effect.EffectID(), Kind: kind, State: protocol.EffectUnknown,
-			Subject: &subject, UpdatedAt: at,
-			Problem: &protocol.FailureData{Code: string(unresolvedCauses.mustWire(effect.Cause())), Message: message, Recovery: protocol.RecoverLookup},
-		})
-	}
 	return out
 }
 

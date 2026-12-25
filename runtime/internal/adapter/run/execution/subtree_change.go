@@ -189,9 +189,8 @@ func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control s
 	if err != nil {
 		return fmt.Errorf("execution: join canceled Interaction subtree: %w", err)
 	}
-	termination := result.Termination()
-	if termination.Cause() != scoperun.TerminationCauseHostCancellation || termination.CorrelationID() != control.CorrelationID {
-		return fmt.Errorf("execution: waiting Interaction subtree %s finished with cause %s", control.Target, termination.Cause())
+	if cause := result.Termination().Cause(); cause != scoperun.TerminationCauseHostCancellation {
+		return fmt.Errorf("execution: waiting Interaction subtree %s finished with cause %s", control.Target, cause)
 	}
 	return nil
 }

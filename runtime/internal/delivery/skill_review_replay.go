@@ -16,16 +16,14 @@ import (
 )
 
 func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkillRequest, call keyedCall) protocol.OperationResult {
-	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, call.admit, func(complete *operation.DeferredCompletion) ([]byte, error) {
+	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, operation.WorkflowSettlement, call.admit, func() (settlement, outcome []byte, err error) {
 		review, err := s.prepareSkillReview(ctx, in)
 		if err != nil {
-			return encodeAcknowledgement(err)
+			outcome, err = encodeAcknowledgement(err)
+			return nil, outcome, err
 		}
-		data, err := json.Marshal(review)
-		if err != nil {
-			return nil, err
-		}
-		return nil, complete.Stage(ctx, operation.WorkflowSettlement, func(context.Context) ([]byte, error) { return data, nil })
+		settlement, err = json.Marshal(review)
+		return settlement, nil, err
 	}, func(data []byte, recovering bool) ([]byte, error) {
 		work := call.dispatch()
 		var target workspace.SkillReviewTarget
@@ -87,8 +85,6 @@ func skillDecisionError(err error) error {
 		return protocol.ErrProposalChanged
 	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled):
 		return protocol.ErrWorkflowRefused
-	case errors.Is(err, plugin.ErrCommandUnconfirmed), errors.Is(err, skills.ErrPublicationUnconfirmed):
-		return protocol.ErrEffectUnresolved
 	}
 	if _, refused := frame.RefusalOf(err); refused {
 		return protocol.ErrWorkflowRefused

@@ -15,7 +15,7 @@ import (
 
 type historyIntent struct {
 	Proposal         protocol.HistoryProposal
-	Source           sessions.RestoreBasis
+	Source           sessions.HistoryBasis
 	Through          identity.RunID
 	WorkspaceID      string
 	TargetID         string

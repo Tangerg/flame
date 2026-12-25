@@ -46,7 +46,7 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 			return protocol.ErrTestForbidden
 		case hooksSetTrust:
 			return protocol.ErrLaunchForbidden
-		case feedbackCreate, hooksList, SkillsSetState, SkillsLibraryList, SkillsProposalsList, SkillsDiscoveredList:
+		case SessionsAcknowledgeEffects, feedbackCreate, hooksList, SkillsSetState, SkillsLibraryList, SkillsProposalsList, SkillsDiscoveredList:
 			return protocol.ErrAudienceForbidden
 		case hostExecutables:
 			return protocol.ErrForbidden

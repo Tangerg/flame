@@ -15,6 +15,7 @@ import type {
   ApprovalPreview,
   RunOptions,
   InputRecord,
+  Effect,
 } from "@flame/runtime-client/wire";
 import { type RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
@@ -35,6 +36,7 @@ export interface AgentSessionSnapshot extends AgentHistoryPage {
   historyId: string;
   openSet: AnswerSet | null;
   start: Action;
+  unresolved: Effect[];
   plan?: AgentPlan;
   inputs?: InputRecord[];
 }
@@ -102,6 +104,11 @@ export interface AgentRuntimeGateway {
     target: Pick<AgentSessionSummary, "id" | "version" | "historyId" | "lastRootId">,
   ): Promise<void>;
   setFavorite(input: { sessionId: string; favorite: boolean }): Promise<void>;
+  acknowledgeEffects(input: {
+    sessionId: string;
+    historyId: string;
+    effectIds: string[];
+  }): Promise<void>;
   previewSessionFork(
     sessionId: string,
     signal?: AbortSignal,

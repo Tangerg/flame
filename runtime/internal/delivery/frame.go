@@ -12,8 +12,6 @@ import (
 
 // InvokeFrame serves every Runtime import through the same endpoint. A
 // command's Frame identity is its idempotency key when the operation replays.
-// A refusal can direct the caller to look up an earlier effect. Only an
-// unknown disposition of this command makes its own outcome uncertain.
 func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	name := Name(invocation.Member())
 	method, found := contract.lookup(name)
@@ -33,7 +31,7 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	result := e.InvokeWire(ctx, name, parameters, options)
 	if result.Failure != nil {
 		problem := result.Failure.Problem()
-		if invocation.Kind() == frame.Command && problem.Recovery == protocol.RecoverLookup && problem.Recorded == nil {
+		if invocation.Kind() == frame.Command && problem.Undecided() && problem.Recorded == nil {
 			return framevalue.JSON{}, frame.ErrOutcomeUnknown
 		}
 		return framevalue.JSON{}, refusal(result.Failure)

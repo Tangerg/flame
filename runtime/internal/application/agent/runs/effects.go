@@ -26,11 +26,7 @@ type WaitingCheckpointReader interface {
 }
 
 type WaitingSubtreeCancellationCommitter interface {
-	CommitWaitingSubtreeCancellation(
-		ctx context.Context,
-		commit WaitingSubtreeCancellationCommit,
-		receipt CancellationReceipt,
-	) (WaitingSubtreeCancellationResult, error)
+	CommitWaitingSubtreeCancellation(ctx context.Context, commit WaitingSubtreeCancellationCommit) error
 }
 
 // SessionNamer works beside the Run it is called for. The caller still holds

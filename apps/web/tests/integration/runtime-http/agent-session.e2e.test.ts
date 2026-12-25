@@ -11,10 +11,6 @@ import {
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
-import { sessionPlace } from "@/features/agent/public/session";
-import { selectOpeningUserMessage } from "@/features/agent/public/sessionView";
-import { messageDraftContent } from "@/features/chat/message-actions/public/messageActions";
-import { DraftContent } from "@/features/composer/domain/draft";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import {
@@ -28,7 +24,6 @@ import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import {
-  awaitOpenedRun,
   awaitRun,
   observeInvalidation,
   providerTarget,
@@ -40,7 +35,7 @@ import {
   answerText,
 } from "./observation";
 import { transformSSE } from "./transportFaults";
-import { openWebConversation, openWebSession, sendWebInput } from "./webSessionFixture";
+import { openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
@@ -70,7 +65,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         input,
       });
       const terminal = await awaitRun(fixture.client, started);
-      expect(terminal.outcome).toMatchObject({ kind: "failed", unresolved: [] });
+      expect(terminal.outcome).toMatchObject({ kind: "failed" });
       const run = runKey(started);
       expect(await fixture.client.runs.get(run)).toMatchObject({ steps: 0, localCallsUsed: 0 });
       expect((await fixture.client.sessions.get(sessionId)).current.start.allowed).toBe(true);
@@ -97,27 +92,25 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     expect((await awaitRun(fixture.client, retried)).outcome).toMatchObject({ kind: "completed" });
   }, 30_000);
 
-  it("keeps a lost provider reply unresolved across restart, Web, CLI and automatic roots", async () => {
+  it("keeps the cost of a lost provider reply unknown and its session open across restart", async () => {
     const {
       card: { session },
     } = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
     });
     const sessionId = asSessionId(session.id);
-    const key = { sessionId, historyId: session.historyId };
     const gate = createProviderGate("E2E_UNCONFIRMED_DISPATCH", { failure: "lostReply" });
     fixture.providerGate = gate;
-    const target = await fixture.startTarget(sessionId);
     const input = [{ kind: "text" as const, text: gate.marker }];
-    const started = await fixture.client.runs.start({ target, input });
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input,
+    });
     try {
       await within(gate.arrived.promise, "the provider receiving the model call");
       gate.release.resolve();
       const terminal = await awaitRun(fixture.client, started);
-      expect(terminal.outcome).toMatchObject({
-        kind: "failed",
-        unresolved: [expect.objectContaining({ state: "unknown" })],
-      });
+      expect(terminal.outcome).toMatchObject({ kind: "failed" });
       await fixture.killRuntimeProcess();
     } finally {
       gate.release.resolve();
@@ -128,82 +121,17 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const detail = await client.runs.get(runKey(started));
     const { run } = detail;
     expect(gate.received).toBe(1);
-    expect(detail.localCallsUsed).toBe(1);
+    expect(detail).toMatchObject({ localCallsUsed: 1, usage: { completeness: "unknown" } });
     const calls = await client.invocations.list(runKey(started)).autoPagingToArray();
     expect(calls).toMatchObject([{ state: "failed" }]);
     const callId = calls[0]!.id;
-    expect(run.outcome).toMatchObject({
-      kind: "failed",
-      unresolved: [
-        { kind: "modelCall", state: "unknown", subject: { type: "Invocation", id: callId } },
-      ],
-    });
     const attempts = await client.invocations.attempts({ callId }).autoPagingToArray();
     expect(attempts).toMatchObject([{ state: "unknown", callId }]);
-    expect(detail.usage).toEqual({ completeness: "unknown" });
-    const { current } = await client.sessions.get(sessionId);
-    expect(current.active).toBeUndefined();
-    expect(current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
-    await expect(client.runs.start({ target, input })).rejects.toMatchObject({
-      data: { code: "effect_unresolved", recorded: false },
-    });
-    const slot = await client.goals.get(key);
-    await expect(
-      client.goals.start({
-        ...key,
-        slotVersion: slot.version,
-        objective: "Continue with a new root",
-      }),
-    ).rejects.toMatchObject({ data: { code: "effect_unresolved", recorded: false } });
-    await expect(client.goals.get(key)).resolves.toEqual(slot);
-
-    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
-    const { composer } = web;
-    try {
-      const { view } = web.agent.dependencies;
-      const synchronize = view.getSession(sessionId)?.synchronize;
-      if (!synchronize) throw new Error("Session is not bound");
-      expect(await within(synchronize("after-live"), "the recovered Web Session")).toBe(true);
-      const entry = view.getSession(sessionId);
-      if (!entry?.actions) throw new Error("Session observation did not start");
-      expect(selectInputTarget(entry)).toEqual({ kind: "blocked", reason: "effect_unresolved" });
-      expect(submitAgentInput(web.agent.dependencies, sessionId, input)).toBeNull();
-      expect(entry.actions.send(input)).toBeNull();
-      const messages = web.agent.access.activeAgentConversation()?.messages ?? [];
-      const opening = selectOpeningUserMessage(messages, run.id);
-      if (!opening) throw new Error("Missing opening message after restart");
-      const summary = await web.agent.dependencies.runtime.loadSessionSummary(sessionId);
-      if (!summary) throw new Error("Missing session after restart");
-      const notes = "Keep these notes with the original session.";
-      composer.access.checkpoint(DraftContent.fromText(notes));
-      web.agent.access.startDraft({ place: sessionPlace(summary) });
-      composer.access.captureDraftRecovery("")(messageDraftContent(opening));
-      expect(composer.access.captureSubmission().draft.toInput()).toEqual(input);
-      const continued = Promise.withResolvers<string>();
-      const stopPage = web.agent.access.subscribeActiveSessionId(continued.resolve);
-      sendWebInput(web, composer);
-      const newSessionId = asSessionId(
-        await within(continued.promise, "the message moving to a new Session"),
-      );
-      stopPage();
-      expect((await client.sessions.get(newSessionId)).card.session.workspaceId).toBe(
-        fixture.workspaceId,
-      );
-      const opened = await awaitOpenedRun(client, newSessionId);
-      expect(
-        (await client.runs.list({ sessionId: newSessionId })).items.map(({ id }) => id),
-      ).toEqual([opened.id]);
-      web.agent.access.selectAgentSession(sessionId);
-      expect(composer.access.captureSubmission().draft.value).toBe(notes);
-      expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);
-    } finally {
-      web.dispose();
-    }
 
     const readCLI = async (args: string[]): Promise<unknown> => {
       const command = fixture.startCLI([...args, "--json"]);
       try {
-        const result = await within(command.done, "reading the interrupted Run from the CLI");
+        const result = await within(command.done, "reading the failed Run from the CLI");
         expect(result.code, result.stderr).toBe(0);
         return JSON.parse(result.stdout);
       } finally {
@@ -228,6 +156,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       steps: detail.steps,
       activeMs: detail.activeMs,
     });
+
+    expect((await client.sessions.get(sessionId)).current).toMatchObject({
+      unresolved: [],
+      start: { allowed: true },
+    });
+    const next = await client.runs.start({ target: await fixture.startTarget(sessionId), input });
+    expect((await awaitRun(client, next)).outcome).toMatchObject({ kind: "completed" });
   }, 30_000);
 
   it("stops a remote stream without a paint and preserves the interrupted reply across clients", async () => {
@@ -891,7 +826,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await within(gate.arrived.promise, "the first provider request");
       gate.release.resolve();
       const failed = await awaitRun(fixture.client, first);
-      expect(failed).toMatchObject({ outcome: { kind: "failed", unresolved: [] } });
+      expect(failed).toMatchObject({ outcome: { kind: "failed" } });
       const failedReceipt = await fixture.client.runs
         .get({
           sessionId: session.card.session.id,

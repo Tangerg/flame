@@ -147,7 +147,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrRuleConflict, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrRuleInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrRunFinished, rpcDomain, RecoverRefresh),
-	declaredProblem(ErrRunNotCancellable, rpcDomain, RecoverReview),
 	declaredProblem(ErrRunStopping, rpcDomain, RecoverWait),
 	declaredProblem(ErrRunWaiting, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrSecretInvalid, rpcDomain, RecoverReauthorize),
@@ -286,6 +285,14 @@ func failureData(code, detail string, recovery Recovery) FailureData {
 		data.RetryAfterMS = time.Second.Milliseconds()
 	}
 	return data
+}
+
+// Undecided reports a problem that leaves open what became of its command. A
+// problem that the method declares is always a decision, even if it sends the
+// caller to look up an earlier effect.
+func (data FailureData) Undecided() bool {
+	spec, ok := problemSpecForType(data.Code)
+	return ok && !spec.methodDeclarable && spec.recovery == RecoverLookup
 }
 
 func internalFailure(cause error) Failure {

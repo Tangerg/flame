@@ -13,6 +13,7 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -101,13 +102,17 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return fmt.Errorf("runtime command replay policy: %w", err)
 	}
-	return runworkflow.Execute(cmd.Context(), runworkflow.Invocation{
+	err = runworkflow.Execute(cmd.Context(), runworkflow.Invocation{
 		Runtime:  runtime,
 		Renderer: newRunRenderer(cmd, format),
 		Start:    draft.RunStartParameters, Input: input,
 		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll),
 		ReplayPolicy:     replayPolicy,
 	})
+	if errors.Is(err, conversation.ErrSessionHeld) {
+		return fmt.Errorf("%w with: flame sessions acknowledge %s", err, r.sessionID)
+	}
+	return err
 }
 
 func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.RunDraft, error) {

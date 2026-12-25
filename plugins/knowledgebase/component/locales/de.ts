@@ -61,7 +61,6 @@ export const de = {
     "Die Prüfung des Posteingangs ist unvollständig. Es können Einträge fehlen.",
   inboxErrorDetails: "Fehlerdetails",
   inboxNoProjects: "Keine Projekte zur Überprüfung.",
-  inboxUnconfirmed: "Externe Auswirkungen sind unbestätigt",
   inboxOpenSession: "Ursprüngliche Sitzung öffnen",
   inboxWorkAccepted: "Geprüftes Ergebnis",
   inboxWorkRecheck: "Aktualisierung prüfen",

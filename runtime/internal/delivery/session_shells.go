@@ -30,8 +30,8 @@ func registerSessionShells(registry *Registry) {
 	missing, released := protocol.ErrNotFound, protocol.ErrOutputReleased
 	registry.query(MethodMeta{Name: sessionShellsList, GoName: "ListShells", Errors: []protocol.ProblemKind{missing}}, (*Handler).ListShells)
 	registry.subscription(MethodMeta{Name: sessionShellsSubscribe, GoName: "WatchShell", Errors: []protocol.ProblemKind{missing, released, protocol.ErrOffsetInvalid}}, (*Handler).WatchShell)
-	registerExternalCommand(registry, MethodMeta{Name: sessionShellsStop, GoName: "StopShell", Errors: []protocol.ProblemKind{missing, released}}, protocol.ErrOutcomeUnknown, (*Handler).stopShell)
-	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []protocol.ProblemKind{missing, protocol.ErrShellRunning}}, protocol.ErrEffectUnresolved, (*Handler).releaseShell)
+	registerExternalCommand(registry, MethodMeta{Name: sessionShellsStop, GoName: "StopShell", Errors: []protocol.ProblemKind{missing, released}}, (*Handler).stopShell)
+	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []protocol.ProblemKind{missing, protocol.ErrShellRunning, protocol.ErrEffectUnresolved}}, (*Handler).releaseShell)
 }
 
 func (s *Handler) shellSession(ctx context.Context, id string) (identity.SessionID, error) {

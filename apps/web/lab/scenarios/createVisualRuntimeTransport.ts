@@ -95,7 +95,7 @@ import {
   type VisualFileWatchState,
 } from "./fileWatchSnapshot";
 import { visualUsage } from "./usageSnapshot";
-import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
+import { type RuntimeAgentSessionSnapshot, unresolvedEffects } from "./agentSessionSnapshots";
 import { VisualSkills, type VisualSkillState } from "./skillArchive";
 import { VisualMcp, type VisualMcpState } from "./mcpArchive";
 import { VisualPlugins, type VisualPluginState } from "./pluginArchive";
@@ -260,6 +260,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       current: {
         policy: visualMode(approval),
         start: { allowed: session.activity === "idle" },
+        unresolved: unresolvedEffects(snapshot.items),
       },
       preferences: { version: "visual-preference-" + id, favorite: session.favorite },
       defaults: { version: "visual-defaults-" + id },
@@ -274,7 +275,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     return {
       run,
       ...visualRunTotals(snapshot, run),
-      effects: run.outcome?.unresolved ?? [],
+      effects: snapshot.items.flatMap(({ runId: owner, body }) =>
+        owner === runId && body.type === "tool" ? body.effects : [],
+      ),
       localCallsUsed: 0,
       options: {},
       requiredCount: 0,

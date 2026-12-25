@@ -185,8 +185,11 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	switch {
 	case strings.TrimSpace(e.ToolName) == "" || e.ToolName != strings.TrimSpace(e.ToolName):
 		return errors.New("tool name is required")
-	case e.ModelCallSequence == 0 || e.SourceCallID == "":
-		return errors.New("tool call requires a model call sequence and source call id")
+	case e.ModelCallSequence == 0:
+		return errors.New("tool call requires a model call sequence")
+	}
+	if err := validateToolCallSource(e.SourceCallID, e.Effect); err != nil {
+		return err
 	}
 	if _, duplicate := r.toolCallIDs[e.CallID]; duplicate {
 		return fmt.Errorf("tool call %q started more than once", e.CallID)
@@ -203,12 +206,12 @@ func (r *reducer) toolStart(e ToolCallStarted) (*openTool, error) {
 		return nil, err
 	}
 	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, SourceFingerprint: e.SourceFingerprint, Input: e.Input}
-	item, err := r.reuseOrCreateToolItem(e.CallID, invocation, e.SafetyClass)
+	item, err := r.reuseOrCreateToolItem(e.CallID, invocation)
 	if err != nil {
 		return nil, err
 	}
 	ref := &openTool{
-		callID: e.CallID, sourceCallID: e.SourceCallID,
+		callID: e.CallID, sourceCallID: e.SourceCallID, effect: e.Effect,
 		modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex,
 		item: item, attemptInvocation: invocation, attemptStartedAt: r.now(),
 	}

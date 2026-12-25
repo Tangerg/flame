@@ -757,7 +757,7 @@ func (s *statusView) settled(run conversation.Run) {
 }
 
 func outcomeWarning(outcome conversation.Outcome) string {
-	if outcome.Kind == runoutcome.Failed || outcome.Kind == runoutcome.Lost || len(outcome.Unresolved) != 0 {
+	if outcome.Kind == runoutcome.Failed || outcome.Kind == runoutcome.Lost {
 		return outcomeSummary(outcome)
 	}
 	return ""

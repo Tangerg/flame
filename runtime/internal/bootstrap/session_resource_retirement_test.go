@@ -191,7 +191,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		t.Fatal(err)
 	}
 	coordinator, err := sessions.New(sessions.Dependencies{
-		Sessions: stores.bundle.Sessions, Interrupts: stores.bundle.Interrupts, Runs: stores.bundle.Runs, Now: time.Now,
+		Sessions: stores.bundle.Sessions, Transcript: stores.bundle.Transcript, Interrupts: stores.bundle.Interrupts, Runs: stores.bundle.Runs, Now: time.Now,
 		Snapshots: stores.SessionStores, Material: stores.SessionStores, Writes: writes,
 		Plan:           sessions.PlanServices{Boundaries: stores.bundle.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: stores.bundle.Plan, Now: time.Now})},
 		TransientState: retirementTransient{}, ExecutionReleaser: retirementTransient{},

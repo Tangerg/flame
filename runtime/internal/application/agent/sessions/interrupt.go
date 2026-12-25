@@ -32,15 +32,14 @@ func (c *Coordinator) CommitParkedTermination(
 	pending runs.Pending,
 	finishedAt time.Time,
 	ending rundomain.Ending,
-	receipt runs.CancellationReceipt,
-) (rundomain.Run, error) {
+) error {
 	snapshot, err := c.snapshots.ReadSnapshot(ctx, sessionID)
 	if err != nil {
-		return rundomain.Run{}, err
+		return err
 	}
-	messages, err := runs.TerminalConversation(ctx, c.runs, sessionID, pending.Root().RunID, snapshot.Messages, ending)
+	messages, err := runs.TerminalConversation(ctx, c.runs, sessionID, pending.Root().RunID, snapshot.Messages, ending, nil)
 	if err != nil {
-		return rundomain.Run{}, err
+		return err
 	}
 	plan, err := (parkedRunTerminalization{
 		sessionID: sessionID, finishedAt: finishedAt,
@@ -48,15 +47,10 @@ func (c *Coordinator) CommitParkedTermination(
 		conversationMessages: messages,
 	}).build()
 	if err != nil {
-		return rundomain.Run{}, err
+		return err
 	}
-	rootRun, _ := plan.RootRun()
-	ref := runs.ExecutorRef{SessionID: sessionID, ExecutorID: pending.ExecutorID}
-	_, err = runs.StageCancellation(ctx, receipt, ref, func(ctx context.Context) (runs.CancelResult, error) {
-		return runs.CancelResult{Run: rootRun}, c.writes.ApplyTerminal(ctx, plan, runs.CancellationKey(receipt))
-	})
-	if err != nil {
-		return rundomain.Run{}, err
+	if err := c.writes.ApplyTerminal(ctx, plan); err != nil {
+		return err
 	}
 	terminalRuns := plan.Runs()
 	runIDs := make([]identity.RunID, len(terminalRuns))
@@ -68,11 +62,11 @@ func (c *Coordinator) CommitParkedTermination(
 		invalidation.InSession(invalidation.Interrupts, sessionID, pending.Root().RunID),
 		invalidation.InSession(invalidation.Sessions, sessionID),
 	}
-	if !rootRun.GoalIncarnationID().IsZero() {
+	if rootRun, _ := plan.RootRun(); !rootRun.GoalIncarnationID().IsZero() {
 		notices = append(notices, invalidation.InSession(invalidation.Goals, sessionID))
 	}
 	c.invalidations.Notify(notices...)
-	return rootRun, nil
+	return nil
 }
 
 func (c *Coordinator) parkedExecutions(ctx context.Context, sessionID identity.SessionID, runIDs []identity.RunID) ([]RunExecutionBinding, error) {

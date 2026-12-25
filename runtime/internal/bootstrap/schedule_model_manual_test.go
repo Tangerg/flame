@@ -75,11 +75,11 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		default:
 			t.Fatal("unknown Tool did not retain the committed Runtime opening")
 		}
-		original := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
-		if original.Outcome == nil || len(original.Outcome.Unresolved) == 0 {
-			t.Fatalf("lost schedule opening has no unresolved execution evidence: %+v", original)
+		original := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail)
+		if len(original.Effects) != 1 {
+			t.Fatalf("the lost schedule opening is not recorded as unknown: %+v", original)
 		}
-		if _, err := r.api.command[*protocol.Removed](t.Context(), "sessions.delete", deletionRequest(t, r.api, session.ID)); !errors.Is(err, protocol.ErrSessionBusy) {
+		if _, err := r.api.command[*protocol.Removed](t.Context(), "sessions.delete", deletionRequest(t, r.api, session.ID)); !errors.Is(err, protocol.ErrEffectUnresolved) {
 			t.Fatalf("deleting evidence for an unresolved tool call: %v", err)
 		}
 		r = reopenPluginRuntime(t, r, &cfg)

@@ -65,7 +65,7 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 	} else if record.BodySHA != "" || record.ModelOnlySHA != "" || !data.OffloadedAt.IsZero() {
 		return errors.New("orphaned tool output")
 	}
-	call := transcript.ToolCallBody{Invocation: inv, SafetyClass: data.Safety, FinishedAt: item.FinishedAt}
+	call := transcript.ToolCallBody{Invocation: inv, FinishedAt: item.FinishedAt}
 	if data.Duration != "" {
 		n, err := archiveNumber(data.Duration)
 		if err != nil {
@@ -85,6 +85,9 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 	}
 	if p := item.Body.Problem; p != nil {
 		call.Failure = &tool.Failure{Kind: tool.FailureKind(p.Code), Detail: p.Message}
+	}
+	if effects := item.Body.Effects; len(effects) > 0 {
+		call.AcknowledgedAt = effects[0].AcknowledgedAt
 	}
 	snap.Body = call
 	return nil

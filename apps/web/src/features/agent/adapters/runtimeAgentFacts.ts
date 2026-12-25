@@ -2,17 +2,12 @@ import type { Outcome, Run, RunDetail } from "@flame/runtime-client";
 import type { AgentRunOutcome, AgentRunView } from "@/features/agent/public/sessionView";
 
 function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
-  const evidence = outcome.unresolved.length ? { unresolvedEffects: outcome.unresolved } : {};
   switch (outcome.kind) {
     case "completed":
-      return { type: "completed", ...evidence };
+      return { type: "completed" };
     case "timedOut":
     case "failed":
-      return {
-        type: outcome.kind,
-        error: outcome.problem,
-        ...evidence,
-      };
+      return { type: outcome.kind, error: outcome.problem };
     case "lost":
       return {
         type: outcome.kind,
@@ -20,12 +15,10 @@ function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
           reason: outcome.lossReason,
           ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
         },
-        ...evidence,
       };
     case "canceled":
       return {
         type: outcome.kind,
-        ...evidence,
         ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
       };
   }

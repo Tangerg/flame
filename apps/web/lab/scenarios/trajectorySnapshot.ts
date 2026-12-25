@@ -1,7 +1,6 @@
 import type {
   Attempt,
   AttemptState,
-  Effect,
   Invocation,
   Item,
   ModelInvocationState,
@@ -15,6 +14,7 @@ import {
   message,
   run,
   toolBody,
+  unanswered,
   type RuntimeAgentSessionSnapshot,
 } from "./agentSessionSnapshots";
 
@@ -64,19 +64,6 @@ const STORE_TESTS = Array.from(
     }`,
 ).join("\n");
 
-const UNCONFIRMED: Effect = {
-  id: "effect_visual_suite",
-  kind: "process",
-  state: "unknown",
-  subject: { type: "process", id: "process_visual_suite" },
-  updatedAt: "2026-07-31T08:00:16.000Z",
-  problem: {
-    code: "termination",
-    message: "The test process kept running after its shell was stopped.",
-    recovery: "lookup",
-  },
-};
-
 const COMPACTION: Item = {
   ...message("assistant", "item_compaction", ""),
   kind: "compaction",
@@ -93,7 +80,6 @@ export function visualRecordedTurns(): RuntimeAgentSessionSnapshot {
   const [prompt, read, command, edit, write, failed, denied, response] = structuredClone(
     RUNTIME_AGENT_SESSION_SNAPSHOTS["tool-shells"].items,
   ) as [Item, Item, Item, Item, Item, Item, Item, Item];
-  if (command.body.type === "tool") command.body.effects = [UNCONFIRMED];
   if (denied.body.type === "tool") {
     denied.state = "canceled";
     denied.body.problem = { code: "tool_rejected", message: "tool_rejected", recovery: "review" };
@@ -165,7 +151,6 @@ export function visualRecordedTurns(): RuntimeAgentSessionSnapshot {
       ],
       {
         kind: "failed",
-        unresolved: [],
         problem: {
           code: "provider_unavailable",
           message: "The model provider is overloaded. Try again later.",
@@ -177,8 +162,23 @@ export function visualRecordedTurns(): RuntimeAgentSessionSnapshot {
     recordTurn(
       "run_restarted",
       "2026-07-31T07:52:40.000Z",
-      [{ item: message("user", "item_restarted_prompt", "Continue with the rollback test.") }],
-      { kind: "lost", lossReason: "restart", unresolved: [] },
+      [
+        { item: message("user", "item_restarted_prompt", "Continue with the rollback test.") },
+        {
+          item: unanswered(
+            "item_restarted_command",
+            toolBody("shell", {
+              arguments: {
+                description: "Run the rollback test",
+                command: "go test ./internal/session -run Rollback",
+              },
+            }),
+          ),
+          thinking: 1_860,
+          working: 9_200,
+        },
+      ],
+      { kind: "lost", lossReason: "unresolvedEffects" },
     ),
     recordTurn(
       "run_root",
@@ -194,7 +194,7 @@ export function visualRecordedTurns(): RuntimeAgentSessionSnapshot {
         { item: denied, thinking: 4_180, working: 134_000 },
         { item: response, thinking: 6_090 },
       ],
-      { kind: "completed", unresolved: [UNCONFIRMED] },
+      { kind: "completed" },
     ),
   ];
   return { runs: turns.map((turn) => turn.run), items: turns.flatMap((turn) => turn.items) };
@@ -341,7 +341,6 @@ export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): Trace[]
   const runs = snapshot.runs.map((owner) => ({
     ...recorded("run", "Run", owner.id, { ...owner, runId: owner.id }, owner.createdAt),
     summary: owner.status,
-    effects: owner.outcome?.unresolved ?? [],
   }));
   const items = snapshot.items.flatMap((item): Trace[] => {
     const row = {

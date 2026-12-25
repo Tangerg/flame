@@ -251,63 +251,35 @@ type CancellationAddress struct {
 	Child     bool
 }
 
+func (a CancellationAddress) check(target CancellationTarget) error {
+	switch {
+	case target.Run.SessionID() != a.SessionID, target.Run.Lineage().IsChild() != a.Child:
+		return ErrRunNotFound
+	case target.HistoryID != a.HistoryID:
+		return ErrCancellationTargetChanged
+	}
+	return nil
+}
+
 type CancelCommand struct {
-	Address *CancellationAddress
-	RunID   identity.RunID
-	Reason  string
-	Receipt CancellationReceipt
-}
-
-type CancellationReceipt interface {
-	Key() string
-	ReserveForRun(ctx context.Context, runID identity.RunID) error
-	// The Run's terminal transaction may have already decided this key.
-	SettleRefusal(ctx context.Context, reason error) error
-	Stage(ctx context.Context, ref ExecutorRef, commit func(context.Context) (CancelResult, error)) error
-}
-
-func StageCancellation(
-	ctx context.Context,
-	receipt CancellationReceipt,
-	ref ExecutorRef,
-	commit func(context.Context) (CancelResult, error),
-) (CancelResult, error) {
-	if receipt == nil {
-		return commit(ctx)
-	}
-	var result CancelResult
-	err := receipt.Stage(ctx, ref, func(tx context.Context) (CancelResult, error) {
-		var err error
-		result, err = commit(tx)
-		return result, err
-	})
-	return result, err
-}
-
-func CancellationKey(receipt CancellationReceipt) string {
-	if receipt == nil {
-		return ""
-	}
-	return receipt.Key()
+	Identity CommandIdentity
+	Address  CancellationAddress
+	RunID    identity.RunID
+	Reason   string
 }
 
 const MaxCancellationReasonCharacters = 1024
 
-func (c CancelCommand) normalizeReason() (CancelCommand, error) {
-	c.Reason = strings.TrimSpace(c.Reason)
-	if !utf8.ValidString(c.Reason) || utf8.RuneCountInString(c.Reason) > MaxCancellationReasonCharacters {
-		return CancelCommand{}, fmt.Errorf(
+func normalizeCancellationReason(reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if !utf8.ValidString(reason) || utf8.RuneCountInString(reason) > MaxCancellationReasonCharacters {
+		return "", fmt.Errorf(
 			"%w: reason must be valid UTF-8 containing at most %d characters",
 			ErrInvalidCancellationReason,
 			MaxCancellationReasonCharacters,
 		)
 	}
-	return c, nil
-}
-
-type CancelResult struct {
-	Run     run.Run
-	RootRun *run.Run
+	return reason, nil
 }
 
 type SteerCommand struct {

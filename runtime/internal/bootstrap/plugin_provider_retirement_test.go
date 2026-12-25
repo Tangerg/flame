@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
+func TestLostProviderReleaseIsSettledWhenTheRuntimeStops(t *testing.T) {
 	const providerID = "openai-compatible"
 	const modelID = "retirement-test"
 	closeMethod, err := modelprovider.CloseMethod()
@@ -68,15 +67,8 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		t.Fatalf("Run did not park: %+v", waiting)
 	}
 	request := cancelRequest(t, runtime.api, started.RunID, "Stop the parked Run.")
-	options.IdempotencyKey = fixtureCommandKey("cancel-retirement")
-	first := runtime.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
-	if !errors.Is(first.Failure, protocol.ErrInternal) {
-		t.Fatalf("lost provider release acknowledgement = %v, want unconfirmed cancellation", first.Failure)
-	}
-	committed := runtime.must(delivery.RunsGet, get, "").(*protocol.RunDetail).Run
-	if committed.Outcome == nil || committed.Outcome.Kind != runoutcome.Canceled {
-		t.Fatalf("lost release acknowledgement erased the committed outcome: %+v", committed)
-	}
+	canceled, err := stopRun(ctx, runtime.Instance, request, stopKey(fixtureCommandKey("cancel-retirement")))
+	requireStopEnded(t, canceled, err, request.RunID, runoutcome.Canceled, request.Reason)
 	readCommand := func(suffix string) string {
 		t.Helper()
 		command, err := os.ReadFile(evidence + suffix)
@@ -89,12 +81,8 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	if readCommand(".receipt") != original {
 		t.Fatal("initial receipt lookup addressed another provider command")
 	}
-	settled, err := runtime.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, options)
-	if err != nil || settled.RunID != request.RunID || settled.Outcome == nil ||
-		settled.Outcome.Kind != runoutcome.Canceled || settled.Outcome.Detail != request.Reason {
-		t.Fatalf("original cancellation retry = %+v, %v", settled, err)
-	}
+	runtime.close()
 	if recovered := readCommand(".recovered"); recovered != original || calls.Load() != 1 {
-		t.Fatalf("cancellation recovered provider command %q, want %q, model calls = %d", recovered, original, calls.Load())
+		t.Fatalf("the Runtime settled provider command %q, want %q, model calls = %d", recovered, original, calls.Load())
 	}
 }

@@ -219,9 +219,7 @@ func wireRunStartErr(err error) error {
 	case errors.Is(err, runs.ErrOpeningChanged):
 		return protocol.ErrConditionStale
 	case errors.Is(err, sessions.ErrUnresolvedHistory):
-		// The unresolved dispatch belongs to a previous Run. Neither the
-		// opening nor an activating Goal registered this command.
-		return protocol.WithRegistration(protocol.ProjectError(protocol.ErrEffectUnresolved), false)
+		return wireSessionErr(err)
 	case errors.Is(err, sessions.ErrMaintenancePending):
 		return protocol.ErrSessionBusy
 	case errors.Is(err, sessions.ErrHistoryChanged):

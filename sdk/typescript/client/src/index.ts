@@ -72,6 +72,8 @@ export type {
   ContentDecision,
   Preferences,
   SetFavoriteRequest,
+  AcknowledgeEffectsRequest,
+  AcknowledgedEffects,
   InputRecord,
   Delivery,
   GetInputRequest,

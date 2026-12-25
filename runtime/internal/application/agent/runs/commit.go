@@ -9,11 +9,13 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	corechat "github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 // StartedAt repeats on terminal transitions so persistence compares the exact
@@ -61,13 +63,17 @@ type ToolInvocationCommit struct {
 	Caller      *plugin.ToolCaller
 }
 
+// The model's own call ID and the effect class travel with the attempt, so a
+// call that a crash left open ends like one its Run left open.
 type ToolAttempt struct {
-	CallID     string
-	ItemID     identity.ItemID
-	SegmentID  identity.SegmentID
-	State      ToolInvocationState
-	StartedAt  time.Time
-	FinishedAt time.Time
+	CallID       string
+	SourceCallID string
+	Effect       toolcontract.Effect
+	ItemID       identity.ItemID
+	SegmentID    identity.SegmentID
+	State        ToolInvocationState
+	StartedAt    time.Time
+	FinishedAt   time.Time
 }
 
 func (t ToolInvocationCommit) Validate() error {
@@ -100,6 +106,9 @@ func (t ToolAttempt) Validate() error {
 	if err := ValidateInvocation(t.CallID); err != nil {
 		return fmt.Errorf("runs: Tool invocation: %w", err)
 	}
+	if err := validateToolCallSource(t.SourceCallID, t.Effect); err != nil {
+		return fmt.Errorf("runs: Tool invocation: %w", err)
+	}
 	if err := t.ItemID.Validate(); err != nil {
 		return fmt.Errorf("runs: Tool invocation: %w", err)
 	}
@@ -110,6 +119,16 @@ func (t ToolAttempt) Validate() error {
 		return fmt.Errorf("runs: Tool invocation has unknown state %q", t.State)
 	}
 	return validateAttemptTiming("Tool invocation", t.State.Settled(), t.StartedAt, t.FinishedAt)
+}
+
+func validateToolCallSource(sourceCallID string, effect toolcontract.Effect) error {
+	if sourceCallID == "" {
+		return errors.New("source call id is required")
+	}
+	if !effect.Valid() {
+		return fmt.Errorf("unknown effect class %q", effect)
+	}
+	return nil
 }
 
 func validateAttemptTiming(subject string, settled bool, startedAt, finishedAt time.Time) error {
@@ -195,14 +214,8 @@ type EventCommit struct {
 	ModelInvocations         []ModelInvocationCommit
 	ToolInvocations          []ToolInvocationCommit
 	Run                      *run.Run
-	rootCancellation         *rootCancellationCommit
-	childCancellation        *childCancellationCommit
-	cancellation             CancellationID
-	winningCancellationKey   string
 	ObsoleteCheckpointRootID string
 }
-
-func (e EventCommit) WinningCancellationKey() string { return e.winningCancellationKey }
 
 func (e EventCommit) clone() EventCommit {
 	if e.ExecutionContext != nil {
@@ -249,9 +262,7 @@ func (e EventCommit) Validate() error {
 	for _, validate := range []func() error{
 		e.validateCompaction,
 		e.validateEnvelope,
-		e.validateCancellationEvidence,
 		e.validateItemsAndTools,
-		e.validateChildCancellation,
 		e.validateConversationMessages,
 		e.validateModelInvocations,
 		e.validateLifecycle,
@@ -271,6 +282,24 @@ func (e EventCommit) ResultReceipt() (ResultReceipt, bool) {
 	return ResultReceipt{CallID: call.CallID, Digest: call.Publication.Digest}, true
 }
 
+// UnansweredToolCalls says how each call ended that this commit leaves without
+// a result, under the model's own call ID.
+func (e EventCommit) UnansweredToolCalls() map[string]tool.Failure {
+	unanswered := make(map[string]tool.Failure)
+	for _, invocation := range e.ToolInvocations {
+		if invocation.State != ToolInvocationIncomplete {
+			continue
+		}
+		for _, write := range e.Items {
+			item := write.Item()
+			if call, _ := item.ToolCall(); item.ID() == invocation.ItemID && call.Failure != nil {
+				unanswered[invocation.SourceCallID] = *call.Failure
+			}
+		}
+	}
+	return unanswered
+}
+
 func (e EventCommit) validateCompaction() error {
 	if e.Compaction == nil {
 		return nil
@@ -285,26 +314,6 @@ func (e EventCommit) validateCompaction() error {
 		return errors.New("runs: compaction requires one Compaction Item in its history transaction")
 	}
 	return nil
-}
-
-func (e EventCommit) validateCancellationEvidence() error {
-	canceledTerminal := e.Run != nil && e.Run.Canceled()
-	switch {
-	case !e.cancellation.IsZero() && !canceledTerminal:
-		return errors.New("runs: cancellation evidence requires a canceled terminal")
-	case e.winningCancellationKey != "" && e.cancellation.IsZero():
-		return errors.New("runs: a winning cancellation key requires its confirmed terminal")
-	case e.rootCancellation != nil && (!canceledTerminal || !e.Run.Lineage().IsRoot()):
-		return errors.New("runs: a root cancellation receipt requires its canceled terminal Run")
-	}
-	return nil
-}
-
-func (e EventCommit) validateChildCancellation() error {
-	if e.childCancellation == nil {
-		return nil
-	}
-	return e.childCancellation.validate(e)
 }
 
 func (e EventCommit) validateConversationMessages() error {

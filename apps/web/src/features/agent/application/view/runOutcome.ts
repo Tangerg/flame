@@ -10,7 +10,7 @@ export function isAgentRunFailure(
 }
 
 export function hasRunOutcomeDetails(outcome: AgentRunOutcome | null | undefined): boolean {
-  return outcome != null && (outcome.type !== "completed" || !!outcome.unresolvedEffects?.length);
+  return outcome != null && outcome.type !== "completed";
 }
 
 export function runFailureProblem(outcome: AgentRunFailureOutcome): AgentProblem {

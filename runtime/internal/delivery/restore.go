@@ -12,7 +12,7 @@ import (
 
 type restoreReview struct {
 	Request   protocol.PreviewRestoreRequest
-	Basis     sessions.RestoreBasis
+	Basis     sessions.HistoryBasis
 	BlockedBy string
 }
 
@@ -79,14 +79,18 @@ func (s *Handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestor
 
 func archiveOverview(snapshot sessions.Snapshot) (int, []protocol.Effect) {
 	var roots int
-	var effects []protocol.Effect
 	for _, r := range snapshot.Runs {
 		if r.Lineage().IsRoot() {
 			roots++
 		}
-		effects = append(effects, presentEffects(r)...)
 	}
-	return roots, effects
+	var unresolved []protocol.Effect
+	for _, item := range snapshot.Items {
+		if call, ok := item.ToolCall(); ok && call.OutcomeUnknown() && call.AcknowledgedAt.IsZero() {
+			unresolved = append(unresolved, presentEffect(item))
+		}
+	}
+	return roots, unresolved
 }
 
 func (s *Handler) commitRestore(ctx context.Context, in protocol.Confirmation, outcome atomicOutcome) error {
@@ -97,7 +101,7 @@ func (s *Handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 	switch review.BlockedBy {
 	case "":
 	case protocol.ErrEffectUnresolved.Code():
-		return protocol.ErrEffectUnresolved
+		return wireSessionErr(sessions.ErrUnresolvedHistory)
 	case protocol.ErrSessionBusy.Code():
 		return protocol.ErrSessionBusy
 	default:
@@ -125,8 +129,6 @@ func restoreError(err error) error {
 		return nil
 	case errors.Is(err, run.ErrIdentityConflict), errors.Is(err, transcript.ErrIdentityConflict), errors.Is(err, transcript.ErrToolResultIdentityConflict):
 		return protocol.ErrIdentityConflict
-	case errors.Is(err, sessions.ErrUnresolvedHistory):
-		return protocol.ErrEffectUnresolved
 	case errors.Is(err, run.ErrSessionBusy):
 		return protocol.ErrSessionBusy
 	case errors.Is(err, sessions.ErrRestoreChanged):

@@ -333,30 +333,9 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 		p.t.Fatalf("items after accepted answer = %+v, want durable Question answers", items.Data)
 	}
 
-	type cancelResult struct {
-		response *protocol.Cancellation
-		err      error
-	}
-	stop := cancelRequest(p.t, api, p.started.RunID, "conformance smoke complete")
-	cancelDone := make(chan cancelResult, 1)
-	go func() {
-		response, cancelErr := api.command[*protocol.Cancellation](p.ctx, "runs.cancel", stop)
-		cancelDone <- cancelResult{response: response, err: cancelErr}
-	}()
-	settlementDelay := time.NewTimer(50 * time.Millisecond)
-	<-settlementDelay.C
-	close(p.model.releaseResumedCall)
-	cancelCall := <-cancelDone
-	canceled, err := cancelCall.response, cancelCall.err
-	if err != nil {
-		p.t.Fatalf("runs.cancel: %v", err)
-	}
-	if canceled.State != protocol.CancellationAlreadyEnded ||
-		canceled.RunID != p.started.RunID ||
-		canceled.Outcome == nil ||
-		canceled.Outcome.Kind != runoutcome.Canceled {
-		p.t.Fatalf("runs.cancel result = %+v, want finished(canceled) root", canceled)
-	}
+	const reason = "conformance smoke complete"
+	canceled, err := stopRun(p.ctx, p.host, cancelRequest(p.t, api, p.started.RunID, reason), stopKey("protocol-lifecycle-stop"))
+	requireStopEnded(p.t, canceled, err, p.started.RunID, runoutcome.Canceled, reason)
 	awaitBoundary(p.t, resumeEvents, "canceled segment")
 	p.requireCatalogStatus(api, protocol.SessionStatusIdle)
 }

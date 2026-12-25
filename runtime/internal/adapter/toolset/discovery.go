@@ -109,7 +109,7 @@ func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discove
 	})
 	inner, err := toolcontract.NewFunc(
 		toolcontract.FuncConfig{
-			Name:        string(builtincontract.SearchTools),
+			Name: string(builtincontract.SearchTools), Effect: toolcontract.EffectSafe,
 			Description: discoveryDescription,
 		},
 		t.search,

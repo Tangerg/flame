@@ -251,6 +251,7 @@ for steer input.
 | A Run fails | Say why in one line, below its work and above the actions of its reply. Beside the last one, put what fits the cause: Retry before any work, Continue after some, the settings when a key was rejected. Count down a wait the provider asked for. |
 | A Run is sent again | Keep its message where it is and put the wait for the new reply below it at once. Show none of the steps between. |
 | The Runtime refuses, or a send, rollback or fork stays unconfirmed | One row on the composer's tray: what happened, and at most one thing to do. Never the operation's key, state or JSON. |
+| An action may have taken effect | Mark its row in the conversation. Name it on the composer's tray with a link to that row, and take the next message once the user has confirmed that it is checked. |
 | A Session takes no more messages | Say so on the composer's tray and offer a new Session in the same place, with the draft or the unanswered message in its composer. |
 
 A failure counts as read once it is on screen. Keep diagnostic details

@@ -66,7 +66,7 @@ func (s *Handler) startAction(ctx context.Context, entry sessions.Info) (protoco
 func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
 	card := presentCard(entry.CatalogEntry)
 	start, _, _ := s.startAction(ctx, entry)
-	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.approvals.Resolve(entry.Policy), card.ID)}
+	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
 	if entry.ActiveRoot != nil {
 		control := s.runStreams.ControlState(entry.ActiveRoot.Run)
 		current.Active = new(s.presentWork(ctx, *entry.ActiveRoot, control))
@@ -133,10 +133,13 @@ func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 		return blocked(protocol.ErrRunFinished)
 	case work.Stopping:
 		return blocked(protocol.ErrRunStopping)
-	case work.Recovering:
-		return blocked(protocol.ErrSessionBusy)
 	}
 	actions := protocol.RunActions{Cancel: s.views.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
+	if work.Recovering {
+		actions.Steer = unavailableAction(protocol.ErrSessionBusy)
+		actions.Respond = unavailableAction(protocol.ErrSessionBusy)
+		return actions
+	}
 	if record.Lineage().IsChild() {
 		actions.Steer = unavailableAction(protocol.ErrInvalidParams)
 		actions.Respond = unavailableAction(protocol.ErrInvalidParams)

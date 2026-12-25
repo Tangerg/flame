@@ -3,7 +3,6 @@ package runs
 import (
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -43,7 +42,7 @@ func resumeBindingFrom(continuation *treeContinuation, member Continuation) (res
 	return binding, nil
 }
 
-func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.ToolInvocation, safetyClass tool.SafetyClass) (transcript.Item, error) {
+func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.ToolInvocation) (transcript.Item, error) {
 	if item, ok := r.resume.callItems[callID]; ok {
 		original, _ := item.ToolCall()
 		if !original.Invocation.MatchesSource(invocation.Name, invocation.Source, invocation.SourceFingerprint) {
@@ -56,7 +55,7 @@ func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.Too
 	if err != nil {
 		return transcript.Item{}, err
 	}
-	return transcript.NewToolCall(r.itemIdentity(id, r.now()), invocation, safetyClass)
+	return transcript.NewToolCall(r.itemIdentity(id, r.now()), invocation)
 }
 
 func (r *resumeBinding) remainingDrainedTools() []DrainedTool {

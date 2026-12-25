@@ -222,6 +222,21 @@ func (d DeleteSessionRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (a AcknowledgeEffectsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", a.SessionID),
+		identity("sessionId", a.SessionID),
+		maxLength("sessionId", a.SessionID, 256),
+		nonEmptyText("historyId", a.HistoryID),
+		identity("historyId", a.HistoryID),
+		maxLength("historyId", a.HistoryID, 256),
+		nonEmptyItems("effectIds", a.EffectIDs),
+		uniqueItems("effectIds", a.EffectIDs),
+	)
+	return violations
+}
+
 func (h HistoryProposal) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -1623,8 +1638,6 @@ func (c Cancellation) validateWire(object wireObject) []FieldError {
 	violations.add(
 		requiredWhen(object.equals("state", "requested"), "runId", object),
 		forbiddenWhen(object.equals("state", "requested"), "outcome", object),
-		requiredWhen(object.equals("state", "alreadyStopping"), "runId", object),
-		forbiddenWhen(object.equals("state", "alreadyStopping"), "outcome", object),
 		requiredWhen(object.equals("state", "alreadyEnded"), "runId", object),
 		requiredWhen(object.equals("state", "alreadyEnded"), "outcome", object),
 	)
@@ -1634,22 +1647,17 @@ func (c Cancellation) validateWire(object wireObject) []FieldError {
 func (o Outcome) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		requiredWhen(object.equals("kind", "completed"), "unresolved", object),
 		forbiddenWhen(object.equals("kind", "completed"), "problem", object),
 		forbiddenWhen(object.equals("kind", "completed"), "detail", object),
 		forbiddenWhen(object.equals("kind", "completed"), "lossReason", object),
-		requiredWhen(object.equals("kind", "timedOut"), "unresolved", object),
 		requiredWhen(object.equals("kind", "timedOut"), "problem", object),
 		forbiddenWhen(object.equals("kind", "timedOut"), "detail", object),
 		forbiddenWhen(object.equals("kind", "timedOut"), "lossReason", object),
-		requiredWhen(object.equals("kind", "failed"), "unresolved", object),
 		requiredWhen(object.equals("kind", "failed"), "problem", object),
 		forbiddenWhen(object.equals("kind", "failed"), "detail", object),
 		forbiddenWhen(object.equals("kind", "failed"), "lossReason", object),
-		requiredWhen(object.equals("kind", "canceled"), "unresolved", object),
 		forbiddenWhen(object.equals("kind", "canceled"), "problem", object),
 		forbiddenWhen(object.equals("kind", "canceled"), "lossReason", object),
-		requiredWhen(object.equals("kind", "lost"), "unresolved", object),
 		requiredWhen(object.equals("kind", "lost"), "lossReason", object),
 		forbiddenWhen(object.equals("kind", "lost"), "problem", object),
 	)
@@ -3184,7 +3192,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("format", a.Format, "^flame\\.session$"),
-		textPattern("revision", a.Revision, "^flame\\.archive\\.3$"),
+		textPattern("revision", a.Revision, "^flame\\.archive\\.4$"),
 	)
 	return violations
 }
@@ -3192,7 +3200,7 @@ func (a Archive) validateWire(object wireObject) []FieldError {
 func (t Trajectory) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("revision", t.Revision, "^flame\\.trajectory\\.3$"),
+		textPattern("revision", t.Revision, "^flame\\.trajectory\\.4$"),
 	)
 	return violations
 }

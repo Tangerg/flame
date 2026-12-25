@@ -73,8 +73,7 @@ export const fr: Record<string, string> = {
     "L’état d’attente de cette exécution n’a pas pu être restauré.",
   "loss.configurationChanged":
     "La configuration de cette exécution a changé pendant son attente.",
-  "loss.unresolvedEffects":
-    "Les opérations externes de cette exécution n’ont pas de résultat confirmé.",
+  "loss.unresolvedEffects": "Le résultat d’une action est inconnu.",
   "loss.unresolvedModelCall": "La réponse du modèle reste à confirmer.",
   "image.alt": "Image {{mime}} enregistrée",
   "fact.settlement": "Marqué comme inconnu",

@@ -54,7 +54,7 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 	turn := ""
 	for _, block := range conversation.Readable(snapshot.Transcript) {
 		if next := cmp.Or(runs[block.RunID].Lineage.RootRunID(), block.RunID); next != turn {
-			view.endTurn(runs[turn], false)
+			view.endTurn(runs[turn])
 			turn = next
 		}
 		var err error
@@ -69,9 +69,9 @@ func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot
 	}
 	latest, _ := snapshot.LatestRun()
 	if turn != latest.ID {
-		view.endTurn(runs[turn], false)
+		view.endTurn(runs[turn])
 	}
-	view.endTurn(latest, snapshot.Session.Sealed())
+	view.endTurn(latest)
 	view.showAwaitedDecisions(snapshot.Interrupts)
 	view.SealToolGroups()
 	return nil
@@ -209,6 +209,7 @@ func (l *sessionLifecycle) setActiveSession(session conversation.Session) {
 	changed := l.state.current.ID != session.ID
 	l.state.current = session
 	l.root.presentSession(session, changed)
+	l.confirm.withdrawUnavailable()
 }
 
 func (a *app) presentSession(session conversation.Session, changed bool) {

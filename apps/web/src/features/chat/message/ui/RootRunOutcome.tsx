@@ -7,11 +7,6 @@ import { useT } from "@/lib/i18n/index";
 import { describeRunFailure, isAgentRunFailure } from "@/features/agent/public/run";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
-import {
-  EffectDetails,
-  unresolvedActions,
-  UnresolvedRunEffects,
-} from "@/features/chat/message/ui/UnresolvedRunEffects";
 
 const ro = stylex.create({
   frame: { display: "flex", flexDirection: "column", gap: space.s1 },
@@ -56,10 +51,8 @@ export function RootRunOutcome({
   const reasonId = useId();
   const canceled = outcome.type === "canceled";
   const failure = isAgentRunFailure(outcome) ? describeRunFailure(t, outcome) : null;
-  const effects = unresolvedActions(outcome);
   const told = failure?.headline ?? (canceled ? t("agent.runOutcome.canceled") : undefined);
-  if (!told && effects.length === 0) return null;
-  const explained = outcome.type === "lost" && outcome.loss.reason === "unresolvedEffects";
+  if (!told) return null;
 
   return (
     <div
@@ -68,46 +61,36 @@ export function RootRunOutcome({
       data-run-id={runId}
       role="group"
       tabIndex={-1}
-      aria-labelledby={told ? reasonId : undefined}
-      aria-label={told ? undefined : t("agent.unresolved.summary")}
+      aria-labelledby={reasonId}
       {...stylex.props(ro.frame)}
     >
-      {told && (
-        <div
+      <div
+        {...stylex.props(
+          ro.line,
+          activityLine.row,
+          activityLine.openingText,
+          typeStep.uiMd,
+          canceled && ro.canceled,
+        )}
+      >
+        <span
           {...stylex.props(
-            ro.line,
-            activityLine.row,
-            activityLine.openingText,
-            typeStep.uiMd,
-            canceled && ro.canceled,
+            vocab.firstLine,
+            ro.mark,
+            failure && (outcome.type === "lost" ? vocab.warning : vocab.danger),
           )}
         >
-          <span
-            {...stylex.props(
-              vocab.firstLine,
-              ro.mark,
-              failure && (outcome.type === "lost" ? vocab.warning : vocab.danger),
-            )}
-          >
-            <Icon
-              glyph={canceled ? Stop : outcome.type === "lost" ? Alert : CircleAlert}
-              size="md"
-            />
+          <Icon glyph={canceled ? Stop : outcome.type === "lost" ? Alert : CircleAlert} size="md" />
+        </span>
+        <div {...stylex.props(ro.body)}>
+          <span id={reasonId} {...stylex.props(ro.text)}>
+            {told}
+            {canceled && outcome.detail && ` · ${outcome.detail}`}
           </span>
-          <div {...stylex.props(ro.body)}>
-            <span id={reasonId} {...stylex.props(ro.text)}>
-              {told}
-              {canceled && outcome.detail && ` · ${outcome.detail}`}
-              {failure &&
-                effects.length > 0 &&
-                !explained &&
-                ` ${t("agent.runOutcome.checkBeforeRetry")}`}
-            </span>
-            {actions && <div {...stylex.props(ro.actions)}>{actions}</div>}
-          </div>
+          {actions && <div {...stylex.props(ro.actions)}>{actions}</div>}
         </div>
-      )}
-      {failure && (failure.detail || effects.length > 0) && (
+      </div>
+      {failure?.detail && (
         <Disclosure {...stylex.props(ro.details, typeStep.uiSm)}>
           <Disclosure.Heading {...stylex.props(ro.heading)}>
             <Disclosure.Trigger>
@@ -117,19 +100,11 @@ export function RootRunOutcome({
           </Disclosure.Heading>
           <Disclosure.Content>
             <div {...stylex.props(ro.detailBody)}>
-              {failure.detail && <RecordBody>{failure.detail}</RecordBody>}
-              {effects.map((effect, index) => (
-                <EffectDetails
-                  key={effect.id}
-                  effect={effect}
-                  index={effects.length > 1 ? index : undefined}
-                />
-              ))}
+              <RecordBody>{failure.detail}</RecordBody>
             </div>
           </Disclosure.Content>
         </Disclosure>
       )}
-      {!failure && <UnresolvedRunEffects outcome={outcome} />}
     </div>
   );
 }

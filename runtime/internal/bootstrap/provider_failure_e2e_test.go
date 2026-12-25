@@ -2,19 +2,19 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/rand"
+	"io"
 	"iter"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
@@ -112,7 +112,7 @@ func (m *terminalResponseModel) Stream(ctx context.Context, request *chat.Reques
 func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	model := &providerFailureThenReplyModel{execution: coreinvocation.FailureFailed}
+	model := &providerFailureThenReplyModel{}
 	_, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -163,55 +163,66 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	}
 }
 
-func TestUnconfirmedModelFailureFencesTheNextOpening(t *testing.T) {
-	t.Setenv("FLAME_HOME", t.TempDir())
-	model := &providerFailureThenReplyModel{execution: coreinvocation.FailureUnknown}
-	_, api, _ := openProtocolRuntime(t, model)
+// A lost reply changed nothing for the user: it costs the subtask its answer, not
+// the task or the session.
+func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	_, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		child, answered := delegatedChildOf(request)
+		switch {
+		case child != "":
+			return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureUnknown, Cause: io.ErrUnexpectedEOF}
+		case answered:
+			return completedTextResponse("answered without the subtask"), nil
+		default:
+			return toolCallResponse(chat.ToolCall{ID: "delegate_a", Name: string(builtin.DelegateTask), Arguments: `{"summary":"A","instructions":"child work A"}`}), nil
+		}
+	})})
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "unconfirmed model exchange"}})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "lost subtask reply",
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, changes, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "dispatch once"}}, nil)
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate the work"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	current := awaitBoundary(t, changes, "unconfirmed exchange").Info.Current
-	if current.Start.Allowed || current.Start.Reason != protocol.ErrEffectUnresolved.Code() || current.Active != nil ||
-		current.Latest == nil || current.Latest.Outcome == nil || len(current.Latest.Outcome.Unresolved) == 0 || model.calls.Load() != 1 {
-		t.Fatalf("unconfirmed exchange was not fenced: %+v", current)
+	current := awaitBoundary(t, events, "the task whose subtask lost its reply").Info.Current
+	if current.Latest == nil || current.Latest.Outcome == nil || current.Latest.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("a lost subtask reply ended its task: %+v", current.Latest)
 	}
-	input, err := framevalue.EncodeJSON(protocol.StartRunRequest{
-		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "try a second opening"}},
-	})
+	if len(current.Unresolved) != 0 || !current.Start.Allowed {
+		t.Fatalf("a lost subtask reply holds the session: %+v, start = %+v", current.Unresolved, current.Start)
+	}
+	runs, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	command, err := frame.NewCommandInvocation(rand.Text(), "runs.start", input)
-	if err != nil {
-		t.Fatal(err)
+	child := slices.IndexFunc(runs.Data, func(run protocol.Run) bool { return run.ParentRunID == started.RunID })
+	if child < 0 || runs.Data[child].Outcome == nil || runs.Data[child].Outcome.Kind != runoutcome.Failed {
+		t.Fatalf("subtask without a reply = %+v", runs.Data)
 	}
-	_, err = api.host.Endpoint().InvokeFrame(ctx, command, nil)
-	if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != protocol.ErrEffectUnresolved.Code() || model.calls.Load() != 1 {
-		t.Fatalf("Frame confused a rejected opening with an unknown dispatch: %v", err)
+	calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: runs.Data[child].ID})
+	if err != nil || len(calls.Data) != 1 {
+		t.Fatalf("model calls of the subtask = %+v, %v", calls, err)
 	}
-	lookup, err := api.query[*protocol.CommandLookup](ctx, "commands.get", protocol.GetCommandRequest{Key: command.CommandID()})
-	if err != nil || lookup.State != protocol.LookupAbsent {
-		t.Fatalf("the history barrier consumed the new command: %+v, %v", lookup, err)
+	attempts, err := api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
+	if err != nil || len(attempts.Data) != 1 || attempts.Data[0].State != protocol.AttemptUnknown {
+		t.Fatalf("lost reply = %+v, %v, want one unknown attempt", attempts, err)
 	}
 }
 
-type providerFailureThenReplyModel struct {
-	execution coreinvocation.FailureKind
-	calls     atomic.Int32
-}
+type providerFailureThenReplyModel struct{ calls atomic.Int32 }
 
 func (p *providerFailureThenReplyModel) Call(
 	context.Context,
 	*chat.Request,
 ) (*chat.Response, error) {
 	if p.calls.Add(1) == 1 {
-		return nil, &coreinvocation.Failure{Kind: p.execution, Cause: &run.FailureError{
+		return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureFailed, Cause: &run.FailureError{
 			Kind:       run.FailureRateLimited,
 			RetryAfter: 250 * time.Millisecond,
 		}}

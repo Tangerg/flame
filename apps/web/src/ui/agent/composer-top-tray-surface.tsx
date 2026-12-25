@@ -39,6 +39,7 @@ const styles = stylex.create({
     color: color.muted,
   },
   text: { minWidth: 0, overflowWrap: "anywhere" },
+  action: { flexShrink: 0 },
 });
 
 export function AgentComposerTray({ children }: { children: ReactNode }) {
@@ -88,7 +89,7 @@ export function AgentTrayNotice({
           {mark}
           <span {...stylex.props(styles.text)}>{children}</span>
         </span>
-        {action}
+        {action && <div {...stylex.props(styles.action)}>{action}</div>}
       </div>
     </AgentTrayRow>
   );

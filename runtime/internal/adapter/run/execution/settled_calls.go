@@ -12,25 +12,30 @@ import (
 )
 
 // settledCall is the result of one Tool call a model response proposed. The
-// result of a stopped call reached a process that had already ended.
+// result of a stopped call reached a process that had already ended. A Delegate
+// call knows how its child ended.
 type settledCall struct {
 	process  scoperun.ProcessID
 	sequence uint64
 	entry    interaction.ResultEntry
 	delegate *managedDelegateCall
+	child    scoperun.Termination
 	stopped  bool
 }
 
-func (s settledCall) failureKind() tool.FailureKind {
+func (s settledCall) failure() *tool.Failure {
+	detail, _ := s.entry.Result.Output.Text()
 	switch {
 	case s.entry.Disposition == interaction.ResultSucceeded:
-		return ""
+		return nil
 	case s.stopped:
-		return tool.FailureCanceled
+		return &tool.Failure{Kind: tool.FailureCanceled, Detail: detail}
+	case s.child.Cause() == scoperun.TerminationCauseHostCancellation:
+		return &tool.Failure{Kind: tool.FailureChildRunCanceled, Detail: stopReason(s.child)}
 	case s.entry.Disposition == interaction.ResultRejected:
-		return tool.FailureRejected
+		return &tool.Failure{Kind: tool.FailureRejected, Detail: detail}
 	default:
-		return tool.FailureExecution
+		return &tool.Failure{Kind: tool.FailureExecution, Detail: detail}
 	}
 }
 
@@ -132,6 +137,12 @@ func (i *interactionSession) delegateAnswers(ctx context.Context, change treeCha
 	if err != nil {
 		return nil, err
 	}
+	exits := make(map[scoperun.ProcessID]scoperun.Termination)
+	for _, entry := range history.Entries {
+		if exit, ended := entry.Record.(scoperun.Exited); ended {
+			exits[exit.Process] = exit.Termination
+		}
+	}
 	rounds := projected.SettledResults()
 	answers := make([]settledCall, len(delegates))
 	for index, managed := range delegates {
@@ -139,6 +150,9 @@ func (i *interactionSession) delegateAnswers(ctx context.Context, change treeCha
 		if !found {
 			return nil, fmt.Errorf("execution: ended Delegate call %s has no result", managed.callID)
 		}
+		managed.mu.Lock()
+		answer.child = exits[managed.childProcessID]
+		managed.mu.Unlock()
 		answers[index] = answer
 	}
 	return answers, nil

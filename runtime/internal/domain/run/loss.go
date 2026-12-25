@@ -28,15 +28,6 @@ func (l LossReason) Valid() bool {
 	}
 }
 
-func (l LossReason) DeclaredAfterStop() bool {
-	switch l {
-	case LossUnresolvedEffects, LossUnresolvedModelCall:
-		return false
-	default:
-		return true
-	}
-}
-
 type Loss struct {
 	Reason LossReason
 	Detail string

@@ -69,7 +69,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return nil, fmt.Errorf("%w: accepted subtree cancellation belongs to another build", runs.ErrExecutorStateLost)
 	}
-	control, err := waitingControl(request)
+	control, err := waitingStop(request)
 	if err != nil {
 		return nil, err
 	}

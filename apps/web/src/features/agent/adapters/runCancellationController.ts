@@ -57,12 +57,7 @@ export function createRunCancellationController({
             if (revalidationError === retiredError) return;
             onSynchronizationFailed(revalidationError);
           }
-          if (
-            superseded &&
-            (isErrorType(error, "run_not_cancellable") || isErrorType(error, "condition_stale"))
-          ) {
-            return;
-          }
+          if (superseded && isErrorType(error, "condition_stale")) return;
           onFailure(runId, error);
         })
         .finally(() => {

@@ -37,13 +37,8 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 		return waitingCancellationPlan{}, err
 	}
 	target, found := runByID(values, runID)
-	switch {
-	case !found:
-		return waitingCancellationPlan{}, fmt.Errorf("%w: %q", ErrRunNotFound, runID)
-	case target.State().IsTerminal():
-		return waitingCancellationPlan{}, fmt.Errorf("%w: %q", ErrRunFinished, runID)
-	case target.State() != rundomain.Waiting:
-		return waitingCancellationPlan{}, fmt.Errorf("%w: Run %q is %s", rundomain.ErrSessionBusy, runID, target.State())
+	if !found || target.State() != rundomain.Waiting {
+		return waitingCancellationPlan{}, errRunMoved
 	}
 	rootID := target.Lineage().RootRunID()
 	pending, found, err := c.interrupts.Get(ctx, rootID)

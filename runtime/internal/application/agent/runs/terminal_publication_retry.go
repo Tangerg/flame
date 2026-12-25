@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 const (
@@ -52,8 +51,9 @@ const (
 	retryUntilCommitted
 )
 
+// The end of a Run is the only record of how it ended and of what it left.
 func (e EventCommit) durability() boundaryDurability {
-	if e.childCancellation != nil || e.rootCancellation != nil {
+	if e.EndsRun() {
 		return retryUntilCommitted
 	}
 	return abortOnFailure
@@ -61,17 +61,9 @@ func (e EventCommit) durability() boundaryDurability {
 
 func (c ExecutionTreeCommit) durability() boundaryDurability {
 	for _, event := range c.Events {
-		if event.EndsRun() || event.durability() == retryUntilCommitted {
+		if event.durability() == retryUntilCommitted {
 			return retryUntilCommitted
 		}
-	}
-	return abortOnFailure
-}
-
-func endingDurability(fact ExecutionFact) boundaryDurability {
-	end, ended := fact.(SegmentEnded)
-	if ended && (len(end.unresolvedEffects) > 0 || end.Ending.Outcome() == runoutcome.Lost) {
-		return retryUntilCommitted
 	}
 	return abortOnFailure
 }

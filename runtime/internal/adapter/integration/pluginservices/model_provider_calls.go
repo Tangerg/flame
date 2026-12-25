@@ -294,6 +294,9 @@ func providerFailure(failure *modelprovider.Failure) error {
 		kind = run.FailureProviderRejected
 	case modelprovider.ProviderUnavailable:
 		kind = run.FailureProviderUnavailable
+		if failure.Execution == coreinvocation.FailureUnknown {
+			kind = run.FailureReplyInterrupted
+		}
 	case modelprovider.Internal:
 	}
 	var delay time.Duration
@@ -313,5 +316,5 @@ func exchangeFailure(err error) error {
 }
 
 func unconfirmedProvider(err error) error {
-	return &coreinvocation.Failure{Kind: coreinvocation.FailureUnknown, Cause: &run.FailureError{Kind: run.FailureProviderUnavailable, Err: fmt.Errorf("model provider: exchange is unconfirmed: %w", err)}}
+	return &coreinvocation.Failure{Kind: coreinvocation.FailureUnknown, Cause: &run.FailureError{Kind: run.FailureReplyInterrupted, Err: fmt.Errorf("model provider: exchange is unconfirmed: %w", err)}}
 }

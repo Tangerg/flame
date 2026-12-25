@@ -63,13 +63,6 @@ func (w WaitingSubtreeCancellationCommit) ParkedRuns() []rundomain.Run {
 	return slices.Clone(w.state.partition.parkedRuns)
 }
 
-func (w WaitingSubtreeCancellationCommit) ResultRoot() rundomain.Run {
-	if resume := w.state.Resume; resume != nil {
-		return resume.Runs[len(resume.Runs)-1].State()
-	}
-	return w.state.partition.root
-}
-
 func (w WaitingSubtreeCancellationCommit) ExpectedPending() Pending {
 	return w.state.partition.pending.Clone()
 }
@@ -108,9 +101,11 @@ func (w WaitingSubtreeCancellationCommit) OpeningEvents() []EventCommit {
 	return cloneEventCommits(w.state.OpeningEvents)
 }
 
-type WaitingSubtreeCancellationResult struct {
-	TargetRun rundomain.Run
-	RootRun   rundomain.Run
+func (w WaitingSubtreeCancellationCommit) ResultRoot() rundomain.Run {
+	if resume := w.state.Resume; resume != nil {
+		return resume.Runs[len(resume.Runs)-1].State()
+	}
+	return w.state.partition.root
 }
 
 type waitingCancellationValidation struct {

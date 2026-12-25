@@ -157,7 +157,8 @@ export async function collectSessionChanges(
   });
 }
 
-export async function watchCatalog(client: FlameClient, request: WatchRuntimeRequest) {
+/** The caller closes the subscription. Within a test, `watchCatalog` does it. */
+export async function openCatalog(client: FlameClient, request: WatchRuntimeRequest) {
   const controller = new AbortController();
   const subscription = await client.runtime.watch(request, controller.signal);
   const events = subscription.events[Symbol.asyncIterator]();
@@ -165,8 +166,13 @@ export async function watchCatalog(client: FlameClient, request: WatchRuntimeReq
     controller.abort();
     await events.return?.();
   };
-  onTestFinished(close);
   return { events, close };
+}
+
+export async function watchCatalog(client: FlameClient, request: WatchRuntimeRequest) {
+  const catalog = await openCatalog(client, request);
+  onTestFinished(catalog.close);
+  return catalog;
 }
 
 // Installed backends start beside Runtime. One that arrives later would join the
@@ -251,7 +257,7 @@ export function initialView(start: WatchStart) {
 
 // Watch registers before its first read, so a change is visible even if it
 // outraced the command that caused it.
-async function awaitSession<T>(
+export async function awaitSession<T>(
   client: FlameClient,
   sessionId: string,
   detail: string,
@@ -294,15 +300,6 @@ export function awaitRun(
       throw new Error(`expected ${status}, run finished with ${JSON.stringify(run.outcome)}`);
     return undefined;
   });
-}
-
-export function awaitOpenedRun(client: FlameClient, sessionId: string): Promise<Run> {
-  return awaitSession(
-    client,
-    sessionId,
-    "the first Run opened",
-    async (info) => info?.current.active ?? info?.current.latest,
-  );
 }
 
 export async function waitingSet(client: FlameClient, started: Started) {

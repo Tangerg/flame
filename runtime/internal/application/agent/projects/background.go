@@ -17,8 +17,6 @@ type BackgroundRun struct {
 	RunID      string
 	Status     run.State
 	Ending     run.Ending
-	Effects    []run.UnresolvedEffect
-	FinishedAt time.Time
 	AdmittedAt time.Time
 }
 

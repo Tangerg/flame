@@ -20,15 +20,14 @@ import (
 )
 
 type archivedInvocation struct {
-	Name        string           `json:"name"`
-	Title       string           `json:"title,omitempty"`
-	Safety      tool.SafetyClass `json:"safety"`
-	Arguments   jsontext.Value   `json:"arguments,omitzero"`
-	Rejected    string           `json:"rejected,omitempty"`
-	Edited      *tool.Arguments  `json:"edited,omitzero"`
-	OffloadID   string           `json:"offloadId,omitempty"`
-	OffloadedAt time.Time        `json:"offloadedAt,omitzero"`
-	Duration    string           `json:"durationNs,omitempty"`
+	Name        string          `json:"name"`
+	Title       string          `json:"title,omitempty"`
+	Arguments   jsontext.Value  `json:"arguments,omitzero"`
+	Rejected    string          `json:"rejected,omitempty"`
+	Edited      *tool.Arguments `json:"edited,omitzero"`
+	OffloadID   string          `json:"offloadId,omitempty"`
+	OffloadedAt time.Time       `json:"offloadedAt,omitzero"`
+	Duration    string          `json:"durationNs,omitempty"`
 }
 
 func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeChildren bool) (*protocol.Archive, error) {
@@ -134,7 +133,7 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 
 func archiveRun(value run.Run, opening string) (protocol.ArchiveRun, error) {
 	lineage := value.Lineage()
-	out := protocol.ArchiveRun{ID: value.ID().String(), RootRunID: lineage.TreeRootID(value.ID()).String(), ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), OpeningItemID: opening, Model: presentSessionModel(value.ModelSelection()), Options: protocol.RunSettings{GenerationParams: protocol.GenerationParams(value.Generation())}, StartedAt: value.CreatedAt(), EndedAt: value.FinishedAt(), Usage: presentRunUsage(value.Metrics()), RequiredFeatures: requiredRunFeatures(value.Capabilities()), Effects: presentEffects(value)}
+	out := protocol.ArchiveRun{ID: value.ID().String(), RootRunID: lineage.TreeRootID(value.ID()).String(), ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), OpeningItemID: opening, Model: presentSessionModel(value.ModelSelection()), Options: protocol.RunSettings{GenerationParams: protocol.GenerationParams(value.Generation())}, StartedAt: value.CreatedAt(), EndedAt: value.FinishedAt(), Usage: presentRunUsage(value.Metrics()), RequiredFeatures: requiredRunFeatures(value.Capabilities())}
 	if !value.State().IsTerminal() {
 		return out, errors.New("nonterminal Run")
 	}
@@ -200,7 +199,7 @@ func portableModelMessage(message chat.Message) (chat.Message, error) {
 
 func archiveTool(item protocol.Item, body transcript.ToolCallBody, blobs *archiveBlobs, offloads map[transcript.ToolResultID]transcript.ToolResultBlob) (protocol.ArchiveResult, error) {
 	inv := body.Invocation
-	data := archivedInvocation{Name: inv.Name, Title: inv.Title, Safety: body.SafetyClass, Arguments: item.Body.Arguments}
+	data := archivedInvocation{Name: inv.Name, Title: inv.Title, Arguments: item.Body.Arguments}
 	if body.ExecutionDuration != nil {
 		data.Duration = strconv.FormatInt(int64(*body.ExecutionDuration), 10)
 	}

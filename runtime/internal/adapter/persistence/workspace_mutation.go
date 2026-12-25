@@ -43,7 +43,7 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 		}
 		_, claimed, err := s.receipts.Claim(tx, operation.ReplayClaim{
 			Key: m.Receipt.Key, Fingerprint: m.Receipt.Fingerprint,
-		}, operation.WorkflowSettlement)
+		}, operation.WorkflowSettlement, nil)
 		if err != nil {
 			return false, err
 		}

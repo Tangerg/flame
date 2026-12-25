@@ -62,7 +62,7 @@ export const zh: Record<string, string> = {
   "loss.otherBuild": "版本已更换，无法继续之前的请求。",
   "loss.waitingStateUnavailable": "无法恢复待处理的请求。",
   "loss.configurationChanged": "此次运行在等待期间配置发生了变化。",
-  "loss.unresolvedEffects": "部分外部操作的结果尚未确认。",
+  "loss.unresolvedEffects": "有操作的结果未知。",
   "loss.unresolvedModelCall": "无法确认模型是否已完成回复。",
   "image.alt": "已记录的 {{mime}} 图像",
   "fact.settlement": "标为未知的时间",

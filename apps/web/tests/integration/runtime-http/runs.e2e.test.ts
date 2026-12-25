@@ -824,7 +824,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const runId = asRunId(started.runId);
       await within(gate.arrived.promise, "the cancel model request");
 
-      const canceled = { kind: "canceled", unresolved: [], detail: "HTTP cancellation E2E" };
+      const canceled = { kind: "canceled", detail: "HTTP cancellation E2E" };
       const target = {
         sessionId: session.card.session.id,
         historyId: session.card.session.historyId,

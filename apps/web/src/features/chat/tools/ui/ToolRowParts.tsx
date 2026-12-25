@@ -17,6 +17,7 @@ import { toolCardViewOpener } from "@/features/chat/tools/application/toolCardMo
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   failure: { flexShrink: 0, color: color.dangerSoftForeground },
+  unknown: { flexShrink: 0, color: color.warningSoftForeground },
   failureLine: {
     marginTop: space.s0_5,
     marginLeft: space.s6,
@@ -53,6 +54,12 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
       return (
         <span data-slot="tool-status" data-tone="danger" {...stylex.props(styles.failure)}>
           {t("tool.state.failed")}
+        </span>
+      );
+    case "unknown":
+      return (
+        <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.unknown)}>
+          {t("tool.state.unknown")}
         </span>
       );
     case "canceled":

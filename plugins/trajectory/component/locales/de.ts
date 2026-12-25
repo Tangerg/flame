@@ -71,8 +71,7 @@ export const de: Record<string, string> = {
     "Der Wartezustand dieses Laufs konnte nicht wiederhergestellt werden.",
   "loss.configurationChanged":
     "Die Konfiguration dieses Laufs hat sich geändert, während er wartete.",
-  "loss.unresolvedEffects":
-    "Externe Vorgänge dieses Laufs haben kein bestätigtes Ergebnis.",
+  "loss.unresolvedEffects": "Das Ergebnis einer Aktion ist unbekannt.",
   "loss.unresolvedModelCall": "Die Modellantwort ist unbestätigt.",
   "image.alt": "Erfasstes {{mime}}-Bild",
   "fact.settlement": "Als unbekannt vermerkt",

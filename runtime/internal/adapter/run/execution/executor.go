@@ -299,11 +299,8 @@ func (i *InteractionExecutor) Release(ctx context.Context, ref runs.ExecutorRef)
 func (i *InteractionExecutor) RequestRootCancellation(
 	ctx context.Context,
 	ref runs.ExecutorRef,
-	cancellation runs.CancellationID,
+	reason string,
 ) error {
-	if cancellation.IsZero() {
-		return errors.New("execution: root cancellation identity is required")
-	}
 	session, err := i.session(ref)
 	if err != nil {
 		return err
@@ -312,7 +309,7 @@ func (i *InteractionExecutor) RequestRootCancellation(
 	if process == nil {
 		return runs.ErrExecutorNotLive
 	}
-	if err := process.Cancel(ctx, scoperun.Cancellation{Target: process.ID(), Reason: runCancellationStopReason, CorrelationID: cancellation.String()}); err != nil &&
+	if err := process.Cancel(ctx, stopCancellation(process.ID(), reason)); err != nil &&
 		!errors.Is(err, scoperun.ErrProcessFinished) {
 		// A completed Runtime may already have closed its local writer. Only a
 		// committed Exit, never the writer's closed state, proves this is late.

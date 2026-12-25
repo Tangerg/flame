@@ -135,6 +135,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				return modelTurn{calls: []modelCall{{"exit_probe", "exit_plan_mode", fmt.Sprintf(`{"revision":%d}`, revision)}}}, true
+			case message.Role == wireRoleTool && message.ToolCallID == findExternalToolID:
+				return modelTurn{calls: []modelCall{{externalToolCallID, externalModelName, "{}"}}}, true
 			case message.Role == wireRoleTool && message.ToolCallID == "find_value":
 				return modelTurn{calls: []modelCall{{"rename_value", "edit", `{"path":"sample.go","old_string":"OldValue","new_string":"NewValue","replace_all":true}`}}}, true
 			case message.Role == wireRoleTool && message.ToolCallID == "long_output":
@@ -149,6 +151,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{content: "branch completed"}, true
 			case message.Role != wireRoleUser:
 				continue
+			case strings.Contains(content, "record the review"):
+				return modelTurn{calls: []modelCall{{findExternalToolID, "search_tools", `{"names":["` + externalModelName + `"]}`}}}, true
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
 			case strings.Contains(content, "compare the delivery choices"):

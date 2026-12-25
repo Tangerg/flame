@@ -13,6 +13,26 @@ import (
 // Separator joins inline metadata wherever the CLI presents it.
 const Separator = " · "
 
+const ContinueHeld = "Continue this session?"
+
+// Unresolved names the actions to check before a held Session goes on.
+func Unresolved(actions []protocol.Effect) string {
+	var text strings.Builder
+	if len(actions) == 1 {
+		text.WriteString("This action may have taken effect. Check it before you continue.")
+	} else {
+		text.WriteString("These actions may have taken effect. Check them before you continue.")
+	}
+	for _, action := range actions {
+		name := action.Title
+		if action.Target != name {
+			name += Separator + action.Target
+		}
+		text.WriteString("\n" + strings.Join(strings.Fields(name), " "))
+	}
+	return text.String()
+}
+
 func Duration(d time.Duration) string {
 	if d < time.Second {
 		return strconv.FormatInt(d.Milliseconds(), 10) + "ms"

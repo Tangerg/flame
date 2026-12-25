@@ -62,7 +62,7 @@ export const zhTW: Record<string, string> = {
   "loss.otherBuild": "此次執行等待時的狀態由另一個 Runtime 版本寫入。",
   "loss.waitingStateUnavailable": "無法還原此次執行的等待狀態。",
   "loss.configurationChanged": "此次執行在等待期間設定發生了變化。",
-  "loss.unresolvedEffects": "此次執行的外部操作沒有已確認的結果。",
+  "loss.unresolvedEffects": "有操作的結果不明。",
   "loss.unresolvedModelCall": "模型回應未確認。",
   "image.alt": "已記錄的 {{mime}} 影像",
   "fact.settlement": "標為未知的時間",

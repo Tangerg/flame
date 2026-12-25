@@ -59,12 +59,12 @@ type Maintenance struct {
 
 var ErrOperationNotFound = errors.New("sessions: history operation not found")
 
-func (c *Coordinator) beginMaintenance(ctx context.Context, id identity.SessionID, expected RestoreBasis, files bool) (Maintenance, error) {
+func (c *Coordinator) beginMaintenance(ctx context.Context, id identity.SessionID, expected HistoryBasis, files bool) (Maintenance, error) {
 	info, err := c.Info(ctx, id)
 	if err != nil {
 		return Maintenance{}, err
 	}
-	basis, err := info.RestoreBasis()
+	basis, err := info.RemovableBasis()
 	if err != nil {
 		return Maintenance{}, err
 	}

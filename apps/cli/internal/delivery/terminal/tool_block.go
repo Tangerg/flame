@@ -226,7 +226,7 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		// What the user wrote has the mark of a prompt.
 		mark := text.Of(t.theme.Glyphs.Marker+" ", t.theme.Accent)
 		return excerpt(append(mark, text.Of(feedback, t.theme.Muted)...))
-	case call.Status == conversation.ToolError && call.Problem != nil:
+	case call.Problem != nil && (call.Status == conversation.ToolError || call.Status == conversation.ToolUnknown):
 		return excerpt(text.Of(statusLineText(call.Reply()), t.theme.Muted))
 	}
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
@@ -363,6 +363,8 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 		if toolDenied(row.call) {
 			status = "denied"
 		}
+	case conversation.ToolUnknown:
+		status, statusStyle = "result unknown", t.theme.Warning
 	default:
 		status = string(row.call.Status)
 	}

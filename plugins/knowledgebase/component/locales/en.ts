@@ -59,7 +59,6 @@ export const en = {
     "The inbox check is incomplete. Some items may be missing.",
   inboxErrorDetails: "Error details",
   inboxNoProjects: "No projects to review.",
-  inboxUnconfirmed: "External effects unconfirmed",
   inboxOpenSession: "Open original Session",
   inboxWorkAccepted: "Reviewed deliverable",
   inboxWorkRecheck: "Update needs review",

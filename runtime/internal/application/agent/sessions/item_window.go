@@ -6,10 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -46,8 +44,6 @@ type ItemRecord struct {
 	Delivery      *InputRecord
 	Children      []identity.RunID
 	ThroughItemID identity.ItemID
-	Effects       []run.UnresolvedEffect
-	EffectsAt     time.Time
 }
 
 type ItemConsumer func(ItemRecord) (bool, error)

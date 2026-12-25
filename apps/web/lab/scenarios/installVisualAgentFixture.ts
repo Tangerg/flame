@@ -241,6 +241,7 @@ function visualAgentRuntimeGateway(
   initial: AgentSessionSummary,
   sessions: Map<string, AgentSessionSummary>,
   runtimeClient: () => FlameClient,
+  publish: () => void,
 ): AgentRuntimeGateway {
   const pending = new EventTarget();
   // A newly opened scene represents a different command. The real editor
@@ -306,6 +307,23 @@ function visualAgentRuntimeGateway(
       const session = sessions.get(sessionId);
       if (!session) throw new Error("visual session not found");
       sessions.set(sessionId, { ...session, favorite });
+    },
+    acknowledgeEffects: async ({ effectIds }) => {
+      snapshot.items = snapshot.items.map((item) =>
+        item.body.type === "tool" && effectIds.includes(item.id)
+          ? {
+              ...item,
+              body: {
+                ...item.body,
+                effects: item.body.effects.map((effect) => ({
+                  ...effect,
+                  acknowledgedAt: "2026-07-31T08:03:00.000Z",
+                })),
+              },
+            }
+          : item,
+      );
+      publish();
     },
     previewSessionFork: async () => {
       throw new Error("The visual fixture has no repository checkout");
@@ -583,7 +601,13 @@ export async function installVisualAgentFixture(
   installVisualRuntimeServiceStatusPort(visual, state === "runtime-down" ? "unavailable" : "ready");
   visual.agent.dependencies = {
     ...visual.agent.dependencies,
-    runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient),
+    runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient, () =>
+      publishVisualView(
+        store,
+        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+        "Failed to publish the acknowledged outcomes",
+      ),
+    ),
   };
 
   visual.agent.sessions.store.setState({
@@ -676,7 +700,6 @@ export async function installVisualAgentFixture(
         finishedAt: "2026-07-31T08:02:00.000Z",
         outcome: {
           kind: "canceled" as const,
-          unresolved: [],
           detail: "The isolated fixture canceled this run.",
         },
       };
@@ -722,7 +745,6 @@ export async function installVisualAgentFixture(
           finishedAt: "2026-07-31T08:02:00.000Z",
           outcome: {
             kind: "canceled" as const,
-            unresolved: [],
             detail: "The isolated fixture stopped this Run.",
           },
         };

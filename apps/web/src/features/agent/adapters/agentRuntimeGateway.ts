@@ -85,6 +85,13 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       await client.sessions.setFavorite({ ...input, version: preferences.version });
   }
 
+  async acknowledgeEffects(input: Parameters<AgentRuntimeGateway["acknowledgeEffects"]>[0]) {
+    const client = this.runtimeClient();
+    await this.#sessionMutations.settle((signal) =>
+      client.sessions.acknowledgeEffects(input, signal),
+    );
+  }
+
   async #previewFork(
     sessionId: string,
     fromRunId?: string,

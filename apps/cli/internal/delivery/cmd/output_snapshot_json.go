@@ -23,22 +23,23 @@ type sessionPageRecord struct {
 }
 
 type sessionFrame struct {
-	HistoryID            string         `json:"historyId"`
-	ID                   string         `json:"id"`
-	Title                string         `json:"title"`
-	Status               string         `json:"status"`
-	Provider             string         `json:"provider,omitzero"`
-	Model                string         `json:"model,omitzero"`
-	ReasoningEffort      string         `json:"reasoningEffort,omitzero"`
-	Workspace            workspaceFrame `json:"workspace"`
-	CreatedAt            time.Time      `json:"createdAt,omitzero"`
-	UpdatedAt            time.Time      `json:"updatedAt,omitzero"`
-	LastActivityAt       time.Time      `json:"lastActivityAt,omitzero"`
-	DefaultsVersion      string         `json:"defaultsVersion,omitzero"`
-	DefaultMaxModelCalls int64          `json:"defaultMaxModelCalls,omitzero"`
-	PreferencesVersion   string         `json:"preferencesVersion,omitzero"`
-	Favorite             bool           `json:"favorite,omitzero"`
-	Version              string         `json:"version"`
+	HistoryID            string            `json:"historyId"`
+	ID                   string            `json:"id"`
+	Title                string            `json:"title"`
+	Status               string            `json:"status"`
+	Provider             string            `json:"provider,omitzero"`
+	Model                string            `json:"model,omitzero"`
+	ReasoningEffort      string            `json:"reasoningEffort,omitzero"`
+	Workspace            workspaceFrame    `json:"workspace"`
+	CreatedAt            time.Time         `json:"createdAt,omitzero"`
+	UpdatedAt            time.Time         `json:"updatedAt,omitzero"`
+	LastActivityAt       time.Time         `json:"lastActivityAt,omitzero"`
+	DefaultsVersion      string            `json:"defaultsVersion,omitzero"`
+	DefaultMaxModelCalls int64             `json:"defaultMaxModelCalls,omitzero"`
+	PreferencesVersion   string            `json:"preferencesVersion,omitzero"`
+	Favorite             bool              `json:"favorite,omitzero"`
+	Version              string            `json:"version"`
+	Unresolved           []protocol.Effect `json:"unresolved,omitempty"`
 }
 
 type workspaceFrame struct {
@@ -128,6 +129,7 @@ func encodeSession(session conversation.Session) sessionFrame {
 		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt, LastActivityAt: session.LastActivityAt,
 		DefaultsVersion: session.DefaultsVersion, DefaultMaxModelCalls: session.DefaultMaxModelCalls,
 		PreferencesVersion: session.PreferencesVersion, Favorite: session.Favorite, Version: session.Version,
+		Unresolved: session.Unresolved,
 	}
 }
 

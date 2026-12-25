@@ -132,9 +132,10 @@ export function ToolPreview({
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
   const own = raw || renderer ? undefined : ownResult(tool);
   const stopped = tool.status === "canceled";
+  const broken = tool.status === "err" || tool.status === "unknown";
   // Some failures return the same diagnostic as both the error and the copyable result.
   const showReason =
-    declined || ((stopped || tool.status === "err") && (own || renderer || reason !== tool.result));
+    declined || ((stopped || broken) && (own || renderer || reason !== tool.result));
   return (
     <>
       {expandedPath !== undefined && (

@@ -53,7 +53,7 @@ export function RunRecovery({
   const left = useTimeLeft(
     problem?.retryAfterMs && finishedAt ? Date.parse(finishedAt) + problem.retryAfterMs : 0,
   );
-  // The same words would stop it again, and a closed Session takes none.
+  // The same words would stop it again, and a held Session first waits for its user.
   if (!problem || problem.code === "agent_stuck" || reason === "effect_unresolved") return null;
 
   const goOn = t(worked ? "agent.runOutcome.continue" : "agent.runOutcome.retry");

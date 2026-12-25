@@ -3,6 +3,7 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -44,7 +45,7 @@ func (r *Connection) PrepareStart(ctx context.Context, input authoring.RunStartP
 			return protocol.StartTarget{}, conversation.ErrSessionBusy
 		}
 		if action.Reason == string(protocol.ErrEffectUnresolved) {
-			return protocol.StartTarget{}, conversation.ErrSessionSealed
+			return protocol.StartTarget{}, conversation.ErrSessionHeld
 		}
 		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
 	}
@@ -101,21 +102,24 @@ func (r *Connection) CancelOpeningRun(ctx context.Context, input conversation.Ca
 	return cancellationResult(input.RunID, result, err)
 }
 
+// The watch reports how a stopped Run ends, so its caller waits for that only briefly.
+const cancellationWait = 2 * time.Second
+
 func (r *Connection) sendCancellation(ctx context.Context, input conversation.CancelRun, options protocol.CommandOptions) (*protocol.Cancellation, error) {
 	detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	action := detail.Run.Actions.Cancel
-	if !action.Allowed || action.Condition == nil {
-		if detail.Run.Status == protocol.RunStatusFinished {
-			return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, conversation.ErrRunFinished)
-		}
-		if detail.Run.Stopping {
-			return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, protocol.ErrRunStopping)
-		}
+	run, action := detail.Run, detail.Run.Actions.Cancel
+	switch {
+	case run.Outcome != nil:
+		return &protocol.Cancellation{RunID: run.ID, State: protocol.CancellationAlreadyEnded, Outcome: run.Outcome}, nil
+	case run.Stopping:
+		return &protocol.Cancellation{RunID: run.ID, State: protocol.CancellationRequested}, nil
+	case !action.Allowed || action.Condition == nil:
 		return nil, fmt.Errorf("%w: run cannot be canceled: %s", authoring.ErrCommandNotDispatched, action.Reason)
 	}
+	options.WaitMs = new(int(cancellationWait.Milliseconds()))
 	request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition.Token}
 	return r.client.CancelRun(ctx, request, options)
 }

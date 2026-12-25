@@ -208,6 +208,9 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 	if !found {
 		return session.Session{}, ownership.RunAdmission{}, ErrInterruptNotOpen
 	}
+	if c.segments.ControlState(addressed).Stopping {
+		return session.Session{}, ownership.RunAdmission{}, ErrRunStopping
+	}
 	sessionID := addressed.SessionID()
 	sess, err := c.sessionReader.Get(ctx, sessionID)
 	if err != nil {

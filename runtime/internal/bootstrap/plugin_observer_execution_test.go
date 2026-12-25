@@ -131,20 +131,17 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if err != nil || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != test.outcome {
 				t.Fatalf("Run = %+v, %v, want %s", settled, err, test.outcome)
 			}
-			var wantSteps, wantAfter, wantUnresolved int
+			var wantSteps, wantAfter int
 			if test.endpoint != "" {
 				wantSteps = 1
 			}
 			if test.refusedPhase != beforeCall {
 				wantAfter = 1
 			}
-			if test.endpoint == protocol.AttemptUnknown {
-				wantUnresolved = 1
-			}
 			if observedBefore, observedAfter, dispatched := before.Swap(0), after.Swap(0), generations.Swap(0); observedBefore != 1 || observedAfter != int32(wantAfter) || dispatched != int32(wantSteps) {
 				t.Fatalf("observer before=%d after=%d, upstream generations=%d", observedBefore, observedAfter, dispatched)
 			}
-			if len(settled.Run.Outcome.Unresolved) != wantUnresolved || settled.Steps != wantSteps {
+			if settled.Steps != wantSteps {
 				t.Fatalf("observer changed execution evidence: %+v, metrics = %+v", settled.Run.Outcome, settled)
 			}
 			calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})

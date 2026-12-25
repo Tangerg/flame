@@ -42,7 +42,7 @@ type AutonomousRuns interface {
 }
 
 type RunCancellations interface {
-	Cancel(ctx context.Context, cmd runs.CancelCommand) (runs.CancelResult, error)
+	Cancel(ctx context.Context, runID identity.RunID, reason string, wait time.Duration) (run.Run, error)
 }
 
 type SessionAccess interface {

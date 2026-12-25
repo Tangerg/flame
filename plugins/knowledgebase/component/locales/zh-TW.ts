@@ -55,7 +55,6 @@ export const zhTW = {
   inboxCheckIncomplete: "收件匣檢查尚未完成，可能還有待處理事項。",
   inboxErrorDetails: "錯誤詳細資料",
   inboxNoProjects: "沒有專案可複核。",
-  inboxUnconfirmed: "外部操作結果尚未確認",
   inboxOpenSession: "開啟原始工作階段",
   inboxWorkAccepted: "已驗收成果",
   inboxWorkRecheck: "更新待複核",

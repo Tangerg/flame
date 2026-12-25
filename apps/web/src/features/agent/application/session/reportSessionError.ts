@@ -2,7 +2,7 @@ import { type NotificationFeed } from "@/features/notifications/public/notificat
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
-type SessionMutation = "create" | "delete" | "fork" | "favorite" | "model";
+type SessionMutation = "create" | "delete" | "fork" | "favorite" | "model" | "acknowledge";
 
 export function reportSessionError(
   notifications: NotificationFeed,

@@ -220,7 +220,6 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit Exec
 	if err != nil {
 		return err
 	}
-	fact = s.classifyChildCancellationFact(route, fact, nil)
 	if engineEventEndsSegment(fact) {
 		if route == s.routes.root && s.routes.unfinishedCount() > 1 {
 			return errors.New("runs: authoritative root terminal precedes children")
@@ -239,7 +238,7 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit Exec
 		}
 	}
 	p := routedProjection{route: route, next: speculative, reduction: batch}
-	if err := s.publisher.publishFact(s.ownerCtx, p, abortOnFailure, CancellationID{}); err != nil {
+	if err := s.publisher.publishFact(s.ownerCtx, p); err != nil {
 		return err
 	}
 	var call string
@@ -301,7 +300,6 @@ func (s *segmentPump) handleExecutionFact(member ExecutorMember, executionFact E
 	if route.reducer == nil {
 		return false, fmt.Errorf("runs: admitted child run %q has no segment reducer", route.runID)
 	}
-	executionFact = s.classifyChildCancellationFact(route, executionFact, nil)
 	if route == s.routes.root {
 		if s.deferredRootTerminal != nil {
 			return false, fmt.Errorf(
@@ -319,7 +317,6 @@ func (s *segmentPump) handleExecutionFact(member ExecutorMember, executionFact E
 }
 
 func (s *segmentPump) projectFact(route *executorRoute, executionFact ExecutionFact) (bool, error) {
-	executionFact, cancellation := s.owner.projectCancellation(executionFact, route.lineage)
 	projecting := route.reducer
 	terminalFact := engineEventEndsSegment(executionFact)
 	if terminalFact {
@@ -333,7 +330,7 @@ func (s *segmentPump) projectFact(route *executorRoute, executionFact ExecutionF
 		return false, err
 	}
 	p := routedProjection{route: route, next: projecting, reduction: reductions}
-	if err := s.publisher.publishFact(s.ownerCtx, p, endingDurability(executionFact), cancellation); err != nil {
+	if err := s.publisher.publishFact(s.ownerCtx, p); err != nil {
 		return false, err
 	}
 	if route != s.routes.root {
@@ -352,23 +349,6 @@ func (s *segmentPump) resumeDeferredRootTerminal() (bool, error) {
 	held := s.deferredRootTerminal
 	s.deferredRootTerminal = nil
 	return s.projectFact(s.routes.root, held)
-}
-
-func (s *segmentPump) classifyChildCancellationFact(
-	route *executorRoute,
-	fact ExecutionFact,
-	prior []EventCommit,
-) ExecutionFact {
-	if route == nil || route.reducer == nil {
-		return fact
-	}
-	if result, ok := fact.(ToolResultCommitted); ok {
-		if itemID, open := route.reducer.openToolItemID(result.Start.CallID); open {
-			result.Presentation = s.owner.classifyChildCancellationTool(route.runID, itemID, result.Presentation, prior)
-		}
-		return result
-	}
-	return fact
 }
 
 // Deferred directly so recover() sees the panic; it keeps one Run's impossible

@@ -31,10 +31,9 @@ func (c *Coordinator) ExportSession(ctx context.Context, id identity.SessionID, 
 	return c.snapshots.ReadExport(ctx, id, history)
 }
 
-// A replacement must still be overwriting the exact history and metadata
-// that were reviewed. In particular an intervening Run may leave title and
-// workspace untouched.
-type RestoreBasis struct {
+// HistoryBasis identifies the exact history and metadata that were reviewed.
+// An intervening Run may leave title and workspace untouched.
+type HistoryBasis struct {
 	HistoryID   string
 	Version     string
 	Defaults    string
@@ -45,14 +44,11 @@ type RestoreBasis struct {
 
 var ErrRestoreChanged = errors.New("sessions: restore target changed")
 
-func (i Info) RestoreBasis() (RestoreBasis, error) {
+func (i Info) HistoryBasis() (HistoryBasis, error) {
 	if i.Maintenance != nil || i.ActiveRoot != nil || (i.Goal != nil && i.Goal.Status() == goal.StatusActive) {
-		return RestoreBasis{}, run.ErrSessionBusy
+		return HistoryBasis{}, run.ErrSessionBusy
 	}
-	if i.HasUnresolvedEffects {
-		return RestoreBasis{}, ErrUnresolvedHistory
-	}
-	b := RestoreBasis{HistoryID: i.HistoryID, Version: i.Version(), Defaults: i.Session.Defaults().Version, Preferences: i.Preferences.Version}
+	b := HistoryBasis{HistoryID: i.HistoryID, Version: i.Version(), Defaults: i.Session.Defaults().Version, Preferences: i.Preferences.Version}
 	if i.LastRoot != nil {
 		b.LastRoot = i.LastRoot.ID().String()
 	}
@@ -60,21 +56,34 @@ func (i Info) RestoreBasis() (RestoreBasis, error) {
 	return b, nil
 }
 
+// RemovableBasis is for a change that removes Items. They are the only record
+// of an unknown outcome, so the user must have seen it first.
+func (i Info) RemovableBasis() (HistoryBasis, error) {
+	basis, err := i.HistoryBasis()
+	if err != nil {
+		return HistoryBasis{}, err
+	}
+	if len(i.Unresolved) > 0 {
+		return HistoryBasis{}, ErrUnresolvedHistory
+	}
+	return basis, nil
+}
+
 var ErrUnresolvedHistory = errors.New("sessions: history contains unresolved external effects")
 
-func (c *Coordinator) CheckRestore(ctx context.Context, snapshot Snapshot) (RestoreBasis, error) {
+func (c *Coordinator) CheckRestore(ctx context.Context, snapshot Snapshot) (HistoryBasis, error) {
 	if err := snapshot.Validate(); err != nil {
-		return RestoreBasis{}, err
+		return HistoryBasis{}, err
 	}
 	if err := c.snapshots.CheckIdentities(ctx, snapshot.HistorySnapshot); err != nil {
-		return RestoreBasis{}, err
+		return HistoryBasis{}, err
 	}
 	info, err := c.Info(ctx, snapshot.Session.ID())
 	if errors.Is(err, session.ErrNotFound) {
-		return RestoreBasis{}, nil
+		return HistoryBasis{}, nil
 	}
 	if err != nil {
-		return RestoreBasis{}, err
+		return HistoryBasis{}, err
 	}
-	return info.RestoreBasis()
+	return info.RemovableBasis()
 }

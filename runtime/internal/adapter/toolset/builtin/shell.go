@@ -90,7 +90,7 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	}
 	outputTool, err := toolcontract.NewFunc[shellOutputArgs, string](
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.ReadShellOutput),
+			Name: string(builtincontract.ReadShellOutput), Effect: toolcontract.EffectSafe,
 			Description: "Read output from a command started with shell, one page at a time.\n\n" +
 				"Start at offset 0, or at the next_offset of the previous page, and continue while has_more_output is true. Set wait to block until the command exits instead of polling, bounded by timeout_millis. " +
 				"Call release_shell once a finished command's output is no longer needed.",

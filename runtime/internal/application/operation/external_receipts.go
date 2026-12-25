@@ -140,24 +140,18 @@ func (r *Replay) InvokeOwnedExternal(
 }
 
 func (r *Replay) reserveExternal(ctx context.Context, key, fingerprint string, plan externalPlan) (ReplayRecord, error) {
-	var record ReplayRecord
 	settlement, err := json.Marshal(plan)
 	if err != nil {
-		return record, err
+		return ReplayRecord{}, err
 	}
-	err = r.store.Transact(ctx, func(tx context.Context) error {
-		reserved, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint}, PlanSettlement)
-		if err != nil {
-			return err
-		}
-		if !claimed {
-			return ErrInProgress
-		}
-		reserved.Settlement = settlement
-		record = reserved
-		return r.store.StageSettlement(tx, record)
-	})
-	return record, err
+	record, claimed, err := r.store.Claim(ctx, ReplayClaim{Key: key, Fingerprint: fingerprint}, PlanSettlement, settlement)
+	if err != nil {
+		return ReplayRecord{}, err
+	}
+	if !claimed {
+		return ReplayRecord{}, ErrInProgress
+	}
+	return record, nil
 }
 
 func (r *Replay) executeExternal(ctx context.Context, receipts ExternalReceipts, id uuid.UUID, record ReplayRecord, project ProjectReceipt, start func() error) ([]byte, error) {

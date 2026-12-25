@@ -337,7 +337,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		t.Fatalf("stop error lost the accepted decision: %v", err)
 	}
 	lookup, err := second.GetCommand(ctx, protocol.GetCommandRequest{Key: uncertain.IdempotencyKey})
-	if err != nil || lookup.State != protocol.LookupAccepted || lookup.Outcome != protocol.DecisionUnconfirmed || lookup.Decision == nil || lookup.Decision.Failure == nil || lookup.Decision.Failure.Code != protocol.ErrOutcomeUnknown.Error() {
+	if err != nil || lookup.State != protocol.LookupAccepted || lookup.Outcome != protocol.DecisionUnconfirmed || lookup.Decision == nil || lookup.Decision.Failure == nil || lookup.Decision.Failure.Code != protocol.ErrDispatchUnconfirmed.Error() {
 		t.Fatalf("unconfirmed stop lookup: %+v %v", lookup, err)
 	}
 	if _, err := lookup.Result[protocol.Shell](discovery.Scope, "shells.stop", uncertain.IdempotencyKey); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {

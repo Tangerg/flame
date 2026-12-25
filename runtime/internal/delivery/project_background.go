@@ -44,7 +44,7 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetBackg
 			Status: presentRunStatus(item.Status), AdmittedAt: item.AdmittedAt,
 		}
 		if item.Status.IsTerminal() {
-			entry.Outcome = new(presentEnding(item.Ending, itemEffects(item.Effects, item.FinishedAt)))
+			entry.Outcome = new(presentEnding(item.Ending))
 		}
 		recent = append(recent, entry)
 	}

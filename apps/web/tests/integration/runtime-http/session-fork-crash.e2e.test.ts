@@ -194,7 +194,7 @@ describe("independent Session fork admission", () => {
     const unresolved = {
       state: "unconfirmed",
       receipt: { key, method: "history.fork", scope: namespace },
-      failure: { code: "effect_unresolved", recovery: "lookup" },
+      failure: { code: "dispatch_unconfirmed", recovery: "lookup" },
     };
     const writer = fixture.worktreeWriterExecutable;
     const unavailable = writer + ".unavailable";

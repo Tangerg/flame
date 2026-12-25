@@ -132,7 +132,6 @@ func (BoundaryPosition) wireEnumValues() []string {
 func (CancellationState) wireEnumValues() []string {
 	return []string{
 		string(CancellationRequested),
-		string(CancellationAlreadyStopping),
 		string(CancellationAlreadyEnded),
 	}
 }
@@ -858,15 +857,6 @@ func (RunStatus) wireEnumValues() []string {
 	}
 }
 
-func (SafetyClass) wireEnumValues() []string {
-	return []string{
-		string(SafetyClassSafe),
-		string(SafetyClassWrite),
-		string(SafetyClassExec),
-		string(SafetyClassNetwork),
-	}
-}
-
 func (SearchField) wireEnumValues() []string {
 	return []string{
 		string(SearchName),
@@ -1009,13 +999,6 @@ func (TreeState) wireEnumValues() []string {
 		string(TreeReleased),
 		string(TreeFailed),
 		string(TreeNeedsReconciliation),
-	}
-}
-
-func (UnresolvedEffectCause) wireEnumValues() []string {
-	return []string{
-		string(UnresolvedAtTermination),
-		string(UnresolvedAtRuntimeFailure),
 	}
 }
 

@@ -227,14 +227,6 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 			if err := blobs.restoreTool(&snap, value, result, out); err != nil {
 				return err
 			}
-			for _, effect := range value.Body.Effects {
-				for _, original := range r.UnresolvedEffects() {
-					if effect.ID == original.EffectID() {
-						row.Effects = append(row.Effects, original)
-					}
-				}
-			}
-			row.EffectsAt = r.FinishedAt()
 		default:
 			return errors.New("unsupported archive item kind")
 		}

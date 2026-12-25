@@ -13,20 +13,11 @@ const (
 	RunStatusFinished RunStatus = "finished"
 )
 
-//flame:enum
-type UnresolvedEffectCause string
-
-const (
-	UnresolvedAtTermination    UnresolvedEffectCause = "termination"
-	UnresolvedAtRuntimeFailure UnresolvedEffectCause = "runtimeFailure"
-)
-
 type Outcome struct {
 	Kind       runoutcome.Kind `json:"kind"`
 	LossReason LossReason      `json:"lossReason,omitzero"`
 	Problem    *FailureData    `json:"problem,omitzero"`
 	Detail     string          `json:"detail,omitempty"`
-	Unresolved []Effect        `json:"unresolved"`
 }
 
 //flame:enum
@@ -91,9 +82,8 @@ type CancelRunRequest struct {
 type CancellationState string
 
 const (
-	CancellationRequested       CancellationState = "requested"
-	CancellationAlreadyStopping CancellationState = "alreadyStopping"
-	CancellationAlreadyEnded    CancellationState = "alreadyEnded"
+	CancellationRequested    CancellationState = "requested"
+	CancellationAlreadyEnded CancellationState = "alreadyEnded"
 )
 
 type Cancellation struct {

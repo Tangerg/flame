@@ -3,7 +3,6 @@ package run
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"time"
 
@@ -217,9 +216,6 @@ func (r Run) withTermination(t Termination) (Run, error) {
 	if err := ValidateEnding(t.Ending); err != nil {
 		return Run{}, err
 	}
-	if err := validateUnresolvedEffects(t.UnresolvedEffects); err != nil {
-		return Run{}, err
-	}
 	switch {
 	case t.FinishedAt.IsZero():
 		return Run{}, errors.New("run: terminal Run has no finish time")
@@ -236,7 +232,6 @@ func (r Run) withTermination(t Termination) (Run, error) {
 		return Run{}, fmt.Errorf("run: %w", err)
 	}
 	t.FinishedAt = t.FinishedAt.UTC()
-	t.UnresolvedEffects = slices.Clone(t.UnresolvedEffects)
 	r.lifecycle = t
 	return r, nil
 }
@@ -417,10 +412,6 @@ func (r Run) CreatedAt() time.Time     { return r.createdAt }
 func (r Run) FinishedAt() time.Time    { return r.termination().FinishedAt }
 func (r Run) UpdatedAt() time.Time     { return r.updatedAt }
 func (r Run) MessageMark() MessageMark { return r.termination().MessageMark }
-
-func (r Run) UnresolvedEffects() []UnresolvedEffect {
-	return slices.Clone(r.termination().UnresolvedEffects)
-}
 
 func (r Run) CheckResumeCapabilities(caller Capabilities) error {
 	if gap := r.capabilities.MissingFrom(caller); !gap.IsEmpty() {

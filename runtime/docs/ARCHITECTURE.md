@@ -48,9 +48,9 @@ The [generated reference](../contract/API_REFERENCE.md) lists methods.
 
 ### How a Tool call ends
 
-An unknown outcome ends the whole Run tree as `lost` and holds its Session, so
-only [execution](../internal/adapter/run/execution/tool.go) decides that a model's
-Tool call has one.
+An unknown outcome stops the whole Run tree and holds its Session, so only
+[execution](../internal/adapter/run/execution/tool.go) decides that a model's Tool
+call has one.
 
 - A call that did not start is refused, whatever kept it from starting: a stop,
   an unreadable hook file or an unavailable reviewer.
@@ -64,6 +64,12 @@ Tool call has one.
 A Run that ends leaves some calls without a result.
 [`UnansweredToolCall`](../internal/application/agent/runs/unanswered_tool_call.go)
 says how they ended, for the transcript and for the model.
+
+The Item of the call is the only record of an unknown outcome. The Session reads
+from its Items what holds it, and [the user's acknowledgement](../internal/application/agent/sessions/acknowledgement.go)
+is written on the same Item, so a fork, an archive and a restart carry both.
+A lost model reply is a failed call. Its physical attempt stays unknown in the
+ledger, which holds no Session.
 
 ### When a reply is lost
 
@@ -120,6 +126,13 @@ admission release, so a later resumption cannot change its observed boundary.
 Validate the entire write before retrying a terminal transaction. A newer
 execution writer or a different predecessor permanently rejects the batch.
 Return that conflict to Scope so it can stop the displaced writer.
+
+A stop is [accepted](../internal/application/agent/runs/cancellation.go) like
+any other Run command: who asked to stop which Run, and why. One cancellation
+per Run is in progress. It ends the Run through whoever holds it, the live
+Segment or the waiting tree, and carries on when the Run moves between them.
+Recovery starts the accepted ones whose Run is still open. The reply is read
+from the Run, so the stop keeps no result of its own.
 
 The [admission gate](../internal/application/ownership/admission.go) keeps
 one claim on a Session through opening, execution and settlement. A root

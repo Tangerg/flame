@@ -131,22 +131,10 @@ func (r *runs) startCancellation(pending pendingCancellation) {
 	})
 }
 
-// stopRun asks until the Runtime answers for the Run as it is then. One that
-// moved on meanwhile refuses the request, and the user still wants it stopped.
 func (r *runs) stopRun(ctx context.Context, pending pendingCancellation) (protocol.Cancellation, error) {
-	for refusals := 1; ; refusals++ {
-		receipt, err := retry.UntilReached(func(ctx context.Context) (protocol.Cancellation, error) {
-			return r.submitCancellation(ctx, pending)
-		})(ctx)
-		if !errors.Is(err, protocol.ErrConditionStale) {
-			return receipt, err
-		}
-		// The refusal stays with the key of a saved request.
-		pending.original = nil
-		if err := runtimeRecoveryBackoff.Wait(ctx, refusals); err != nil {
-			return protocol.Cancellation{}, err
-		}
-	}
+	return retry.UntilReached(func(ctx context.Context) (protocol.Cancellation, error) {
+		return r.submitCancellation(ctx, pending)
+	})(ctx)
 }
 
 func (r *runs) submitCancellation(ctx context.Context, pending pendingCancellation) (protocol.Cancellation, error) {
@@ -175,24 +163,6 @@ func (r *runs) sendCancellation(ctx context.Context, pending pendingCancellation
 	return r.runtime.CancelOpeningRun(ctx, pending.request, original.CommandID, mode)
 }
 
-// canceledRunEnded tells whether the Run is over, whichever way it ended.
-func canceledRunEnded(receipt protocol.Cancellation, err error) (bool, error) {
-	switch {
-	case errors.Is(err, conversation.ErrRunFinished), errors.Is(err, protocol.ErrRunNotCancellable):
-		return true, nil
-	case errors.Is(err, protocol.ErrRunStopping):
-		return false, nil
-	case err != nil:
-		return false, err
-	case receipt.Outcome != nil:
-		return true, nil
-	case receipt.State == protocol.CancellationRequested, receipt.State == protocol.CancellationAlreadyStopping:
-		return false, nil
-	default:
-		return false, conversation.ErrIncompatibleRuntime
-	}
-}
-
 func (r *runs) handleRuntimeCancellation(
 	pending *pendingCancellation,
 	receipt protocol.Cancellation,
@@ -201,7 +171,6 @@ func (r *runs) handleRuntimeCancellation(
 	if r.link.terminalClosed() || r.execution.pendingCancel != pending || !r.releaseCancellation(pending) {
 		return
 	}
-	ended, err := canceledRunEnded(receipt, err)
 	current := r.conversation()
 	active, observed := current.CurrentRun()
 	if observed && active.ID != pending.request.RunID {
@@ -222,7 +191,7 @@ func (r *runs) handleRuntimeCancellation(
 	// Only the Runtime's outcome ends observation, including when completion won
 	// the cancellation race. An opening without its first observation needs a
 	// fresh snapshot to attach to the stopping Run or discover its final outcome.
-	if ended || !observed {
+	if receipt.Outcome != nil || !observed {
 		r.dropStream()
 	}
 	r.syncAnimation()
@@ -269,8 +238,7 @@ func (r *runs) retireCanceledRuntimeOwnership(runID string, openingCommandID aut
 
 // Closing the terminal leaves one attempt to stop what the user has stopped.
 func (r *runs) cancelRuntimeNow(ownerCtx context.Context, pending pendingCancellation) error {
-	receipt, err := r.submitCancellation(context.WithoutCancel(ownerCtx), pending)
-	_, err = canceledRunEnded(receipt, err)
+	_, err := r.submitCancellation(context.WithoutCancel(ownerCtx), pending)
 	return err
 }
 

@@ -9,10 +9,10 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.16598b832c7d841d4cd622de3b9b6412cd4a8029119c8e88fe11f748587f7dc7";
+export const PROTOCOL_VERSION = "flame.rpc.260f30ec6a829fab77ab5f5203762a3302d3862befd22d00e2e0d2103314dcb3";
 
-export const ARCHIVE_REVISION = "flame.archive.3";
-export const TRAJECTORY_REVISION = "flame.trajectory.3";
+export const ARCHIVE_REVISION = "flame.archive.4";
+export const TRAJECTORY_REVISION = "flame.trajectory.4";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -257,7 +257,6 @@ export const PROBLEM_CODES = {
   "rule_conflict": -32010,
   "rule_invalid": -32010,
   "run_finished": -32010,
-  "run_not_cancellable": -32010,
   "run_stopping": -32010,
   "run_waiting": -32010,
   "scope_mismatch": -32002,
@@ -391,7 +390,6 @@ export const PROBLEM_RECOVERY = {
   "rule_conflict": "refresh",
   "rule_invalid": "fix",
   "run_finished": "refresh",
-  "run_not_cancellable": "review",
   "run_stopping": "wait",
   "run_waiting": "refresh",
   "scope_mismatch": "refresh",
@@ -444,6 +442,16 @@ export interface Page<T> {
 }
 
 export type AccessMode = "hostOwner" | "roots";
+
+export interface AcknowledgeEffectsRequest {
+  effectIds: string[];
+  historyId: string;
+  sessionId: string;
+}
+
+export interface AcknowledgedEffects {
+  effects: Effect[];
+}
 
 export interface AcquireComponentRequest {
   command: PluginBrowserCommandID;
@@ -582,7 +590,6 @@ export interface ArchiveResult {
 export interface ArchiveRun {
   activeMs?: string;
   contextTokens?: string;
-  effects: Effect[];
   endedAt: string;
   id: string;
   messageMark?: string;
@@ -714,10 +721,9 @@ export interface CancelRunRequest {
 
 export type Cancellation =
   | { state: "requested"; runId: string }
-  | { state: "alreadyStopping"; runId: string }
   | { state: "alreadyEnded"; outcome: Outcome; runId: string };
 
-export type CancellationState = "requested" | "alreadyStopping" | "alreadyEnded";
+export type CancellationState = "requested" | "alreadyEnded";
 
 export interface CatalogEntry {
   catalogId: string;
@@ -972,6 +978,7 @@ export interface Current {
   plan?: PlanRef;
   policy: EffectiveMode;
   start: Action;
+  unresolved: Effect[];
 }
 
 export type DecisionState = "done" | "pending" | "failed" | "unconfirmed" | "retired";
@@ -1066,11 +1073,14 @@ export interface Discovered {
 export type DraftUnavailable = "expired" | "revoked" | "removed" | "noOpening";
 
 export interface Effect {
+  acknowledgedAt?: string;
   id: string;
   kind: string;
   problem?: FailureData;
   state: EffectState;
   subject?: Ref;
+  target?: string;
+  title?: string;
   updatedAt: string;
 }
 
@@ -2029,11 +2039,11 @@ export interface OperationBudget {
 }
 
 export type Outcome =
-  | { kind: "completed"; unresolved: Effect[] }
-  | { kind: "timedOut"; problem: FailureData; unresolved: Effect[] }
-  | { kind: "failed"; problem: FailureData; unresolved: Effect[] }
-  | { kind: "canceled"; detail?: string; unresolved: Effect[] }
-  | { kind: "lost"; detail?: string; lossReason: LossReason; unresolved: Effect[] };
+  | { kind: "completed" }
+  | { kind: "timedOut"; problem: FailureData }
+  | { kind: "failed"; problem: FailureData }
+  | { kind: "canceled"; detail?: string }
+  | { kind: "lost"; detail?: string; lossReason: LossReason };
 
 export type PackageSource =
   | { kind: "catalog"; catalogId: string; entryId: string; sha256: string }
@@ -2905,7 +2915,6 @@ export interface Restrictions {
 export interface ResultRecord {
   blocks: Block[];
   content?: Content;
-  effects: Effect[];
   historyId: string;
   itemId: string;
   modelOnly?: Content;
@@ -3930,7 +3939,7 @@ export const WIRE_ENUMS = {
   BlockKind: ["text", "image", "attachment", "link", "excerpt", "restricted"],
   BodyState: ["included", "pending", "redacted", "expired", "notRequested", "secret"],
   BoundaryPosition: ["beginning", "before", "through", "latest"],
-  CancellationState: ["requested", "alreadyStopping", "alreadyEnded"],
+  CancellationState: ["requested", "alreadyEnded"],
   ChangeKind: ["added", "modified", "deleted", "renamed", "untracked", "conflict"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],
   ComparisonAfter: ["index", "worktree"],

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	corechat "github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type ExecutorMember struct {
@@ -167,9 +169,9 @@ type ToolCallStarted struct {
 	SourceFingerprint framevalue.Digest
 	ToolName          string
 	// Title is the installed Tool's own display name, recorded with the call.
-	Title       string
-	Input       transcript.ToolInput
-	SafetyClass tool.SafetyClass
+	Title  string
+	Input  transcript.ToolInput
+	Effect toolcontract.Effect
 }
 
 func (t ToolCallStarted) MatchesCapturedRef(ref tool.Ref) bool {
@@ -280,18 +282,13 @@ func (t TreeInterrupted) validateFor(rootMemberID string, sessionID identity.Ses
 
 type SegmentEnded struct {
 	executionFactBase
-	Ending            run.Ending
-	unresolvedEffects []run.UnresolvedEffect
-	cancellation      CancellationID
-	Duration          time.Duration
+	Ending       run.Ending
+	unknownCalls map[string]string
+	Duration     time.Duration
 }
 
 func NewSegmentEnded(ending run.Ending, duration time.Duration) SegmentEnded {
 	return SegmentEnded{Ending: ending, Duration: duration}
-}
-
-func NewCancellationEnded(cancellation CancellationID, duration time.Duration) SegmentEnded {
-	return SegmentEnded{Ending: run.Canceled{}, Duration: duration, cancellation: cancellation}
 }
 
 // AppliedUserInput is root user input queued in the root model mailbox. The
@@ -324,11 +321,9 @@ func (t ToolPresentation) clone() ToolPresentation {
 	return t
 }
 
-func (s SegmentEnded) WithUnresolvedEffects(effects []run.UnresolvedEffect) SegmentEnded {
-	s.unresolvedEffects = slices.Clone(effects)
+// WithUnknownCalls adds why Tool calls of the tree have an unknown outcome, by
+// call ID. The Run that owns a call records its reason.
+func (s SegmentEnded) WithUnknownCalls(reasons map[string]string) SegmentEnded {
+	s.unknownCalls = maps.Clone(reasons)
 	return s
-}
-
-func (s SegmentEnded) UnresolvedEffects() []run.UnresolvedEffect {
-	return slices.Clone(s.unresolvedEffects)
 }

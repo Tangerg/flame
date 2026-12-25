@@ -2,11 +2,11 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -108,12 +108,16 @@ func (s *SessionStore) readOpening(ctx context.Context, id identity.SessionID, i
 			return err
 		}
 	}
+	info.Unresolved, err = newTranscriptStore(s.db).Unresolved(ctx, id)
+	if err != nil {
+		return err
+	}
 	var operationID string
-	err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT
-			coalesce((SELECT operation_id FROM pending_workspace_mutations WHERE session_id=?),''),
-			EXISTS(SELECT 1 FROM runs WHERE session_id=? AND json_array_length(unresolved_effects)>0)`, id, id).
-		Scan(&operationID, &info.HasUnresolvedEffects)
-	if err != nil || operationID == "" {
+	err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT operation_id FROM pending_workspace_mutations WHERE session_id=?`, id).Scan(&operationID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	m, err := s.db.readMaintenance(ctx, id, operationID)
@@ -189,15 +193,11 @@ func (s *SessionStores) ReadForkMaterial(ctx context.Context, sessionID identity
 		if err != nil {
 			return err
 		}
-		basis, err := info.RestoreBasis()
-		if err != nil {
-			return err
-		}
 		history.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: info.HistoryID, IncludeBlocks: true})
 		if err != nil {
 			return err
 		}
-		material = sessions.ForkMaterial{Basis: basis, HistorySnapshot: history, PlanBoundaries: boundaries}
+		material = sessions.ForkMaterial{Info: info, HistorySnapshot: history, PlanBoundaries: boundaries}
 		return nil
 	})
 	return material, err
@@ -454,11 +454,10 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	return s.deleteChildRunStarts(ctx, sessionID)
 }
 
-func (s *SessionStores) ApplyTerminal(ctx context.Context, terminal sessions.TerminalPlan, winningCancellationKey string) error {
+func (s *SessionStores) ApplyTerminal(ctx context.Context, terminal sessions.TerminalPlan) error {
 	root, _ := terminal.RootRun()
 	items := terminal.Items()
 	messages := terminal.Messages()
-	runs := terminal.Runs()
 	return s.tx(ctx, func(ctx context.Context) error {
 		for _, item := range items {
 			if err := s.transcript.ReplaceItem(ctx, item); err != nil {
@@ -477,7 +476,12 @@ func (s *SessionStores) ApplyTerminal(ctx context.Context, terminal sessions.Ter
 		); err != nil {
 			return err
 		}
-		return s.terminalizeParkedRuns(ctx, runs, root.ID(), winningCancellationKey)
+		for _, replacement := range terminal.Runs() {
+			if err := s.runs.Terminalize(ctx, replacement); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -519,33 +523,6 @@ func (s *SessionStores) clearParkedRunState(
 func (s *SessionStores) deleteChildRunStarts(ctx context.Context, sessionID identity.SessionID) error {
 	if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
 		return fmt.Errorf("persistence: delete child Run start reservations for Session %q: %w", sessionID, err)
-	}
-	return nil
-}
-
-func (s *SessionStores) terminalizeParkedRuns(ctx context.Context, runs []rundomain.Replacement, rootRunID identity.RunID, winningCancellationKey string) error {
-	for _, replacement := range runs {
-		run := replacement.State()
-		outcome, terminal := run.Outcome()
-		if !terminal {
-			return fmt.Errorf("persistence: terminal Run %q outcome is required", run.ID())
-		}
-		switch outcome {
-		case runoutcome.Canceled:
-			key := ""
-			if run.ID() == rootRunID {
-				key = winningCancellationKey
-			}
-			if err := s.runs.Terminalize(ctx, replacement, key); err != nil {
-				return err
-			}
-		case runoutcome.Lost:
-			if err := s.runs.RecoverLost(ctx, replacement); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("persistence: unsupported parked terminal outcome %s", outcome)
-		}
 	}
 	return nil
 }

@@ -14,12 +14,6 @@ export function runAttention(status: string, outcome?: string) {
   }
 }
 
-export function workInboxAttention(run: Run) {
-  return run.outcome?.unresolved.length
-    ? "inboxUnconfirmed"
-    : runAttention(run.status, run.outcome?.kind);
-}
-
 export async function readWorkInboxRuns(
   runtime: Pick<WorkbenchContext["runtime"], "requests" | "runs" | "sessions">,
   signal: AbortSignal,
@@ -27,7 +21,7 @@ export async function readWorkInboxRuns(
   const pending: Request[] = [];
   const issues: {
     run: Run;
-    state: NonNullable<ReturnType<typeof workInboxAttention>>;
+    state: NonNullable<ReturnType<typeof runAttention>>;
   }[] = [];
   const checked = await Promise.allSettled([
     runtime.requests.list(undefined, signal).autoPagingEach((request) => {
@@ -36,7 +30,7 @@ export async function readWorkInboxRuns(
     runtime.runs
       .list({ status: ["finished"] }, signal)
       .autoPagingEach((run) => {
-        const state = workInboxAttention(run);
+        const state = runAttention(run.status, run.outcome?.kind);
         if (state) issues.push({ run, state });
       }),
   ]);

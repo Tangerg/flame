@@ -215,24 +215,24 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		}
 	}
 	publicKey := options.IdempotencyKey
-	ctx, options = e.bind(ctx, method, parameters.fingerprint, options)
+	ctx, options = e.bind(ctx, method, parameters.fingerprint, wait, options)
 	result := e.dispatch(ctx, method, parameters, options.IdempotencyKey, publicKey, wait)
 	if options.IdempotencyKey != "" {
 		e.store.CommandsChanged()
 	}
 	accepted := result.Failure == nil ||
-		method.dispatchLoss != nil && (errors.Is(result.Failure, method.dispatchLoss) || result.Failure.Recorded() || errors.Is(result.Failure, protocol.ErrCommandProcessing)) ||
+		method.external && (errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) || result.Failure.Recorded() || errors.Is(result.Failure, protocol.ErrCommandProcessing)) ||
 		name == PluginsCall && (errors.Is(result.Failure, protocol.ErrPluginRefused) || errors.Is(result.Failure, plugin.ErrCommandUnconfirmed) || errors.Is(result.Failure, protocol.ErrCommandProcessing))
 	if accepted && publicKey != "" && method.Meta.ReturnsDecision() {
 		record, err := e.idempotency.CommittedEvidence(ctx, options.IdempotencyKey)
 		// A competing workflow can block this intent before it has a receipt.
-		if errors.Is(err, operation.ErrClaimLost) && method.dispatchLoss != nil && result.Failure != nil {
+		if errors.Is(err, operation.ErrClaimLost) && method.external && result.Failure != nil {
 			return result
 		}
 		if err != nil {
 			return failed(projectError(err))
 		}
-		if method.dispatchLoss != nil && (result.Failure != nil && !record.External || record.Fingerprint != parameters.fingerprint) {
+		if method.external && (result.Failure != nil && !record.External || record.Fingerprint != parameters.fingerprint) {
 			return result
 		}
 		result.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
@@ -258,7 +258,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 // Content and RPC commands share the same durable reservation.
 func (e *Endpoint) commandFailure(ctx context.Context, key string, failure protocol.Failure) protocol.Failure {
 	problem := failure.Problem()
-	if problem.Recorded != nil || problem.Recovery == protocol.RecoverLookup {
+	if problem.Recorded != nil || problem.Undecided() {
 		return failure
 	}
 	record, found, err := e.store.InspectCommand(ctx, key)
@@ -280,7 +280,7 @@ func (e *Endpoint) commandFailure(ctx context.Context, key string, failure proto
 }
 
 // A key created only in the response cannot survive a lost acknowledgement.
-func (e *Endpoint) bind(ctx context.Context, method *Method, fingerprint string, options protocol.CommandOptions) (context.Context, protocol.CommandOptions) {
+func (e *Endpoint) bind(ctx context.Context, method *Method, fingerprint string, wait time.Duration, options protocol.CommandOptions) (context.Context, protocol.CommandOptions) {
 	options.IdempotencyKey = operation.ScopedKey(ctx, options.IdempotencyKey)
 	ctx = operation.Bind(ctx, e.Scope(ctx), options.IdempotencyKey)
 	ctx = operation.Originate(ctx, method.Meta.Name.String())
@@ -288,7 +288,7 @@ func (e *Endpoint) bind(ctx context.Context, method *Method, fingerprint string,
 		ctx = operation.BindPlugin(ctx, options.IdempotencyKey, operation.Identity(ctx), fingerprint)
 	}
 	if method.Meta.Idempotency == IdempotencyOwnerRun {
-		ctx = withCommandIdentity(ctx, commandIdentity{key: options.IdempotencyKey, fingerprint: fingerprint})
+		ctx = context.WithValue(ctx, runCallKey{}, runCall{key: options.IdempotencyKey, fingerprint: fingerprint, wait: wait})
 	}
 	return ctx, options
 }
@@ -391,20 +391,17 @@ func failed(failure protocol.Failure) protocol.OperationResult {
 	return protocol.OperationResult{Failure: failure}
 }
 
-type commandIdentity struct {
+type runCall struct {
 	key         string
 	fingerprint string
+	wait        time.Duration
 }
 
-type commandIdentityKey struct{}
+type runCallKey struct{}
 
-func withCommandIdentity(ctx context.Context, identity commandIdentity) context.Context {
-	return context.WithValue(ctx, commandIdentityKey{}, identity)
-}
-
-func commandIdentityFrom(ctx context.Context) (commandIdentity, bool) {
-	identity, ok := ctx.Value(commandIdentityKey{}).(commandIdentity)
-	return identity, ok
+func runCallFrom(ctx context.Context) (runCall, bool) {
+	call, ok := ctx.Value(runCallKey{}).(runCall)
+	return call, ok
 }
 
 func (e *Endpoint) Call[Params, Response any](

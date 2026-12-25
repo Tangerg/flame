@@ -82,7 +82,7 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 				return failed(projectError(err))
 			}
 			if len(record.Payload) == 0 {
-				return failed(projectError(call.method.dispatchLoss))
+				return failed(projectError(protocol.ErrDispatchUnconfirmed))
 			}
 			return call.result(ctx, record.Payload, nil)
 		}
@@ -111,7 +111,7 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 		defer release()
 		result := call.method.ownedReplay(e.target, ctx, parameters, call)
 		if dispatched && errors.Is(result.Failure, protocol.ErrCommandProcessing) {
-			result = failed(projectError(call.method.dispatchLoss))
+			result = failed(projectError(protocol.ErrDispatchUnconfirmed))
 		}
 		if finish != nil {
 			finish()

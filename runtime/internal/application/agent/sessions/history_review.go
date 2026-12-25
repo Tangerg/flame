@@ -19,7 +19,7 @@ type HistorySelection struct {
 }
 
 type HistoryReview struct {
-	Basis             RestoreBasis
+	Basis             HistoryBasis
 	Workspace         session.Workspace
 	Through           identity.RunID
 	Opening           identity.ItemID
@@ -35,15 +35,20 @@ func (c *Coordinator) ReviewHistory(ctx context.Context, selection HistorySelect
 	if err != nil {
 		return out, err
 	}
-	if material.Basis.HistoryID != selection.HistoryID {
+	if material.Info.HistoryID != selection.HistoryID {
 		return out, ErrHistoryChanged
 	}
+	basis := material.Info.RemovableBasis
 	if selection.Destination != nil {
 		if err := c.requireProject(ctx, selection.Destination.Project); err != nil {
 			return out, err
 		}
+		basis = material.Info.HistoryBasis
 	}
-	out.Basis = material.Basis
+	out.Basis, err = basis()
+	if err != nil {
+		return out, err
+	}
 	out.Workspace = material.Session.Workspace()
 	timeline := transcript.TimelineFromRuns(material.Runs)
 	through, err := timeline.ResolveRoot(selection.RunID, selection.Before, selection.Latest)

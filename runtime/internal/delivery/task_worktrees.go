@@ -29,7 +29,7 @@ func registerTaskWorktrees(registry *Registry) {
 		Result: reflect.TypeFor[*protocol.TaskTree](), Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable,
 			protocol.ErrLaunchForbidden, protocol.ErrTaskConflict,
-		}}, protocol.ErrEffectUnresolved, (*Handler).replayCreateTask)
+		}}, (*Handler).replayCreateTask)
 	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTasks", CapabilityRules: git},
 		(*Handler).ListTasks)
 	registry.query(MethodMeta{Name: TaskWorktreesPreview, GoName: "PreviewTaskHandoff", CapabilityRules: git,
@@ -39,18 +39,19 @@ func registerTaskWorktrees(registry *Registry) {
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrVersionConflict,
 			protocol.ErrWorkspaceChanged, protocol.ErrTaskConflict, protocol.ErrTaskNotReady,
+			protocol.ErrEffectUnresolved,
 		}}, (*Handler).applyWorktreeHandoff)
 	registerWorktreeWrite(registry, MethodMeta{Name: TaskWorktreesRelease, GoName: "ReleaseTask", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrTaskInUse,
-			protocol.ErrWorkspaceChanged,
+			protocol.ErrWorkspaceChanged, protocol.ErrEffectUnresolved,
 		}}, (*Handler).releaseTaskWorktree)
 }
 
 func registerWorktreeWrite[Params any](registry *Registry, meta MethodMeta,
 	prepare func(*Handler, context.Context, Params, operation.ExternalReply[workspace.TaskWorktree]) error) {
 	meta.Result = reflect.TypeFor[*protocol.TaskTree]()
-	registry.external(meta, protocol.ErrEffectUnresolved, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
+	registry.external(meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeOwnedExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, owner.taskWorktrees.Writer(),
 			func(complete operation.ExternalCompletion) error {
 				return prepare(owner, ctx, in, func(ctx context.Context, value workspace.TaskWorktree, write operation.ExternalExecution) (bool, error) {

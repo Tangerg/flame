@@ -31,12 +31,7 @@ func itemRecordSQL(columns string) string {
         (SELECT prior.item_id FROM history_items prior JOIN runs prior_run ON prior_run.run_id=prior.run_id
          WHERE prior.session_id=h.session_id AND prior.seq<h.seq AND json_extract(prior.payload,'$.kind')!='reasoning'
            AND (prior.run_id=h.run_id OR (r.parent_run_id='' AND prior_run.parent_run_id=''))
-         ORDER BY prior.seq DESC LIMIT 1) END,
-    CASE WHEN json_array_length(r.unresolved_effects)>0 THEN
-        (SELECT json_group_array(json(e.value)) FROM json_each(r.unresolved_effects) e
-         JOIN tool_invocations ti ON ti.call_id=json_extract(e.value,'$.effectId')
-         WHERE ti.item_id=h.item_id AND ti.run_id=h.run_id)
-    ELSE '[]' END
+         ORDER BY prior.seq DESC LIMIT 1) END
     ` + storedTranscriptFrom + `
     JOIN sessions s ON s.id=h.session_id
     JOIN runs r ON r.run_id=h.run_id
@@ -137,10 +132,10 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	var stored storedTranscriptRow
 	var input sessions.InputRecord
 	var accepted, finished int64
-	var children, effects string
+	var children string
 	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID, &out.Position.SettledAt}
 	values = append(values, stored.fields()...)
-	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.DispatchRecorded, &input.ResponseRecorded, &children, &out.ThroughItemID, &effects)
+	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.DispatchRecorded, &input.ResponseRecorded, &children, &out.ThroughItemID)
 	if err := row.Scan(values...); err != nil {
 		return out, fmt.Errorf("sqlite: scan item record: %w", err)
 	}
@@ -167,13 +162,6 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	case transcript.ToolCallBody:
 		if err := decodeStoredJSON([]byte(children), &out.Children); err != nil {
 			return out, err
-		}
-		out.Effects, err = decodeUnresolvedEffects(effects)
-		if err != nil {
-			return out, err
-		}
-		if len(out.Effects) > 0 {
-			out.EffectsAt = time.Unix(0, finished).UTC()
 		}
 	}
 	return out, nil

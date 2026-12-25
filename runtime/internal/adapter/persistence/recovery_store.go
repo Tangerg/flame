@@ -140,7 +140,7 @@ func (p *RecoveryStore) recoverLostTree(ctx context.Context, tree runs.LostTreeR
 		}
 	}
 	for replacement := range tree.RunReplacements() {
-		if err := p.runs.RecoverLost(ctx, replacement); err != nil {
+		if err := p.runs.Terminalize(ctx, replacement); err != nil {
 			return fmt.Errorf("recovery: recover lost Run %q: %w", replacement.State().ID(), err)
 		}
 	}

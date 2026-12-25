@@ -32,7 +32,7 @@ type ExecutionReleaser interface {
 }
 
 type RunningRootCancellationRequester interface {
-	RequestRootCancellation(ctx context.Context, ref ExecutorRef, cancellation CancellationID) error
+	RequestRootCancellation(ctx context.Context, ref ExecutorRef, reason string) error
 }
 
 type ConversationReader interface {
@@ -115,7 +115,7 @@ type RunningSubtreeCanceler interface {
 		ctx context.Context,
 		ref ExecutorRef,
 		memberID string,
-		cancellation CancellationID,
+		reason string,
 	) error
 }
 
@@ -177,7 +177,7 @@ type pendingReader interface {
 }
 
 type terminationCommitter interface {
-	CommitParkedTermination(ctx context.Context, sessionID identity.SessionID, pending Pending, finishedAt time.Time, ending run.Ending, receipt CancellationReceipt) (run.Run, error)
+	CommitParkedTermination(ctx context.Context, sessionID identity.SessionID, pending Pending, finishedAt time.Time, ending run.Ending) error
 }
 
 type Projection interface {

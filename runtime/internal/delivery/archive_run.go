@@ -67,29 +67,6 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (ru
 		return empty, err
 	}
 	termination := run.Termination{Ending: ending, FinishedAt: in.EndedAt, MessageMark: mark}
-	for _, record := range in.Effects {
-		if record.State != protocol.EffectUnknown || record.Problem == nil || record.Subject == nil {
-			return empty, errors.New("invalid unresolved effect")
-		}
-		cause, ok := unresolvedCauses.domain(protocol.UnresolvedEffectCause(record.Problem.Code))
-		if !ok {
-			return empty, errors.New("invalid unresolved effect cause")
-		}
-		config := run.UnresolvedEffectConfig{EffectID: record.ID, Cause: cause, Detail: record.Problem.Message}
-		switch {
-		case record.Kind == "process" && record.Subject.Type == "process":
-			config.ProcessID = record.Subject.ID
-		case record.Kind == "modelCall" && record.Subject.Type == "Invocation":
-			config.ModelCallID = record.Subject.ID
-		default:
-			return empty, errors.New("invalid unresolved effect subject")
-		}
-		effect, err := run.NewUnresolvedEffect(config)
-		if err != nil {
-			return empty, err
-		}
-		termination.UnresolvedEffects = append(termination.UnresolvedEffects, effect)
-	}
 	metrics, err := restoreArchiveUsage(in)
 	if err != nil {
 		return empty, err

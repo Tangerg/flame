@@ -150,7 +150,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 			if err := cfg.stores.Runs.Admit(ctx, draft); err != nil {
 				return err
 			}
-			return cfg.stores.Runs.Terminalize(ctx, finished, "")
+			return cfg.stores.Runs.Terminalize(ctx, finished)
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -175,7 +175,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		if !found || paused.IncarnationID() != original.IncarnationID() || paused.Revision() != 2 || paused.Status() != goal.StatusPaused || paused.Reason().Code() != goalworkflow.GoalReasonRunNotCompleted || paused.Used().Runs != 1 {
 			t.Fatalf("the original author did not consume its own terminal evidence: %+v", paused.Snapshot())
 		}
-		if err := cfg.stores.Runs.Terminalize(ctx, finished, ""); err == nil {
+		if err := cfg.stores.Runs.Terminalize(ctx, finished); err == nil {
 			t.Fatal("the same Run boundary committed twice")
 		}
 		if _, pending, err := store.PendingGoalRun(ctx, testsupport.MustSessionID(session.ID)); err != nil || pending {

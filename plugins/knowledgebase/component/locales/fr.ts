@@ -60,7 +60,6 @@ export const fr = {
     "La vérification de la boîte de réception est incomplète. Certains éléments peuvent manquer.",
   inboxErrorDetails: "Détails de l’erreur",
   inboxNoProjects: "Aucun projet à examiner.",
-  inboxUnconfirmed: "Effets externes non confirmés",
   inboxOpenSession: "Ouvrir la session d’origine",
   inboxWorkAccepted: "Livrable vérifié",
   inboxWorkRecheck: "Mise à jour à vérifier",

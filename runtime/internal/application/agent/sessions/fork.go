@@ -17,7 +17,7 @@ type ForkSpec struct {
 	ParentID    identity.SessionID
 	FromRunID   identity.RunID
 	Destination session.Draft
-	Basis       RestoreBasis
+	Basis       HistoryBasis
 }
 
 type ForkResult struct {
@@ -50,6 +50,7 @@ type ForkSource struct {
 
 type forkBasis struct {
 	material ForkMaterial
+	reviewed HistoryBasis
 	boundary ForkBoundary
 }
 
@@ -64,8 +65,12 @@ func (c *Coordinator) readForkBasis(ctx context.Context, id identity.SessionID, 
 	if err != nil {
 		return forkBasis{}, err
 	}
+	reviewed, err := material.Info.HistoryBasis()
+	if err != nil {
+		return forkBasis{}, err
+	}
 	boundary, err := resolveForkBoundary(material.Messages, material.Runs, from)
-	return forkBasis{material: material, boundary: boundary}, err
+	return forkBasis{material: material, reviewed: reviewed, boundary: boundary}, err
 }
 
 type RunPlanBoundary struct {
@@ -74,7 +79,7 @@ type RunPlanBoundary struct {
 }
 
 type ForkMaterial struct {
-	Basis  RestoreBasis
+	Info   Info
 	Origin ForkOrigin
 	HistorySnapshot
 	PlanBoundaries []RunPlanBoundary
@@ -147,7 +152,7 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec, basis fork
 	if err := c.requireProject(ctx, spec.Destination.Project); err != nil {
 		return ForkPlan{}, err
 	}
-	if spec.Basis != source.Basis {
+	if spec.Basis != basis.reviewed {
 		return ForkPlan{}, session.ErrRevisionConflict
 	}
 	planReplacement, err := c.plan.Replacements.recorded(plan.Current{}, source.planAt(boundary.RunID))
@@ -164,7 +169,7 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec, basis fork
 	}
 	forked.Origin.Owner = operation.ContentOwner(ctx)
 	forked.Origin.Plan = planReplacement != nil
-	return newForkPlan(source.Session, forked, planReplacement)
+	return newForkPlan(source.Session, basis.reviewed, forked, planReplacement)
 }
 
 func (c *Coordinator) publishFork(forked HistorySnapshot, hasPlan bool) {

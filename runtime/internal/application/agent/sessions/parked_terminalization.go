@@ -224,7 +224,7 @@ func (projection *parkedTerminalItemProjection) projectInterrupt(
 	if (request.open.Type() == rundomain.InterruptQuestion) != (item.Kind() == transcript.QuestionItem) {
 		return fmt.Errorf("sessions: pending prompt %q changed kind", item.ID())
 	}
-	change, err := item.Withdraw(by, owner.finishedAt, runs.UnansweredToolCall(owner.ending))
+	change, err := item.Withdraw(by, owner.finishedAt, runs.AbandonedToolCall(owner.ending))
 	if err != nil {
 		return fmt.Errorf("sessions: withdraw prompt %q: %w", item.ID(), err)
 	}
@@ -260,7 +260,7 @@ func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (tra
 	}
 	switch item.Status() {
 	case transcript.ItemRunning:
-		settled, err := item.AbandonToolCall(runs.UnansweredToolCall(p.ending), p.finishedAt)
+		settled, err := item.AbandonToolCall(runs.AbandonedToolCall(p.ending), p.finishedAt)
 		if err != nil {
 			return transcript.Replacement{}, fmt.Errorf(
 				"sessions: terminalize parked ToolCall %q: %w",

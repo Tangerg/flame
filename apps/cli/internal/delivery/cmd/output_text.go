@@ -183,9 +183,6 @@ func (t *textRenderer) tool(b conversation.Block) {
 
 func (t *textRenderer) toolHeader(call *conversation.ToolCall) {
 	head := "● " + textToolName(call)
-	if call.Safety != "" {
-		head += format.Separator + string(call.Safety)
-	}
 	primary := textToolPrimary(call)
 	if primary != "" {
 		head += format.Separator + primary
@@ -215,13 +212,12 @@ func (t *textRenderer) toolVerdict(call *conversation.ToolCall) {
 	case conversation.ToolError:
 		mark = "✗"
 	case conversation.ToolCanceled:
-		mark = "−"
+		mark = "− canceled"
+	case conversation.ToolUnknown:
+		mark = "? result unknown"
 	case conversation.ToolRunning, conversation.ToolOK:
 	}
 	status := "  " + mark
-	if call.Status == conversation.ToolCanceled {
-		status += " canceled"
-	}
 	if call.ExitCode != nil && *call.ExitCode != 0 {
 		status += " exit " + strconv.Itoa(*call.ExitCode)
 	}
@@ -308,7 +304,7 @@ func (t *textRenderer) answered(record conversation.QuestionRecord) {
 
 func (t *textRenderer) finished(run conversation.Run) {
 	t.blank()
-	if run.Outcome.Kind != runoutcome.Completed || len(run.Outcome.Unresolved) != 0 {
+	if run.Outcome.Kind != runoutcome.Completed {
 		msg := string(run.Outcome.Kind)
 		if detail := run.Outcome.Explanation(); detail != "" {
 			msg += ": " + detail

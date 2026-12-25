@@ -61,7 +61,6 @@ export const es = {
     "La revisión de la bandeja de entrada no ha terminado. Puede que falten elementos.",
   inboxErrorDetails: "Detalles del error",
   inboxNoProjects: "No hay proyectos que revisar.",
-  inboxUnconfirmed: "Efectos externos sin confirmar",
   inboxOpenSession: "Abrir la sesión original",
   inboxWorkAccepted: "Entregable revisado",
   inboxWorkRecheck: "Actualización pendiente de revisión",

@@ -4,27 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
+	"github.com/Tangerg/flame/runtime/internal/completion"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/samber/lo"
 )
 
-type CancellationSettlementError struct{ Cause error }
-
-func (e *CancellationSettlementError) Error() string {
-	if e.Cause == nil {
-		return "runs: cancellation settlement failed"
-	}
-	return fmt.Sprintf("runs: cancellation settlement failed: %v", e.Cause)
-}
-
-func (e *CancellationSettlementError) Unwrap() error { return e.Cause }
-
-var ErrCancellationPending = errors.New("runs: cancellation still processing")
 var ErrCancellationTargetChanged = errors.New("runs: cancellation history changed")
+
+// errRunMoved reports a Run that left the state its cancellation found it in.
+var errRunMoved = errors.New("runs: Run moved on")
 
 type CancellationTarget struct {
 	HistoryID string
@@ -39,6 +34,12 @@ type cancellationProjection interface {
 	Tree(context.Context, identity.RunID) ([]rundomain.Run, error)
 }
 
+type cancellationAcceptanceStore interface {
+	Save(context.Context, CommandAcceptance) error
+	// PendingCancellations lists the accepted cancellations whose Run is still open.
+	PendingCancellations(context.Context) ([]CommandAcceptance, error)
+}
+
 type Cancellations struct {
 	rootCancellation                   RunningRootCancellationRequester
 	runningSubtreeCanceler             RunningSubtreeCanceler
@@ -47,6 +48,7 @@ type Cancellations struct {
 	acceptedSubtreeCancellations       acceptedSubtreeCancellationStore
 	subtreeCancellationRestorer        AcceptedSubtreeCancellationRestorer
 	terminations                       terminationCommitter
+	acceptances                        cancellationAcceptanceStore
 	sessionReader                      sessionReader
 	interrupts                         pendingReader
 	checkpoints                        WaitingCheckpointReader
@@ -65,6 +67,7 @@ type CancellationDependencies struct {
 	AcceptedSubtreeCancellations       acceptedSubtreeCancellationStore
 	SubtreeCancellationRestorer        AcceptedSubtreeCancellationRestorer
 	Terminations                       terminationCommitter
+	Acceptances                        cancellationAcceptanceStore
 	Sessions                           sessionReader
 	Interrupts                         pendingReader
 	Checkpoints                        WaitingCheckpointReader
@@ -87,6 +90,7 @@ func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
 		{"accepted subtree cancellation store", deps.AcceptedSubtreeCancellations},
 		{"accepted subtree cancellation restorer", deps.SubtreeCancellationRestorer},
 		{"run termination committer", deps.Terminations},
+		{"cancellation acceptance store", deps.Acceptances},
 		{"session reader", deps.Sessions},
 		{"pending interrupt reader", deps.Interrupts},
 		{"waiting checkpoint reader", deps.Checkpoints},
@@ -109,6 +113,7 @@ func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
 		acceptedSubtreeCancellations:       deps.AcceptedSubtreeCancellations,
 		subtreeCancellationRestorer:        deps.SubtreeCancellationRestorer,
 		terminations:                       deps.Terminations,
+		acceptances:                        deps.Acceptances,
 		sessionReader:                      deps.Sessions,
 		interrupts:                         deps.Interrupts,
 		checkpoints:                        deps.Checkpoints,
@@ -120,201 +125,185 @@ func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
 	}, nil
 }
 
-func (c *Cancellations) Cancel(ctx context.Context, cmd CancelCommand) (CancelResult, error) {
-	var err error
-	cmd, err = cmd.normalizeReason()
+// Accept records a caller's cancellation before it is carried out, so that a
+// restart carries it on.
+func (c *Cancellations) Accept(ctx context.Context, cmd CancelCommand) error {
+	reason, err := normalizeCancellationReason(cmd.Reason)
 	if err != nil {
-		return CancelResult{}, err
+		return err
 	}
-	target, found, err := c.runs.CancellationTarget(ctx, cmd.RunID)
+	target, err := c.target(ctx, cmd.RunID)
 	if err != nil {
-		return CancelResult{}, err
+		return err
+	}
+	if err := cmd.Address.check(target); err != nil {
+		return err
+	}
+	if err := c.acceptances.Save(ctx, CommandAcceptance{
+		Key: cmd.Identity.Key, Fingerprint: cmd.Identity.Fingerprint, RequestID: cmd.Identity.RequestID,
+		Operation: CommandCancellation, SessionID: target.Run.SessionID(), RunID: cmd.RunID, CancelReason: reason,
+	}); err != nil {
+		return err
+	}
+	if !target.Run.State().IsTerminal() {
+		c.begin(ctx, target.Run.SessionID(), cmd.RunID, reason, c.admission.ReportUnsettled)
+	}
+	return nil
+}
+
+// Cancel joins the cancellation of the Run or starts it. It returns the Run once
+// it has ended or its caller has waited long enough. The cancellation goes on
+// until the Run has ended.
+func (c *Cancellations) Cancel(ctx context.Context, runID identity.RunID, reason string, wait time.Duration) (rundomain.Run, error) {
+	reason, err := normalizeCancellationReason(reason)
+	if err != nil {
+		return rundomain.Run{}, err
+	}
+	target, err := c.target(ctx, runID)
+	if err != nil || target.Run.State().IsTerminal() {
+		return target.Run, err
+	}
+	cancellation := c.begin(ctx, target.Run.SessionID(), runID, reason, c.admission.ReportUnsettled)
+	waiting, stop := context.WithTimeout(ctx, wait)
+	defer stop()
+	select {
+	case <-cancellation.settled:
+		err = cancellation.err
+	case <-waiting.Done():
+		err = context.Cause(ctx)
+	}
+	if err != nil {
+		return rundomain.Run{}, err
+	}
+	target, err = c.target(ctx, runID)
+	return target.Run, err
+}
+
+// ResumeAccepted carries on the accepted cancellations that a restart or a
+// failure interrupted.
+func (c *Cancellations) ResumeAccepted(ctx context.Context) error {
+	pending, err := c.acceptances.PendingCancellations(ctx)
+	if err != nil {
+		return fmt.Errorf("runs: list pending cancellations: %w", err)
+	}
+	for _, accepted := range pending {
+		// What fails here waits for the next recovery instead of asking for it.
+		c.begin(ctx, accepted.SessionID, accepted.RunID, accepted.CancelReason, func() {})
+	}
+	return nil
+}
+
+func (c *Cancellations) begin(
+	ctx context.Context, sessionID identity.SessionID, runID identity.RunID, reason string, failed func(),
+) *runCancellation {
+	cancellation, first := c.segments.registry.beginCancellation(runID, reason)
+	if !first {
+		return cancellation
+	}
+	c.segments.publications.publishRunMoved(sessionID, runID)
+	started := c.segments.tasks.Start(ctx, func(ctx context.Context) {
+		defer close(cancellation.settled)
+		err := c.cancel(ctx, runID, reason)
+		if ctx.Err() != nil {
+			// The Run ends with this shutdown or the next Runtime carries on.
+			return
+		}
+		c.segments.registry.endCancellation(runID)
+		if err != nil {
+			slog.ErrorContext(ctx, "runs: cancellation failed", telemetry.RunID(runID), telemetry.Error(err))
+			cancellation.err = err
+			c.segments.publications.publishRunMoved(sessionID, runID)
+			failed()
+		}
+	})
+	if !started {
+		close(cancellation.settled)
+	}
+	return cancellation
+}
+
+// cancel follows the Run, whoever executes it meanwhile, until it has ended.
+func (c *Cancellations) cancel(ctx context.Context, runID identity.RunID, reason string) error {
+	for {
+		changed := c.admission.Changes()
+		target, err := c.target(ctx, runID)
+		if err != nil || target.Run.State().IsTerminal() {
+			return err
+		}
+		if target.Root.State() == rundomain.Waiting {
+			err = c.cancelWaiting(ctx, target, reason)
+			if errors.Is(err, errRunMoved) {
+				err = completion.Wait(ctx, changed)
+			}
+		} else if live, found := c.segments.registry.Running(target.Root.ID()); found && live.record.SegmentID == target.Root.ActiveSegmentID() {
+			err = c.cancelLive(ctx, target, reason, live)
+		} else {
+			err = completion.Wait(ctx, changed)
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (c *Cancellations) target(ctx context.Context, runID identity.RunID) (CancellationTarget, error) {
+	target, found, err := c.runs.CancellationTarget(ctx, runID)
+	if err != nil {
+		return CancellationTarget{}, err
 	}
 	if !found {
-		return CancelResult{}, fmt.Errorf("%w: %q", ErrRunNotFound, cmd.RunID)
+		return CancellationTarget{}, fmt.Errorf("%w: %q", ErrRunNotFound, runID)
 	}
-	child := target.Run.Lineage().IsChild()
-	if address := cmd.Address; address != nil {
-		if target.Run.SessionID() != address.SessionID || address.Child != child {
-			return CancelResult{}, ErrRunNotFound
-		}
-		if target.HistoryID != address.HistoryID {
-			return CancelResult{}, ErrCancellationTargetChanged
-		}
-	}
-	if child && cmd.Address == nil {
-		return CancelResult{}, ErrRunNotFound
-	}
-	if target.Run.State().IsTerminal() || c.segments.ControlState(target.Run).Stopping {
-		return CancelResult{Run: target.Run}, nil
-	}
-	if target.Run.State() != target.Root.State() {
-		return CancelResult{}, fmt.Errorf(
+	if !target.Run.State().IsTerminal() && target.Run.State() != target.Root.State() {
+		return CancellationTarget{}, fmt.Errorf(
 			"runs: Run %q is %s while root Run %q is %s",
-			cmd.RunID, target.Run.State(), target.Root.ID(), target.Root.State(),
+			runID, target.Run.State(), target.Root.ID(), target.Root.State(),
 		)
 	}
-	switch target.Root.State() {
-	case rundomain.Waiting:
-		if child {
-			return c.cancelWaitingChild(ctx, cmd, target.Root.SessionID())
-		}
-		cleanup, cancel := runCleanupContext(ctx)
-		defer cancel()
-		return c.cancelParkedRoot(cleanup, cmd, target.Root.SessionID())
-	case rundomain.Running:
-	default:
-		return CancelResult{}, fmt.Errorf(
-			"runs: open Run %q belongs to root %q in state %s",
-			cmd.RunID, target.Root.ID(), target.Root.State(),
-		)
+	return target, nil
+}
+
+func (c *Cancellations) cancelWaiting(ctx context.Context, target CancellationTarget, reason string) error {
+	if target.Run.Lineage().IsRoot() {
+		return c.cancelParkedRoot(ctx, target.Root, reason)
 	}
-	if child && target.MemberID == "" {
-		return CancelResult{}, fmt.Errorf("runs: running child Run %q has no admitted executor member", cmd.RunID)
-	}
-	live, _, err := c.segments.addressLiveSegment(ctx, target.Root.ID(), target.Root.ActiveSegmentID())
-	if errors.Is(err, ErrRunWaiting) || errors.Is(err, ErrStaleSegment) {
-		return CancelResult{}, fmt.Errorf("%w: %w", rundomain.ErrSessionBusy, err)
-	}
+	return c.cancelWaitingChild(ctx, target, reason)
+}
+
+// cancelLive returns once the Run has ended or its tree has lost this owner.
+func (c *Cancellations) cancelLive(ctx context.Context, target CancellationTarget, reason string, live liveSegment) error {
+	owner := live.owner
+	executing, err := owner.executing(ctx)
 	if err != nil {
-		return CancelResult{}, err
+		return err
 	}
-	if cmd.Receipt != nil {
-		if err := cmd.Receipt.ReserveForRun(ctx, cmd.RunID); err != nil {
-			return CancelResult{}, err
-		}
+	if executing {
+		c.requestCancellation(ctx, ExecutorRef{SessionID: target.Root.SessionID(), ExecutorID: live.record.ExecutorID}, target, reason)
 	}
-	ref := ExecutorRef{SessionID: target.Root.SessionID(), ExecutorID: live.record.ExecutorID}
-	if child {
-		return c.cancelLiveChild(cmd, target, ref, live.owner)
+	ended := owner.ended(target.Run.ID())
+	if target.Run.Lineage().IsRoot() {
+		// The Session is free for its next Run only after the tree's cleanup.
+		ended = owner.done
 	}
-	return c.cancelLiveRoot(cmd, ref, live.owner)
-}
-
-type liveCancellationResult struct {
-	result CancelResult
-	err    error
-}
-
-func (c *Cancellations) awaitLiveCancellation(
-	owner *runTreeOwner,
-	receipt CancellationReceipt,
-	settle func(context.Context) (CancelResult, error),
-) (CancelResult, error) {
-	response := make(chan liveCancellationResult, 1)
-	if !c.segments.tasks.Start(owner.taskContext, func(ctx context.Context) {
-		result, err := settle(ctx)
-		response <- liveCancellationResult{result, finishLiveCancellation(ctx, receipt, err)}
-	}) {
-		return CancelResult{}, finishLiveCancellation(owner.taskContext, receipt, errClosed)
-	}
-	waitCtx, cancel := owner.cleanupContext()
-	defer cancel()
 	select {
-	case result := <-response:
-		return result.result, result.err
-	case <-waitCtx.Done():
-		return CancelResult{}, errors.Join(ErrCancellationPending, context.Cause(waitCtx))
+	case <-ended:
+	case <-owner.done:
+	case <-ctx.Done():
+		return context.Cause(ctx)
 	}
+	return nil
 }
 
-func finishLiveCancellation(ctx context.Context, receipt CancellationReceipt, err error) error {
-	if err == nil {
-		return nil
+// A tree that takes no cancellation is about to end or to wait for input, and
+// its owner reports either.
+func (c *Cancellations) requestCancellation(ctx context.Context, ref ExecutorRef, target CancellationTarget, reason string) {
+	var err error
+	if target.Run.Lineage().IsRoot() {
+		err = c.rootCancellation.RequestRootCancellation(ctx, ref, reason)
+	} else {
+		err = c.runningSubtreeCanceler.CancelRunningSubtree(ctx, ref, target.MemberID, reason)
 	}
-	if _, committed := errors.AsType[terminalCancellationRefusal](err); committed {
-		return err
+	if err != nil && !errors.Is(err, ErrExecutorNotLive) && !errors.Is(err, ErrExecutorParking) {
+		slog.WarnContext(ctx, "runs: executor refused a cancellation", telemetry.RunID(target.Run.ID()), telemetry.Error(err))
 	}
-	if _, unsettled := errors.AsType[*CancellationSettlementError](err); unsettled {
-		return err
-	}
-	switch {
-	case errors.Is(err, ErrRunFinished), errors.Is(err, ErrRunNotFound), errors.Is(err, rundomain.ErrSessionBusy), errors.Is(err, errClosed):
-		if receipt != nil {
-			return receipt.SettleRefusal(ctx, err)
-		}
-		return err
-	default:
-		return &CancellationSettlementError{Cause: err}
-	}
-}
-
-type terminalCancellationRefusal struct{ error }
-
-func (e terminalCancellationRefusal) Unwrap() error { return e.error }
-
-func TerminalCancellationRefusal(value rundomain.Run) error {
-	outcome, finished := value.Outcome()
-	if !finished {
-		return nil
-	}
-	if loss, lost := value.Loss(); lost && loss.Reason.DeclaredAfterStop() {
-		return &CancellationSettlementError{Cause: fmt.Errorf("runs: Run %q was lost", value.ID())}
-	}
-	return fmt.Errorf("%w: %q settled as %s", ErrRunFinished, value.ID(), outcome)
-}
-
-func (t terminalRun) refuseCancellation() error {
-	return terminalCancellationRefusal{TerminalCancellationRefusal(t.run)}
-}
-
-func (c *Cancellations) cancelLiveChild(
-	cmd CancelCommand,
-	target CancellationTarget,
-	ref ExecutorRef,
-	owner *runTreeOwner,
-) (CancelResult, error) {
-	return c.awaitLiveCancellation(owner, cmd.Receipt, func(ctx context.Context) (CancelResult, error) {
-		return c.settleLiveChildCancellation(ctx, cmd, target, ref, owner)
-	})
-}
-
-func (c *Cancellations) settleLiveChildCancellation(
-	ctx context.Context,
-	cmd CancelCommand,
-	target CancellationTarget,
-	ref ExecutorRef,
-	owner *runTreeOwner,
-) (CancelResult, error) {
-	if err := owner.awaitActivation(ctx); err != nil {
-		return CancelResult{}, err
-	}
-	attempt, err := owner.beginChildCancellation(target, ref, cmd)
-	if err != nil {
-		return CancelResult{}, err
-	}
-	c.segments.publications.publishRunMoved(ref.SessionID, cmd.RunID)
-	defer c.segments.publications.publishRunMoved(ref.SessionID, cmd.RunID)
-	requestErr := c.runningSubtreeCanceler.CancelRunningSubtree(
-		ctx,
-		ref,
-		target.MemberID,
-		attempt.id,
-	)
-	if errors.Is(requestErr, ErrExecutorParking) {
-		if err := owner.wait(ctx); err != nil {
-			return CancelResult{}, &CancellationSettlementError{Cause: err}
-		}
-		if owner.interruptCommitted() {
-			return c.cancelWaitingChild(ctx, cmd, ref.SessionID)
-		}
-	}
-	if requestErr != nil && ctx.Err() == nil && owner.rejectChildCancellation(attempt, requestErr) {
-		return CancelResult{}, requestErr
-	}
-	result, err := owner.waitChildCancellation(ctx, attempt)
-	if err != nil && !errors.Is(err, ErrRunFinished) {
-		return CancelResult{}, &CancellationSettlementError{Cause: errors.Join(requestErr, err)}
-	}
-	return result, err
-}
-
-func rootCancelResult(value rundomain.Run) (CancelResult, error) {
-	if value.Lineage().IsChild() {
-		return CancelResult{}, fmt.Errorf("runs: canceled root result %q is a child Run", value.ID())
-	}
-	if !value.Canceled() {
-		return CancelResult{}, fmt.Errorf("runs: cancel committed invalid terminal Run %q in state %s", value.ID(), value.State())
-	}
-	return CancelResult{Run: value}, nil
 }

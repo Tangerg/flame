@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/scope/core/content"
 )
 
-const ArchiveRevision = "flame.archive.3"
+const ArchiveRevision = "flame.archive.4"
 const ArchiveFormat = "flame.session"
 
 type Archive struct {
@@ -53,7 +53,6 @@ type ArchiveRun struct {
 	MessageMark      string       `json:"messageMark,omitempty"`
 	RequiredFeatures []string     `json:"requiredFeatures"`
 	ContextTokens    string       `json:"contextTokens,omitempty"`
-	Effects          []Effect     `json:"effects"`
 }
 
 // Block is the position of the cited text before its projected links.

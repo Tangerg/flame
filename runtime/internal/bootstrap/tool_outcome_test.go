@@ -33,27 +33,23 @@ import (
 // callingRuntime is a Runtime whose model makes its calls in turn, then answers.
 type callingRuntime struct {
 	*poMCPRuntime
-	workspace, userHome string
-	session             *protocol.SessionInfo
-	calls               []chat.ToolCall
-	made                atomic.Int32
-	beforeCall          func() error
-	review              func(context.Context) (*chat.Response, error)
+	cfg        assemblyConfig
+	session    *protocol.SessionInfo
+	calls      []chat.ToolCall
+	made       atomic.Int32
+	asked      atomic.Pointer[chat.Request]
+	beforeCall func() error
+	review     func(context.Context) (*chat.Response, error)
 }
 
 func openCallingRuntime(t *testing.T, mode approval.Mode, calls ...chat.ToolCall) *callingRuntime {
 	t.Helper()
-	f := &callingRuntime{calls: calls}
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(f.respond)})
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := testRuntimeConfig(t)
-	cfg.approvalMode, cfg.modelProviders = mode, testChatResolver(client)
-	f.workspace, f.userHome = cfg.defaultWorkspacePath, cfg.userHome
-	f.poMCPRuntime = poMCPOpen(t, cfg)
+	cfg.approvalMode = mode
+	f := connectCallingModel(t, cfg, calls...)
+	var err error
 	f.session, err = f.api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, f.api, f.workspace), Title: "Tool outcomes",
+		WorkspaceID: testWorkspaceID(t, f.api, f.workspace()), Title: "Tool outcomes",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -61,10 +57,25 @@ func openCallingRuntime(t *testing.T, mode approval.Mode, calls ...chat.ToolCall
 	return f
 }
 
+func connectCallingModel(t *testing.T, cfg assemblyConfig, calls ...chat.ToolCall) *callingRuntime {
+	t.Helper()
+	f := &callingRuntime{calls: calls, cfg: cfg}
+	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(f.respond)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.modelProviders = testChatResolver(client)
+	f.poMCPRuntime = poMCPOpen(t, f.cfg)
+	return f
+}
+
+func (f *callingRuntime) workspace() string { return f.cfg.defaultWorkspacePath }
+
 func (f *callingRuntime) respond(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 	if len(request.Tools) == 0 {
 		return f.review(ctx)
 	}
+	f.asked.Store(request)
 	index := int(f.made.Load())
 	if index == len(f.calls) {
 		return completedTextResponse("done"), nil
@@ -118,6 +129,21 @@ func (f *callingRuntime) connectServer(handler http.Handler) {
 	}, fixtureCommandKey("connect-server")))
 }
 
+// answerCalls serves the Tool "record" and leaves its calls to answer.
+func answerCalls(t *testing.T, answer http.HandlerFunc) http.Handler {
+	t.Helper()
+	remote := poMCPRemoteHandler(t, "record")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || bytes.Contains(body, []byte(`"tools/call"`)) {
+			answer(w, r)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		remote.ServeHTTP(w, r)
+	})
+}
+
 // closeFirst ends the Runtime before the peer it connects to next, so that both
 // sides can close their connection.
 func (f *callingRuntime) closeFirst() { f.t.Cleanup(f.close) }
@@ -131,7 +157,7 @@ func (f *callingRuntime) callServer(id string) {
 // reached returns once a command wrote to the named pipe in the workspace.
 func (f *callingRuntime) reached(pipe string) func() {
 	f.t.Helper()
-	path := filepath.Join(f.workspace, pipe)
+	path := filepath.Join(f.workspace(), pipe)
 	if err := unix.Mkfifo(path, 0o600); err != nil {
 		f.t.Fatal(err)
 	}
@@ -166,13 +192,18 @@ func (r callingRun) stop() {
 	}
 }
 
+func (r callingRun) end() protocol.Current {
+	r.t.Helper()
+	current := awaitBoundary(r.t, r.events, "the Run to end").Info.Current
+	if current.Latest == nil || current.Latest.ID != r.id || current.Latest.Outcome == nil {
+		r.t.Fatalf("Run did not end: %s", generatedJSON(r.t, current))
+	}
+	return current
+}
+
 func (r callingRun) outcome() *protocol.Outcome {
 	r.t.Helper()
-	latest := awaitBoundary(r.t, r.events, "the Run to end").Info.Current.Latest
-	if latest == nil || latest.ID != r.id || latest.Outcome == nil {
-		r.t.Fatalf("Run did not end: %s", generatedJSON(r.t, latest))
-	}
-	return latest.Outcome
+	return r.end().Latest.Outcome
 }
 
 func (r callingRun) lastCall() protocol.Item {
@@ -196,11 +227,11 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 	const effect = "effect"
 	write := shellCall("printf ran > "+effect, false)
 	hooks := func(f *callingRuntime, rules string) {
-		writeHookSource(f.t, f.userHome, rules)
+		writeHookSource(f.t, f.cfg.userHome, rules)
 		activateHookProvider(f.t, f.api)
 	}
 	neverWritten := func(t *testing.T, f *callingRuntime) {
-		if _, err := os.Stat(filepath.Join(f.workspace, effect)); !errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(f.workspace(), effect)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("a call that never ran took effect: %v", err)
 		}
 	}
@@ -221,13 +252,13 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			arrange: func(_ *testing.T, f *callingRuntime) {
 				hooks(f, `{"hooks":[]}`)
 				f.beforeCall = func() error {
-					return os.WriteFile(filepath.Join(f.userHome, ".flame", "hooks.json"), []byte("{"), 0o600)
+					return os.WriteFile(filepath.Join(f.cfg.userHome, ".flame", "hooks.json"), []byte("{"), 0o600)
 				}
 			},
 			state: protocol.ItemFailed, problem: protocol.ProblemToolRejected, evidence: "the call did not run: ",
 			after: func(t *testing.T, f *callingRuntime) {
 				neverWritten(t, f)
-				writeHookSource(t, f.userHome, `{"hooks":[]}`)
+				writeHookSource(t, f.cfg.userHome, `{"hooks":[]}`)
 			},
 		},
 		{
@@ -289,9 +320,9 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 				{Name: string(builtin.ApplyPatch), Arguments: `{"patch":"--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+ONE\n--- a/locked/b.txt\n+++ b/locked/b.txt\n@@ -1 +1 @@\n-two\n+TWO\n"}`},
 			},
 			arrange: func(t *testing.T, f *callingRuntime) {
-				locked := filepath.Join(f.workspace, "locked")
+				locked := filepath.Join(f.workspace(), "locked")
 				if err := errors.Join(
-					os.WriteFile(filepath.Join(f.workspace, "a.txt"), []byte("one\n"), 0o600),
+					os.WriteFile(filepath.Join(f.workspace(), "a.txt"), []byte("one\n"), 0o600),
 					os.Mkdir(locked, 0o700),
 					os.WriteFile(filepath.Join(locked, "b.txt"), []byte("two\n"), 0o600),
 					os.Chmod(locked, 0o500),
@@ -302,7 +333,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			},
 			state: protocol.ItemFailed, problem: protocol.ProblemToolFailed, evidence: "Done before the error: ",
 			after: func(t *testing.T, f *callingRuntime) {
-				if written, err := os.ReadFile(filepath.Join(f.workspace, "a.txt")); err != nil || string(written) != "ONE\n" {
+				if written, err := os.ReadFile(filepath.Join(f.workspace(), "a.txt")); err != nil || string(written) != "ONE\n" {
 					t.Fatalf("the reported part of the patch = %q, %v", written, err)
 				}
 			},
@@ -351,15 +382,8 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 		{
 			name: "external server that answers with an error",
 			arrange: func(t *testing.T, f *callingRuntime) {
-				remote := poMCPRemoteHandler(t, "record")
-				f.connectServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					body, err := io.ReadAll(r.Body)
-					if err != nil || bytes.Contains(body, []byte(`"tools/call"`)) {
-						http.Error(w, "the upstream is down", http.StatusServiceUnavailable)
-						return
-					}
-					r.Body = io.NopCloser(bytes.NewReader(body))
-					remote.ServeHTTP(w, r)
+				f.connectServer(answerCalls(t, func(w http.ResponseWriter, _ *http.Request) {
+					http.Error(w, "the upstream is down", http.StatusServiceUnavailable)
 				}))
 			},
 			state: protocol.ItemFailed, problem: protocol.ProblemToolFailed, evidence: "503",
@@ -383,7 +407,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 				held()
 				run.stop()
 			}
-			if outcome := run.outcome(); outcome.Kind != want || len(outcome.Unresolved) != 0 {
+			if outcome := run.outcome(); outcome.Kind != want {
 				t.Fatalf("Run = %s, want %s", generatedJSON(t, outcome), want)
 			}
 			call, problem := run.lastCall(), ""

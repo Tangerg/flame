@@ -226,9 +226,6 @@ func cancelRequestedRun(
 	_, err = invocation.Runtime.CancelRun(cancelCtx, conversation.CancelRun{
 		SessionKey: snapshot.Session.Key(), RunID: runID, Reason: "CLI execution canceled",
 	})
-	if errors.Is(err, conversation.ErrRunFinished) {
-		return nil
-	}
 	if err != nil {
 		return fmt.Errorf("cancel requested run %s: %w", runID, err)
 	}

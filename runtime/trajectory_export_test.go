@@ -106,8 +106,8 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			digest, result = scoperun.ComputeDigest(encoded).String(), string(encoded)
 		}
 		if _, err := db.ExecContext(t.Context(), `INSERT INTO tool_invocations
-			(call_id,item_id,session_id,run_id,segment_id,state,started_at,finished_at,result_digest,model_result)
-			VALUES(?,?,?,?,?,?,?,?,?,?)`,
+			(call_id,source_call_id,effect,item_id,session_id,run_id,segment_id,state,started_at,finished_at,result_digest,model_result)
+			VALUES(?,'delegate','',?,?,?,?,?,?,?,?,?)`,
 			"tool:export:1", "item_export_spawn", sessionID.String(), root.ID(), fmt.Sprintf("seg_tool_%d", index), state,
 			at.Add(time.Duration(index)*time.Second).UnixNano(), at.Add(time.Duration(index+1)*time.Second).UnixNano(), digest, result,
 		); err != nil {

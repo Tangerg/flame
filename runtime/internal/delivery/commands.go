@@ -105,23 +105,23 @@ func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protoco
 // consumable input, a changed condition, or an already answered request.
 func (s *Handler) admitRunCommand(ctx context.Context, op runs.CommandOperation, admit func(*runs.CommandIdentity) error) (operation.CommandEvidence, error) {
 	var empty operation.CommandEvidence
-	identity, ok := commandIdentityFrom(ctx)
+	call, ok := runCallFrom(ctx)
 	if !ok {
 		return empty, protocol.ErrInvalidParams
 	}
-	record, err := s.runs.LookupCommandAcceptance(ctx, identity.key)
+	record, err := s.runs.LookupCommandAcceptance(ctx, call.key)
 	if err != nil {
 		return empty, err
 	}
-	if record.Conflicts(op, identity.fingerprint) {
+	if record.Conflicts(op, call.fingerprint) {
 		return empty, protocol.ErrKeyConflict
 	}
 	if _, accepted := record.Accepted(); !accepted {
-		if err := admit(&runs.CommandIdentity{Key: identity.key, Fingerprint: identity.fingerprint, RequestID: operation.OriginatingCommand(ctx).RequestID}); err != nil {
+		if err := admit(&runs.CommandIdentity{Key: call.key, Fingerprint: call.fingerprint, RequestID: operation.OriginatingCommand(ctx).RequestID}); err != nil {
 			return empty, err
 		}
 	}
-	evidence, found, err := s.commands.InspectCommand(ctx, identity.key)
+	evidence, found, err := s.commands.InspectCommand(ctx, call.key)
 	if err != nil {
 		return empty, err
 	}
@@ -158,6 +158,8 @@ func commandReceipt(scope, key string, record operation.CommandEvidence) *protoc
 			receipt.Method = RunsRespond.String()
 		case runs.CommandSteerInput:
 			receipt.Method = RunsSteer.String()
+		case runs.CommandCancellation:
+			receipt.Method = RunsCancel.String()
 		}
 	}
 	return receipt
@@ -215,6 +217,8 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 				return err
 			}
 			value = accepted
+		case runs.CommandCancellation:
+			value = presentCancellation(record.CancelTarget)
 		default:
 			return protocol.ErrInvalidParams
 		}
@@ -282,20 +286,17 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		lookup.Body.State = "included"
 		lookup.Decision = decision
 		return nil
-	case record.Refusal != nil:
-		problem := projectError(wireCancellationError(record.Refusal)).Problem()
-		outcome.Problem = &problem
 	case len(record.Payload) == 0:
 		if record.External {
 			method, ok := registry.lookup(Name(record.Method))
-			if !ok || method.dispatchLoss == nil {
+			if !ok || !method.external {
 				return operation.ErrOutcomeConflict
 			}
 			lookup.State = protocol.LookupAccepted
 			lookup.Outcome = protocol.DecisionUnconfirmed
 			lookup.Body = &protocol.CommandBody{State: protocol.BodyNotRequested, Refs: receipt.Refs}
 			if include {
-				decision, err := CommandDecision(*receipt, nil, method.dispatchLoss)
+				decision, err := CommandDecision(*receipt, nil, protocol.ErrDispatchUnconfirmed)
 				if err != nil {
 					return err
 				}

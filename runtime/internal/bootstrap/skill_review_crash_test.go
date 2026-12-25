@@ -166,7 +166,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 					BEFORE UPDATE OF payload ON idempotency_records WHEN OLD.key = '`+laterArchive+`'
 					BEGIN SELECT RAISE(ABORT, 'later archive receipt withheld'); END`)
 				archive := r.Endpoint().Invoke(t.Context(), delivery.SkillsSetState, skillMoveQuery(r, original.Name, protocol.SkillArchived), protocol.CommandOptions{IdempotencyKey: laterArchive})
-				if archive.Receipt == nil || !errors.Is(archive.Failure, protocol.ErrEffectUnresolved) {
+				if archive.Receipt == nil || !errors.Is(archive.Failure, protocol.ErrDispatchUnconfirmed) {
 					t.Fatalf("later archive should await its own receipt: %v", archive.Failure)
 				}
 				path = filepath.Join(cfg.skillsUserDir, "_archive", original.Name, skillspec.SkillFile)
@@ -240,7 +240,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	})
 	defer allowReceipt()
 	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, protocol.SkillApprove), protocol.CommandOptions{IdempotencyKey: key})
-	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrEffectUnresolved) {
+	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("approval with a refused acknowledgement = %+v", result)
 	}
 	path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.SkillFile)

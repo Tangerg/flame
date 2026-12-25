@@ -98,8 +98,7 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			if failure.Kind == tool.FailureCanceled || failure.Kind == tool.FailureChildRunCanceled || (stored.Approval != nil && stored.Approval.Decision() == approval.Deny) {
 				out.State = protocol.ItemCanceled
 			}
-			code := toolFailureKinds.mustWire(failure.Kind)
-			body.Problem = &protocol.FailureData{Code: code, Message: cmp.Or(failure.Detail, code), Recovery: protocol.RecoverReview}
+			body.Problem = presentToolFailure(*failure)
 		}
 		inv := stored.Invocation
 		if inv.Source == (tool.Ref{}) {
@@ -108,13 +107,8 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		}
 		body.Type = protocol.BodyTool
 		body.Tool = new(presentToolID(inv.Source, inv.SourceFingerprint))
-		body.Title = cmp.Or(inv.Title, inv.Name)
-		// Keep the submitted arguments as evidence. The target identifies the reviewed operation.
-		effective := inv.Input.Arguments()
-		if stored.Approval != nil {
-			effective = stored.Approval.EffectiveArguments(effective)
-		}
-		body.Target = new(toolTarget(inv.Source, inv.Name, effective))
+		title, target := toolHeading(stored)
+		body.Title, body.Target = title, &target
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
 		}
@@ -124,7 +118,10 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 				body.ChildIDs = append(body.ChildIDs, child.String())
 			}
 		}
-		body.Effects = itemEffects(row.Effects, row.EffectsAt)
+		body.Effects = []protocol.Effect{}
+		if stored.OutcomeUnknown() {
+			body.Effects = append(body.Effects, presentEffect(row.Item))
+		}
 		if inv.Result != nil {
 			body.Result, body.Structured, body.ResultRef, err = s.resultContent(ctx, out.SessionKey, out.ID, *inv.Result)
 		}
@@ -230,6 +227,17 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 	return protocol.ContentDigest(data), nil
 }
 
+// The submitted arguments stay as evidence. The heading names the operation
+// that was reviewed.
+func toolHeading(call transcript.ToolCallBody) (title, target string) {
+	inv := call.Invocation
+	effective := inv.Input.Arguments()
+	if call.Approval != nil {
+		effective = call.Approval.EffectiveArguments(effective)
+	}
+	return cmp.Or(inv.Title, inv.Name), toolTarget(inv.Source, inv.Name, effective)
+}
+
 func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {
 	if ref.MatchField() != tool.MatchArguments {
 		if target, err := ref.ApprovalSubject(args); err == nil {
@@ -278,7 +286,7 @@ func (s *Handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (pr
 	if !ok || inv.Result == nil || inv.Source == (tool.Ref{}) {
 		return protocol.ResultRecord{}, protocol.ErrResultUnavailable
 	}
-	record := protocol.ResultRecord{SessionKey: itemKey(row), ItemID: row.ID().String(), Tool: presentToolID(inv.Source, inv.SourceFingerprint), Effects: itemEffects(row.Effects, row.EffectsAt)}
+	record := protocol.ResultRecord{SessionKey: itemKey(row), ItemID: row.ID().String(), Tool: presentToolID(inv.Source, inv.SourceFingerprint)}
 	var err error
 	record.Blocks, record.Structured, record.Content, err = s.items().resultContent(ctx, record.SessionKey, record.ItemID, *inv.Result)
 	return record, err

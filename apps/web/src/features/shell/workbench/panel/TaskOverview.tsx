@@ -223,13 +223,10 @@ export function TaskOverview() {
       ? { sessionId: session.id, runId: root.runId, outcome: root.outcome }
       : null;
   const outcome = latestFinishedRun?.outcome;
-  const outcomeTitle =
-    outcome?.type === "completed" && outcome.unresolvedEffects?.length
-      ? t("agent.unresolved.summary")
-      : agentRunStatusLabel(
-          t,
-          agentRunPresentationState({ status: "finished", outcome: outcome ?? null }),
-        );
+  const outcomeTitle = agentRunStatusLabel(
+    t,
+    agentRunPresentationState({ status: "finished", outcome: outcome ?? null }),
+  );
   const outcomeReason = isAgentRunFailure(outcome)
     ? describeRunFailure(t, outcome).headline
     : outcome?.type === "canceled"

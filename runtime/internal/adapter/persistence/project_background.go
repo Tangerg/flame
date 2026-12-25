@@ -77,8 +77,7 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		}
 		_, activity.DailyResetAt = project.DailyWindow(now)
 		query := `SELECT b.installation_id, b.release_digest, b.contribution,b.contract,b.contract_digest, b.source_name, b.source_id, b.source_version, b.title, b.session_id, b.run_id,
- COALESCE(r.state,?), COALESCE(r.outcome,b.retired_outcome),COALESCE(r.ending,b.retired_ending),
- COALESCE(r.unresolved_effects,b.retired_effects),COALESCE(r.finished_at,b.retired_finished_at),b.admitted_at
+ COALESCE(r.state,?), COALESCE(r.outcome,b.retired_outcome),COALESCE(r.ending,b.retired_ending),b.admitted_at
  FROM project_background_runs b LEFT JOIN runs r ON b.retired_finished_at IS NULL AND r.run_id = b.run_id
  WHERE b.project_id = ?`
 		args := []any{string(run.Finished), id}
@@ -95,10 +94,10 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		defer rows.Close()
 		for rows.Next() {
 			row := projects.BackgroundRun{BackgroundSource: project.BackgroundSource{BackgroundEvent: project.BackgroundEvent{ProjectID: id}}}
-			var admittedAt, finishedAt int64
-			var status, outcome, ending, effects string
+			var admittedAt int64
+			var status, outcome, ending string
 			if err := rows.Scan(&row.InstallationID, &row.Release, &row.Contribution, &row.Contract, &row.ContractDigest, &row.Name, &row.ID, &row.Version, &row.Title, &row.SessionID, &row.RunID,
-				&status, &outcome, &ending, &effects, &finishedAt, &admittedAt); err != nil {
+				&status, &outcome, &ending, &admittedAt); err != nil {
 				return err
 			}
 			row.Status, err = parseRunState(status)
@@ -110,11 +109,6 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 				if err != nil {
 					return err
 				}
-				row.Effects, err = decodeUnresolvedEffects(effects)
-				if err != nil {
-					return err
-				}
-				row.FinishedAt = time.Unix(0, finishedAt).UTC()
 			}
 			row.AdmittedAt = time.Unix(0, admittedAt).UTC()
 			activity.Recent.Rows = append(activity.Recent.Rows, row)

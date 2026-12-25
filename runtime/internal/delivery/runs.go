@@ -1,10 +1,6 @@
 package delivery
 
-import (
-	"reflect"
-
-	"github.com/Tangerg/flame/sdk/go/protocol"
-)
+import "github.com/Tangerg/flame/sdk/go/protocol"
 
 const (
 	RunsStart           Name = "runs.start"
@@ -44,14 +40,11 @@ func registerRuns(registry *Registry) {
 		},
 	}, (*Handler).RespondRun)
 
-	registry.command(MethodMeta{
+	registry.runCommand(MethodMeta{
 		Name: RunsCancel, GoName: "CancelRun",
 		Acknowledgement: []AcknowledgementMatch{{Request: "runId", Result: "runId", Compare: AcknowledgementEcho}},
-		Errors: []protocol.ProblemKind{
-			protocol.ErrNotFound, protocol.ErrHistoryChanged,
-			protocol.ErrCapabilityUnavailable, protocol.ErrRunNotCancellable,
-		}, Result: reflect.TypeFor[*protocol.Cancellation](),
-	}, (*Handler).replayCancellation)
+		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrCapabilityUnavailable},
+	}, (*Handler).CancelRun)
 
 	registry.runCommand(MethodMeta{
 		Name: RunsSteer, GoName: "SteerRun",

@@ -9,8 +9,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 
 	"github.com/samber/lo"
@@ -53,10 +51,9 @@ type ReplayRecord struct {
 	Fingerprint string
 	Payload     []byte
 	Settlement  []byte
-	Refusal     error
 }
 
-func (r ReplayRecord) Settled() bool { return len(r.Payload) != 0 || r.Refusal != nil }
+func (r ReplayRecord) Settled() bool { return len(r.Payload) != 0 }
 
 // Only the owner that persisted the intent can interpret and recover it.
 type SettlementOwner string
@@ -70,7 +67,6 @@ const (
 type ReplayClaim struct {
 	Key         string
 	Fingerprint string
-	RunID       identity.RunID
 }
 
 type ReplayAdmission func(context.Context) error
@@ -92,9 +88,9 @@ type ReplayStore interface {
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
 	PendingExternal(context.Context) ([]ReplayRecord, error)
 	Transact(context.Context, func(context.Context) error) error
-	// An existing claim never authorizes the business write to run again.
-	Claim(context.Context, ReplayClaim, SettlementOwner) (ReplayRecord, bool, error)
-	StageSettlement(context.Context, ReplayRecord) error
+	// An existing claim never authorizes the business write to run again. A claim
+	// records the work its owner cannot find elsewhere after an interruption.
+	Claim(ctx context.Context, claim ReplayClaim, owner SettlementOwner, settlement []byte) (record ReplayRecord, claimed bool, err error)
 	Complete(context.Context, ReplayRecord) (ReplayRecord, error)
 }
 
@@ -243,7 +239,7 @@ func (r *Replay) InvokeAtomic(ctx context.Context, key, fingerprint string, admi
 
 func (r *Replay) commitOutcome(ctx context.Context, key, fingerprint string, write func(context.Context) ([]byte, error)) (payload []byte, replayed bool, err error) {
 	err = r.store.Transact(ctx, func(tx context.Context) error {
-		record, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint}, LocalSettlement)
+		record, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint}, LocalSettlement, nil)
 		if err != nil {
 			return err
 		}
@@ -269,18 +265,8 @@ func (r *Replay) commitOutcome(ctx context.Context, key, fingerprint string, wri
 	return payload, replayed, nil
 }
 
-// A refusal restored from a matching record has a different meaning from
-// declining an attempt before its key has been claimed.
-type StoredRefusal struct{ Cause error }
-
-func (r *StoredRefusal) Error() string { return r.Cause.Error() }
-func (r *StoredRefusal) Unwrap() error { return r.Cause }
-
 func settledPayload(record ReplayRecord) ([]byte, error) {
-	if record.Refusal != nil {
-		return nil, &StoredRefusal{Cause: record.Refusal}
-	}
-	if len(record.Payload) == 0 {
+	if !record.Settled() {
 		return nil, ErrInProgress
 	}
 	return bytes.Clone(record.Payload), nil

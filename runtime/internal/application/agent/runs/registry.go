@@ -20,10 +20,19 @@ type liveSegment struct {
 	owner  *runTreeOwner
 }
 
+// runCancellation lasts until its Run has ended, whichever Segment executes the
+// Run meanwhile. The first request gives the reason and later ones join it.
+type runCancellation struct {
+	reason  string
+	settled chan struct{}
+	err     error
+}
+
 type registry struct {
-	opening sync.RWMutex
-	mu      sync.Mutex
-	runs    map[identity.RunID]liveSegment
+	opening       sync.RWMutex
+	mu            sync.Mutex
+	runs          map[identity.RunID]liveSegment
+	cancellations map[identity.RunID]*runCancellation
 }
 
 func (r *registry) Open(record Record, owner *runTreeOwner, commit func() error) error {
@@ -64,26 +73,51 @@ func (r *registry) Running(id identity.RunID) (liveSegment, bool) {
 	return r.Get(id)
 }
 
-// The registry publishes the executor only after its opening commits. A reader
-// must not pair a new durable segment with its predecessor's cancellation.
+func (r *registry) beginCancellation(id identity.RunID, reason string) (cancellation *runCancellation, first bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if joined := r.cancellations[id]; joined != nil {
+		return joined, false
+	}
+	cancellation = &runCancellation{reason: reason, settled: make(chan struct{})}
+	r.cancellations[id] = cancellation
+	return cancellation, true
+}
+
+func (r *registry) endCancellation(id identity.RunID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.cancellations, id)
+}
+
+// The cancellation of a root covers its whole tree.
+func (r *registry) cancellation(id, rootID identity.RunID) (reason string, canceling bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, id := range [...]identity.RunID{id, rootID} {
+		if cancellation := r.cancellations[id]; cancellation != nil {
+			return cancellation.reason, true
+		}
+	}
+	return "", false
+}
+
 type ControlState struct {
 	Stopping   bool
 	Recovering bool
 }
 
+// The registry publishes the executor only after its opening commits.
 func (c *Segments) ControlState(value run.Run) ControlState {
-	if value.State() != run.Running {
+	if value.State().IsTerminal() {
 		return ControlState{}
 	}
 	root := value.Lineage().TreeRootID(value.ID())
-	live, ok := c.registry.Running(root)
-	if !ok || (value.Lineage().IsRoot() && live.record.SegmentID != value.ActiveSegmentID()) {
-		return ControlState{Recovering: true}
+	_, stopping := c.registry.cancellation(value.ID(), root)
+	state := ControlState{Stopping: stopping}
+	if value.State() == run.Running {
+		live, ok := c.registry.Running(root)
+		state.Recovering = !ok || value.Lineage().IsRoot() && live.record.SegmentID != value.ActiveSegmentID()
 	}
-	owner := live.owner
-	owner.mu.Lock()
-	defer owner.mu.Unlock()
-	attempt := owner.childCancel
-	stopping := owner.rootCancel != nil || (attempt != nil && attempt.targetRunID == value.ID() && !attempt.finished())
-	return ControlState{Stopping: stopping}
+	return state
 }

@@ -48,11 +48,16 @@ type QuestionBody struct {
 
 type ToolCallBody struct {
 	Invocation        ToolInvocation
-	SafetyClass       tool.SafetyClass
 	Approval          *approval.Resolution
 	FinishedAt        time.Time
 	ExecutionDuration *time.Duration
 	Failure           *tool.Failure
+	// When a person chose to go on without knowing what the call did.
+	AcknowledgedAt time.Time
+}
+
+func (p ToolCallBody) OutcomeUnknown() bool {
+	return p.Failure != nil && p.Failure.Kind == tool.FailureUnknown
 }
 
 type CompactionBody struct {
@@ -110,9 +115,6 @@ func (p ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
 	if err := p.Invocation.Validate(status == ItemRunning); err != nil {
 		return err
 	}
-	if p.SafetyClass != "" && !p.SafetyClass.Valid() {
-		return fmt.Errorf("transcript: unknown Tool safety class %q", p.SafetyClass)
-	}
 	if p.Approval != nil && !p.Approval.Decision().Valid() {
 		return errors.New("transcript: Tool approval requires a decision")
 	}
@@ -124,7 +126,23 @@ func (p ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
 	if err := p.validateTerminalFacts(status); err != nil {
 		return err
 	}
+	if err := p.validateAcknowledgement(); err != nil {
+		return err
+	}
 	return p.validateTiming(occurredAt)
+}
+
+func (p ToolCallBody) validateAcknowledgement() error {
+	if p.AcknowledgedAt.IsZero() {
+		return nil
+	}
+	if !p.OutcomeUnknown() {
+		return errors.New("transcript: only an unknown ToolCall outcome can be acknowledged")
+	}
+	if p.AcknowledgedAt.Before(p.FinishedAt) {
+		return errors.New("transcript: ToolCall acknowledgement precedes its end")
+	}
+	return instant.Validate(p.AcknowledgedAt)
 }
 
 func (p ToolCallBody) validateTerminalFacts(status ItemStatus) error {
@@ -246,9 +264,10 @@ func (p QuestionBody) equal(other Body) bool {
 
 func (p ToolCallBody) equal(other Body) bool {
 	o, ok := other.(ToolCallBody)
-	return ok && p.Invocation.Equal(o.Invocation) && p.SafetyClass == o.SafetyClass &&
+	return ok && p.Invocation.Equal(o.Invocation) &&
 		equalPointers(p.Approval, o.Approval) && p.FinishedAt.Equal(o.FinishedAt) &&
-		equalPointers(p.ExecutionDuration, o.ExecutionDuration) && equalPointers(p.Failure, o.Failure)
+		equalPointers(p.ExecutionDuration, o.ExecutionDuration) && equalPointers(p.Failure, o.Failure) &&
+		p.AcknowledgedAt.Equal(o.AcknowledgedAt)
 }
 
 func (p CompactionBody) equal(other Body) bool {

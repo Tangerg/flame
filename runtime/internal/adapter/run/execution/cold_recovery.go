@@ -185,7 +185,7 @@ func (i *InteractionExecutor) BeginUncertainExecution(ctx context.Context, ref r
 	if err := session.recoverTree(); err != nil {
 		return err
 	}
-	session.reportUnknownEffects()
+	session.settleUnknownEffects()
 	session.state.mu.Lock()
 	session.state.continueExecution()
 	session.state.mu.Unlock()

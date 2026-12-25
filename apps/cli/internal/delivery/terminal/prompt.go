@@ -815,8 +815,8 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	switch {
 	case command:
 		action(sendPrompt, "run")
-	case actions.sealed:
-		action(newSession, "new session")
+	case actions.held:
+		action(sendPrompt, "continue")
 	case !empty && actions.deferred:
 		action(sendPrompt, "queue")
 	case !empty:

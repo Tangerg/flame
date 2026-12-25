@@ -7,46 +7,53 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) cancellationCommand(ctx context.Context, in protocol.CancelRunRequest) (runs.CancelCommand, error) {
+func (s *Handler) CancelRun(ctx context.Context, in protocol.CancelRunRequest) (*protocol.Cancellation, error) {
+	evidence, err := s.admitRunCommand(ctx, runs.CommandCancellation, func(identity *runs.CommandIdentity) error {
+		return s.acceptCancellation(ctx, in, *identity)
+	})
+	if err != nil {
+		return nil, err
+	}
+	call, _ := runCallFrom(ctx)
+	target, err := s.runCancellations.Cancel(ctx, evidence.CancelTarget.ID(), in.Reason, call.wait)
+	if err != nil {
+		return nil, protocol.WithRegistration(projectError(wireCancellationError(err)), true)
+	}
+	return presentCancellation(target), nil
+}
+
+func (s *Handler) acceptCancellation(ctx context.Context, in protocol.CancelRunRequest, command runs.CommandIdentity) error {
 	id, err := runParameter(in.RunID)
 	if err != nil {
-		return runs.CancelCommand{}, err
+		return err
 	}
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
-		return runs.CancelCommand{}, err
+		return err
 	}
 	if in.HistoryID == "" || in.Condition == "" {
-		return runs.CancelCommand{}, protocol.ErrInvalidParams
+		return protocol.ErrInvalidParams
 	}
 	child := matchesCondition(s.views.cancelAction(ctx, in.SessionKey, in.RunID, true), in.Condition)
 	if !child && !matchesCondition(s.views.cancelAction(ctx, in.SessionKey, in.RunID, false), in.Condition) {
-		return runs.CancelCommand{}, protocol.ErrConditionStale
+		return protocol.ErrConditionStale
 	}
-	return runs.CancelCommand{RunID: id, Reason: in.Reason,
-		Address: &runs.CancellationAddress{SessionID: sessionID, HistoryID: in.HistoryID, Child: child}}, nil
+	return wireCancellationError(s.runCancellations.Accept(ctx, runs.CancelCommand{
+		Identity: command, RunID: id, Reason: in.Reason,
+		Address: runs.CancellationAddress{SessionID: sessionID, HistoryID: in.HistoryID, Child: child},
+	}))
 }
 
 func wireCancellationError(err error) error {
-	_, settlementFailed := errors.AsType[*runs.CancellationSettlementError](err)
 	switch {
-	case errors.Is(err, runs.ErrCancellationPending):
-		return protocol.ErrCommandProcessing
-	case settlementFailed:
-		return protocol.NewFailure(protocol.ErrInternal, "cancellation settlement could not be confirmed", err)
 	case errors.Is(err, runs.ErrCancellationTargetChanged):
 		return protocol.ErrHistoryChanged
-	case errors.Is(err, runs.ErrRunFinished):
-		return protocol.ErrRunNotCancellable
-	case errors.Is(err, rundomain.ErrSessionBusy):
-		return protocol.ErrConditionStale
-	case errors.Is(err, runs.ErrSegmentRecovering):
-		return wireLiveSegmentError(err)
+	case errors.Is(err, runs.ErrCommandKeyConflict):
+		return protocol.ErrKeyConflict
 	case errors.Is(err, runs.ErrOriginalSourcePending):
 		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInvalidCancellationReason):

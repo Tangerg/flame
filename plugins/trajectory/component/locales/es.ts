@@ -73,8 +73,7 @@ export const es: Record<string, string> = {
     "No se pudo restaurar el estado de espera de esta ejecución.",
   "loss.configurationChanged":
     "La configuración de esta ejecución cambió mientras esperaba.",
-  "loss.unresolvedEffects":
-    "Las operaciones externas de esta ejecución no tienen un resultado confirmado.",
+  "loss.unresolvedEffects": "Se desconoce el resultado de una acción.",
   "loss.unresolvedModelCall": "La respuesta del modelo sigue sin confirmar.",
   "image.alt": "Imagen {{mime}} registrada",
   "fact.settlement": "Marcado como desconocido",

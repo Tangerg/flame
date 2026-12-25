@@ -125,16 +125,9 @@ function recordedState(row: ObservationRow) {
 
 const ENDED_BADLY = ["failed", "lost", "timedOut"];
 
-function state(row: ObservationRow) {
-  const recorded = recordedState(row);
-  const unconfirmed = row.trace.effects.some(
-    (effect) => effect.state === "failed" || effect.state === "unknown",
-  );
-  // An effect nobody confirmed outranks an ending that looks settled.
-  return unconfirmed && !ENDED_BADLY.includes(recorded ?? "")
-    ? "unknown"
-    : recorded;
-}
+// A call that may have taken effect did not simply fail.
+const state = (row: ObservationRow) =>
+  row.trace.effects.length ? "unknown" : recordedState(row);
 
 export function statusTone(row: ObservationRow): Tone {
   if (denied(row)) return "default";

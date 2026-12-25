@@ -60,7 +60,7 @@ type WriteSets interface {
 	ApplyRollback(ctx context.Context, plan RollbackPlan) error
 	ApplyRestore(ctx context.Context, plan RestorePlan) (Info, error)
 	ApplyDelete(ctx context.Context, plan DeletePlan) error
-	ApplyTerminal(ctx context.Context, plan TerminalPlan, winningCancellationKey string) error
+	ApplyTerminal(ctx context.Context, plan TerminalPlan) error
 }
 
 type SnapshotReader interface {
@@ -143,6 +143,7 @@ type executionReleaser interface {
 
 type Coordinator struct {
 	sessions              Store
+	transcript            transcriptItems
 	interrupts            InterruptStore
 	runs                  RunStore
 	plan                  PlanServices
@@ -174,6 +175,7 @@ type Coordinator struct {
 
 type Dependencies struct {
 	Sessions              Store
+	Transcript            transcriptItems
 	Interrupts            InterruptStore
 	Runs                  RunStore
 	Plan                  PlanServices
@@ -206,6 +208,7 @@ func New(deps Dependencies) (*Coordinator, error) {
 		value any
 	}{
 		{"session store", deps.Sessions},
+		{"transcript", deps.Transcript},
 		{"plan boundary reader", deps.Plan.Boundaries},
 		{"plan replacements", deps.Plan.Replacements},
 		{"goal mutation guard", deps.Goals},
@@ -241,6 +244,7 @@ func New(deps Dependencies) (*Coordinator, error) {
 	}
 	return &Coordinator{
 		sessions:              deps.Sessions,
+		transcript:            deps.Transcript,
 		interrupts:            deps.Interrupts,
 		runs:                  deps.Runs,
 		plan:                  deps.Plan,

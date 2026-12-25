@@ -41,6 +41,7 @@ type Runtime interface {
 	CreateSession(context.Context, string) (conversation.Session, error)
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
+	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	PreviewFork(context.Context, conversation.ForkSession) (protocol.Preview, error)
 	ForkSession(context.Context, protocol.Preview, authoring.CommandID, mutation.Delivery) (conversation.Session, error)

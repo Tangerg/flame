@@ -40,22 +40,29 @@ const (
 	CommandGoalRoundOpening CommandOperation = "goalRound"
 	CommandResumeOpening    CommandOperation = "resume"
 	CommandSteerInput       CommandOperation = "steer"
+	CommandCancellation     CommandOperation = "cancel"
 )
 
 func (o CommandOperation) Valid() bool {
-	return o == CommandStartOpening || o == CommandGoalRoundOpening || o == CommandResumeOpening || o == CommandSteerInput
+	switch o {
+	case CommandStartOpening, CommandGoalRoundOpening, CommandResumeOpening, CommandSteerInput, CommandCancellation:
+		return true
+	default:
+		return false
+	}
 }
 
 type CommandAcceptance struct {
-	RequestID   string
-	Key         string
-	Fingerprint string
-	Operation   CommandOperation
-	SessionID   flameidentity.SessionID
-	RunID       flameidentity.RunID
-	SegmentID   flameidentity.SegmentID
-	UserItemID  flameidentity.ItemID
-	SteerInput  []transcript.ContentBlock
+	RequestID    string
+	Key          string
+	Fingerprint  string
+	Operation    CommandOperation
+	SessionID    flameidentity.SessionID
+	RunID        flameidentity.RunID
+	SegmentID    flameidentity.SegmentID
+	UserItemID   flameidentity.ItemID
+	SteerInput   []transcript.ContentBlock
+	CancelReason string
 }
 
 func (a CommandAcceptance) Validate() error {
@@ -74,7 +81,20 @@ func (a CommandAcceptance) Validate() error {
 	if !a.Operation.Valid() {
 		return fmt.Errorf("runs: command acceptance has unknown operation %q", a.Operation)
 	}
-	if err := errors.Join(a.SessionID.Validate(), a.RunID.Validate(), a.SegmentID.Validate()); err != nil {
+	if err := errors.Join(a.SessionID.Validate(), a.RunID.Validate()); err != nil {
+		return err
+	}
+	// A cancellation addresses the Run whichever Segment executes it.
+	if a.Operation == CommandCancellation {
+		if !a.SegmentID.IsZero() || !a.UserItemID.IsZero() || len(a.SteerInput) != 0 {
+			return errors.New("runs: cancellation acceptance names more than its Run")
+		}
+		return nil
+	}
+	if a.CancelReason != "" {
+		return errors.New("runs: only a cancellation acceptance has a cancellation reason")
+	}
+	if err := a.SegmentID.Validate(); err != nil {
 		return err
 	}
 	if a.Operation == CommandStartOpening || a.Operation == CommandSteerInput {
@@ -98,7 +118,7 @@ func (a CommandAcceptance) Clone() CommandAcceptance {
 }
 
 func (a CommandAcceptance) Equal(b CommandAcceptance) bool {
-	return a.Key == b.Key && a.Fingerprint == b.Fingerprint && a.Operation == b.Operation && a.SessionID == b.SessionID && a.RunID == b.RunID && a.SegmentID == b.SegmentID && a.UserItemID == b.UserItemID && slices.EqualFunc(a.SteerInput, b.SteerInput, transcript.ContentBlock.Equal)
+	return a.Key == b.Key && a.Fingerprint == b.Fingerprint && a.Operation == b.Operation && a.SessionID == b.SessionID && a.RunID == b.RunID && a.SegmentID == b.SegmentID && a.UserItemID == b.UserItemID && a.CancelReason == b.CancelReason && slices.EqualFunc(a.SteerInput, b.SteerInput, transcript.ContentBlock.Equal)
 }
 
 type CommandIdentity struct {

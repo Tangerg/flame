@@ -218,7 +218,7 @@ func (w waitingCancellationBuilder) terminalProjection() ([]rundomain.Replacemen
 
 func (w waitingCancellationBuilder) settleWaitingItems() ([]transcript.Replacement, error) {
 	terminalItems := make([]transcript.Replacement, 0, len(w.plan.withdrawn)+len(w.plan.canceledTools))
-	failure := UnansweredToolCall(w.ending())
+	failure := AbandonedToolCall(w.ending())
 	for _, item := range w.plan.withdrawn {
 		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, w.finishedAt, failure)
 		if err != nil {

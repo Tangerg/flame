@@ -33,7 +33,7 @@ import {
   ResearchNoticeRows,
   researchNotices,
 } from "./researchInbox";
-import { readWorkInboxRuns, workInboxAttention } from "./workInboxRuns";
+import { readWorkInboxRuns, runAttention } from "./workInboxRuns";
 import { researchTarget } from "./researchTarget";
 import { listWork, readWork } from "./work";
 
@@ -201,7 +201,7 @@ function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
     return <Metadata role="alert">{failureText(error, t)}</Metadata>;
   if (!value) return <SkeletonText label={t("common.loading")} />;
   const { run, session } = value;
-  const state = workInboxAttention(run);
+  const state = runAttention(run.status, run.outcome?.kind);
   const problem = outcomeDetail(t, run.outcome);
   return (
     <RecordGroup>

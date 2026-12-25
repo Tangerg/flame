@@ -160,10 +160,7 @@ func (r *reducer) accrueModelCall(endpoint modelref.EndpointObservation, purpose
 	return nil
 }
 
-func (r *reducer) closeLostModelCalls(ending run.Ending) ([]ModelInvocationCommit, error) {
-	if _, lost := ending.(run.Lost); !lost {
-		return nil, nil
-	}
+func (r *reducer) closeModelCalls() ([]ModelInvocationCommit, error) {
 	finishedAt := r.now()
 	callIDs := slices.Sorted(maps.Keys(r.modelCalls))
 	invocations := make([]ModelInvocationCommit, 0, len(callIDs))
@@ -171,7 +168,7 @@ func (r *reducer) closeLostModelCalls(ending run.Ending) ([]ModelInvocationCommi
 		call := r.modelCalls[callID]
 		startedAt := call.startedAt
 		if finishedAt.Before(startedAt) {
-			return nil, fmt.Errorf("model call %q loss precedes its start", callID)
+			return nil, fmt.Errorf("model call %q ends before its start", callID)
 		}
 		invocations = append(invocations, ModelInvocationCommit{
 			CallID: callID, SegmentID: r.cfg.Opened.ActiveSegmentID(),

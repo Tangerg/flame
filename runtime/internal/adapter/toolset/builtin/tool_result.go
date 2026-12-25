@@ -46,7 +46,10 @@ func NewToolResultReader(store ToolResultStore) (toolcontract.Tool, error) {
 		return nil, fmt.Errorf("%s: Tool-result store is required", builtincontract.ReadToolResult)
 	}
 	return toolcontract.NewFunc[toolResultReadArgs, string](
-		toolcontract.FuncConfig{Name: string(builtincontract.ReadToolResult), Description: fmt.Sprintf(toolResultDescription, maxToolResultWindowBytes)},
+		toolcontract.FuncConfig{
+			Name: string(builtincontract.ReadToolResult), Effect: toolcontract.EffectSafe,
+			Description: fmt.Sprintf(toolResultDescription, maxToolResultWindowBytes),
+		},
 		(&toolResultReader{store: store}).read,
 	)
 }

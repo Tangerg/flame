@@ -59,6 +59,9 @@ func (r *Runtime) UpdateSession(ctx context.Context, request protocol.UpdateSess
 func (r *Runtime) DeleteSession(ctx context.Context, request protocol.DeleteSessionRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
 	return r.invoke[protocol.DeleteSessionRequest, *protocol.Removed](ctx, delivery.Name("sessions.delete"), request, options)
 }
+func (r *Runtime) AcknowledgeEffects(ctx context.Context, request protocol.AcknowledgeEffectsRequest, options protocol.CommandOptions) (*protocol.AcknowledgedEffects, error) {
+	return r.invoke[protocol.AcknowledgeEffectsRequest, *protocol.AcknowledgedEffects](ctx, delivery.Name("sessions.acknowledgeEffects"), request, options)
+}
 func (r *Runtime) PreviewHistory(ctx context.Context, request protocol.HistoryProposal) (*protocol.HistoryPreview, error) {
 	return r.invoke[protocol.HistoryProposal, *protocol.HistoryPreview](ctx, delivery.Name("history.preview"), request, protocol.CommandOptions{})
 }

@@ -1,13 +1,11 @@
 package terminal
 
 import (
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -19,7 +17,11 @@ type outcomeBlock struct {
 	run conversation.Run
 }
 
-func newOutcomeBlock(presentation blockPresentation, run conversation.Run, sealed bool) *outcomeBlock {
+func newOutcomeBlock(presentation blockPresentation, run conversation.Run) *outcomeBlock {
+	summary := outcomeSummary(run.Outcome)
+	if summary == "" {
+		return nil
+	}
 	theme := presentation.theme
 	mark, style := text.Of("! ", theme.Warning), theme.Text
 	switch kind := run.Outcome.Kind; kind {
@@ -28,22 +30,7 @@ func newOutcomeBlock(presentation blockPresentation, run conversation.Run, seale
 	case runoutcome.Canceled, runoutcome.TimedOut:
 		mark, style = text.Of(theme.Glyphs.Free+" ", outcomeStyle(theme, kind)), theme.Muted
 	}
-	block := &outcomeBlock{run: run}
-	if summary := outcomeSummary(run.Outcome); summary != "" {
-		block.Stack = append(block.Stack, newMarkedText(mark, summary, style))
-	}
-	if sealed {
-		const notice = "This session can't take new messages. Use /new to continue in another one."
-		if len(block.Stack) == 0 {
-			block.Stack = append(block.Stack, newMarkedText(mark, notice, theme.Text))
-		} else {
-			block.Stack = append(block.Stack, newMarkedText(text.Of("  ", grid.Style{}), notice, theme.Muted))
-		}
-	}
-	if len(block.Stack) == 0 {
-		return nil
-	}
-	return block
+	return &outcomeBlock{Stack: kit.Stack{newMarkedText(mark, summary, style)}, run: run}
 }
 
 func (b *outcomeBlock) readerDocument() readerDocument {
@@ -65,30 +52,24 @@ func unanswered(outcome conversation.Outcome) bool {
 // outcomeSummary says what ended a turn and what to do about it. The words of
 // the provider and the Runtime stay in Outcome.Explanation.
 func outcomeSummary(outcome conversation.Outcome) string {
-	var summary string
 	switch outcome.Kind {
 	case runoutcome.Canceled:
-		summary = "Canceled"
+		return "Canceled"
 	case runoutcome.TimedOut:
-		summary = "Timed out"
+		return "Timed out"
 	case runoutcome.Lost:
-		summary = "This run was lost: " + outcome.Cause() + "."
+		return "This run was lost: " + outcome.Explanation() + "."
 	case runoutcome.Failed:
-		summary = failureSummary(outcome)
+		return failureSummary(outcome)
+	default:
+		return ""
 	}
-	for _, effect := range outcome.Unresolved {
-		// A model call changes nothing outside the session.
-		if effect.Subject == nil || effect.Subject.Type != "Invocation" {
-			return strings.TrimSpace(summary + " An action is unconfirmed. Check it before you send this again.")
-		}
-	}
-	return summary
 }
 
 func failureSummary(outcome conversation.Outcome) string {
 	problem := outcome.Problem
 	if problem == nil {
-		return "Failed: " + outcome.Cause()
+		return "Failed: " + outcome.Explanation()
 	}
 	switch problem.Code {
 	case protocol.ProblemRateLimited:
@@ -104,6 +85,8 @@ func failureSummary(outcome conversation.Outcome) string {
 		return "The request to the model service timed out. Check your connection and try again."
 	case protocol.ProblemProviderUnavailable:
 		return "The model service is temporarily unavailable. Try again in a moment."
+	case protocol.ProblemReplyInterrupted:
+		return "The connection dropped before the reply was complete."
 	case protocol.ProblemProviderRejected:
 		return "The model service did not accept this request. Check your account balance and the model's settings."
 	case protocol.ProblemIncompleteOutput:
@@ -115,6 +98,6 @@ func failureSummary(outcome conversation.Outcome) string {
 	case protocol.ProblemInternalError:
 		return "The Runtime hit an internal error."
 	default:
-		return "Failed: " + outcome.Cause()
+		return "Failed: " + outcome.Explanation()
 	}
 }

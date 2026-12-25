@@ -78,6 +78,15 @@ type SessionView struct {
 	Cursor   string         `json:"cursor"`
 }
 
+type AcknowledgeEffectsRequest struct {
+	SessionKey
+	EffectIDs []string `json:"effectIds"`
+}
+
+type AcknowledgedEffects struct {
+	Effects []Effect `json:"effects"`
+}
+
 type DeleteSessionRequest struct {
 	SessionKey
 	Version              string  `json:"version"`

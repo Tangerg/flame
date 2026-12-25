@@ -20,17 +20,16 @@ func registerRunUnions(s *Shapes) {
 		GoType: typeOf[protocol.Cancellation](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.CancellationRequested), Required: []string{"runId"}},
-			{Tag: string(protocol.CancellationAlreadyStopping), Required: []string{"runId"}},
 			{Tag: string(protocol.CancellationAlreadyEnded), Required: []string{"runId", "outcome"}},
 		},
 	})
 
 	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Outcome](), Variants: []VariantSpec{
-		{Tag: string(runoutcome.Completed), Required: []string{"unresolved"}},
-		{Tag: string(runoutcome.TimedOut), Required: []string{"unresolved", "problem"}},
-		{Tag: string(runoutcome.Failed), Required: []string{"unresolved", "problem"}},
-		{Tag: string(runoutcome.Canceled), Required: []string{"unresolved"}, Optional: []string{"detail"}},
-		{Tag: string(runoutcome.Lost), Required: []string{"unresolved", "lossReason"}, Optional: []string{"detail"}},
+		{Tag: string(runoutcome.Completed)},
+		{Tag: string(runoutcome.TimedOut), Required: []string{"problem"}},
+		{Tag: string(runoutcome.Failed), Required: []string{"problem"}},
+		{Tag: string(runoutcome.Canceled), Optional: []string{"detail"}},
+		{Tag: string(runoutcome.Lost), Required: []string{"lossReason"}, Optional: []string{"detail"}},
 	}})
 }
 

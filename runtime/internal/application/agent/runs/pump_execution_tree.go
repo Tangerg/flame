@@ -3,8 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
@@ -114,13 +112,12 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 		if candidate == nil {
 			candidate = route.reducer.clone()
 		}
-		fact, cancellation := s.owner.projectCancellation(s.classifyChildCancellationFact(route, fact, commit.Events), route.lineage)
 		batch, err := candidate.reduce(fact)
 		if err != nil {
 			return nil, err
 		}
 		projected := routedProjection{route: route, next: candidate, reduction: batch}
-		if err := s.publisher.prepareFact(projected, cancellation, commit.Events); err != nil {
+		if err := s.publisher.prepareFact(projected); err != nil {
 			return nil, err
 		}
 		if projected.commit == nil {
@@ -154,15 +151,8 @@ func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[strin
 			return nil, err
 		}
 	}
-	switch fact := event.Payload.(type) {
-	case ToolResultCommitted:
-	case SegmentEnded:
-		if !fact.cancellation.IsZero() {
-			canceled, ok := fact.Ending.(run.Canceled)
-			if !ok || canceled.Detail != "" {
-				return nil, errors.New("runs: invalid cancellation evidence")
-			}
-		}
+	switch event.Payload.(type) {
+	case ToolResultCommitted, SegmentEnded:
 	default:
 		return nil, fmt.Errorf("runs: unsupported tree settlement fact %T", event.Payload)
 	}

@@ -107,7 +107,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			if naturalWins && before.Run.Outcome.Detail != "" {
 				t.Fatalf("cancel reason contaminated natural completion: %+v", before.Run.Outcome)
 			}
-			if !naturalWins && (before.Run.Outcome.Detail != "operator stopped" || len(before.Run.Outcome.Unresolved) != 0) {
+			if !naturalWins && (before.Run.Outcome.Detail != "operator stopped" || len(before.Effects) != 0) {
 				t.Fatalf("the abandoned model reply obscured the cancellation: %+v", before.Run.Outcome)
 			}
 			if err := host.Close(); err != nil {

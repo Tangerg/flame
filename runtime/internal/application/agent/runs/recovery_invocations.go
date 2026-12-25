@@ -10,7 +10,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
+
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func (o OpenModelInvocation) Validate() error {
@@ -45,6 +48,9 @@ func (o OpenModelInvocation) endpointObservedAt() (time.Time, error) {
 
 func (o OpenToolInvocation) Validate() error {
 	if err := o.InvocationAttempt.Validate(); err != nil {
+		return err
+	}
+	if err := validateToolCallSource(o.SourceCallID, o.Effect); err != nil {
 		return err
 	}
 	return o.ItemID.Validate()
@@ -141,7 +147,9 @@ type OpenModelInvocation struct {
 
 type OpenToolInvocation struct {
 	InvocationAttempt
-	ItemID identity.ItemID
+	SourceCallID string
+	Effect       toolcontract.Effect
+	ItemID       identity.ItemID
 }
 
 type ModelInvocationRecovery struct {
@@ -154,9 +162,13 @@ type ToolInvocationRecovery struct {
 	FinishedAt time.Time
 }
 
+func (o OpenToolInvocation) lost(ending rundomain.Lost) tool.Failure {
+	return UnansweredToolCall(ending, o.Effect, "the runtime stopped before the call returned")
+}
+
 func (t ToolInvocationRecovery) Transition() ToolInvocationCommit {
 	return ToolInvocationCommit{ToolAttempt: ToolAttempt{
-		CallID: t.CallID, ItemID: t.ItemID, SegmentID: t.SegmentID,
+		CallID: t.CallID, SourceCallID: t.SourceCallID, Effect: t.Effect, ItemID: t.ItemID, SegmentID: t.SegmentID,
 		State: ToolInvocationIncomplete, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt,
 	}}
 }

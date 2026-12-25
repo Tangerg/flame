@@ -104,8 +104,6 @@ func forkError(err error) error {
 	switch {
 	case errors.Is(err, session.ErrBindingInvalid), errors.Is(err, project.ErrNotFound):
 		return protocol.ErrBindingInvalid
-	case errors.Is(err, sessions.ErrUnresolvedHistory):
-		return protocol.ErrPreviewChanged
 	default:
 		return historyError(err)
 	}

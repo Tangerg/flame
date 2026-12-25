@@ -273,6 +273,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
     ...view,
     historyId: snapshot.historyId,
     start: snapshot.start,
+    unresolved: snapshot.unresolved,
     plan: snapshot.plan ?? null,
   };
 }

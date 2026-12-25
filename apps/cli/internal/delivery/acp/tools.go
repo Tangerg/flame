@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -16,8 +17,8 @@ import (
 )
 
 const (
-	allowOnce acp.PermissionOptionID = "allow-once"
-	denyOnce  acp.PermissionOptionID = "deny-once"
+	allowOnce  acp.PermissionOptionID = "allow-once"
+	rejectOnce acp.PermissionOptionID = "reject-once"
 )
 
 var (
@@ -49,31 +50,62 @@ func (p *projection) requestPermission(ctx context.Context, approval conversatio
 		return conversation.ApprovalAnswer{}, err
 	}
 	call := projectTool(id, approval.Tool, acp.ToolCallStatusPending)
-	call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: format.ApprovalReasons(approval.Reasons)}})
+	call.Content = append(call.Content, textContent(format.ApprovalReasons(approval.Reasons)))
+	allowed, err := p.permitted(ctx, call, "Allow once", "Deny once")
+	if err != nil {
+		return conversation.ApprovalAnswer{}, err
+	}
+	if !allowed {
+		return conversation.ApprovalAnswer{Decision: protocol.DecisionDeny, Reason: "denied by the ACP client"}, nil
+	}
+	return conversation.ApprovalAnswer{Decision: protocol.DecisionAllow}, nil
+}
+
+// confirmChecked asks in an entry of its own, because the actions belong to
+// turns that the editor may have left behind.
+func (p *projection) confirmChecked(ctx context.Context, actions []protocol.Effect) (bool, error) {
+	call := acp.ToolCall{
+		ToolCallID: acp.ToolCallID(mutation.NewCommandID()), Title: format.ContinueHeld,
+		Kind: acp.OptValue(acp.ToolKindOther), Status: acp.OptValue(acp.ToolCallStatusPending),
+		Content: []acp.ToolCallContent{textContent(format.Unresolved(actions))},
+	}
+	if err := p.update(&call); err != nil {
+		return false, err
+	}
+	checked, err := p.permitted(ctx, call, "Continue", "Cancel")
+	call.Status = acp.OptValue(acp.ToolCallStatusFailed)
+	if checked {
+		call.Status = acp.OptValue(acp.ToolCallStatusCompleted)
+	}
+	return checked, errors.Join(err, p.update(new(toolUpdate(call))))
+}
+
+func (p *projection) permitted(ctx context.Context, call acp.ToolCall, allow, reject string) (bool, error) {
 	response, err := p.session.RequestPermission(ctx, &acp.RequestPermissionParams{
 		ToolCall: toolUpdate(call),
 		Options: []acp.PermissionOption{
-			{OptionID: allowOnce, Name: "Allow once", Kind: acp.PermissionOptionKindAllowOnce},
-			{OptionID: denyOnce, Name: "Deny once", Kind: acp.PermissionOptionKindRejectOnce},
+			{OptionID: allowOnce, Name: allow, Kind: acp.PermissionOptionKindAllowOnce},
+			{OptionID: rejectOnce, Name: reject, Kind: acp.PermissionOptionKindRejectOnce},
 		},
 	})
 	if err != nil {
 		if ctx.Err() != nil {
-			return conversation.ApprovalAnswer{}, context.Cause(ctx)
+			return false, context.Cause(ctx)
 		}
-		return conversation.ApprovalAnswer{}, fmt.Errorf("request ACP tool permission: %w", err)
+		return false, fmt.Errorf("request ACP tool permission: %w", err)
 	}
 	switch outcome := response.Outcome.(type) {
 	case *acp.SelectedPermissionOutcome:
-		if outcome.OptionID == allowOnce {
-			return conversation.ApprovalAnswer{Decision: protocol.DecisionAllow}, nil
-		}
-		return conversation.ApprovalAnswer{Decision: protocol.DecisionDeny, Reason: "denied by the ACP client"}, nil
+		return outcome.OptionID == allowOnce, nil
 	case *acp.RequestPermissionOutcomeCancelled:
-		return conversation.ApprovalAnswer{}, errPermissionCancelled
+		return false, errPermissionCancelled
 	default:
-		return conversation.ApprovalAnswer{}, fmt.Errorf("unsupported ACP permission outcome %T", outcome)
+		return false, fmt.Errorf("unsupported ACP permission outcome %T", outcome)
 	}
+}
+
+func textContent(text string) acp.ToolCallContent {
+	return &acp.Content{Content: &acp.TextContent{Text: text}}
 }
 
 func (p *projection) publishTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.ToolCallStatus) error {
@@ -109,7 +141,7 @@ func projectTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.Tool
 		call.RawOutput = acp.OptValue(json.RawMessage(tool.ResultJSON))
 	}
 	if reply := tool.Reply(); reply != "" {
-		call.Content = []acp.ToolCallContent{&acp.Content{Content: &acp.TextContent{Text: reply}}}
+		call.Content = []acp.ToolCallContent{textContent(reply)}
 	}
 	return call
 }
@@ -129,7 +161,7 @@ func toolStatus(tool *conversation.ToolCall) acp.ToolCallStatus {
 	switch tool.Status {
 	case conversation.ToolOK:
 		return acp.ToolCallStatusCompleted
-	case conversation.ToolError, conversation.ToolCanceled:
+	case conversation.ToolError, conversation.ToolCanceled, conversation.ToolUnknown:
 		return acp.ToolCallStatusFailed
 	default:
 		if !tool.StartedAt.IsZero() {

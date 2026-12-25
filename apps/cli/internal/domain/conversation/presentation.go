@@ -23,9 +23,8 @@ var (
 	ErrNotFound             = errors.New("resource not found")
 	ErrRequestClosed        = errors.New("request closed")
 	ErrRunWaiting           = errors.New("run is waiting")
-	ErrRunFinished          = errors.New("run is finished")
 	ErrSessionBusy          = errors.New("session is busy")
-	ErrSessionSealed        = errors.New("session cannot take new messages; continue in a new one")
+	ErrSessionHeld          = errors.New("an action in this session may have taken effect; check it first")
 	ErrPluginChanged        = errors.New("plugin changed while the run was being prepared")
 	ErrRevisionConflict     = errors.New("revision conflict")
 	ErrCommandInProgress    = errors.New("command is still committing")
@@ -166,13 +165,17 @@ const (
 	ToolOK       ToolStatus = "ok"
 	ToolError    ToolStatus = "error"
 	ToolCanceled ToolStatus = "canceled"
+	// ToolUnknown may have taken effect.
+	ToolUnknown ToolStatus = "unknown"
 )
 
 func (s ToolStatus) valid() bool {
-	return s == ToolRunning || s == ToolOK || s.Failed()
+	return s == ToolRunning || s == ToolOK || s.failed()
 }
 
-func (s ToolStatus) Failed() bool { return s == ToolError || s == ToolCanceled }
+func (s ToolStatus) failed() bool {
+	return s == ToolError || s == ToolCanceled || s == ToolUnknown
+}
 
 type ShellOutput struct {
 	Text    string
@@ -186,7 +189,6 @@ type ToolCall struct {
 	Name          string                     `json:"name"`
 	Summary       string                     `json:"summary"`
 	Status        ToolStatus                 `json:"status"`
-	Safety        protocol.SafetyClass       `json:"safety"`
 	StartedAt     time.Time                  `json:"startedAt"`
 	FinishedAt    time.Time                  `json:"finishedAt"`
 	Command       string                     `json:"command"`
@@ -239,7 +241,7 @@ func (t ToolCall) Clone() ToolCall {
 }
 
 func (t ToolCall) Equal(other ToolCall) bool {
-	if !t.sameInvocation(other) || t.Status != other.Status || t.Safety != other.Safety ||
+	if !t.sameInvocation(other) || t.Status != other.Status ||
 		!t.StartedAt.Equal(other.StartedAt) || !t.FinishedAt.Equal(other.FinishedAt) ||
 		t.Output != other.Output || t.FirstLine != other.FirstLine || !bytes.Equal(t.ResultJSON, other.ResultJSON) ||
 		!reflect.DeepEqual(t.Problem, other.Problem) ||
@@ -279,12 +281,7 @@ func (t ToolCall) validateVocabulary() error {
 	if !t.Status.valid() {
 		problems = append(problems, fmt.Errorf("status %q is invalid", t.Status))
 	}
-	switch t.Safety {
-	case "", protocol.SafetyClassSafe, protocol.SafetyClassWrite, protocol.SafetyClassExec, protocol.SafetyClassNetwork:
-	default:
-		problems = append(problems, fmt.Errorf("safety class %q is invalid", t.Safety))
-	}
-	if t.Problem != nil && !t.Status.Failed() {
+	if t.Problem != nil && !t.Status.failed() {
 		problems = append(problems, errors.New("successful or running tool carries a problem"))
 	}
 	return errors.Join(problems...)
@@ -322,14 +319,6 @@ type Outcome protocol.Outcome
 
 func (o Outcome) Clone() Outcome {
 	o.Problem = o.Problem.Clone()
-	o.Unresolved = slices.Clone(o.Unresolved)
-	for i := range o.Unresolved {
-		effect := &o.Unresolved[i]
-		if effect.Subject != nil {
-			effect.Subject = new(*effect.Subject)
-		}
-		effect.Problem = effect.Problem.Clone()
-	}
 	return o
 }
 
@@ -337,7 +326,7 @@ func (o Outcome) Equal(other Outcome) bool {
 	return reflect.DeepEqual(o, other)
 }
 
-func (o Outcome) Cause() string {
+func (o Outcome) Explanation() string {
 	switch {
 	case o.Problem != nil:
 		return failure.String(o.Problem)
@@ -346,23 +335,6 @@ func (o Outcome) Cause() string {
 	default:
 		return strings.TrimSpace(o.Detail)
 	}
-}
-
-func (o Outcome) Explanation() string {
-	detail := o.Cause()
-	if len(o.Unresolved) == 0 {
-		return detail
-	}
-	warning := fmt.Sprintf("unresolved effects: %d", len(o.Unresolved))
-	for _, effect := range o.Unresolved {
-		if ref := effect.Subject; ref != nil && ref.Type == "Invocation" {
-			warning += fmt.Sprintf(" · check invocation %s and provider activity before retrying", ref.ID)
-		}
-	}
-	if detail == "" {
-		return warning
-	}
-	return detail + " · " + warning
 }
 
 func lossExplanation(reason protocol.LossReason) string {
@@ -380,7 +352,7 @@ func lossExplanation(reason protocol.LossReason) string {
 	case protocol.LossConfigurationChanged:
 		return "its configuration changed while it was waiting"
 	case protocol.LossUnresolvedEffects:
-		return "external operations have no provable result"
+		return "the result of an action is unknown"
 	case protocol.LossUnresolvedModelCall:
 		return "a model call ended without a provable result"
 	default:

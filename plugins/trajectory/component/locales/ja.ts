@@ -67,7 +67,7 @@ export const ja: Record<string, string> = {
     "この実行は別の Runtime バージョンが書き込んだ状態で待機していました。",
   "loss.waitingStateUnavailable": "この実行の待機状態を復元できませんでした。",
   "loss.configurationChanged": "待機中にこの実行の構成が変更されました。",
-  "loss.unresolvedEffects": "この実行の外部操作には確定した結果がありません。",
+  "loss.unresolvedEffects": "結果が不明な操作があります。",
   "loss.unresolvedModelCall": "モデルの応答は未確認です。",
   "image.alt": "記録された {{mime}} 画像",
   "fact.settlement": "結果不明とした時刻",

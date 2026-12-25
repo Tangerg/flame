@@ -197,7 +197,8 @@ export interface CapturedToolResult {
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
   readonly args: string;
-  readonly status: "running" | "ok" | "err" | "canceled" | "denied";
+  /** `unknown` may have taken effect. */
+  readonly status: "running" | "ok" | "err" | "unknown" | "canceled" | "denied";
   readonly resultShape?: ResultShape;
   readonly changes?: readonly RecordedFileChange[];
   readonly hits?: number;

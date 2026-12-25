@@ -58,7 +58,7 @@ func previewSession(snapshot conversation.SessionSnapshot, presentation blockPre
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}
 	if outcomeWarning(latest.Outcome) != "" {
-		preview.attention = append(preview.attention, newOutcomeBlock(presentation, latest, false))
+		preview.attention = append(preview.attention, newOutcomeBlock(presentation, latest))
 	}
 	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript)) {
 		if block.RunID != latest.ID || block.Redacted {

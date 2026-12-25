@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
@@ -16,9 +14,7 @@ import (
 func (e *Effects) CommitWaitingSubtreeCancellation(
 	ctx context.Context,
 	commit runs.WaitingSubtreeCancellationCommit,
-	receipt runs.CancellationReceipt,
-) (runs.WaitingSubtreeCancellationResult, error) {
-	var result runs.WaitingSubtreeCancellationResult
+) error {
 	var projected bool
 	checkpoint := commit.Checkpoint()
 	err := e.runCheckpointTx(ctx, commit.CommitID().String(), &checkpoint, func(ctx context.Context) error {
@@ -28,47 +24,37 @@ func (e *Effects) CommitWaitingSubtreeCancellation(
 		if err := e.persistWaitingCancellationProjection(ctx, commit); err != nil {
 			return err
 		}
-		target, err := e.terminalizeWaitingCancellationRuns(ctx, commit.TerminalRuns(), commit.TargetRunID(), runs.CancellationKey(receipt))
-		if err != nil {
+		if err := e.terminalizeWaitingCancellationRuns(ctx, commit.TerminalRuns()); err != nil {
 			return err
 		}
 		if err := e.persistWaitingCancellationDisposition(ctx, commit); err != nil {
 			return err
 		}
-		accepted := commit.AcceptedCancellation()
-		if err := e.acceptedContinuations.PutSubtreeCancellation(ctx, accepted); err != nil {
-			return err
-		}
-		root := commit.ResultRoot()
-		result = runs.WaitingSubtreeCancellationResult{TargetRun: target, RootRun: root}
-		ref := runs.ExecutorRef{SessionID: accepted.SessionID, ExecutorID: accepted.Pending.ExecutorID}
-		if _, err := runs.StageCancellation(ctx, receipt, ref, func(context.Context) (runs.CancelResult, error) {
-			return runs.CancelResult{Run: target, RootRun: &root}, nil
-		}); err != nil {
+		if err := e.acceptedContinuations.PutSubtreeCancellation(ctx, commit.AcceptedCancellation()); err != nil {
 			return err
 		}
 		projected = true
 		return nil
 	})
 	if errors.Is(err, framehost.ErrRecoveryRequired) {
-		return runs.WaitingSubtreeCancellationResult{}, err
+		return err
 	}
 	if err != nil {
 		if projected {
 			settled, settleErr := e.reconcileWaitingCancellation(ctx, commit)
 			if settled {
-				return result, nil
+				return nil
 			}
 			err = errors.Join(err, settleErr)
 		}
-		return runs.WaitingSubtreeCancellationResult{}, fmt.Errorf(
+		return fmt.Errorf(
 			"segment: commit waiting child Run %q cancellation in root Run %q: %w",
 			commit.TargetRunID(),
 			commit.RootRunID(),
 			err,
 		)
 	}
-	return result, nil
+	return nil
 }
 
 func (e *Effects) claimWaitingCancellation(
@@ -125,32 +111,13 @@ func (e *Effects) persistWaitingCancellationProjection(
 	return nil
 }
 
-func (e *Effects) terminalizeWaitingCancellationRuns(
-	ctx context.Context,
-	planned []run.Replacement,
-	targetRunID identity.RunID, winningCancellationKey string,
-) (run.Run, error) {
-	var target run.Run
+func (e *Effects) terminalizeWaitingCancellationRuns(ctx context.Context, planned []run.Replacement) error {
 	for _, replacement := range planned {
-		runID := replacement.State().ID()
-		finalReplacement := replacement
-		mark, needed, err := e.terminalMessageMark(ctx, replacement.State())
-		if err == nil && needed {
-			finalReplacement, err = replacement.WithMessageMark(mark)
-		}
-		if err != nil {
-			return run.Run{}, fmt.Errorf("segment: finalize canceled Run %q: %w", runID, err)
-		}
-		key := ""
-		if runID == targetRunID {
-			key = winningCancellationKey
-			target = finalReplacement.State()
-		}
-		if err := e.runState.Terminalize(ctx, finalReplacement, key); err != nil {
-			return run.Run{}, fmt.Errorf("segment: terminalize canceled Run %q: %w", runID, err)
+		if err := e.runState.Terminalize(ctx, replacement); err != nil {
+			return fmt.Errorf("segment: terminalize canceled Run %q: %w", replacement.State().ID(), err)
 		}
 	}
-	return target, nil
+	return nil
 }
 
 func (e *Effects) persistWaitingCancellationDisposition(

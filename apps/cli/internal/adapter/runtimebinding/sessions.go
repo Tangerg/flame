@@ -105,7 +105,7 @@ func (r *Connection) projectSession(ctx context.Context, value protocol.SessionI
 		return conversation.Session{}, err
 	}
 	session := projectSessionCard(value.SessionCard, bound)
-	session.Start = value.Current.Start
+	session.Start, session.Unresolved = value.Current.Start, value.Current.Unresolved
 	session.DefaultsVersion = value.Defaults.Version
 	session.DefaultMaxModelCalls = value.Defaults.MaxModelCalls
 	session.PreferencesVersion = value.Preferences.Version
@@ -145,6 +145,19 @@ func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string,
 		return conversation.Session{}, runtimeContractViolation("set favorite returned invalid preferences")
 	}
 	return r.refreshSession(ctx, sessionID, "favorite")
+}
+
+// AcknowledgeEffects lets the Session go on without knowing what its unresolved
+// actions did.
+func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) (conversation.Session, error) {
+	request := protocol.AcknowledgeEffectsRequest{SessionKey: session.Key()}
+	for _, effect := range session.Unresolved {
+		request.EffectIDs = append(request.EffectIDs, effect.ID)
+	}
+	if _, err := r.submit(ctx, "sessions.acknowledgeEffects", request, r.client.AcknowledgeEffects); err != nil {
+		return conversation.Session{}, classifyError(err)
+	}
+	return r.refreshSession(ctx, session.ID, "acknowledgement")
 }
 
 func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.Session, error) {

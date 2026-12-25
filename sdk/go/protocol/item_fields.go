@@ -24,16 +24,6 @@ const (
 	MessagePhaseFinalAnswer MessagePhase = "final"
 )
 
-//flame:enum
-type SafetyClass string
-
-const (
-	SafetyClassSafe    SafetyClass = "safe"
-	SafetyClassWrite   SafetyClass = "write"
-	SafetyClassExec    SafetyClass = "exec"
-	SafetyClassNetwork SafetyClass = "network"
-)
-
 type QuestionFieldType string
 
 const (

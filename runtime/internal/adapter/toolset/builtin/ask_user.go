@@ -61,7 +61,7 @@ type userQuestioner struct{}
 func NewAskUser() (toolcontract.Tool, error) {
 	return newQuestionTool[askUserArgs](
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.AskUser),
+			Name: string(builtincontract.AskUser), Effect: toolcontract.EffectSafe,
 			Description: fmt.Sprintf("Ask the user up to %d questions and wait for the answers.\n\n"+
 				"Use it only when you cannot continue without a decision, a clarification or information only the user has; do not use it for progress updates or to confirm what the user already asked for. "+
 				"For a multiple-choice question give %d to %d options with your recommended option first; the user can still type their own answer. Omit options for a free-text question.",

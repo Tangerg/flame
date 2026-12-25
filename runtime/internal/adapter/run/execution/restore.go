@@ -11,21 +11,12 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func hasUnknownEffects(process scoperun.ProcessInspection) bool {
-	for _, pending := range process.PendingEffects {
-		if pending.Outcome.Status() == scoperun.SettlementStatusUnknown {
-			return true
-		}
-	}
-	return false
-}
-
 func (i *interactionSession) bindContinuationTree(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState, accepted bool) error {
 	inspection := checkpoint.tree.inspection
 	snapshots := make(map[scoperun.ProcessID]scoperun.ProcessInspection, len(inspection.Processes))
 	for _, snapshot := range inspection.Processes {
 		snapshots[snapshot.ID] = snapshot
-		if hasUnknownEffects(snapshot) {
+		if len(unresolvedEffects(snapshot)) > 0 {
 			return fmt.Errorf("%w: waiting tree contains unresolved effects", runs.ErrExecutorStateLost)
 		}
 	}
@@ -91,12 +82,12 @@ func (i *interactionSession) recoverInputHandoff(ctx context.Context) error {
 	if err := i.recoverTree(); err != nil {
 		return err
 	}
-	unknown, err := i.unknownEffectIDs(ctx)
+	loss, unresolved, err := i.unresolvedLoss(ctx)
 	if err != nil {
 		return fmt.Errorf("execution: inspect restored Interaction tree: %w", err)
 	}
-	if len(unknown) != 0 {
-		return fmt.Errorf("%w: restored Interaction has unresolved effects", runs.ErrExecutorStateLost)
+	if unresolved {
+		return fmt.Errorf("%w: restored Interaction has unresolved effects: %s", runs.ErrExecutorStateLost, loss.Detail)
 	}
 	return nil
 }

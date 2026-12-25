@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,8 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -41,8 +38,6 @@ const (
 	rootCompletionTrace     = "FLAME_TEST_ROOT_COMPLETION_TRACE"
 	rootCompletionTx        = "transaction"
 	rootCompletionMaintain  = "maintenance"
-	rootCompletionCancel    = "cancellation-reserved"
-	rootCompletionLateClaim = "cancellation-late-reservation"
 	rootCompletionReply     = "Original completed reply."
 )
 
@@ -51,25 +46,6 @@ type crashAtRootMaintenance struct{}
 func (crashAtRootMaintenance) Maintain(context.Context, identity.RunID) []error {
 	os.Exit(commandCrashExit)
 	return nil
-}
-
-type crashAfterLateCancellationClaim struct {
-	operation.ReplayStore
-	entered chan<- struct{}
-	proceed <-chan struct{}
-}
-
-func (g crashAfterLateCancellationClaim) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner) (operation.ReplayRecord, bool, error) {
-	if claim.Key != activeRootCancelKey {
-		return g.ReplayStore.Claim(ctx, claim, owner)
-	}
-	close(g.entered)
-	<-g.proceed
-	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner)
-	if err == nil && !claimed && errors.Is(record.Refusal, runs.ErrRunFinished) {
-		os.Exit(commandCrashExit)
-	}
-	return record, claimed, err
 }
 
 func rootCompletionConfig(t *testing.T, stores *persistence.Bundle, model chat.Model, cut string) assemblyConfig {
@@ -103,28 +79,10 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	reply := newReplyStub(rootCompletionReply)
 	model := delegateRestartModel{chat.ModelFunc(releasedReply{release: release, reply: reply}.Call)}
 	cfg := rootCompletionConfig(t, stores, model, cut)
-	if cut == rootCompletionMaintain || cut == rootCompletionCancel {
+	if cut == rootCompletionMaintain {
 		cfg.maintenance = crashAtRootMaintenance{}
 	}
-	host := assembleTestRuntime(t, cfg)
-	defer host.Close()
-	api, err := protocolHandler(host, home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var replayStore operation.ReplayStore = stores.Idempotency
-	reserved, submit := make(chan struct{}), make(chan struct{})
-	releaseSubmit := sync.OnceFunc(func() { close(submit) })
-	defer releaseSubmit()
-	switch cut {
-	case rootCompletionCancel:
-		replayStore = commandReservationGate{stores.Idempotency, activeRootCancelKey, reserved, submit}
-	case rootCompletionLateClaim:
-		replayStore = crashAfterLateCancellationClaim{stores.Idempotency, reserved, submit}
-	}
-	if err := startTestRuntimeWithReplayStore(t, host, api, stores, replayStore); err != nil {
-		t.Fatal(err)
-	}
+	host, api := buildProtocolRuntime(t, cfg, home)
 	if trace := os.Getenv(rootCompletionTrace); cut == rootCompletionMaintain && trace != "" {
 		contract, err := runmaintenance.Contract()
 		if err != nil {
@@ -158,25 +116,8 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	if err := os.WriteFile(path, encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cancelReply := make(chan protocol.OperationResult, 1)
-	if cut == rootCompletionCancel || cut == rootCompletionLateClaim {
-		request := saveCancelRequest(t, path, cancelRequest(t, api, opened.RunID, activeRootCancelReason))
-		go func() {
-			cancelReply <- host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CommandOptions{IdempotencyKey: activeRootCancelKey})
-		}()
-		waitForSignal(t, reserved, "the original cancellation reservation cut")
-	}
 	close(release)
 	awaitBoundary(t, events, "model invocation")
-	if cut == rootCompletionLateClaim {
-		releaseSubmit()
-		select {
-		case reply := <-cancelReply:
-			t.Fatalf("the late cancellation did not reach its commit cut: %+v", reply)
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		}
-	}
 	t.Fatal("the Run never reached the completion crash cut")
 }
 
@@ -185,7 +126,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 		ID  string                      `json:"id"`
 		Run runmaintenance.CompletedRun `json:"run"`
 	}
-	for _, cut := range []string{rootCompletionTx, rootCompletionMaintain, rootCompletionCancel, rootCompletionLateClaim} {
+	for _, cut := range []string{rootCompletionTx, rootCompletionMaintain} {
 		t.Run(cut, func(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
@@ -288,20 +229,6 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 					assertMaintenanceObserved(t, stores, event.ID, testsupport.MustRunID(original.RunID))
 				case <-time.After(lifecycleWaitBudget(t)):
 					t.Fatal("restart did not dispatch the captured maintainer")
-				}
-			}
-			if cut == rootCompletionCancel || cut == rootCompletionLateClaim {
-				history := readWaitingChildScopeLog(t, home)
-				if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
-					t.Fatalf("the natural completion received %d cancellation controls", controls)
-				}
-				if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, run.Run.SessionID)); err != nil {
-					t.Fatal(err)
-				}
-				request := loadCancelRequest(t, path)
-				result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CommandOptions{IdempotencyKey: activeRootCancelKey})
-				if !errors.Is(result.Failure, protocol.ErrRunNotCancellable) {
-					t.Fatalf("the root completion lost the original cancellation refusal: %+v", result)
 				}
 			}
 		})

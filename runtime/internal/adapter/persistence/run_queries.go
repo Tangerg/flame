@@ -20,7 +20,7 @@ import (
 const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_id, r.root_run_id,
 	r.active_segment_id, r.outcome,
 	r.provider, r.model, r.reasoning_effort, r.goal_incarnation_id, r.ending,
-	r.steps, r.active_duration_ns, r.usage, r.context_tokens, r.unresolved_effects,
+	r.steps, r.active_duration_ns, r.usage, r.context_tokens,
 	r.capabilities, r.max_model_calls,r.generation,
 	r.message_mark, r.created_at, r.finished_at, r.updated_at, i.root_run_id IS NOT NULL`
 const runReadJoins = `LEFT JOIN interrupts AS i
@@ -118,6 +118,10 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 		if errors.Is(err, sql.ErrNoRows) {
 			return sessions.RunDetail{}, runs.ErrRunNotFound
 		}
+		if err != nil {
+			return sessions.RunDetail{}, err
+		}
+		detail.UnknownOutcomes, err = newTranscriptStore(r.db).UnknownOutcomes(ctx, detail.SessionID(), id)
 		return detail, err
 	})
 }

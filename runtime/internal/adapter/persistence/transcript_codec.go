@@ -26,9 +26,9 @@ type transcriptItemPayload struct {
 	Redacted               bool                       `json:"redacted,omitzero"`
 	Question               *questionPayload           `json:"question,omitzero"`
 	Tool                   *toolInvocationPayload     `json:"tool,omitzero"`
-	SafetyClass            tool.SafetyClass           `json:"safetyClass,omitempty"`
 	Approval               *transcriptjson.Approval   `json:"approval,omitzero"`
 	Failure                *toolFailurePayload        `json:"failure,omitzero"`
+	AcknowledgedAt         *int64                     `json:"acknowledgedAt,omitzero"`
 	Summary                string                     `json:"summary,omitempty"`
 	DroppedMessages        int                        `json:"droppedMessages,omitzero"`
 }
@@ -82,7 +82,6 @@ func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
 func encodeToolCall(payload *transcriptItemPayload, call transcript.ToolCallBody) error {
 	invocation := encodeToolInvocationPayload(call.Invocation)
 	payload.Tool = &invocation
-	payload.SafetyClass = call.SafetyClass
 	if call.Approval != nil {
 		payload.Approval = new(transcriptjson.CaptureApproval(*call.Approval))
 	}
@@ -98,6 +97,9 @@ func encodeToolCall(payload *transcriptItemPayload, call transcript.ToolCallBody
 			return err
 		}
 		payload.Failure = &encoded
+	}
+	if !call.AcknowledgedAt.IsZero() {
+		payload.AcknowledgedAt = new(call.AcknowledgedAt.UnixNano())
 	}
 	return nil
 }
@@ -147,7 +149,7 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 	if err != nil {
 		return transcript.ToolCallBody{}, err
 	}
-	call := transcript.ToolCallBody{Invocation: invocation, SafetyClass: payload.SafetyClass}
+	call := transcript.ToolCallBody{Invocation: invocation}
 	if payload.Approval != nil {
 		resolution, err := payload.Approval.Resolution()
 		if err != nil {
@@ -167,6 +169,9 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 			return transcript.ToolCallBody{}, err
 		}
 		call.Failure = &failure
+	}
+	if payload.AcknowledgedAt != nil {
+		call.AcknowledgedAt = time.Unix(0, *payload.AcknowledgedAt).UTC()
 	}
 	return call, nil
 }

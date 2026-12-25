@@ -30,7 +30,7 @@ const (
 	resumedAttempt
 )
 
-func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis RestoreBasis, dispatch operation.Dispatch) error {
+func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis HistoryBasis, dispatch operation.Dispatch) error {
 	if spec.ToRunID.IsZero() {
 		return errors.New("sessions: file restore requires target Run")
 	}

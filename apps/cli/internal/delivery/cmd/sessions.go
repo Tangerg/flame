@@ -30,6 +30,7 @@ func newSessionsCommand(provider runtimeProvider) *cobra.Command {
 		newSessionsDefaultsCommand(provider),
 		newSessionsRenameCommand(provider),
 		newSessionsForkCommand(provider),
+		newSessionsAcknowledgeCommand(provider),
 		newSessionsDeleteCommand(provider),
 	)
 	return sessions
@@ -330,6 +331,41 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 	cmd.Flags().StringVar(&fromRun, "from-run", "", "Fork through this root run (default: complete session)")
 	cmd.Flags().StringVar(&title, titleFlag, "", "Title for the fork")
 	cmd.ValidArgsFunction = completeSessionIDs(provider)
+	return cmd
+}
+
+func newSessionsAcknowledgeCommand(provider runtimeProvider) *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:          "acknowledge <session-id>",
+		Short:        "Name the actions that hold a session and continue it once they are checked",
+		Args:         cobra.ExactArgs(1),
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			runtime, err := provider.Open(cmd)
+			if err != nil {
+				return err
+			}
+			snapshot, err := runtime.GetSession(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			held := snapshot.Session
+			if len(held.Unresolved) == 0 {
+				return nil
+			}
+			if _, err := fmt.Fprintln(cmd.OutOrStdout(), format.Unresolved(held.Unresolved)); err != nil {
+				return err
+			}
+			if !yes {
+				return errors.New("refusing to continue without --yes")
+			}
+			_, err = runtime.AcknowledgeEffects(cmd.Context(), held)
+			return err
+		},
+	}
+	cmd.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm that the actions are checked")
+	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
 	return cmd
 }
 

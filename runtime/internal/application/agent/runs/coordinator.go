@@ -154,7 +154,7 @@ func (c *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.treeOwner = newRunTreeOwner(cancelRun, taskContext)
+	startup.treeOwner = newRunTreeOwner(&c.registry, spec.RunID, cancelRun)
 	startup.routes, err = c.openingRoutes(spec)
 	if err != nil {
 		return nil, startup.abort(err)

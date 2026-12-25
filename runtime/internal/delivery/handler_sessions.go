@@ -27,6 +27,9 @@ func wireSessionErr(err error) error {
 	if errors.Is(err, session.ErrTitleRequired) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "title must not be empty", err)
 	}
+	if errors.Is(err, sessions.ErrUnresolvedHistory) {
+		return protocol.NewFailure(protocol.ErrEffectUnresolved, "an action in this session may have taken effect; check it first", err)
+	}
 	if wired, ok := workspaceFailure(err); ok {
 		return wired
 	}

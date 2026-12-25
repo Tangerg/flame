@@ -82,7 +82,7 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 		if run.ValidateEnding(value.Ending) != nil {
 			return nil, false
 		}
-		return value.WithUnresolvedEffects(value.unresolvedEffects), true
+		return value.WithUnknownCalls(value.unknownCalls), true
 	case UserInputsApplied:
 		value.Inputs = slices.Clone(value.Inputs)
 		return value, true

@@ -8,12 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -61,12 +58,11 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 		BEGIN SELECT test_exit_during_cancel_run_projection(
 			(`+testSessionScopeBatches+`)
 		); END`, request.RunID))
-	call := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request,
-		protocol.CommandOptions{IdempotencyKey: activeRootCancelKey})
-	t.Fatalf("the cancellation never reached the transaction cut: %+v", call.Failure)
+	reply, err := stopRun(ctx, host, request, stopKey(activeRootCancelKey))
+	t.Fatalf("the cancellation never reached the transaction cut: %+v, %v", reply, err)
 }
 
-func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T) {
+func TestInterruptedRootCancellationReportsTheLostRun(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "original-cancel-request.json")
@@ -108,63 +104,16 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 		calls.Add(1)
 		return reply.Call(ctx, request)
 	})}
-	assertAbandonedCancellationRollsBackOnReceiptRefusal(t, home, request, model)
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	value, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, request.RunID))
 	if err != nil || value.Run.Outcome == nil || value.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("the Run had no confirmed terminal result after its writer died: %+v, %v", value, err)
 	}
-	key := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
-	result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key)
-	if !errors.Is(result.Failure, protocol.ErrInternal) {
-		t.Fatalf("recovery did not settle the original cancellation as unconfirmed: %+v", result)
-	}
-	if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, value.Run.SessionID)); err != nil {
-		t.Fatal(err)
-	}
-	if replayed := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(replayed.Failure, protocol.ErrInternal) {
-		t.Fatalf("replay lost the original cancellation result after Session deletion: %+v", replayed)
-	}
+	stopped, err := stopRun(ctx, host, request, stopKey(activeRootCancelKey))
+	requireStopEnded(t, stopped, err, request.RunID, runoutcome.Lost, value.Run.Outcome.Detail)
 	if got := calls.Load(); got != 0 {
 		t.Fatalf("recovery dispatched %d model calls", got)
-	}
-}
-
-func assertAbandonedCancellationRollsBackOnReceiptRefusal(t *testing.T, home string, request protocol.CancelRunRequest, model chat.Model) {
-	t.Helper()
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, model))
-	defer func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	const refuseReceipt = "original cancellation receipt write refused"
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER refuse_abandoned_cancellation BEFORE UPDATE OF kind ON idempotency_records
-		WHEN OLD.key = '%s' AND NEW.kind <> OLD.kind
-		BEGIN SELECT RAISE(ABORT, '%s'); END`, activeRootCancelKey, refuseReceipt))
-	defer questionCrashDatabase(t, home, "DROP TRIGGER refuse_abandoned_cancellation")
-
-	api, err := protocolHandler(host, home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = startTestRuntimeWithReplayStore(t, host, api, stores, stores.Idempotency)
-	if err == nil || !strings.Contains(err.Error(), refuseReceipt) {
-		t.Fatalf("startup did not observe the refusal of the original receipt: %v", err)
-	}
-	ctx := t.Context()
-	value, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, request.RunID))
-	if err != nil || value.Run.Status != protocol.RunStatusRunning || value.Run.Outcome != nil {
-		t.Fatalf("Run loss escaped its rolled-back receipt transaction: %+v, %v", value, err)
-	}
-	history := readWaitingChildScopeLog(t, home)
-	if controls := waitingChildHostControls(history, history.Root.String()); controls != 1 || hasConfirmedScopeRootCancellation(history) {
-		t.Fatalf("refused recovery changed the original Scope evidence, with %d controls", controls)
 	}
 }
 

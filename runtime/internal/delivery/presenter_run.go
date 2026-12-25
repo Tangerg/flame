@@ -3,7 +3,6 @@ package delivery
 import (
 	"cmp"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -23,12 +22,12 @@ func presentRunStatus(status rundomain.State) protocol.RunStatus {
 	}
 }
 
-func presentCancelResult(result runs.CancelResult) *protocol.Cancellation {
-	id := result.Run.ID().String()
-	if result.Run.State().IsTerminal() {
-		return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyEnded, Outcome: new(presentOutcome(result.Run))}
+func presentCancellation(target rundomain.Run) *protocol.Cancellation {
+	id := target.ID().String()
+	if target.State().IsTerminal() {
+		return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyEnded, Outcome: new(presentOutcome(target))}
 	}
-	return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyStopping}
+	return &protocol.Cancellation{RunID: id, State: protocol.CancellationRequested}
 }
 
 func presentOutcome(run rundomain.Run) protocol.Outcome {
@@ -36,10 +35,10 @@ func presentOutcome(run rundomain.Run) protocol.Outcome {
 	if !terminal {
 		panic("delivery: terminal run has no outcome")
 	}
-	return presentEnding(ending, presentEffects(run))
+	return presentEnding(ending)
 }
-func presentEnding(ending rundomain.Ending, effects []protocol.Effect) protocol.Outcome {
-	outcome := protocol.Outcome{Unresolved: effects}
+func presentEnding(ending rundomain.Ending) protocol.Outcome {
+	var outcome protocol.Outcome
 	switch ending := ending.(type) {
 	case rundomain.Completed:
 		outcome.Kind = runoutcome.Completed
@@ -69,11 +68,6 @@ var lossReasons = wireVocabulary[rundomain.LossReason, protocol.LossReason]{
 	{rundomain.LossUnresolvedModelCall, protocol.LossUnresolvedModelCall},
 }
 
-var unresolvedCauses = wireVocabulary[rundomain.UnresolvedCause, protocol.UnresolvedEffectCause]{
-	{rundomain.UnresolvedAtTermination, protocol.UnresolvedAtTermination},
-	{rundomain.UnresolvedAtRuntimeFailure, protocol.UnresolvedAtRuntimeFailure},
-}
-
 var runFailureKinds = wireVocabulary[rundomain.FailureKind, string]{
 	{rundomain.FailureInternal, protocol.ProblemInternalError},
 	{rundomain.FailureAgentStuck, protocol.ProblemAgentStuck},
@@ -83,6 +77,7 @@ var runFailureKinds = wireVocabulary[rundomain.FailureKind, string]{
 	{rundomain.FailureTimeout, protocol.ProblemTimeout},
 	{rundomain.FailureProviderUnavailable, protocol.ProblemProviderUnavailable},
 	{rundomain.FailureProviderRejected, protocol.ProblemProviderRejected},
+	{rundomain.FailureReplyInterrupted, protocol.ProblemReplyInterrupted},
 	{rundomain.FailureModelCallLimit, protocol.ProblemModelCallLimit},
 	{rundomain.FailureIncompleteOutput, protocol.ProblemIncompleteOutput},
 }
@@ -93,6 +88,16 @@ var toolFailureKinds = wireVocabulary[tool.FailureKind, string]{
 	{tool.FailureExecution, protocol.ProblemToolFailed},
 	{tool.FailureChildRunCanceled, protocol.ProblemChildRunCanceled},
 	{tool.FailureCanceled, protocol.ProblemToolCanceled},
+	{tool.FailureUnknown, protocol.ProblemOutcomeUnknown},
+}
+
+func presentToolFailure(failure tool.Failure) *protocol.FailureData {
+	code := toolFailureKinds.mustWire(failure.Kind)
+	recovery := protocol.RecoverReview
+	if failure.Kind == tool.FailureUnknown {
+		recovery = protocol.RecoverLookup
+	}
+	return &protocol.FailureData{Code: code, Message: cmp.Or(failure.Detail, code), Recovery: recovery}
 }
 
 func presentRunFailure(problem rundomain.Failure) *protocol.FailureData {

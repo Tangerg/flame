@@ -308,13 +308,16 @@ independent identities. Never reinterpret an old artifact as a new format.
   Send the whole set with its condition and root to `runs.respond`.
   Include any new input in the same command. The result reports each
   resolution and whether the Run is resuming, stopping or finished.
-- Start, Steer and Respond are unary admissions. After a lost reply,
+- Start, Steer, Respond and Cancel are unary admissions. After a lost reply,
   inspect `commands.get` under the original scope, method and key. Verify
   the history before following the admitted Run through `sessions.watch`.
   A receipt can survive removal of the work it originally identified.
-- `runs.cancel` takes the targeted Run and its current cancel condition.
-  `requested` and `alreadyStopping` still require observation. Inspect
-  the outcome for `alreadyEnded` or read the settled Run with `runs.get`.
+- `runs.cancel` takes the targeted Run and its current cancel condition. An
+  accepted stop follows its Run until the Run has ended, through a pause, an
+  answer or a restart. A later stop of the same Run joins it. `waitMs` bounds
+  how long the reply waits for the end. `alreadyEnded` carries the outcome,
+  which is only `canceled` when the stop won. `requested` means that the Run
+  is still ending: follow it, or repeat the key to wait again.
 - `goals.start` compares `slotVersion` and requires the observed `GoalTarget`
   in `replace` when replacing a Goal. Subsequent Goal commands target its
   ID and version under the same history. `Goal.actions` reports transitions
@@ -396,17 +399,22 @@ the selected model from current defaults or use a result as a start request.
 Read `current.start` and the active root's `actions` with their conditions.
 A Goal may wait for an existing manual root. Both Goal activation and root
 commit check maintenance, unresolved effects and project availability.
-An idle Session can reject work with `effect_unresolved`. Never infer permission
-from the absence of an active Run. An empty `projects.update` is invalid
-before admission, while an explicit unchanged field is a valid intent.
+Never infer permission from the absence of an active Run. An empty
+`projects.update` is invalid before admission, while an explicit unchanged
+field is a valid intent.
 
-For an unconfirmed model dispatch, `runs.get` reports a `modelCall` effect
-with an `Invocation` subject. Use its ID as `invocations.attempts.callId`
-and check the provider's records before considering another request.
-A `process` subject identifies an execution process. Process termination
-alone cannot settle a model exchange. Restart and observation never replay
-a request or clear uncertainty. An adapter that proves the request never
-left the client can settle it without a physical attempt or a Session hold.
+`current.unresolved` lists the Tool calls that may have taken effect and that
+the user has not checked. An idle Session holding one refuses `runs.start`,
+Goal activation, rollback, deletion and replacement by an import with
+`effect_unresolved`. Name the calls to the user and send their IDs to
+`sessions.acknowledgeEffects` once they are checked. That releases the Session.
+The outcome of the calls stays unknown to the user and the model.
+
+A model call that lost its reply has failed for its Run and holds nothing.
+`invocations.attempts` keeps the physical attempt `unknown`, so check the
+provider's records before considering another request. Restart and observation
+never replay a request. An adapter that proves the request never left the
+client can settle it without a physical attempt.
 
 `runs.get.localCallsUsed` counts the physical model attempts admitted in this
 store for the Run. Archive restore keeps historical steps, active time and
@@ -550,7 +558,7 @@ through the original command receipt. A restored input is never sent
 automatically. Uncertain file effects block further writes until reconciled.
 
 `history.export` freezes an idle session and returns a content reference.
-The `archive` format (`flame.session`, revision `flame.archive.3`) contains
+The `archive` format (`flame.session`, revision `flame.archive.4`) contains
 the complete continuation graph. It retains item-specific fields, proposals,
 citations and usage evidence needed by the original owners. A Plan keeps its
 recorded author, which the destination need not have installed. Portable model

@@ -67,7 +67,7 @@ func newForkSnapshotProjection(
 		runByID:     runByID,
 		runIDs:      make(map[identity.RunID]identity.RunID, len(boundary.RunIDs)),
 		itemIDs:     make(map[identity.ItemID]identity.ItemID),
-		forked: ForkMaterial{Basis: source.Basis, Origin: ForkOrigin{SessionID: source.Session.ID(), HistoryID: source.Basis.HistoryID, ThroughRunID: boundary.RunID},
+		forked: ForkMaterial{Origin: ForkOrigin{SessionID: source.Session.ID(), HistoryID: source.Info.HistoryID, ThroughRunID: boundary.RunID},
 			HistorySnapshot: HistorySnapshot{Session: child, Messages: boundary.Messages},
 		},
 	}

@@ -19,6 +19,7 @@ import (
 type Runtime interface {
 	runworkflow.Runtime
 	CreateSession(context.Context, string) (conversation.Session, error)
+	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	Resolve(context.Context, string) (workspace.Workspace, error)
@@ -79,17 +80,32 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 		cancel(nil)
 	}()
 	view := newProjection(context.WithoutCancel(turn), session)
-	err = runworkflow.Execute(turn, runworkflow.Invocation{
-		Runtime: a.runtime, Renderer: view, ReplayPolicy: a.replay,
-		Start: authoring.RunStartParameters{SessionID: id, Options: a.options}, Input: input,
-		AnswerInterrupts: func(ctx context.Context, interrupts []conversation.Interrupt) (conversation.InterruptDecisions, error) {
-			answers, err := view.answerInterrupts(ctx, interrupts)
-			if errors.Is(err, errPermissionCancelled) {
-				cancel(err)
-			}
-			return answers, err
-		},
-	})
+	run := func() error {
+		return runworkflow.Execute(turn, runworkflow.Invocation{
+			Runtime: a.runtime, Renderer: view, ReplayPolicy: a.replay,
+			Start: authoring.RunStartParameters{SessionID: id, Options: a.options}, Input: input,
+			AnswerInterrupts: func(ctx context.Context, interrupts []conversation.Interrupt) (conversation.InterruptDecisions, error) {
+				answers, err := view.answerInterrupts(ctx, interrupts)
+				if errors.Is(err, errPermissionCancelled) {
+					cancel(err)
+				}
+				return answers, err
+			},
+		})
+	}
+	err = run()
+	if errors.Is(err, conversation.ErrSessionHeld) {
+		checked, checkErr := a.continueHeld(turn, view, id)
+		switch {
+		case errors.Is(checkErr, errPermissionCancelled):
+			return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
+		case checkErr != nil:
+			return nil, runtimeError(checkErr)
+		case !checked:
+			return &acp.PromptResponse{StopReason: acp.StopReasonRefusal}, nil
+		}
+		err = run()
+	}
 	if err == nil {
 		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
 	}
@@ -111,6 +127,22 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 		}
 	}
 	return nil, runtimeError(err)
+}
+
+// continueHeld releases the Session once the user has checked the actions that
+// hold it.
+func (a *agent) continueHeld(ctx context.Context, view *projection, id string) (bool, error) {
+	snapshot, err := a.runtime.GetSession(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	held := snapshot.Session
+	checked, err := view.confirmChecked(ctx, held.Unresolved)
+	if err != nil || !checked {
+		return false, err
+	}
+	_, err = a.runtime.AcknowledgeEffects(ctx, held)
+	return err == nil, err
 }
 
 func promptInput(prompt []acp.ContentBlock) ([]protocol.InputBlock, error) {

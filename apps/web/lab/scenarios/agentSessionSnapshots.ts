@@ -1,5 +1,7 @@
 import type {
   Citation,
+  Effect,
+  FailureData,
   ToolID,
   Item,
   Run,
@@ -101,6 +103,33 @@ export function toolBody(
     ...(fields.problem
       ? { problem: { code: "tool_rejected", message: fields.problem, recovery: "review" } }
       : {}),
+  };
+}
+
+/** A call whose reply never came, so it may have taken effect. */
+export function unanswered(id: string, body: ReturnType<typeof toolBody>): Item {
+  const problem: FailureData = {
+    code: "outcome_unknown",
+    message:
+      "tool call may have taken effect, but its result is unknown: the command did not stop in time",
+    recovery: "lookup",
+  };
+  const effect: Effect = {
+    id,
+    kind: "toolCall",
+    title: body.title,
+    target: body.target,
+    state: "unknown",
+    subject: { type: "Item", id },
+    updatedAt: CREATED_AT,
+    problem,
+  };
+  return {
+    ...item(id),
+    kind: "tool",
+    state: "failed",
+    finishedAt: CREATED_AT,
+    body: { ...body, problem, effects: [effect] },
   };
 }
 
@@ -979,7 +1008,7 @@ export function evidenceTimeline(searchArrivesLater: boolean) {
     items: [reply],
     run: run("finished", {
       finishedAt: CREATED_AT,
-      outcome: { unresolved: [], kind: "completed" },
+      outcome: { kind: "completed" },
     }),
   });
   return {
@@ -1088,7 +1117,7 @@ export function streamedReplyTimeline(report: boolean) {
   const finished = run("finished", {
     ...basis,
     finishedAt: "2026-07-31T08:01:20.000Z",
-    outcome: { unresolved: [], kind: "completed" },
+    outcome: { kind: "completed" },
   });
   return {
     before: {
@@ -1645,13 +1674,12 @@ const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: Run
   {
     id: "run_fan_ok",
     summary: "Check the module graph",
-    outcome: { unresolved: [], kind: "completed" },
+    outcome: { kind: "completed" },
   },
   {
     id: "run_fan_err",
     summary: "Rebuild the provider fixtures",
     outcome: {
-      unresolved: [],
       kind: "failed",
       problem: {
         code: "tool_failed",
@@ -1664,7 +1692,6 @@ const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: Run
     id: "run_fan_canceled",
     summary: "Survey the CLI surface",
     outcome: {
-      unresolved: [],
       kind: "canceled",
       detail: "Stopped once the answer was already known.",
     },
@@ -1672,7 +1699,7 @@ const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: Run
   {
     id: "run_fan_trace",
     summary: "Trace every call path",
-    outcome: { unresolved: [], kind: "canceled", detail: "The user canceled this delegation." },
+    outcome: { kind: "canceled", detail: "The user canceled this delegation." },
   },
 ];
 
@@ -1711,15 +1738,13 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, RESPONSE],
   },
   "history-paged": {
-    runs: [
-      run("finished", { finishedAt: CREATED_AT, outcome: { unresolved: [], kind: "completed" } }),
-    ],
+    runs: [run("finished", { finishedAt: CREATED_AT, outcome: { kind: "completed" } })],
     items: [RESPONSE],
     earlierPage: { cursor: "visual-earlier-page", items: [PROMPT] },
   },
@@ -1824,7 +1849,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, RESPONSE],
@@ -1850,7 +1875,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
         outcome: {
-          unresolved: [],
           kind: "canceled",
           detail: "Stopped after the requested review.",
         },
@@ -1868,7 +1892,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
         outcome: {
-          unresolved: [],
           kind: "failed",
           problem: {
             code: "provider_rejected",
@@ -1885,7 +1908,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
         outcome: {
-          unresolved: [],
           kind: "failed",
           problem: {
             code: "provider_rejected",
@@ -1901,16 +1923,37 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "lost", lossReason: "restart" },
+        outcome: { kind: "lost", lossReason: "restart" },
       }),
     ],
     items: [PROMPT],
+  },
+  "unknown-outcome": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "lost", lossReason: "unresolvedEffects" },
+      }),
+    ],
+    items: [
+      PROMPT,
+      unanswered("item_publish", toolBody("shell", { arguments: { command: "npm publish" } })),
+      unanswered(
+        "item_push",
+        toolBody("shell", {
+          arguments: {
+            description: "Push the release tag",
+            command: "git push origin v2.4.0",
+          },
+        }),
+      ),
+    ],
   },
   "cwd-missing": {
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, RESPONSE],
@@ -1985,7 +2028,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, LONG_RESPONSE],
@@ -1994,7 +2037,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: LONG_CONVERSATION,
@@ -2003,7 +2046,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, message("assistant", "item_reading_blocks", READING_BLOCKS_MARKDOWN)],
@@ -2012,7 +2055,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, message("assistant", "item_code_reading", CODE_READING_MARKDOWN)],
@@ -2021,7 +2064,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2043,7 +2086,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, message("assistant", "item_table_reading", TABLE_READING_MARKDOWN)],
@@ -2052,7 +2095,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2072,7 +2115,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, CALLOUT_RESPONSE],
@@ -2081,7 +2124,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, MATH_RESPONSE],
@@ -2180,7 +2223,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:05.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2198,7 +2241,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:06.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2216,7 +2259,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:06.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2238,7 +2281,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:05.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2257,7 +2300,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:04.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [PROMPT, GLOB_CALL, MEMORY_CALL, TOOL_SEARCH_CALL, RESPONSE],
@@ -2267,7 +2310,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2286,7 +2329,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:01.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       }),
     ],
     items: [
@@ -2334,7 +2377,7 @@ export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
       return run("finished", {
         ...value,
         finishedAt: "2026-07-31T08:00:07.000Z",
-        outcome: { unresolved: [], kind: "completed" },
+        outcome: { kind: "completed" },
       });
     return value;
   });
@@ -2349,6 +2392,12 @@ export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
       : value,
   );
   return snapshot;
+}
+
+export function unresolvedEffects(items: readonly Item[]): Effect[] {
+  return items.flatMap(({ body }) =>
+    body.type === "tool" ? body.effects.filter((effect) => !effect.acknowledgedAt) : [],
+  );
 }
 
 export function projectRuntimeAgentSnapshot({
@@ -2368,11 +2417,18 @@ export function projectRuntimeAgentSnapshot({
         requests,
       }
     : null;
+  const unresolved = unresolvedEffects(items);
   return {
     ...snapshot,
     historyId: SCOPE.historyId,
     openSet,
-    start: !root || root.status === "finished" ? ACTION : DISABLED,
+    start:
+      root && root.status !== "finished"
+        ? DISABLED
+        : unresolved.length
+          ? { allowed: false, reason: "effect_unresolved" }
+          : ACTION,
+    unresolved,
     media: new Map(),
     beforeItems: earlierPage?.cursor,
     runs: runs.map((value) => ({ ...runtimeRun(value), contextTokens: VISUAL_CONTEXT_TOKENS })),

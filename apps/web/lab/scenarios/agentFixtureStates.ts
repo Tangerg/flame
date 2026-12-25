@@ -13,6 +13,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "error", title: { en: "Error", "zh-CN": "错误" } },
   { id: "provider-error", title: { en: "Provider error", "zh-CN": "模型服务错误" } },
   { id: "recovery", title: { en: "Recovery", "zh-CN": "恢复" } },
+  { id: "unknown-outcome", title: { en: "Unknown outcome", "zh-CN": "结果未知" } },
   { id: "cwd-missing", title: { en: "Folder gone", "zh-CN": "目录缺失" } },
   { id: "delegated", title: { en: "Delegated tree", "zh-CN": "委派树" } },
   { id: "long-content", title: { en: "Long content", "zh-CN": "长内容" } },

@@ -91,7 +91,6 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 			case sessions.TrajectoryRun:
 				row.RunID = pos.ID
 				row.Summary = string(presentRunStatus(source.State()))
-				row.Effects = presentEffects(source.Run)
 				row.Evidence = []protocol.Ref{{Type: "Run", ID: pos.ID}}
 				if export {
 					out.Runs = append(out.Runs, s.presentWork(tx, source.RunRecord, s.runStreams.ControlState(source.Run)))

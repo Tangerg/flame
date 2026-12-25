@@ -67,7 +67,7 @@ func (e *Endpoint) replayOperation(ctx context.Context, method *Method, paramete
 		return nil
 	}
 	call := keyedCall{replay: e.idempotency, content: e.store, method: method, key: key, fingerprint: parameters.fingerprint, admit: admit}
-	if method.dispatchLoss != nil {
+	if method.external {
 		return e.observeExternal(ctx, call, parameters.value, wait)
 	}
 	return method.ownedReplay(e.target, ctx, parameters.value, call)
@@ -281,14 +281,14 @@ func (e *Endpoint) operationFingerprint(name Name, canonical []byte) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, loss protocol.ProblemKind, apply func(*Handler, context.Context, P) (*T, error)) {
+func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, apply func(*Handler, context.Context, P) (*T, error)) {
 	meta.Result = reflect.TypeFor[*T]()
 
-	registry.external(meta, loss, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+	registry.external(meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, call.dispatch, func(work context.Context) ([]byte, error) {
 			value, err := apply(owner, work, in)
 			if err != nil {
-				if projectError(err).Problem().Recovery == protocol.RecoverLookup {
+				if projectError(err).Problem().Undecided() {
 					return nil, err
 				}
 				return encodeAcknowledgement(err)
@@ -299,7 +299,7 @@ func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, loss
 			if err != operation.ErrOutcomePending {
 				call.reportUnconfirmed(ctx, err)
 			}
-			return failed(projectError(loss))
+			return failed(projectError(protocol.ErrDispatchUnconfirmed))
 		}
 		return call.result(ctx, payload, err)
 	})

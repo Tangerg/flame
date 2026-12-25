@@ -38,15 +38,13 @@ export function Composer({
   const hasImages = composer.useHasImages();
   const warningId = useId();
   const { allowed: agentCanSend, reason } = useAgentInputAvailability();
-  const waiting = reason === "run_waiting";
+  // The conversation or the tray already shows what these wait for.
+  const explained = reason === "run_waiting" || reason === "effect_unresolved";
   const imageWarning =
     rejectingModel && hasImages
       ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
       : undefined;
-  const warning =
-    imageWarning ??
-    // The banner above says that this Session is closed, and where to go on.
-    (reason === "effect_unresolved" ? undefined : (describeFailureCode(reason) ?? reason));
+  const warning = imageWarning ?? describeFailureCode(reason) ?? reason;
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
@@ -101,7 +99,7 @@ export function Composer({
           input: inputRef,
           offerStarters: initial && !draftLoading,
           agentCanSend,
-          waiting,
+          waiting: reason === "run_waiting",
           acceptsImages,
           rejectsImages: Boolean(rejectingModel),
           warningId: warning ? warningId : undefined,
@@ -145,7 +143,7 @@ export function Composer({
           id={warningId}
           role="status"
           className={
-            waiting && !imageWarning ? "sr-only" : stylex.props(composerStyles.warning).className
+            explained && !imageWarning ? "sr-only" : stylex.props(composerStyles.warning).className
           }
         >
           {warning}

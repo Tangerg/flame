@@ -67,7 +67,7 @@ export const en: Record<string, string> = {
   "loss.waitingStateUnavailable": "The pending request couldn’t be restored.",
   "loss.configurationChanged":
     "This run’s configuration changed while it was waiting.",
-  "loss.unresolvedEffects": "Some external actions have unconfirmed results.",
+  "loss.unresolvedEffects": "The result of an action is unknown.",
   "loss.unresolvedModelCall":
     "We couldn’t confirm whether the model finished responding.",
   "image.alt": "Recorded {{mime}} image",

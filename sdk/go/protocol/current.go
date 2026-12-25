@@ -21,6 +21,7 @@ type Current struct {
 	Plan        *PlanRef      `json:"plan,omitzero"`
 	Goal        *Goal         `json:"goal,omitzero"`
 	Maintenance *Maintenance  `json:"maintenance,omitzero"`
+	Unresolved  []Effect      `json:"unresolved"`
 }
 
 type PlanRef struct {
@@ -97,10 +98,13 @@ const (
 )
 
 type Effect struct {
-	ID        string       `json:"id"`
-	Kind      string       `json:"kind"`
-	State     EffectState  `json:"state"`
-	Subject   *Ref         `json:"subject,omitzero"`
-	UpdatedAt time.Time    `json:"updatedAt"`
-	Problem   *FailureData `json:"problem,omitzero"`
+	ID             string       `json:"id"`
+	Kind           string       `json:"kind"`
+	Title          string       `json:"title,omitempty"`
+	Target         string       `json:"target,omitempty"`
+	State          EffectState  `json:"state"`
+	Subject        *Ref         `json:"subject,omitzero"`
+	UpdatedAt      time.Time    `json:"updatedAt"`
+	AcknowledgedAt time.Time    `json:"acknowledgedAt,omitzero"`
+	Problem        *FailureData `json:"problem,omitzero"`
 }

@@ -110,7 +110,7 @@ func NewGet(reader GoalReader) (toolcontract.Tool, error) {
 		return nil, fmt.Errorf("%s: Goal reader is required", builtincontract.GetGoal)
 	}
 	return toolcontract.NewFunc[getArgs, goalResult](
-		toolcontract.FuncConfig{Name: string(builtincontract.GetGoal), Description: getDescription},
+		toolcontract.FuncConfig{Name: string(builtincontract.GetGoal), Description: getDescription, Effect: toolcontract.EffectSafe},
 		(&getter{goals: reader}).get,
 	)
 }

@@ -149,6 +149,7 @@ func assembleRuns(
 		AcceptedSubtreeCancellations:       cfg.stores.AcceptedContinuations,
 		SubtreeCancellationRestorer:        execution.executor,
 		Terminations:                       foundation.sessions,
+		Acceptances:                        cfg.stores.CommandAcceptances,
 		Sessions:                           foundation.sessions,
 		Interrupts:                         cfg.stores.Interrupts,
 		Checkpoints:                        runSegmentEffects,

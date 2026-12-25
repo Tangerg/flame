@@ -465,6 +465,10 @@ func (a *app) submit() {
 		return
 	}
 	if !message.HasInput() {
+		if a.lifecycle.state.current.Held() {
+			a.lifecycle.continueHeld(func() { a.runs.drainQueue() })
+			return
+		}
 		a.sendNextQueued()
 		return
 	}
@@ -490,8 +494,8 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.message(errSessionRequiredForPrompt.Error())
 		return
 	}
-	if a.lifecycle.state.current.Sealed() {
-		a.message("this session can't take new messages · " + firstKey(a.keys.application, newSession) + " starts another with this draft")
+	if a.lifecycle.state.current.Held() {
+		a.continueWith(message)
 		return
 	}
 	commandID := mutation.NewCommandID()
@@ -515,6 +519,22 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 	if !a.runs.drainQueue() {
 		a.runs.syncQueue()
 	}
+}
+
+func (a *app) continueWith(message authoring.Message) {
+	draft, err := a.composer.message()
+	if err != nil {
+		a.message(err.Error())
+		return
+	}
+	a.lifecycle.continueHeld(func() {
+		current, err := a.composer.message()
+		if err != nil || !current.Equal(draft) {
+			a.message("continued the session, kept the edited draft unsent")
+			return
+		}
+		a.dispatchPrompt(message)
+	})
 }
 
 func (a *app) sendNextQueued() {

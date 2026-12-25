@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -176,6 +177,15 @@ func (t *TranscriptStore) List(ctx context.Context, sessionID identity.SessionID
 	return t.listMatching(ctx, "h.session_id=?", sessionID)
 }
 
+// Unresolved lists the calls that hold the Session.
+func (t *TranscriptStore) Unresolved(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
+	return t.listMatching(ctx, `h.session_id=? AND `+unknownOutcome+` AND json_type(payload, '$.acknowledgedAt') IS NULL`, sessionID)
+}
+
+func (t *TranscriptStore) UnknownOutcomes(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]transcript.Item, error) {
+	return t.listMatching(ctx, `h.session_id=? AND h.run_id=? AND `+unknownOutcome, sessionID, runID)
+}
+
 func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
 	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]transcript.Item, error) {
 		rows, err := t.db.connection(ctx).QueryContext(ctx, `SELECT `+storedTranscriptColumns+` `+storedTranscriptFrom+`
@@ -205,6 +215,8 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 }
 
 const recordedToolSource = `json_extract(payload, '$.tool.source')`
+
+const unknownOutcome = `json_extract(payload, '$.failure.kind') = '` + string(tool.FailureUnknown) + `'`
 
 const completedToolResult = `json_extract(payload, '$.kind') = 'toolCall'
 	AND json_extract(payload, '$.status') = 'completed'

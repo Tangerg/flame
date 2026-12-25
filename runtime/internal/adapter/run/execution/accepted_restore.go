@@ -78,7 +78,7 @@ func acceptedReleaseBoundary(cut interactionHandoff, tree scoperun.TreeInspectio
 		}
 		unmatched--
 		prior, found := cut.progress[snapshot.ID]
-		if !found || snapshot.Usage.PreparedEffects != prior.PreparedEffects || hasUnknownEffects(snapshot) {
+		if !found || snapshot.Usage.PreparedEffects != prior.PreparedEffects || len(unresolvedEffects(snapshot)) > 0 {
 			return fmt.Errorf("%w: accepted tree advanced beyond its handoff", runs.ErrExecutorStateLost)
 		}
 		if prior.Status.Terminal() {

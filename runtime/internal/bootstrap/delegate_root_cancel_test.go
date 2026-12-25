@@ -61,7 +61,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	if root.Run.Outcome == nil || root.Run.Outcome.Kind != runoutcome.Canceled || root.Run.Outcome.Detail != request.Reason ||
-		len(root.Run.Outcome.Unresolved) != 0 {
+		len(root.Effects) != 0 {
 		t.Fatalf("the root did not retain its cancellation: %+v", root.Run.Outcome)
 	}
 
@@ -82,7 +82,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 			t.Fatal(childErr)
 		}
 		if child.Run.Outcome == nil || child.Run.Outcome.Kind != runoutcome.Canceled || child.Run.Outcome.Detail != request.Reason ||
-			len(child.Run.Outcome.Unresolved) != 0 || child.Run.FinishedAt.After(root.Run.FinishedAt) {
+			len(child.Effects) != 0 || child.Run.FinishedAt.After(root.Run.FinishedAt) {
 			t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Run.Outcome)
 		}
 	}
@@ -161,6 +161,53 @@ func TestCancelingOneChildMidReplyLeavesItsParentRunning(t *testing.T) {
 	}
 	if _, _, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after the cancel"}}, nil); err != nil {
 		t.Fatalf("start after canceling one child = %v, want the Session to continue", err)
+	}
+}
+
+func TestCancelingBothChildrenAtOnceLeavesTheirParentRunning(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	childEntered := make(chan string, 2)
+	ctx := t.Context()
+	host, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered}.Call)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel both children",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both children"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		select {
+		case <-childEntered:
+		case <-time.After(lifecycleWaitBudget(t)):
+			t.Fatal("a delegated child did not reach its provider call")
+		}
+	}
+	listed, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stops := make(map[string]<-chan stopReply)
+	for _, run := range listed.Data {
+		if run.ParentRunID == started.RunID {
+			stops[run.ID] = stopAside(ctx, host, cancelRequest(t, api, run.ID, "neither is needed"), stopKey(fixtureCommandKey(run.ID)))
+		}
+	}
+	if len(stops) != 2 {
+		t.Fatalf("the parent has %d running children, want both", len(stops))
+	}
+	for id, stop := range stops {
+		reply, err := awaitStop(t, stop)
+		requireStopEnded(t, reply, err, id, runoutcome.Canceled, "neither is needed")
+	}
+	awaitBoundary(t, events, "the parent of two canceled children")
+	root, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || root.Run.Outcome == nil || root.Run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("canceling both children ended their parent: %+v, %v", root, err)
 	}
 }
 

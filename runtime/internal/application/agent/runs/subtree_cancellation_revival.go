@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -30,39 +28,6 @@ func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) 
 		default:
 			return fmt.Errorf("runs: revive accepted cancellation of %q: %w", value.TargetRunID, err)
 		}
-	}
-	return nil
-}
-
-func (c *Cancellations) SettleAcceptedSubtreeCancellation(ctx context.Context, ref ExecutorRef, rootRunID, targetRunID identity.RunID) error {
-	cleanupCtx, cancel := runCleanupContext(ctx)
-	defer cancel()
-	values, err := c.acceptedSubtreeCancellations.SubtreeCancellations(cleanupCtx, rootRunID)
-	if err != nil {
-		return err
-	}
-	if len(values) == 0 || values[0].TargetRunID != targetRunID {
-		return nil
-	}
-	accepted := values[0]
-	if accepted.SessionID != ref.SessionID || accepted.Pending.ExecutorID != ref.ExecutorID {
-		return ErrInvalidExecutorRef
-	}
-	if live, ok := c.segments.registry.Running(rootRunID); ok {
-		if live.record.ExecutorID != ref.ExecutorID || len(accepted.Segments) == 0 ||
-			live.record.SegmentID != accepted.Segments[len(accepted.Segments)-1].SegmentID {
-			return ErrInvalidExecutorRef
-		}
-		if err := live.owner.awaitActivation(cleanupCtx); err != nil {
-			return &CancellationSettlementError{Cause: err}
-		}
-		if err := c.acceptedSubtreeCancellations.DeleteSubtreeCancellation(cleanupCtx, rootRunID, targetRunID); err != nil {
-			return &CancellationSettlementError{Cause: err}
-		}
-		return nil
-	}
-	if err := c.reviveAcceptedSubtreeCancellation(cleanupCtx, accepted); err != nil {
-		return &CancellationSettlementError{Cause: err}
 	}
 	return nil
 }
@@ -93,7 +58,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 	}
 	if revival.root.State().IsTerminal() {
 		ref := ExecutorRef{SessionID: revival.accepted.SessionID, ExecutorID: revival.accepted.Pending.ExecutorID}
-		if err := c.SettleRootCancellation(ctx, ref, revival.root.ID()); err != nil {
+		if err := c.releaseExecutor(ctx, ref); err != nil {
 			return err
 		}
 		return revival.retire(ctx, c.acceptedSubtreeCancellations)
@@ -154,7 +119,9 @@ func (c *Cancellations) acceptedSubtreeRevival(ctx context.Context, accepted Acc
 func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, revival *acceptedSubtreeRevival) error {
 	accepted := revival.accepted
 	target, found := runByID(revival.tree, accepted.TargetRunID)
-	if !found || !target.Canceled() || target.Lineage().RootRunID() != revival.root.ID() {
+	ending, _ := target.Ending()
+	canceled, decided := ending.(rundomain.Canceled)
+	if !found || !decided || target.Lineage().RootRunID() != revival.root.ID() {
 		return errors.New("runs: accepted cancellation target is missing its terminal decision")
 	}
 	rootMember := accepted.Pending.Root()
@@ -166,7 +133,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	if err != nil {
 		return err
 	}
-	revival.request, err = newWaitingSubtreeCancellationRequest(continuation, accepted.targetMemberID())
+	revival.request, err = newWaitingSubtreeCancellationRequest(continuation, accepted.targetMemberID(), canceled.Detail)
 	if err != nil {
 		return err
 	}

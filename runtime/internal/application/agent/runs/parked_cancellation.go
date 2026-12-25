@@ -4,71 +4,54 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
+	"log/slog"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-// Claiming the Session before resolving the open interrupt linearizes cancel
-// against resume: whichever command owns the Session decides the one durable
-// transition.
-func (c *Cancellations) cancelParkedRoot(ctx context.Context, cmd CancelCommand, sessionID identity.SessionID) (CancelResult, error) {
-	releaseSession, ok, leaseErr := c.admission.AcquireSession(ctx, sessionID)
-	if leaseErr != nil {
-		return CancelResult{}, leaseErr
+// Claiming the Session before reading the Run linearizes cancel against
+// resume: whichever command owns the Session decides the one durable transition.
+func (c *Cancellations) cancelParkedRoot(ctx context.Context, root rundomain.Run, reason string) error {
+	releaseSession, ok, err := c.admission.AcquireSession(ctx, root.SessionID())
+	if err != nil {
+		return err
 	}
 	if !ok {
-		return CancelResult{}, rundomain.ErrSessionBusy
+		return errRunMoved
 	}
 	defer releaseSession()
 
-	pending, found, err := c.interrupts.Get(ctx, cmd.RunID)
+	parked, found, err := c.runs.Run(ctx, root.ID())
 	if err != nil {
-		return CancelResult{}, err
+		return err
+	}
+	if !found || parked.State() != rundomain.Waiting {
+		return errRunMoved
+	}
+	pending, found, err := c.interrupts.Get(ctx, root.ID())
+	if err != nil {
+		return err
 	}
 	if !found {
-		refreshed, exists, lookupErr := c.runs.Run(ctx, cmd.RunID)
-		switch {
-		case lookupErr != nil:
-			return CancelResult{}, lookupErr
-		case !exists:
-			return CancelResult{}, fmt.Errorf("%w: %q", ErrRunNotFound, cmd.RunID)
-		case refreshed.State().IsTerminal():
-			return CancelResult{}, terminalCancellationRefusal{TerminalCancellationRefusal(refreshed)}
-		default:
-			return CancelResult{}, fmt.Errorf("runs: run %q is %s but has no open interrupt", cmd.RunID, refreshed.State())
-		}
+		return fmt.Errorf("runs: waiting root Run %q has no open interrupt", root.ID())
 	}
-	terminal, err := c.terminations.CommitParkedTermination(
-		ctx, sessionID, pending, c.segments.publications.nowUTC(), rundomain.Canceled{Detail: cmd.Reason}, cmd.Receipt,
-	)
-	if err != nil {
-		return CancelResult{}, err
+	if err := c.terminations.CommitParkedTermination(
+		ctx, root.SessionID(), pending, c.segments.publications.nowUTC(), rundomain.Canceled{Detail: reason},
+	); err != nil {
+		return err
 	}
-	ref := ExecutorRef{SessionID: sessionID, ExecutorID: pending.ExecutorID}
-	if err := c.SettleRootCancellation(ctx, ref, cmd.RunID); err != nil {
-		return CancelResult{}, err
+	if err := c.releaseExecutor(ctx, ExecutorRef{SessionID: root.SessionID(), ExecutorID: pending.ExecutorID}); err != nil {
+		slog.ErrorContext(ctx, "runs: canceled Run keeps its executor", telemetry.RunID(root.ID()), telemetry.Error(err))
 	}
-	return rootCancelResult(terminal)
+	return nil
 }
 
-func (c *Cancellations) SettleRootCancellation(ctx context.Context, ref ExecutorRef, runID identity.RunID) error {
-	if ref.SessionID.IsZero() || ref.ExecutorID == "" || runID.IsZero() {
-		return ErrInvalidExecutorRef
-	}
-	cleanupCtx, cancel := runCleanupContext(ctx)
+func (c *Cancellations) releaseExecutor(ctx context.Context, ref ExecutorRef) error {
+	ctx, cancel := runCleanupContext(ctx)
 	defer cancel()
-	if live, found := c.segments.registry.Get(runID); found {
-		if live.record.ExecutorID != ref.ExecutorID {
-			return ErrInvalidExecutorRef
-		}
-		if err := live.owner.wait(cleanupCtx); err != nil {
-			return &CancellationSettlementError{Cause: err}
-		}
-	}
-	if err := c.releases.Release(cleanupCtx, ref); err != nil && !errors.Is(err, ErrExecutorNotLive) {
-		return &CancellationSettlementError{Cause: fmt.Errorf("release canceled executor %q: %w", ref.ExecutorID, err)}
+	if err := c.releases.Release(ctx, ref); err != nil && !errors.Is(err, ErrExecutorNotLive) {
+		return fmt.Errorf("runs: release executor %q: %w", ref.ExecutorID, err)
 	}
 	return nil
 }

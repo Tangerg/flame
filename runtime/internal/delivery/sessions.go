@@ -7,20 +7,21 @@ import (
 )
 
 const (
-	SessionsList          Name = "sessions.list"
-	SessionsGet           Name = "sessions.get"
-	sessionsSnapshot      Name = "sessions.snapshot"
-	SessionsWatch         Name = "sessions.watch"
-	SessionsCreate        Name = "sessions.create"
-	SessionsSetFavorite   Name = "sessions.setFavorite"
-	SessionsSetDefaults   Name = "sessions.setDefaults"
-	SessionsUpdate        Name = "sessions.update"
-	SessionsDelete        Name = "sessions.delete"
-	sessionsFork          Name = "history.fork"
-	sessionsRollback      Name = "history.rollback"
-	historyExport         Name = "history.export"
-	historyPreviewRestore Name = "history.previewRestore"
-	historyRestore        Name = "history.restore"
+	SessionsList               Name = "sessions.list"
+	SessionsGet                Name = "sessions.get"
+	sessionsSnapshot           Name = "sessions.snapshot"
+	SessionsWatch              Name = "sessions.watch"
+	SessionsCreate             Name = "sessions.create"
+	SessionsSetFavorite        Name = "sessions.setFavorite"
+	SessionsSetDefaults        Name = "sessions.setDefaults"
+	SessionsUpdate             Name = "sessions.update"
+	SessionsDelete             Name = "sessions.delete"
+	SessionsAcknowledgeEffects Name = "sessions.acknowledgeEffects"
+	sessionsFork               Name = "history.fork"
+	sessionsRollback           Name = "history.rollback"
+	historyExport              Name = "history.export"
+	historyPreviewRestore      Name = "history.previewRestore"
+	historyRestore             Name = "history.restore"
 )
 
 func registerSessions(registry *Registry) {
@@ -73,8 +74,13 @@ func registerSessions(registry *Registry) {
 
 	registry.command(MethodMeta{
 		Name: SessionsDelete, GoName: "DeleteSession",
-		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrMaintenancePending, protocol.ErrSessionBusy}, Result: reflect.TypeFor[*protocol.Removed](),
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrMaintenancePending, protocol.ErrSessionBusy, protocol.ErrEffectUnresolved}, Result: reflect.TypeFor[*protocol.Removed](),
 	}, atomicReplay((*Handler).commitDeleteSession))
+
+	registry.command(MethodMeta{
+		Name: SessionsAcknowledgeEffects, GoName: "AcknowledgeEffects",
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrMaintenancePending}, Result: reflect.TypeFor[*protocol.AcknowledgedEffects](),
+	}, atomicReplay((*Handler).commitAcknowledgement))
 
 	historyErrors := []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrVersionConflict,
@@ -91,8 +97,8 @@ func registerSessions(registry *Registry) {
 		protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrHistoryChanged,
 		protocol.ErrSessionBusy,
 		protocol.ErrBoundaryInvalid, protocol.ErrBindingInvalid, protocol.ErrWorkspaceChanged, protocol.ErrContentGone,
-	}}, protocol.ErrEffectUnresolved, (*Handler).replayFork)
-	registry.external(MethodMeta{Name: sessionsRollback, GoName: "RollbackHistory", Result: reflect.TypeFor[*protocol.RollbackResult](), Errors: historyErrors}, protocol.ErrEffectUnresolved, (*Handler).replayRollback)
+	}}, (*Handler).replayFork)
+	registry.external(MethodMeta{Name: sessionsRollback, GoName: "RollbackHistory", Result: reflect.TypeFor[*protocol.RollbackResult](), Errors: historyErrors}, (*Handler).replayRollback)
 	registry.command(MethodMeta{Name: historyExport, GoName: "ExportHistory", Result: reflect.TypeFor[*protocol.Exported](),
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrSessionBusy, protocol.ErrExportTooLarge, protocol.ErrRendererUnavailable, protocol.ErrArchiveInvalid, protocol.ErrContentGone},
 		CapabilityRules: append(requires(protocol.FeatureSessionExport), descendantsRequireChildRuns("includeChildren")...),

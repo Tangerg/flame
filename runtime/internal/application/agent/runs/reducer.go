@@ -203,14 +203,8 @@ func (r *reducer) applyUserInputs(applied UserInputsApplied) (reduction, error) 
 }
 
 func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
-	if _, lost := ended.Ending.(run.Lost); len(r.modelCalls) > 0 && !lost {
-		return reduction{}, fmt.Errorf(
-			"%w: segment ended with %d unsettled model calls",
-			errExecutorContract,
-			len(r.modelCalls),
-		)
-	}
-	modelInvocations, err := r.closeLostModelCalls(ended.Ending)
+	ending := r.settledEnding(ended.Ending)
+	modelInvocations, err := r.closeModelCalls()
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
 	}
@@ -220,10 +214,10 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 		return reduction{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
 	}
 	out.commit.ModelInvocations = modelInvocations
-	if err := r.abandonTools(&out, ended.Ending); err != nil {
+	if err := r.abandonTools(&out, ending, ended.unknownCalls); err != nil {
 		return reduction{}, fmt.Errorf("%w: abandon tools: %w", errReducerInvariant, err)
 	}
-	terminal, err := r.finishedRun(ended.Ending, ended.unresolvedEffects)
+	terminal, err := r.finishedRun(ending)
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: segment end: %w", errExecutorContract, err)
 	}
@@ -231,11 +225,9 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	return out, nil
 }
 
-func (r *reducer) synthesizeTerminal(rootCancellationReason string) (reduction, error) {
-	var ending run.Ending = run.Canceled{Detail: rootCancellationReason}
-	if len(r.modelCalls) > 0 {
-		ending = run.Lost{Loss: run.Loss{Reason: run.LossUnresolvedModelCall}}
-	} else if r.errFailure != nil {
+func (r *reducer) synthesizeTerminal(cancellationReason string) (reduction, error) {
+	var ending run.Ending = run.Canceled{Detail: cancellationReason}
+	if r.errFailure != nil {
 		ending = run.Failed{Failure: *r.errFailure}
 	}
 	return r.reduce(NewSegmentEnded(ending, r.segmentDuration))

@@ -7,6 +7,8 @@
 // fact in this file is read from the Contract Registry.
 
 import type {
+  AcknowledgeEffectsRequest,
+  AcknowledgedEffects,
   AcquireComponentRequest,
   Annotation,
   AnswerSet,
@@ -281,6 +283,7 @@ const METHOD_NAMES = [
   "sessions.create",
   "sessions.update",
   "sessions.delete",
+  "sessions.acknowledgeEffects",
   "history.preview",
   "history.operation",
   "history.fork",
@@ -438,6 +441,7 @@ const VALUE_METHOD_NAMES = [
   "sessions.create",
   "sessions.update",
   "sessions.delete",
+  "sessions.acknowledgeEffects",
   "history.preview",
   "history.operation",
   "history.fork",
@@ -697,6 +701,13 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: true,
     pagination: "none",
   },
+  "sessions.acknowledgeEffects": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
   "history.preview": {
     operation: "query",
     response: "unary",
@@ -819,7 +830,7 @@ export const WIRE_METHOD_POLICY = {
   "runs.cancel": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerRuntime",
+    idempotency: "ownerRun",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1852,6 +1863,7 @@ export interface WireShapes {
   "sessions.create": { params: CreateSessionRequest; result: SessionInfo };
   "sessions.update": { params: UpdateSessionRequest; result: Session };
   "sessions.delete": { params: DeleteSessionRequest; result: Removed };
+  "sessions.acknowledgeEffects": { params: AcknowledgeEffectsRequest; result: AcknowledgedEffects };
   "history.preview": { params: HistoryProposal; result: HistoryPreview };
   "history.operation": { params: HistoryOperationRequest; result: Maintenance };
   "history.fork": { params: Confirmation; result: Forked };

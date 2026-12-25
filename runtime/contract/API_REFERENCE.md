@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.16598b832c7d841d4cd622de3b9b6412cd4a8029119c8e88fe11f748587f7dc7` · 134 methods
+Protocol `flame.rpc.260f30ec6a829fab77ab5f5203762a3302d3862befd22d00e2e0d2103314dcb3` · 135 methods
 
 ## Methods
 
@@ -28,10 +28,11 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `sessions.watch` | subscription | stream | none | none | — | `childRuns` | `not_found`, `cursor_expired`, `cursor_invalid`, `capability_unavailable` |
 | `sessions.create` | command | unary | ownerRuntime | none | — | — | `workspace_unavailable`, `isolation_unavailable`, `binding_invalid`, `model_unavailable` |
 | `sessions.update` | command | unary | ownerRuntime | none | — | `relocate` | `not_found`, `binding_locked`, `binding_invalid`, `isolation_unavailable`, `capability_unavailable`, `version_conflict` |
-| `sessions.delete` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `maintenance_pending`, `session_busy`, `version_conflict` |
+| `sessions.delete` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `maintenance_pending`, `session_busy`, `effect_unresolved`, `version_conflict` |
+| `sessions.acknowledgeEffects` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `maintenance_pending` |
 | `history.preview` | query | unary | none | none | — | `checkpoints`, `git` | `not_found`, `history_changed`, `version_conflict`, `session_busy`, `boundary_invalid`, `workspace_changed`, `effect_unresolved`, `capability_unavailable` |
 | `history.operation` | query | unary | none | none | — | — | `not_found` |
-| `history.fork` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict`, `history_changed`, `session_busy`, `boundary_invalid`, `binding_invalid`, `workspace_changed`, `content_gone`, `effect_unresolved`, `preview_expired`, `preview_changed` |
+| `history.fork` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict`, `history_changed`, `session_busy`, `boundary_invalid`, `binding_invalid`, `workspace_changed`, `content_gone`, `preview_expired`, `preview_changed` |
 | `history.rollback` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `version_conflict`, `session_busy`, `boundary_invalid`, `workspace_changed`, `effect_unresolved`, `preview_expired`, `preview_changed` |
 | `history.export` | command | unary | ownerRuntime | none | — | `sessionExport`, `childRuns` | `not_found`, `history_changed`, `session_busy`, `export_too_large`, `renderer_unavailable`, `archive_invalid`, `content_gone`, `capability_unavailable` |
 | `history.previewRestore` | query | unary | none | none | — | `sessionExport` | `archive_invalid`, `archive_revision`, `identity_conflict`, `workspace_unavailable`, `content_gone`, `capability_unavailable` |
@@ -46,7 +47,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `prompt_source_too_large`, `hooks_invalid` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
-| `runs.cancel` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_not_cancellable`, `condition_stale` |
+| `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
 | `runs.get` | query | unary | none | none | — | — | `history_changed`, `not_found`, `capability_unavailable` |
 | `runs.list` | query | unary | none | cursor | — | `childRuns` | `history_changed`, `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -61,7 +62,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `items.results` | query | unary | none | cursor | — | `childRuns` | `not_found`, `history_changed`, `source_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `inputs.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `input_unavailable` |
 | `inputs.list` | query | unary | none | cursor | — | — | `not_found`, `history_changed`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `tasks.create` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `workspace_changed`, `vcs_unavailable`, `launch_forbidden`, `task_conflict`, `effect_unresolved`, `capability_unavailable` |
+| `tasks.create` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `workspace_changed`, `vcs_unavailable`, `launch_forbidden`, `task_conflict`, `capability_unavailable` |
 | `tasks.list` | query | unary | none | cursor | — | `git` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tasks.previewHandoff` | query | unary | none | none | — | `git` | `version_conflict`, `not_found`, `task_not_ready`, `workspace_changed`, `vcs_unavailable`, `capability_unavailable` |
 | `tasks.handoff` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `version_conflict`, `workspace_changed`, `task_conflict`, `task_not_ready`, `effect_unresolved`, `capability_unavailable`, `preview_expired`, `preview_changed` |
@@ -79,8 +80,8 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `skills.get` | query | unary | none | none | — | `skills` | `source_changed`, `path_forbidden`, `capability_unavailable` |
 | `skills.library` | query | unary | none | cursor | — | `skills` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `skills.proposals` | query | unary | none | cursor | — | `skills` | `not_found`, `workflow_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `skills.setState` | command | unary | ownerRuntime | none | — | `skills` | `source_changed`, `effect_unresolved`, `capability_unavailable`, `version_conflict` |
-| `skills.review` | command | unary | ownerRuntime | none | — | `skills` | `proposal_changed`, `workflow_refused`, `path_forbidden`, `effect_unresolved`, `capability_unavailable`, `version_conflict` |
+| `skills.setState` | command | unary | ownerRuntime | none | — | `skills` | `source_changed`, `capability_unavailable`, `version_conflict` |
+| `skills.review` | command | unary | ownerRuntime | none | — | `skills` | `proposal_changed`, `workflow_refused`, `path_forbidden`, `capability_unavailable`, `version_conflict` |
 | `guidance.list` | query | unary | none | cursor | — | — | `path_forbidden`, `not_found`, `prompt_source_too_large`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `host.executables` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `mcp.servers` | query | unary | none | cursor | — | `mcp` | `connector_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -253,7 +254,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `rule_conflict` | -32010 | `refresh` | method |
 | `rule_invalid` | -32010 | `fix` | method |
 | `run_finished` | -32010 | `refresh` | method |
-| `run_not_cancellable` | -32010 | `review` | method |
 | `run_stopping` | -32010 | `wait` | method |
 | `run_waiting` | -32010 | `refresh` | method |
 | `scope_mismatch` | -32002 | `refresh` | common |
@@ -357,18 +357,17 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | tag | required | optional |
 | --- | --- | --- |
 | `requested` | `runId` | — |
-| `alreadyStopping` | `runId` | — |
 | `alreadyEnded` | `runId`, `outcome` | — |
 
 ### `Outcome`
 
 | tag | required | optional |
 | --- | --- | --- |
-| `completed` | `unresolved` | — |
-| `timedOut` | `unresolved`, `problem` | — |
-| `failed` | `unresolved`, `problem` | — |
-| `canceled` | `unresolved` | `detail` |
-| `lost` | `unresolved`, `lossReason` | `detail` |
+| `completed` | — | — |
+| `timedOut` | `problem` | — |
+| `failed` | `problem` | — |
+| `canceled` | — | `detail` |
+| `lost` | `lossReason` | `detail` |
 
 ### `Request`
 
@@ -637,6 +636,14 @@ TypeScript validator from this single registry projection.
 | `DeleteSessionRequest` | `historyId` | `identity` |
 | `DeleteSessionRequest` | `historyId` | `maxLength(256)` |
 | `DeleteSessionRequest` | `version` | `nonEmpty` |
+| `AcknowledgeEffectsRequest` | `sessionId` | `nonEmpty` |
+| `AcknowledgeEffectsRequest` | `sessionId` | `identity` |
+| `AcknowledgeEffectsRequest` | `sessionId` | `maxLength(256)` |
+| `AcknowledgeEffectsRequest` | `historyId` | `nonEmpty` |
+| `AcknowledgeEffectsRequest` | `historyId` | `identity` |
+| `AcknowledgeEffectsRequest` | `historyId` | `maxLength(256)` |
+| `AcknowledgeEffectsRequest` | `effectIds` | `nonEmptyItems` |
+| `AcknowledgeEffectsRequest` | `effectIds` | `uniqueItems` |
 | `SessionModel` | `provider` | `nonEmpty` |
 | `SessionModel` | `model` | `nonEmpty` |
 | `SessionModel` | `provider` | `identity` |
@@ -675,8 +682,8 @@ TypeScript validator from this single registry projection.
 | `GetBackgroundRequest` | `projectId` | `maxLength(256)` |
 | `BackgroundPolicy` | `version` | `nonEmpty` |
 | `Archive` | `format` | `pattern("^flame\\.session$")` |
-| `Archive` | `revision` | `pattern("^flame\\.archive\\.3$")` |
-| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.3$")` |
+| `Archive` | `revision` | `pattern("^flame\\.archive\\.4$")` |
+| `Trajectory` | `revision` | `pattern("^flame\\.trajectory\\.4$")` |
 | `ArchiveSession` | `id` | `nonEmpty` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |

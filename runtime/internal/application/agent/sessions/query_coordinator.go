@@ -163,8 +163,9 @@ type RunRecord struct {
 
 type RunDetail struct {
 	RunRecord
-	LocalCallsUsed int64
-	CallLimit      int64
+	LocalCallsUsed  int64
+	CallLimit       int64
+	UnknownOutcomes []transcript.Item
 }
 
 func (c *QueryCoordinator) RunDetail(ctx context.Context, runID identity.RunID, sessionID identity.SessionID, historyID string) (RunDetail, error) {

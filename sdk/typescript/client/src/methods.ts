@@ -203,6 +203,8 @@ import type {
   SetSessionDefaultsRequest,
   SessionDefaults,
   Preferences,
+  AcknowledgeEffectsRequest,
+  AcknowledgedEffects,
   UpdateProjectRequest,
   Background,
   GetBackgroundRequest,
@@ -312,6 +314,10 @@ export interface Methods {
       signal?: AbortSignal,
     ) => MutationPromise<SessionDefaults>;
     setFavorite: (params: SetFavoriteRequest) => MutationPromise<Preferences>;
+    acknowledgeEffects: (
+      params: AcknowledgeEffectsRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<AcknowledgedEffects>;
     update: (params: UpdateSessionRequest) => MutationPromise<Session>;
     delete: (target: DeleteSessionRequest) => MutationPromise<Removed>;
   };
@@ -645,6 +651,8 @@ export function createMethods(
       update: (params) => call("sessions.update", params),
       setDefaults: (params, signal) => call("sessions.setDefaults", params, { signal }),
       setFavorite: (params) => call("sessions.setFavorite", params),
+      acknowledgeEffects: (params, signal) =>
+        call("sessions.acknowledgeEffects", params, { signal }),
       delete: (target) => call("sessions.delete", target),
     },
     history: {

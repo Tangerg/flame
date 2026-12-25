@@ -2028,7 +2028,7 @@ func TestInteractiveStopTakesBackAPromptTheRuntimeNeverSaw(t *testing.T) {
 	}
 }
 
-func TestInteractiveSessionClosedByAnUnknownResultMovesUnsentPrompts(t *testing.T) {
+func TestInteractiveQueueOutlivesALostModelReply(t *testing.T) {
 	called, fail := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
 	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
@@ -2055,27 +2055,10 @@ func TestInteractiveSessionClosedByAnUnknownResultMovesUnsentPrompts(t *testing.
 	writeTerminalInput(t, session, "then update the notes\r")
 	waitForVisibleTerminalText(t, session, "1 queued", "then update the notes")
 	close(fail)
-	waitForVisibleTerminalText(t, session, "temporarily unavailable", "can't take new messages", "1 queued", "ctrl+n new session")
-	writeTerminalInput(t, session, "and the changelog\r")
-	waitForVisibleTerminalText(t, session, "❯ and the changelog", "ctrl+n starts another with this draft", "1 queued")
-	writeTerminalInput(t, session, "\x0e")
-	waitForVisibleTerminalText(t, session, "repeat ctrl+n for a new session")
-	writeTerminalInput(t, session, "\x0e")
-	waitForVisibleTerminalText(t, session, "❯ then update the notes", "and the changelog", "enter send")
-	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
-	connection := observePTYRuntime(t, hosted.remote)
-	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
-	if err != nil || len(page.Items) != 2 {
-		t.Fatalf("session catalog = %+v, %v", page.Items, err)
-	}
-	fresh := slices.IndexFunc(page.Items, func(item conversation.Session) bool { return !item.Sealed() })
-	if fresh < 0 {
-		t.Fatalf("no session accepts messages: %+v", page.Items)
-	}
-	snapshot, err := connection.GetSession(t.Context(), page.Items[fresh].ID)
-	if err != nil || len(snapshot.Runs) != 1 || snapshot.Transcript[0].Text != "then update the notes\n\nand the changelog" {
-		t.Fatalf("the new session did not receive the unsent prompts once: %+v, %v", snapshot.Transcript, err)
+	waitForVisibleTerminalText(t, session, "connection dropped", "input received", "completed", "Ask flame")
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
+	if len(snapshot.Runs) != 2 || snapshot.Runs[0].Outcome.Kind != runoutcome.Failed || snapshot.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Session.Unresolved) != 0 {
+		t.Fatalf("a lost model reply stopped the session: %+v, runs = %+v", snapshot.Session, snapshot.Runs)
 	}
 	quitInteractiveSession(t, session)
 }

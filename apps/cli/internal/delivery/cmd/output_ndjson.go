@@ -115,7 +115,6 @@ type toolFrame struct {
 	Name          string                `json:"name"`
 	Summary       string                `json:"summary,omitzero"`
 	Status        string                `json:"status"`
-	Safety        string                `json:"safetyClass,omitzero"`
 	StartedAt     time.Time             `json:"startedAt,omitzero"`
 	FinishedAt    time.Time             `json:"finishedAt,omitzero"`
 	Command       string                `json:"command,omitzero"`
@@ -339,7 +338,6 @@ func encodeTool(tool *conversation.ToolCall) *toolFrame {
 		Name:          tool.Name,
 		Summary:       tool.Summary,
 		Status:        string(tool.Status),
-		Safety:        string(tool.Safety),
 		StartedAt:     tool.StartedAt,
 		FinishedAt:    tool.FinishedAt,
 		Command:       tool.Command,

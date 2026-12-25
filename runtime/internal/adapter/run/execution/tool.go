@@ -86,7 +86,6 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	}
 	failure, ended := toolcontract.ClassifyFailure(err)
 	if err != nil && !ended {
-		o.session.effectFailures.record(call.invocation.Effect.ID(), err)
 		return toolcontract.Result{}, err
 	}
 	projection := o.projectToolResult(ran.Output, failure, mutatedPaths())
@@ -162,7 +161,7 @@ func (o *observedInteractionTool) commitStart(ctx context.Context, call toolDisp
 			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
 			SourceCallID: proposal.ID, ToolName: proposal.Name, Title: o.Definition().Title,
 			Source: o.ref, SourceFingerprint: o.sourceFingerprint,
-			Input: transcript.AdmittedInput(prepared.arguments), SafetyClass: o.ref.SafetyClass(),
+			Input: transcript.AdmittedInput(prepared.arguments), Effect: o.contract.Effect(),
 		},
 	}
 	recoverable := o.receiptRelease != nil && prepared.failure == nil

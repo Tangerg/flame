@@ -224,7 +224,7 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (protocol.Cancellation, error) {
 		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {
-		if _, err := canceledRunEnded(receipt, err); err != nil {
+		if err != nil {
 			b.catalogNotice("could not stop the run: " + err.Error())
 		}
 		b.refreshOpenCatalog()

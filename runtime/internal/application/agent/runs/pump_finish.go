@@ -68,19 +68,11 @@ func (s *segmentPump) synthesizeUnfinished() {
 func (s *segmentPump) synthesizeRoute(ctx context.Context, route *executorRoute) bool {
 	next := route.reducer.clone()
 	var reductions reduction
-	var cancellation CancellationID
 	var err error
 	if route == s.routes.root && s.deferredRootTerminal != nil {
-		fact, id := s.owner.projectCancellation(s.deferredRootTerminal, route.lineage)
-		cancellation = id
-		reductions, err = next.reduce(fact)
+		reductions, err = next.reduce(s.deferredRootTerminal)
 	} else {
-		var reason string
-		if route == s.routes.root {
-			if intent := s.owner.suppressedActivationCancellation(); intent != nil {
-				cancellation, reason = intent.id, intent.reason
-			}
-		}
+		reason, _ := s.segments.registry.cancellation(route.runID, s.spec.RunID)
 		reductions, err = next.synthesizeTerminal(reason)
 	}
 	if err != nil {
@@ -88,7 +80,7 @@ func (s *segmentPump) synthesizeRoute(ctx context.Context, route *executorRoute)
 		return false
 	}
 	p := routedProjection{route: route, next: next, reduction: reductions}
-	if err := s.publisher.publishFact(ctx, p, abortOnFailure, cancellation); err != nil {
+	if err := s.publisher.publishFact(ctx, p); err != nil {
 		s.fail(err)
 		return false
 	}
@@ -116,7 +108,7 @@ func (s *segmentPump) finishBoundary() {
 func (s *segmentPump) settleMaintenanceFence() {
 	boundary := s.routes.root.boundary
 	if boundary != boundaryParked {
-		s.owner.stop()
+		s.owner.cancel()
 	}
 	if !boundary.closed() {
 		s.segments.admission.ReportUnsettled()
@@ -126,13 +118,12 @@ func (s *segmentPump) settleMaintenanceFence() {
 	defer cancel()
 	finish := Finish{SessionID: s.spec.SessionID, RunID: s.spec.RunID, WorkspaceCWD: s.spec.WorkspaceCWD}
 	if boundary != boundaryParked {
-		terminal, _ := s.owner.committedRunTerminal(s.spec.RunID)
-		ending, recorded := terminal.run.Ending()
-		if !recorded {
+		terminal := s.owner.terminalRun(s.spec.RunID)
+		if terminal == nil {
 			recordRunCleanupError(ctx, fmt.Errorf("runs: finished root Run %q has no committed outcome", s.spec.RunID))
 			return
 		}
-		finish.ending = ending
+		finish.ending, _ = terminal.Ending()
 	}
 	if err := s.segments.finalizer.Finish(ctx, finish); err != nil {
 		recordRunCleanupError(ctx, err)

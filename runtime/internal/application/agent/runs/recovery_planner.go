@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -221,7 +222,13 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 		return nil, fmt.Errorf("runs: load recovery conversation for Session %q: %w", root.SessionID(), err)
 	}
 	ending := rundomain.Lost{Loss: rundomain.Loss{Reason: loss}}
-	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history, ending)
+	unanswered := make(map[string]tool.Failure)
+	for _, open := range r.commit.toolInvocations {
+		if open.RunID == root.ID() {
+			unanswered[open.SourceCallID] = open.lost(ending)
+		}
+	}
+	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history, ending, unanswered)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"runs: close recovery conversation for root Run %q: %w",
@@ -230,7 +237,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 		)
 	}
 	closure := recoveryConversationClosure{previousCount: len(history), messages: messages}
-	return recoverLostTree(tree, items, closure, r.finishedAt, ending, r.commit.modelInvocations, r.independent)
+	return recoverLostTree(tree, items, closure, r.finishedAt, ending, r.commit.modelInvocations, r.commit.toolInvocations, r.independent)
 }
 
 func (r *recoveryPlanner) transcript(tree recoveryRunTree) ([]transcript.Item, error) {

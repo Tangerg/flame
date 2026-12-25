@@ -137,6 +137,8 @@ func (r RunAdmission) Admit(id identity.SessionID) {
 		panic("session admission: committed opening without its pending claim")
 	}
 	c.kind = runActive
+	// A cancellation that lost its Run to this opening looks for it again.
+	c.gate.notifyLocked()
 }
 
 func (r RunAdmission) Discard() {

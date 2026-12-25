@@ -55,7 +55,6 @@ export const zh = {
   inboxCheckIncomplete: "收件箱检查未完成，可能还有待处理事项。",
   inboxErrorDetails: "错误详情",
   inboxNoProjects: "没有项目可复核。",
-  inboxUnconfirmed: "外部操作结果尚未确认",
   inboxOpenSession: "打开原会话",
   inboxWorkAccepted: "已验收成果",
   inboxWorkRecheck: "更新待复核",

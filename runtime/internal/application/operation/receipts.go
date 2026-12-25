@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -54,11 +55,11 @@ func OriginatingCommand(ctx context.Context) CommandOrigin {
 type CommandEvidence struct {
 	External                                bool
 	Answered                                []transcript.Item
+	CancelTarget                            run.Run
 	Expired                                 bool
 	Method, RequestID, Fingerprint          string
 	DecidedAt, LookupUntil                  time.Time
 	Payload                                 []byte
-	Refusal                                 error
 	RunID, SessionID, UserItemID, SegmentID string
 	HistoryID                               string
 	InputSequence                           int64
@@ -70,7 +71,7 @@ type CommandEvidence struct {
 }
 
 func (r CommandEvidence) AwaitingDispatchResult() bool {
-	return r.External && len(r.Payload) == 0 && r.Refusal == nil ||
+	return r.External && len(r.Payload) == 0 ||
 		r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandDispatched
 }
 

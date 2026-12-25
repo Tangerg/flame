@@ -77,7 +77,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE runs SET usage = json_set(usage,'$.total',json_object()) WHERE run_id = ?`, started.RunID); err == nil {
 		t.Fatal("SQLite accepted a second total for an attributed Run")
 	}
-	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
+	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	restored, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || restored.Usage.Completeness != protocol.UsagePartial || restored.Usage.Cost != nil || restored.Usage.Input != "7" || restored.Steps != 2 {
 		t.Fatalf("restart changed committed consumption: %+v %v", restored, err)
@@ -91,13 +91,6 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 			t.Fatal("export lost partial usage")
 		}
 		archive.Runs[0].Usage = protocol.TokenUsage{Input: "0", Output: "0", Reasoning: "0", CacheRead: "0", CacheWrite: "0", Cost: &protocol.Money{Currency: "USD", Amount: "0"}, Completeness: protocol.UsageComplete}
-		review, err := previewArchive(ctx, reopened.Endpoint(), *archive, "")
-		if err != nil || len(review.BlockedBy) != 1 || review.BlockedBy[0] != protocol.ErrEffectUnresolved.Error() {
-			t.Fatalf("unresolved effects did not block replacement: %+v, %v", review, err)
-		}
-		if _, err := restoreArchive(ctx, reopened.Endpoint(), *archive); !errors.Is(err, protocol.ErrEffectUnresolved) {
-			t.Fatalf("replace unresolved session: %v", err)
-		}
 		t.Setenv("FLAME_HOME", t.TempDir())
 		destination, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 		if _, err := restoreArchive(ctx, destination.Endpoint(), *archive); err != nil {

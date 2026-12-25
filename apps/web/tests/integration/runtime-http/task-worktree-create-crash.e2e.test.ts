@@ -43,7 +43,7 @@ describe("task worktree creation after Runtime exit", () => {
       await expect(call()).resolves.toMatchObject({
         result: {
           state: "unconfirmed",
-          failure: { code: "effect_unresolved", recovery: "lookup" },
+          failure: { code: "dispatch_unconfirmed", recovery: "lookup" },
           receipt: {
             method: "tasks.create",
             key: "admitted-task-creation",

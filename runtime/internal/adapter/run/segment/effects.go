@@ -72,10 +72,10 @@ type RunStore interface {
 	Resume(ctx context.Context, replacement run.Replacement) error
 	RequireActiveSegment(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID) error
 	Suspend(ctx context.Context, run run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
-	Terminalize(ctx context.Context, replacement run.Replacement, winningCancellationKey string) error
+	Terminalize(ctx context.Context, replacement run.Replacement) error
 	RecordRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordWaitingRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, commitID runs.CommitID) error
-	TerminalizeEvent(ctx context.Context, run run.Run, segmentID identity.SegmentID, commitID runs.CommitID, winningCancellationKey string) error
+	TerminalizeEvent(ctx context.Context, run run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, receipt runs.ResultReceipt) (bool, error)
 	runs.ToolResultPublications

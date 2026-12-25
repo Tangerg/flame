@@ -86,7 +86,7 @@ interface RecordedObservation {
 
 const completed: RecordedObservation["run"] = {
   status: "finished",
-  outcome: { kind: "completed", unresolved: [] },
+  outcome: { kind: "completed" },
 };
 
 const RECORDED: readonly RecordedObservation[] = [
@@ -106,7 +106,6 @@ const RECORDED: readonly RecordedObservation[] = [
       status: "finished",
       outcome: {
         kind: "failed",
-        unresolved: [],
         problem: {
           code: "model_unavailable",
           message: "The model provider refused the request.",
@@ -120,7 +119,7 @@ const RECORDED: readonly RecordedObservation[] = [
     id: "obs-04",
     observed: 1390,
     paths: ["plugins/usagereports/contracts/reports.schema.json"],
-    run: { status: "finished", outcome: { kind: "canceled", unresolved: [] } },
+    run: { status: "finished", outcome: { kind: "canceled" } },
   },
   {
     id: "obs-03",
