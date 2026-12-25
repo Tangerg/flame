@@ -29,7 +29,6 @@ export function DataExample({ variant, locale, observe }: LabExampleProps) {
         }
         isLoading={scenario.id === dataVariants.loading.id}
         failure={scenario.id === dataVariants.failure.id ? CAPTURED_FAILURE : undefined}
-        loadingLabel={localize(messages.variants.loading, locale)}
         empty={{
           icon: "folder",
           title: localize(messages.samples.emptyTitle, locale),

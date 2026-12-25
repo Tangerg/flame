@@ -26,6 +26,7 @@ import {
   PanelSection,
   PanelTitle,
   Input,
+  SkeletonText,
 } from "@flame/ui";
 
 import { en } from "./locales/en";
@@ -289,7 +290,7 @@ function BackgroundWork({
             )}
           </>
         ) : activity?.error === undefined ? (
-          <p role="status">{t("loading")}</p>
+          <SkeletonText label={t("common.loading")} />
         ) : null}
         {activity?.error !== undefined && (
           <Button

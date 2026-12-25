@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const de = {
   title: "Hintergrundarbeit",
-  loading: "Wird geladen…",
   settings: "Hintergrundeinstellungen",
   usage:
     "{{active}} / {{maxActive}} aktiv · heute {{daily}} / {{maxDaily}} angenommen (UTC)",

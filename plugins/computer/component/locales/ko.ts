@@ -114,7 +114,6 @@ export const ko = {
     "바이트 수에는 대기 중인 결과를 위한 예약 공간이 포함됩니다. 새 작업은 제어 종료용 공간도 남기므로 전체 한도에 도달하기 전에 접수가 중단될 수 있습니다. 새 작업을 허용하기 위해 원본 증거를 삭제하지 않습니다.",
   "history.title": "최근 작업 결과",
   "history.refresh": "결과 새로 고침",
-  "history.reading": "원래 증거 읽는 중…",
   "history.empty": "기록된 명령이 없습니다",
   "history.identity": "명령 식별자",
   "history.method": "작업",

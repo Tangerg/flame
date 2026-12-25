@@ -118,7 +118,6 @@ export const de = {
     "Die Bytes enthalten reservierten Platz für ausstehende Ergebnisse. Neue Vorgänge reservieren außerdem Platz für den Kontrollentzug und können schon vor Erreichen der Grenzen abgewiesen werden. Originalbelege werden nie gelöscht, um weitere Aktionen zuzulassen.",
   "history.title": "Letzte Ergebnisse",
   "history.refresh": "Ergebnisse aktualisieren",
-  "history.reading": "Ursprüngliche Belege werden gelesen…",
   "history.empty": "Keine Befehle aufgezeichnet",
   "history.identity": "Befehlskennung",
   "history.method": "Aktion",

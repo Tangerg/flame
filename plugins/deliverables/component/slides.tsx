@@ -218,7 +218,6 @@ export function SlideStudio({
     <PanelSection title={t("slides.title")} description={t("slides.help")}>
       <RevisionNotices
         t={t}
-        loading={t("slides.loading")}
         live={live}
         reconcile={(base, current) =>
           draft && (

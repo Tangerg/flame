@@ -14,6 +14,8 @@ import {
   RecordSummary,
   Toolbar,
   Tooltip,
+  SkeletonList,
+  SkeletonText,
 } from "@flame/ui";
 import { Outcome } from "./result";
 import { type ComputerView, commandLabel } from "./controls";
@@ -52,7 +54,9 @@ export function ConsoleHistory({
         </Tooltip.Button>
       }
     >
-      {state.history?.loading && <p role="status">{t("history.reading")}</p>}
+      {state.history?.loading && !state.history.value && (
+        <SkeletonList label={t("common.loading")} />
+      )}
       {state.history?.error !== undefined && (
         <div role="alert">
           <RecordBody>{failureText(state.history.error, t)}</RecordBody>
@@ -114,8 +118,8 @@ export function ConsoleHistory({
                         aria-label={t("result.title")}
                         aria-busy={result.loading}
                       >
-                        {result.loading && (
-                          <p role="status">{t("history.reading")}</p>
+                        {result.loading && !result.value && (
+                          <SkeletonText label={t("common.loading")} />
                         )}
                         {result.error !== undefined && (
                           <div role="alert">

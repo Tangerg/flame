@@ -14,6 +14,7 @@ import {
   Toolbar,
   SegmentedControl,
   ListRow,
+  SkeletonList,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { FIELD_LIMITS } from "../contracts/limits";
@@ -342,7 +343,7 @@ export function Comments({
             </RecordGroup>
           ) : state.threads?.error !== undefined ? null : !state.threads
               ?.value || state.threads.loading ? (
-            <Metadata>{t("common.loading")}</Metadata>
+            <SkeletonList label={t("common.loading")} />
           ) : (
             <Metadata>
               {t(threads.length ? "comments.noneOpen" : "comments.none")}

@@ -1,6 +1,5 @@
 export const fr = {
   title: "Recherche du projet",
-  loading: "Lecture du projet…",
   chooseProject: "Ouvrez un projet pour lire ses documents et conclusions.",
   recover: "Récupérer la commande d’origine",
   materials: "Documents",

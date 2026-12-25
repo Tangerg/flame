@@ -114,7 +114,6 @@ export const ja = {
     "バイト数には保留中の結果用の予約領域が含まれます。新規操作は制御終了用の枠も確保するため、上限に達する前に受付を停止する場合があります。新規操作のために元の証拠を削除することはありません。",
   "history.title": "最近の操作結果",
   "history.refresh": "結果を更新",
-  "history.reading": "元の記録を取得中…",
   "history.empty": "コマンドの記録はありません",
   "history.identity": "コマンド ID",
   "history.method": "操作",

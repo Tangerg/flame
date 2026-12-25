@@ -1,6 +1,5 @@
 export const zh = {
   title: "项目研究",
-  loading: "正在读取项目…",
   chooseProject: "打开项目以查看资料和结论。",
   recover: "恢复原命令",
   materials: "资料",

@@ -27,6 +27,7 @@ import {
   SegmentedControl,
   Chip,
   Dropdown,
+  SkeletonText,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision } from "./types";
@@ -452,12 +453,10 @@ export function Reconcile<Operation>({
 
 export function RevisionNotices<T, Operation>({
   t,
-  loading,
   live,
   reconcile,
 }: {
   t: Translate;
-  loading: string;
   live: LiveEditor<T, Operation>;
   reconcile(base: T, current: T): ReactNode;
 }) {
@@ -488,7 +487,7 @@ export function RevisionNotices<T, Operation>({
           ) : baseRead?.value && read?.value ? (
             reconcile(baseRead.value, read.value)
           ) : (
-            <Metadata role="status">{loading}</Metadata>
+            <SkeletonText label={t("common.loading")} />
           )}
         </RecordGroup>
       )}
@@ -500,7 +499,7 @@ export function RevisionNotices<T, Operation>({
           </Button>
         </Callout>
       )}
-      {!read && <Metadata role="status">{loading}</Metadata>}
+      {!read && <SkeletonText label={t("common.loading")} />}
     </>
   );
 }

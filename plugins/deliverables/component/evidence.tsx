@@ -10,6 +10,7 @@ import {
   RecordGroup,
   Select,
   Toolbar,
+  SkeletonText,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
@@ -103,9 +104,7 @@ function ReviewRecord({
   const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup>
-      {read?.loading && (
-        <Metadata role="status">{t("common.loading")}</Metadata>
-      )}
+      {read?.loading && <SkeletonText label={t("common.loading")} />}
       {failure !== undefined && (
         <Callout kind="warning">{failureText(failure, t)}</Callout>
       )}
@@ -274,9 +273,7 @@ export function EvidencePanel({
           }))}
         />
       )}
-      {read?.loading && (
-        <Metadata role="status">{t("common.loading")}</Metadata>
-      )}
+      {read?.loading && <SkeletonText label={t("common.loading")} />}
       {failure !== undefined && (
         <Callout kind="warning">{failureText(failure, t)}</Callout>
       )}

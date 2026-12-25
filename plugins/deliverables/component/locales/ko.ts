@@ -132,7 +132,6 @@ export const ko = {
     "이미지는 이 버전의 PDF에서 생성됩니다. 페이지를 확인한 뒤 관찰 결과를 기록하세요.",
   "preview.navigation": "미리보기 페이지 이동",
   "preview.pageLabel": "미리보기 페이지",
-  "preview.loading": "검증된 페이지 이미지 로드 중…",
   "preview.imageFailed": "페이지 이미지를 디코딩할 수 없습니다.",
   "preview.empty": "이 렌더링에는 페이지 미리보기가 없습니다.",
   "preview.invalid": "페이지 자료가 렌더링 기록과 일치하지 않습니다.",
@@ -239,7 +238,6 @@ export const ko = {
   "sheets.title": "통합 문서 편집",
   "sheets.help":
     "셀을 선택하고 입력하면 바뀝니다. 변경 사항은 새 리비전으로 저장할 때까지 로컬 초안에 남습니다.",
-  "sheets.loading": "시트를 읽는 중…",
   "sheets.list": "시트",
   "sheets.grid": "{{name}}의 셀",
   "sheets.formula": "{{ref}}의 내용",
@@ -256,7 +254,6 @@ export const ko = {
   "docs.title": "문서 편집",
   "docs.help":
     "문단을 선택해 텍스트나 스타일을 바꿉니다. 변경 내용은 로컬 초안에 남고, 저장하면 새 리비전이 됩니다.",
-  "docs.loading": "문서를 읽는 중…",
   "docs.body": "문서 본문",
   "docs.text": "문단 텍스트",
   "docs.style": "문단 스타일",
@@ -286,7 +283,6 @@ export const ko = {
   "slides.title": "슬라이드 편집",
   "slides.help":
     "슬라이드 요소를 직접 이동하고 크기를 바꾸고 편집합니다. 변경 사항은 새 리비전으로 저장할 때까지 로컬 초안에 남습니다.",
-  "slides.loading": "슬라이드를 읽는 중…",
   "draft.historical": "이전 리비전입니다. 편집하려면 현재 리비전을 여세요.",
   "draft.newer":
     "더 새로운 리비전이 있습니다. 저장하기 전에 초안과 비교하세요.",
@@ -309,7 +305,6 @@ export const ko = {
   "changes.title": "변경 사항",
   "changes.base": "비교 대상",
   "changes.first": "첫 번째 리비전이므로 비교할 이전 리비전이 없습니다.",
-  "changes.loading": "이전 리비전을 읽는 중…",
   "changes.none": "두 리비전 사이에 편집 가능한 내용의 변경이 없습니다.",
   "changes.more": "{{count}}개 더 보기",
   "changes.added": "추가됨",

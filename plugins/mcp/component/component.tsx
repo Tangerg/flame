@@ -29,6 +29,7 @@ import {
   SearchField,
   useFocusReturn,
   vocab,
+  SkeletonList,
 } from "@flame/ui";
 import { CommandFeedback, ReadFailure } from "./feedback";
 import { ImportDialog } from "./importDialog";
@@ -197,7 +198,7 @@ function McpServersPane({
         {said}
       </p>
       {!servers && state.servers.phase === "loading" && (
-        <p role="status">{t("common.loading")}</p>
+        <SkeletonList label={t("common.loading")} />
       )}
       <ReadFailure
         read={

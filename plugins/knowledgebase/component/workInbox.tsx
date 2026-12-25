@@ -17,6 +17,8 @@ import {
   RecordButton,
   RecordGroup,
   RecordSummary,
+  SkeletonList,
+  SkeletonText,
 } from "@flame/ui";
 import { projectNumber } from "@frame/sdk/json";
 import {
@@ -165,11 +167,13 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
             </Disclosure.Content>
           </Disclosure>
         ))}
-        {projects.error === undefined && !projects.value?.length && (
-          <Metadata>
-            {t(projects.value ? "inboxNoProjects" : "loading")}
-          </Metadata>
-        )}
+        {projects.error === undefined &&
+          !projects.value?.length &&
+          (projects.value ? (
+            <Metadata>{t("inboxNoProjects")}</Metadata>
+          ) : (
+            <SkeletonList label={t("common.loading")} />
+          ))}
       </PanelSection>
     </Panel>
   );
@@ -195,7 +199,7 @@ function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
   const { value, error } = useInboxRead(context, runTopics, read);
   if (error !== undefined)
     return <Metadata role="alert">{failureText(error, t)}</Metadata>;
-  if (!value) return <Metadata>{t("loading")}</Metadata>;
+  if (!value) return <SkeletonText label={t("common.loading")} />;
   const { run, session } = value;
   const state = workInboxAttention(run);
   const problem = outcomeDetail(t, run.outcome);
@@ -246,7 +250,7 @@ function ProjectReview({
   const { value, error } = useInboxRead(context, researchTopics, read);
   if (error !== undefined)
     return <Metadata role="alert">{failureText(error, t)}</Metadata>;
-  if (!value) return <Metadata>{t("loading")}</Metadata>;
+  if (!value) return <SkeletonText label={t("common.loading")} />;
   const notices = researchNotices(project, value.claims, value.materials, t);
   for (const work of value.work) {
     if (!work.title) continue;

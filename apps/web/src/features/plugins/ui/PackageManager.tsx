@@ -33,7 +33,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
-import { DataError, DataView, Icon, SkeletonList } from "@/ui/index";
+import { DataError, DataView, Icon } from "@/ui/index";
 import {
   Dropdown,
   Button,
@@ -58,6 +58,7 @@ import {
   FormDialog,
   ListRow,
   Notice,
+  SkeletonList,
 } from "@flame/ui";
 import { face, layout, rowInset, space } from "@flame/ui/tokens.stylex";
 import {

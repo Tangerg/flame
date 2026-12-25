@@ -8,6 +8,7 @@ import {
   RecordSummary,
   Switch,
   Table,
+  SkeletonList,
 } from "@flame/ui";
 import { ReadFailure } from "./feedback";
 import type { MCPSettings } from "./settings";
@@ -81,7 +82,7 @@ export function ToolTable({
         retry={() => settings.readRules(context)}
       />
       {read?.phase !== "failed" && !read?.data && (
-        <p role="status">{t("common.loading")}</p>
+        <SkeletonList variant="label" label={t("common.loading")} />
       )}
       {read?.data?.length === 0 && <Metadata>{t("mcp.tools.empty")}</Metadata>}
       {!!read?.data?.length && (

@@ -17,6 +17,7 @@ import {
   PanelHeader,
   SegmentedControl,
   Toolbar,
+  SkeletonList,
 } from "@flame/ui";
 import { Breakdown, bucketFacts } from "./breakdown";
 import { knownCost, makeFormatters, measured, MEASURES } from "./figures";
@@ -95,7 +96,7 @@ export function Usage({ context, locale }: PluginComponentProps) {
       }
     >
       {!days && error === undefined && (
-        <p role="status">{t("common.loading")}</p>
+        <SkeletonList label={t("common.loading")} />
       )}
       {error !== undefined && (
         <Notice

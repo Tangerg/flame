@@ -225,7 +225,6 @@ export function DocumentStudio({
     <PanelSection title={t("docs.title")} description={t("docs.help")}>
       <RevisionNotices
         t={t}
-        loading={t("docs.loading")}
         live={live}
         reconcile={(_base, current) =>
           draft && (

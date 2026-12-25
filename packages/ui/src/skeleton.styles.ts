@@ -1,17 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
+import { motion, radius, space } from "./tokens.stylex";
 
-const pulse = stylex.keyframes({ "50%": { opacity: 0.5 } });
 const sweep = stylex.keyframes({
   to: {
-    transform: "translateX(calc(var(--skeleton-shimmer-direction) * 200%))",
+    transform: "translateX(calc(var(--skeleton-direction) * 200%))",
   },
 });
+const appear = stylex.keyframes({ from: { opacity: 0 } });
 const motionOff =
   ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
-const groupedShimmer = ':has([data-slot="skeleton"])::before';
 
-const styles = stylex.create({
-  base: {
+export const skeleton = stylex.create({
+  block: {
     "@layer components": {
       pointerEvents: "none",
       position: "relative",
@@ -19,24 +19,8 @@ const styles = stylex.create({
       borderRadius: "calc(var(--radius) * 0.5)",
       backgroundColor:
         "color-mix(in oklab, var(--surface-tertiary) 70%, transparent)",
-    },
-  },
-  pulse: {
-    "@layer components": {
-      animationName: {
-        default: pulse,
-        [motionOff]: "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "2s",
-      animationTimingFunction: "cubic-bezier(0.4, 0, 0.6, 1)",
-      animationIterationCount: "infinite",
-    },
-  },
-  shimmer: {
-    "@layer components": {
-      "--skeleton-shimmer-direction": { default: 1, ":dir(rtl)": -1 },
-      "--skeleton-shimmer-animation": {
+      "--skeleton-direction": { default: 1, ":dir(rtl)": -1 },
+      "--skeleton-sweep": {
         default: sweep,
         [motionOff]: "none",
         "@media (prefers-reduced-motion: reduce)": "none",
@@ -45,49 +29,51 @@ const styles = stylex.create({
         content: '""',
         position: "absolute",
         inset: 0,
-        translate: "calc(var(--skeleton-shimmer-direction) * -100%) 0",
+        translate: "calc(var(--skeleton-direction) * -100%) 0",
+        animationName: "var(--skeleton-sweep)",
         animationDuration: "2s",
         animationTimingFunction: "linear",
         animationIterationCount: "infinite",
         backgroundImage:
           "linear-gradient(90deg, transparent, var(--surface-tertiary), transparent)",
       },
-      ':has([data-slot="skeleton"])::after': { content: "none" },
-      ':has([data-slot="skeleton"]) [data-slot="skeleton"]::after': {
-        content: "none",
-      },
-      [groupedShimmer]: {
-        content: '""',
-        position: "absolute",
-        inset: 0,
-        translate: "calc(var(--skeleton-shimmer-direction) * -100%) 0",
-        animationDuration: "2s",
-        animationTimingFunction: "linear",
-        animationIterationCount: "infinite",
-        backgroundImage:
-          "linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5), transparent)",
-        zIndex: 10,
-        pointerEvents: "none",
-        mixBlendMode: "overlay",
-      },
-      animationName: {
-        "::after": "var(--skeleton-shimmer-animation)",
-        [groupedShimmer]: "var(--skeleton-shimmer-animation)",
-      },
     },
   },
+
+  // What arrives at once is not announced by a flash of placeholders.
+  group: {
+    position: "relative",
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "200ms",
+    animationFillMode: "backwards",
+  },
+  text: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    width: "32ch",
+    maxWidth: "100%",
+    paddingBlock: space.s1_5,
+  },
+  textLine: { height: "0.65em", borderRadius: radius.xs },
+  list: { display: "flex", flexDirection: "column" },
+  stackedList: { gap: space.s2, paddingBlock: space.s2 },
+  stackedRow: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1_5,
+    paddingBlock: space.s2,
+  },
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--density-row-gap, 0.5rem)",
+    height:
+      "max(var(--density-row-height, var(--control-height-sm)), var(--control-target-min, 0px))",
+    paddingInline: space.s2,
+  },
+  icon: { flexShrink: 0, width: 16, height: 16, borderRadius: radius.xs },
+  line: { height: 8, borderRadius: radius.xs },
+  title: { height: 10 },
 });
-
-export interface SkeletonVariants {
-  animationType?: "none" | "pulse" | "shimmer";
-}
-
-export function skeletonVariants({
-  animationType = "shimmer",
-}: SkeletonVariants = {}) {
-  return stylex.props(
-    styles.base,
-    animationType === "pulse" && styles.pulse,
-    animationType === "shimmer" && styles.shimmer,
-  ).className;
-}

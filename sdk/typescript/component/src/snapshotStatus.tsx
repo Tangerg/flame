@@ -1,4 +1,4 @@
-import { Notice } from "@flame/ui";
+import { Notice, SkeletonList } from "@flame/ui";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
 
@@ -19,7 +19,7 @@ export function SnapshotStatus({
   t: Translate;
 }) {
   if (error === undefined)
-    return value === undefined && <p role="status">{t("common.loading")}</p>;
+    return value === undefined && <SkeletonList label={t("common.loading")} />;
   return (
     <Notice
       status="danger"

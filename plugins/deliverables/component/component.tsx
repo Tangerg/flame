@@ -21,6 +21,7 @@ import {
   PanelHeader,
   PanelSection,
   Toolbar,
+  SkeletonText,
 } from "@flame/ui";
 import { CreateForm } from "./authoring";
 import {
@@ -292,7 +293,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         />
       )}
       {state.link?.status === "opening" && (
-        <Metadata role="status">{t("common.loading")}</Metadata>
+        <SkeletonText label={t("common.loading")} />
       )}
       <ArchiveReadStatus
         read={studioDocument === document ? state.read : undefined}

@@ -24,6 +24,7 @@ import {
   RecordBody,
   ScrollFrame,
   type Fact,
+  SkeletonText,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { ObservationRow } from "./evidence";
@@ -69,7 +70,7 @@ function RecordedImage({
   }, [context, content]);
   const alt = t("image.alt", { mime: content.mediaType });
   if (image?.ref !== content.ref)
-    return <Metadata>{t("common.loading")}</Metadata>;
+    return <SkeletonText label={t("common.loading")} />;
   if (!image.url)
     return <ImageNotice label={alt} detail={t("image.unavailable")} />;
   return (

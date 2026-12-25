@@ -125,7 +125,6 @@ export const zh = {
   "preview.help": "这些图片来自此确切版本的 PDF。请逐页查看，再记录观察结果。",
   "preview.navigation": "预览页面导航",
   "preview.pageLabel": "预览页",
-  "preview.loading": "正在加载已校验的页面图片…",
   "preview.imageFailed": "无法解码页面图片。",
   "preview.empty": "此渲染没有页面预览。",
   "preview.invalid": "页面资源与渲染记录的身份不匹配。",
@@ -229,7 +228,6 @@ export const zh = {
   "sheets.title": "表格编辑",
   "sheets.help":
     "选中单元格后直接输入即可修改。修改先留在本地草稿，保存后才成为新修订。",
-  "sheets.loading": "正在读取工作表…",
   "sheets.list": "工作表",
   "sheets.grid": "{{name}} 的单元格",
   "sheets.formula": "{{ref}} 的内容",
@@ -244,7 +242,6 @@ export const zh = {
   "docs.title": "文档编辑",
   "docs.help":
     "选中段落即可修改文字或样式。修改先留在本地草稿，保存后才成为新修订。",
-  "docs.loading": "正在读取文档…",
   "docs.body": "文档正文",
   "docs.text": "段落文字",
   "docs.style": "段落样式",
@@ -272,7 +269,6 @@ export const zh = {
   "slides.title": "幻灯片编辑",
   "slides.help":
     "直接移动、缩放和编辑页面元素。修改先留在本地草稿，保存后才成为新修订。",
-  "slides.loading": "正在读取幻灯片…",
   "draft.historical": "这是较早的修订。打开当前修订才能编辑。",
   "draft.newer": "已有更新的修订。保存前请先与它比较。",
   "draft.compare": "与当前修订比较",
@@ -294,7 +290,6 @@ export const zh = {
   "changes.title": "改动",
   "changes.base": "比较对象",
   "changes.first": "这是第一个修订，没有更早的修订可比较。",
-  "changes.loading": "正在读取较早的修订…",
   "changes.none": "两个修订之间，可编辑的内容没有变化。",
   "changes.more": "再显示 {{count}} 项",
   "changes.added": "新增",

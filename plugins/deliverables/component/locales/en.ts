@@ -131,7 +131,6 @@ export const en = {
     "These images are rendered from this exact revision’s PDF. View pages individually before recording your observations.",
   "preview.navigation": "Preview page navigation",
   "preview.pageLabel": "Preview page",
-  "preview.loading": "Loading verified page image…",
   "preview.imageFailed": "The page image could not be decoded.",
   "preview.empty": "This render contains no page previews.",
   "preview.invalid":
@@ -240,7 +239,6 @@ export const en = {
   "sheets.title": "Workbook editor",
   "sheets.help":
     "Select cells and type to change them. Changes stay in a local draft until you save them as a new revision.",
-  "sheets.loading": "Reading sheets…",
   "sheets.list": "Sheets",
   "sheets.grid": "Cells of {{name}}",
   "sheets.formula": "Contents of {{ref}}",
@@ -257,7 +255,6 @@ export const en = {
   "docs.title": "Document editor",
   "docs.help":
     "Select a paragraph to change its text or style. Changes stay in a local draft until you save them as a new revision.",
-  "docs.loading": "Reading the document…",
   "docs.body": "Document body",
   "docs.text": "Paragraph text",
   "docs.style": "Paragraph style",
@@ -287,7 +284,6 @@ export const en = {
   "slides.title": "Slide editor",
   "slides.help":
     "Move, resize and edit slide elements directly. Changes stay in a local draft until you save them as a new revision.",
-  "slides.loading": "Reading slides…",
   "draft.historical":
     "This is an earlier revision. Open the current revision to edit it.",
   "draft.newer":
@@ -312,7 +308,6 @@ export const en = {
   "changes.base": "Compared with",
   "changes.first":
     "This is the first revision, so there is nothing earlier to compare.",
-  "changes.loading": "Reading the earlier revision…",
   "changes.none": "Nothing editable changed between these revisions.",
   "changes.more": "Show {{count}} more",
   "changes.added": "Added",

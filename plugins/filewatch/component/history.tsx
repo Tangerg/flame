@@ -26,6 +26,7 @@ import {
   Tooltip,
   vocab,
   type Tone,
+  SkeletonText,
 } from "@flame/ui";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "./methods";
@@ -250,7 +251,7 @@ function Capture({
   return (
     <RecordGroup>
       {problem && <RecordBody>{problem}</RecordBody>}
-      {!read && <p role="status">{t("common.loading")}</p>}
+      {!read && <SkeletonText label={t("common.loading")} />}
       {error !== undefined && (
         <Notice
           status="danger"

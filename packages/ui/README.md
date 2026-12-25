@@ -92,6 +92,7 @@ promise settles.
 | Edit a record in place | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Ask before taking something away | `ConfirmDialog` | Which record goes, what that leads to and the command |
 | Say what came of an action | `Notice` | What happened, its status and the way forward |
+| Hold the place of what is being read | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
 | Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |

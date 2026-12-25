@@ -1,6 +1,5 @@
-import { Select } from "@flame/ui";
+import { Select, SkeletonText } from "@flame/ui";
 import { useCallback, type ReactNode } from "react";
-import { SkeletonText } from "@/ui/index";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";

@@ -16,6 +16,7 @@ import {
   RecordBody,
   RecordGroup,
   ListRow,
+  SkeletonList,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -196,7 +197,8 @@ function CheckoutChecks({
 
   if (error !== undefined)
     return <Metadata role="status">{failureText(error, t)}</Metadata>;
-  if (!page) return <Metadata role="status">{t("checksLoading")}</Metadata>;
+  if (!page)
+    return <SkeletonList variant="label" label={t("common.loading")} />;
   const rows = page.checkRuns.filter((check) => check.headSha === head);
   const partial =
     page.nextPage !== undefined || rows.length !== page.checkRuns.length;

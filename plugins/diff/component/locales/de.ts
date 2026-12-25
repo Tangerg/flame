@@ -40,7 +40,6 @@ export const de: Record<string, string> = {
   "comment.outdated": "Dieser Code hat sich seitdem geändert",
   "comment.failed":
     "Der Kommentar konnte nicht zur Nachricht hinzugefügt werden. Versuche es erneut.",
-  "read.loading": "Änderungen werden gelesen",
   "read.failed": "Die Änderungen konnten nicht gelesen werden",
   "read.failedDetail": "Versuche es gleich noch einmal.",
   "read.noGit": "Dieser Ordner verwendet kein Git",

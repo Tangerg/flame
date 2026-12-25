@@ -110,7 +110,6 @@ export const zhTW = {
     "位元組數包含為待定結果預留的空間。新操作還會預留撤銷控制的位置，因此可能在達到總上限前停止准入。不會為接納新操作而刪除原始證據。",
   "history.title": "近期操作結果",
   "history.refresh": "重新整理操作結果",
-  "history.reading": "正在讀取原始證據…",
   "history.empty": "尚無命令記錄",
   "history.identity": "命令識別碼",
   "history.method": "操作",

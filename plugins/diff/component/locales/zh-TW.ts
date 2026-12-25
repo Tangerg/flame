@@ -38,7 +38,6 @@ export const zhTW: Record<string, string> = {
   "comment.lines": "第 {{start}}–{{end}} 行",
   "comment.outdated": "這段程式碼後來變了",
   "comment.failed": "留言無法加入訊息，請重試。",
-  "read.loading": "正在讀取變更",
   "read.failed": "無法讀取變更",
   "read.failedDetail": "請稍後再試。",
   "read.noGit": "這個資料夾沒有使用 Git",

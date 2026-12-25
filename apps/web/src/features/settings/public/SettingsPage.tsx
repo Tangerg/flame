@@ -1,10 +1,15 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
-import { SkeletonList } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
-import { HeadingLevel, Panel, PanelHeader, searchWithWordSegmentation } from "@flame/ui";
+import {
+  HeadingLevel,
+  Panel,
+  PanelHeader,
+  searchWithWordSegmentation,
+  SkeletonList,
+} from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -88,7 +93,7 @@ export function SettingsPage() {
         content: (
           <SettingsPaneFrame title={labelText(p.label, t)}>
             <PluginBoundary plugin={`settings:${p.id}`} label={labelText(p.label, t)}>
-              <Waiting value={<SkeletonList count={4} label={t("common.loading")} />}>
+              <Waiting value={<SkeletonList label={t("common.loading")} />}>
                 <p.component />
               </Waiting>
             </PluginBoundary>

@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const zh = {
   title: "后台工作",
-  loading: "正在加载…",
   settings: "后台设置",
   usage:
     "运行中 {{active}} / {{maxActive}} · 今日已接单 {{daily}} / {{maxDaily}}（UTC）",

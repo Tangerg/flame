@@ -1,6 +1,5 @@
 export const de = {
   title: "Projektrecherche",
-  loading: "Projekt wird gelesen…",
   chooseProject:
     "Öffnen Sie ein Projekt, um Materialien und Schlussfolgerungen zu lesen.",
   recover: "Ursprünglichen Befehl wiederherstellen",

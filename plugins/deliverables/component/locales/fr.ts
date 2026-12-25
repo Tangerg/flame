@@ -134,7 +134,6 @@ export const fr = {
     "Ces images proviennent du PDF de cette révision exacte. Consultez les pages avant de noter vos observations.",
   "preview.navigation": "Navigation des aperçus",
   "preview.pageLabel": "Page d’aperçu",
-  "preview.loading": "Chargement de l’image vérifiée…",
   "preview.imageFailed": "Impossible de décoder l’image de la page.",
   "preview.empty": "Ce rendu ne contient aucun aperçu.",
   "preview.invalid":
@@ -242,7 +241,6 @@ export const fr = {
   "sheets.title": "Éditeur de classeur",
   "sheets.help":
     "Sélectionnez des cellules et tapez pour les modifier. Les changements restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
-  "sheets.loading": "Lecture des feuilles…",
   "sheets.list": "Feuilles",
   "sheets.grid": "Cellules de {{name}}",
   "sheets.formula": "Contenu de {{ref}}",
@@ -261,7 +259,6 @@ export const fr = {
   "docs.title": "Éditeur de document",
   "docs.help":
     "Sélectionnez un paragraphe pour modifier son texte ou son style. Les modifications restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
-  "docs.loading": "Lecture du document…",
   "docs.body": "Corps du document",
   "docs.text": "Texte du paragraphe",
   "docs.style": "Style de paragraphe",
@@ -291,7 +288,6 @@ export const fr = {
   "slides.title": "Éditeur de diapositives",
   "slides.help":
     "Déplacez, redimensionnez et modifiez directement les éléments. Les changements restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
-  "slides.loading": "Lecture des diapositives…",
   "draft.historical":
     "Révision antérieure. Ouvrez la révision actuelle pour la modifier.",
   "draft.newer":
@@ -316,7 +312,6 @@ export const fr = {
   "changes.base": "Comparé à",
   "changes.first":
     "C’est la première révision : il n’y a rien d’antérieur à comparer.",
-  "changes.loading": "Lecture de la révision antérieure…",
   "changes.none": "Rien de modifiable n’a changé entre ces révisions.",
   "changes.more": "Afficher {{count}} de plus",
   "changes.added": "Ajouté",

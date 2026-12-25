@@ -15,6 +15,7 @@ import {
   SearchField,
   Select,
   Toolbar,
+  SkeletonText,
 } from "@flame/ui";
 import {
   formatSchema,
@@ -74,7 +75,7 @@ export function ArchiveReadStatus({
   return (
     <>
       {read?.loading && !read.value && (
-        <Metadata role="status">{t("common.loading")}</Metadata>
+        <SkeletonText label={t("common.loading")} />
       )}
       {read?.error !== undefined && (
         <Callout kind="warning">{failureText(read.error, t)}</Callout>

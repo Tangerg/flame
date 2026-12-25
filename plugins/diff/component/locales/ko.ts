@@ -38,7 +38,6 @@ export const ko: Record<string, string> = {
   "comment.lines": "{{start}}–{{end}}줄",
   "comment.outdated": "이후 코드가 바뀌었습니다",
   "comment.failed": "의견을 메시지에 추가하지 못했습니다. 다시 시도하세요.",
-  "read.loading": "변경 사항을 읽는 중",
   "read.failed": "변경 사항을 읽지 못했습니다",
   "read.failedDetail": "잠시 후 다시 시도하세요.",
   "read.noGit": "이 폴더는 Git을 사용하지 않습니다",

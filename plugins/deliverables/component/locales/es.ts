@@ -131,7 +131,6 @@ export const es = {
     "Estas imágenes proceden del PDF de esta revisión exacta. Revisa las páginas antes de registrar observaciones.",
   "preview.navigation": "Navegación de vista previa",
   "preview.pageLabel": "Página de vista previa",
-  "preview.loading": "Cargando imagen verificada…",
   "preview.imageFailed": "No se pudo decodificar la imagen.",
   "preview.empty": "Este renderizado no contiene vistas previas.",
   "preview.invalid": "La página no coincide con el registro del renderizado.",
@@ -239,7 +238,6 @@ export const es = {
   "sheets.title": "Editor de libros",
   "sheets.help":
     "Selecciona celdas y escribe para cambiarlas. Los cambios quedan en un borrador local hasta que los guardes como una revisión nueva.",
-  "sheets.loading": "Leyendo hojas…",
   "sheets.list": "Hojas",
   "sheets.grid": "Celdas de {{name}}",
   "sheets.formula": "Contenido de {{ref}}",
@@ -257,7 +255,6 @@ export const es = {
   "docs.title": "Editor de documentos",
   "docs.help":
     "Selecciona un párrafo para cambiar su texto o estilo. Los cambios quedan en un borrador local hasta que los guardes como nueva revisión.",
-  "docs.loading": "Leyendo el documento…",
   "docs.body": "Cuerpo del documento",
   "docs.text": "Texto del párrafo",
   "docs.style": "Estilo de párrafo",
@@ -287,7 +284,6 @@ export const es = {
   "slides.title": "Editor de diapositivas",
   "slides.help":
     "Mueve, redimensiona y edita los elementos de la diapositiva. Los cambios quedan en un borrador local hasta que los guardes como una revisión nueva.",
-  "slides.loading": "Leyendo diapositivas…",
   "draft.historical":
     "Es una revisión anterior. Abre la revisión actual para editarla.",
   "draft.newer":
@@ -312,7 +308,6 @@ export const es = {
   "changes.base": "Comparado con",
   "changes.first":
     "Es la primera revisión, así que no hay ninguna anterior con la que comparar.",
-  "changes.loading": "Leyendo la revisión anterior…",
   "changes.none": "No cambió nada editable entre estas revisiones.",
   "changes.more": "Mostrar {{count}} más",
   "changes.added": "Añadido",

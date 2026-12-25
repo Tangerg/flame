@@ -39,7 +39,6 @@ export const en: Record<string, string> = {
   "comment.lines": "Lines {{start}}–{{end}}",
   "comment.outdated": "This code has changed since",
   "comment.failed": "The comment couldn’t be added to your message. Try again.",
-  "read.loading": "Reading changes",
   "read.failed": "Couldn’t read the changes",
   "read.failedDetail": "Try again in a moment.",
   "read.noGit": "This folder isn’t using Git",

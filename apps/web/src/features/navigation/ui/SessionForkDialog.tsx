@@ -9,8 +9,10 @@ import {
   Modal,
   ChoiceList,
   ChoiceOption,
+  Skeleton,
+  SkeletonGroup,
 } from "@flame/ui";
-import { color, space, type, weight } from "@flame/ui/tokens.stylex";
+import { color, radius, space, type, weight } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
 import type { HistoryPreview } from "@flame/runtime-client/wire";
@@ -26,6 +28,7 @@ const styles = stylex.create({
   label: { color: color.foreground, fontWeight: weight.medium },
   description: { color: color.muted },
   destination: { display: "grid", gap: space.s2, minWidth: 0 },
+  pending: { height: "var(--control-height-md)", borderRadius: radius.field },
   path: { display: "block", overflowWrap: "anywhere", userSelect: "text" },
   patch: { maxHeight: "32vh", overflow: "auto", overscrollBehavior: "contain" },
 });
@@ -236,7 +239,11 @@ export function SessionForkDialog({
                   ))}
                 </ChoiceList>
                 <div {...stylex.props(styles.destination)}>
-                  {loading && <Metadata role="status">{t("common.loading")}</Metadata>}
+                  {loading && (
+                    <SkeletonGroup label={t("common.loading")}>
+                      <Skeleton {...stylex.props(styles.pending)} />
+                    </SkeletonGroup>
+                  )}
                   {existing &&
                     (existing.length > 0 ? (
                       <FormField label={t("session.fork.chooseWorktree")}>

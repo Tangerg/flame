@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const ko = {
   title: "백그라운드 작업",
-  loading: "불러오는 중…",
   settings: "백그라운드 설정",
   usage:
     "활성 {{active}} / {{maxActive}} · 오늘 수락 {{daily}} / {{maxDaily}} (UTC)",

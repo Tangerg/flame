@@ -22,6 +22,7 @@ import {
   imageSizeFromBytes,
   type PixelSize,
   Chip,
+  SkeletonText,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { type Check, type RenderReport } from "../contracts/evidence";
@@ -132,7 +133,7 @@ function PageImage({
   return (
     <RecordGroup aria-label={t("common.page", { page })}>
       {!current?.url && current?.error === undefined && (
-        <Metadata role="status">{t("preview.loading")}</Metadata>
+        <SkeletonText label={t("common.loading")} />
       )}
       {current?.error !== undefined && (
         <Callout kind="warning">{failureText(current.error, t)}</Callout>

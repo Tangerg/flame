@@ -9,6 +9,7 @@ import {
   RecordGroup,
   RecordSummary,
   Select,
+  SkeletonText,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { PARAGRAPH_STYLES } from "../contracts/content";
@@ -200,7 +201,7 @@ export function RevisionChanges<T, Operation>({
               {before && after
                 ? children(before, after)
                 : comparison.read?.error === undefined && (
-                    <Metadata role="status">{t("changes.loading")}</Metadata>
+                    <SkeletonText label={t("common.loading")} />
                   )}
             </>
           )}

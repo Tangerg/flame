@@ -10,9 +10,16 @@ import {
 } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
-import { FailureDetails, SkeletonList } from "@/ui/index";
+import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
-import { Button, EmptyState, handoffFocus, useContentVisible, useFieldVisibility } from "@flame/ui";
+import {
+  Button,
+  EmptyState,
+  handoffFocus,
+  useContentVisible,
+  useFieldVisibility,
+  SkeletonList,
+} from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { useRuntimeProcess } from "@/features/connection/public/runtime";

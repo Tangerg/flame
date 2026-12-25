@@ -29,6 +29,9 @@ import {
   useContentVisible,
   useCopy,
   Label,
+  Skeleton,
+  SkeletonGroup,
+  SkeletonList,
 } from "@flame/ui";
 import {
   color,
@@ -111,6 +114,7 @@ const styles = {
     paddingBlock: space.s1,
     overflowWrap: "anywhere",
   },
+  loading: { width: "40%", height: 8 },
   statuses: {
     flexShrink: 0,
     maxHeight: "40vh",
@@ -225,7 +229,9 @@ function DirectoryLoader({
     >
       {({ level }) => (
         <DirectoryStatusRow level={level}>
-          <div role="status">{t("common.loading")}</div>
+          <SkeletonGroup label={t("common.loading")}>
+            <Skeleton style={styles.loading} />
+          </SkeletonGroup>
         </DirectoryStatusRow>
       )}
     </TreeLoadMoreItem>
@@ -791,14 +797,15 @@ function TreeViewport() {
             selectionMode="none"
             renderEmptyState={() =>
               directory.isError || directory.last?.budgetExhausted ? null : (
-                <div
-                  role="status"
-                  style={{ paddingInline: layout.compactGutter }}
-                >
-                  {t(
-                    directory.last && !directory.hasNextPage
-                      ? "empty"
-                      : "common.loading",
+                <div style={{ paddingInline: layout.controlGap }}>
+                  {directory.last && !directory.hasNextPage ? (
+                    <p role="status">{t("empty")}</p>
+                  ) : (
+                    <SkeletonList
+                      variant="compact"
+                      count={6}
+                      label={t("common.loading")}
+                    />
                   )}
                 </div>
               )

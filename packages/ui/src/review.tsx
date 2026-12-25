@@ -8,7 +8,7 @@ import { disclosureVariants } from "./disclosure.styles";
 import { FileIcon } from "./file-icon";
 import { splitPath } from "./file-name";
 import { useHeadingTag } from "./heading-level";
-import { Skeleton } from "./skeleton";
+import { Skeleton, SkeletonGroup } from "./skeleton";
 import {
   useReviewSource,
   type ReviewSourceFile,
@@ -29,8 +29,6 @@ import {
 import { vocab } from "./vocabulary";
 
 const HEADER_HEIGHT = 40;
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 export interface ReviewFile extends ReviewSourceFile {
   /** What happened to the file, when its line counts do not already say it. */
@@ -161,12 +159,6 @@ const styles = stylex.create({
   // Joined to the folder by a dot of its own.
   joined: { marginInlineStart: `calc(-1 * ${space.s1})` },
   chevron: { "--disclosure-indicator": color.muted },
-  loading: {
-    animationName: appear,
-    animationDuration: motion.med,
-    animationDelay: "200ms",
-    animationFillMode: "backwards",
-  },
   loadingIcon: { width: 16, height: 16, borderRadius: radius.xs },
   loadingName: { height: 10, borderRadius: radius.xs },
 });
@@ -296,18 +288,17 @@ function ReviewFileHeader({
   );
 }
 
-/** Holds the place of a review being read. A quick read never shows it. */
+/** Holds the place of a review being read. */
 export function ReviewLoading({ label }: { label: string }) {
   return (
-    <div role="status" {...stylex.props(styles.loading)}>
-      <span {...stylex.props(vocab.spoken)}>{label}</span>
+    <SkeletonGroup label={label}>
       {LOADING_NAMES.map((width) => (
         <div key={width} {...stylex.props(styles.header)}>
           <Skeleton {...stylex.props(styles.loadingIcon)} />
           <Skeleton {...stylex.props(styles.loadingName)} style={{ width }} />
         </div>
       ))}
-    </div>
+    </SkeletonGroup>
   );
 }
 

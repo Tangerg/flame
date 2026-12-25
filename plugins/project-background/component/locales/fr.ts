@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const fr = {
   title: "Travail en arrière-plan",
-  loading: "Chargement…",
   settings: "Paramètres de travail en arrière-plan",
   usage:
     "{{active}} / {{maxActive}} actifs · {{daily}} / {{maxDaily}} acceptés aujourd’hui (UTC)",

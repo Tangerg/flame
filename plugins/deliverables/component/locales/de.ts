@@ -136,7 +136,6 @@ export const de = {
     "Diese Bilder stammen aus dem PDF genau dieser Revision. Seiten vor dem Erfassen von Beobachtungen ansehen.",
   "preview.navigation": "Vorschauseiten-Navigation",
   "preview.pageLabel": "Vorschauseite",
-  "preview.loading": "Geprüftes Seitenbild wird geladen…",
   "preview.imageFailed": "Das Seitenbild konnte nicht dekodiert werden.",
   "preview.empty": "Dieser Renderbericht enthält keine Seitenvorschauen.",
   "preview.invalid":
@@ -246,7 +245,6 @@ export const de = {
   "sheets.title": "Arbeitsmappen-Editor",
   "sheets.help":
     "Zellen auswählen und tippen, um sie zu ändern. Änderungen bleiben im lokalen Entwurf, bis du sie als neue Revision speicherst.",
-  "sheets.loading": "Tabellenblätter werden gelesen…",
   "sheets.list": "Tabellenblätter",
   "sheets.grid": "Zellen von {{name}}",
   "sheets.formula": "Inhalt von {{ref}}",
@@ -264,7 +262,6 @@ export const de = {
   "docs.title": "Dokumenteditor",
   "docs.help":
     "Wählen Sie einen Absatz, um Text oder Formatvorlage zu ändern. Änderungen bleiben im lokalen Entwurf, bis Sie sie als neue Revision speichern.",
-  "docs.loading": "Dokument wird gelesen…",
   "docs.body": "Dokumenttext",
   "docs.text": "Absatztext",
   "docs.style": "Absatzformat",
@@ -294,7 +291,6 @@ export const de = {
   "slides.title": "Folieneditor",
   "slides.help":
     "Elemente direkt verschieben, skalieren und bearbeiten. Änderungen bleiben im lokalen Entwurf, bis du sie als neue Revision speicherst.",
-  "slides.loading": "Folien werden gelesen…",
   "draft.historical":
     "Dies ist eine frühere Revision. Öffne die aktuelle Revision, um sie zu bearbeiten.",
   "draft.newer":
@@ -319,7 +315,6 @@ export const de = {
   "changes.base": "Verglichen mit",
   "changes.first":
     "Dies ist die erste Revision, daher gibt es nichts Früheres zum Vergleichen.",
-  "changes.loading": "Frühere Revision wird gelesen…",
   "changes.none":
     "Zwischen diesen Revisionen hat sich nichts Bearbeitbares geändert.",
   "changes.more": "{{count}} weitere anzeigen",

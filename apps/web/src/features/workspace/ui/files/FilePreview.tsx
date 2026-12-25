@@ -18,6 +18,7 @@ import {
   scrollReaderWithForeignSelection,
   selectAllInReader,
   useContentVisible,
+  SkeletonList,
 } from "@flame/ui";
 import { color, layout, space, surface, type } from "@flame/ui/tokens.stylex";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -50,7 +51,7 @@ import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
 import { fileExtension, workspaceFilePath } from "@/lib/path";
 import { iconGlyph } from "@/ui/icons/index";
-import { DataError, fileIconName, ScrollArea, SkeletonList, TextButton } from "@/ui/index";
+import { DataError, fileIconName, ScrollArea, TextButton } from "@/ui/index";
 
 const styles = stylex.create({
   notices: {

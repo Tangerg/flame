@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const ja = {
   title: "バックグラウンド作業",
-  loading: "読み込み中…",
   settings: "バックグラウンド設定",
   usage:
     "実行中 {{active}} / {{maxActive}} · 今日の受付 {{daily}} / {{maxDaily}}（UTC）",

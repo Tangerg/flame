@@ -111,7 +111,6 @@ export const zh = {
     "字节数包含为待定结果预留的空间。新操作还会预留撤销控制的位置，因此可能在达到总上限前停止准入。不会为接纳新操作而删除原始证据。",
   "history.title": "近期操作结果",
   "history.refresh": "刷新操作结果",
-  "history.reading": "正在读取原始证据…",
   "history.empty": "尚无命令记录",
   "history.identity": "命令标识",
   "history.method": "操作",

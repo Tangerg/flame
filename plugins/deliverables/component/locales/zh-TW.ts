@@ -125,7 +125,6 @@ export const zhTW = {
   "preview.help": "這些圖片來自此確切版本的 PDF。請逐頁檢視後再記錄觀察結果。",
   "preview.navigation": "預覽頁面導覽",
   "preview.pageLabel": "預覽頁",
-  "preview.loading": "正在載入已驗證的頁面圖片…",
   "preview.imageFailed": "無法解碼頁面圖片。",
   "preview.empty": "此轉譯沒有頁面預覽。",
   "preview.invalid": "頁面資源與轉譯記錄的身分不符。",
@@ -229,7 +228,6 @@ export const zhTW = {
   "sheets.title": "試算表編輯",
   "sheets.help":
     "選取儲存格後直接輸入即可修改。修改先留在本機草稿，儲存後才成為新修訂。",
-  "sheets.loading": "正在讀取工作表…",
   "sheets.list": "工作表",
   "sheets.grid": "{{name}} 的儲存格",
   "sheets.formula": "{{ref}} 的內容",
@@ -244,7 +242,6 @@ export const zhTW = {
   "docs.title": "文件編輯",
   "docs.help":
     "選取段落即可修改文字或樣式。修改先留在本機草稿，儲存後才成為新修訂。",
-  "docs.loading": "正在讀取文件…",
   "docs.body": "文件內文",
   "docs.text": "段落文字",
   "docs.style": "段落樣式",
@@ -272,7 +269,6 @@ export const zhTW = {
   "slides.title": "投影片編輯",
   "slides.help":
     "直接移動、縮放和編輯頁面元素。修改先留在本機草稿，儲存後才成為新修訂。",
-  "slides.loading": "正在讀取投影片…",
   "draft.historical": "這是較早的修訂。開啟目前修訂才能編輯。",
   "draft.newer": "已有較新的修訂。儲存前請先與它比較。",
   "draft.compare": "與目前修訂比較",
@@ -294,7 +290,6 @@ export const zhTW = {
   "changes.title": "變更",
   "changes.base": "比較對象",
   "changes.first": "這是第一個修訂，沒有更早的修訂可比較。",
-  "changes.loading": "正在讀取較早的修訂…",
   "changes.none": "兩個修訂之間，可編輯的內容沒有變化。",
   "changes.more": "再顯示 {{count}} 項",
   "changes.added": "新增",

@@ -116,7 +116,6 @@ export const es = {
     "Los bytes incluyen espacio reservado para resultados pendientes. Las nuevas operaciones también reservan una plaza para revocar el control y pueden detenerse antes de alcanzar los límites. La evidencia original nunca se elimina para admitir más acciones.",
   "history.title": "Resultados recientes",
   "history.refresh": "Actualizar resultados",
-  "history.reading": "Leyendo pruebas originales…",
   "history.empty": "No hay órdenes registradas",
   "history.identity": "Identidad de orden",
   "history.method": "Operación",

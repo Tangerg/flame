@@ -34,6 +34,7 @@ import {
   handoffFocus,
   useCopy,
   Input,
+  SkeletonText,
 } from "@flame/ui";
 import {
   type MethodInputs,
@@ -236,8 +237,10 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
         />
       ) : read?.id === projectId && read?.error !== undefined ? (
         <p role="alert">{failureText(read.error, t)}</p>
+      ) : projectId ? (
+        <SkeletonText label={t("common.loading")} />
       ) : (
-        <Metadata>{t(projectId ? "loading" : "chooseProject")}</Metadata>
+        <Metadata>{t("chooseProject")}</Metadata>
       )}
     </Panel>
   );

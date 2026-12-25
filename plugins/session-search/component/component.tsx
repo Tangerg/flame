@@ -21,6 +21,7 @@ import {
   formatClock,
   formatDay,
   formatRelative,
+  SkeletonList,
 } from "@flame/ui";
 import { color, font, fontSize, leading, space } from "@flame/ui/tokens.stylex";
 import { sessionSearchCatalog } from "./catalog";
@@ -255,7 +256,9 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
       feedback={
         snapshot
           ? undefined
-          : (problemView ?? <p role="status">{t("common.loading")}</p>)
+          : (problemView ?? (
+              <SkeletonList variant="label" label={t("common.loading")} />
+            ))
       }
       options={(query) =>
         (search?.matches(query) ?? []).map(

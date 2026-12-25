@@ -31,6 +31,7 @@ import {
   Tooltip,
   useContentVisible,
   BackButton,
+  SkeletonList,
 } from "@flame/ui";
 import type { Handoff, Setup } from "@flame/runtime-client/wire";
 import type { HandoffFile } from "./handoffFiles";
@@ -327,7 +328,7 @@ export function WorktreePage({
                   {changes.problem ?? t("previewStale")}
                 </Notice>
               ) : !accepted ? (
-                <p role="status">{t("common.loading")}</p>
+                <SkeletonList variant="compact" label={t("common.loading")} />
               ) : accepted.files.length ? (
                 <DiffFileList
                   ref={fileList}

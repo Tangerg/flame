@@ -1,4 +1,4 @@
-import { SkeletonList } from "@/ui/index";
+import { SkeletonList } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useAgentSessions } from "@/features/agent/public/session";
 import { useRuntimePresence } from "@/features/connection/public/serviceStatus";

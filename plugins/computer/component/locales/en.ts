@@ -116,7 +116,6 @@ export const en = {
     "Bytes include reserved space for pending outcomes. New work also reserves a revocation slot and may stop before these totals are full. Original evidence is never deleted to admit more actions.",
   "history.title": "Recent outcomes",
   "history.refresh": "Refresh outcomes",
-  "history.reading": "Reading original evidence…",
   "history.empty": "No commands have been recorded",
   "history.identity": "Command identity",
   "history.method": "Operation",

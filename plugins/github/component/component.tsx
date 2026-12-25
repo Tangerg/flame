@@ -31,6 +31,7 @@ import {
   Select,
   TextArea,
   Input,
+  SkeletonText,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -307,7 +308,9 @@ function Review({
           ),
       )}
       {message && <p role="status">{message}</p>}
-      {!state && readError === undefined && <p role="status">{t("loading")}</p>}
+      {!state && readError === undefined && (
+        <SkeletonText label={t("common.loading")} />
+      )}
       {state && (
         <>
           <FormActions label={t("revision")}>

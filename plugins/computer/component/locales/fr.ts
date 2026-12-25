@@ -116,7 +116,6 @@ export const fr = {
     "Les octets incluent l’espace réservé aux résultats en attente. Les nouvelles opérations réservent aussi une place pour révoquer le contrôle et peuvent être refusées avant d’atteindre les limites. Les preuves originales ne sont jamais supprimées pour accepter de nouvelles actions.",
   "history.title": "Résultats récents",
   "history.refresh": "Actualiser les résultats",
-  "history.reading": "Lecture des preuves d’origine…",
   "history.empty": "Aucune commande enregistrée",
   "history.identity": "Identité de commande",
   "history.method": "Opération",

@@ -87,7 +87,13 @@ export {
   type ProgressBarProps,
   type MeterProps,
 } from "./progress-bar";
-export { Skeleton, type SkeletonProps } from "./skeleton";
+export {
+  Skeleton,
+  SkeletonGroup,
+  SkeletonList,
+  SkeletonText,
+  type SkeletonProps,
+} from "./skeleton";
 export { Link, type LinkProps } from "./link";
 export { Kbd, type KbdProps } from "./kbd";
 export { Separator, type SeparatorProps } from "./separator";

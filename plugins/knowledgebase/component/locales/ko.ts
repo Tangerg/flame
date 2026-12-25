@@ -1,6 +1,5 @@
 export const ko = {
   title: "프로젝트 조사",
-  loading: "프로젝트를 읽는 중…",
   chooseProject: "프로젝트를 열어 자료와 결론을 확인하세요.",
   recover: "원래 명령 복구",
   materials: "자료",

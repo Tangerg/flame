@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { SkeletonText } from "@flame/ui";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { useT } from "@/lib/i18n/index";
-import { SkeletonText } from "@/ui/index";
 import { deferred, Waiting } from "@/ui/deferred";
 import { useVisibleTextMaterial } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";

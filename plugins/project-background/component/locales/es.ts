@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const es = {
   title: "Trabajo en segundo plano",
-  loading: "Cargando…",
   settings: "Ajustes de segundo plano",
   usage:
     "{{active}} / {{maxActive}} activos · {{daily}} / {{maxDaily}} aceptados hoy (UTC)",

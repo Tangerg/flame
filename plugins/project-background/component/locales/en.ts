@@ -1,7 +1,6 @@
 export const en = {
   title: "Background work",
   chooseProject: "Open Background work from a project.",
-  loading: "Loading background work…",
   settings: "Background settings",
   usage:
     "{{active}} / {{maxActive}} active · {{daily}} / {{maxDaily}} accepted today (UTC)",

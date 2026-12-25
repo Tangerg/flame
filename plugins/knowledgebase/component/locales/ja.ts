@@ -1,6 +1,5 @@
 export const ja = {
   title: "プロジェクト調査",
-  loading: "プロジェクトを読み込み中…",
   chooseProject: "プロジェクトを開いて資料と結論を確認してください。",
   recover: "元のコマンドを復元",
   materials: "資料",

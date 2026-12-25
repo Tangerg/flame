@@ -349,7 +349,6 @@ export function WorkbookStudio({
       {missingCell && <Callout kind="warning">{t("link.unavailable")}</Callout>}
       <RevisionNotices
         t={t}
-        loading={t("sheets.loading")}
         live={live}
         reconcile={(_base, current) =>
           draft && (

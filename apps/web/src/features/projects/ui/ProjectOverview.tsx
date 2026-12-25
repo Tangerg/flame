@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { Card, PanelSection, vocab } from "@flame/ui";
+import { Card, PanelSection, vocab, SkeletonList } from "@flame/ui";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   type AgentSessionRootOutcome,
@@ -212,9 +212,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
             <ProjectList>{others.map((session) => sessionRow(session))}</ProjectList>
           ) : members.length === 0 && !catalog.isError ? (
             catalog.isPending || catalog.isFetching ? (
-              <p role="status" {...stylex.props(styles.empty)}>
-                {t("common.loading")}
-              </p>
+              <SkeletonList label={t("common.loading")} />
             ) : (
               <p {...stylex.props(styles.empty, vocab.muted, typeStep.uiSm)}>
                 {t("projects.home.noSessions")}

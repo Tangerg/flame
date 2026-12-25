@@ -1,6 +1,5 @@
 export const zhTW = {
   title: "專案研究",
-  loading: "正在讀取專案…",
   chooseProject: "開啟專案以查看資料和結論。",
   recover: "復原原始命令",
   materials: "資料",

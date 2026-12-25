@@ -9,6 +9,8 @@ import {
   Panel,
   PanelTitle,
   TextEditorDialog,
+  EmptyState,
+  SkeletonText,
 } from "@flame/ui";
 import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
@@ -53,12 +55,10 @@ export function ProjectHome() {
     );
   }
   if (!project)
-    return (
-      <p role="status">
-        {projects.isPending || projects.isFetching
-          ? t("common.loading")
-          : t("projects.home.missing")}
-      </p>
+    return projects.isPending || projects.isFetching ? (
+      <SkeletonText label={t("common.loading")} />
+    ) : (
+      <EmptyState title={t("projects.home.missing")} />
     );
   return <LoadedProjectHome key={project.id} project={project} />;
 }

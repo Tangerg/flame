@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
-import { SkeletonList } from "@/ui/index";
-import { DialogPresence, Disclosure, vocab } from "@flame/ui";
+import { DialogPresence, Disclosure, vocab, SkeletonList } from "@flame/ui";
 import { AgentRow, AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";

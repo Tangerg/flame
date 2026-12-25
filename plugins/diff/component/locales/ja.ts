@@ -39,7 +39,6 @@ export const ja: Record<string, string> = {
   "comment.outdated": "このコードはその後変更されました",
   "comment.failed":
     "コメントをメッセージに追加できませんでした。もう一度お試しください。",
-  "read.loading": "変更を読み込み中",
   "read.failed": "変更を読み込めませんでした",
   "read.failedDetail": "しばらくしてからもう一度お試しください。",
   "read.noGit": "このフォルダーでは Git を使っていません",

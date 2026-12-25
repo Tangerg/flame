@@ -45,6 +45,7 @@ import {
   Input,
   Tooltip,
   Icon,
+  SkeletonList,
 } from "@flame/ui";
 import { catalogs } from "./catalogs";
 export { SessionTransfers } from "./transfers";
@@ -208,7 +209,9 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         </FilterBar>
       }
     >
-      {read.loading && !accepted && <p role="status">{t("common.loading")}</p>}
+      {read.loading && !accepted && (
+        <SkeletonList label={t("common.loading")} />
+      )}
       {error && (
         <Notice
           status="danger"

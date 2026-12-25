@@ -2,9 +2,9 @@ import { iconGlyph } from "@/ui/icons/index";
 import { type CSSProperties, type ReactNode, type RefObject } from "react";
 import { type IconName } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
+import { SkeletonList } from "@flame/ui";
 import { EmptyState, type EmptyStateAlign, type EmptyStateSize } from "@flame/ui/empty-state";
 import { DataError, type UnsupportedConfig } from "@/ui/atoms/data-error";
-import { SkeletonList, type SkeletonListVariant } from "@/ui/atoms/skeleton";
 interface EmptyConfig {
   icon?: IconName;
   title: string;
@@ -18,10 +18,6 @@ interface Props<T> {
   items: T[] | undefined;
   isLoading: boolean;
   failure?: unknown;
-  skeletonCount?: number;
-  skeletonVariant?: SkeletonListVariant;
-  // Pass null when the caller announces loading in its own live region.
-  loadingLabel?: string | null;
   empty?: EmptyConfig;
   unsupported?: UnsupportedConfig;
   error?: Partial<Omit<EmptyConfig, "icon">> & { retryLabel?: string };
@@ -34,9 +30,6 @@ export function DataView<T>({
   items,
   isLoading,
   failure,
-  skeletonCount = 4,
-  skeletonVariant = "stacked",
-  loadingLabel,
   empty,
   unsupported,
   error,
@@ -45,15 +38,7 @@ export function DataView<T>({
   children,
 }: Props<T>) {
   const t = useT();
-  if (isLoading) {
-    return (
-      <SkeletonList
-        count={skeletonCount}
-        variant={skeletonVariant}
-        label={loadingLabel === undefined ? t("common.loading") : loadingLabel}
-      />
-    );
-  }
+  if (isLoading) return <SkeletonList label={t("common.loading")} />;
   if (failure != null) {
     return (
       <DataError

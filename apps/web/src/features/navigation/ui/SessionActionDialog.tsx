@@ -4,7 +4,7 @@ import { type CapturedSession } from "@flame/component-sdk";
 import { type SessionActionSpec } from "@/features/navigation/public/sessionActions";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Waiting } from "@/ui/deferred";
-import { Modal, Skeleton } from "@flame/ui";
+import { Modal, Skeleton, SkeletonGroup } from "@flame/ui";
 import { layout, radius, space } from "@flame/ui/tokens.stylex";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useLocale, useT } from "@/lib/i18n/index";
@@ -40,13 +40,13 @@ export function SessionActionDialog({
     [t],
   );
   const waiting = (
-    <div role="status" aria-label={t("common.loading")} {...stylex.props(styles.pending)}>
+    <SkeletonGroup label={t("common.loading")} {...stylex.props(styles.pending)}>
       <Skeleton {...stylex.props(styles.field)} />
       <div {...stylex.props(styles.actions)}>
         <Skeleton {...stylex.props(styles.button)} />
         <Skeleton {...stylex.props(styles.button)} />
       </div>
-    </div>
+    </SkeletonGroup>
   );
   return (
     <Modal

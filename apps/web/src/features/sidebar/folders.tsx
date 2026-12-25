@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { SkeletonList } from "@/ui/index";
-import { Disclosure, vocab } from "@flame/ui";
+import { Disclosure, vocab, SkeletonList } from "@flame/ui";
 import { AgentWorkIndexGroupList } from "@/ui/agent/index";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";

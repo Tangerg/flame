@@ -515,7 +515,7 @@ export function ChangesView({
       </div>
     );
   else if (!accepted || (!settled && files.length === 0))
-    body = <ReviewLoading label={t("read.loading")} />;
+    body = <ReviewLoading label={t("common.loading")} />;
   else if (files.length === 0)
     body = (
       <div role="status" style={CENTERED}>

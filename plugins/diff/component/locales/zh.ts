@@ -38,7 +38,6 @@ export const zh: Record<string, string> = {
   "comment.lines": "第 {{start}}–{{end}} 行",
   "comment.outdated": "这段代码后来变了",
   "comment.failed": "评论没能加到消息里，请重试。",
-  "read.loading": "正在读取改动",
   "read.failed": "没能读取改动",
   "read.failedDetail": "请稍后再试。",
   "read.noGit": "这个文件夹没有使用 Git",

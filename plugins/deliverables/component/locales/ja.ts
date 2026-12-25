@@ -132,7 +132,6 @@ export const ja = {
     "画像はこの版の PDF から生成されています。各ページを確認してから観察結果を記録してください。",
   "preview.navigation": "プレビューページ移動",
   "preview.pageLabel": "プレビューページ",
-  "preview.loading": "照合済みページ画像を読み込み中…",
   "preview.imageFailed": "ページ画像をデコードできません。",
   "preview.empty": "このレンダリングにプレビューはありません。",
   "preview.invalid": "ページ資産がレンダリング記録と一致しません。",
@@ -240,7 +239,6 @@ export const ja = {
   "sheets.title": "ブック編集",
   "sheets.help":
     "セルを選んで入力すると変更できます。変更は保存して新しいリビジョンにするまでローカルの下書きに残ります。",
-  "sheets.loading": "シートを読み込み中…",
   "sheets.list": "シート",
   "sheets.grid": "{{name}} のセル",
   "sheets.formula": "{{ref}} の内容",
@@ -257,7 +255,6 @@ export const ja = {
   "docs.title": "文書の編集",
   "docs.help":
     "段落を選ぶと文字やスタイルを変更できます。変更はローカルの下書きに残り、保存すると新しいリビジョンになります。",
-  "docs.loading": "文書を読み込んでいます…",
   "docs.body": "文書の本文",
   "docs.text": "段落のテキスト",
   "docs.style": "段落スタイル",
@@ -287,7 +284,6 @@ export const ja = {
   "slides.title": "スライド編集",
   "slides.help":
     "スライドの要素を直接移動・サイズ変更・編集できます。変更は保存して新しいリビジョンにするまでローカルの下書きに残ります。",
-  "slides.loading": "スライドを読み込み中…",
   "draft.historical":
     "これは以前のリビジョンです。編集するには現在のリビジョンを開いてください。",
   "draft.newer":
@@ -312,7 +308,6 @@ export const ja = {
   "changes.base": "比較対象",
   "changes.first":
     "最初のリビジョンのため、比較できる以前のリビジョンはありません。",
-  "changes.loading": "以前のリビジョンを読み込んでいます…",
   "changes.none": "これらのリビジョン間で編集可能な内容に変更はありません。",
   "changes.more": "さらに {{count}} 件表示",
   "changes.added": "追加",

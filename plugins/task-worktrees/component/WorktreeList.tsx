@@ -66,6 +66,8 @@ export function WorktreeList({
     </Button>
   );
   const none = worktrees?.length === 0 && scopes.length === 0;
+  // The first worktree is created from the middle of the empty panel.
+  const undecided = !worktrees && reading.error === undefined;
   const severalRepositories =
     new Set(worktrees?.map(({ source }) => source.id)).size > 1;
   return (
@@ -73,7 +75,8 @@ export function WorktreeList({
       label={t("title")}
       header={<PanelHeader title={t("title")} />}
       controls={
-        !none && (
+        !none &&
+        !undecided && (
           <Toolbar label={t("title")}>
             {scopes.length > 0 && (
               <Hang>

@@ -2,7 +2,6 @@ import { useComposer } from "@/features/composer/public/composer";
 import { ComposerEditor } from "./ComposerEditor";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/index";
-import { SkeletonText } from "@/ui/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { isImageFile } from "@/features/composer/adapters/imageFiles";
@@ -21,6 +20,7 @@ import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import { useId, useMemo, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { SkeletonText } from "@flame/ui";
 export function Composer({
   initial,
   footerRef,

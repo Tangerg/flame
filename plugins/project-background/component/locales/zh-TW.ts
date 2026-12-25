@@ -2,7 +2,6 @@ import type { en } from "./en";
 
 export const zhTW = {
   title: "背景工作",
-  loading: "正在載入…",
   settings: "背景設定",
   usage:
     "執行中 {{active}} / {{maxActive}} · 今日已接受 {{daily}} / {{maxDaily}}（UTC）",

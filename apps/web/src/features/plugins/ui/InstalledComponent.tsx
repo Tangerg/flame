@@ -15,11 +15,11 @@ import {
 } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { useContentVisible, EmptyState, Button } from "@flame/ui";
+import { useContentVisible, EmptyState, Button, SkeletonText } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { RealmError } from "@frame/runtime/browser";
-import { FailureDetails, SkeletonText } from "@/ui/index";
+import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import {
@@ -866,12 +866,10 @@ function WorkspaceComponent(props: InstalledComponentProps) {
     [workspaceId, cwd, focusPath, focusRevision, folderVisitId],
   );
   if (!workspace || (!folder && active.pending))
-    return (
-      <p role="status">
-        {isWorkspaceResolving(selection) || active.pending
-          ? t("common.loading")
-          : t("packages.module.selectWorkspace")}
-      </p>
+    return isWorkspaceResolving(selection) || active.pending ? (
+      <ComponentLoading />
+    ) : (
+      <EmptyState title={t("packages.module.selectWorkspace")} />
     );
   // A workspace action must remain a return target when opening a new file focus.
   const changesAction = props.placement === "workspaceChangesAction";
@@ -943,7 +941,7 @@ function SessionComponent(props: InstalledComponentProps) {
   const historyId = useActiveHistoryId();
   if (!sessionId)
     return props.placement === "composerStatus" ? null : (
-      <p role="status">{t("packages.module.selectSession")}</p>
+      <EmptyState title={t("packages.module.selectSession")} />
     );
   if (!historyId) return props.report ? null : <ComponentLoading />;
   return (
