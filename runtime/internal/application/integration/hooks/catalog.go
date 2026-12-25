@@ -36,6 +36,11 @@ var (
 	ErrNoAuthority = errors.New("hooks: no repository rule provider")
 )
 
+// ConfigurationError carries what the provider tells the author of a rule file.
+type ConfigurationError struct{ Reason string }
+
+func (e *ConfigurationError) Error() string { return "hooks: invalid configuration: " + e.Reason }
+
 func NewCatalog(roots roots, inspector Inspector, trust TrustStore, invalidations invalidation.Publish) (*Catalog, error) {
 	for _, required := range []struct {
 		name  string

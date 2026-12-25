@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.e9f2dcf77b46d874836b56574d5087e611dc12cfc2e975911c41c304f6e21581` · 134 methods
+Protocol `flame.rpc.ee0fc5d19c257becdc290365846ec973e8b76b90743fe5b484d5c679842db7d2` · 134 methods
 
 ## Methods
 
@@ -44,7 +44,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `prompt_source_too_large`, `hooks_invalid` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_not_cancellable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
@@ -121,8 +121,8 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `plugins.configure` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `secret_invalid`, `plugin_in_use`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.setEnabled` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `dependency_missing`, `grant_required`, `release_unavailable`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.uninstall` | command | unary | ownerRuntime | none | — | `plugins` | `plugin_in_use`, `effect_unresolved`, `dependency_in_use`, `not_found`, `capability_unavailable`, `version_conflict` |
-| `hooks.list` | query | unary | none | none | — | — | `workspace_unavailable` |
-| `hooks.setTrust` | command | unary | ownerRuntime | none | — | — | `workspace_changed`, `launch_forbidden`, `version_conflict` |
+| `hooks.list` | query | unary | none | none | — | — | `workspace_unavailable`, `hooks_invalid` |
+| `hooks.setTrust` | command | unary | ownerRuntime | none | — | — | `workspace_changed`, `launch_forbidden`, `hooks_invalid`, `version_conflict` |
 | `rules.put` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict`, `rule_conflict`, `rule_invalid`, `source_changed` |
 | `policy.get` | query | unary | none | none | — | — | — |
 | `policy.effective` | query | unary | none | none | — | — | `not_found` |
@@ -199,6 +199,7 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `goal_stale` | -32010 | `refresh` | method |
 | `grant_required` | -32010 | `reauthorize` | method |
 | `history_changed` | -32005 | `refresh` | method |
+| `hooks_invalid` | -32010 | `fix` | method |
 | `identity_conflict` | -32010 | `review` | method |
 | `input_invalid` | -32010 | `fix` | method |
 | `input_unavailable` | -32010 | `refresh` | method |

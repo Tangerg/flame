@@ -910,6 +910,7 @@
   "rpcError.goal_locked": "目前無法修改此目標。",
   "rpcError.goal_stale": "目標已變更，請重新載入。",
   "rpcError.grant_required": "此操作需要授權。",
+  "rpcError.hooks_invalid": "掛鉤檔案有錯誤，改正後才能繼續。",
   "rpcError.identity_conflict": "此識別碼已被使用。",
   "rpcError.input_invalid": "請檢查輸入內容和附件。",
   "rpcError.input_unavailable": "輸入狀態無法取得，請查詢原命令。",

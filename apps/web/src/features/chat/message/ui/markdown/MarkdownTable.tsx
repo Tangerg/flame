@@ -485,7 +485,6 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       className="md-table-container"
       data-markdown-table
       data-clipped={reachable ? "" : undefined}
-      data-focus-unit=""
       tabIndex={-1}
     >
       <div

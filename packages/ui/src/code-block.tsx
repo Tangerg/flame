@@ -366,7 +366,7 @@ export function CodeBlock({
   sourceBodyRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <CodeFrame bounded data-slot="code-block" data-focus-unit="">
+    <CodeFrame bounded data-slot="code-block">
       <CodeCaption
         language={caption ?? language}
         code={children}

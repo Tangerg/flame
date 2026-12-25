@@ -19,7 +19,7 @@ func (s *Handler) ListHooks(ctx context.Context, in protocol.WorkspaceRequest) (
 	}
 	inspection, err := s.hooks.Inspect(ctx, location.Path())
 	if err != nil {
-		return nil, workspaceTargetError(err, protocol.ErrWorkspaceUnavailable)
+		return nil, hookError(err, protocol.ErrWorkspaceUnavailable)
 	}
 	if inspection.WorkspaceID != in.WorkspaceID {
 		return nil, protocol.ErrWorkspaceUnavailable
@@ -96,16 +96,27 @@ func (s *Handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustR
 		return encodeAtomicResult(outcome.method, result)
 	})
 	err = s.hooks.SetRepositoryTrust(ctx, location.Path(), in.WorkspaceID, in.Version, in.Trusted, complete)
-	return hookError(err)
+	return hookError(err, protocol.ErrWorkspaceChanged)
 }
 
-func hookError(err error) error {
+func hookError(err, unavailable error) error {
+	if invalid := hookConfigurationProblem(err); invalid != nil {
+		return invalid
+	}
 	switch {
 	case errors.Is(err, hooks.ErrChanged):
 		return protocol.ErrWorkspaceChanged
 	case errors.Is(err, hooks.ErrNoAuthority):
 		return protocol.ErrLaunchForbidden
 	default:
-		return workspaceTargetError(err, protocol.ErrWorkspaceChanged)
+		return workspaceTargetError(err, unavailable)
 	}
+}
+
+func hookConfigurationProblem(err error) error {
+	invalid, ok := errors.AsType[*hooks.ConfigurationError](err)
+	if !ok {
+		return nil
+	}
+	return protocol.NewFailure(protocol.ErrHooksInvalid, invalid.Reason, err)
 }

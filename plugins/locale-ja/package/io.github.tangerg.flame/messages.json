@@ -910,6 +910,7 @@
   "rpcError.goal_locked": "現在この目標は変更できません。",
   "rpcError.goal_stale": "目標が変わりました。再読み込みしてください。",
   "rpcError.grant_required": "この操作には許可が必要です。",
+  "rpcError.hooks_invalid": "フックファイルに誤りがあります。修正してから続けてください。",
   "rpcError.identity_conflict": "この識別子はすでに使用されています。",
   "rpcError.input_invalid": "入力内容と添付ファイルを確認してください。",
   "rpcError.input_unavailable": "入力状態を取得できません。元のコマンドを確認してください。",

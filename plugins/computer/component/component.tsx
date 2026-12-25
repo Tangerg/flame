@@ -90,7 +90,7 @@ function Console({ context, locale }: PluginComponentProps) {
         />
       )}
       {session?.approval && (
-        <PanelSection title={t("approval.title")} data-focus-unit="">
+        <PanelSection title={t("approval.title")}>
           <ApprovalForm
             key={session.approval.id}
             approval={session.approval}

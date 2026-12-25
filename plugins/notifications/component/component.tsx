@@ -107,7 +107,7 @@ export function NotificationSettings({
       )}
       <PanelSection title={t("settings.background")}>
         <RecordGroup variant="list">
-          <ListRow data-focus-unit="">
+          <ListRow>
             <RecordHeading
               title={t("settings.notifications")}
               description={
@@ -131,7 +131,7 @@ export function NotificationSettings({
               }
             />
           </ListRow>
-          <ListRow data-focus-unit="">
+          <ListRow>
             <RecordHeading
               title={t("settings.completionSound")}
               actions={

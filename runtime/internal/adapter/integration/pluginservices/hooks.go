@@ -5,12 +5,14 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )
@@ -54,7 +56,11 @@ func (u *hookUse) Discover(ctx context.Context, input hookprovider.Discovery) ([
 	if err != nil {
 		return nil, err
 	}
-	return query(ctx, u.binding, u.session, method, input)
+	rules, err := query(ctx, u.binding, u.session, method, input)
+	if refusal, ok := frame.RefusalOf(err); ok && refusal.Code == hookprovider.InvalidConfigurationCode {
+		return nil, &hooks.ConfigurationError{Reason: refusal.Message}
+	}
+	return rules, err
 }
 
 func (u *hookUse) Evaluate(ctx context.Context, request hookprovider.Evaluation) (hookprovider.Advice, error) {

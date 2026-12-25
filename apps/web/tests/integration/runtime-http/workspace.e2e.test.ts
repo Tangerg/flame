@@ -1819,8 +1819,23 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     expect(rest.map(({ path }) => path)).toEqual(sources.slice(1).map(({ path }) => path));
     expect(rest.at(-1)?.version).not.toEqual(sources.at(-1)?.version);
     await writeFile(join(workspaceRoot, ".flame", "AGENTS.md"), "a".repeat(32 * 1024));
-    await expect(fixture.client.guidance.list({ workspaceId })).rejects.toMatchObject({
-      data: { code: "prompt_source_too_large" },
-    });
+    const tooLong = { data: { code: "prompt_source_too_large" } };
+    await expect(fixture.client.guidance.list({ workspaceId })).rejects.toMatchObject(tooLong);
+    await expect(
+      fixture.client.runs.start({
+        target: {
+          kind: "new",
+          opening: {
+            workspaceId,
+            model: {
+              provider: "openai-compatible",
+              model: "e2e-model",
+              reasoningEffort: "medium",
+            },
+          },
+        },
+        input: [{ kind: "text", text: "Hello." }],
+      }),
+    ).rejects.toMatchObject(tooLong);
   }, 30_000);
 });

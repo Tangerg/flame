@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -58,21 +60,20 @@ func (c *hookCascade) add(ctx context.Context, path string, scope hook.Scope) er
 		return nil
 	}
 	c.seen[abs] = struct{}{}
-	file, ok, err := readHooksFile(ctx, abs)
+	rules, err := loadRules(ctx, abs)
+	if err == nil {
+		err = hook.ValidateHookCascade(len(c.hooks) + len(rules))
+	}
+	if interrupted := frame.ContextError(ctx); interrupted != nil {
+		return interrupted
+	}
 	if err != nil {
-		return fmt.Errorf("hooks: load config %q: %w", abs, err)
+		return &frame.Refusal{Code: hookprovider.InvalidConfigurationCode, Message: fmt.Sprintf("%s: %v", abs, err)}
 	}
-	if !ok {
-		return nil
-	}
-	if err := hook.ValidateHookCascade(len(c.hooks) + len(file.Hooks)); err != nil {
-		return fmt.Errorf("hooks: load cascade after %q: %w", abs, err)
-	}
-	for _, wire := range file.Hooks {
-		h := wire.rule()
-		h.Scope = scope
-		h.Source = abs
-		c.hooks = append(c.hooks, h)
+	for _, rule := range rules {
+		rule.Scope = scope
+		rule.Source = abs
+		c.hooks = append(c.hooks, rule)
 	}
 	return nil
 }
@@ -107,54 +108,60 @@ func (h hookWire) rule() hook.Hook {
 	}
 }
 
-func readHooksFile(ctx context.Context, path string) (file hooksFile, loaded bool, err error) {
-	if err := frame.ContextError(ctx); err != nil {
-		return hooksFile{}, false, err
+func loadRules(ctx context.Context, path string) ([]hook.Hook, error) {
+	data, err := readConfiguration(ctx, path)
+	if err != nil {
+		return nil, err
 	}
-	handle, opened, err := filesystem.OpenFile(path, hook.MaxConfigurationFileBytes)
-	if errors.Is(err, os.ErrNotExist) {
-		return hooksFile{}, false, frame.ContextError(ctx)
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, nil
 	}
-	if errors.Is(err, filesystem.ErrFileTooLarge) {
-		return hooksFile{}, false, fmt.Errorf("%w: %w", hook.ErrConfigurationTooLarge, errors.Join(err, frame.ContextError(ctx)))
+	var file hooksFile
+	err = framevalue.DecodeValue(data, &file, "document")
+	if syntax, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		line := 1 + bytes.Count(data[:syntax.ByteOffset], []byte("\n"))
+		return nil, fmt.Errorf("line %d: %w", line, syntax.Err)
+	}
+	if shape, ok := errors.AsType[*framevalue.ShapeError](err); ok {
+		return nil, shape
 	}
 	if err != nil {
-		return hooksFile{}, false, errors.Join(err, frame.ContextError(ctx))
-	}
-	defer func() {
-		err = errors.Join(err, handle.Close())
-		if err != nil {
-			file = hooksFile{}
-			loaded = false
-		}
-	}()
-	contextReader, err := capture.NewReader(ctx, handle)
-	if err != nil {
-		return hooksFile{}, false, err
-	}
-	data, readErr := io.ReadAll(io.LimitReader(
-		contextReader,
-		hook.MaxConfigurationFileBytes+1,
-	))
-	capacityErr := hook.ValidateConfigurationFileSize(int64(len(data)))
-	verifyErr := filesystem.VerifyPathVersion(handle, opened, path)
-	if err := errors.Join(readErr, capacityErr, verifyErr, frame.ContextError(ctx)); err != nil {
-		return hooksFile{}, false, fmt.Errorf("inspect configuration after reading: %w", err)
-	}
-	if len(data) == 0 {
-		return hooksFile{}, false, nil
-	}
-	if err := framevalue.DecodeValue(data, &file, "hook configuration"); err != nil {
-		return hooksFile{}, false, fmt.Errorf("%w: %w", hook.ErrInvalidHook, err)
+		return nil, err
 	}
 	if err := hook.ValidateHooksPerFile(len(file.Hooks)); err != nil {
-		return hooksFile{}, false, err
+		return nil, err
 	}
+	rules := make([]hook.Hook, len(file.Hooks))
 	for index, wire := range file.Hooks {
-		hook := wire.rule()
-		if err := hook.Validate(); err != nil {
-			return hooksFile{}, false, fmt.Errorf("hook %d: %w", index, err)
+		rules[index] = wire.rule()
+		if err := rules[index].Validate(); err != nil {
+			return nil, fmt.Errorf("at \"/hooks/%d\": %w", index, err)
 		}
 	}
-	return file, true, nil
+	return rules, nil
+}
+
+// readConfiguration returns no bytes when the file does not exist.
+func readConfiguration(ctx context.Context, path string) (_ []byte, returned error) {
+	handle, opened, err := filesystem.OpenFile(path, hook.MaxConfigurationFileBytes)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { returned = errors.Join(returned, handle.Close()) }()
+	reader, err := capture.NewReader(ctx, handle)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(reader, hook.MaxConfigurationFileBytes+1))
+	if err := errors.Join(
+		err,
+		hook.ValidateConfigurationFileSize(int64(len(data))),
+		filesystem.VerifyPathVersion(handle, opened, path),
+	); err != nil {
+		return nil, err
+	}
+	return data, nil
 }

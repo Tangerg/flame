@@ -961,6 +961,7 @@ export const en = {
   "rpcError.goal_locked": "This goal cannot be changed right now.",
   "rpcError.goal_stale": "The goal changed. Reload it.",
   "rpcError.grant_required": "This action requires authorization.",
+  "rpcError.hooks_invalid": "There’s a mistake in a hooks file. Correct it to continue.",
   "rpcError.identity_conflict": "This identifier is already in use.",
   "rpcError.input_invalid": "Check the input and its attachments.",
   "rpcError.input_unavailable": "Input status is unavailable. Check the original command.",

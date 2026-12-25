@@ -98,9 +98,9 @@ type Hook struct {
 	Source string `json:"source"`
 }
 
-var ErrInvalidHook = errors.New("hooks: invalid hook")
+var ErrInvalidHook = errors.New("invalid hook")
 
-var ErrConfigurationTooLarge = errors.New("hooks: configuration too large")
+var ErrConfigurationTooLarge = errors.New("hook configuration too large")
 
 var errCommandInputTooLarge = errors.New("hooks: command input too large")
 

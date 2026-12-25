@@ -910,6 +910,7 @@
   "rpcError.goal_locked": "当前无法修改此目标。",
   "rpcError.goal_stale": "目标已变化，请重新加载。",
   "rpcError.grant_required": "此操作需要授权。",
+  "rpcError.hooks_invalid": "钩子文件有错误，改正后才能继续。",
   "rpcError.identity_conflict": "此标识已被占用。",
   "rpcError.input_invalid": "请检查输入内容和附件。",
   "rpcError.input_unavailable": "输入状态不可用，请查询原命令。",

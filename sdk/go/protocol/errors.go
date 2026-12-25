@@ -100,6 +100,7 @@ const (
 	ErrGoalLocked            = ProblemKind("goal_locked")
 	ErrGoalStale             = ProblemKind("goal_stale")
 	ErrGrantRequired         = ProblemKind("grant_required")
+	ErrHooksInvalid          = ProblemKind("hooks_invalid")
 	ErrIdentityConflict      = ProblemKind("identity_conflict")
 	ErrInputInvalid          = ProblemKind("input_invalid")
 	ErrInputUnavailable      = ProblemKind("input_unavailable")

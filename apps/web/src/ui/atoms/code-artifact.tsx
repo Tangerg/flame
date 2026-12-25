@@ -129,7 +129,6 @@ export function CodeArtifact({
       dir="ltr"
       data-slot="code-block"
       aria-busy={stream ? true : undefined}
-      data-focus-unit=""
       data-variant={isPreview ? "preview" : "code"}
       data-markdown-copy="code-block"
       data-markdown-copy-text={code}

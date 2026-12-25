@@ -570,9 +570,7 @@ export function Tile({
     >
       <div {...stylex.props(styles.visual)}>{visual}</div>
       {/* A tall visual must not make the text and action too tall to reveal. */}
-      <div data-focus-unit="" {...stylex.props(styles.tileBody)}>
-        {children}
-      </div>
+      <div {...stylex.props(styles.tileBody)}>{children}</div>
     </article>
   );
 }

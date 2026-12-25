@@ -95,6 +95,10 @@ func (r Result) Validate() error {
 
 const Reference = "flame.hooks.v1"
 
+// InvalidConfigurationCode refuses discovery when a rule file cannot be used.
+// The message is for the author of the file: its path, the place and the reason.
+const InvalidConfigurationCode = "invalid_configuration"
+
 type Evaluation struct {
 	Rules           []hook.Hook `json:"rules"`
 	Input           hook.Input  `json:"input"`

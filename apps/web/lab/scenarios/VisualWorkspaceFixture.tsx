@@ -114,7 +114,6 @@ function captureTranscriptLayout(view: Window, active: Element | null) {
   const focus = active instanceof HTMLElement && viewport.contains(active) ? active : null;
   const bounds = focus?.getBoundingClientRect();
   const focusStyle = focus ? view.getComputedStyle(focus) : null;
-  const declaredContext = focus?.closest("[data-focus-unit]")?.getBoundingClientRect();
   return {
     frame: [
       rect.top + (parseFloat(style.scrollPaddingTop) || 0),
@@ -137,7 +136,6 @@ function captureTranscriptLayout(view: Window, active: Element | null) {
               parseFloat(focusStyle.borderBottomWidth) -
               parseFloat(focusStyle.paddingTop) -
               parseFloat(focusStyle.paddingBottom),
-            declaredContext: declaredContext ? [declaredContext.top, declaredContext.bottom] : null,
           }
         : null,
   };

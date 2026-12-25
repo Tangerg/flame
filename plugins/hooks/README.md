@@ -12,6 +12,10 @@ without letting their rules run or block valid global hooks. Trust covers the
 files and rules you reviewed. Changing either or choosing another provider
 withdraws it. Updating this package keeps it.
 
+A mistake in a global or trusted file stops new Runs until it is corrected.
+Discovery refuses with `invalid_configuration` and names the file, the place
+and the reason, which Runtime reports as `hooks_invalid`.
+
 Trust permits shell execution. Commands inherit the installed process's
 environment and launch PATH. Set any other required variables in the trusted
 command. If a trust change loses its reply, reconcile the original command

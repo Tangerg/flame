@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.e9f2dcf77b46d874836b56574d5087e611dc12cfc2e975911c41c304f6e21581";
+export const PROTOCOL_VERSION = "flame.rpc.ee0fc5d19c257becdc290365846ec973e8b76b90743fe5b484d5c679842db7d2";
 
 export const ARCHIVE_REVISION = "flame.archive.3";
 export const TRAJECTORY_REVISION = "flame.trajectory.3";
@@ -203,6 +203,7 @@ export const PROBLEM_CODES = {
   "goal_stale": -32010,
   "grant_required": -32010,
   "history_changed": -32005,
+  "hooks_invalid": -32010,
   "identity_conflict": -32010,
   "input_invalid": -32010,
   "input_unavailable": -32010,
@@ -336,6 +337,7 @@ export const PROBLEM_RECOVERY = {
   "goal_stale": "refresh",
   "grant_required": "reauthorize",
   "history_changed": "refresh",
+  "hooks_invalid": "fix",
   "identity_conflict": "review",
   "input_invalid": "fix",
   "input_unavailable": "refresh",

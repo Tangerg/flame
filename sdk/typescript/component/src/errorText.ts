@@ -8,6 +8,9 @@ const words = (t: Translate, code: string) => {
   return text === key ? undefined : text;
 };
 
+/** Codes whose own sentence names what the person has to correct. */
+const EXPLAINED = ["invalid_params", "hooks_invalid"];
+
 /** What a problem that the Runtime reports or has recorded means to the person. */
 export function problemText(problem: FailureData, t: Translate): string {
   if (problem.plugin) return problem.plugin.message;
@@ -15,9 +18,7 @@ export function problemText(problem: FailureData, t: Translate): string {
   // The Runtime often says no more than the code, and otherwise in English.
   const text = words(t, code);
   if (!text) return message;
-  // Of a rejected field only its own sentence tells what is wrong.
-  const detail =
-    code === "invalid_params" && message !== code ? message : field;
+  const detail = EXPLAINED.includes(code) && message !== code ? message : field;
   return detail ? `${text} (${detail})` : text;
 }
 

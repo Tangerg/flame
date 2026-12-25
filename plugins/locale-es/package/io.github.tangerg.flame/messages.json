@@ -928,6 +928,7 @@
   "rpcError.goal_locked": "Ahora no se puede modificar este objetivo.",
   "rpcError.goal_stale": "El objetivo cambió. Vuelve a cargarlo.",
   "rpcError.grant_required": "Esta acción requiere autorización.",
+  "rpcError.hooks_invalid": "Un archivo de hooks tiene un error. Corrígelo para continuar.",
   "rpcError.identity_conflict": "Este identificador ya está en uso.",
   "rpcError.input_invalid": "Revisa la entrada y los archivos adjuntos.",
   "rpcError.input_unavailable": "Estado de entrada no disponible. Revisa el comando original.",

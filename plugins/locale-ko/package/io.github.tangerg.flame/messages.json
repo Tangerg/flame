@@ -910,6 +910,7 @@
   "rpcError.goal_locked": "지금은 이 목표를 변경할 수 없습니다.",
   "rpcError.goal_stale": "목표가 변경되었습니다. 다시 불러오세요.",
   "rpcError.grant_required": "이 작업에는 권한이 필요합니다.",
+  "rpcError.hooks_invalid": "훅 파일에 오류가 있습니다. 수정한 뒤 계속하세요.",
   "rpcError.identity_conflict": "이 식별자는 이미 사용 중입니다.",
   "rpcError.input_invalid": "입력 내용과 첨부 파일을 확인하세요.",
   "rpcError.input_unavailable": "입력 상태를 알 수 없습니다. 원래 명령을 확인하세요.",

@@ -259,7 +259,6 @@ export function AgentActivityDisclosure({
     >
       <div
         data-slot="agent-activity-header"
-        data-focus-unit=""
         className={clsx(
           stylex.props(
             reveal.host,

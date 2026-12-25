@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -101,7 +102,8 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"UserPromptSubmit","command":"printf x > global-hook-effect; printf '%s' '{\"decision\":\"deny\",\"reason\":\"global policy\"}'"}]}`)
+	const globalPolicy = `{"hooks":[{"event":"UserPromptSubmit","command":"printf x > global-hook-effect; printf '%s' '{\"decision\":\"deny\",\"reason\":\"global policy\"}'"}]}`
+	writeHookSource(t, cfg.userHome, globalPolicy)
 	writeHookSource(t, cfg.defaultWorkspacePath, "{")
 	r := poMCPOpen(t, cfg)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "optional hook source"}}, fixtureCommandKey("hook-session")).(*protocol.SessionInfo)
@@ -130,9 +132,17 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 		t.Fatalf("untrusted malformed project prevented the global command: %q %v", content, err)
 	}
 	query := protocol.WorkspaceRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}
-	if _, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query); err == nil {
-		t.Fatal("management inspection silently discarded malformed project configuration")
+	namesItsFile := func(failure error, reason string) bool {
+		return errors.Is(failure, protocol.ErrHooksInvalid) && strings.Contains(failure.Error(), "/.flame/hooks.json: "+reason)
 	}
+	if _, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query); !namesItsFile(err, "line 1: unexpected EOF") {
+		t.Fatalf("management inspection of a malformed project file: %v", err)
+	}
+	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"Stop","matcher":"shell","inject":"unreachable"}]}`)
+	if result := start(fixtureCommandKey("broken-global-policy")); !namesItsFile(result.Failure, `at "/hooks/0": invalid hook: matcher`) {
+		t.Fatalf("Run under a broken global file: %v", result.Failure)
+	}
+	writeHookSource(t, cfg.userHome, globalPolicy)
 	writeHookSource(t, cfg.defaultWorkspacePath, `{"hooks":[{"event":"UserPromptSubmit","inject":"trusted project"}]}`)
 	const trustMethod delivery.Name = "hooks.setTrust"
 	const trustKey = "test-command-trust-hook-project"

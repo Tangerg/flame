@@ -142,7 +142,6 @@ export function FormActions({
     <div
       role="group"
       aria-label={label}
-      data-focus-unit=""
       {...stylex.props(styles.formActionsUnit)}
     >
       <div {...stylex.props(styles.formActions)}>
@@ -308,7 +307,6 @@ export function FormGroup({
       role="group"
       aria-labelledby={labelId}
       aria-describedby={message ? messageId : undefined}
-      data-focus-unit=""
       data-slot="form-field"
       data-invalid={error ? "" : undefined}
       {...stylex.props(styles.field)}

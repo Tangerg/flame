@@ -46,7 +46,6 @@ export function SettingRow({
 }) {
   return (
     <div
-      data-focus-unit=""
       {...stylex.props(
         styles.row,
         align === "center" && styles.centre,

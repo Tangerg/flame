@@ -919,6 +919,7 @@
   "rpcError.goal_locked": "Dieses Ziel kann derzeit nicht geändert werden.",
   "rpcError.goal_stale": "Ziel geändert. Neu laden.",
   "rpcError.grant_required": "Für diese Aktion ist eine Freigabe erforderlich.",
+  "rpcError.hooks_invalid": "Eine Hooks-Datei enthält einen Fehler. Korrigiere ihn, um fortzufahren.",
   "rpcError.identity_conflict": "Diese Kennung wird bereits verwendet.",
   "rpcError.input_invalid": "Eingabe und Anhänge prüfen.",
   "rpcError.input_unavailable": "Eingabestatus nicht verfügbar. Ursprünglichen Befehl prüfen.",

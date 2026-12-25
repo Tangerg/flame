@@ -185,7 +185,7 @@ function EmbeddedResource({
   if (!mediaURL(resource.mimeType, resource.blob, kind))
     return rawContent(value, t);
   return (
-    <RecordGroup data-focus-unit="">
+    <RecordGroup>
       {uri && <RecordBody>{uri}</RecordBody>}
       <Content
         value={{ type: kind, mimeType: resource.mimeType, data: resource.blob }}
@@ -212,7 +212,7 @@ function ResourceLink({
         typeof candidate === "string" && candidate.trim() !== "",
     ) ?? t("result.resource");
   return (
-    <RecordGroup data-prose="" data-focus-unit="">
+    <RecordGroup data-prose="">
       <RecordBody>
         {href ? (
           <a href={href} target="_blank" rel="noopener noreferrer">

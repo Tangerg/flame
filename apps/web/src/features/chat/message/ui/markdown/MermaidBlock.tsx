@@ -156,7 +156,6 @@ export function MermaidBlock({ code }: Props) {
           portalFocus.current = currentTarget.contains(target) ? null : target;
         }}
         styles={artifactFrame.frame}
-        data-focus-unit=""
         data-markdown-copy="code-block"
         data-markdown-copy-text={fencedCode}
         data-wide-markdown-block="true"

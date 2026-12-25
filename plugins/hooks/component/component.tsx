@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import * as stylex from "@stylexjs/stylex";
 import {
+  codeLabels,
   failureText,
+  isErrorType,
   mutationSettlementIsUnknown,
   type PluginComponentProps,
+  SnapshotStatus,
   type Translate,
+  useContextState,
+  useRuntimeSnapshot,
   useTranslator,
-  observeRuntimeSnapshot,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
-import { type MutationPromise } from "@flame/runtime-client";
+import type { MutationPromise } from "@flame/runtime-client";
+import type { Hook, Hooks as Rules } from "@flame/runtime-client/wire";
 import {
-  type Hook,
-  type HookScope,
-  type Hooks as HookCatalog,
-} from "@flame/runtime-client/wire";
-import { Refresh } from "@flame/icons/react";
-import {
-  Button,
-  EmptyState,
+  CodeBlock,
   ListRow,
   Notice,
   PanelSection,
@@ -24,8 +23,7 @@ import {
   RecordHeading,
   RecordMeta,
   Switch,
-  Tooltip,
-  Icon,
+  vocab,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -37,278 +35,235 @@ import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
-type Read = {
-  loading: boolean;
-  accepted?: { result: HookCatalog; workspaceId: string };
-  error?: unknown;
-};
-// One trust command at a time; an unknown settlement keeps its original
-// command until a check through the same idempotency key settles it.
-type Command = {
-  original: MutationPromise<HookCatalog>;
-  running: boolean;
-  unknown?: unknown;
-};
-const literal = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
 export function Hooks({ context, locale }: PluginComponentProps) {
-  const { runtime, track, signal: componentSignal, sessionId } = context;
-  const capturedId = context.workspace?.workspaceId;
+  const { runtime, workspace, sessionId } = context;
   const t = useTranslator(CATALOGS, locale);
-  const [read, setRead] = useState<Read>({ loading: true });
-  const reading = useRef<AbortController>(undefined);
-  const [observationError, setObservationError] = useState<unknown>();
-  const [attempt, setAttempt] = useState(0);
-  const [command, setCommand] = useState<Command>();
-  const [commandError, setCommandError] = useState<unknown>();
-  const refresh = useCallback(
-    async (workspaceId: string) => {
-      if (componentSignal.aborted) return;
-      reading.current?.abort();
-      const controller = new AbortController();
-      reading.current = controller;
-      const signal = AbortSignal.any([controller.signal, componentSignal]);
-      setRead((previous) => ({ ...previous, loading: true, error: undefined }));
-      try {
-        const result = await track(() =>
-          runtime.hooks.list({ workspaceId }, signal),
-        );
-        if (!signal.aborted)
-          setRead({ loading: false, accepted: { result, workspaceId } });
-      } catch (error) {
-        if (!signal.aborted)
-          setRead((previous) => ({ ...previous, loading: false, error }));
-      }
-    },
-    [runtime, track, componentSignal],
+  const captured = workspace?.workspaceId;
+  const byDefault = useRuntimeSnapshot(
+    context,
+    [],
+    async (signal) =>
+      // A session without its folder yet is about to get one.
+      captured || sessionId
+        ? undefined
+        : (await runtime.workspaces.resolve({ kind: "default" }, signal)).id,
+    captured,
   );
-  useEffect(() => {
-    if (sessionId && !capturedId) return;
-    const controller = new AbortController();
-    const signal = AbortSignal.any([componentSignal, controller.signal]);
-    setObservationError(undefined);
-    void track(
-      async () =>
-        capturedId ??
-        (await runtime.workspaces.resolve({ kind: "default" }, signal)).id,
-    ).then(
-      (id) => {
-        if (signal.aborted) return;
-        observeRuntimeSnapshot(
-          { runtime, track, signal },
-          {
-            topics: [{ name: "hooks", workspaceId: id }],
-          },
-          () => void refresh(id),
-          setObservationError,
-        );
-      },
-      (error) => {
-        if (!signal.aborted)
-          setRead((previous) => ({ ...previous, loading: false, error }));
-      },
-    );
-    return () => {
-      controller.abort();
-      reading.current?.abort();
-    };
-  }, [
-    runtime,
-    track,
-    componentSignal,
-    capturedId,
-    sessionId,
-    attempt,
-    refresh,
-  ]);
+  const workspaceId = captured ?? byDefault.value;
+  return workspaceId ? (
+    <FolderHooks
+      key={workspaceId}
+      context={context}
+      workspaceId={workspaceId}
+      t={t}
+    />
+  ) : (
+    <SnapshotStatus snapshot={byDefault} failed={t("read.failed")} t={t} />
+  );
+}
 
-  function retry() {
-    if (observationError !== undefined || !read.accepted)
-      setAttempt((value) => value + 1);
-    else void refresh(read.accepted.workspaceId);
-  }
-
-  async function observe(command: Command, settlement: Promise<HookCatalog>) {
-    setCommand(command);
-    try {
-      await settlement;
-      if (context.signal.aborted) return;
-      setCommand(undefined);
-      if (read.accepted) await refresh(read.accepted.workspaceId);
-    } catch (error) {
-      if (context.signal.aborted) return;
-      if (mutationSettlementIsUnknown(error))
-        setCommand({
-          original: command.original,
-          running: false,
-          unknown: error,
-        });
-      else {
-        setCommand(undefined);
-        setCommandError(error);
-      }
-    }
-  }
-  function trust(trusted: boolean) {
-    const accepted = read.accepted;
-    if (!accepted?.result.root || command || context.signal.aborted) return;
-    setCommandError(undefined);
-    try {
-      const original = context.track(() =>
-        context.runtime.hooks.setTrust({
-          workspaceId: accepted.workspaceId,
-          version: accepted.result.version,
-          trusted,
-        }),
-      );
-      return observe({ original, running: true }, original);
-    } catch (error) {
-      setCommandError(error);
-    }
-  }
-  function check(command: Command) {
-    void observe(
-      { ...command, running: true },
-      context.track(() => command.original.retry({ signal: context.signal })),
-    );
-  }
-  const snapshot = read.accepted?.result;
-  const readError = read.error ?? observationError;
+function FolderHooks({
+  context,
+  workspaceId,
+  t,
+}: {
+  context: WorkbenchContext;
+  workspaceId: string;
+  t: Translate;
+}) {
+  const { runtime } = context;
+  const reading = useRuntimeSnapshot(
+    context,
+    [{ name: "hooks", workspaceId }],
+    (signal) => runtime.hooks.list({ workspaceId }, signal),
+  );
+  const rules = reading.value;
+  const files = rules && Map.groupBy(rules.items, ({ source }) => source);
+  const reviewed = rules?.items.find(({ scope }) => scope === "repository");
   return (
     <>
-      {read.loading && !snapshot && <p role="status">{t("common.loading")}</p>}
-      {readError !== undefined && (
-        <Notice
-          status="danger"
-          title={t(snapshot ? "common.outOfDate" : "read.failed")}
-          action={{ label: t("common.retry"), onClick: retry }}
-        >
-          {failureText(readError, t)}
-        </Notice>
+      <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
+      {files?.size === 0 && (
+        <PanelSection title={t("empty")} description={t("empty.sub")}>
+          <CodeBlock
+            label={t("example")}
+            language="json"
+            labels={codeLabels(t)}
+          >
+            {EXAMPLE}
+          </CodeBlock>
+        </PanelSection>
       )}
-      {commandError !== undefined && (
-        <Notice status="danger" title={t("error.trust")}>
-          {failureText(commandError, t)}
-        </Notice>
-      )}
-      {command?.unknown !== undefined && (
-        <Notice
-          status="warning"
-          title={t("common.commandUnknown")}
-          action={{
-            label: t("common.checkResult"),
-            onClick: () => check(command),
-            isPending: command.running,
-          }}
-        >
-          {failureText(command.unknown, t)}
-        </Notice>
-      )}
-      {snapshot &&
-        (snapshot.items.length ? (
-          sourceGroups(snapshot.items).map((group, index, groups) => (
-            <PanelSection
-              key={`${index}:${group.source}`}
-              title={t(`scope.${group.scope}`)}
-              description={<code style={literal}>{group.source}</code>}
-              actions={
-                index === 0 && (
-                  <Tooltip.Button
-                    aria-label={t("common.refresh")}
-                    onClick={retry}
-                    variant="ghost"
-                    isIconOnly
-                    isPending={read.loading}
-                  >
-                    <Icon glyph={Refresh} />
-                  </Tooltip.Button>
-                )
-              }
-            >
-              <RecordGroup
-                variant="list"
-                aria-busy={
-                  group.scope === "repository" ? command?.running : undefined
-                }
-              >
-                {snapshot.root &&
-                  groups.findIndex(({ scope }) => scope === "repository") ===
-                    index && (
-                    <ListRow data-focus-unit="">
-                      <RecordHeading
-                        title={t("trust")}
-                        description={t("trust.sub")}
-                        actions={
-                          <Switch
-                            aria-label={t("trust.aria")}
-                            disabled={Boolean(command)}
-                            checked={snapshot.trusted}
-                            onCheckedChange={trust}
-                          />
-                        }
-                      />
-                    </ListRow>
-                  )}
-                {group.hooks.map((value) => (
-                  <HookRow key={value.id} value={value} t={t} />
-                ))}
-              </RecordGroup>
-            </PanelSection>
-          ))
-        ) : (
-          <EmptyState
-            title={t("empty")}
-            sub={t("empty.sub")}
-            action={
-              <Button
-                onClick={retry}
-                variant="tertiary"
-                isPending={read.loading}
-              >
-                {t("common.refresh")}
-              </Button>
+      {files &&
+        Array.from(files, ([source, hooks]) => (
+          <PanelSection
+            key={source}
+            title={t(`scope.${hooks[0]!.scope}`)}
+            description={
+              <span data-copyable="" {...stylex.props(vocab.mono)}>
+                {source}
+              </span>
             }
-          />
+          >
+            <RecordGroup variant="list">
+              {source === reviewed?.source && (
+                <TrustRow
+                  context={context}
+                  workspaceId={workspaceId}
+                  rules={rules}
+                  onAnswer={(answer) =>
+                    reading.adopt((current) =>
+                      current?.version === rules.version ? answer : current,
+                    )
+                  }
+                  onChanged={reading.reload}
+                  t={t}
+                />
+              )}
+              {hooks.map((hook) => (
+                <HookRow key={hook.id} hook={hook} t={t} />
+              ))}
+            </RecordGroup>
+          </PanelSection>
         ))}
     </>
   );
 }
 
-// Runtime lists rules in their captured order, so consecutive rules share a file.
-function sourceGroups(hooks: readonly Hook[]) {
-  const groups: { source: string; scope: HookScope; hooks: Hook[] }[] = [];
-  for (const hook of hooks) {
-    const last = groups.at(-1);
-    if (last?.source === hook.source) last.hooks.push(hook);
-    else groups.push({ source: hook.source, scope: hook.scope, hooks: [hook] });
-  }
-  return groups;
+/** What became of a change of trust that has not worked. */
+interface Unsettled {
+  phase: "refused" | "unanswered" | "checking";
+  error: unknown;
+  answer: MutationPromise<Rules>;
 }
 
-function HookRow({ value, t }: { value: Hook; t: Translate }) {
+function TrustRow({
+  context,
+  workspaceId,
+  rules: { version, trusted },
+  onAnswer,
+  onChanged,
+  t,
+}: {
+  context: WorkbenchContext;
+  workspaceId: string;
+  rules: Rules;
+  onAnswer(answer: Rules): void;
+  /** The hooks are no longer the ones that were shown. */
+  onChanged(): void;
+  t: Translate;
+}) {
+  const [unsettled, setUnsettled] = useContextState<Unsettled>(context);
+
+  async function settle(answer: MutationPromise<Rules>, reply = answer) {
+    try {
+      onAnswer(await reply);
+      setUnsettled(undefined);
+    } catch (error) {
+      const phase = mutationSettlementIsUnknown(error)
+        ? "unanswered"
+        : "refused";
+      setUnsettled({ phase, error, answer });
+      if (isErrorType(error, "workspace_changed")) onChanged();
+    }
+  }
+  function trust(trusted: boolean) {
+    setUnsettled(undefined);
+    return settle(
+      context.track(() =>
+        context.runtime.hooks.setTrust({ workspaceId, version, trusted }),
+      ),
+    );
+  }
+  function check({ answer, error }: Unsettled) {
+    setUnsettled({ phase: "checking", error, answer });
+    void settle(
+      answer,
+      context.track(() => answer.retry({ signal: context.signal })),
+    );
+  }
+
+  const refused = unsettled?.phase === "refused";
+  return (
+    <ListRow tabIndex={-1}>
+      <RecordHeading
+        title={t("trust")}
+        description={t("trust.sub")}
+        actions={
+          <Switch
+            aria-label={t("trust")}
+            checked={trusted}
+            disabled={unsettled && !refused}
+            onCheckedChange={trust}
+          />
+        }
+      />
+      {unsettled &&
+        (refused ? (
+          <Notice status="danger">
+            {isErrorType(unsettled.error, "workspace_changed")
+              ? t("trust.changed")
+              : failureText(unsettled.error, t)}
+          </Notice>
+        ) : (
+          <Notice
+            status="warning"
+            title={t("common.commandUnknown")}
+            action={{
+              label: t("common.checkResult"),
+              onClick: () => check(unsettled),
+              isPending: unsettled.phase === "checking",
+            }}
+          >
+            {failureText(unsettled.error, t)}
+          </Notice>
+        ))}
+    </ListRow>
+  );
+}
+
+const EXAMPLE = `{
+  "hooks": [
+    {
+      "event": "SessionStart",
+      "inject": "Read DEVELOPMENT.md before changing code."
+    },
+    {
+      "event": "PostToolUse",
+      "matcher": "edit",
+      "command": "npx prettier --write . >&2"
+    }
+  ]
+}`;
+
+function HookRow({
+  hook: { event, matcher, command, inject, failurePolicy },
+  t,
+}: {
+  hook: Hook;
+  t: Translate;
+}) {
   return (
     <ListRow>
       <RecordHeading
-        title={value.event}
+        title={
+          matcher
+            ? t(`event.${event}.matched`, { tool: matcher })
+            : t(`event.${event}`)
+        }
         status={
-          <>
-            {value.matcher && (
-              <RecordMeta>
-                <code title={t("matcher")} style={literal}>
-                  {value.matcher}
-                </code>
-              </RecordMeta>
-            )}
-            {value.inject !== undefined && (
-              <RecordMeta>{t("kind.inject")}</RecordMeta>
-            )}
-            {value.failurePolicy === "required" && (
-              <RecordMeta>{t("failure.required")}</RecordMeta>
-            )}
-          </>
+          (inject || failurePolicy === "required") && (
+            <RecordMeta>{t(inject ? "inject" : "required")}</RecordMeta>
+          )
         }
         description={
-          <code style={literal}>{value.command || value.inject}</code>
+          <span
+            data-copyable=""
+            {...stylex.props(vocab.wrapText, Boolean(command) && vocab.mono)}
+          >
+            {command || inject}
+          </span>
         }
       />
     </ListRow>

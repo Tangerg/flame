@@ -928,6 +928,7 @@
   "rpcError.goal_locked": "Impossible de modifier cet objectif pour le moment.",
   "rpcError.goal_stale": "L’objectif a changé. Rechargez-le.",
   "rpcError.grant_required": "Cette action nécessite une autorisation.",
+  "rpcError.hooks_invalid": "Un fichier de hooks contient une erreur. Corrigez-la pour continuer.",
   "rpcError.identity_conflict": "Cet identifiant est déjà utilisé.",
   "rpcError.input_invalid": "Vérifiez la saisie et les pièces jointes.",
   "rpcError.input_unavailable": "État de la saisie indisponible. Vérifiez la commande initiale.",

@@ -22,6 +22,7 @@ import {
   type MCPServerTarget,
   type PutRuleRequest,
   type RemoveRuleRequest,
+  type SetHookTrustRequest,
   type SetMCPToolExposureRequest,
   type TestMCPServerRequest,
   type UpdateMCPServerRequest,
@@ -74,7 +75,7 @@ import {
   visualRunTotals,
   visualTrajectory,
 } from "./trajectorySnapshot";
-import { VISUAL_HOOKS } from "./hookSnapshot";
+import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualWorktrees } from "./worktreeSnapshot";
@@ -101,6 +102,7 @@ interface VisualRuntimeFacts {
   approval: Policy;
   providers: VisualProviders;
   mcp: VisualMcp;
+  hooks: VisualHooks;
   skills: VisualSkills;
   sessionCatalog: readonly SessionCard[];
   worktrees?: VisualWorktrees;
@@ -334,7 +336,8 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     approval.version = crypto.randomUUID();
     return { ...approval };
   },
-  "hooks.list": () => structuredClone(VISUAL_HOOKS),
+  "hooks.list": (_, { hooks }) => hooks.list(),
+  "hooks.setTrust": (params, { hooks }) => hooks.setTrust(params as SetHookTrustRequest),
   [RUNTIME_WATCH_METHOD]: (params) => ({
     topics: (params as WatchRuntimeRequest).topics,
     readyAt: new Date().toISOString(),
@@ -360,6 +363,7 @@ export function createVisualRuntimeTransport(
     modelFacts?: VisualModelFacts;
     providers?: VisualProviderState;
     mcp?: VisualMcpState;
+    hooks?: VisualHookState;
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
     sessionCatalog?: readonly SessionCard[];
@@ -378,7 +382,7 @@ export function createVisualRuntimeTransport(
   const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
   const publish = (
-    name: "workspace" | "contribution" | "tasks" | "skills" | "mcp" | "policy" | "models",
+    name: "workspace" | "contribution" | "tasks" | "skills" | "mcp" | "policy" | "models" | "hooks",
     source?: Source,
   ) => {
     for (const [rpcId, watch] of watches) {
@@ -426,6 +430,7 @@ export function createVisualRuntimeTransport(
   );
   const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
   const mcp = new VisualMcp(configuration.mcp, publish);
+  const hooks = new VisualHooks(configuration.hooks, () => publish("hooks"));
   const providers = new VisualProviders(
     configuration.modelFacts ?? VISUAL_MODEL_FACTS,
     configuration.providers,
@@ -471,6 +476,7 @@ export function createVisualRuntimeTransport(
         approval,
         providers,
         mcp,
+        hooks,
         skills,
         sessionCatalog:
           configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
