@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.260f30ec6a829fab77ab5f5203762a3302d3862befd22d00e2e0d2103314dcb3` · 135 methods
+Protocol `flame.rpc.13a8f6cfaf01e3d4f492c2226de9389557a967d700864422909ab8451ff883f0` · 135 methods
 
 ## Methods
 
@@ -65,8 +65,8 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `tasks.create` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `workspace_changed`, `vcs_unavailable`, `launch_forbidden`, `task_conflict`, `capability_unavailable` |
 | `tasks.list` | query | unary | none | cursor | — | `git` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tasks.previewHandoff` | query | unary | none | none | — | `git` | `version_conflict`, `not_found`, `task_not_ready`, `workspace_changed`, `vcs_unavailable`, `capability_unavailable` |
-| `tasks.handoff` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `version_conflict`, `workspace_changed`, `task_conflict`, `task_not_ready`, `effect_unresolved`, `capability_unavailable`, `preview_expired`, `preview_changed` |
-| `tasks.release` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `task_in_use`, `workspace_changed`, `effect_unresolved`, `capability_unavailable`, `version_conflict` |
+| `tasks.handoff` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `version_conflict`, `workspace_changed`, `task_conflict`, `task_not_ready`, `capability_unavailable`, `preview_expired`, `preview_changed` |
+| `tasks.release` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `version_conflict`, `task_in_use`, `task_not_ready`, `workspace_changed`, `capability_unavailable`, `version_conflict` |
 | `workspaces.resolve` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden` |
 | `workspaces.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `workspaces.checkout` | query | unary | none | none | — | `git` | `workspace_unavailable`, `capability_unavailable` |
@@ -1215,9 +1215,7 @@ TypeScript validator from this single registry projection.
 | `FailureData` | `retryAfterMs` | `positive` |
 | `FailureData` | `retryAfterMs` | `maximum(9223372036854)` |
 | `FailureData` | `field` | `pattern("^(/([^~/]|~[01])*)+$")` |
-| `FailureData` | `effects` | `nonEmptyItems` |
 | `CommandDecision` | `retryAfterMs` | `positive` |
-| `CommandDecision` | `effects` | `nonEmptyItems` |
 | `CommandLookup` | `key` | `nonEmpty` |
 | `CommandLookup` | `retryAfterMs` | `positive` |
 | `HTTPProblem` | `requestId` | `nonEmpty` |

@@ -69,11 +69,9 @@ type RunActions struct {
 type MaintenanceState string
 
 const (
-	MaintenancePrepared            MaintenanceState = "prepared"
-	MaintenanceRestoring           MaintenanceState = "restoring"
-	MaintenanceCommitted           MaintenanceState = "committed"
-	MaintenanceFailed              MaintenanceState = "failed"
-	MaintenanceNeedsReconciliation MaintenanceState = "needsReconciliation"
+	MaintenanceRestoring MaintenanceState = "restoring"
+	MaintenanceCommitted MaintenanceState = "committed"
+	MaintenanceFailed    MaintenanceState = "failed"
 )
 
 type Maintenance struct {
@@ -82,29 +80,15 @@ type Maintenance struct {
 	PriorHistoryID string           `json:"priorHistoryId"`
 	HistoryID      string           `json:"historyId,omitempty"`
 	State          MaintenanceState `json:"state"`
-	Effects        []Effect         `json:"effects"`
-	Problem        *FailureData     `json:"problem,omitzero"`
+	Files          bool             `json:"files"`
+	UpdatedAt      time.Time        `json:"updatedAt"`
 }
 
-//flame:enum
-type EffectState string
-
-const (
-	EffectPrepared   EffectState = "prepared"
-	EffectDispatched EffectState = "dispatched"
-	EffectConfirmed  EffectState = "confirmed"
-	EffectFailed     EffectState = "failed"
-	EffectUnknown    EffectState = "unknown"
-)
-
+// Effect is an action that may have taken effect. Its ID names the tool Item,
+// which holds the reason and everything else that is known about the action.
 type Effect struct {
-	ID             string       `json:"id"`
-	Kind           string       `json:"kind"`
-	Title          string       `json:"title,omitempty"`
-	Target         string       `json:"target,omitempty"`
-	State          EffectState  `json:"state"`
-	Subject        *Ref         `json:"subject,omitzero"`
-	UpdatedAt      time.Time    `json:"updatedAt"`
-	AcknowledgedAt time.Time    `json:"acknowledgedAt,omitzero"`
-	Problem        *FailureData `json:"problem,omitzero"`
+	ID             string    `json:"id"`
+	Title          string    `json:"title"`
+	Target         string    `json:"target"`
+	AcknowledgedAt time.Time `json:"acknowledgedAt,omitzero"`
 }

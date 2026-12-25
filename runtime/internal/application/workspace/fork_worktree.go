@@ -1,16 +1,11 @@
 package workspace
 
-import (
-	"context"
-)
+import "context"
 
 type WorktreeFork struct {
 	ID, SourceID, Source, Head, Path, Patch string
 	Repository                              string
-	Backend                                 string
 }
-
-type ForkWriteReceipt struct{ Refusal []byte }
 
 func (w *TaskWorktrees) PreviewFork(ctx context.Context, source, id string) (WorktreeFork, error) {
 	path, err := w.scope.ResolveRoot(source)

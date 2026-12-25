@@ -55,7 +55,7 @@ func (s *Handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	intent.Through = review.Through
 	intent.Source = review.Basis
 	intent.WorkspaceID = review.Workspace.ID()
-	out := &protocol.HistoryPreview{Proposal: in, Retained: review.Retained, Removed: review.Removed, Attachments: review.Attachments, OpeningItemID: review.Opening.String(), AffectedRoots: make([]string, len(review.AffectedRoots)), Effects: []protocol.Effect{}}
+	out := &protocol.HistoryPreview{Proposal: in, Retained: review.Retained, Removed: review.Removed, Attachments: review.Attachments, OpeningItemID: review.Opening.String(), AffectedRoots: make([]string, len(review.AffectedRoots))}
 	for i, root := range review.AffectedRoots {
 		out.AffectedRoots[i] = root.String()
 	}
@@ -124,7 +124,7 @@ func (s *Handler) previewForkTree(ctx context.Context, id identity.SessionID, in
 	intent.Task = sessions.WorktreeForkApproval{ID: tree.ID, Digest: review.Digest}
 	intent.CheckoutRevision = checkout.Revision
 	return &protocol.Handoff{
-		Task:   protocol.TaskTree{ID: tree.ID, SourceID: intent.WorkspaceID, Version: review.Digest, State: protocol.TreePreparing, BaseCommit: tree.Head, Effects: []protocol.Effect{}},
+		Task:   protocol.TaskTree{ID: tree.ID, SourceID: intent.WorkspaceID, Version: review.Digest, State: protocol.TreePreparing, BaseCommit: tree.Head},
 		Target: *checkout, Digest: review.Digest, Patch: patch, Conflicts: []string{},
 		PlannedRoot: &protocol.Root{ID: tree.ID, Label: tree.Path, HostPath: tree.Path},
 	}, nil

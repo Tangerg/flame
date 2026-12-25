@@ -50,7 +50,6 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, path, id string) (work.
 	}
 	return work.WorktreeFork{
 		ID: id, SourceID: sourceID, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch),
-		Backend: b.taskWriter.backend,
 	}, nil
 }
 
@@ -65,39 +64,34 @@ func (b *TaskWorktrees) RequireVacantCheckout(id string) error {
 	return nil
 }
 
-func (b *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.WorktreeFork) error {
-	if fork.Backend != b.taskWriter.backend {
-		return fmt.Errorf("%w: the original worktree backend is unavailable", work.ErrVCSUnavailable)
-	}
-	start, err := b.prepare(writeFork, fork)
+func (b *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.WorktreeFork) (refusal []byte, err error) {
+	plan, err := encodeTaskPlan(writeFork, forkWrite(fork))
 	if err != nil {
-		return err
-	}
-	return start(ctx, id, []byte(forkCheckoutCommitted))
-}
-
-func (b *TaskWorktrees) ReadForkReceipt(id uuid.UUID) (*work.ForkWriteReceipt, error) {
-	payload, err := b.ReadReceipt(id)
-	if err != nil || len(payload) == 0 {
 		return nil, err
 	}
-	if bytes.Equal(payload, []byte(forkCheckoutCommitted)) {
-		return &work.ForkWriteReceipt{}, nil
+	receipt, err := b.Write(ctx, id, plan)
+	if err != nil || bytes.Equal(receipt, []byte(forkCheckoutCommitted)) {
+		return nil, err
 	}
-	return &work.ForkWriteReceipt{Refusal: payload}, nil
+	return receipt, nil
 }
 
-func writeForkCheckout(ctx context.Context, git taskGit, fork work.WorktreeFork, index string) error {
-	if !isTaskID(fork.ID) || !validTaskSHA(fork.Head) || filepath.Base(fork.Path) != fork.ID ||
-		!filepath.IsAbs(fork.Path) || !filepath.IsAbs(fork.Repository) || !filepath.IsAbs(fork.Source) {
+type forkWrite work.WorktreeFork
+
+func (w forkWrite) validate() error {
+	if !isTaskID(w.ID) || !validTaskSHA(w.Head) || filepath.Base(w.Path) != w.ID ||
+		!filepath.IsAbs(w.Path) || !filepath.IsAbs(w.Repository) || !filepath.IsAbs(w.Source) {
 		return work.ErrTaskWorktreeInput
 	}
-	// An inapplicable patch must fail before Git registers a checkout.
-	tree, err := git.Command.PrepareCheckoutTree(ctx, fork.Repository, fork.Head, fork.Patch, index)
-	if err != nil {
-		return errors.Join(work.ErrTaskWorktreeChanged, err)
-	}
-	directory := filepath.Dir(fork.Path)
+	return nil
+}
+
+func (w forkWrite) run(ctx context.Context, host taskWriteHost) ([]byte, error) {
+	return []byte(forkCheckoutCommitted), w.checkout(ctx, host.git, host.scratch)
+}
+
+func (w forkWrite) checkout(ctx context.Context, git taskGit, scratch string) error {
+	directory := filepath.Dir(w.Path)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
 		return err
 	}
@@ -106,22 +100,20 @@ func writeForkCheckout(ctx context.Context, git taskGit, fork work.WorktreeFork,
 		return err
 	}
 	defer root.Close()
-	if _, err := git.value(ctx, fork.Repository, "worktree", "add", "--detach", "--quiet", "--no-checkout", "--", fork.Path, fork.Head); err != nil {
-		return errors.Join(work.ErrVCSUnavailable, err)
+	if _, err := readTaskRecord(root, w.ID); err == nil {
+		return nil
+	} else if !errors.Is(err, work.ErrTaskWorktreeNotFound) {
+		return err
 	}
-	// Keep the approved HEAD while Git populates the index and working tree
-	// from the prepared tree. A later failure leaves the admitted write unconfirmed.
-	if _, err := git.value(ctx, fork.Path, "read-tree", "--reset", "-u", tree); err != nil {
-		return errors.Join(operation.ErrOutcomePending, err)
-	}
-	if err := git.stampCustody(ctx, fork.Path, fork.ID); err != nil {
-		return errors.Join(operation.ErrOutcomePending, err)
-	}
-	workspaceID, err := repository.DirectoryID(fork.Path)
+	// An inapplicable patch must fail before Git registers a checkout.
+	tree, err := git.preparedTree(ctx, scratch, w.Repository, w.Head, w.Patch)
 	if err != nil {
-		return errors.Join(operation.ErrOutcomePending, err)
+		return errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
-	record := taskRecord{TaskTransition: work.Transition(work.Ready), SourceID: fork.SourceID, WorkspaceID: workspaceID, ID: fork.ID, Source: fork.Source, CommonDir: fork.Repository, Base: fork.Head}
+	record, err := git.addCheckout(ctx, w.Path, taskRecord{TaskTransition: work.Transition(work.Ready), SourceID: w.SourceID, ID: w.ID, Source: w.Source, CommonDir: w.Repository, Base: w.Head}, tree)
+	if err != nil {
+		return err
+	}
 	if err := writeTaskRecord(root, record); err != nil {
 		return fmt.Errorf("workspace: publish fork checkout: %w", errors.Join(operation.ErrOutcomePending, err))
 	}

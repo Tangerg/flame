@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -25,97 +24,92 @@ const (
 
 func registerTaskWorktrees(registry *Registry) {
 	git := requires(protocol.FeatureGit)
-	registry.external(MethodMeta{Name: TaskWorktreesCreate, GoName: "CreateTask", CapabilityRules: git,
-		Result: reflect.TypeFor[*protocol.TaskTree](), Errors: []protocol.ProblemKind{
+	registerTaskWrite(registry, MethodMeta{Name: TaskWorktreesCreate, GoName: "CreateTask", CapabilityRules: git,
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable,
 			protocol.ErrLaunchForbidden, protocol.ErrTaskConflict,
-		}}, (*Handler).replayCreateTask)
+		}}, (*Handler).createTaskWorktree)
 	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTasks", CapabilityRules: git},
 		(*Handler).ListTasks)
 	registry.query(MethodMeta{Name: TaskWorktreesPreview, GoName: "PreviewTaskHandoff", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{protocol.ErrVersionConflict, protocol.ErrNotFound, protocol.ErrTaskNotReady, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable}},
 		(*Handler).PreviewTaskHandoff)
-	registerWorktreeWrite(registry, MethodMeta{Name: TaskWorktreesApply, GoName: "HandoffTask", CapabilityRules: git,
+	registerTaskWrite(registry, MethodMeta{Name: TaskWorktreesApply, GoName: "HandoffTask", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrVersionConflict,
 			protocol.ErrWorkspaceChanged, protocol.ErrTaskConflict, protocol.ErrTaskNotReady,
-			protocol.ErrEffectUnresolved,
 		}}, (*Handler).applyWorktreeHandoff)
-	registerWorktreeWrite(registry, MethodMeta{Name: TaskWorktreesRelease, GoName: "ReleaseTask", CapabilityRules: git,
+	registerTaskWrite(registry, MethodMeta{Name: TaskWorktreesRelease, GoName: "ReleaseTask", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{
-			protocol.ErrNotFound, protocol.ErrTaskInUse,
-			protocol.ErrWorkspaceChanged, protocol.ErrEffectUnresolved,
+			protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrTaskInUse, protocol.ErrTaskNotReady,
+			protocol.ErrWorkspaceChanged,
 		}}, (*Handler).releaseTaskWorktree)
 }
 
-func registerWorktreeWrite[Params any](registry *Registry, meta MethodMeta,
-	prepare func(*Handler, context.Context, Params, operation.ExternalReply[workspace.TaskWorktree]) error) {
+func registerTaskWrite[Params any](registry *Registry, meta MethodMeta, prepare func(*Handler, context.Context, Params, operation.CommitPlan) error) {
 	meta.Result = reflect.TypeFor[*protocol.TaskTree]()
 	registry.external(meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
-		payload, err := call.replay.InvokeOwnedExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, owner.taskWorktrees.Writer(),
-			func(complete operation.ExternalCompletion) error {
-				return prepare(owner, ctx, in, func(ctx context.Context, value workspace.TaskWorktree, write operation.ExternalExecution) (bool, error) {
-					success, err := encodeAtomicResult(call.method, new(presentTask(value)))
-					if err != nil {
-						return false, err
-					}
-					receipt, err := complete(ctx, write, success)
-					return bytes.Equal(receipt, success), err
-				})
-			}, EncodeTaskWriteRefusal)
+		payload, err := call.replay.InvokeExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, owner.taskWrites(),
+			func(commit operation.CommitPlan) error { return prepare(owner, ctx, in, commit) })
 		return call.result(ctx, payload, err)
 	})
 }
 
-func EncodeTaskWriteRefusal(cause error) ([]byte, error) {
+func (s *Handler) taskWrites() operation.External {
+	return operation.External{
+		Writer: s.taskWorktrees.Writer(), Refuse: EncodeTaskRefusal,
+		Project: s.registerTask, Changed: s.taskWorktrees.PublishCatalogChange,
+	}
+}
+
+func EncodeTaskRefusal(cause error) ([]byte, error) {
 	return encodeAcknowledgement(taskWorktreeError(cause))
 }
 
-func EncodeTaskCreationReceipt(task workspace.TaskWorktree) ([]byte, error) {
+// Every write of a task answers with that task.
+func EncodeTaskReceipt(task workspace.TaskWorktree) ([]byte, error) {
 	method, _ := contract.lookup(TaskWorktreesCreate)
 	return encodeAtomicResult(method, new(presentTask(task)))
 }
 
-func (e *Endpoint) RecoverExternal(ctx context.Context) error {
-	return e.idempotency.RecoverExternal(ctx, e.target.taskWorktrees.Writer(), e.target.registerCreatedTask)
-}
-
-func (s *Handler) registerCreatedTask(ctx context.Context, payload []byte) error {
-	var outcome storedOutcome
-	if err := decodeStoredJSON(payload, &outcome); err != nil {
+// RecoverCommands ends every command that the previous Runtime had accepted.
+func (e *Endpoint) RecoverCommands(ctx context.Context) error {
+	lost, err := encodeAcknowledgement(protocol.NewFailure(protocol.ErrOutcomeUnknown, "the runtime stopped before it recorded how the command ended"))
+	if err != nil {
 		return err
 	}
+	return e.idempotency.Recover(ctx, e.target.taskWrites(), lost)
+}
+
+func (s *Handler) registerTask(ctx context.Context, payload []byte) (changed bool, err error) {
+	var outcome storedOutcome
+	if err := decodeStoredJSON(payload, &outcome); err != nil {
+		return false, err
+	}
 	if outcome.Problem != nil {
-		return nil
+		return false, nil
 	}
 	var task protocol.TaskTree
 	if err := decodeStoredJSON(outcome.Value, &task); err != nil {
-		return err
+		return false, err
 	}
-	return s.taskWorktrees.Register(ctx, task.ID, task.WorkspaceID)
+	if task.Available {
+		err = s.taskWorktrees.Register(ctx, task.ID, task.WorkspaceID)
+	}
+	return true, err
 }
 
-func (s *Handler) replayCreateTask(ctx context.Context, in protocol.CreateTaskRequest, call keyedCall) protocol.OperationResult {
-	payload, written, err := call.replay.InvokePlannedExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, s.taskWorktrees.Writer(), s.registerCreatedTask,
-		func(ctx context.Context) ([]byte, error) {
-			source, err := s.workspaceDiscovery.Require(ctx, in.SourceID)
-			if err != nil {
-				return nil, comparisonError(err)
-			}
-			plan, err := s.taskWorktrees.PrepareCreate(ctx, source.Path(), in.Base, in.Setup)
-			if err != nil {
-				return nil, err
-			}
-			if err := s.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
-				return nil, err
-			}
-			return plan, nil
-		}, EncodeTaskWriteRefusal)
-	result := call.result(ctx, payload, err)
-	if written && result.Failure == nil {
-		s.taskWorktrees.PublishCatalogChange()
+func (s *Handler) createTaskWorktree(ctx context.Context, in protocol.CreateTaskRequest, commit operation.CommitPlan) error {
+	source, err := s.workspaceDiscovery.Require(ctx, in.SourceID)
+	if err != nil {
+		return comparisonError(err)
 	}
-	return result
+	return s.taskWorktrees.Create(ctx, source.Path(), in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
+		if err := s.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
+			return err
+		}
+		return commit(ctx, plan)
+	})
 }
 
 func (s *Handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (*protocol.TreeCatalog, error) {
@@ -180,9 +174,6 @@ type handoffIntent struct {
 
 func (s *Handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (*protocol.Handoff, error) {
 	result, err := s.taskWorktrees.Preview(ctx, in.TaskID, in.Version)
-	if errors.Is(err, workspace.ErrTaskUnresolved) {
-		return nil, protocol.ErrTaskNotReady
-	}
 	if err != nil {
 		return nil, taskWorktreeError(err)
 	}
@@ -205,7 +196,7 @@ func (s *Handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Patch: patch, Conflicts: []string{}}, nil
 }
 
-func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, complete operation.ExternalReply[workspace.TaskWorktree]) error {
+func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {
 	var intent handoffIntent
 	if err := s.inspectPreview(ctx, TaskWorktreesApply, in.Preview, &intent); err != nil {
 		return err
@@ -220,30 +211,19 @@ func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffR
 	if err != nil {
 		return err
 	}
-	return s.taskWorktrees.ApplyHandoff(ctx, intent.Key.TaskID, intent.Key.Version, in.Digest, complete)
+	return s.taskWorktrees.ApplyHandoff(ctx, intent.Key.TaskID, intent.Key.Version, in.Digest, commit)
 }
 
-func (s *Handler) releaseTaskWorktree(ctx context.Context, in protocol.TaskKey, complete operation.ExternalReply[workspace.TaskWorktree]) error {
-	return s.taskWorktrees.Release(ctx, in.TaskID, in.Version, complete)
+func (s *Handler) releaseTaskWorktree(ctx context.Context, in protocol.TaskKey, commit operation.CommitPlan) error {
+	return s.taskWorktrees.Release(ctx, in.TaskID, in.Version, commit)
 }
 
 var taskStates = wireVocabulary[workspace.TaskState, protocol.TreeState]{
-	{workspace.Preparing, protocol.TreePreparing}, {workspace.Ready, protocol.TreeReady}, {workspace.HandingOff, protocol.TreeHandingOff}, {workspace.Releasing, protocol.TreeReleasing}, {workspace.Released, protocol.TreeReleased}, {workspace.Failed, protocol.TreeFailed}, {workspace.NeedsReconciliation, protocol.TreeNeedsReconciliation},
+	{workspace.Preparing, protocol.TreePreparing}, {workspace.Ready, protocol.TreeReady}, {workspace.HandingOff, protocol.TreeHandingOff}, {workspace.Releasing, protocol.TreeReleasing}, {workspace.Released, protocol.TreeReleased},
 }
 
 func presentTask(task workspace.TaskWorktree) protocol.TaskTree {
-	out := protocol.TaskTree{ID: task.ID, Version: task.Version, SourceID: task.SourceID, WorkspaceID: task.WorkspaceID, BaseCommit: task.Base, State: taskStates.mustWire(task.State), Available: task.Available}
-	effect := protocol.Effect{ID: task.Version, Kind: "worktree", State: protocol.EffectConfirmed, UpdatedAt: task.At}
-	switch task.State {
-	case workspace.Preparing, workspace.HandingOff, workspace.Releasing:
-		effect.State = protocol.EffectDispatched
-	case workspace.Failed:
-		effect.State = protocol.EffectFailed
-	case workspace.NeedsReconciliation:
-		effect.State = protocol.EffectUnknown
-		out.Problem = new(protocol.NewFailure(protocol.ErrEffectUnresolved, "the last checkout operation is unconfirmed").Problem())
-	}
-	out.Effects = []protocol.Effect{effect}
+	out := protocol.TaskTree{ID: task.ID, Version: task.Version, SourceID: task.SourceID, WorkspaceID: task.WorkspaceID, BaseCommit: task.Base, State: taskStates.mustWire(task.State), Available: task.Available, UpdatedAt: task.At}
 	if setup := task.Setup; setup != nil {
 		out.Setup = &protocol.Setup{Command: setup.Command, ExitCode: setup.ExitCode}
 		if setup.Output != "" {
@@ -270,8 +250,6 @@ func taskWorktreeError(err error) error {
 		return protocol.ErrWorkspaceChanged
 	case errors.Is(err, workspace.ErrTaskConflict):
 		return protocol.ErrTaskConflict
-	case errors.Is(err, workspace.ErrTaskUnresolved):
-		return protocol.ErrEffectUnresolved
 	case errors.Is(err, workspace.ErrSetupForbidden):
 		return protocol.ErrLaunchForbidden
 	case errors.Is(err, workspace.ErrTaskWorktreeInput), errors.Is(err, workspace.ErrWorktreePatchEncoding):

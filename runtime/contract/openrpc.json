@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.260f30ec6a829fab77ab5f5203762a3302d3862befd22d00e2e0d2103314dcb3",
+    "version": "flame.rpc.13a8f6cfaf01e3d4f492c2226de9389557a967d700864422909ab8451ff883f0",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -6069,11 +6069,6 @@
           "x-flame-recovery": "wait"
         },
         {
-          "code": -32010,
-          "message": "effect_unresolved",
-          "x-flame-recovery": "lookup"
-        },
-        {
           "code": -32002,
           "message": "capability_unavailable",
           "x-flame-recovery": "review"
@@ -6175,19 +6170,24 @@
           "x-flame-recovery": "refresh"
         },
         {
+          "code": -32004,
+          "message": "version_conflict",
+          "x-flame-recovery": "refresh"
+        },
+        {
           "code": -32010,
           "message": "task_in_use",
           "x-flame-recovery": "review"
         },
         {
           "code": -32010,
-          "message": "workspace_changed",
-          "x-flame-recovery": "refresh"
+          "message": "task_not_ready",
+          "x-flame-recovery": "wait"
         },
         {
           "code": -32010,
-          "message": "effect_unresolved",
-          "x-flame-recovery": "lookup"
+          "message": "workspace_changed",
+          "x-flame-recovery": "refresh"
         },
         {
           "code": -32002,

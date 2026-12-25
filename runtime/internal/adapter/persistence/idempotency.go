@@ -67,9 +67,9 @@ func (i *idempotencyStore) Lookup(ctx context.Context, key, fingerprint string) 
 	})
 }
 
-func (i *idempotencyStore) PendingExternal(ctx context.Context) ([]operation.ReplayRecord, error) {
+func (i *idempotencyStore) Pending(ctx context.Context, owner operation.SettlementOwner) ([]operation.ReplayRecord, error) {
 	return scopedValue(ctx, i.db.read, func(tx context.Context) ([]operation.ReplayRecord, error) {
-		rows, err := i.db.connection(tx).QueryContext(tx, `SELECT key,fingerprint,payload FROM idempotency_records WHERE settlement_owner=? AND kind=? ORDER BY decided_at,key`, operation.PlanSettlement, idempotencyPendingResponse)
+		rows, err := i.db.connection(tx).QueryContext(tx, `SELECT key,fingerprint,payload FROM idempotency_records WHERE settlement_owner=? AND kind=? ORDER BY decided_at,key`, owner, idempotencyPendingResponse)
 		if err != nil {
 			return nil, err
 		}

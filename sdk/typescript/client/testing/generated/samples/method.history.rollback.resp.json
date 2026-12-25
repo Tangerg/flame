@@ -5,7 +5,8 @@
     "priorHistoryId": "history01",
     "historyId": "history02",
     "state": "committed",
-    "effects": []
+    "files": true,
+    "updatedAt": "2026-07-07T10:06:00Z"
   },
   "draft": {
     "id": "draft01",

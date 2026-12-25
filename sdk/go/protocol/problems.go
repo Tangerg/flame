@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 )
 
@@ -346,14 +345,6 @@ func (data *FailureData) Clone() *FailureData {
 	}
 	if data.Ref != nil {
 		copy.Ref = new(*data.Ref)
-	}
-	copy.Effects = slices.Clone(data.Effects)
-	for i, effect := range copy.Effects {
-		if effect.Subject != nil {
-			effect.Subject = new(*effect.Subject)
-		}
-		effect.Problem = effect.Problem.Clone()
-		copy.Effects[i] = effect
 	}
 	return &copy
 }

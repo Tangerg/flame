@@ -350,7 +350,9 @@ export function WorktreePage({
           ) : (
             <ConditionNotice t={t} worktree={worktree} />
           )}
-          {task.setup && <SetupResult t={t} setup={task.setup} />}
+          {task.setup && task.state !== "preparing" && (
+            <SetupResult t={t} setup={task.setup} />
+          )}
           <PanelSection title={t("details")}>
             <Facts
               layout="rows"
@@ -449,14 +451,10 @@ function ConditionNotice({
   worktree: Worktree;
 }) {
   const condition = conditionOf(task);
-  const tone = CONDITION_TONE[condition];
-  if (!tone)
+  if (!CONDITION_TONE[condition])
     return <Metadata role="status">{t(`about.${condition}`)}</Metadata>;
   return (
-    <Notice
-      status={tone === "danger" ? "danger" : "warning"}
-      title={t(`state.${condition}`)}
-    >
+    <Notice status="warning" title={t(`state.${condition}`)}>
       {t(`about.${condition}`)}
     </Notice>
   );

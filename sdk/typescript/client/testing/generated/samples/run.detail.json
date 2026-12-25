@@ -44,21 +44,9 @@
   "effects": [
     {
       "id": "item_12",
-      "kind": "toolCall",
       "title": "Shell",
       "target": "npm publish",
-      "state": "unknown",
-      "subject": {
-        "type": "Item",
-        "id": "item_12"
-      },
-      "updatedAt": "2026-07-07T10:00:12Z",
-      "acknowledgedAt": "2026-07-07T10:05:00Z",
-      "problem": {
-        "code": "outcome_unknown",
-        "message": "tool call may have taken effect, but its result is unknown",
-        "recovery": "lookup"
-      }
+      "acknowledgedAt": "2026-07-07T10:05:00Z"
     }
   ],
   "requiredFeatures": [],

@@ -49,7 +49,6 @@ type HistoryPreview struct {
 	Removed       int             `json:"removed"`
 	AffectedRoots []string        `json:"affectedRoots"`
 	Attachments   int             `json:"attachments"`
-	Effects       []Effect        `json:"effects"`
 	Files         *Comparison     `json:"files,omitzero"`
 	Worktree      *Handoff        `json:"worktree,omitzero"`
 	OpeningItemID string          `json:"openingItemId,omitempty"`

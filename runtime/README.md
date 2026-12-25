@@ -555,7 +555,8 @@ the reviewed destination. A planned location is never proof of creation.
 or `historyAndFiles`). A files-only change leaves the transcript intact.
 Read the public operation state via `history.operation`. Recover a draft
 through the original command receipt. A restored input is never sent
-automatically. Uncertain file effects block further writes until reconciled.
+automatically. While a rollback is `restoring`, the session takes no other
+work. It always ends as `committed` or `failed`.
 
 `history.export` freezes an idle session and returns a content reference.
 The `archive` format (`flame.session`, revision `flame.archive.4`) contains
@@ -675,14 +676,17 @@ root. Its `remainingPaths` coverage counts uninspected catalog paths, including
 tracked paths whose current existence has yet to be checked.
 
 Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
-Handoff requires a current preview of the original branch and commit.
+Handoff requires a current preview of the original branch and commit. An
+operation that a crash interrupts is finished before the next start serves
+requests.
 See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).
 
 History rollback restores the captured opening input. A workspace rollback
-also retains a file intent until its receipt commits. Startup settles original
-intents before admitting affected writes. Keyed retries read their original
-results, including after a later history change.
+also retains a file intent until its receipt commits. Startup finishes a
+retained intent before admitting affected writes. Files changed after the
+interruption are kept, and the rollback then ends as `failed`. Keyed retries
+read their original results, including after a later history change.
 
 ### Shell output
 

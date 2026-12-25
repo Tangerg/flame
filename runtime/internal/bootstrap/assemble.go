@@ -43,7 +43,7 @@ func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime
 	if err != nil {
 		return nil, err
 	}
-	workspaceServices, err := buildWorkspaceComposition(cfg)
+	workspaceServices, err := buildWorkspaceComposition(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -146,14 +146,14 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, fmt.Errorf("runtime: construct Project coordinator: %w", err)
 	}
-	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, workspaceServices.worktreeWriter, workspaceServices.worktreeBackend, workspaceServices.git, cfg.sandboxReadOnlyPaths)
+	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, workspaceServices.worktreeWriter, workspaceServices.git, cfg.sandboxReadOnlyPaths)
 	if err != nil {
 		return nil, fmt.Errorf("runtime: prepare task worktree storage: %w", err)
 	}
 	taskWorktrees := workspace.NewTaskWorktrees(workspaceServices.scope, taskWorktreeBackend, admissionGate,
 		cfg.stores.Sessions, sessionStores.WorktreeForkPending, policy.invalidations.publish)
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
-		taskWorktreeBackend, delivery.ForkReceipt(cfg.stores.Idempotency))
+		taskWorktreeBackend, delivery.ForkReceipt(cfg.stores.Idempotency), delivery.EncodeTaskRefusal)
 	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
 	resumeMaintenance, err := execution.maintainers.Recovery(ctx)
 	if err != nil {
@@ -202,7 +202,7 @@ func buildAssemblyCore(
 				WorkspaceWatch:         readServices.workspaceWatch,
 				WorkspaceAuthoredWatch: workspaceServices.authoredWatch,
 				Goals:                  goalDriver,
-				GitAvailable:           workspaceServices.worktreeBackend != "",
+				GitAvailable:           workspaceServices.git.Command.Path() != "",
 				IsolationAvailable:     sandbox.Available(),
 			},
 			sessions:   sessionCoordinator,

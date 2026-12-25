@@ -7,11 +7,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/frame/sdk/go"
 )
 
+// Restore also finishes a checkout that was stopped. Every path then holds its
+// approved or its target content, and anything else is new work it must keep.
 func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, approved Evidence) error {
 	if err := s.checkStorageBoundary(ctx, cwd); err != nil {
 		return err
@@ -32,8 +35,14 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, appro
 	if err != nil {
 		return err
 	}
-	if observed != approved {
+	if observed.Target != approved.Target {
 		return ErrChanged
+	}
+	if observed.Before == approved.Target {
+		return nil
+	}
+	if err := s.requireApprovedContent(ctx, gitDir, observed.Before, approved); err != nil {
+		return err
 	}
 	// The pre-restore commit is what makes the restore reversible. If it fails,
 	// checkout must not run: it would discard the working tree with no recovery
@@ -45,7 +54,7 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, appro
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(string(captured)) != approved.Before {
+	if strings.TrimSpace(string(captured)) != observed.Before {
 		return ErrChanged
 	}
 	if err := s.checkRestoreConflicts(ctx, gitDir, cwd, tagFor(runID)); err != nil {
@@ -53,7 +62,6 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, appro
 	}
 	// Checkout also checks for changes after the archive and preflight. Unlike
 	// reset --hard (or --merge), --no-overwrite-ignore protects ignored blockers.
-	// Once checkout starts, any error conservatively retains the recovery intent.
 	if err := s.git(ctx, gitDir, cwd, "checkout", "-q", "--detach", "--no-overwrite-ignore", tagFor(runID)); err != nil {
 		return fmt.Errorf("%w: %w", ErrRestoreIncomplete, err)
 	}
@@ -65,6 +73,36 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, appro
 		return ErrRestoreIncomplete
 	}
 	return nil
+}
+
+func (s *Store) requireApprovedContent(ctx context.Context, gitDir, current string, approved Evidence) error {
+	if current == approved.Before {
+		return nil
+	}
+	replaced, err := s.changedPaths(ctx, gitDir, approved.Before, current)
+	if err != nil {
+		return err
+	}
+	remaining, err := s.changedPaths(ctx, gitDir, approved.Target, current)
+	if err != nil {
+		return err
+	}
+	for _, path := range replaced {
+		if slices.Contains(remaining, path) {
+			return ErrChanged
+		}
+	}
+	return nil
+}
+
+// Paths that the second tree lacks are left out, since a checkout removes a
+// file before it writes the next version.
+func (s *Store) changedPaths(ctx context.Context, gitDir, from, to string) ([]string, error) {
+	output, err := s.gitOutput(ctx, gitDir, "", "diff-tree", "-r", "-z", "--name-only", "--no-renames", "--diff-filter=d", from, to)
+	if err != nil {
+		return nil, err
+	}
+	return restorePaths(output)
 }
 
 func (s *Store) requireBoundary(ctx context.Context, gitDir, cwd, runID string) error {

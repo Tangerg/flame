@@ -56,8 +56,9 @@ to do about it.
 
 Release asks for confirmation, and the Runtime keeps a worktree that has
 sessions, commits or files of its own. Releasing one whose folder is gone
-clears its record. A worktree with an unconfirmed Git operation cannot be
-opened, staged or released here.
+clears its record. A worktree is not available while an operation on it is
+under way. The next start of the Runtime finishes an operation that a crash
+interrupted.
 
 The open page, its file, layout and scroll position are kept for the Session
 and directory during the component's lifetime. Returning reads the preview
@@ -67,7 +68,7 @@ binds a tree version and its destination. Read the patch from its verified
 content reference. `tasks.handoff` submits the exact preview and digest. A
 committed handoff returns the new ready version.
 `tasks.release` requires the current version and rejects active references
-or unhandled local files. Unconfirmed Git operations fence further writes.
+or unhandled local files.
 
 The Runtime owns the worktree record, Git writes and receipts. The panel reads
 the catalog after subscribing to its changes. Create, apply and release all

@@ -28,17 +28,12 @@ export const es: Record<string, string> = {
   "state.handingOff": "Pasando cambios",
   "state.releasing": "Liberando",
   "state.released": "Liberado",
-  "state.failed": "Error al crear",
-  "state.needsReconciliation": "Requiere revisión",
   "state.missing": "Falta la carpeta",
   "state.setupFailed": "Preparación fallida",
   "about.preparing": "Su comando de preparación sigue en ejecución.",
   "about.handingOff": "Se están preparando sus cambios.",
   "about.releasing": "Se está eliminando su carpeta.",
   "about.released": "Este árbol de trabajo ya se ha liberado.",
-  "about.failed": "No se pudo crear este árbol de trabajo.",
-  "about.needsReconciliation":
-    "Flame no pudo confirmar la última operación de Git aquí. Ejecuta git worktree list en el repositorio para encontrar su carpeta.",
   "about.missing":
     "La carpeta ya no existe o hay otra cosa en su lugar. Libera el árbol de trabajo para borrar su registro.",
   back: "Volver a los árboles de trabajo",

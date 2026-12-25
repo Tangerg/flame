@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
+	"log/slog"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -13,22 +13,11 @@ import (
 )
 
 var (
-	ErrCheckpointUnavailable       = errors.New("sessions: checkpoint unavailable")
-	ErrCheckpointConflict          = errors.New("sessions: checkpoint restore conflicts with unarchived material")
-	ErrRollbackRecoveryPending     = errors.New("sessions: file rollback recovery is pending")
-	ErrCheckpointRestoreIncomplete = errors.New("sessions: checkpoint restore may be incomplete")
+	ErrCheckpointUnavailable = errors.New("sessions: checkpoint unavailable")
+	ErrCheckpointConflict    = errors.New("sessions: checkpoint restore conflicts with unarchived material")
 )
-
-const mutationCleanupTimeout = 5 * time.Second
 
 type RollbackReceiptEncoder func(ctx context.Context, owner string, result RollbackResult, cause error) ([]byte, error)
-
-type rollbackAttempt uint8
-
-const (
-	recordingAttempt rollbackAttempt = iota + 1
-	resumedAttempt
-)
 
 func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis HistoryBasis, dispatch operation.Dispatch) error {
 	if spec.ToRunID.IsZero() {
@@ -66,16 +55,11 @@ func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollb
 		return err
 	}
 	mutation := WorkspaceMutation{WorkspaceRollbackSpec: spec, CWD: cwd, Operation: op}
-	recorded, err := c.mutations.Record(ctx, mutation)
-	if err != nil {
+	if err := c.mutations.Record(ctx, mutation); err != nil {
 		return err
 	}
-	attempt := resumedAttempt
-	if recorded {
-		attempt = recordingAttempt
-	}
 	c.publishSessionMoved(spec.SessionID)
-	return c.restoreWorkspace(dispatch(), mutation, boundary, attempt)
+	return c.finishRollback(dispatch(), mutation, boundary)
 }
 
 func (c *Coordinator) resolveWorkspaceRollbackBoundary(ctx context.Context, spec WorkspaceRollbackSpec) (resolvedRollbackBoundary, error) {
@@ -86,49 +70,39 @@ func (c *Coordinator) resolveWorkspaceRollbackBoundary(ctx context.Context, spec
 	return boundary.keepingHistory(), nil
 }
 
-func (c *Coordinator) restoreWorkspace(ctx context.Context, m WorkspaceMutation, boundary resolvedRollbackBoundary, attempt rollbackAttempt) error {
+// A recorded rollback ends as committed or as failed. Only a stopping Runtime or
+// a database that refuses both leaves it for the next attempt, which goes on
+// from what the working tree holds.
+func (c *Coordinator) finishRollback(ctx context.Context, m WorkspaceMutation, boundary resolvedRollbackBoundary) error {
 	defer c.publishSessionMoved(m.SessionID)
-	if err := c.quiesceRollbackWorkspace(m.SessionID, m.CWD); err != nil {
-		return c.refuseWorkspaceRollback(ctx, m, attempt, err)
-	}
-	observed, err := c.checkpoints.Review(ctx, m.SessionID, m.CWD, m.ToRunID)
-	if err != nil {
-		return c.refuseWorkspaceRollback(ctx, m, attempt, err)
-	}
-	// Once the target is present, commit the receipt without checking out
-	// again. A third state may be a user's new work. Keep it fenced.
-	alreadyApplied := attempt == resumedAttempt && observed.Before == m.Evidence.Target && observed.Target == m.Evidence.Target
-	if !alreadyApplied {
-		if observed != m.Evidence {
-			return c.refuseWorkspaceRollback(ctx, m, attempt, ErrWorkspaceChanged)
-		}
-		if err := c.checkpoints.Restore(ctx, m.SessionID, m.CWD, m.ToRunID, m.Evidence); err != nil {
-			if errors.Is(err, ErrCheckpointRestoreIncomplete) {
-				c.transientState.ForgetWorkspace(m.CWD)
-				return c.reconciliationPending(ctx, m, err)
-			}
-			return c.refuseWorkspaceRollback(ctx, m, attempt, err)
-		}
-	}
-	c.transientState.ForgetWorkspace(m.CWD)
-	if boundary.keepsHistory() {
-		if err := c.sandbox.Discard(m.SessionID); err != nil {
-			return c.reconciliationPending(ctx, m, err)
-		}
-	}
-	err = c.completeRollback(ctx, m.Operation, boundary, func(ctx context.Context, write func(context.Context) (RollbackResult, error)) error {
-		return c.mutations.Complete(ctx, m, func(tx context.Context) ([]byte, error) {
-			result, err := write(tx)
-			if err != nil {
-				return nil, err
-			}
-			return c.rollbackReceipts(tx, m.Receipt.Owner, result, nil)
+	err := c.restoreWorkspace(ctx, m, boundary)
+	if err == nil {
+		err = c.completeRollback(ctx, m.Operation, boundary, func(ctx context.Context, write func(context.Context) (RollbackResult, error)) error {
+			return c.mutations.Complete(ctx, m, func(tx context.Context) ([]byte, error) {
+				result, err := write(tx)
+				if err != nil {
+					return nil, err
+				}
+				return c.rollbackReceipts(tx, m.Receipt.Owner, result, nil)
+			})
 		})
-	})
-	if err != nil {
-		return c.reconciliationPending(ctx, m, err)
 	}
-	return nil
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	return c.refuseWorkspaceRollback(ctx, m, err)
+}
+
+func (c *Coordinator) restoreWorkspace(ctx context.Context, m WorkspaceMutation, boundary resolvedRollbackBoundary) error {
+	if err := c.quiesceRollbackWorkspace(m.SessionID, m.CWD); err != nil {
+		return err
+	}
+	err := c.checkpoints.Restore(ctx, m.SessionID, m.CWD, m.ToRunID, m.Evidence)
+	c.transientState.ForgetWorkspace(m.CWD)
+	if err != nil || !boundary.keepsHistory() {
+		return err
+	}
+	return c.sandbox.Discard(m.SessionID)
 }
 
 func (c *Coordinator) quiesceRollbackWorkspace(sessionID identity.SessionID, cwd string) error {
@@ -143,23 +117,15 @@ func (c *Coordinator) quiesceRollbackWorkspace(sessionID identity.SessionID, cwd
 	return nil
 }
 
-func (c *Coordinator) refuseWorkspaceRollback(ctx context.Context, m WorkspaceMutation, attempt rollbackAttempt, cause error) error {
-	if attempt != recordingAttempt {
-		return c.reconciliationPending(ctx, m, cause)
-	}
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), mutationCleanupTimeout)
-	defer cancel()
-	err := c.mutations.Complete(cleanup, m, func(tx context.Context) ([]byte, error) {
+func (c *Coordinator) refuseWorkspaceRollback(ctx context.Context, m WorkspaceMutation, cause error) error {
+	err := c.mutations.Complete(ctx, m, func(tx context.Context) ([]byte, error) {
 		op, err := c.advanceOperation(tx, m.Operation, Failed)
 		if err != nil {
 			return nil, err
 		}
 		return c.rollbackReceipts(tx, m.Receipt.Owner, RollbackResult{Maintenance: op}, cause)
 	})
-	if err != nil {
-		return c.reconciliationPending(ctx, m, errors.Join(cause, err))
-	}
-	return cause
+	return errors.Join(cause, err)
 }
 
 func (c *Coordinator) RecoverWorkspaceMutations(ctx context.Context) error {
@@ -168,11 +134,11 @@ func (c *Coordinator) RecoverWorkspaceMutations(ctx context.Context) error {
 		return err
 	}
 	for _, m := range pending {
-		if err := c.recoverWorkspaceRollback(ctx, m); err != nil && !errors.Is(err, ErrRollbackRecoveryPending) {
-			return fmt.Errorf("sessions: recover rollback for %q: %w", m.SessionID, err)
+		if err := c.recoverWorkspaceRollback(ctx, m); err != nil {
+			slog.WarnContext(ctx, "interrupted file rollback did not complete", "session_id", m.SessionID, "error", err)
 		}
 	}
-	return nil
+	return ctx.Err()
 }
 
 func (c *Coordinator) recoverWorkspaceRollback(ctx context.Context, m WorkspaceMutation) error {
@@ -181,22 +147,13 @@ func (c *Coordinator) recoverWorkspaceRollback(ctx context.Context, m WorkspaceM
 		return err
 	}
 	if current.Workspace().Path() != m.CWD {
-		return errors.New("sessions: retained rollback has a different working tree")
+		return c.refuseWorkspaceRollback(ctx, m, ErrWorkspaceChanged)
 	}
 	boundary, err := c.resolveWorkspaceRollbackBoundary(ctx, m.WorkspaceRollbackSpec)
 	if err != nil {
 		return err
 	}
-	return c.restoreWorkspace(ctx, m, boundary, resumedAttempt)
-}
-
-func (c *Coordinator) reconciliationPending(ctx context.Context, m WorkspaceMutation, cause error) error {
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), mutationCleanupTimeout)
-	defer cancel()
-	if _, err := c.advanceOperation(cleanup, m.Operation, NeedsReconciliation); err != nil {
-		return errors.Join(cause, err)
-	}
-	return errors.Join(ErrRollbackRecoveryPending, cause)
+	return c.finishRollback(ctx, m, boundary)
 }
 
 func (c *Coordinator) ResumeRollback(ctx context.Context, receipt WorkspaceRollbackReceipt) error {

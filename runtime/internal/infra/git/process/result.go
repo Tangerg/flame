@@ -28,7 +28,10 @@ var (
 	ErrUnavailable    = errors.New("git: executable unavailable")
 )
 
-type Executable struct{ path string }
+type Executable struct {
+	path  string
+	lease string
+}
 
 func Resolve(name string) (Executable, error) {
 	if name == "" {
@@ -68,6 +71,12 @@ func developerGit() string {
 
 func (g Executable) Path() string { return g.path }
 
+// Leased returns Git whose commands each hold a lease of the directory.
+func (g Executable) Leased(directory string) Executable {
+	g.lease = directory
+	return g
+}
+
 type Result struct {
 	Stdout   []byte
 	Stderr   string
@@ -80,7 +89,7 @@ func (g Executable) Run(ctx context.Context, overrides []string, input io.Reader
 	}
 	command := g.gitCommand(ctx, overrides, args...)
 	command.Stdin = input
-	return runCommand(ctx, command)
+	return g.run(ctx, command)
 }
 
 func (g Executable) gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
@@ -92,9 +101,16 @@ func (g Executable) gitCommand(ctx context.Context, overrides []string, args ...
 	return command
 }
 
-func runCommand(ctx context.Context, command *exec.Cmd) (Result, error) {
+func (g Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return Result{}, err
+	}
+	if g.lease != "" {
+		lease, err := HoldLease(command, g.lease)
+		if err != nil {
+			return Result{}, fmt.Errorf("process: hold command lease: %w", err)
+		}
+		defer lease.Close()
 	}
 	stdout, stdoutWriter, err := os.Pipe()
 	if err != nil {

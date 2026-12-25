@@ -50,7 +50,7 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 	submission := call.workflow()
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.worktreeForks.Resume(call.dispatch(), submission.Receipt, s.features.git)
+			return s.worktreeForks.Resume(call.dispatch(), submission.Receipt)
 		}
 		if reviewErr != nil {
 			return reviewErr

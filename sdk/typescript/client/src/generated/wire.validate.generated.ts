@@ -118,7 +118,6 @@ export type WireTypeName =
   | "Discovered"
   | "DraftUnavailable"
   | "Effect"
-  | "EffectState"
   | "EffectiveMode"
   | "EndpointPolicy"
   | "Executable"
@@ -1100,7 +1099,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["refs", "state"]),
   CommandDecision: allOf([
     object({
-      effects: allOf([array(ref(() => CHECKS.Effect)), minItems(1)]),
       failure: ref(() => CHECKS.FailureData),
       receipt: ref(() => CHECKS.Receipt),
       retryAfterMs: allOf([integer(), minimum("1")]),
@@ -1139,7 +1137,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         state: literal("retired"),
       }, ["state"]),
       fields({
-        effects: absent(),
         failure: absent(),
         retryAfterMs: absent(),
         value: absent(),
@@ -1149,13 +1146,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         state: literal("unconfirmed"),
       }, ["state"]),
-      allOf([
-        fields({
-          retryAfterMs: absent(),
-          value: absent(),
-        }, []),
-        anyOf([fields({}, ["failure"]), fields({}, ["effects"])]),
-      ]),
+      fields({
+        retryAfterMs: absent(),
+        value: absent(),
+      }, ["failure"]),
     ),
   ]),
   CommandIn: object({
@@ -1536,15 +1530,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Effect: object({
     acknowledgedAt: text(),
     id: text(),
-    kind: text(),
-    problem: ref(() => CHECKS.FailureData),
-    state: ref(() => CHECKS.EffectState),
-    subject: ref(() => CHECKS.Ref),
     target: text(),
     title: text(),
-    updatedAt: text(),
-  }, ["id", "kind", "state", "updatedAt"]),
-  EffectState: enumOf(["prepared", "dispatched", "confirmed", "failed", "unknown"]),
+  }, ["id", "target", "title"]),
   EffectiveMode: object({
     base: ref(() => CHECKS.ApprovalMode),
     gates: array(ref(() => CHECKS.Gate)),
@@ -1583,7 +1571,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   FailureData: allOf([
     object({
       code: allOf([text(), minLength(1)]),
-      effects: allOf([array(ref(() => CHECKS.Effect)), minItems(1)]),
       field: allOf([text(), pattern("^(/([^~/]|~[01])*)+$")]),
       limit: text(),
       message: allOf([text(), minLength(1)]),
@@ -1988,7 +1975,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   HistoryPreview: object({
     affectedRoots: array(text()),
     attachments: integer(),
-    effects: array(ref(() => CHECKS.Effect)),
     files: ref(() => CHECKS.Comparison),
     manifest: ref(() => CHECKS.Content),
     openingItemId: text(),
@@ -1997,7 +1983,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     removed: integer(),
     retained: integer(),
     worktree: ref(() => CHECKS.Handoff),
-  }, ["affectedRoots", "attachments", "effects", "preview", "proposal", "removed", "retained"]),
+  }, ["affectedRoots", "attachments", "preview", "proposal", "removed", "retained"]),
   HistoryProposal: allOf([
     object({
       boundary: ref(() => CHECKS.Boundary),
@@ -2944,15 +2930,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["available", "conflicts", "exposure", "id", "modelName", "name", "serverId"]),
   MCPTransport: enumOf(["stdio", "http"]),
   Maintenance: object({
-    effects: array(ref(() => CHECKS.Effect)),
+    files: flag(),
     historyId: text(),
     id: text(),
     priorHistoryId: text(),
-    problem: ref(() => CHECKS.FailureData),
     sessionId: text(),
     state: ref(() => CHECKS.MaintenanceState),
-  }, ["effects", "id", "priorHistoryId", "sessionId", "state"]),
-  MaintenanceState: enumOf(["prepared", "restoring", "committed", "failed", "needsReconciliation"]),
+    updatedAt: text(),
+  }, ["files", "id", "priorHistoryId", "sessionId", "state", "updatedAt"]),
+  MaintenanceState: enumOf(["restoring", "committed", "failed"]),
   ManagedSkill: object({
     description: text(),
     id: allOf([text(), minLength(1)]),
@@ -3913,13 +3899,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Publication: allOf([
     object({
       decision: ref(() => CHECKS.PublicationDecision),
-      effects: array(ref(() => CHECKS.Effect)),
       problem: ref(() => CHECKS.FailureData),
       proposalId: allOf([text(), minLength(1)]),
       skill: ref(() => CHECKS.Skill),
       state: ref(() => CHECKS.PublicationState),
       version: allOf([text(), minLength(1)]),
-    }, ["decision", "effects", "proposalId", "state", "version"]),
+    }, ["decision", "proposalId", "state", "version"]),
     ifThen(
       fields({
         decision: literal("rejected"),
@@ -5164,15 +5149,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TaskTree: object({
     available: flag(),
     baseCommit: allOf([text(), minLength(1)]),
-    effects: array(ref(() => CHECKS.Effect)),
     id: allOf([text(), minLength(1)]),
-    problem: ref(() => CHECKS.FailureData),
     setup: ref(() => CHECKS.Setup),
     sourceId: allOf([text(), minLength(1)]),
     state: ref(() => CHECKS.TreeState),
+    updatedAt: text(),
     version: allOf([text(), minLength(1)]),
     workspaceId: text(),
-  }, ["available", "baseCommit", "effects", "id", "sourceId", "state", "version"]),
+  }, ["available", "baseCommit", "id", "sourceId", "state", "version"]),
   TerminalActionTarget: enumOf(["view", "row"]),
   TerminalBindingSource: enumOf(["value", "row", "context", "form"]),
   TerminalContext: enumOf(["workspace", "workspaceId", "timeZone"]),
@@ -5294,7 +5278,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     next: allOf([text(), maxLength(65536)]),
     sources: array(ref(() => CHECKS.Workspace)),
   }, ["items", "sources"]),
-  TreeState: enumOf(["preparing", "ready", "handingOff", "releasing", "released", "failed", "needsReconciliation"]),
+  TreeState: enumOf(["preparing", "ready", "handingOff", "releasing", "released"]),
   Trigger: object({
     event: text(),
     occurrenceId: text(),

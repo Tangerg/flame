@@ -710,7 +710,7 @@ func currentSchema() []string {
 			method       TEXT NOT NULL,
 			request_id   TEXT NOT NULL,
 			decided_at   INTEGER NOT NULL,
-			settlement_owner TEXT NOT NULL DEFAULT 'local' CHECK(settlement_owner IN ('local','plan','workflow')),
+			settlement_owner TEXT NOT NULL DEFAULT 'local' CHECK(settlement_owner IN ('local','plan','process','workflow')),
 			plugin_id    TEXT UNIQUE REFERENCES plugin_commands(id),
 			payload      BLOB,
 			expires_at   INTEGER,
@@ -756,7 +756,6 @@ func currentSchema() []string {
 			repository    TEXT NOT NULL,
 			base          TEXT NOT NULL,
 			patch         TEXT NOT NULL,
-			backend       TEXT NOT NULL,
 			writer_id     TEXT NOT NULL UNIQUE,
 			receipt_key   TEXT NOT NULL UNIQUE REFERENCES idempotency_records(key),
 			history       BLOB NOT NULL

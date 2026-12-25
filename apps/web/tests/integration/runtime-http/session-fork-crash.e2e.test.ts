@@ -1,15 +1,15 @@
 import { reviewNewTree } from "./transfer";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { crashAfterGit, gitIn } from "./gitCrash";
+import { crashAfterGit, crashAt, gitIn, holdTaskWriter, writerFates } from "./gitCrash";
 import { awaitRun } from "./observation";
 
-describe("independent Session fork commit", () => {
-  const fixture = useRuntimeFixture("fork-crash", { packages: ["providers"] });
+describe.each(writerFates)("independent Session fork commit whose writer %s", (fate) => {
+  const fixture = useRuntimeFixture(`fork-crash-${fate}`, { packages: ["providers"] });
 
   const file = "tracked.txt";
   const approved = "approved for fork\n";
@@ -69,6 +69,7 @@ describe("independent Session fork commit", () => {
     await crashAfterGit(
       fixture,
       "read-tree",
+      fate,
       call,
       async () => {
         const key = "original-worktree-fork";
@@ -106,9 +107,10 @@ describe("independent Session fork commit", () => {
       },
     );
 
-    await fixture.startRuntimeProcess({ executableSearchPath: "" });
+    // A receipt is readable without Git. Only an unfinished write needs it again.
+    await fixture.startRuntimeProcess(fate === "lives" ? { executableSearchPath: "" } : {});
 
-    expect(fixture.discovery.features.includes("git")).toBe(false);
+    expect(fixture.discovery.features.includes("git")).toBe(fate === "dies");
     await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(parent.id)));
     const receipt = await call();
     expect(receipt).toMatchObject({
@@ -155,97 +157,95 @@ describe("independent Session fork commit", () => {
 
 describe("independent Session fork admission", () => {
   const fixture = useRuntimeFixture("fork-launch", { packages: [] });
+  const file = "tracked.txt";
+  const approved = "approved for the original fork\n";
 
-  it("finishes the original fork on restart when the admitted writer could not start", async () => {
-    const source = join(fixture.root, "source");
+  async function reviewFork(name: string) {
+    const source = join(fixture.root, name);
     await mkdir(source);
     const git = gitIn(source);
-    const file = "tracked.txt";
-    const approved = "approved for the original fork\n";
     await git("init", "--quiet", "--template=");
     await writeFile(join(source, file), "baseline\n");
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "baseline");
-
     const parent = await fixture.client.sessions.create({
       workspaceId: await fixture.resolveWorkspaceId(source),
-      title: "Parent",
+      title: name,
     });
     await writeFile(join(source, file), approved);
-    const {
-      review,
-      checkout: tree,
-      destination,
-    } = await reviewNewTree(fixture.client, parent.card.session);
-    const namespace = fixture.discovery.scope;
-    const key = "fork-before-native-write";
-    const call = async () =>
+    const { review, checkout, destination } = await reviewNewTree(
+      fixture.client,
+      parent.card.session,
+    );
+    const fork = async (commandKey: string) =>
       (
         await fixture.postRPC(
           "history.fork",
           { preview: review.preview },
-          {
-            commandKey: key,
-            [HTTP_HEADERS.scope]: namespace,
-          },
+          { commandKey, [HTTP_HEADERS.scope]: fixture.discovery.scope },
         )
       ).json();
+    return { source, git, parent: parent.card.session, target: checkout.target, destination, fork };
+  }
 
-    const unresolved = {
-      state: "unconfirmed",
-      receipt: { key, method: "history.fork", scope: namespace },
-      failure: { code: "dispatch_unconfirmed", recovery: "lookup" },
-    };
+  const titled = async (title: string) =>
+    (await fixture.client.sessions.list()).items
+      .map(({ session }) => session)
+      .filter((session) => session.title === title);
+
+  it("is refused when its writer cannot start", async () => {
+    const { parent, destination, fork } = await reviewFork("Refused");
     const writer = fixture.worktreeWriterExecutable;
     const unavailable = writer + ".unavailable";
+    const key = crypto.randomUUID();
     await rename(writer, unavailable);
+    let refusal: unknown;
     try {
-      const first = await call();
-      const proof = await fixture.client.commands.get({ key });
-      expect(proof).toMatchObject({
-        state: "accepted",
-        outcome: "unconfirmed",
-        decision: unresolved,
-      });
-      expect(first).toHaveProperty("result", proof.decision);
-      await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
-      await fixture.client.close();
-      await fixture.killRuntimeProcess();
+      refusal = await fork(key);
     } finally {
       await rename(unavailable, writer);
     }
+    expect(refusal).toMatchObject({
+      result: {
+        state: "failed",
+        failure: { code: "internal", recorded: true },
+        receipt: { method: "history.fork", key },
+      },
+    });
+    await expect(fork(key)).resolves.toEqual(refusal);
+    await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await titled("Refused")).map(({ id }) => id)).toEqual([parent.id]);
 
+    await expect(fork(crypto.randomUUID())).resolves.toMatchObject({ result: { state: "done" } });
+    await expect(readFile(join(destination, file), "utf8")).resolves.toBe(approved);
+  });
+
+  it("is carried out at the next start when Runtime exits before the writer begins", async () => {
+    const { source, git, parent, target, destination, fork } = await reviewFork("Resumed");
+    const key = crypto.randomUUID();
+    const boundary = await holdTaskWriter(fixture);
+    try {
+      await crashAt(fixture, boundary, "dies", () => fork(key));
+      await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      await boundary.abandon();
+    }
     await writeFile(join(source, file), "later source content\n");
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "advance the source after admission");
-    const replacement = join(fixture.root, "different-git-provider");
-    await mkdir(replacement);
-    await writeFile(join(replacement, "git"), "#!/bin/sh\nexit 99\n", { mode: 0o700 });
-    await fixture.startRuntimeProcess({
-      executableSearchPath: replacement + delimiter + (process.env.PATH ?? ""),
-    });
-
-    await expect(call()).resolves.toMatchObject({ result: unresolved });
-    await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
-    expect((await fixture.client.sessions.list()).items.map(({ session: { id } }) => id)).toEqual([
-      parent.card.session.id,
-    ]);
-    await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess();
 
-    const child = (await fixture.client.sessions.list()).items.find(
-      ({ session: { id } }) => id !== parent.card.session.id,
-    );
-    expect(child?.session).toMatchObject({ title: "Parent", workspaceId: expect.any(String) });
-    await expect(fixture.workspacePath(child?.session.workspaceId)).resolves.toBe(destination);
-    await expect(call()).resolves.toMatchObject({
+    const child = (await titled("Resumed")).find(({ id }) => id !== parent.id);
+    expect(child).toBeDefined();
+    await expect(fixture.workspacePath(child?.workspaceId)).resolves.toBe(destination);
+    await expect(fork(key)).resolves.toMatchObject({
       result: {
         receipt: { key },
-        value: { session: { id: child?.session.id, workspaceId: child?.session.workspaceId } },
+        value: { session: { id: child?.id, workspaceId: child?.workspaceId } },
       },
     });
     const checkout = gitIn(destination);
-    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(tree.target.head);
+    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(target.head);
     expect((await checkout("show", ":" + file)).stdout).toBe(approved);
   });
 });

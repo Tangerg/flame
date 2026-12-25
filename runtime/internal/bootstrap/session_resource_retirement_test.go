@@ -160,7 +160,11 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 			t.Error(err)
 		}
 	})
-	resources := &retirementResources{Checkpoints: workspaceadapter.NewCheckpoints(filepath.Join(db.DataDirectory, "checkpoints"), retirementGit(t)), isolator: isolator}
+	checkpoints, err := workspaceadapter.OpenCheckpoints(t.Context(), filepath.Join(db.DataDirectory, "checkpoints"), retirementGit(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources := &retirementResources{Checkpoints: checkpoints, isolator: isolator}
 	ledger := retirementLedger{ResourceRetirementStore: db.ResourceRetirements}
 	writes := retirementWrites{SessionStores: stores.SessionStores}
 	crash := func() { os.Exit(77) }
@@ -459,7 +463,10 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 			if _, pending, err := stores.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || pending {
 				t.Fatalf("startup retained responsibility: %t, %v", pending, err)
 			}
-			checkpoints := workspaceadapter.NewCheckpoints(filepath.Join(stores.DataDirectory, "checkpoints"), retirementGit(t))
+			checkpoints, err := workspaceadapter.OpenCheckpoints(t.Context(), filepath.Join(stores.DataDirectory, "checkpoints"), retirementGit(t))
+			if err != nil {
+				t.Fatal(err)
+			}
 			if _, err := checkpoints.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), filepath.Join(root, "project"), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
 				t.Fatalf("old checkpoint survived startup: %v", err)
 			}

@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -108,19 +107,15 @@ func settleSkillReview(call keyedCall, in protocol.ReviewSkillRequest, err error
 		return encodeStoredOutcome(failed(failure))
 	}
 	review := protocol.SkillProposal{ID: in.ProposalID, WorkspaceID: in.WorkspaceID, Author: in.Author, Digest: in.Digest, Status: protocol.ProposalRejected}
-	result := &protocol.Publication{ProposalID: in.ProposalID, Decision: protocol.PublicationRejected, State: protocol.PublicationNotRequired, Effects: []protocol.Effect{}}
+	result := &protocol.Publication{ProposalID: in.ProposalID, Decision: protocol.PublicationRejected, State: protocol.PublicationNotRequired}
 	if in.Decision == protocol.SkillApprove {
 		review.Status = protocol.ProposalApproved
 		result.Decision = protocol.PublicationApproved
 		result.State = protocol.PublicationPublished
-		effect := protocol.Effect{ID: in.ProposalID, Kind: "skill.publication", State: protocol.EffectConfirmed, UpdatedAt: time.Now().UTC()}
 		if errors.Is(err, skills.ErrPublicationRefused) {
 			result.State = protocol.PublicationFailed
 			result.Problem = new(protocol.NewFailure(protocol.ErrProposalChanged, "The approved document could not be published at its reviewed target.").Problem())
-			effect.State = protocol.EffectFailed
-			effect.Problem = result.Problem
 		}
-		result.Effects = append(result.Effects, effect)
 	}
 	result.Version = skillProposalVersion(review)
 	return encodeAtomicResult(call.method, result)

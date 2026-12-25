@@ -114,22 +114,12 @@ export function unanswered(id: string, body: ReturnType<typeof toolBody>): Item 
       "tool call may have taken effect, but its result is unknown: the command did not stop in time",
     recovery: "lookup",
   };
-  const effect: Effect = {
-    id,
-    kind: "toolCall",
-    title: body.title,
-    target: body.target,
-    state: "unknown",
-    subject: { type: "Item", id },
-    updatedAt: CREATED_AT,
-    problem,
-  };
   return {
     ...item(id),
     kind: "tool",
     state: "failed",
     finishedAt: CREATED_AT,
-    body: { ...body, problem, effects: [effect] },
+    body: { ...body, problem, effects: [{ id, title: body.title, target: body.target }] },
   };
 }
 

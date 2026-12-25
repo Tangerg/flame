@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.260f30ec6a829fab77ab5f5203762a3302d3862befd22d00e2e0d2103314dcb3",
+  "protocolVersion": "flame.rpc.13a8f6cfaf01e3d4f492c2226de9389557a967d700864422909ab8451ff883f0",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -1859,13 +1859,6 @@
     "CommandDecision": {
       "type": "object",
       "properties": {
-        "effects": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/Effect"
-          }
-        },
         "failure": {
           "$ref": "#/$defs/FailureData"
         },
@@ -1960,7 +1953,6 @@
           },
           "then": {
             "properties": {
-              "effects": false,
               "failure": false,
               "retryAfterMs": false,
               "value": false
@@ -1983,17 +1975,8 @@
               "retryAfterMs": false,
               "value": false
             },
-            "anyOf": [
-              {
-                "required": [
-                  "failure"
-                ]
-              },
-              {
-                "required": [
-                  "effects"
-                ]
-              }
+            "required": [
+              "failure"
             ]
           }
         }
@@ -3368,45 +3351,18 @@
         "id": {
           "type": "string"
         },
-        "kind": {
-          "type": "string"
-        },
-        "problem": {
-          "$ref": "#/$defs/FailureData"
-        },
-        "state": {
-          "$ref": "#/$defs/EffectState"
-        },
-        "subject": {
-          "$ref": "#/$defs/Ref"
-        },
         "target": {
           "type": "string"
         },
         "title": {
           "type": "string"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "id",
-        "kind",
-        "state",
-        "updatedAt"
-      ]
-    },
-    "EffectState": {
-      "type": "string",
-      "enum": [
-        "prepared",
-        "dispatched",
-        "confirmed",
-        "failed",
-        "unknown"
+        "target",
+        "title"
       ]
     },
     "EffectiveMode": {
@@ -3566,13 +3522,6 @@
         "code": {
           "type": "string",
           "minLength": 1
-        },
-        "effects": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/Effect"
-          }
         },
         "field": {
           "type": "string",
@@ -5025,12 +4974,6 @@
         "attachments": {
           "type": "integer"
         },
-        "effects": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Effect"
-          }
-        },
         "files": {
           "$ref": "#/$defs/Comparison"
         },
@@ -5060,7 +5003,6 @@
       "required": [
         "affectedRoots",
         "attachments",
-        "effects",
         "preview",
         "proposal",
         "removed",
@@ -7864,11 +7806,8 @@
     "Maintenance": {
       "type": "object",
       "properties": {
-        "effects": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Effect"
-          }
+        "files": {
+          "type": "boolean"
         },
         "historyId": {
           "type": "string"
@@ -7879,33 +7818,33 @@
         "priorHistoryId": {
           "type": "string"
         },
-        "problem": {
-          "$ref": "#/$defs/FailureData"
-        },
         "sessionId": {
           "type": "string"
         },
         "state": {
           "$ref": "#/$defs/MaintenanceState"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "unevaluatedProperties": false,
       "required": [
-        "effects",
+        "files",
         "id",
         "priorHistoryId",
         "sessionId",
-        "state"
+        "state",
+        "updatedAt"
       ]
     },
     "MaintenanceState": {
       "type": "string",
       "enum": [
-        "prepared",
         "restoring",
         "committed",
-        "failed",
-        "needsReconciliation"
+        "failed"
       ]
     },
     "ManagedSkill": {
@@ -11347,12 +11286,6 @@
         "decision": {
           "$ref": "#/$defs/PublicationDecision"
         },
-        "effects": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Effect"
-          }
-        },
         "problem": {
           "$ref": "#/$defs/FailureData"
         },
@@ -11374,7 +11307,6 @@
       "unevaluatedProperties": false,
       "required": [
         "decision",
-        "effects",
         "proposalId",
         "state",
         "version"
@@ -16030,18 +15962,9 @@
           "type": "string",
           "minLength": 1
         },
-        "effects": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Effect"
-          }
-        },
         "id": {
           "type": "string",
           "minLength": 1
-        },
-        "problem": {
-          "$ref": "#/$defs/FailureData"
         },
         "setup": {
           "$ref": "#/$defs/Setup"
@@ -16052,6 +15975,10 @@
         },
         "state": {
           "$ref": "#/$defs/TreeState"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         },
         "version": {
           "type": "string",
@@ -16065,7 +15992,6 @@
       "required": [
         "available",
         "baseCommit",
-        "effects",
         "id",
         "sourceId",
         "state",
@@ -16639,9 +16565,7 @@
         "ready",
         "handingOff",
         "releasing",
-        "released",
-        "failed",
-        "needsReconciliation"
+        "released"
       ]
     },
     "Trigger": {

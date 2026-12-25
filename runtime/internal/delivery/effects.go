@@ -12,13 +12,8 @@ import (
 
 func presentEffect(item transcript.Item) protocol.Effect {
 	call, _ := item.ToolCall()
-	id := item.ID().String()
 	title, target := toolHeading(call)
-	return protocol.Effect{
-		ID: id, Kind: "toolCall", Title: title, Target: target, State: protocol.EffectUnknown,
-		Subject: &protocol.Ref{Type: "Item", ID: id}, UpdatedAt: call.FinishedAt, AcknowledgedAt: call.AcknowledgedAt,
-		Problem: presentToolFailure(*call.Failure),
-	}
+	return protocol.Effect{ID: item.ID().String(), Title: title, Target: target, AcknowledgedAt: call.AcknowledgedAt}
 }
 
 func presentEffects(items []transcript.Item) []protocol.Effect {

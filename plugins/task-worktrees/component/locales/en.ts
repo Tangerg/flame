@@ -27,17 +27,12 @@ export const en: Record<string, string> = {
   "state.handingOff": "Staging",
   "state.releasing": "Releasing",
   "state.released": "Released",
-  "state.failed": "Failed",
-  "state.needsReconciliation": "Needs a check",
   "state.missing": "Folder missing",
   "state.setupFailed": "Setup failed",
   "about.preparing": "Its setup command is still running.",
   "about.handingOff": "Its changes are being staged.",
   "about.releasing": "Its folder is being removed.",
   "about.released": "This worktree has been released.",
-  "about.failed": "This worktree could not be created.",
-  "about.needsReconciliation":
-    "Flame could not confirm the last Git operation here. Run git worktree list in the repository to find its folder.",
   "about.missing":
     "The folder is gone, or something else now sits in its place. Release the worktree to clear its record.",
   back: "Back to worktrees",

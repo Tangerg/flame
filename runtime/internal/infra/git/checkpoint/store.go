@@ -4,11 +4,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 // Snapshot and Restore acquire the tree lock then the Session lock; DropSession
@@ -20,8 +25,21 @@ type Store struct {
 	repoLocks *keylock.Set
 }
 
-func NewStore(dir string, backend git.Workspace) *Store {
-	return &Store{root: dir, backend: backend, treeLocks: keylock.NewSet(), repoLocks: keylock.NewSet()}
+// Open waits for Git that a killed Runtime left at work on these repositories
+// and their working trees.
+func Open(ctx context.Context, dir string, backend git.Workspace) (*Store, error) {
+	if err := os.MkdirAll(dir, filesystem.SharedDirectoryMode); err != nil {
+		return nil, fmt.Errorf("checkpoint: create storage: %w", err)
+	}
+	lease, err := filesystem.AcquireDirectoryLease(ctx, dir)
+	if err != nil {
+		return nil, fmt.Errorf("checkpoint: join earlier commands: %w", err)
+	}
+	if err := lease.Release(); err != nil {
+		return nil, fmt.Errorf("checkpoint: join earlier commands: %w", err)
+	}
+	backend.Command = backend.Command.Leased(dir)
+	return &Store{root: dir, backend: backend, treeLocks: keylock.NewSet(), repoLocks: keylock.NewSet()}, nil
 }
 
 func (s *Store) acquireWorkspace(ctx context.Context, sessionID, cwd string) (func(), error) {
@@ -34,7 +52,33 @@ func (s *Store) acquireWorkspace(ctx context.Context, sessionID, cwd string) (fu
 		tree()
 		return nil, err
 	}
-	return func() { repo(); tree() }, nil
+	release := func() { repo(); tree() }
+	if err := removeStaleLocks(s.gitDir(sessionID, cwd)); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
+}
+
+// This Runtime serializes every command on the repository, so a lock file that
+// is there before a command starts belongs to Git that was killed.
+func removeStaleLocks(gitDir string) error {
+	err := filepath.WalkDir(gitDir, func(path string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case entry.IsDir() && path == objectDatabase(gitDir):
+			return fs.SkipDir
+		case !entry.IsDir() && strings.HasSuffix(entry.Name(), ".lock"):
+			return os.Remove(path)
+		default:
+			return nil
+		}
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("checkpoint: remove stale locks: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) DropSession(ctx context.Context, sessionID string) error {

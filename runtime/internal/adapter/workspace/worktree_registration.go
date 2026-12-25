@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -20,6 +19,31 @@ const (
 	gitWorktreeBacklink      = "gitdir"
 	taskCustody              = "flame-task-id"
 )
+
+// Nothing names the checkout until its record is published. A leftover at its
+// path belongs to a stopped attempt at the same write, and a failure leaves nothing.
+func (g taskGit) addCheckout(ctx context.Context, path string, record taskRecord, tree string) (taskRecord, error) {
+	if err := os.RemoveAll(path); err != nil {
+		return taskRecord{}, err
+	}
+	// Force replaces the registration that a stopped attempt left at this path.
+	if _, err := g.value(ctx, record.CommonDir, "worktree", "add", "--force", "--force", "--detach", "--quiet", "--no-checkout", "--", path, record.Base); err != nil {
+		return taskRecord{}, errors.Join(work.ErrVCSUnavailable, err)
+	}
+	// HEAD keeps the approved commit while the files come from the prepared tree.
+	_, err := g.value(ctx, path, "read-tree", "--reset", "-u", tree)
+	if err == nil {
+		err = g.stampCustody(ctx, path, record.ID)
+	}
+	if err == nil {
+		record.WorkspaceID, err = repository.DirectoryID(path)
+	}
+	if err != nil {
+		_, removeErr := g.value(ctx, record.CommonDir, "worktree", "remove", "--force", "--force", "--", path)
+		return taskRecord{}, errors.Join(work.ErrVCSUnavailable, err, removeErr)
+	}
+	return record, nil
+}
 
 func (g taskGit) stampCustody(ctx context.Context, checkout, id string) error {
 	gitDir, err := g.value(ctx, checkout, "rev-parse", "--absolute-git-dir")
@@ -41,6 +65,9 @@ type taskRegistration struct {
 
 func (r taskRecord) registration() (*taskRegistration, error) {
 	common, err := os.OpenRoot(r.CommonDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: open task Git registry: %w", work.ErrTaskWorktreeChanged, err)
 	}
@@ -148,21 +175,19 @@ func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistrat
 	return registration, err
 }
 
-func (t *taskCheckout) PrepareRelease(ctx context.Context) (work.TaskWorktree, operation.ExternalExecution, error) {
+func (t *taskCheckout) PrepareRelease(ctx context.Context) ([]byte, error) {
 	registration, err := t.record.registrationForRelease(ctx, t.git, t.path)
 	if err != nil {
-		return work.TaskWorktree{}, nil, err
+		return nil, err
 	}
-	change, result := t.change(work.Released)
-	write := releaseWrite{Change: change}
+	write := releaseWrite{Change: t.change(work.Releasing, work.Released)}
 	if registration != nil {
 		if registration.checkout != t.path {
-			return work.TaskWorktree{}, nil, fmt.Errorf("%w: Git moved the task worktree to %q", work.ErrTaskWorktreeChanged, registration.checkout)
+			return nil, fmt.Errorf("%w: Git moved the task worktree to %q", work.ErrTaskWorktreeChanged, registration.checkout)
 		}
 		write.Removal = &checkoutRemoval{GitDirectory: registration.directory, Checkout: registration.checkout, ExpectedHead: t.record.Base, WorkspaceID: t.record.WorkspaceID}
 	}
-	run, err := t.writer.prepare(writeRelease, write)
-	return result, run, err
+	return encodeTaskPlan(writeRelease, write)
 }
 
 func (g taskGit) checkoutDirectory(ctx context.Context, checkout string) (string, error) {

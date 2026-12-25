@@ -11,8 +11,7 @@ import (
 var (
 	ErrUnavailable = errors.New("checkpoint: unavailable")
 	ErrConflict    = errors.New("checkpoint: restore conflicts with unarchived working tree material")
-	// Git may already have changed part of the working tree, so callers must retain
-	// their recovery intent.
-	ErrRestoreIncomplete = errors.New("checkpoint: working tree restore may be incomplete")
+	// Git may already have changed part of the working tree.
+	ErrRestoreIncomplete = errors.New("checkpoint: working tree restore stopped before it was complete")
 	errSnapshotTooLarge  = errors.New("checkpoint: snapshot too large")
 )

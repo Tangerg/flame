@@ -89,10 +89,12 @@ For work spanning a database commit and an external call,
 the owner commits the reservation and the recovery intent together.
 [Dispatch](../internal/delivery/external_dispatch.go) then transfers work to
 the Runtime lifetime. Request cancellation stops waiting. The settlement
-owner identifies the recovery path. Operation reads only its own execution
-plans. A worktree fork, file rollback, skill change or MCP mutation retains
-its workflow journal and reconciles with the original writer. A local claim
-alone provides no evidence of dispatch.
+owner says who can still end the command. A `plan` holds everything its
+writer needs, so the next Runtime carries it out if the first one could not.
+A `workflow` command keeps its own journal and continues from there: a
+worktree fork, file rollback, skill change or MCP mutation. Only the Runtime
+that accepted a `process` command can report it. If that Runtime is gone,
+startup records the outcome as unknown.
 
 [Session observation](../internal/delivery/session_watch.go) registers
 before the initial read. A reader retains one notification and hashes of
@@ -215,10 +217,13 @@ then reconciles interrupted model endpoints. Recovery that queries live backends
 requires published host services.
 
 A filesystem or Git effect can survive a failed database commit. Keep its
-original intent until the receipt settles and fence conflicting writes during
-recovery. [Task worktree](../../plugins/task-worktrees/README.md) commands use
-the captured checkout and branch. A later branch tip invalidates a stale
-handoff preview.
+original intent until the receipt settles, and make repeating it finish what
+an earlier attempt left behind. A Git process can outlive the one that started
+it. It holds a lease of its directory, which the next attempt joins first.
+Accepted work therefore always ends: with its receipt, or with a refusal that
+left the files as they were. [Task worktree](../../plugins/task-worktrees/README.md)
+commands use the captured checkout and branch. A later branch tip invalidates
+a stale handoff preview.
 
 [Instance](../internal/bootstrap/lifetime.go) owns shutdown. Stop admission,
 drain active work and close dependencies before releasing the lease. An attached

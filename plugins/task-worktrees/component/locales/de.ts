@@ -28,17 +28,12 @@ export const de: Record<string, string> = {
   "state.handingOff": "Wird vorgemerkt",
   "state.releasing": "Wird freigegeben",
   "state.released": "Freigegeben",
-  "state.failed": "Erstellung fehlgeschlagen",
-  "state.needsReconciliation": "Prüfung nötig",
   "state.missing": "Ordner fehlt",
   "state.setupFailed": "Einrichtung fehlgeschlagen",
   "about.preparing": "Der Einrichtungsbefehl läuft noch.",
   "about.handingOff": "Die Änderungen werden vorgemerkt.",
   "about.releasing": "Der Ordner wird entfernt.",
   "about.released": "Dieser Worktree wurde freigegeben.",
-  "about.failed": "Dieser Worktree konnte nicht erstellt werden.",
-  "about.needsReconciliation":
-    "Flame konnte den letzten Git-Vorgang hier nicht bestätigen. Führe git worktree list im Repository aus, um den Ordner zu finden.",
   "about.missing":
     "Der Ordner ist verschwunden oder etwas anderes liegt an seiner Stelle. Gib den Worktree frei, um den Eintrag zu entfernen.",
   back: "Zurück zu den Worktrees",

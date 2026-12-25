@@ -55,12 +55,13 @@ type ReplayRecord struct {
 
 func (r ReplayRecord) Settled() bool { return len(r.Payload) != 0 }
 
-// Only the owner that persisted the intent can interpret and recover it.
+// SettlementOwner is what can still end a command that its reply never reached.
 type SettlementOwner string
 
 const (
 	LocalSettlement    SettlementOwner = "local"
 	PlanSettlement     SettlementOwner = "plan"
+	ProcessSettlement  SettlementOwner = "process"
 	WorkflowSettlement SettlementOwner = "workflow"
 )
 
@@ -86,7 +87,7 @@ type ReplayStore interface {
 	TrackDispatch(string) func()
 	StoreIdentity() StoreIdentity
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
-	PendingExternal(context.Context) ([]ReplayRecord, error)
+	Pending(context.Context, SettlementOwner) ([]ReplayRecord, error)
 	Transact(context.Context, func(context.Context) error) error
 	// An existing claim never authorizes the business write to run again. A claim
 	// records the work its owner cannot find elsewhere after an interruption.

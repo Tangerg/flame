@@ -50,8 +50,8 @@ func registerObjectConstraints(s *Shapes) {
 		{When: whenEquals("state", string(protocol.DecisionDone)), Required: []string{"value"}, Forbidden: []string{"failure", "retryAfterMs"}},
 		{When: whenEquals("state", string(protocol.DecisionFailed)), Required: []string{"failure"}, Forbidden: []string{"value", "retryAfterMs"}},
 		{When: whenEquals("state", string(protocol.DecisionPending)), Forbidden: []string{"value", "failure"}},
-		{When: whenEquals("state", string(protocol.DecisionRetired)), Forbidden: []string{"value", "failure", "retryAfterMs", "effects"}},
-		{When: whenEquals("state", string(protocol.DecisionUnconfirmed)), RequiredAny: []string{"failure", "effects"}, Forbidden: []string{"value", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.DecisionRetired)), Forbidden: []string{"value", "failure", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.DecisionUnconfirmed)), Required: []string{"failure"}, Forbidden: []string{"value", "retryAfterMs"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.CommandLookup](), Rules: []ConditionalRule{
 		{When: whenEquals("state", string(protocol.LookupAbsent)), Forbidden: []string{"receipt", "decision", "rejection", "body", "outcome", "retirement", "retryAfterMs"}},

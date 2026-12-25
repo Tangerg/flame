@@ -44,7 +44,6 @@ interface RecordedTree {
   state?: TaskTree["state"];
   available?: boolean;
   setup?: TaskTree["setup"];
-  problem?: TaskTree["problem"];
   // Minutes before the recorded moment that the tree last changed hands or saw work.
   changed: number;
   patch?: string;
@@ -125,13 +124,8 @@ const RECORDED: readonly RecordedTree[] = [
     id: "a62c0f7e8d1b45939ce4b7205fd8a31c",
     sourceId: PAYMENTS_ID,
     changed: 2900,
-    state: "needsReconciliation",
+    state: "releasing",
     available: false,
-    problem: {
-      code: "effect_unresolved",
-      message: "the last checkout operation is unconfirmed",
-      recovery: "review",
-    },
   },
   {
     id: "e9715bd3c0a24f868d12a7f5b3046ec9",
@@ -163,15 +157,7 @@ function visualTree(record: RecordedTree): VisualTree {
       state,
       available,
       setup: record.setup,
-      problem: record.problem,
-      effects: [
-        {
-          id: `${id}-1`,
-          kind: "worktree",
-          state: state === "ready" ? "confirmed" : state === "preparing" ? "dispatched" : "unknown",
-          updatedAt: at,
-        },
-      ],
+      updatedAt: at,
     },
     ...(available && {
       location: {

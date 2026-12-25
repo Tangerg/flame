@@ -63,7 +63,7 @@ export function UnknownOutcomesRow() {
           const { label, detail } = call
             ? toolIntent(t, call, folder)
             : {
-                label: { kind: "prose" as const, value: effect.title ?? effect.kind },
+                label: { kind: "prose" as const, value: effect.title },
                 detail: effect.target && { kind: "machine" as const, value: effect.target },
               };
           return (

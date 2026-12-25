@@ -2484,11 +2484,6 @@ func (c CommandDecision) validateWire(object wireObject) []FieldError {
 			positiveNumber("retryAfterMs", c.RetryAfterMS),
 		)
 	}
-	if object.present("effects") {
-		violations.add(
-			nonEmptyItems("effects", c.Effects),
-		)
-	}
 	violations.add(
 		requiredWhen(object.equals("state", "done"), "value", object),
 		forbiddenWhen(object.equals("state", "done"), "failure", object),
@@ -2501,8 +2496,7 @@ func (c CommandDecision) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("state", "retired"), "value", object),
 		forbiddenWhen(object.equals("state", "retired"), "failure", object),
 		forbiddenWhen(object.equals("state", "retired"), "retryAfterMs", object),
-		forbiddenWhen(object.equals("state", "retired"), "effects", object),
-		requiredAnyWhen(object.equals("state", "unconfirmed"), []string{"failure", "effects"}, object),
+		requiredWhen(object.equals("state", "unconfirmed"), "failure", object),
 		forbiddenWhen(object.equals("state", "unconfirmed"), "value", object),
 		forbiddenWhen(object.equals("state", "unconfirmed"), "retryAfterMs", object),
 	)
@@ -2575,11 +2569,6 @@ func (f FailureData) validateWire(object wireObject) []FieldError {
 	if object.present("field") {
 		violations.add(
 			textPattern("field", f.Field, "^(/([^~/]|~[01])*)+$"),
-		)
-	}
-	if object.present("effects") {
-		violations.add(
-			nonEmptyItems("effects", f.Effects),
 		)
 	}
 	violations.add(

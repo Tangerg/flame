@@ -11,7 +11,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
+// A rollback that cannot be completed ends with its refusal. Its key replays that
+// refusal, and the Session can be rolled back again at once.
+func TestFileRollbackEndsWithARefusal(t *testing.T) {
 	const checkpoint = "checkpoint"
 	const originalDraft = "third turn belongs to the original receipt"
 	home := t.TempDir()
@@ -102,147 +104,136 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 		t.Fatalf("a replayed checkout refusal moved the working tree: %q, %v", got, err)
 	}
 	request = reviewRollback(t, endpoint, session.ID, runIDs[0], protocol.RollbackHistoryAndFiles)
-	historyOnly := reviewRollback(t, endpoint, session.ID, runIDs[1], protocol.RollbackHistory)
 	questionCrashDatabase(t, home, `CREATE TRIGGER file_rollback_history_refusal BEFORE DELETE ON runs
 		BEGIN SELECT RAISE(ABORT, 'test refused the rollback commit'); END`)
-	meta := protocol.CommandOptions{IdempotencyKey: "original-file-rollback"}
-	if value, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, request, meta); value != nil || !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
-		t.Fatalf("refused history commit = %+v, %v, want a retained original outcome", value, err)
+	failed := fixtureCommandKey("history-stays")
+	for range 2 {
+		if value, err := callSessionRollback(ctx, endpoint, request, failed); value != nil || !errors.Is(err, protocol.ErrInternal) {
+			t.Fatalf("rollback whose history cannot be removed = %+v, %v", value, err)
+		}
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER file_rollback_history_refusal")
 	if got, err := os.ReadFile(material); err != nil || string(got) != checkpoint {
 		t.Fatalf("file restore did not reach checkout before the history refusal: %q, %v", got, err)
 	}
-	if _, err := callSessionRollback(ctx, endpoint, historyOnly, "history-would-displace-files-rollback"); !errors.Is(err, protocol.ErrSessionBusy) {
-		t.Fatalf("history-only rollback could displace the original draft: %v", err)
+	if pending, err := stores.WorkspaceMutations.ListPending(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("failed rollback left a pending intent: %+v, %v", pending, err)
 	}
-	if _, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, request,
-		protocol.CommandOptions{IdempotencyKey: "different-file-rollback"}); !errors.Is(err, protocol.ErrSessionBusy) {
-		t.Fatalf("another key could adopt the original rollback: %v", err)
-	}
-	changed := request
-	changed.Preview = historyOnly.Preview
-	if _, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, changed, meta); !errors.Is(err, protocol.ErrKeyConflict) {
-		t.Fatalf("original key admitted changed restore scope: %v", err)
+	again := reviewRollback(t, endpoint, session.ID, runIDs[0], protocol.RollbackHistoryAndFiles)
+	if _, err := callSessionRollback(ctx, endpoint, again, failed); !errors.Is(err, protocol.ErrKeyConflict) {
+		t.Fatalf("the failed key admitted another preview: %v", err)
 	}
 	if history, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID}); err != nil || len(history.Data) != 3 {
-		t.Fatalf("unfinished rollback lost its inputs: %+v, %v", history, err)
+		t.Fatalf("failed rollback lost its inputs: %+v, %v", history, err)
 	}
-	result, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, request, meta)
+	result, err := callSessionRollback(ctx, endpoint, again, fixtureCommandKey("rollback-after-the-failure"))
 	if err != nil || result == nil || result.Draft == nil || result.Draft.RunID != runIDs[1] || len(result.Draft.Blocks) != 1 || result.Draft.Blocks[0].Text != "second turn" {
-		t.Fatalf("retry did not restore the first removed opening: %+v, %v", result, err)
+		t.Fatalf("a new rollback did not restore the first removed opening: %+v, %v", result, err)
 	}
 	if history, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID}); err != nil || len(history.Data) != 1 || history.Data[0].ID != runIDs[0] {
 		t.Fatalf("retained history: %+v, %v", history, err)
 	}
-	if pending, err := stores.WorkspaceMutations.ListPending(ctx); err != nil || len(pending) != 0 {
-		t.Fatalf("completed rollback left a pending intent: %+v, %v", pending, err)
-	}
 }
 
-func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed; file rollback recovery needs the checkpoint store")
-	}
-	home := t.TempDir()
-	t.Setenv("FLAME_HOME", home)
-	workspace := t.TempDir()
-	if out, err := exec.Command("git", "-C", workspace, "init", "-q").CombinedOutput(); err != nil {
-		t.Fatalf("git init workspace: %v: %s", err, out)
-	}
-	material := filepath.Join(workspace, "material.txt")
-	if err := os.WriteFile(material, []byte("checkpoint material"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	model := newReplyStub("ok")
-	ctx := t.Context()
+// A rollback whose end could not be stored holds its Session. The next start ends
+// it, whatever the crash and the user left in the working tree.
+func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
+	const first, second = "first.txt", "second.txt"
+	reviewed := map[string]string{first: "edited first", second: "edited second"}
+	checkpoint := map[string]string{first: "first at the checkpoint", second: "second at the checkpoint"}
+	for _, test := range []struct {
+		name  string
+		found map[string]string
+		want  map[string]string
+		state protocol.MaintenanceState
+		cause error
+	}{
+		{name: "after the checkout", want: checkpoint, state: protocol.MaintenanceCommitted},
+		{name: "within the checkout", found: map[string]string{second: reviewed[second]}, want: checkpoint, state: protocol.MaintenanceCommitted},
+		{
+			name: "after new work", found: map[string]string{second: "new work"},
+			want:  map[string]string{first: checkpoint[first], second: "new work"},
+			state: protocol.MaintenanceFailed, cause: protocol.ErrWorkspaceChanged,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			home, workspace := t.TempDir(), t.TempDir()
+			t.Setenv("FLAME_HOME", home)
+			if out, err := exec.CommandContext(t.Context(), "git", "-C", workspace, "init", "--quiet").CombinedOutput(); err != nil {
+				t.Fatalf("initialize disposable workspace: %v: %s", err, out)
+			}
+			write := func(files map[string]string) {
+				for name, content := range files {
+					if err := os.WriteFile(filepath.Join(workspace, name), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			write(checkpoint)
+			model, ctx := newReplyStub("ok"), t.Context()
+			host, api, stores := openProtocolRuntime(t, model)
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+				WorkspaceID: testWorkspaceID(t, api, workspace), Title: "rollback recovery",
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "first turn"}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			boundary := awaitBoundary(t, events, "first turn")
+			waitForProtocolRunTerminal(t, ctx, api, started.RunID)
+			write(reviewed)
 
-	first, api, stores := openProtocolRuntime(t, model)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "rollback recovery",
-	}})
-	if err != nil {
-		t.Fatalf("sessions.create: %v", err)
-	}
-	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "first turn"}}, nil)
-	if err != nil {
-		t.Fatalf("runs.start: %v", err)
-	}
-	boundary := awaitBoundary(t, events, "first turn")
-	next := protocol.StartRunRequest{Target: existingTarget(&boundary.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "second turn"}}}
-	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
-	if err := os.WriteFile(material, []byte("material after the checkpoint"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+			request := reviewRollback(t, host.Endpoint(), session.ID, started.RunID, protocol.RollbackHistoryAndFiles)
+			other := reviewRollback(t, host.Endpoint(), session.ID, started.RunID, protocol.RollbackFiles)
+			key := fixtureCommandKey("interrupted-file-rollback")
+			questionCrashDatabase(t, home, `CREATE TRIGGER withhold_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
+				BEGIN SELECT RAISE(ABORT, 'test withheld rollback receipt'); END`)
+			if _, err := callSessionRollback(ctx, host.Endpoint(), request, key); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
+				t.Fatalf("file rollback without a stored end = %v", err)
+			}
+			questionCrashDatabase(t, home, "DROP TRIGGER withhold_rollback_receipt")
+			next := protocol.StartRunRequest{Target: existingTarget(&boundary.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "second turn"}}}
+			if _, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, next, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("while-rollback-pending")}); !errors.Is(err, protocol.ErrSessionBusy) {
+				t.Fatalf("run over an unfinished rollback = %v", err)
+			}
+			if _, err := callSessionRollback(ctx, host.Endpoint(), other, fixtureCommandKey("another-file-rollback")); !errors.Is(err, protocol.ErrSessionBusy) {
+				t.Fatalf("second rollback over an unfinished one = %v", err)
+			}
+			held, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
+			if err != nil || held.Current.Maintenance == nil || held.Current.Maintenance.State != protocol.MaintenanceRestoring {
+				t.Fatalf("unfinished rollback is not visible: %+v, %v", held, err)
+			}
+			if err := host.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := stores.Close(); err != nil {
+				t.Fatal(err)
+			}
+			write(test.found)
 
-	original := reviewRollback(t, first.Endpoint(), session.ID, started.RunID, protocol.RollbackHistoryAndFiles)
-	filesOnly := reviewRollback(t, first.Endpoint(), session.ID, started.RunID, protocol.RollbackFiles)
-	const originalKey = "recover-unfinished-file-rollback"
-	questionCrashDatabase(t, home, `CREATE TRIGGER block_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
-		BEGIN SELECT RAISE(ABORT, 'test withheld rollback receipt'); END`)
-	if _, err := callSessionRollback(ctx, first.Endpoint(), original, originalKey); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
-		t.Fatalf("file rollback with a refused receipt = %v, want an unfinished operation", err)
+			host, api, _ = openProtocolRuntime(t, model)
+			for name, want := range test.want {
+				if got, err := os.ReadFile(filepath.Join(workspace, name)); err != nil || string(got) != want {
+					t.Fatalf("%s after the start = %q, %v, want %q", name, got, err, want)
+				}
+			}
+			operation, err := host.Endpoint().Call[protocol.HistoryOperationRequest, *protocol.Maintenance](ctx, "history.operation",
+				protocol.HistoryOperationRequest{SessionID: session.ID, OperationID: held.Current.Maintenance.ID}, protocol.CommandOptions{})
+			if err != nil || operation.State != test.state {
+				t.Fatalf("rollback after the start = %+v, %v, want %s", operation, err, test.state)
+			}
+			if _, err := callSessionRollback(ctx, host.Endpoint(), request, key); !errors.Is(err, test.cause) {
+				t.Fatalf("receipt after the start = %v, want %v", err, test.cause)
+			}
+			resumed, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after recovery"}}, nil)
+			if err != nil {
+				t.Fatalf("the ended rollback still holds its session: %v", err)
+			}
+			awaitBoundary(t, events, "turn after recovery")
+			waitForProtocolRunTerminal(t, ctx, api, resumed.RunID)
+		})
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER block_rollback_receipt")
-	pending, err := stores.WorkspaceMutations.ListPending(ctx)
-	if err != nil || len(pending) != 1 || pending[0].Receipt.Key != originalKey {
-		t.Fatalf("original rollback did not retain its receipt identity: %+v, %v", pending, err)
-	}
-	unfinished := pending[0]
-
-	if _, err := first.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, next, protocol.CommandOptions{IdempotencyKey: "while-rollback-pending"}); !errors.Is(err, protocol.ErrSessionBusy) {
-		t.Fatalf("runs.start over an unrecovered tree = %v, want maintenance_pending", err)
-	}
-	if _, err := callSessionRollback(ctx, first.Endpoint(), filesOnly, fixtureCommandKey("another-file-rollback")); !errors.Is(err, protocol.ErrSessionBusy) {
-		t.Fatalf("a second rollback over an unrecovered tree = %v, want session_busy", err)
-	}
-	if pending, err := stores.WorkspaceMutations.ListPending(ctx); err != nil ||
-		len(pending) != 1 || pending[0] != unfinished {
-		t.Fatalf("pending = (%+v, %v), want the unfinished operation intact", pending, err)
-	}
-
-	if err := first.Close(); err != nil {
-		t.Fatalf("close Runtime: %v", err)
-	}
-	const later = "new work after the checkout"
-	if err := os.WriteFile(material, []byte(later), 0600); err != nil {
-		t.Fatal(err)
-	}
-	uncertain, observer, _ := openProtocolRuntime(t, model)
-	observed, err := observer.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
-	if err != nil || observed.Current.Maintenance == nil || observed.Current.Maintenance.State != protocol.MaintenanceNeedsReconciliation {
-		t.Fatalf("unconfirmed checkout is not visible: %+v, %v", observed, err)
-	}
-	m, err := uncertain.Endpoint().Call[protocol.HistoryOperationRequest, *protocol.Maintenance](ctx, "history.operation", protocol.HistoryOperationRequest{SessionID: session.ID, OperationID: observed.Current.Maintenance.ID}, protocol.CommandOptions{})
-	if err != nil || m.State != protocol.MaintenanceNeedsReconciliation || len(m.Effects) != 1 || m.Effects[0].State != protocol.EffectUnknown {
-		t.Fatalf("uncertain maintenance: %+v, %v", m, err)
-	}
-	if _, err := callSessionRollback(ctx, uncertain.Endpoint(), original, originalKey); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
-		t.Fatalf("retry crossed a different working tree: %v", err)
-	}
-	if got, err := os.ReadFile(material); err != nil || string(got) != later {
-		t.Fatalf("recovery destroyed subsequent edits: %q %v", got, err)
-	}
-	if err := uncertain.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(material, []byte("checkpoint material"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	restarted, api, stores := openProtocolRuntime(t, model)
-	if pending, err := stores.WorkspaceMutations.ListPending(ctx); err != nil || len(pending) != 0 {
-		t.Fatalf("pending after recovery = (%+v, %v), want none", pending, err)
-	}
-	if content, err := os.ReadFile(material); err != nil || string(content) != "checkpoint material" {
-		t.Fatalf("material after recovery = %q, error = %v", content, err)
-	}
-	if receipt, err := callSessionRollback(ctx, restarted.Endpoint(), original, originalKey); err != nil || receipt == nil || receipt.Maintenance.State != protocol.MaintenanceCommitted || receipt.Maintenance.SessionID != session.ID {
-		t.Fatalf("original rollback receipt after restart = %+v, %v", receipt, err)
-	}
-	resumedRun, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after recovery"}}, nil)
-	if err != nil {
-		t.Fatalf("runs.start after recovery: %v", err)
-	}
-	awaitBoundary(t, events, "turn after recovery")
-	waitForProtocolRunTerminal(t, ctx, api, resumedRun.RunID)
 }

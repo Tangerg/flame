@@ -1,9 +1,7 @@
 package workspace
 
 import (
-	"bufio"
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -57,14 +55,10 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup str
 	if err != nil {
 		return nil, err
 	}
-	action, err := json.Marshal(createWrite{
+	return encodeTaskPlan(writeCreate, createWrite{
 		SourceID: sourceID, Checkout: b.checkoutPath(id), Source: source, Repository: common, Base: commit,
 		Setup: setup, ToolDirs: b.toolDirs,
 	})
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(taskWritePlan{Kind: writeCreate, Action: action})
 }
 
 func (w createWrite) validate() error {
@@ -75,18 +69,15 @@ func (w createWrite) validate() error {
 	return nil
 }
 
-func (w createWrite) run(ctx context.Context, git taskGit, control *bufio.Reader) (work.TaskWorktree, error) {
-	setupCtx := ctx
-	if w.Setup != "" {
-		var cancel context.CancelFunc
-		setupCtx, cancel = context.WithCancel(ctx)
-		defer cancel()
-		go func() {
-			if signal, err := control.ReadByte(); err == nil && signal == cancelTaskSetup {
-				cancel()
-			}
-		}()
+func (w createWrite) run(ctx context.Context, host taskWriteHost) ([]byte, error) {
+	task, err := w.create(ctx, host.setup, host.git)
+	if err != nil {
+		return nil, err
 	}
+	return host.receipt(task)
+}
+
+func (w createWrite) create(ctx, setup context.Context, git taskGit) (work.TaskWorktree, error) {
 	directory := filepath.Dir(w.Checkout)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
 		return work.TaskWorktree{}, err
@@ -96,33 +87,32 @@ func (w createWrite) run(ctx context.Context, git taskGit, control *bufio.Reader
 		return work.TaskWorktree{}, err
 	}
 	defer root.Close()
-	// The source checkout can be released after its base has been captured.
-	if _, err := git.value(ctx, w.Repository, "worktree", "add", "--detach", "--quiet", "--", w.Checkout, w.Base); err != nil {
-		return work.TaskWorktree{}, errors.Join(work.ErrVCSUnavailable, err)
-	}
-	record := taskRecord{TaskTransition: work.Transition(work.Preparing), SourceID: w.SourceID, ID: filepath.Base(w.Checkout), Source: w.Source, CommonDir: w.Repository, Base: w.Base}
-	if err := git.stampCustody(ctx, w.Checkout, record.ID); err != nil {
-		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
-	}
-	record.WorkspaceID, err = repository.DirectoryID(w.Checkout)
-	if err != nil {
-		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
-	}
-	if w.Setup != "" {
-		if err := writeTaskRecord(root, record); err != nil {
-			return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
+	record, err := readTaskRecord(root, filepath.Base(w.Checkout))
+	switch {
+	case errors.Is(err, work.ErrTaskWorktreeNotFound):
+		record, err = git.addCheckout(ctx, w.Checkout, taskRecord{SourceID: w.SourceID, ID: filepath.Base(w.Checkout), Source: w.Source, CommonDir: w.Repository, Base: w.Base}, w.Base)
+		if err != nil {
+			return work.TaskWorktree{}, err
 		}
-		record.Setup = w.runSetup(setupCtx)
+		if w.Setup != "" {
+			record.TaskTransition, record.Setup = work.Transition(work.Preparing), &work.TaskWorktreeSetup{Command: w.Setup}
+			if err := writeTaskRecord(root, record); err != nil {
+				return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
+			}
+			record.Setup = w.runSetup(setup)
+		}
+	case err != nil:
+		return work.TaskWorktree{}, err
+	case record.State == work.Preparing:
+		record.Setup.Failure = "setup was interrupted before its result was recorded"
+	default:
+		return record.view(record.State == work.Ready), nil
 	}
 	record.TaskTransition = work.Transition(work.Ready)
-	task, err := (&taskCheckout{path: w.Checkout, record: record, git: git}).Inspect(ctx)
-	if err != nil {
-		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
-	}
 	if err := writeTaskRecord(root, record); err != nil {
 		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
 	}
-	return task, nil
+	return record.view(true), nil
 }
 
 func (w createWrite) runSetup(ctx context.Context) *work.TaskWorktreeSetup {

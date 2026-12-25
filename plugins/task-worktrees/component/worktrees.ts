@@ -21,7 +21,7 @@ export interface WorktreeCatalog extends Omit<TaskListing, "items"> {
 }
 
 export function usedAt({ task, session }: Worktree): string | undefined {
-  return session?.lastActivityAt ?? task.effects[0]?.updatedAt;
+  return session?.lastActivityAt ?? task.updatedAt;
 }
 
 // A task folder has a random name, so its newest session says what it is for.
@@ -77,8 +77,6 @@ export function conditionOf({ state, available, setup }: TaskTree): Condition {
 }
 
 export const CONDITION_TONE: Partial<Record<Condition, Tone>> = {
-  failed: "danger",
   missing: "warning",
-  needsReconciliation: "warning",
   setupFailed: "warning",
 };

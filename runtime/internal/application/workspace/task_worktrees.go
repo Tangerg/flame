@@ -19,7 +19,6 @@ var (
 	ErrTaskWorktreeBusy      = errors.New("workspace: a task or its destination is in use")
 	ErrTaskWorktreeChanged   = errors.New("workspace: the worktree or destination changed")
 	ErrTaskWorktreeInput     = errors.New("workspace: a valid commit or branch is required")
-	ErrTaskUnresolved        = errors.New("workspace: cannot confirm last worktree operation")
 	ErrTaskConflict          = errors.New("workspace: task or handoff conflicts with the destination")
 	ErrSetupForbidden        = errors.New("workspace: setup requires an authorized local command")
 	ErrWorktreePatchEncoding = errors.New("workspace: worktree patch contains invalid UTF-8 bytes")
@@ -38,8 +37,6 @@ const (
 	HandingOff
 	Releasing
 	Released
-	Failed
-	NeedsReconciliation
 )
 
 type TaskTransition struct {
@@ -98,8 +95,8 @@ type TaskCheckout interface {
 	SourcePath() string
 	RequireReady(string) error
 	PreviewHandoff(context.Context) (WorktreeHandoff, error)
-	PrepareHandoff(context.Context, string) (TaskWorktree, operation.ExternalExecution, error)
-	PrepareRelease(context.Context) (TaskWorktree, operation.ExternalExecution, error)
+	PrepareHandoff(context.Context, string) ([]byte, error)
+	PrepareRelease(context.Context) ([]byte, error)
 }
 
 type worktreeMutationGate interface {
@@ -125,20 +122,24 @@ func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate worktreeMu
 	return &TaskWorktrees{scope: scope, backend: backend, gate: gate, sessions: sessions, forkPending: forkPending, invalidations: invalidations}
 }
 
-func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source, base, setup string) ([]byte, error) {
+func (w *TaskWorktrees) Create(ctx context.Context, source, base, setup string, commit operation.CommitPlan) error {
 	if strings.TrimSpace(base) != base || base == "" || len(base) > maxTaskBaseBytes || len(setup) > maxTaskSetupBytes {
-		return nil, ErrTaskWorktreeInput
+		return ErrTaskWorktreeInput
 	}
 	if setup != "" {
 		if _, managed := operation.ActorFrom(ctx); managed {
-			return nil, ErrSetupForbidden
+			return ErrSetupForbidden
 		}
 	}
 	path, err := w.scope.ResolveRoot(source)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return w.backend.PrepareCreate(ctx, path, base, setup)
+	plan, err := w.backend.PrepareCreate(ctx, path, base, setup)
+	if err != nil {
+		return err
+	}
+	return commit(ctx, plan)
 }
 
 func (w *TaskWorktrees) List(ctx context.Context, filter TaskFilter) (TaskCatalog, error) {
@@ -187,7 +188,7 @@ func (w *TaskWorktrees) Preview(ctx context.Context, id, version string) (Worktr
 
 func (w *TaskWorktrees) Writer() operation.ExternalWriter { return w.backend }
 
-func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, version, digest string, complete operation.ExternalReply[TaskWorktree]) error {
+func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, version, digest string, commit operation.CommitPlan) error {
 	path, err := w.backend.CheckoutPath(id)
 	if err != nil {
 		return err
@@ -209,18 +210,14 @@ func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, version, digest st
 		return err
 	}
 	defer releaseSource()
-	result, apply, err := task.PrepareHandoff(ctx, digest)
+	plan, err := task.PrepareHandoff(ctx, digest)
 	if err != nil {
 		return err
 	}
-	applied, err := complete(ctx, result, apply)
-	if applied {
-		w.PublishCatalogChange()
-	}
-	return err
+	return commit(ctx, plan)
 }
 
-func (w *TaskWorktrees) Release(ctx context.Context, id, version string, complete operation.ExternalReply[TaskWorktree]) error {
+func (w *TaskWorktrees) Release(ctx context.Context, id, version string, commit operation.CommitPlan) error {
 	path, err := w.backend.CheckoutPath(id)
 	if err != nil {
 		return err
@@ -260,15 +257,11 @@ func (w *TaskWorktrees) Release(ctx context.Context, id, version string, complet
 			return ErrTaskWorktreeBusy
 		}
 	}
-	result, remove, err := task.PrepareRelease(ctx)
+	plan, err := task.PrepareRelease(ctx)
 	if err != nil {
 		return err
 	}
-	applied, err := complete(ctx, result, remove)
-	if applied {
-		w.PublishCatalogChange()
-	}
-	return err
+	return commit(ctx, plan)
 }
 
 func (w *TaskWorktrees) PublishCatalogChange() {

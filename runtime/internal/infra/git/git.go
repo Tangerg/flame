@@ -19,18 +19,16 @@ var (
 
 type Workspace struct{ Command process.Executable }
 
-func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, checkout, expectedHead string) (removed bool, err error) {
+func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, checkout, expectedHead string) error {
 	refs := process.WorktreeRefs{GitDir: registration, CommonDir: commonDir}
-	err = refs.WithHead(ctx, w.Command, commonDir, expectedHead, func(write process.WorktreeWrite) error {
+	return refs.WithHead(ctx, w.Command, commonDir, expectedHead, func(write process.WorktreeWrite) error {
 		// Git's removal guard uses status. A display preference must not hide
 		// untracked files from that check.
 		args := []string{"-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", checkout}
 		result, err := write(nil, args...)
 		_, err = readCommandOutput(args, result, err, -1)
-		removed = err == nil
 		return err
 	})
-	return removed, err
 }
 
 func (w Workspace) run(ctx context.Context, dir string, args ...string) ([]byte, error) {

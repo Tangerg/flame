@@ -84,7 +84,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	wrong.Digest = protocol.ContentDigest([]byte(stale.Instructions))
 	r.mustFail(delivery.SkillsReview, wrong, fixtureCommandKey("wrong-approval-digest"), protocol.ErrProposalChanged)
 	published := r.must(delivery.SkillsReview, reviewSkill(current, protocol.SkillApprove), fixtureCommandKey("approve-current")).(*protocol.Publication)
-	if published.Decision != protocol.PublicationApproved || published.State != protocol.PublicationPublished || len(published.Effects) != 1 || published.Effects[0].State != protocol.EffectConfirmed {
+	if published.Decision != protocol.PublicationApproved || published.State != protocol.PublicationPublished || published.Problem != nil {
 		t.Fatalf("skill publication = %+v", published)
 	}
 	approved := r.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: query.WorkspaceID, Status: protocol.ProposalApproved}, "").(*protocol.Page[protocol.SkillProposal]).Data

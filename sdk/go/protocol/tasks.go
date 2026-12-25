@@ -1,29 +1,28 @@
 package protocol
 
+import "time"
+
 //flame:enum
 type TreeState string
 
 const (
-	TreePreparing           TreeState = "preparing"
-	TreeReady               TreeState = "ready"
-	TreeHandingOff          TreeState = "handingOff"
-	TreeReleasing           TreeState = "releasing"
-	TreeReleased            TreeState = "released"
-	TreeFailed              TreeState = "failed"
-	TreeNeedsReconciliation TreeState = "needsReconciliation"
+	TreePreparing  TreeState = "preparing"
+	TreeReady      TreeState = "ready"
+	TreeHandingOff TreeState = "handingOff"
+	TreeReleasing  TreeState = "releasing"
+	TreeReleased   TreeState = "released"
 )
 
 type TaskTree struct {
-	ID          string       `json:"id"`
-	Version     string       `json:"version"`
-	SourceID    string       `json:"sourceId"`
-	WorkspaceID string       `json:"workspaceId,omitempty"`
-	BaseCommit  string       `json:"baseCommit"`
-	State       TreeState    `json:"state"`
-	Available   bool         `json:"available"`
-	Setup       *Setup       `json:"setup,omitzero"`
-	Effects     []Effect     `json:"effects"`
-	Problem     *FailureData `json:"problem,omitzero"`
+	ID          string    `json:"id"`
+	Version     string    `json:"version"`
+	SourceID    string    `json:"sourceId"`
+	WorkspaceID string    `json:"workspaceId,omitempty"`
+	BaseCommit  string    `json:"baseCommit"`
+	State       TreeState `json:"state"`
+	Available   bool      `json:"available"`
+	Setup       *Setup    `json:"setup,omitzero"`
+	UpdatedAt   time.Time `json:"updatedAt,omitzero"`
 }
 type Setup struct {
 	Command  string       `json:"command"`

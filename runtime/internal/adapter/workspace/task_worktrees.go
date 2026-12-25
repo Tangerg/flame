@@ -31,20 +31,16 @@ type TaskWorktrees struct {
 	toolDirs []string
 }
 
-func NewTaskWorktrees(ctx context.Context, dataDirectory, writerExecutable, writerBackend string, backend git.Workspace, toolDirs []string) (*TaskWorktrees, error) {
+func NewTaskWorktrees(ctx context.Context, dataDirectory, writerExecutable string, backend git.Workspace, toolDirs []string) (*TaskWorktrees, error) {
 	canonical, err := filesystem.CanonicalPath(filepath.Join(dataDirectory, taskCatalogDirectory))
 	if err != nil {
 		return nil, err
 	}
-	writer, err := openTaskWriter(ctx, dataDirectory, writerExecutable, writerBackend, taskGit{Workspace: backend})
+	writer, err := openTaskWriter(ctx, dataDirectory, writerExecutable, taskGit{Workspace: backend})
 	if err != nil {
 		return nil, err
 	}
-	backendStore := &TaskWorktrees{root: canonical, taskWriter: writer, toolDirs: toolDirs}
-	if err := backendStore.reconcileInterrupted(ctx); err != nil {
-		return nil, err
-	}
-	return backendStore, nil
+	return &TaskWorktrees{root: canonical, taskWriter: writer, toolDirs: toolDirs}, nil
 }
 
 type taskRecord struct {
@@ -61,7 +57,6 @@ type taskRecord struct {
 type taskCheckout struct {
 	path   string
 	record taskRecord
-	writer *taskWriter
 	git    taskGit
 }
 
@@ -144,25 +139,6 @@ func (b *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.
 	return catalog, nil
 }
 
-// The startup lease has joined every admitted writer. A transitional record
-// still present here cannot prove whether its Git write took effect.
-func (b *TaskWorktrees) reconcileInterrupted(ctx context.Context) error {
-	records, err := b.taskRecords(ctx)
-	if err != nil {
-		return err
-	}
-	for _, r := range records {
-		switch r.State {
-		case work.Preparing, work.HandingOff, work.Releasing:
-			r.TaskTransition = work.Transition(work.NeedsReconciliation)
-			if err := r.save(b.root); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 func (b *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
 	root, err := os.OpenRoot(b.root)
 	if errors.Is(err, os.ErrNotExist) {
@@ -237,47 +213,47 @@ func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
 	if err := json.UnmarshalRead(file, &record, json.RejectUnknownMembers(true)); err != nil {
 		return taskRecord{}, fmt.Errorf("workspace: decode task worktree record: %w", err)
 	}
-	if record.SourceID == "" || record.Version == "" || record.At.IsZero() || record.State < work.Preparing || record.State > work.NeedsReconciliation || !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
+	if record.SourceID == "" || record.Version == "" || record.At.IsZero() || record.State < work.Preparing || record.State > work.Released || record.State == work.Preparing && record.Setup == nil || !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
 		return taskRecord{}, errors.New("workspace: invalid task worktree record")
 	}
 	return record, nil
 }
 
 func (b *TaskWorktrees) checkout(record taskRecord) *taskCheckout {
-	return &taskCheckout{path: b.checkoutPath(record.ID), record: record, writer: b.taskWriter, git: b.git}
+	return &taskCheckout{path: b.checkoutPath(record.ID), record: record, git: b.git}
 }
 
 func (t *taskCheckout) SourcePath() string { return t.record.Source }
 
 func (t *taskCheckout) RequireReady(version string) error {
 	switch t.record.State {
-	case work.NeedsReconciliation:
-		return work.ErrTaskUnresolved
 	case work.Ready:
 		if version != t.record.Version {
 			return work.ErrTaskVersionConflict
 		}
 		return nil
-	default:
+	case work.Released:
 		return work.ErrTaskWorktreeNotFound
+	default:
+		return work.ErrTaskNotReady
 	}
 }
 
 func (t *taskCheckout) Inspect(ctx context.Context) (work.TaskWorktree, error) {
 	if t.record.State != work.Ready {
-		return t.view(nil), nil
+		return t.record.view(false), nil
 	}
 	registration, err := t.checkoutRegistration(ctx)
 	if err != nil {
 		return work.TaskWorktree{}, err
 	}
-	return t.view(registration), nil
+	return t.record.view(registration != nil), nil
 }
 
-func (t *taskCheckout) view(registration *taskRegistration) work.TaskWorktree {
+func (r taskRecord) view(available bool) work.TaskWorktree {
 	return work.TaskWorktree{
-		TaskTransition: t.record.TaskTransition, SourceID: t.record.SourceID, WorkspaceID: t.record.WorkspaceID, ID: t.record.ID, Base: t.record.Base,
-		Setup: t.record.Setup, Available: registration != nil,
+		TaskTransition: r.TaskTransition, SourceID: r.SourceID, WorkspaceID: r.WorkspaceID, ID: r.ID, Base: r.Base,
+		Setup: r.Setup, Available: available,
 	}
 }
 
@@ -307,62 +283,65 @@ func (g taskGit) output(ctx context.Context, path string, args ...string) ([]byt
 	return result.Stdout, nil
 }
 
-func (record taskRecord) save(dir string) error {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	return writeTaskRecord(root, record)
-}
-
-// A known refusal preserves the reviewed version. An unconfirmed write
-// closes admission until its effects can be established.
+// The plan fixes every version its write passes through, so the record alone
+// tells a successor how far the write got.
 type taskChange struct {
-	Manifest string
-	Version  string
-	Next     work.TaskTransition
+	Manifest string              `json:"manifest"`
+	From     work.TaskTransition `json:"from"`
+	Started  work.TaskTransition `json:"started"`
+	Done     work.TaskTransition `json:"done"`
 }
 
-func (t *taskCheckout) change(state work.TaskState) (taskChange, work.TaskWorktree) {
-	result := t.view(nil)
-	result.TaskTransition = work.Transition(state)
-	result.Available = state == work.Ready
-	change := taskChange{Manifest: t.path + taskRecordSuffix, Version: t.record.Version, Next: result.TaskTransition}
-	return change, result
+func (t *taskCheckout) change(started, done work.TaskState) taskChange {
+	return taskChange{Manifest: t.path + taskRecordSuffix, From: t.record.TaskTransition, Started: work.Transition(started), Done: work.Transition(done)}
 }
 
-func (c taskChange) commit(pending work.TaskState, write func() error) error {
+type taskProgress struct {
+	root   *os.Root
+	record taskRecord
+}
+
+func (p *taskProgress) at(step work.TaskTransition) bool { return p.record.Version == step.Version }
+
+func (p *taskProgress) advance(step work.TaskTransition) error {
+	if p.at(step) {
+		return nil
+	}
+	p.record.TaskTransition = step
+	if err := writeTaskRecord(p.root, p.record); err != nil {
+		return errors.Join(operation.ErrOutcomePending, err)
+	}
+	return nil
+}
+
+// A write marks the record as started right before it touches a checkout. Its
+// refusal leaves both checkouts and the reviewed version as they were.
+func (c taskChange) commit(host taskWriteHost, write func(*taskProgress) error) ([]byte, error) {
 	root, err := os.OpenRoot(filepath.Dir(c.Manifest))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer root.Close()
 	record, err := readTaskRecord(root, strings.TrimSuffix(filepath.Base(c.Manifest), taskRecordSuffix))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if record.State != work.Ready || record.Version != c.Version {
-		return work.ErrTaskWorktreeChanged
+	progress := &taskProgress{root: root, record: record}
+	if !progress.at(c.Done) {
+		if !progress.at(c.From) && !progress.at(c.Started) {
+			return nil, work.ErrTaskWorktreeChanged
+		}
+		if err := write(progress); err != nil {
+			if errors.Is(err, operation.ErrOutcomePending) {
+				return nil, err
+			}
+			return nil, errors.Join(err, progress.advance(c.From))
+		}
+		if err := progress.advance(c.Done); err != nil {
+			return nil, err
+		}
 	}
-	original := record.TaskTransition
-	record.TaskTransition = work.Transition(pending)
-	if err := writeTaskRecord(root, record); err != nil {
-		return err
-	}
-	err = write()
-	switch {
-	case err == nil:
-		record.TaskTransition = c.Next
-	case errors.Is(err, operation.ErrOutcomePending):
-		record.TaskTransition = work.Transition(work.NeedsReconciliation)
-	default:
-		record.TaskTransition = original
-	}
-	if persistErr := writeTaskRecord(root, record); persistErr != nil {
-		return errors.Join(operation.ErrOutcomePending, err, persistErr)
-	}
-	return err
+	return host.receipt(progress.record.view(c.Done.State == work.Ready))
 }
 
 func writeTaskRecord(root *os.Root, record taskRecord) error {
@@ -373,9 +352,11 @@ func writeTaskRecord(root *os.Root, record taskRecord) error {
 	return publishTaskFile(root, taskRecordName(record.ID), raw)
 }
 
+// Each file has one writer at a time, so a pending one that is already there was
+// left by a writer that was killed.
 func publishTaskFile(root *os.Root, name string, raw []byte) error {
 	pending := name + taskPendingSuffix
-	file, err := root.OpenFile(pending, os.O_WRONLY|os.O_CREATE|os.O_EXCL, filesystem.PrivateFileMode)
+	file, err := root.OpenFile(pending, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, filesystem.PrivateFileMode)
 	if err != nil {
 		return err
 	}
@@ -386,6 +367,10 @@ func publishTaskFile(root *os.Root, name string, raw []byte) error {
 	if err := root.Rename(pending, name); err != nil {
 		return errors.Join(err, root.Remove(pending))
 	}
+	return syncTaskDirectory(root)
+}
+
+func syncTaskDirectory(root *os.Root) error {
 	entry, err := root.Open(".")
 	if err != nil {
 		return err

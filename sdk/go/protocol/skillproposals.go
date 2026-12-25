@@ -75,7 +75,6 @@ type Publication struct {
 	Decision   PublicationDecision `json:"decision"`
 	State      PublicationState    `json:"state"`
 	Skill      *Skill              `json:"skill,omitzero"`
-	Effects    []Effect            `json:"effects"`
 	Problem    *FailureData        `json:"problem,omitzero"`
 }
 type ListSkillProposalsRequest struct {

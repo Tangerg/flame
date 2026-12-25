@@ -33,8 +33,9 @@ type worktreeForkJournal interface {
 }
 
 type forkCheckoutWriter interface {
-	WriteFork(context.Context, uuid.UUID, workspace.WorktreeFork) error
-	ReadForkReceipt(uuid.UUID) (*workspace.ForkWriteReceipt, error)
+	// ErrInProgress says that the checkout was admitted and has not ended. Any
+	// other error says that it was never admitted, so nothing happened.
+	WriteFork(context.Context, uuid.UUID, workspace.WorktreeFork) (refusal []byte, err error)
 	RetireReceipt(uuid.UUID) error
 }
 
@@ -44,10 +45,11 @@ type WorktreeForks struct {
 	journal   worktreeForkJournal
 	writer    forkCheckoutWriter
 	encode    ForkEncoder
+	refuse    func(error) ([]byte, error)
 }
 
-func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees, journal worktreeForkJournal, writer forkCheckoutWriter, encode ForkEncoder) *WorktreeForks {
-	return &WorktreeForks{sessions: sessions, worktrees: worktrees, journal: journal, writer: writer, encode: encode}
+func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees, journal worktreeForkJournal, writer forkCheckoutWriter, encode ForkEncoder, refuse func(error) ([]byte, error)) *WorktreeForks {
+	return &WorktreeForks{sessions: sessions, worktrees: worktrees, journal: journal, writer: writer, encode: encode, refuse: refuse}
 }
 
 func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval WorktreeForkApproval, submission operation.WorkflowSubmission) error {
@@ -87,70 +89,58 @@ func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval Worktr
 	if err := f.journal.AdmitWorktreeFork(ctx, intent, plan); err != nil {
 		return err
 	}
-	return f.settle(submission.Dispatch(), intent, true)
+	return f.settle(submission.Dispatch(), intent)
 }
 
-func (f *WorktreeForks) Resume(ctx context.Context, receipt operation.ReplayClaim, gitAvailable bool) error {
+func (f *WorktreeForks) Resume(ctx context.Context, receipt operation.ReplayClaim) error {
 	intent, err := f.journal.PendingWorktreeFork(ctx, receipt)
 	if err != nil {
 		return err
 	}
-	return f.settle(ctx, intent, gitAvailable)
+	return f.settle(ctx, intent)
 }
 
-func (f *WorktreeForks) settle(ctx context.Context, intent WorktreeForkIntent, gitAvailable bool) error {
-	receipt, err := f.writer.ReadForkReceipt(intent.WriteID)
-	if err != nil {
+// An admitted fork ends with its child, or with the reason there is none.
+func (f *WorktreeForks) settle(ctx context.Context, intent WorktreeForkIntent) error {
+	refusal, err := f.writer.WriteFork(ctx, intent.WriteID, intent.Checkout)
+	switch {
+	case errors.Is(err, operation.ErrInProgress):
 		return err
+	case err != nil:
+		return f.publishRefusal(ctx, intent, err)
+	case len(refusal) != 0:
+		return f.publish(ctx, intent, session.Workspace{}, refusal)
 	}
-	if receipt == nil && gitAvailable {
-		startErr := f.writer.WriteFork(ctx, intent.WriteID, intent.Checkout)
-		receipt, err = f.writer.ReadForkReceipt(intent.WriteID)
-		if err != nil {
-			return errors.Join(err, startErr)
-		}
-		if receipt == nil && startErr != nil {
-			return errors.Join(operation.ErrInProgress, startErr)
-		}
+	bound, err := f.sessions.paths.Bind(intent.Checkout.Path)
+	if err != nil || bound.Path() != intent.Checkout.Path {
+		return f.publishRefusal(ctx, intent, errors.Join(workspace.ErrTaskWorktreeChanged, err))
 	}
-	if receipt == nil {
-		return operation.ErrInProgress
-	}
-	return f.publish(ctx, intent, *receipt)
+	return f.publish(ctx, intent, bound, nil)
 }
 
-func (f *WorktreeForks) Recover(ctx context.Context, gitAvailable bool) error {
+func (f *WorktreeForks) Recover(ctx context.Context) error {
 	pending, err := f.journal.PendingWorktreeForks(ctx)
 	if err != nil {
 		return err
 	}
 	for _, intent := range pending {
-		switch err := f.settle(ctx, intent, gitAvailable); {
-		case err == nil:
-		case errors.Is(err, operation.ErrInProgress):
-			if err != operation.ErrInProgress {
-				slog.WarnContext(ctx, "admitted worktree fork remains pending", "worktree_id", intent.Checkout.ID, "error", err)
-			}
-		default:
+		if err := f.settle(ctx, intent); err != nil && !errors.Is(err, operation.ErrInProgress) {
 			return err
 		}
 	}
 	return nil
 }
 
-func (f *WorktreeForks) publish(ctx context.Context, intent WorktreeForkIntent, native workspace.ForkWriteReceipt) error {
-	var bound session.Workspace
-	if len(native.Refusal) == 0 {
-		var err error
-		bound, err = f.sessions.paths.Bind(intent.Checkout.Path)
-		if err != nil {
-			return errors.Join(operation.ErrOutcomePending, err)
-		}
-		if bound.Path() != intent.Checkout.Path {
-			return errors.Join(operation.ErrOutcomePending, workspace.ErrTaskWorktreeChanged)
-		}
+func (f *WorktreeForks) publishRefusal(ctx context.Context, intent WorktreeForkIntent, cause error) error {
+	refusal, err := f.refuse(cause)
+	if err != nil {
+		return err
 	}
-	published, err := f.journal.PublishWorktreeFork(ctx, intent, bound, native.Refusal, f.encode)
+	return f.publish(ctx, intent, session.Workspace{}, refusal)
+}
+
+func (f *WorktreeForks) publish(ctx context.Context, intent WorktreeForkIntent, bound session.Workspace, refusal []byte) error {
+	published, err := f.journal.PublishWorktreeFork(ctx, intent, bound, refusal, f.encode)
 	if err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)
 	}

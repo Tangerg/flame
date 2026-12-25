@@ -152,14 +152,12 @@ type FailureData struct {
 	Limit        string         `json:"limit,omitempty"`
 	RetryAfterMS int64          `json:"retryAfterMs,omitzero"`
 	Plugin       *PluginFailure `json:"plugin,omitzero"`
-	Effects      []Effect       `json:"effects,omitempty"`
 }
 
 const PluginRefused = "plugin_refused"
 
 type CommandDecision struct {
 	RetryAfterMS int64          `json:"retryAfterMs,omitzero"`
-	Effects      []Effect       `json:"effects,omitempty"`
 	Failure      *FailureData   `json:"failure,omitzero"`
 	State        DecisionState  `json:"state"`
 	Receipt      Receipt        `json:"receipt"`
@@ -291,7 +289,7 @@ func (decision CommandDecision) PluginOutput(binding InvocationTarget) (*PluginO
 		return nil, decision.commandError(WithRegistration(ProjectError(ErrCommandRetired), true))
 	case "unconfirmed", "pending":
 		if len(decision.Value) != 0 || decision.State == "pending" && decision.Failure != nil ||
-			decision.State == "unconfirmed" && len(decision.Effects) == 0 && decision.Failure == nil {
+			decision.State == "unconfirmed" && decision.Failure == nil {
 			return nil, ErrInvalidResponse
 		}
 		if decision.State == DecisionPending {
@@ -419,11 +417,11 @@ func (decision CommandDecision) ResultValue() (jsontext.Value, error) {
 			return nil, decision.commandError(ErrCommandProcessing)
 		}
 	case DecisionUnconfirmed:
-		if len(decision.Value) == 0 && (len(decision.Effects) != 0 || decision.Failure != nil) {
+		if len(decision.Value) == 0 && decision.Failure != nil {
 			return nil, decision.commandError(ErrDispatchUnconfirmed)
 		}
 	case DecisionRetired:
-		if decision.Failure == nil && len(decision.Value) == 0 && len(decision.Effects) == 0 {
+		if decision.Failure == nil && len(decision.Value) == 0 {
 			return nil, decision.commandError(WithRegistration(ProjectError(ErrCommandRetired), true))
 		}
 	case DecisionDone:

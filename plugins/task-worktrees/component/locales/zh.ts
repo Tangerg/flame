@@ -26,17 +26,12 @@ export const zh: Record<string, string> = {
   "state.handingOff": "暂存中",
   "state.releasing": "回收中",
   "state.released": "已回收",
-  "state.failed": "创建失败",
-  "state.needsReconciliation": "需要核对",
   "state.missing": "目录缺失",
   "state.setupFailed": "初始化失败",
   "about.preparing": "初始化命令仍在运行。",
   "about.handingOff": "正在暂存它的改动。",
   "about.releasing": "正在删除它的目录。",
   "about.released": "这个工作树已回收。",
-  "about.failed": "未能创建这个工作树。",
-  "about.needsReconciliation":
-    "Flame 无法确认这里的上一次 Git 操作是否完成。在原仓库里运行 git worktree list，可以找到它的目录。",
   "about.missing":
     "目录已不存在，或原位置已被其他内容占用。回收工作树即可清除这条记录。",
   back: "返回工作树列表",

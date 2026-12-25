@@ -126,7 +126,7 @@ type goalMutationGuard interface {
 type workspaceMutations interface {
 	SaveOperation(context.Context, Maintenance) error
 	Operation(context.Context, identity.SessionID, string) (Maintenance, error)
-	Record(ctx context.Context, m WorkspaceMutation) (bool, error)
+	Record(ctx context.Context, m WorkspaceMutation) error
 	Complete(ctx context.Context, m WorkspaceMutation, write func(context.Context) ([]byte, error)) error
 	ListPending(ctx context.Context) ([]WorkspaceMutation, error)
 }

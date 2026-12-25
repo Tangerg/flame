@@ -30,21 +30,10 @@ func (s *Handler) HistoryOperation(ctx context.Context, in protocol.HistoryOpera
 }
 
 func presentMaintenance(m sessions.Maintenance) protocol.Maintenance {
-	out := protocol.Maintenance{ID: m.ID, SessionID: m.SessionID.String(), PriorHistoryID: m.PriorHistoryID, HistoryID: m.HistoryID, State: protocol.MaintenanceState(m.State), Effects: []protocol.Effect{}}
-	if m.Files {
-		effect := protocol.Effect{ID: m.ID, Kind: "workspace.restore", State: protocol.EffectDispatched, UpdatedAt: m.UpdatedAt}
-		switch m.State {
-		case sessions.Committed:
-			effect.State = protocol.EffectConfirmed
-		case sessions.NeedsReconciliation:
-			effect.State = protocol.EffectUnknown
-			out.Problem = new(protocol.NewFailure(protocol.ErrEffectUnresolved, "the workspace restore needs reconciliation").Problem())
-		case sessions.Failed:
-			effect.State = protocol.EffectFailed
-		}
-		out.Effects = append(out.Effects, effect)
+	return protocol.Maintenance{
+		ID: m.ID, SessionID: m.SessionID.String(), PriorHistoryID: m.PriorHistoryID, HistoryID: m.HistoryID,
+		State: protocol.MaintenanceState(m.State), Files: m.Files, UpdatedAt: m.UpdatedAt,
 	}
-	return out
 }
 
 func (s *Handler) replayRollback(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {

@@ -27,17 +27,12 @@ export const ja: Record<string, string> = {
   "state.handingOff": "ステージング中",
   "state.releasing": "解放中",
   "state.released": "解放済み",
-  "state.failed": "作成失敗",
-  "state.needsReconciliation": "確認が必要",
   "state.missing": "フォルダーなし",
   "state.setupFailed": "セットアップ失敗",
   "about.preparing": "セットアップコマンドを実行中です。",
   "about.handingOff": "変更をステージしています。",
   "about.releasing": "フォルダーを削除しています。",
   "about.released": "この作業ツリーは解放されました。",
-  "about.failed": "この作業ツリーを作成できませんでした。",
-  "about.needsReconciliation":
-    "直前の Git 操作の結果を確認できませんでした。元のリポジトリで git worktree list を実行すると、フォルダーの場所が分かります。",
   "about.missing":
     "フォルダーがなくなったか、別のものに置き換わっています。作業ツリーを解放すると、この記録が消えます。",
   back: "作業ツリーの一覧に戻る",

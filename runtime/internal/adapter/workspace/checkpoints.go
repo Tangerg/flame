@@ -17,12 +17,15 @@ type Checkpoints struct {
 	git   git.Workspace
 }
 
-func NewCheckpoints(checkpointDir string, backend git.Workspace) *Checkpoints {
-	var store *checkpoint.Store
-	if checkpointDir != "" && backend.Command.Path() != "" {
-		store = checkpoint.NewStore(checkpointDir, backend)
+func OpenCheckpoints(ctx context.Context, checkpointDir string, backend git.Workspace) (*Checkpoints, error) {
+	if checkpointDir == "" || backend.Command.Path() == "" {
+		return &Checkpoints{git: backend}, nil
 	}
-	return &Checkpoints{store: store, git: backend}
+	store, err := checkpoint.Open(ctx, checkpointDir, backend)
+	if err != nil {
+		return nil, err
+	}
+	return &Checkpoints{store: store, git: backend}, nil
 }
 
 func (c *Checkpoints) CheckpointsEnabled() bool {
@@ -66,8 +69,6 @@ func checkpointError(err error) error {
 		return fmt.Errorf("%w: %w", sessions.ErrCheckpointUnavailable, err)
 	case errors.Is(err, checkpoint.ErrConflict):
 		return fmt.Errorf("%w: %w", sessions.ErrCheckpointConflict, err)
-	case errors.Is(err, checkpoint.ErrRestoreIncomplete):
-		return fmt.Errorf("%w: %w", sessions.ErrCheckpointRestoreIncomplete, err)
 	default:
 		return err
 	}

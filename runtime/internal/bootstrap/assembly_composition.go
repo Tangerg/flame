@@ -79,18 +79,17 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 }
 
 type workspaceComposition struct {
-	scope           *workspace.Scope
-	git             git.Workspace
-	files           workspaceadapter.FileBrowser
-	worktreeWriter  string
-	worktreeBackend string
-	authoredWatch   *workspace.AuthoredWatch
-	skillLibraries  *workspaceadapter.SkillLibraries
-	skillStore      *skillauthoring.Store
-	checkpoints     *workspaceadapter.Checkpoints
+	scope          *workspace.Scope
+	git            git.Workspace
+	files          workspaceadapter.FileBrowser
+	worktreeWriter string
+	authoredWatch  *workspace.AuthoredWatch
+	skillLibraries *workspaceadapter.SkillLibraries
+	skillStore     *skillauthoring.Store
+	checkpoints    *workspaceadapter.Checkpoints
 }
 
-func buildWorkspaceComposition(cfg assemblyConfig) (workspaceComposition, error) {
+func buildWorkspaceComposition(ctx context.Context, cfg assemblyConfig) (workspaceComposition, error) {
 	scope, err := workspace.NewScope(cfg.defaultWorkspacePath, cfg.userHome, workspaceadapter.Resolver{})
 	if err != nil {
 		return workspaceComposition{}, fmt.Errorf("runtime: build workspace scope: %w", err)
@@ -112,7 +111,7 @@ func buildWorkspaceComposition(cfg assemblyConfig) (workspaceComposition, error)
 		return workspaceComposition{}, fmt.Errorf("runtime: build skill libraries: %w", err)
 	}
 	var backend git.Workspace
-	var writer, backendID string
+	var writer string
 	if selection := cfg.distribution.WorkspaceGit; selection != nil {
 		command, err := gitprocess.Resolve(selection.Executable)
 		if err != nil {
@@ -120,23 +119,20 @@ func buildWorkspaceComposition(cfg assemblyConfig) (workspaceComposition, error)
 		}
 		backend = git.Workspace{Command: command}
 		writer = filepath.Join(cfg.deployment.Directory(), selection.Writer)
-		if command.Path() != "" {
-			backendID, err = nativeBackendID(command.Path(), writer)
-			if err != nil {
-				return workspaceComposition{}, fmt.Errorf("runtime: bind Git workspace backend: %w", err)
-			}
-		}
+	}
+	checkpoints, err := workspaceadapter.OpenCheckpoints(ctx, cfg.checkpointDir, backend)
+	if err != nil {
+		return workspaceComposition{}, fmt.Errorf("runtime: open checkpoints: %w", err)
 	}
 	return workspaceComposition{
-		scope:           scope,
-		git:             backend,
-		files:           workspaceadapter.FileBrowser{Git: backend},
-		worktreeWriter:  writer,
-		worktreeBackend: backendID,
-		authoredWatch:   authoredWatch,
-		skillLibraries:  skillLibraries,
-		skillStore:      skillStore,
-		checkpoints:     workspaceadapter.NewCheckpoints(cfg.checkpointDir, backend),
+		scope:          scope,
+		git:            backend,
+		files:          workspaceadapter.FileBrowser{Git: backend},
+		worktreeWriter: writer,
+		authoredWatch:  authoredWatch,
+		skillLibraries: skillLibraries,
+		skillStore:     skillStore,
+		checkpoints:    checkpoints,
 	}, nil
 }
 

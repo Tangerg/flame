@@ -142,9 +142,7 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
     });
     const { current } = await client.sessions.get(sessionId);
     expect(current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
-    expect(current.unresolved).toMatchObject([
-      { id: itemId, kind: "toolCall", state: "unknown", subject: { type: "Item", id: itemId } },
-    ]);
+    expect(current.unresolved).toMatchObject([{ id: itemId }]);
     await expect(
       client.runs.start({ target, input: [{ kind: "text", text: "Continue unchecked." }] }),
     ).rejects.toMatchObject(refused);

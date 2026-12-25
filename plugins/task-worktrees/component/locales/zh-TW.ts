@@ -26,17 +26,12 @@ export const zhTW: Record<string, string> = {
   "state.handingOff": "暫存中",
   "state.releasing": "回收中",
   "state.released": "已回收",
-  "state.failed": "建立失敗",
-  "state.needsReconciliation": "需要核對",
   "state.missing": "目錄遺失",
   "state.setupFailed": "初始化失敗",
   "about.preparing": "初始化命令仍在執行。",
   "about.handingOff": "正在暫存它的變更。",
   "about.releasing": "正在刪除它的目錄。",
   "about.released": "這個工作樹已回收。",
-  "about.failed": "未能建立這個工作樹。",
-  "about.needsReconciliation":
-    "Flame 無法確認這裡的上一次 Git 操作是否完成。在原儲存庫裡執行 git worktree list，可以找到它的目錄。",
   "about.missing":
     "目錄已不存在，或原位置已被其他內容占用。回收工作樹即可清除這筆記錄。",
   back: "返回工作樹清單",

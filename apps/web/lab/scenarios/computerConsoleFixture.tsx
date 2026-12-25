@@ -128,9 +128,11 @@ function commandDecision(entry: Receipt, scope: string) {
     return {
       state: "unconfirmed",
       receipt,
-      effects: [
-        { id: entry.id, kind: "plugin", state: "unknown", source, updatedAt: entry.admittedAt },
-      ],
+      failure: {
+        code: "dispatch_unconfirmed",
+        recovery: "lookup",
+        message: "The original operation is not confirmed.",
+      },
     };
   const outcome = parseJSON(entry.outcome) as
     { value: unknown } | { failure: { code: string; message: string } };

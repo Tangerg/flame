@@ -3,31 +3,19 @@
 package workspace
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"syscall"
 
-	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"golang.org/x/sys/unix"
 )
 
 const taskWriterDirectoryDescriptor = 3
 
 func retainTaskWriterDirectory(command *exec.Cmd, directory string) (*os.File, error) {
-	file, _, err := filesystem.OpenDirectory(directory)
-	if err != nil {
-		return nil, err
-	}
-	if err := unix.Flock(int(file.Fd()), unix.LOCK_SH|unix.LOCK_NB); err != nil {
-		return nil, errors.Join(err, file.Close())
-	}
-	// The worker keeps the open description across Runtime exit. New Runtime
-	// startup waits on an exclusive lease, while writers of disjoint trees
-	// can hold shared leases together.
-	command.ExtraFiles = []*os.File{file}
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	return file, nil
+	return process.HoldLease(command, directory)
 }
 
 func inheritedTaskWriterDirectory() *os.File {

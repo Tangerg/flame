@@ -19,60 +19,56 @@ type WorkspaceMutationStore struct {
 	receipts *idempotencyStore
 }
 
-func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.WorkspaceMutation) (bool, error) {
-	created, err := scopedValue(ctx, s.db.independent, func(tx context.Context) (bool, error) {
+func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.WorkspaceMutation) error {
+	err := s.db.independent(ctx, func(tx context.Context) error {
 		if err := validateWorkspaceMutation(m); err != nil {
-			return false, err
+			return err
 		}
 		pending, err := s.ListPending(tx)
 		if err != nil {
-			return false, err
+			return err
 		}
 		for _, existing := range pending {
 			conflicts, err := workspaceMutationsOverlap(existing.SessionID, existing.CWD, m.SessionID, m.CWD)
 			if err != nil {
-				return false, err
+				return err
 			}
-			if !conflicts {
-				continue
+			if conflicts {
+				return sessions.ErrWorkspaceMutationPending
 			}
-			if existing == m {
-				return false, nil
-			}
-			return false, sessions.ErrWorkspaceMutationPending
 		}
 		_, claimed, err := s.receipts.Claim(tx, operation.ReplayClaim{
 			Key: m.Receipt.Key, Fingerprint: m.Receipt.Fingerprint,
 		}, operation.WorkflowSettlement, nil)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if !claimed {
-			return false, operation.ErrInProgress
+			return operation.ErrInProgress
 		}
 		if err := s.SaveOperation(tx, m.Operation); err != nil {
-			return false, err
+			return err
 		}
 		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, cwd, to_run_id, restore_history, receipt_key,operation_id,principal,before_tree,target_tree)
 			 SELECT sessions.id, workspace_roots.path, runs.run_id, ?, ?, ?, ?, ?, ?
 			   FROM sessions JOIN workspace_roots ON workspace_roots.id=sessions.workspace_id JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
 			  WHERE sessions.id = ? AND workspace_roots.path = ?`, m.RestoreHistory, m.Receipt.Key, m.Operation.ID, m.Receipt.Owner, m.Evidence.Before, m.Evidence.Target, m.ToRunID, m.SessionID, m.CWD)
 		if err != nil {
-			return false, err
+			return err
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
-			return false, err
+			return err
 		}
 		if changed != 1 {
-			return false, errors.New("workspace mutation has no matching Run boundary")
+			return errors.New("workspace mutation has no matching Run boundary")
 		}
-		return true, nil
+		return nil
 	})
 	if err != nil {
-		return false, fmt.Errorf("sqlite: record workspace mutation: %w", err)
+		return fmt.Errorf("sqlite: record workspace mutation: %w", err)
 	}
-	return created, nil
+	return nil
 }
 
 func (s *WorkspaceMutationStore) Complete(ctx context.Context, m sessions.WorkspaceMutation, write func(context.Context) ([]byte, error)) error {
@@ -195,7 +191,7 @@ func (s *WorkspaceMutationStore) SaveOperation(ctx context.Context, m sessions.M
 	return s.db.write(ctx, func(tx context.Context) error {
 		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO history_operations(operation_id,session_id,prior_history,installed_history,files,state,updated_at)
  VALUES(?,?,?,?,?,?,?) ON CONFLICT(operation_id) DO UPDATE SET state=excluded.state,installed_history=excluded.installed_history,updated_at=excluded.updated_at
- WHERE history_operations.session_id=excluded.session_id AND history_operations.prior_history=excluded.prior_history AND history_operations.state IN (?,?)`, m.ID, m.SessionID, m.PriorHistoryID, m.HistoryID, m.Files, m.State, m.UpdatedAt.UnixNano(), sessions.Restoring, sessions.NeedsReconciliation)
+ WHERE history_operations.session_id=excluded.session_id AND history_operations.prior_history=excluded.prior_history AND history_operations.state=?`, m.ID, m.SessionID, m.PriorHistoryID, m.HistoryID, m.Files, m.State, m.UpdatedAt.UnixNano(), sessions.Restoring)
 		if err != nil {
 			return err
 		}

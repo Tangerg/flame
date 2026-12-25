@@ -41,10 +41,9 @@ var ErrWorkspaceChanged = errors.New("sessions: workspace changed since review")
 type MaintenanceState string
 
 const (
-	Restoring           MaintenanceState = "restoring"
-	NeedsReconciliation MaintenanceState = "needsReconciliation"
-	Committed           MaintenanceState = "committed"
-	Failed              MaintenanceState = "failed"
+	Restoring MaintenanceState = "restoring"
+	Committed MaintenanceState = "committed"
+	Failed    MaintenanceState = "failed"
 )
 
 type Maintenance struct {

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.260f30ec6a829fab77ab5f5203762a3302d3862befd22d00e2e0d2103314dcb3";
+export const PROTOCOL_VERSION = "flame.rpc.13a8f6cfaf01e3d4f492c2226de9389557a967d700864422909ab8451ff883f0";
 
 export const ARCHIVE_REVISION = "flame.archive.4";
 export const TRAJECTORY_REVISION = "flame.trajectory.4";
@@ -806,7 +806,6 @@ export interface CommandBody {
 }
 
 export interface CommandDecision {
-  effects?: Effect[];
   failure?: FailureData;
   receipt: Receipt;
   retryAfterMs?: number;
@@ -1075,16 +1074,9 @@ export type DraftUnavailable = "expired" | "revoked" | "removed" | "noOpening";
 export interface Effect {
   acknowledgedAt?: string;
   id: string;
-  kind: string;
-  problem?: FailureData;
-  state: EffectState;
-  subject?: Ref;
-  target?: string;
-  title?: string;
-  updatedAt: string;
+  target: string;
+  title: string;
 }
-
-export type EffectState = "prepared" | "dispatched" | "confirmed" | "failed" | "unknown";
 
 export interface EffectiveMode {
   base: ApprovalMode;
@@ -1129,7 +1121,6 @@ export interface Exported {
 
 export interface FailureData {
   code: string;
-  effects?: Effect[];
   field?: string;
   limit?: string;
   message: string;
@@ -1428,7 +1419,6 @@ export interface HistoryOperationRequest {
 export interface HistoryPreview {
   affectedRoots: string[];
   attachments: number;
-  effects: Effect[];
   files?: Comparison;
   manifest?: Content;
   openingItemId?: string;
@@ -1926,16 +1916,16 @@ export interface MCPTool {
 export type MCPTransport = "stdio" | "http";
 
 export interface Maintenance {
-  effects: Effect[];
+  files: boolean;
   historyId?: string;
   id: string;
   priorHistoryId: string;
-  problem?: FailureData;
   sessionId: string;
   state: MaintenanceState;
+  updatedAt: string;
 }
 
-export type MaintenanceState = "prepared" | "restoring" | "committed" | "failed" | "needsReconciliation";
+export type MaintenanceState = "restoring" | "committed" | "failed";
 
 export interface ManagedSkill {
   description: string;
@@ -2617,7 +2607,6 @@ export interface ProviderProfile {
 
 export interface Publication {
   decision: PublicationDecision;
-  effects: Effect[];
   problem?: FailureData;
   proposalId: string;
   skill?: Skill;
@@ -3602,12 +3591,11 @@ export interface TaskKey {
 export interface TaskTree {
   available: boolean;
   baseCommit: string;
-  effects: Effect[];
   id: string;
-  problem?: FailureData;
   setup?: Setup;
   sourceId: string;
   state: TreeState;
+  updatedAt?: string;
   version: string;
   workspaceId?: string;
 }
@@ -3722,7 +3710,7 @@ export interface TreeCatalog {
   sources: Workspace[];
 }
 
-export type TreeState = "preparing" | "ready" | "handingOff" | "releasing" | "released" | "failed" | "needsReconciliation";
+export type TreeState = "preparing" | "ready" | "handingOff" | "releasing" | "released";
 
 export interface Trigger {
   event: string;
@@ -3956,7 +3944,6 @@ export const WIRE_ENUMS = {
   DiffReason: ["binary", "conflict", "empty", "summary", "nonUtf8"],
   DiffRowKind: ["hunk", "context", "added", "deleted"],
   DraftUnavailable: ["expired", "revoked", "removed", "noOpening"],
-  EffectState: ["prepared", "dispatched", "confirmed", "failed", "unknown"],
   ExportFormat: ["archive", "trajectory", "markdown"],
   FailurePolicy: ["advisory", "required"],
   FieldKind: ["text", "integer", "boolean", "single", "multi"],
@@ -3985,7 +3972,7 @@ export const WIRE_ENUMS = {
   MCPOrigin: ["user", "installation"],
   MCPServerState: ["disabled", "disconnected", "connecting", "authorizationRequired", "ready", "failed"],
   MCPTransport: ["stdio", "http"],
-  MaintenanceState: ["prepared", "restoring", "committed", "failed", "needsReconciliation"],
+  MaintenanceState: ["restoring", "committed", "failed"],
   MatchField: ["path", "command", "tools", "arguments"],
   MessagePhase: ["commentary", "final"],
   Modality: ["text", "image", "audio", "video", "pdf"],
@@ -4055,7 +4042,7 @@ export const WIRE_ENUMS = {
   ToolOrigin: ["builtin", "mcp"],
   ToolSafety: ["read", "edit", "exec", "network", "external"],
   TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"],
-  TreeState: ["preparing", "ready", "handingOff", "releasing", "released", "failed", "needsReconciliation"],
+  TreeState: ["preparing", "ready", "handingOff", "releasing", "released"],
   UsageCompleteness: ["complete", "partial", "unknown"],
   UsageDimension: ["day", "provider", "model", "origin", "session", "project"],
   ViewSection: ["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"],

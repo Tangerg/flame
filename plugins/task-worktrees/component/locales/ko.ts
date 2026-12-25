@@ -27,17 +27,12 @@ export const ko: Record<string, string> = {
   "state.handingOff": "스테이징 중",
   "state.releasing": "해제 중",
   "state.released": "해제됨",
-  "state.failed": "만들기 실패",
-  "state.needsReconciliation": "확인 필요",
   "state.missing": "폴더 없음",
   "state.setupFailed": "설정 실패",
   "about.preparing": "설정 명령이 아직 실행 중입니다.",
   "about.handingOff": "변경 사항을 스테이징하고 있습니다.",
   "about.releasing": "폴더를 삭제하고 있습니다.",
   "about.released": "이 워크트리는 해제되었습니다.",
-  "about.failed": "이 워크트리를 만들지 못했습니다.",
-  "about.needsReconciliation":
-    "마지막 Git 작업의 결과를 확인하지 못했습니다. 원래 저장소에서 git worktree list를 실행하면 폴더 위치를 알 수 있습니다.",
   "about.missing":
     "폴더가 없어졌거나 다른 항목이 그 자리에 있습니다. 워크트리를 해제하면 이 기록이 지워집니다.",
   back: "워크트리 목록으로 돌아가기",

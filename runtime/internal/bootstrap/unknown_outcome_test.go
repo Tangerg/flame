@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -31,7 +30,7 @@ func (r *poMCPRuntime) heldBy(id string) protocol.Effect {
 	r.t.Helper()
 	info := r.sessionInfo(id)
 	unresolved := info.Current.Unresolved
-	if len(unresolved) != 1 || unresolved[0].State != protocol.EffectUnknown || unresolved[0].AcknowledgedAt != (time.Time{}) ||
+	if len(unresolved) != 1 || !unresolved[0].AcknowledgedAt.IsZero() ||
 		info.Current.Start.Allowed || info.Current.Start.Reason != protocol.ErrEffectUnresolved.Code() {
 		r.t.Fatalf("one unknown action should hold the session: %s", generatedJSON(r.t, info.Current))
 	}
@@ -50,7 +49,7 @@ func (r *poMCPRuntime) acknowledge(session *protocol.SessionInfo, action protoco
 	acknowledged := r.must(delivery.SessionsAcknowledgeEffects, protocol.AcknowledgeEffectsRequest{
 		SessionKey: session.Key(), EffectIDs: []string{action.ID},
 	}, rand.Text()).(*protocol.AcknowledgedEffects).Effects
-	if len(acknowledged) != 1 || acknowledged[0].ID != action.ID || acknowledged[0].State != protocol.EffectUnknown || acknowledged[0].AcknowledgedAt.IsZero() {
+	if len(acknowledged) != 1 || acknowledged[0].ID != action.ID || acknowledged[0].AcknowledgedAt.IsZero() {
 		r.t.Fatalf("acknowledgement = %s", generatedJSON(r.t, acknowledged))
 	}
 	return acknowledged[0]
@@ -84,7 +83,7 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 			}
 			call, action := run.lastCall(), f.heldBy(f.session.ID)
 			if call.State != protocol.ItemFailed || call.Body.Problem == nil || call.Body.Problem.Code != protocol.ProblemOutcomeUnknown ||
-				action.ID != call.ID || action.Title == "" || action.Problem == nil || action.Problem.Message != call.Body.Problem.Message {
+				action.ID != call.ID || action.Title == "" {
 				t.Fatalf("Tool call = %s, action = %s", generatedJSON(t, call), generatedJSON(t, action))
 			}
 
@@ -137,8 +136,8 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 			if told == nil || !told.IsError {
 				t.Fatalf("the model was not told that its call failed: %+v", told)
 			}
-			if text, _ := told.Output.Text(); text != action.Problem.Message {
-				t.Fatalf("the model was told %q, the user %q", text, action.Problem.Message)
+			if text, _ := told.Output.Text(); text != call.Body.Problem.Message {
+				t.Fatalf("the model was told %q, the user %q", text, call.Body.Problem.Message)
 			}
 		})
 	}

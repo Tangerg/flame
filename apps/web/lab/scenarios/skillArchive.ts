@@ -279,7 +279,6 @@ export class VisualSkills {
               message: "The approved document could not be published at its reviewed target.",
             },
           }),
-        effects: [],
       };
     });
   }

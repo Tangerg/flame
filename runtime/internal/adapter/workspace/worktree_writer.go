@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,119 +26,71 @@ import (
 )
 
 const (
-	taskWriteDirectory = "worktree-writes"
-	taskWriteReceipt   = "receipt.json"
+	taskWriteDirectory  = "worktree-writes"
+	taskWriteReceipt    = "receipt.json"
+	taskWriteAttempts   = 2
+	taskWriteTerminator = '\n'
+	cancelTaskSetup     = 'c'
 )
+
+var errTaskWriteNotAdmitted = errors.New("workspace: the writer ended before it admitted the task")
 
 type taskWriter struct {
 	directory  string
 	executable string
 	git        taskGit
-	backend    string
 }
 
-func openTaskWriter(ctx context.Context, dataDirectory, executable, backend string, git taskGit) (*taskWriter, error) {
+func openTaskWriter(ctx context.Context, dataDirectory, executable string, git taskGit) (*taskWriter, error) {
 	directory := filepath.Join(dataDirectory, taskWriteDirectory)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
 		return nil, err
 	}
 	// A replacement Runtime must join the predecessor's admitted writes before
 	// its in-memory workspace gate can admit Sessions or new writes.
+	if err := joinLease(ctx, directory); err != nil {
+		return nil, err
+	}
+	return &taskWriter{directory: directory, executable: executable, git: git}, nil
+}
+
+func joinLease(ctx context.Context, directory string) error {
 	lease, err := filesystem.AcquireDirectoryLease(ctx, directory)
 	if err != nil {
-		return nil, err
-	}
-	if err := lease.Release(); err != nil {
-		return nil, err
-	}
-	return &taskWriter{directory: directory, executable: executable, git: git, backend: backend}, nil
-}
-
-type taskWriteKind string
-
-const (
-	writeCreate  taskWriteKind = "create"
-	writeHandoff taskWriteKind = "handoff"
-	writeRelease taskWriteKind = "release"
-	writeFork    taskWriteKind = "fork"
-	forkIndex                  = "index"
-)
-
-type taskWriteRequest struct {
-	ID      uuid.UUID      `json:"id"`
-	Command jsontext.Value `json:"command"`
-}
-
-type taskWritePlan struct {
-	Kind    taskWriteKind  `json:"kind"`
-	Action  jsontext.Value `json:"action"`
-	Success []byte         `json:"success,omitzero"`
-}
-
-const (
-	taskWriteTerminator = '\n'
-	cancelTaskSetup     = 'c'
-)
-
-type releaseWrite struct {
-	Change  taskChange       `json:"change"`
-	Removal *checkoutRemoval `json:"removal,omitzero"`
-}
-
-type checkoutRemoval struct {
-	GitDirectory string `json:"gitDirectory"`
-	Checkout     string `json:"checkout"`
-	ExpectedHead string `json:"expectedHead"`
-	WorkspaceID  string `json:"workspaceId"`
-}
-
-func (w releaseWrite) run(ctx context.Context, git taskGit) error {
-	r := w.Removal
-	if r == nil {
-		return nil
-	}
-	if _, err := os.Lstat(r.Checkout); err == nil {
-		id, err := repository.DirectoryID(r.Checkout)
-		if err != nil || id != r.WorkspaceID {
-			return work.ErrTaskWorktreeChanged
-		}
-		status, err := git.output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
-		if err != nil {
-			return errors.Join(work.ErrTaskWorktreeChanged, err)
-		}
-		if len(status) != 0 {
-			return work.ErrTaskWorktreeBusy
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	common := filepath.Dir(filepath.Dir(r.GitDirectory))
-	removed, err := git.RemoveWorktree(ctx, common, r.GitDirectory, r.Checkout, r.ExpectedHead)
-	if err == nil {
-		return nil
-	}
-	if removed {
-		return errors.Join(operation.ErrOutcomePending, err)
-	}
-	return errors.Join(work.ErrTaskWorktreeChanged, err)
+	return lease.Release()
 }
 
-func (w *taskWriter) prepare(kind taskWriteKind, action any) (operation.ExternalExecution, error) {
-	plan, err := json.Marshal(action)
-	if err != nil {
-		return nil, err
-	}
-	return func(ctx context.Context, id uuid.UUID, success []byte) error {
-		command, err := json.Marshal(taskWritePlan{Kind: kind, Action: plan, Success: success})
-		if err != nil {
-			return err
+type taskWriteRequest struct {
+	ID   uuid.UUID      `json:"id"`
+	Plan jsontext.Value `json:"plan"`
+}
+
+// Write carries the plan out once. A writer that was killed is followed by
+// another one, which goes on from what the first left behind.
+func (w *taskWriter) Write(ctx context.Context, id uuid.UUID, plan []byte) ([]byte, error) {
+	unfinished := operation.ErrInProgress
+	for range taskWriteAttempts {
+		stopped := w.run(ctx, taskWriteRequest{ID: id, Plan: plan})
+		receipt, err := w.readReceipt(id)
+		if err == nil {
+			return receipt, nil
 		}
-		return w.Write(ctx, id, command)
-	}, nil
+		if errors.Is(err, errTaskWriteNotAdmitted) {
+			return nil, errors.Join(err, stopped)
+		}
+		slog.WarnContext(ctx, "task writer ended without a receipt", "write_id", id, "error", stopped)
+		unfinished = errors.Join(unfinished, err, stopped)
+	}
+	return nil, unfinished
 }
 
-func (w *taskWriter) Write(ctx context.Context, id uuid.UUID, plan []byte) (err error) {
-	message, err := json.Marshal(taskWriteRequest{ID: id, Command: plan})
+func (w *taskWriter) run(ctx context.Context, request taskWriteRequest) (err error) {
+	if w.git.Command.Path() == "" {
+		return work.ErrVCSUnavailable
+	}
+	message, err := json.Marshal(request)
 	if err != nil {
 		return err
 	}
@@ -170,22 +123,19 @@ func (w *taskWriter) Write(ctx context.Context, id uuid.UUID, plan []byte) (err 
 	return nil
 }
 
-func (w *taskWriter) ReadReceipt(id uuid.UUID) ([]byte, error) {
+func (w *taskWriter) readReceipt(id uuid.UUID) ([]byte, error) {
 	root, err := os.OpenRoot(w.directory)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
 	payload, err := root.ReadFile(filepath.Join(id.String(), taskWriteReceipt))
-	if !errors.Is(err, os.ErrNotExist) {
-		return payload, err
+	if errors.Is(err, os.ErrNotExist) {
+		if _, missing := root.Stat(id.String()); errors.Is(missing, os.ErrNotExist) {
+			return nil, errTaskWriteNotAdmitted
+		}
 	}
-	if _, err := root.Stat(id.String()); errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	return nil, operation.ErrInProgress
+	return payload, err
 }
 
 func (w *taskWriter) RetireReceipt(id uuid.UUID) error {
@@ -197,10 +147,72 @@ func (w *taskWriter) RetireReceipt(id uuid.UUID) error {
 	return root.RemoveAll(id.String())
 }
 
-func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
-	if !filepath.IsAbs(gitExecutable) {
-		return work.ErrVCSUnavailable
+type taskWriteKind string
+
+const (
+	writeCreate  taskWriteKind = "create"
+	writeHandoff taskWriteKind = "handoff"
+	writeRelease taskWriteKind = "release"
+	writeFork    taskWriteKind = "fork"
+)
+
+type taskWritePlan struct {
+	Kind   taskWriteKind  `json:"kind"`
+	Action jsontext.Value `json:"action"`
+}
+
+func encodeTaskPlan(kind taskWriteKind, action any) ([]byte, error) {
+	encoded, err := json.Marshal(action)
+	if err != nil {
+		return nil, err
 	}
+	return json.Marshal(taskWritePlan{Kind: kind, Action: encoded})
+}
+
+// Running a write again has to finish it from wherever a killed writer left it.
+type taskWrite interface {
+	validate() error
+	run(context.Context, taskWriteHost) ([]byte, error)
+}
+
+type taskWriteHost struct {
+	git     taskGit
+	scratch string
+	encode  func(work.TaskWorktree) ([]byte, error)
+	// Only the setup command of a new task can be stopped, never the write.
+	setup context.Context
+}
+
+// The task already is what its record says, so a failure here refuses nothing.
+func (h taskWriteHost) receipt(task work.TaskWorktree) ([]byte, error) {
+	payload, err := h.encode(task)
+	if err != nil {
+		return nil, errors.Join(operation.ErrOutcomePending, err)
+	}
+	return payload, nil
+}
+
+func (p taskWritePlan) decode() (taskWrite, error) {
+	var write taskWrite
+	switch p.Kind {
+	case writeCreate:
+		write = new(createWrite)
+	case writeHandoff:
+		write = new(handoffWrite)
+	case writeRelease:
+		write = new(releaseWrite)
+	case writeFork:
+		write = new(forkWrite)
+	default:
+		return nil, errors.New("workspace: unknown task write")
+	}
+	if err := json.Unmarshal(p.Action, write, json.RejectUnknownMembers(true)); err != nil {
+		return nil, err
+	}
+	return write, write.validate()
+}
+
+func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encode func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
 	command, err := process.Resolve(gitExecutable)
 	if err != nil {
 		return err
@@ -208,7 +220,6 @@ func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input i
 	if command.Path() == "" {
 		return work.ErrVCSUnavailable
 	}
-	backend := taskGit{Workspace: git.Workspace{Command: command}}
 	lease := inheritedTaskWriterDirectory()
 	if lease == nil {
 		return errors.New("workspace: the task writer requires its original directory lease")
@@ -243,17 +254,15 @@ func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input i
 		return errors.New("workspace: the task write requires its receipt identity")
 	}
 	var plan taskWritePlan
-	if err := json.Unmarshal(request.Command, &plan, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(request.Plan, &plan, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
-	run, err := plan.execution(backend, filepath.Join(directory, request.ID.String()), control, encodeCreation)
+	write, err := plan.decode()
 	if err != nil {
 		return err
 	}
-	if err := root.Mkdir(request.ID.String(), filesystem.PrivateDirectoryMode); err != nil {
-		return err
-	}
-	if err := lease.Sync(); err != nil {
+	scratch := filepath.Join(directory, request.ID.String())
+	if err := admitTaskWrite(ctx, scratch); err != nil {
 		return err
 	}
 	accepted, err := root.OpenRoot(request.ID.String())
@@ -261,11 +270,23 @@ func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input i
 		return err
 	}
 	defer accepted.Close()
-	payload, err := run(ctx)
-	if err != nil {
-		if errors.Is(err, operation.ErrOutcomePending) {
-			return err
+	if _, err := accepted.Stat(taskWriteReceipt); err == nil {
+		return nil
+	}
+	setup, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		if signal, err := control.ReadByte(); err == nil && signal == cancelTaskSetup {
+			cancel()
 		}
+	}()
+	payload, err := write.run(ctx, taskWriteHost{
+		git: taskGit{Workspace: git.Workspace{Command: command.Leased(scratch)}}, scratch: scratch, encode: encode, setup: setup,
+	})
+	if errors.Is(err, operation.ErrOutcomePending) {
+		return err
+	}
+	if err != nil {
 		payload, err = refuse(err)
 		if err != nil {
 			return err
@@ -274,75 +295,117 @@ func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input i
 	return publishTaskFile(accepted, taskWriteReceipt, payload)
 }
 
-type taskWriteExecution func(context.Context) ([]byte, error)
-
-func (p taskWritePlan) execution(git taskGit, scratch string, control *bufio.Reader, encodeCreation func(work.TaskWorktree) ([]byte, error)) (taskWriteExecution, error) {
-	if p.Kind == writeCreate {
-		var write createWrite
-		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
-			return nil, err
+// The directory is what tells an admitted write from one that never began. Git
+// can outlive a killed writer with a lease of it, which the next writer joins.
+func admitTaskWrite(ctx context.Context, directory string) error {
+	switch err := os.Mkdir(directory, filesystem.PrivateDirectoryMode); {
+	case err == nil:
+		parent, err := os.OpenRoot(filepath.Dir(directory))
+		if err != nil {
+			return err
 		}
-		if err := write.validate(); err != nil {
-			return nil, err
-		}
-		if len(p.Success) != 0 {
-			return nil, errors.New("workspace: the creation writer supplies its own response")
-		}
-		return func(ctx context.Context) ([]byte, error) {
-			created, err := write.run(ctx, git, control)
-			if err != nil {
-				return nil, err
-			}
-			payload, err := encodeCreation(created)
-			if err != nil {
-				return nil, errors.Join(operation.ErrOutcomePending, err)
-			}
-			return payload, nil
-		}, nil
-	}
-	if len(p.Success) == 0 {
-		return nil, errors.New("workspace: the task write requires its response")
-	}
-	switch p.Kind {
-	case writeHandoff:
-		var write handoffWrite
-		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
-			return nil, err
-		}
-		if !filepath.IsAbs(write.Destination) || !filepath.IsAbs(write.CommonDir) || !validTaskSHA(write.Head.Commit) {
-			return nil, errors.New("workspace: handoff requires an absolute destination, an absolute Git directory, and an approved HEAD")
-		}
-		return p.replyAfter(func(ctx context.Context) error {
-			return write.Change.commit(work.HandingOff, func() error { return write.run(ctx, git) })
-		}), nil
-	case writeRelease:
-		var write releaseWrite
-		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
-			return nil, err
-		}
-		if !filepath.IsAbs(write.Change.Manifest) {
-			return nil, errors.New("workspace: release requires an absolute catalog path")
-		}
-		if r := write.Removal; r != nil &&
-			(!isLinkedGitDirectory(r.GitDirectory) || !filepath.IsAbs(r.Checkout) || !validTaskSHA(r.ExpectedHead)) {
-			return nil, errors.New("workspace: checkout removal requires a linked Git directory, an absolute checkout and an expected HEAD")
-		}
-		return p.replyAfter(func(ctx context.Context) error {
-			return write.Change.commit(work.Releasing, func() error { return write.run(ctx, git) })
-		}), nil
-	case writeFork:
-		var fork work.WorktreeFork
-		if err := json.Unmarshal(p.Action, &fork, json.RejectUnknownMembers(true)); err != nil {
-			return nil, err
-		}
-		return p.replyAfter(func(ctx context.Context) error {
-			return writeForkCheckout(ctx, git, fork, filepath.Join(scratch, forkIndex))
-		}), nil
+		defer parent.Close()
+		return syncTaskDirectory(parent)
+	case errors.Is(err, os.ErrExist):
+		return joinLease(ctx, directory)
 	default:
-		return nil, errors.New("workspace: unknown task write")
+		return err
 	}
 }
 
-func (p taskWritePlan) replyAfter(run func(context.Context) error) taskWriteExecution {
-	return func(ctx context.Context) ([]byte, error) { return p.Success, run(ctx) }
+type releaseWrite struct {
+	Change  taskChange       `json:"change"`
+	Removal *checkoutRemoval `json:"removal,omitzero"`
+}
+
+type checkoutRemoval struct {
+	GitDirectory string `json:"gitDirectory"`
+	Checkout     string `json:"checkout"`
+	ExpectedHead string `json:"expectedHead"`
+	WorkspaceID  string `json:"workspaceId"`
+}
+
+func (w releaseWrite) validate() error {
+	r := w.Removal
+	if !filepath.IsAbs(w.Change.Manifest) ||
+		r != nil && (!isLinkedGitDirectory(r.GitDirectory) || !filepath.IsAbs(r.Checkout) || !validTaskSHA(r.ExpectedHead)) {
+		return errors.New("workspace: a release requires absolute paths, a linked Git directory and the expected HEAD")
+	}
+	return nil
+}
+
+func (w releaseWrite) run(ctx context.Context, host taskWriteHost) ([]byte, error) {
+	return w.Change.commit(host, func(progress *taskProgress) error { return w.remove(ctx, host.git, progress) })
+}
+
+func (w releaseWrite) remove(ctx context.Context, git taskGit, progress *taskProgress) error {
+	r := w.Removal
+	if r == nil {
+		return nil
+	}
+	if progress.at(w.Change.Started) {
+		if _, err := os.Lstat(r.Checkout); errors.Is(err, os.ErrNotExist) {
+			// Git deletes the registration after the files, so nothing else is left.
+			if err := os.RemoveAll(r.GitDirectory); err != nil {
+				return errors.Join(operation.ErrOutcomePending, err)
+			}
+			return nil
+		}
+		if err := r.restore(ctx, git); err != nil {
+			return errors.Join(work.ErrTaskWorktreeChanged, err)
+		}
+	}
+	if err := r.requireClean(ctx, git); err != nil {
+		return err
+	}
+	if err := progress.advance(w.Change.Started); err != nil {
+		return err
+	}
+	common := filepath.Dir(filepath.Dir(r.GitDirectory))
+	removeErr := git.RemoveWorktree(ctx, common, r.GitDirectory, r.Checkout, r.ExpectedHead)
+	if _, err := os.Lstat(r.GitDirectory); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return errors.Join(work.ErrTaskWorktreeChanged, removeErr, r.restore(ctx, git))
+}
+
+func (r checkoutRemoval) requireClean(ctx context.Context, git taskGit) error {
+	if _, err := os.Lstat(r.Checkout); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	id, err := repository.DirectoryID(r.Checkout)
+	if err != nil || id != r.WorkspaceID {
+		return work.ErrTaskWorktreeChanged
+	}
+	status, err := git.output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
+	if err != nil {
+		return errors.Join(work.ErrTaskWorktreeChanged, err)
+	}
+	if len(status) != 0 {
+		return work.ErrTaskWorktreeBusy
+	}
+	return nil
+}
+
+// A stopped removal has deleted some files, and perhaps the link to their
+// registration. The index still holds them, and a file that is there is kept.
+func (r checkoutRemoval) restore(ctx context.Context, backend taskGit) error {
+	if _, err := os.Lstat(r.Checkout); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	link, err := os.OpenFile(filepath.Join(r.Checkout, git.MetadataDirectory), os.O_WRONLY|os.O_CREATE|os.O_EXCL, filesystem.PrivateFileMode)
+	if err == nil {
+		_, writeErr := fmt.Fprintf(link, "gitdir: %s\n", r.GitDirectory)
+		err = errors.Join(writeErr, link.Close())
+	}
+	if err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	// It exits with a failure when a file differs, which the caller's own check reports.
+	_, err = backend.Command.At(ctx, r.Checkout, "checkout-index", "--all", "--quiet")
+	return err
 }

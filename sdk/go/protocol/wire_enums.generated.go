@@ -250,16 +250,6 @@ func (DraftUnavailable) wireEnumValues() []string {
 	}
 }
 
-func (EffectState) wireEnumValues() []string {
-	return []string{
-		string(EffectPrepared),
-		string(EffectDispatched),
-		string(EffectConfirmed),
-		string(EffectFailed),
-		string(EffectUnknown),
-	}
-}
-
 func (ExportFormat) wireEnumValues() []string {
 	return []string{
 		string(ExportArchive),
@@ -512,11 +502,9 @@ func (MCPTransport) wireEnumValues() []string {
 
 func (MaintenanceState) wireEnumValues() []string {
 	return []string{
-		string(MaintenancePrepared),
 		string(MaintenanceRestoring),
 		string(MaintenanceCommitted),
 		string(MaintenanceFailed),
-		string(MaintenanceNeedsReconciliation),
 	}
 }
 
@@ -997,8 +985,6 @@ func (TreeState) wireEnumValues() []string {
 		string(TreeHandingOff),
 		string(TreeReleasing),
 		string(TreeReleased),
-		string(TreeFailed),
-		string(TreeNeedsReconciliation),
 	}
 }
 

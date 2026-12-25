@@ -64,11 +64,9 @@ func registerRuntimeValues(s *Shapes) {
 		{Field: "retryAfterMs", Kind: ConstraintPositive},
 		{Field: "retryAfterMs", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
 		{Field: "field", Kind: ConstraintPattern, Value: `^(/([^~/]|~[01])*)+$`},
-		{Field: "effects", Kind: ConstraintNonEmptyItems},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.CommandDecision](), Constraints: []FieldConstraint{
 		{Field: "retryAfterMs", Kind: ConstraintPositive},
-		{Field: "effects", Kind: ConstraintNonEmptyItems},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.CommandLookup](), Constraints: []FieldConstraint{
 		{Field: "key", Kind: ConstraintNonEmpty}, {Field: "retryAfterMs", Kind: ConstraintPositive},

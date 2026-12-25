@@ -27,17 +27,12 @@ export const fr: Record<string, string> = {
   "state.handingOff": "Indexation",
   "state.releasing": "Libération",
   "state.released": "Libéré",
-  "state.failed": "Échec de la création",
-  "state.needsReconciliation": "À vérifier",
   "state.missing": "Dossier absent",
   "state.setupFailed": "Échec de la préparation",
   "about.preparing": "Sa commande de préparation est encore en cours.",
   "about.handingOff": "Ses modifications sont en cours d’indexation.",
   "about.releasing": "Son dossier est en cours de suppression.",
   "about.released": "Cet arbre de travail a été libéré.",
-  "about.failed": "Cet arbre de travail n’a pas pu être créé.",
-  "about.needsReconciliation":
-    "Flame n’a pas pu confirmer la dernière opération Git ici. Exécutez git worktree list dans le dépôt pour retrouver son dossier.",
   "about.missing":
     "Le dossier n’existe plus, ou autre chose a pris sa place. Libérez l’arbre de travail pour effacer sa trace.",
   back: "Retour aux arbres de travail",
