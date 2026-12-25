@@ -112,6 +112,25 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
         <>
           <FilterBar
             label={t("controls.label")}
+            lists={
+              <SegmentedControl
+                aria-label={t("signal.label")}
+                value={signal}
+                onValueChange={setSignal}
+              >
+                {SIGNALS.map((name) => (
+                  <SegmentedControl.Item key={name} value={name}>
+                    {t(`signal.${name}`)}
+                    {found && (
+                      <span style={{ color: token.color.muted }}>
+                        {"\u2002"}
+                        {fmt.count(found[name].length)}
+                      </span>
+                    )}
+                  </SegmentedControl.Item>
+                ))}
+              </SegmentedControl>
+            }
             search={
               <SearchField
                 ref={input}
@@ -146,25 +165,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                 </Tooltip.Button>
               </>
             }
-          >
-            <SegmentedControl
-              aria-label={t("signal.label")}
-              value={signal}
-              onValueChange={setSignal}
-            >
-              {SIGNALS.map((name) => (
-                <SegmentedControl.Item key={name} value={name}>
-                  {t(`signal.${name}`)}
-                  {found && (
-                    <span style={{ color: token.color.muted }}>
-                      {"\u2002"}
-                      {fmt.count(found[name].length)}
-                    </span>
-                  )}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
-          </FilterBar>
+          ></FilterBar>
           {error && (
             <Notice
               status="danger"

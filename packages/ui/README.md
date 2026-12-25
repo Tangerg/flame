@@ -171,8 +171,10 @@ drops only the task it was opened for. Compose a `Modal` for something to read.
 ## Lists of records
 
 `FilterBar` opens the page. Its first line holds the search and the action that
-adds a record. Choices that narrow the list are its children and take the next
-line. Those rarely used go in a `FilterMenu`, whose `label` says how many apply.
+adds a record. A `SegmentedControl` that chooses among several lists comes
+before them, in `lists`. Choices that narrow the list are its children and take
+the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
+many apply.
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
 

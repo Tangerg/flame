@@ -824,18 +824,23 @@ export function Toolbar({
 }
 export function FilterBar({
   label,
+  lists,
   search,
   actions,
   children,
 }: {
   label: string;
+  /** Chooses among several lists. It comes first, as it decides what is searched. */
+  lists?: ReactNode;
   search: ReactNode;
   actions?: ReactNode;
+  /** What narrows the list further. */
   children?: ReactNode;
 }) {
   return (
     <SurfaceContext value>
       <div role="group" aria-label={label} {...stylex.props(styles.filters)}>
+        {lists}
         <div {...stylex.props(styles.filterLead)}>
           <div {...stylex.props(styles.filterSearch)}>{search}</div>
           {actions && (

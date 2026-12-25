@@ -85,6 +85,23 @@ export function Skills({ context, locale }: PluginComponentProps) {
       controls={
         <FilterBar
           label={t("controls.label")}
+          lists={
+            <SegmentedControl
+              aria-label={t("section.label")}
+              disabled={lists?.off}
+              value={section}
+              onValueChange={skills.setSection}
+            >
+              {SECTIONS.map((value) => (
+                <SegmentedControl.Item key={value} value={value}>
+                  {t(`section.${value}`)}
+                  {value === "proposals" && waiting > 0 && (
+                    <RecordMeta>{waiting}</RecordMeta>
+                  )}
+                </SegmentedControl.Item>
+              ))}
+            </SegmentedControl>
+          }
           search={
             <SearchField
               ref={field}
@@ -96,23 +113,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
               onValueChange={setSearch}
             />
           }
-        >
-          <SegmentedControl
-            aria-label={t("section.label")}
-            disabled={lists?.off}
-            value={section}
-            onValueChange={skills.setSection}
-          >
-            {SECTIONS.map((value) => (
-              <SegmentedControl.Item key={value} value={value}>
-                {t(`section.${value}`)}
-                {value === "proposals" && waiting > 0 && (
-                  <RecordMeta>{waiting}</RecordMeta>
-                )}
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl>
-        </FilterBar>
+        ></FilterBar>
       }
       opened={
         opened && {
