@@ -1,4 +1,5 @@
 import type { Request } from "@flame/runtime-client/wire";
+import { type HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
 import {
   selectOpeningUserMessage,
   type AgentRunOutcome,
@@ -123,10 +124,10 @@ export function buildTranscriptRows(
   return { rows, cache };
 }
 
-/** The rows up to the message that opened a Run, which waits for its reply again. */
-export function resentTranscriptRows(
+/** The rows before a Run, and the message that opened it if that waits for its reply again. */
+export function rewrittenTranscriptRows(
   rows: readonly TranscriptRow[],
-  runId: string,
+  { runId, resending }: HistoryRewrite,
 ): readonly TranscriptRow[] | null {
   const message = selectOpeningUserMessage(
     rows.map((row) => row.message),
@@ -134,8 +135,9 @@ export function resentTranscriptRows(
   );
   if (!message) return null;
   const index = rows.findIndex((row) => row.message === message);
+  const kept = rows.slice(0, index);
   const { facts } = rows[index]!;
-  return [...rows.slice(0, index), { message, facts, runOwner: { kind: "unassigned" } }];
+  return resending ? [...kept, { message, facts, runOwner: { kind: "unassigned" } }] : kept;
 }
 
 function selectTranscriptMessages(view: AgentSessionView): Message[] {

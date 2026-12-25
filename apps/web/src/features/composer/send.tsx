@@ -63,7 +63,7 @@ function SendButton() {
   );
 
   const showStop = opening || root.running || root.status === "waiting" || stopping;
-  const steering = root.running && hasInput;
+  const steering = root.running && !stopping && hasInput;
   const sendEnabled = canSend && hasInput;
   const disabled = showStop ? !opening && (!stop || stopping) : !sendEnabled;
   const shortcut = bindings.find(

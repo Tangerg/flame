@@ -155,7 +155,7 @@ export interface AgentSessionViewPort {
   useActiveRun(runId: string | null): AgentRunView | null;
   usePlan(): AgentSessionView["plan"];
   useOpenSet(): AgentSessionView["openSet"];
-  useCurrentRootRunning(): boolean;
+  useSupplementedRunId(): string | null;
   useRunOpening(): boolean;
   useMessageUnderWay(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;

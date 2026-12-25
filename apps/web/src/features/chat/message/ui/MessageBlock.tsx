@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
 import { type FileChange } from "@/features/agent/public/messagePresentation";
-import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
   memo,
   useCallback,
@@ -285,18 +284,11 @@ function MessageBlockInner({
     [sessionId, msg, isRunning, editInComposer, confirmDraftReplacement],
   );
 
-  const rowKey = messageRowKey(msg);
-  const visibleMaterialOwner = useMemo(
-    () => new MessageVisibleMaterialOwner(sessionId, rowKey),
-    [rowKey, sessionId],
-  );
+  const [visibleMaterialOwner] = useState(() => new MessageVisibleMaterialOwner());
   const acceptedActionMaterialization = messageActionMaterialization(row);
-  const visibleMaterialGeneration =
-    acceptedActionMaterialization === "active" ? visibleMaterialOwner : row;
   const actionMaterialization = useVisibleActionMaterialization(
     visibleMaterialOwner,
     acceptedActionMaterialization,
-    visibleMaterialGeneration,
   );
   const terminalRun = row.terminalRun;
   // A Run stopped or failed before its answer ends on commentary, which then needs the reply actions.
@@ -428,7 +420,7 @@ function MessageBlockInner({
     <MessageContext.Provider value={messageContext}>
       <MessageVisibleMaterialProvider
         owner={visibleMaterialOwner}
-        generation={visibleMaterialGeneration}
+        source={acceptedActionMaterialization}
       >
         <MessageContextMenu msg={msg} label={roleLabel} disabled={!closesReply}>
           {messageColumn}

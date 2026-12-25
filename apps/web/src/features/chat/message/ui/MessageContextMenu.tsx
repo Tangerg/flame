@@ -37,6 +37,7 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
   const t = useT();
   const { messages } = useNotifications();
   const agentAccess = useAgent();
+  const composerAccess = useComposer();
   return (
     <ContextMenu.SubmenuTrigger>
       <ContextMenu.Item>
@@ -47,14 +48,14 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
       <ContextMenu.Popover placement="right top">
         <ContextMenu.Menu>
           <ContextMenu.Item
-            onClick={() => restoreCheckpoint(messages, agentAccess, msg, "history")}
+            onClick={() => restoreCheckpoint(messages, agentAccess, composerAccess, msg, "history")}
           >
             <Icon name="message-clock" />
             <Label>{t("msgActions.restoreConversation")}</Label>
           </ContextMenu.Item>
           {options.restoreFiles && (
             <ContextMenu.Item
-              onClick={() => restoreCheckpoint(messages, agentAccess, msg, "files")}
+              onClick={() => restoreCheckpoint(messages, agentAccess, composerAccess, msg, "files")}
             >
               <Icon name="folder-clock" />
               <Label>{t("msgActions.restoreFiles")}</Label>
@@ -62,7 +63,9 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
           )}
           {options.restoreBoth && (
             <ContextMenu.Item
-              onClick={() => restoreCheckpoint(messages, agentAccess, msg, "historyAndFiles")}
+              onClick={() =>
+                restoreCheckpoint(messages, agentAccess, composerAccess, msg, "historyAndFiles")
+              }
             >
               <Icon name="history" />
               <Label>{t("msgActions.restoreBoth")}</Label>

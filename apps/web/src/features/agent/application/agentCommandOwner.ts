@@ -4,6 +4,12 @@ import { RetirableTaskCohort } from "@/lib/taskQueue";
 import { tupleKey } from "@/lib/tupleKey";
 
 const AGENT_COMMAND_OWNER = "agent_command_owner";
+/** A history on its way back to before a Run, whose message may be sent again. */
+export interface HistoryRewrite {
+  readonly runId: string;
+  readonly resending: boolean;
+}
+
 interface SessionRollbackLease {
   isCurrent(): boolean;
   /** The message of the Run sent again now stands in the rewritten history. */
@@ -30,7 +36,7 @@ export function createAgentCommands() {
 
   class AgentCommandOwner {
     readonly #forks = new Map<string, { sessionId: string; flight: Promise<unknown> }>();
-    readonly #rollbacks = new Map<string, { resendingRunId: string | null }>();
+    readonly #rollbacks = new Map<string, { rewrite: HistoryRewrite | null }>();
     readonly #effects = new Set<AgentCommandEffect>();
     readonly #steers = new Map<string, UnansweredSteer>();
     readonly #retiredError = new GenerationRetiredError(AGENT_COMMAND_OWNER);
@@ -78,17 +84,17 @@ export function createAgentCommands() {
 
     beginSessionRollback(
       sessionId: string,
-      resendingRunId: string | null = null,
+      rewrite: HistoryRewrite | null,
     ): SessionRollbackLease | null {
       this.assertCurrent();
       if (this.#rollbacks.has(sessionId)) return null;
-      const rollback = { resendingRunId };
+      const rollback = { rewrite };
       this.#rollbacks.set(sessionId, rollback);
       notify();
       return {
         isCurrent: () => this.isCurrent(),
         resent: () => {
-          rollback.resendingRunId = null;
+          rollback.rewrite = null;
           notify();
         },
         release: () => {
@@ -106,8 +112,8 @@ export function createAgentCommands() {
       );
     }
 
-    resendingRunId(sessionId: string): string | null {
-      return this.#rollbacks.get(sessionId)?.resendingRunId ?? null;
+    historyRewrite(sessionId: string): HistoryRewrite | null {
+      return this.#rollbacks.get(sessionId)?.rewrite ?? null;
     }
 
     serializeSessionEdit<T>(sessionId: string, execute: () => Promise<T>): Promise<T> {
@@ -211,8 +217,8 @@ export function createAgentCommands() {
     isChangingHistory(sessionId: string) {
       return agentCommandPublication.current()?.isChangingHistory(sessionId) ?? false;
     },
-    resendingRunId(sessionId: string) {
-      return agentCommandPublication.current()?.resendingRunId(sessionId) ?? null;
+    historyRewrite(sessionId: string) {
+      return agentCommandPublication.current()?.historyRewrite(sessionId) ?? null;
     },
     subscribe(observe: () => void) {
       observers.add(observe);

@@ -212,6 +212,38 @@ function useViewportGeometry(
   return overflowing;
 }
 
+// The browser moves a reader at the end up when the viewport gets taller or the
+// content shorter. When a row then grows in the same frame, Legend takes that for
+// the reader leaving the end.
+function useEndHeldThroughLayout(list: ReadingListHandle | null) {
+  useLayoutEffect(() => {
+    const viewport = list?.getScrollableNode();
+    if (!list || !viewport) return;
+    const measure = () => ({
+      top: viewport.scrollTop,
+      height: viewport.clientHeight,
+      content: viewport.scrollHeight,
+    });
+    let end = measure();
+    const read = () => {
+      const now = measure();
+      if (now.content - now.top - now.height <= 1) end = now;
+    };
+    viewport.addEventListener("scroll", read, { passive: true });
+    const stop = list.getState().listen("isFollowingEnd", (following) => {
+      if (following) return;
+      const now = measure();
+      const moved = now.height > end.height || now.content < end.content;
+      if (moved && now.top < end.top)
+        queueMicrotask(() => void list.scrollToEnd({ animated: false }));
+    });
+    return () => {
+      viewport.removeEventListener("scroll", read);
+      stop();
+    };
+  }, [list]);
+}
+
 function focusedControlBounds(
   control: HTMLElement,
   row: HTMLElement,
@@ -499,6 +531,7 @@ export function ReadingList<T>({
     fitContent && visible,
     trackScrollEdges && visible,
   );
+  useEndHeldThroughLayout(list);
   const hasScrollStop = !fitContent || overflowing;
   const renderedAll = useRef(renderAll);
   const [selected, setSelected] = useState<string[]>([]);
@@ -533,10 +566,22 @@ export function ReadingList<T>({
         : true;
   const following = allowFollow && followsEnd;
   const [composing, setComposing] = useState<string | null>(null);
-  const focusOwner = useRef<{ key: string; target: EventTarget | null } | null>(
-    null,
-  );
+  const focusOwner = useRef<{ key: string; target: Element } | null>(null);
   const retainFocusVisibility = useRef(true);
+  const releaseFocus = useCallback(() => {
+    focusOwner.current = null;
+    setFocused(null);
+    setComposing(null);
+  }, []);
+  // WebKit reports no blur when the focused element is removed.
+  useEffect(() => {
+    if (!focused || !root.current) return;
+    const observer = new MutationObserver(() => {
+      if (focusOwner.current?.target.isConnected === false) releaseFocus();
+    });
+    observer.observe(root.current, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [focused, releaseFocus]);
   const publish = useEffectEvent(
     (value: ReadingListHandle, atEnd: boolean | undefined) =>
       onFollowChange?.(value, atEnd),
@@ -662,9 +707,7 @@ export function ReadingList<T>({
       }
       if (focusOwner.current?.target === (event?.target ?? owner.activeElement))
         return;
-      focusOwner.current = null;
-      setFocused(null);
-      setComposing(null);
+      releaseFocus();
     };
     const focusLost = (event: FocusEvent) => {
       // Clicking a non-focusable surface can leave without a matching focusin.
@@ -681,7 +724,7 @@ export function ReadingList<T>({
       owner.removeEventListener("focusout", focusLost);
       if (frame !== undefined) view?.cancelAnimationFrame(frame);
     };
-  }, [list, rowSelector]);
+  }, [list, rowSelector, releaseFocus]);
   useFocusedControlVisible({
     root,
     rowSelector,

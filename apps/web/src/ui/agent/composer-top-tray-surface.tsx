@@ -19,7 +19,8 @@ const styles = stylex.create({
     WebkitBackdropFilter: "var(--composer-tray-backdrop)",
     backdropFilter: "var(--composer-tray-backdrop)",
   },
-  row: { overflow: "clip" },
+  row: { display: "grid" },
+  fold: { minWidth: 0, minHeight: 0, overflow: "clip" },
   notice: {
     display: "flex",
     alignItems: "center",
@@ -56,14 +57,16 @@ export function AgentTrayRow({ shown, children }: { shown: boolean; children: Re
   return (
     <AnimatePresence initial={false}>
       {shown && (
+        // Animating the height lays the closed row out once to measure it, which moves the
+        // conversation above.
         <motion.div
-          initial={{ height: 0 }}
-          animate={{ height: "auto" }}
-          exit={{ height: 0 }}
+          initial={{ gridTemplateRows: "0fr" }}
+          animate={{ gridTemplateRows: "1fr" }}
+          exit={{ gridTemplateRows: "0fr" }}
           transition={disclosureTransition}
           {...stylex.props(styles.row)}
         >
-          {children}
+          <div {...stylex.props(styles.fold)}>{children}</div>
         </motion.div>
       )}
     </AnimatePresence>

@@ -58,6 +58,8 @@ export function resendRun(
   restoreType: HistoryEditScope = "history",
 ): Promise<void> {
   const recoverDraft = composerAccess.captureDraftRecovery(sessionId);
+  // The reply leaves the page along with the button that has the focus.
+  composerAccess.focus();
   return agentAccess
     .regenerateSessionRun(sessionId, runId, restoreType)
     .then((result) => {
@@ -135,11 +137,14 @@ export function editAndRerunMessage(
 export function restoreCheckpoint(
   notifications: NotificationFeed,
   agentAccess: AgentAccess,
+  composerAccess: ComposerAccess,
   msg: Message,
   restoreType: RollbackScope,
 ): void {
   const conversation = agentAccess.activeAgentConversation();
   if (!conversation || !canRollbackMessage(msg, conversation.messages)) return;
+  // The message leaves the page along with the menu that has the focus.
+  if (restoreType !== "files") composerAccess.focus();
   void agentAccess
     .rollbackSessionFromMessage(conversation.sessionId, msg, restoreType, false)
     .then((rollback) => {

@@ -94,8 +94,11 @@ export function createAgentViewSelectors(
     return selectCurrentRootRun(view)?.status === "running";
   }
 
-  function useCurrentRootRunning(): boolean {
-    return useActiveAgentView(currentRootRunning);
+  function useSupplementedRunId(): string | null {
+    return useActiveAgentView((view) => {
+      const run = selectCurrentRootRun(view);
+      return run?.status === "running" && !run.stopping ? run.id : null;
+    });
   }
 
   function useActiveEntry(select: (entry: AgentSessionViewEntry) => boolean): boolean {
@@ -220,7 +223,7 @@ export function createAgentViewSelectors(
     useToolCalls: () => useActiveAgentView((view) => view.toolCalls),
     usePlan: () => useActiveAgentView((view) => view.plan),
     useOpenSet: () => useActiveAgentView((view) => view.openSet),
-    useCurrentRootRunning,
+    useSupplementedRunId,
     useRunOpening,
     useMessageUnderWay,
     subscribeAnySessionRunning,

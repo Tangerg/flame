@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { useIsCurrentRootRunning } from "@/features/agent/public/run";
+import { useTurnTakesSupplements } from "@/features/agent/public/run";
 import { autoUpdate, flip, offset, shift, size, useFloating } from "@floating-ui/react-dom";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
@@ -775,12 +775,12 @@ export function ComposerEditor({
 }) {
   const access = useComposer();
   const t = useT();
-  const running = useIsCurrentRootRunning();
+  const supplements = useTurnTakesSupplements();
   const { warningId, waiting } = use(ComposerCapabilities);
   const placeholder = t(
     waiting
       ? "composer.placeholder.waiting"
-      : running
+      : supplements
         ? "composer.placeholder.steer"
         : "composer.placeholder",
   );

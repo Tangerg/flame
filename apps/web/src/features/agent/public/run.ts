@@ -2,11 +2,11 @@ export {
   useActiveSessionProblem,
   useActiveRun,
   useCurrentRootMaterial,
-  useIsCurrentRootRunning,
   useIsRunOpening,
   useRunCancellationPending,
   useStopCurrentRootRun,
   useStopHeld,
+  useTurnTakesSupplements,
 } from "@/features/agent/application/run/runReadModel";
 export { CurrentRootMaterial } from "@/features/agent/application/run/runReadModel";
 export {

@@ -119,10 +119,12 @@ export function bindAgentSession(
     }
     reportSynchronizationFailure(error);
   }
+  // What was read stays on the page until the next watch has it anew. A sent message keeps
+  // its row that way.
   function resetObservation() {
     recordSessionEvent("reset");
     stopObservation();
-    store().replaceServerScope([sessionId]);
+    store().retireProjectionGeneration([sessionId]);
   }
   async function observe(rebuildingGap = false): Promise<boolean> {
     stopObservation();
@@ -173,6 +175,7 @@ export function bindAgentSession(
           if (event.reset) {
             resetObservation();
             if (event.reset.canReload) void observe();
+            else store().replaceServerScope([sessionId]);
             return;
           }
           if (event.change) {

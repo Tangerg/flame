@@ -19,7 +19,10 @@ import {
 import { synchronizeRewrittenSessionView } from "@/features/agent/application/session/synchronizeRewrittenSessionView";
 import { type AgentSessionViewEntry } from "@/features/agent/application/session/sessionAccess";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
-import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
+import {
+  type AgentCommandOwner,
+  type HistoryRewrite,
+} from "@/features/agent/application/agentCommandOwner";
 
 type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
 
@@ -59,7 +62,9 @@ export function rollbackSessionFromMessage(
   restoreType: RollbackScope = "history",
   handoff = true,
 ) {
-  return withSessionRollback(agentAccess, sessionId, async (owner) => {
+  const rewrite = restoreType === "files" ? null : { runId, resending: false };
+  return withSessionRollback(agentAccess, sessionId, rewrite, async (owner) => {
+    const replaced = agentAccess.view.getSession(sessionId)?.view.historyId ?? null;
     const rollback = await rollbackBeforeRun(
       agentAccess,
       owner,
@@ -70,8 +75,12 @@ export function rollbackSessionFromMessage(
       handoff,
     );
     if (rollback.status !== "committed") return rollback;
-    const { restoredHistoryId, ...opening } = rollback;
-    void refreshAfterRollback(agentAccess, owner, sessionId, restoredHistoryId);
+    const { restoredHistoryId: restored, ...opening } = rollback;
+    const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restored);
+    if (refreshed && rewrite)
+      await owner.run((signal) =>
+        restoredOnPage(agentAccess, sessionId, { restored, replaced }, signal),
+      );
     return opening;
   });
 }
@@ -101,12 +110,13 @@ export function regenerateSessionRun(
       draftId: rollback.draftId,
       acknowledge: rollback.acknowledge,
     } as const;
+    const history = { restored: restoredHistoryId, replaced };
     const session =
       refreshed &&
       (await owner.run((signal) =>
-        sessionOnPage(agentAccess, sessionId, { restored: restoredHistoryId, replaced }, signal),
+        restoredOnPage(agentAccess, sessionId, history, signal, ({ actions }) => actions !== null),
       ));
-    if (!session) return unsent;
+    if (!session || !session.actions) return unsent;
     const root = selectCurrentRootRun(session.view);
     if (root && root.status !== "finished") return unsent;
     const { send } = session.actions;
@@ -123,30 +133,27 @@ export function regenerateSessionRun(
     rollback.acknowledge?.();
     return { status: "submitted" };
   };
-  return withSessionRollback<SessionRegenerationResult>(agentAccess, sessionId, resend, runId);
+  return withSessionRollback(agentAccess, sessionId, { runId, resending: true }, resend);
 }
 
-type SessionOnPage = AgentSessionViewEntry & {
-  readonly actions: NonNullable<AgentSessionViewEntry["actions"]>;
-};
-
 /**
- * The Session once it shows its restored history and takes messages. Null when that history is not
- * coming any more: the reader has left the page, or another client has rewritten it as well.
+ * The Session once it shows its restored history. Null when that is not coming any more: the
+ * reader has left the page, or another client has rewritten the history as well.
  */
-async function sessionOnPage(
+async function restoredOnPage(
   { state, view }: AgentDependencies,
   sessionId: string,
   history: { restored: string | undefined; replaced: string | null },
   signal: AbortSignal,
-): Promise<SessionOnPage | null> {
-  const { promise, resolve } = Promise.withResolvers<SessionOnPage | null>();
+  ready: (session: AgentSessionViewEntry) => boolean = () => true,
+): Promise<AgentSessionViewEntry | null> {
+  const { promise, resolve } = Promise.withResolvers<AgentSessionViewEntry | null>();
   const check = () => {
     const session = view.getSession(sessionId);
     if (!session || state.getActiveSessionId() !== sessionId) return resolve(null);
-    const { actions, view: shown } = session;
-    if (!actions || !shown.historyId || shown.historyId === history.replaced) return;
-    resolve(shown.historyId === history.restored ? { ...session, actions } : null);
+    const { historyId } = session.view;
+    if (!historyId || historyId === history.replaced || !ready(session)) return;
+    resolve(historyId === history.restored ? session : null);
   };
   const leave = [view.subscribeSessions(check), state.subscribeActiveSessionId(check)];
   try {
@@ -161,11 +168,11 @@ async function sessionOnPage(
 async function withSessionRollback<T>(
   agentAccess: AgentDependencies,
   sessionId: string,
+  rewrite: HistoryRewrite | null,
   execute: (owner: AgentCommandOwner, resent: () => void) => Promise<T>,
-  resendingRunId?: string,
 ): Promise<T | RollbackRefusal> {
   const owner = agentAccess.commands.current();
-  const lease = owner.beginSessionRollback(sessionId, resendingRunId);
+  const lease = owner.beginSessionRollback(sessionId, rewrite);
   if (!lease) return { status: "inFlight" };
   try {
     const result = await execute(owner, lease.resent);

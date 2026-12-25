@@ -1,4 +1,3 @@
-import { tupleKey } from "@/lib/tupleKey";
 import {
   createContext,
   type ReactNode,
@@ -9,74 +8,37 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
-type VisibleMaterialToken = symbol;
 
-type VisibleMaterialGeneration = object;
-
-interface VisibleProjection {
-  generation: VisibleMaterialGeneration;
-  settled: boolean;
-}
-
+/** Whether every text of a message is on the page in full. */
 export class MessageVisibleMaterialOwner {
-  readonly identity: string;
-  readonly #projections = new Map<VisibleMaterialToken, VisibleProjection>();
+  readonly #shown = new Map<symbol, boolean>();
   readonly #listeners = new Set<() => void>();
-  #revision: object = {};
 
-  constructor(sessionId: string, messageId: string) {
-    this.identity = tupleKey(sessionId, messageId);
+  observe(text: symbol, shown: boolean): void {
+    this.#change(() => this.#shown.set(text, shown));
   }
 
-  observe(
-    token: VisibleMaterialToken,
-    generation: VisibleMaterialGeneration,
-    settled: boolean,
-  ): void {
-    const current = this.#projections.get(token);
-    if (current?.generation === generation && current.settled === settled) return;
-    const wasActive = this.#projectionsOwnActiveMaterial(generation);
-    this.#projections.set(token, { generation, settled });
-    if (wasActive !== this.#projectionsOwnActiveMaterial(generation)) this.#publish();
+  retire(text: symbol): void {
+    this.#change(() => this.#shown.delete(text));
   }
 
-  retire(token: VisibleMaterialToken): void {
-    if (!this.#projections.delete(token)) return;
-    this.#publish();
-  }
+  readonly allShown = (): boolean => this.#shown.values().every(Boolean);
 
-  actionsMaterialization(
-    source: MessageActionMaterialization,
-    generation: VisibleMaterialGeneration,
-  ): MessageActionMaterialization {
-    return source === "active" || this.#projectionsOwnActiveMaterial(generation)
-      ? "active"
-      : "settled";
-  }
-
-  #projectionsOwnActiveMaterial(generation: VisibleMaterialGeneration): boolean {
-    for (const projection of this.#projections.values()) {
-      if (projection.generation !== generation || !projection.settled) return true;
-    }
-    return false;
-  }
-
-  subscribe = (listener: () => void): (() => void) => {
+  readonly subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   };
 
-  snapshot = (): object => this.#revision;
-
-  #publish(): void {
-    this.#revision = {};
-    for (const listener of this.#listeners) listener();
+  #change(apply: () => void): void {
+    const before = this.allShown();
+    apply();
+    if (before !== this.allShown()) for (const listener of this.#listeners) listener();
   }
 }
 
 interface MessageVisibleMaterialContextValue {
   owner: MessageVisibleMaterialOwner;
-  generation: VisibleMaterialGeneration;
+  source: MessageActionMaterialization;
 }
 
 const MessageVisibleMaterialContext = createContext<MessageVisibleMaterialContextValue | null>(
@@ -85,14 +47,10 @@ const MessageVisibleMaterialContext = createContext<MessageVisibleMaterialContex
 
 export function MessageVisibleMaterialProvider({
   owner,
-  generation,
+  source,
   children,
-}: {
-  owner: MessageVisibleMaterialOwner;
-  generation: VisibleMaterialGeneration;
-  children: ReactNode;
-}) {
-  const material = useMemo(() => ({ owner, generation }), [generation, owner]);
+}: MessageVisibleMaterialContextValue & { children: ReactNode }) {
+  const material = useMemo(() => ({ owner, source }), [owner, source]);
   return (
     <MessageVisibleMaterialContext.Provider value={material}>
       {children}
@@ -103,21 +61,18 @@ export function MessageVisibleMaterialProvider({
 export function useVisibleActionMaterialization(
   owner: MessageVisibleMaterialOwner,
   source: MessageActionMaterialization,
-  generation: VisibleMaterialGeneration,
 ): MessageActionMaterialization {
-  useSyncExternalStore(owner.subscribe, owner.snapshot, owner.snapshot);
-  return owner.actionsMaterialization(source, generation);
+  const shown = useSyncExternalStore(owner.subscribe, owner.allShown);
+  return shown ? source : "active";
 }
 
-export function useVisibleTextMaterial(settled: boolean): void {
+export function useVisibleTextMaterial(shown: boolean): void {
   const material = use(MessageVisibleMaterialContext);
-  const [token] = useState<VisibleMaterialToken>(() => Symbol("visible-text-material"));
-
-  useLayoutEffect(() => {
-    if (!material) return;
-    material.owner.observe(token, material.generation, settled);
-  }, [material, settled, token]);
-
+  const [text] = useState(() => Symbol("visible-text-material"));
   const owner = material?.owner;
-  useLayoutEffect(() => () => owner?.retire(token), [owner, token]);
+  // What is shown while the message is being written says nothing about its last words.
+  const complete = shown && material?.source === "settled";
+
+  useLayoutEffect(() => owner?.observe(text, complete), [owner, complete, text]);
+  useLayoutEffect(() => () => owner?.retire(text), [owner, text]);
 }

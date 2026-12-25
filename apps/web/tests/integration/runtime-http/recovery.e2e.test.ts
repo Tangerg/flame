@@ -1172,16 +1172,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     if (!userItemId) throw new Error("the Run did not acknowledge its opening message");
 
     const refreshing = Promise.withResolvers<void>();
-    let committed = false;
+    let rewinding = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (committed && (method === "sessions.snapshot" || method === "sessions.watch")) {
+      if (rewinding && (method === "sessions.snapshot" || method === "sessions.watch")) {
         refreshing.resolve();
         return new Response(null, { status: 500 });
       }
-      const response = await fetch(url, init);
-      if (method === "history.rollback") committed = true;
-      return response;
+      // The Session can be read again before the reply to the rollback arrives.
+      if (method === "history.rollback") rewinding = true;
+      return fetch(url, init);
     });
     const { agent, notifications, dispose } = await openWebConversation(
       fixture.baseUrl,
@@ -1301,14 +1301,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
     await awaitRun(fixture.client, run);
 
-    let committed = false;
+    let rewinding = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (committed && (method === "sessions.snapshot" || method === "sessions.watch"))
+      if (rewinding && (method === "sessions.snapshot" || method === "sessions.watch"))
         return new Response(null, { status: 500 });
-      const response = await fetch(url, init);
-      if (method === "history.rollback") committed = true;
-      return response;
+      // The Session can be read again before the reply to the rollback arrives.
+      if (method === "history.rollback") rewinding = true;
+      return fetch(url, init);
     });
     const web = await openWebConversation(fixture.baseUrl, client, sessionId);
     // Node has no database for the drafts of a window. This composer keeps them in memory.

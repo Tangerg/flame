@@ -1,16 +1,17 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useState } from "react";
 import { messageRowKey, type Message } from "@/features/agent/public/sessionView";
 import {
   loadEarlierSessionHistory,
   type EarlierHistoryRead,
 } from "@/features/agent/application/session/earlierHistory";
 
+import { type HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
 import {
-  resentTranscriptRows,
+  rewrittenTranscriptRows,
   type TranscriptRow,
 } from "@/features/agent/application/conversation/transcriptRows";
-import { useActiveSessionId } from "@/features/agent/application/session/activeSession";
+import { useHistoryRewrite } from "@/features/agent/application/session/activeSession";
 
 export function useActiveConversationMessages(): Message[] {
   const agentAccess = useAgentDependencies();
@@ -37,30 +38,29 @@ interface Transcript {
 }
 
 /**
- * What a reader sees of the conversation. Sending a Run again rewrites the history, which
- * for a moment has neither the old reply nor the message; the message stays in place.
+ * What a reader sees of the conversation. While its history is taken back, that is already
+ * what will be left of it, with a message that is sent again in its old place.
  */
 export function useActiveTranscript(): Transcript {
-  const { commands, view } = useAgentDependencies();
-  const sessionId = useActiveSessionId();
+  const { view } = useAgentDependencies();
+  const rewrite = useHistoryRewrite();
   const rows = view.useTranscriptRows();
   const historyId = view.useHistoryId();
   const hasEarlier = view.useEarlierHistoryCursor() !== null;
-  const runId = useSyncExternalStore(commands.subscribe, () => commands.resendingRunId(sessionId));
-  const [held, setHeld] = useState<{ runId: string; transcript: Transcript | null }>();
+  const [held, setHeld] = useState<{ rewrite: HistoryRewrite; transcript: Transcript | null }>();
   const [resumed, setResumed] = useState<{ historyId: string | null; readingId: string | null }>();
   const readingId = resumed?.historyId === historyId ? resumed.readingId : historyId;
-  if (runId !== (held?.runId ?? null)) {
-    const resent = runId && resentTranscriptRows(rows, runId);
+  if (rewrite !== (held?.rewrite ?? null)) {
+    const left = rewrite && rewrittenTranscriptRows(rows, rewrite);
     setHeld(
-      runId
-        ? { runId, transcript: resent ? { rows: resent, historyId, hasEarlier, readingId } : null }
+      rewrite
+        ? { rewrite, transcript: left ? { rows: left, historyId, hasEarlier, readingId } : null }
         : undefined,
     );
     const shown = held?.transcript;
-    const last = shown && messageRowKey(shown.rows.at(-1)!.message);
-    if (rows.some(({ message }) => messageRowKey(message) === last))
-      setResumed({ historyId, readingId: shown!.readingId });
+    const last = shown?.rows.at(-1)?.message;
+    if (shown && last && rows.some(({ message }) => messageRowKey(message) === messageRowKey(last)))
+      setResumed({ historyId, readingId: shown.readingId });
   }
   return held?.transcript ?? { rows, historyId, hasEarlier, readingId };
 }

@@ -12,10 +12,10 @@ export async function synchronizeRewrittenSessionView(
   // That watch cannot own the read which admits the replacement Run.
   const replace =
     entry.synchronize &&
+    entry.actions &&
     restoredHistoryId &&
-    entry.view.historyId &&
     entry.view.historyId !== restoredHistoryId;
-  if (replace) agentAccess.view.replaceServerScope([sessionId]);
+  if (replace) agentAccess.view.retireProjectionGeneration([sessionId]);
   const committed = entry.synchronize
     ? await entry.synchronize(replace ? "replace-live" : "after-live")
     : Boolean(

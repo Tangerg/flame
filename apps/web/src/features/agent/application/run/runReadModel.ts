@@ -84,10 +84,11 @@ export function useActiveRun(runId: string | null): AgentRunView | null {
   return useAgentDependencies().view.useActiveRun(runId);
 }
 
-export function useIsCurrentRootRunning(): boolean {
-  const agentAccess = useAgentDependencies();
-
-  return agentAccess.view.useCurrentRootRunning();
+/** What is written now joins the turn under way. One that stops leaves its place to the next. */
+export function useTurnTakesSupplements(): boolean {
+  const runId = useAgentDependencies().view.useSupplementedRunId();
+  const stopRequested = useStopRequested(runId);
+  return runId !== null && !stopRequested;
 }
 
 export function useIsRunOpening(): boolean {

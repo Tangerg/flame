@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { type HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { sessionPlace, type SessionPlace } from "@/features/agent/application/session/sessionPlace";
 import {
@@ -45,6 +47,13 @@ export function useDraftOpening(): boolean {
 export function useConversationKey(): string {
   const { state } = useAgentDependencies();
   return state.conversationKey(state.useActiveSessionId());
+}
+
+/** What this window is doing to the active Session's history. */
+export function useHistoryRewrite(): HistoryRewrite | null {
+  const { commands } = useAgentDependencies();
+  const sessionId = useActiveSessionId();
+  return useSyncExternalStore(commands.subscribe, () => commands.historyRewrite(sessionId));
 }
 
 export function useObserveActiveSession(): void {
