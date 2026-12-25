@@ -62,7 +62,13 @@ const styles = stylex.create({
     textWrap: "pretty",
   },
   centeredSub: { maxWidth: "min(100%,32ch)" },
-  action: { marginTop: layout.labelGap },
+  action: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: layout.controlGap,
+    marginTop: layout.labelGap,
+  },
+  centeredAction: { justifyContent: "center" },
 });
 
 const ROOT = {
@@ -109,7 +115,13 @@ export function EmptyState({
           {sub}{" "}
         </div>
       )}
-      {action && <div {...stylex.props(styles.action)}>{action}</div>}
+      {action && (
+        <div
+          {...stylex.props(styles.action, centered && styles.centeredAction)}
+        >
+          {action}
+        </div>
+      )}
     </>
   );
   if (!centered) {

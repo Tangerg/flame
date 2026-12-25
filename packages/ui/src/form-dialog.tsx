@@ -1,14 +1,12 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "./button";
 import { caretToEnd } from "./focus";
-import { isImeKey } from "./keyboard";
+import {
+  FIELD_CONTROL,
+  refusedControl,
+  submitFromAnywhere,
+} from "./form-attempt";
 import { Modal, type ModalContainerProps } from "./modal";
 import { color, space, type } from "./tokens.stylex";
 
@@ -20,25 +18,13 @@ const styles = stylex.create({
   secondary: { "--ghost-hang": 1, marginInlineEnd: "auto" },
 });
 
-const CONTROL =
-  ':is(input,textarea,button,[tabindex]):not(:disabled,[tabindex="-1"])';
-const FIRST_FIELD = `[data-slot="form-field"] ${CONTROL}`;
-const REFUSED_FIELD = '[data-slot="form-field"][data-invalid]';
-
-/** In a refused group, the control that the refusal is about. */
-function refusedControl(body: HTMLElement | null) {
-  const field = body?.querySelector(REFUSED_FIELD);
-  return (
-    field?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-    field?.querySelector<HTMLElement>(CONTROL)
-  );
-}
+const FIRST_FIELD = `[data-slot="form-field"] ${FIELD_CONTROL}`;
 
 export interface FormDialogProps {
   open: boolean;
   title: ReactNode;
   description?: ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   /** What became of the last attempt, unless a field says so itself. */
   feedback?: ReactNode;
   /** The fields. */
@@ -114,19 +100,6 @@ export function FormDialog({
     if (field instanceof HTMLTextAreaElement) caretToEnd(field);
     return field ?? true;
   };
-
-  function submitFromAnywhere(event: KeyboardEvent<HTMLFormElement>) {
-    if (
-      event.key !== "Enter" ||
-      !(event.metaKey || event.ctrlKey) ||
-      isImeKey(event.nativeEvent) ||
-      // React also delivers the keys pressed in a popup of the form.
-      !event.currentTarget.contains(event.target as Node)
-    )
-      return;
-    event.preventDefault();
-    event.currentTarget.requestSubmit();
-  }
 
   return (
     <Modal

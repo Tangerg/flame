@@ -240,6 +240,11 @@ const styles = stylex.create({
       maxWidth: "32rem",
     },
   },
+  xl: {
+    "@layer components": {
+      maxWidth: "48rem",
+    },
+  },
   cover: {
     "@layer components": {
       height: "100%",
@@ -369,7 +374,7 @@ const styles = stylex.create({
   },
 });
 export interface ModalVariants {
-  size?: "xs" | "sm" | "md" | "lg" | "cover" | "full";
+  size?: "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
   variant?: "transparent" | "opaque" | "blur";
   scroll?: "inside" | "outside";
 }

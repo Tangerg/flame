@@ -12,7 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BackButton } from "./back-button";
-import { handoffFocus, useFocusReturn } from "./focus";
+import { caretToEnd, handoffFocus, useFocusReturn } from "./focus";
 import { isImeKey } from "./keyboard";
 import {
   Panel,
@@ -170,8 +170,11 @@ export function RecordPanel({
     if (opened) {
       openedFrom(opened.row ?? region);
       // Whoever opened the panel with the record decides where the focus goes.
-      if (before)
-        (opened.initialFocus?.current ?? region).focus({ preventScroll: true });
+      if (before) {
+        const place = opened.initialFocus?.current ?? region;
+        place.focus({ preventScroll: true });
+        if (place instanceof HTMLTextAreaElement) caretToEnd(place);
+      }
     } else if (before?.id !== undefined) {
       // An answer can close the record after its reader has gone elsewhere.
       const { activeElement, body: page } = region.ownerDocument;

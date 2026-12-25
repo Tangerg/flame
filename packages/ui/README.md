@@ -131,9 +131,9 @@ what the setting is for beside its control. A `SettingGroup` does so for
 several controls that keep their own names. Both take the messages of a
 `FormField`.
 
-Wrap the fields of a page in a `form` whose primary action is the submit
-button, so Enter saves. A view has one `primary` action. Its others are
-`tertiary`, or `ghost` in a toolbar or a row.
+Wrap the fields of a page in a `Form` whose primary action is the submit
+button. It takes Enter and the focus as a `FormDialog` does. A view has one
+`primary` action. Its others are `tertiary`, or `ghost` in a toolbar or a row.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
@@ -154,7 +154,8 @@ the work can outlast the dialog, report it in `feedback` and pass `disabled`
 instead, so the user can leave. A refused `FormField` takes the focus by
 itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
 outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
-such as a test of what was entered.
+such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
+wide enough for the lines of a log or a table.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.

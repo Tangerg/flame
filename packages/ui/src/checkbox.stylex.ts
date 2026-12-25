@@ -1,6 +1,7 @@
 import type { Checkbox } from "@base-ui/react/checkbox";
 import * as stylex from "@stylexjs/stylex";
 import { checkmarkClass, controlStyles } from "./control.styles";
+import { edge, surface } from "./tokens.stylex";
 
 export const checkbox = stylex.defineMarker();
 
@@ -36,22 +37,22 @@ const styles = stylex.create({
       position: "relative",
       display: "inline-grid",
       placeItems: "center",
+      placeContent: "center",
       flexShrink: 0,
       width: "1rem",
       height: "1rem",
       overflow: "hidden",
       borderRadius: "calc(var(--radius) * 0.75)",
       borderStyle: "solid",
-      borderWidth: "var(--field-border-width, var(--border-width))",
+      borderWidth: edge.control,
       borderColor: {
-        default: "var(--field-border)",
-        [stylex.when.ancestor(":hover", checkbox)]: "var(--field-border-hover)",
+        default: surface.controlEdge,
+        [stylex.when.ancestor(":hover", checkbox)]: "var(--muted)",
       },
-      backgroundColor: "var(--field-background, var(--default))",
+      backgroundColor: surface.canvas,
       boxShadow: {
-        default: "var(--field-shadow)",
         [stylex.when.ancestor(":focus-visible", checkbox)]:
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus), var(--field-shadow)",
+          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       transition:
         "background-color 200ms var(--ease-out), border-color 200ms var(--ease-out)",
@@ -59,7 +60,7 @@ const styles = stylex.create({
         content: '""',
         position: "absolute",
         inset: 0,
-        borderRadius: "calc(var(--radius) * 0.75)",
+        borderRadius: `calc(var(--radius) * 0.75 - ${edge.control})`,
         backgroundColor: {
           default: "var(--checkbox-mark)",
           [stylex.when.ancestor(":hover", checkbox)]:
@@ -74,17 +75,26 @@ const styles = stylex.create({
   },
   marked: {
     "@layer components": {
-      borderColor: "transparent",
+      borderColor: {
+        default: "var(--checkbox-mark)",
+        [stylex.when.ancestor(":hover", checkbox)]:
+          "var(--checkbox-mark-hover)",
+      },
+      backgroundColor: {
+        default: "var(--checkbox-mark)",
+        [stylex.when.ancestor(":hover", checkbox)]:
+          "var(--checkbox-mark-hover)",
+      },
       color: "var(--accent-foreground)",
       "::before": { opacity: 1, scale: 1 },
     },
   },
   invalidEmpty: {
     "@layer components": {
-      outline: "1px solid var(--danger)",
+      borderColor: "var(--danger)",
       boxShadow: {
         [stylex.when.ancestor(":focus-visible", checkbox)]:
-          "0 0 0 2px var(--danger), var(--field-shadow)",
+          "0 0 0 2px var(--danger)",
       },
     },
   },

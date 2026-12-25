@@ -4,11 +4,11 @@ import { FormField } from "./form";
 import { TextArea } from "./text-field";
 import { vocab } from "./vocabulary";
 
-const styles = stylex.create({ editor: { maxHeight: "40dvh" } });
+const styles = stylex.create({ editor: { maxHeight: "50dvh" } });
 
 export interface TextEditorDialogProps extends Omit<
   FormDialogProps,
-  "children" | "initialFocus" | "title"
+  "children" | "initialFocus" | "size" | "title"
 > {
   title: string;
   /** Only when it says more than the title, which names the field otherwise. */
@@ -46,7 +46,8 @@ export function TextEditorDialog({
     />
   );
   return (
-    <FormDialog {...dialog}>
+    // Literal text has lines of its own, which should not break again.
+    <FormDialog {...dialog} size={literal ? "xl" : "lg"}>
       <FormField label={label} error={error}>
         {field}
       </FormField>

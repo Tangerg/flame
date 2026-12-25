@@ -1,11 +1,20 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import * as stylex from "@stylexjs/stylex";
-import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "./control-surface";
 import { descriptionVariants } from "./description.styles";
 import { fieldErrorVariants } from "./field-error.styles";
+import { refusedControl, submitFromAnywhere } from "./form-attempt";
 import { Metadata } from "./panel";
+import { useSharedRef } from "./shared-ref";
 import { color, layout, space, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({
@@ -207,14 +216,39 @@ export function FormActions({
   );
 }
 
+/**
+ * Fields among the content of a page, and the one command that uses them. A field
+ * that refuses what was entered takes the focus.
+ */
 export function Form({
   children,
   className,
+  ref,
+  onKeyDown,
+  onSubmit,
   ...props
 }: ComponentPropsWithRef<"form">) {
+  const form = useRef<HTMLFormElement>(null);
+  const [attempts, setAttempts] = useState(0);
+  useLayoutEffect(() => {
+    if (attempts > 0) refusedControl(form.current)?.focus();
+  }, [attempts]);
   const styled = stylex.props(styles.form);
   return (
-    <form {...props} {...styled} className={clsx(styled.className, className)}>
+    <form
+      {...props}
+      ref={useSharedRef(form, ref)}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        submitFromAnywhere(event);
+      }}
+      onSubmit={(event) => {
+        setAttempts((count) => count + 1);
+        onSubmit?.(event);
+      }}
+      {...styled}
+      className={clsx(styled.className, className)}
+    >
       {children}
     </form>
   );
