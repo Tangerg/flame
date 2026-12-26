@@ -9,10 +9,6 @@ import (
 )
 
 func registerSessionConditions(s *Shapes) {
-	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.WatchStart](), Variants: []VariantSpec{
-		{Tag: string(protocol.WatchSnapshot), Required: []string{"view"}},
-		{Tag: string(protocol.WatchReplay), Required: []string{"after"}},
-	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Action](), Rules: []ConditionalRule{
 		{RequiredAny: []string{"condition", "reason"}},
 		{When: whenPresent("condition"), Forbidden: []string{"reason"}},
@@ -30,13 +26,8 @@ func registerSessionConditions(s *Shapes) {
 }
 
 func registerSessionValues(s *Shapes) {
-	nonEmpty[protocol.SessionView](s, "cursor")
 	nonEmpty[protocol.Action](s, "condition", "reason")
 	nonEmpty[protocol.PreviewEnd](s, "previewId", "itemId")
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ViewChange](), Constraints: []FieldConstraint{
-		{Field: "previous", Kind: ConstraintNonEmpty}, {Field: "cursor", Kind: ConstraintNonEmpty},
-		{Field: "invalidate", Kind: ConstraintUniqueItems}, {Field: "invalidItems", Kind: ConstraintUniqueItems}, {Field: "invalidItems", Kind: ConstraintNonEmptyItems},
-	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PreviewDelta](), Constraints: []FieldConstraint{
 		{Field: "previewId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty},
 		wideField("offset"), {Field: "text", Kind: ConstraintNonEmpty},
@@ -78,7 +69,6 @@ func registerSessionValues(s *Shapes) {
 }
 
 func registerPlanValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetPlanRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Plan](), Constraints: requiredResourceIdentity("sessionId")})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.PlanStep](),

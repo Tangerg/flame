@@ -66,12 +66,6 @@ func (db *database) indexInput(ctx context.Context, sessionID identity.SessionID
 	return nil
 }
 
-func (s *SessionStores) LastInputSequence(ctx context.Context, id identity.SessionID) (int64, error) {
-	var through int64
-	err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(max(seq),0) FROM session_inputs WHERE session_id=?`, id).Scan(&through)
-	return through, err
-}
-
 func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
 		if err := s.sessions.checkHistory(ctx, q.SessionID, q.HistoryID); err != nil {
@@ -116,23 +110,22 @@ func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identit
 }
 
 func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
-	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.command_key,CASE WHEN ? THEN i.archived_body END,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
+	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.command_key,i.archived_body,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
         FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
         LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
-        WHERE i.session_id=? AND i.seq>? AND r.parent_run_id=''`
-	material := !q.ItemID.IsZero() || q.IncludeBlocks
-	args := []any{material, q.SessionID, q.After}
-	if q.Through > 0 {
-		query += " AND i.seq<=?"
-		args = append(args, q.Through)
-	}
+        WHERE i.session_id=? AND r.parent_run_id=''`
+	args := []any{q.SessionID}
 	if !q.ItemID.IsZero() {
 		query += " AND i.item_id=?"
 		args = append(args, q.ItemID)
 	}
-	if !q.RootRunID.IsZero() {
-		query += " AND i.run_id=?"
-		args = append(args, q.RootRunID)
+	if len(q.UnappliedBy) > 0 {
+		roots, err := idList(q.UnappliedBy)
+		if err != nil {
+			return nil, err
+		}
+		query += " AND h.item_id IS NULL AND i.run_id IN (SELECT value FROM json_each(?))"
+		args = append(args, roots)
 	}
 	rows, err := s.db.connection(ctx).QueryContext(ctx, query+" ORDER BY i.seq", args...)
 	if err != nil {
@@ -157,26 +150,17 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		if applied.Valid {
 			input.AppliedAt = time.Unix(0, applied.Int64).UTC()
 		}
-		if q.Disposition != "" && input.Disposition() != q.Disposition {
-			continue
-		}
 		if archived != nil {
 			input.Blocks = *archived
 		}
 		inputs = append(inputs, input)
 		keys = append(keys, key)
-		if q.Limit > 0 && len(inputs) == q.Limit {
-			break
-		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
-	}
-	if !material {
-		return inputs, nil
 	}
 	for index := range inputs {
 		input := &inputs[index]

@@ -72,12 +72,7 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 	start, _, _ := s.startAction(ctx, entry)
 	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
 	if entry.ActiveRoot != nil {
-		control := s.runStreams.ControlState(entry.ActiveRoot.Run)
-		current.Active = new(s.presentWork(ctx, *entry.ActiveRoot, control))
-		card.Activity = protocol.SessionStatus(entry.CurrentActivity(control))
-	}
-	if entry.LastRoot != nil {
-		current.Latest = new(s.presentWork(ctx, *entry.LastRoot, runs.ControlState{}))
+		card.Activity = protocol.SessionStatus(entry.CurrentActivity(s.runStreams.ControlState(*entry.ActiveRoot)))
 	}
 	if entry.Goal != nil {
 		goal, err := presentGoal(*entry.Goal, entry.HistoryID)
@@ -87,7 +82,7 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 		current.Goal = goal
 	}
 	if state, authored := entry.Plan.Authored(); authored {
-		current.Plan = new(presentPlanRef(card.ID, state.Snapshot()))
+		current.Plan = presentPlan(card.ID, state.Snapshot())
 	}
 	if entry.Maintenance != nil {
 		current.Maintenance = new(presentMaintenance(*entry.Maintenance))
@@ -106,16 +101,28 @@ func presentSessionModel(model flamemodel.Selection) protocol.SessionModel {
 	return protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()}
 }
 
-func (s *Handler) presentWork(ctx context.Context, record sessions.RunRecord, control runs.ControlState) protocol.Run {
+func (s *Handler) presentRuns(ctx context.Context, records []sessions.RunRecord) []protocol.Run {
+	out := make([]protocol.Run, len(records))
+	for i, record := range records {
+		out[i] = s.presentRun(ctx, record)
+	}
+	return out
+}
+
+func (s *Handler) presentRun(ctx context.Context, record sessions.RunRecord) protocol.Run {
 	value := record.Run
-	lineage := value.Lineage()
+	lineage, control := value.Lineage(), s.runStreams.ControlState(value)
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
 		OpeningItemID: record.OpeningItemID.String(), GoalID: value.GoalIncarnationID().String(),
 		Status: presentRunStatus(value.State()), Stopping: control.Stopping, Recovering: control.Recovering,
 		CreatedAt: value.CreatedAt(), FinishedAt: value.FinishedAt(),
-		Model: presentSessionModel(value.ModelSelection()),
+		Model: presentSessionModel(value.ModelSelection()), Usage: presentUsage(record.Usage.Summary),
+		ActiveMS: strconv.FormatInt(value.ActiveDuration().Milliseconds(), 10),
+	}
+	if tokens := record.Usage.ContextTokens; tokens > 0 {
+		out.ContextTokens = strconv.FormatInt(tokens, 10)
 	}
 	if record.Background != nil {
 		out.Background = new(presentTrigger(*record.Background))

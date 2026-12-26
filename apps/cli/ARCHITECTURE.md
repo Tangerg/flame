@@ -73,11 +73,11 @@ refused with the folder to move away.
 ## Reattaching to a Run
 
 [Recovery](internal/application/agent/run/recovery.go) follows a Session
-snapshot and its committed changes through `sessions.watch`. Apply each
-batch with `SessionView.Apply` before projecting a new boundary. Check
-the original Session and root. Read the full transcript when a bounded
-window cannot establish the boundary. Reconnect with a fresh baseline.
-Execution can continue while observation is disconnected.
+through `sessions.watch`. The [Session reader](internal/adapter/runtimebinding/snapshot.go)
+applies each change to its view and projects it without another read. Check
+the original Session and root. Read the full transcript when the first page
+does not hold the whole Run. Reconnect with a new watch. Execution can
+continue while observation is disconnected.
 
 [Conversation](internal/domain/conversation) retains the accepted view
 and member identities. Completed Items replace previews by identity.

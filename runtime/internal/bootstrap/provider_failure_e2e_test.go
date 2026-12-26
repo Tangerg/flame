@@ -57,7 +57,7 @@ func TestUnansweredRunPreservesCompletedModelCall(t *testing.T) {
 				ended.Run.Outcome.Problem.Code != test.code {
 				t.Fatalf("Run outcome = %+v, want failure %s", ended.Run.Outcome, test.code)
 			}
-			if used := ended.Usage; used.Calls != 1 || used.Completed != 1 || used.Tokens == nil || used.Tokens.Input != "7" || used.Tokens.Output != "2" {
+			if used := ended.Run.Usage; used.Calls != 1 || used.Completed != 1 || used.Tokens == nil || used.Tokens.Input != "7" || used.Tokens.Output != "2" {
 				t.Fatalf("Run lost what its model call used: %+v", ended)
 			}
 			calls := api.modelCalls(t, started.SessionKey, started.RunID)
@@ -68,7 +68,7 @@ func TestUnansweredRunPreservesCompletedModelCall(t *testing.T) {
 				(test.partial == "" && call.FirstOutputMS != nil) {
 				t.Fatalf("completed model call = %+v", call)
 			}
-			items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+			items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -188,11 +188,11 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	current := awaitBoundary(t, events, "the task whose subtask lost its reply").Info.Current
-	if current.Latest == nil || current.Latest.Outcome == nil || current.Latest.Outcome.Kind != runoutcome.Completed {
-		t.Fatalf("a lost subtask reply ended its task: %+v", current.Latest)
+	info := awaitBoundary(t, events, "the task whose subtask lost its reply").Info
+	if last := info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+		t.Fatalf("a lost subtask reply ended its task: %+v", last)
 	}
-	if len(current.Unresolved) != 0 || !current.Start.Allowed() {
+	if current := info.Current; len(current.Unresolved) != 0 || !current.Start.Allowed() {
 		t.Fatalf("a lost subtask reply holds the session: %+v, start = %+v", current.Unresolved, current.Start)
 	}
 	runs, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})

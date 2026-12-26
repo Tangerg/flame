@@ -47,8 +47,8 @@ func (r *Runtime) GetSession(ctx context.Context, request protocol.GetSessionReq
 func (r *Runtime) GetSessionSnapshot(ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
 	return r.invoke[protocol.GetSessionSnapshotRequest, *protocol.SessionView](ctx, delivery.Name("sessions.snapshot"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.WatchStart, iter.Seq2[protocol.SessionEvent, error], error) {
-	return r.invokeStream[protocol.WatchSessionRequest, *protocol.WatchStart, protocol.SessionEvent](ctx, delivery.Name("sessions.watch"), request, protocol.CommandOptions{})
+func (r *Runtime) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
+	return r.invokeStream[protocol.WatchSessionRequest, *protocol.SessionView, protocol.SessionEvent](ctx, delivery.Name("sessions.watch"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) CreateSession(ctx context.Context, request protocol.CreateSessionRequest, options protocol.CommandOptions) (*protocol.SessionInfo, error) {
 	return r.invoke[protocol.CreateSessionRequest, *protocol.SessionInfo](ctx, delivery.Name("sessions.create"), request, options)
@@ -128,20 +128,14 @@ func (r *Runtime) ListRequests(ctx context.Context, request protocol.ListRequest
 func (r *Runtime) GetRequest(ctx context.Context, request protocol.GetRequestRequest) (*protocol.Request, error) {
 	return r.invoke[protocol.GetRequestRequest, *protocol.Request](ctx, delivery.Name("requests.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) OpenRequestSet(ctx context.Context, request protocol.OpenSetRequest) (*protocol.AnswerSet, error) {
-	return r.invoke[protocol.OpenSetRequest, *protocol.AnswerSet](ctx, delivery.Name("requests.openSet"), request, protocol.CommandOptions{})
-}
 func (r *Runtime) PreviewApproval(ctx context.Context, request protocol.PreviewRequest) (*protocol.ApprovalPreview, error) {
 	return r.invoke[protocol.PreviewRequest, *protocol.ApprovalPreview](ctx, delivery.Name("requests.preview"), request, protocol.CommandOptions{})
-}
-func (r *Runtime) GetPlan(ctx context.Context, request protocol.GetPlanRequest) (*protocol.Plan, error) {
-	return r.invoke[protocol.GetPlanRequest, *protocol.Plan](ctx, delivery.Name("plans.get"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) GetItem(ctx context.Context, request protocol.GetItemRequest) (*protocol.Item, error) {
 	return r.invoke[protocol.GetItemRequest, *protocol.Item](ctx, delivery.Name("items.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListItems(ctx context.Context, request protocol.ListItemsRequest) (*protocol.Page[protocol.Item], error) {
-	return r.invoke[protocol.ListItemsRequest, *protocol.Page[protocol.Item]](ctx, delivery.Name("items.list"), request, protocol.CommandOptions{})
+func (r *Runtime) ListItems(ctx context.Context, request protocol.ListItemsRequest) (*protocol.ItemPage, error) {
+	return r.invoke[protocol.ListItemsRequest, *protocol.ItemPage](ctx, delivery.Name("items.list"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) GetItemResult(ctx context.Context, request protocol.GetItemRequest) (*protocol.ResultRecord, error) {
 	return r.invoke[protocol.GetItemRequest, *protocol.ResultRecord](ctx, delivery.Name("items.result"), request, protocol.CommandOptions{})
@@ -151,9 +145,6 @@ func (r *Runtime) ListItemResults(ctx context.Context, request protocol.ListResu
 }
 func (r *Runtime) GetInput(ctx context.Context, request protocol.GetInputRequest) (*protocol.InputRecord, error) {
 	return r.invoke[protocol.GetInputRequest, *protocol.InputRecord](ctx, delivery.Name("inputs.get"), request, protocol.CommandOptions{})
-}
-func (r *Runtime) ListInputs(ctx context.Context, request protocol.ListInputsRequest) (*protocol.Page[protocol.Delivery], error) {
-	return r.invoke[protocol.ListInputsRequest, *protocol.Page[protocol.Delivery]](ctx, delivery.Name("inputs.list"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) CreateTask(ctx context.Context, request protocol.CreateTaskRequest, options protocol.CommandOptions) (*protocol.TaskTree, error) {
 	return r.invoke[protocol.CreateTaskRequest, *protocol.TaskTree](ctx, delivery.Name("tasks.create"), request, options)

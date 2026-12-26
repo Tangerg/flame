@@ -17,6 +17,27 @@
     "rootRunId": "run_02",
     "stopping": false,
     "recovering": false,
+    "usage": {
+      "calls": 3,
+      "completed": 2,
+      "failed": 1,
+      "unknown": 0,
+      "reported": 2,
+      "priced": 2,
+      "tokens": {
+        "input": "1200",
+        "output": "340",
+        "cacheRead": "0",
+        "cacheWrite": "0",
+        "reasoning": "0"
+      },
+      "cost": {
+        "currency": "USD",
+        "amount": "0.021"
+      }
+    },
+    "activeMs": "12400",
+    "contextTokens": "1100",
     "actions": {
       "cancel": {
         "reason": "run_finished"
@@ -27,25 +48,6 @@
       "respond": {
         "reason": "run_finished"
       }
-    }
-  },
-  "usage": {
-    "calls": 3,
-    "completed": 2,
-    "failed": 1,
-    "unknown": 0,
-    "reported": 2,
-    "priced": 2,
-    "tokens": {
-      "input": "1200",
-      "output": "340",
-      "cacheRead": "0",
-      "cacheWrite": "0",
-      "reasoning": "0"
-    },
-    "cost": {
-      "currency": "USD",
-      "amount": "0.021"
     }
   },
   "effects": [
@@ -64,6 +66,5 @@
   "requiredFeatures": [],
   "requiredCount": 0,
   "options": {},
-  "activeMs": "12400",
   "localCallsUsed": 3
 }

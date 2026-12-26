@@ -34,10 +34,9 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 			catalog.Topics = append(catalog.Topics, topic.Clone())
 		}
 	}
-	watch, _ := parameters.(protocol.WatchSessionRequest)
-	position := watch.After
-	if opened, ok := acknowledgement.(*protocol.WatchStart); ok && opened.View != nil {
-		position = opened.View.Cursor
+	var session protocol.SessionKey
+	if opened, ok := acknowledgement.(*protocol.SessionView); ok {
+		session = opened.Info.Key()
 	}
 	return func(yield func(any, error) bool) {
 		fail := func(err error) {
@@ -72,19 +71,9 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 				}
 			case protocol.SessionEvent:
 				terminal = event.Reset != nil
-				if change := event.Change; change != nil {
-					if change.Info != nil && change.Info.ID != watch.SessionID {
-						fail(invalidRemote("session change belongs to another session"))
-						return
-					}
-					if change.Cursor == position {
-						continue
-					}
-					if change.Previous != position {
-						fail(ErrSessionGap)
-						return
-					}
-					position = change.Cursor
+				if event.Change != nil && event.Change.Info.Key() != session {
+					fail(invalidRemote("session change belongs to another session"))
+					return
 				}
 			case protocol.PluginStreamEvent:
 				terminal = event.Result != nil
@@ -134,8 +123,8 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 const rpcSSEEvent = "rpc"
 
 func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType reflect.Type) (any, error) {
-	if frame.Event != rpcSSEEvent {
-		return nil, invalidRemote("unexpected sse event type")
+	if frame.Event != rpcSSEEvent || frame.IDSet {
+		return nil, invalidRemote("unexpected sse metadata")
 	}
 	message, err := protocol.DecodeRPCMessage(frame.Data)
 	if err != nil {
@@ -147,7 +136,7 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType re
 	}
 	if notification.Method == notificationStreamError {
 		terminal, err := protocol.DecodeStreamError(notification.Params)
-		if err != nil || frame.IDSet || requestID != "" && terminal.Failure.RequestID != "" && terminal.Failure.RequestID != requestID {
+		if err != nil || requestID != "" && terminal.Failure.RequestID != "" && terminal.Failure.RequestID != requestID {
 			return nil, invalidRemote("invalid stream failure")
 		}
 		return nil, terminal
@@ -157,25 +146,25 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType re
 		switch notification.Method {
 		case notificationSessionPreview:
 			delta, err := decodeRemote[protocol.PreviewDelta](notification.Params)
-			if err != nil || frame.IDSet {
+			if err != nil {
 				return nil, invalidRemote("invalid session preview")
 			}
 			return protocol.SessionEvent{Preview: &delta}, nil
 		case notificationSessionPreviewEnd:
 			end, err := decodeRemote[protocol.PreviewEnd](notification.Params)
-			if err != nil || frame.IDSet {
+			if err != nil {
 				return nil, invalidRemote("invalid session preview boundary")
 			}
 			return protocol.SessionEvent{PreviewEnd: &end}, nil
 		case notificationSessionChange:
 			change, err := decodeRemote[protocol.ViewChange](notification.Params)
-			if err != nil || !frame.IDSet || frame.ID != change.Cursor {
-				return nil, invalidRemote("session change has no matching event id")
+			if err != nil {
+				return nil, invalidRemote("invalid session change")
 			}
 			return protocol.SessionEvent{Change: &change}, nil
 		case notificationSessionReset:
 			reset, err := decodeRemote[protocol.SessionReset](notification.Params)
-			if err != nil || frame.IDSet || reset.Reason == "" {
+			if err != nil || reset.Reason == "" {
 				return nil, invalidRemote("invalid session reset")
 			}
 			return protocol.SessionEvent{Reset: &reset}, nil
@@ -183,9 +172,6 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType re
 			return nil, invalidRemote("unexpected session notification")
 		}
 	case reflect.TypeFor[protocol.ShellEvent]():
-		if frame.IDSet {
-			return nil, invalidRemote("unexpected event id on shell notification")
-		}
 		switch notification.Method {
 		case notificationShellData:
 			value, err := decodeRemote[protocol.ShellData](notification.Params)
@@ -197,30 +183,27 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType re
 			return nil, invalidRemote("unexpected shell notification")
 		}
 	case reflect.TypeFor[protocol.PluginStreamEvent]():
-
-		if !frame.IDSet && frame.ID == "" {
-			switch notification.Method {
-			case notificationPluginChunk:
-				chunk, err := decodeRemote[protocol.PluginChunk](notification.Params)
-				return protocol.PluginStreamEvent{Chunk: &chunk}, err
-			case notificationPluginResult:
-				result, err := decodeRemote[protocol.PluginReply](notification.Params)
-				return protocol.PluginStreamEvent{Result: &result}, err
-			}
+		switch notification.Method {
+		case notificationPluginChunk:
+			chunk, err := decodeRemote[protocol.PluginChunk](notification.Params)
+			return protocol.PluginStreamEvent{Chunk: &chunk}, err
+		case notificationPluginResult:
+			result, err := decodeRemote[protocol.PluginReply](notification.Params)
+			return protocol.PluginStreamEvent{Result: &result}, err
+		default:
+			return nil, invalidRemote("unexpected plugin stream notification")
 		}
-		return nil, invalidRemote("unexpected plugin stream notification")
 	case reflect.TypeFor[protocol.CatalogEvent]():
-		if !frame.IDSet && frame.ID == "" {
-			switch notification.Method {
-			case notificationCatalogInvalidate:
-				invalidate, err := decodeRemote[protocol.Invalidation](notification.Params)
-				return protocol.CatalogEvent{Invalidate: &invalidate}, err
-			case notificationCatalogResync:
-				resync, err := decodeRemote[protocol.CatalogResync](notification.Params)
-				return protocol.CatalogEvent{Resync: &resync}, err
-			}
+		switch notification.Method {
+		case notificationCatalogInvalidate:
+			invalidate, err := decodeRemote[protocol.Invalidation](notification.Params)
+			return protocol.CatalogEvent{Invalidate: &invalidate}, err
+		case notificationCatalogResync:
+			resync, err := decodeRemote[protocol.CatalogResync](notification.Params)
+			return protocol.CatalogEvent{Resync: &resync}, err
+		default:
+			return nil, invalidRemote("unexpected catalog notification")
 		}
-		return nil, invalidRemote("unexpected catalog notification")
 	default:
 		return nil, invalidRemote("unknown operation event type")
 	}

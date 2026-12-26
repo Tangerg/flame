@@ -64,13 +64,25 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		query += " AND h.session_id=? AND s.history_id=?"
 		args = append(args, f.SessionID, f.HistoryID)
 	}
+	if f.Beyond > 0 {
+		query += " AND h.seq>?"
+		args = append(args, f.Beyond)
+	}
 	if f.Through > 0 {
 		query += " AND h.seq<=?"
 		args = append(args, f.Through)
 	}
-	if !f.ItemID.IsZero() {
-		query += " AND h.item_id=?"
-		args = append(args, f.ItemID)
+	if len(f.ItemIDs) > 0 {
+		wanted, err := idList(f.ItemIDs)
+		if err != nil {
+			return err
+		}
+		query += " AND h.item_id IN (SELECT value FROM json_each(?))"
+		args = append(args, wanted)
+	}
+	if f.Open {
+		query += ` AND json_extract(h.payload,'$.status')=? AND h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND finished_at=0)`
+		args = append(args, transcript.ItemRunning, f.SessionID)
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {

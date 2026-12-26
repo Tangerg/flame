@@ -222,13 +222,13 @@ func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string) (*protocol.
 	t.Helper()
 	ctx, stop := context.WithCancel(f.ctx)
 	t.Cleanup(stop)
-	start, events, err := f.runtime.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: sessionID}, Previews: new(false)})
+	opened, events, err := f.runtime.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: sessionID}, Previews: new(false)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &start.View.Info, func(yield func(protocol.SessionView) bool) {
+	return &opened.Info, func(yield func(protocol.SessionView) bool) {
 		defer stop()
-		view := *start.View
+		view := *opened
 		for event, err := range events {
 			if err != nil {
 				t.Fatal(err)
@@ -257,11 +257,8 @@ func liveTarget(info *protocol.SessionInfo) protocol.StartTarget {
 func liveBoundary(t *testing.T, views iter.Seq[protocol.SessionView], runID string, waiting bool) protocol.SessionView {
 	t.Helper()
 	for view := range views {
-		current := view.Info.Current
-		if active := current.Active; waiting && active != nil && active.ID == runID && active.Status == protocol.RunStatusWaiting {
-			return view
-		}
-		if last := current.Latest; last != nil && last.ID == runID && last.Status == protocol.RunStatusFinished {
+		info := view.Info
+		if info.LastRootID == runID || waiting && info.ActiveRootID == runID && info.Activity == protocol.SessionStatusWaiting {
 			return view
 		}
 	}
@@ -283,7 +280,7 @@ func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liv
 		return item.RunID == started.RunID && item.Kind == protocol.ItemCompaction
 	})
 	run := f.getCompletedRun(t, sessionID, started.RunID)
-	if last := view.Info.Current.Latest; last.Outcome == nil || last.Outcome.Kind != run.Run.Outcome.Kind || !last.FinishedAt.Equal(run.Run.FinishedAt) {
+	if last := view.Info.LastRootOutcome; last.Kind != run.Run.Outcome.Kind {
 		t.Fatalf("session boundary disagrees with completed run: %+v, %+v", last, run.Run)
 	}
 	return liveTurn{finalText: f.finalAnswer(t, run.Run), compactionSeen: compactionSeen, run: run}
@@ -339,12 +336,12 @@ func (f liveDeepSeekFixture) finalAnswer(t *testing.T, run protocol.Run) string 
 
 func assertDeepSeekRun(t *testing.T, run *protocol.RunDetail) {
 	t.Helper()
-	if run.Run.Model.Provider != "deepseek" || run.Run.Model.Model == "" || run.Usage.Cost == nil || run.Usage.Cost.Currency != "USD" {
+	if run.Run.Model.Provider != "deepseek" || run.Run.Model.Model == "" || run.Run.Usage.Cost == nil || run.Run.Usage.Cost.Currency != "USD" {
 		t.Fatalf("Run did not use metered DeepSeek: %+v", run)
 	}
-	cost, err := strconv.ParseFloat(run.Usage.Cost.Amount, 64)
+	cost, err := strconv.ParseFloat(run.Run.Usage.Cost.Amount, 64)
 	if err != nil || cost <= 0 {
-		t.Fatalf("missing DeepSeek cost: %+v", run.Usage)
+		t.Fatalf("missing DeepSeek cost: %+v", run.Run.Usage)
 	}
 }
 

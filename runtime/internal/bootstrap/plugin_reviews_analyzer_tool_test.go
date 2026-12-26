@@ -36,7 +36,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 	runID := r.runText(session.ID, "Analyze the open review", fixtureCommandKey("analyze-start"))
 	r.respond(r.reviewApproval(runID), fixtureCommandKey("analyze-approved"))
 
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	var analysis protocol.Item
 	found := false
 	for _, item := range items.Data {

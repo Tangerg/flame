@@ -101,6 +101,20 @@ func (r *runs) abortRun(reason string) {
 	}
 }
 
+// awaitAnswers asks for what the Run waits for, unless a stop is about to end it.
+func (r *runs) awaitAnswers() {
+	r.observeCurrentRunStatus()
+	if r.stopping() {
+		r.prompts.suspend()
+		r.status.active(statusStopping)
+		return
+	}
+	if r.prompts.review == nil {
+		r.openInterrupts(r.execution.conversation.Interrupts())
+	}
+	r.status.note(statusWaitingForAnswers)
+}
+
 func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
 	if pending, found := r.workbench.PendingAnswers(r.session.current.ID); found {
 		if _, given := pending.Decisions(interrupts); given {

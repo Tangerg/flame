@@ -162,6 +162,11 @@ func (s SessionSnapshot) RunByID(id string) (Run, bool) {
 	return Run{}, false
 }
 
+// HasWhole reports whether the transcript begins with a Run or before it.
+func (s SessionSnapshot) HasWhole(run Run) bool {
+	return s.BeforeItems == "" || slices.ContainsFunc(s.Transcript, func(block Block) bool { return block.ID == run.OpeningItemID })
+}
+
 func (s SessionSnapshot) Validate() error {
 	transcript, err := s.validateTranscript()
 	if err != nil {
@@ -343,11 +348,6 @@ func (s SessionSnapshot) validateLifecycle(transcript snapshotTranscript, runs s
 	active := s.Runs[runs.activeIndex]
 	switch active.Status {
 	case protocol.RunStatusRunning:
-		switch s.Session.Status {
-		case protocol.SessionStatusRunning, protocol.SessionStatusStopping, protocol.SessionStatusRecovering:
-		default:
-			return fmt.Errorf("session snapshot: running run has session status %s", s.Session.Status)
-		}
 		if len(s.Interrupts) != 0 {
 			return errors.New("session snapshot: running run carries pending interrupts")
 		}
@@ -365,16 +365,10 @@ func (s SessionSnapshot) validateIdleLifecycle(transcript snapshotTranscript) er
 	if len(s.Interrupts) != 0 {
 		return errors.New("session snapshot: idle session carries pending interrupts")
 	}
-	if s.Session.Status != protocol.SessionStatusIdle {
-		return fmt.Errorf("session snapshot: session status is %s without an active run", s.Session.Status)
-	}
 	return nil
 }
 
 func (s SessionSnapshot) validateWaitingLifecycle(active Run, transcript snapshotTranscript, runs snapshotRuns) error {
-	if s.Session.Status != protocol.SessionStatusWaiting {
-		return fmt.Errorf("session snapshot: waiting run has session status %s", s.Session.Status)
-	}
 	if err := ValidateInterrupts(s.Interrupts); err != nil {
 		return fmt.Errorf("session snapshot: waiting run: %w", err)
 	}

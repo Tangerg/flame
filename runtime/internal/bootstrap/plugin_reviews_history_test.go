@@ -155,7 +155,7 @@ func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, out
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("known history refusal became uncertain execution: %+v", finished)
 	}
-	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	want := generatedJSON(t, reviewOutcome{Type: outcome})
 	calls := 0
 	for _, item := range items.Data {

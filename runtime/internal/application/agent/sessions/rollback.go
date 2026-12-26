@@ -68,7 +68,7 @@ func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boun
 		return complete(ctx, func(tx context.Context) (RollbackResult, error) {
 			// An early stop can leave the opening accepted but unapplied. The
 			// transcript alone cannot reconstruct that draft.
-			records, err := c.material.ReadInputs(tx, InputQuery{SessionID: op.SessionID, HistoryID: op.PriorHistoryID, IncludeBlocks: true})
+			records, err := c.material.ReadInputs(tx, InputQuery{SessionID: op.SessionID, HistoryID: op.PriorHistoryID})
 			if err != nil {
 				return RollbackResult{}, err
 			}

@@ -190,8 +190,8 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := awaitBoundary(t, events, "the assistant answer")
-	if root := view.Info.Current.Latest; root == nil || root.Outcome == nil || root.Outcome.Kind != runoutcome.Completed {
-		t.Fatalf("assistant answer did not complete: current=%+v requests=%+v", view.Info.Current, view.Requests.Data)
+	if last := view.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+		t.Fatalf("assistant answer did not complete: %+v requests=%+v", view.Info, view.Requests)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	release := r.pluginInstallation(installed.ID).Details
@@ -203,7 +203,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 		component.Scope != extension.ComponentScopeSession || component.Placement != extension.ComponentPlacementAssistantBlockRenderer {
 		t.Fatalf("GenUI block: %+v", component)
 	}
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: observed.SessionKey, RunID: observed.RunID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: observed.SessionKey, RunID: observed.RunID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	var details struct {
 		Operation struct {
 			ID      string                    `json:"id"`

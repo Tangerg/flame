@@ -1,75 +1,60 @@
 package protocol
 
 import (
+	"cmp"
+	"maps"
 	"slices"
 	"strings"
 )
 
 func compareDecimal(left, right string) int {
-	if len(left) != len(right) {
-		return len(left) - len(right)
-	}
-	return strings.Compare(left, right)
+	return cmp.Or(cmp.Compare(len(left), len(right)), strings.Compare(left, right))
 }
 
-// Apply constructs a complete, bounded page before advancing the cursor.
-// Detail caches still have to honor the invalidated sections.
+// CompareItems orders the items of a history from the oldest to the newest.
+func CompareItems(a, b Item) int { return compareDecimal(a.Ordinal, b.Ordinal) }
+
+// Apply returns the view that the change leads to.
 func (view SessionView) Apply(change ViewChange) (SessionView, error) {
-	fail := func() (SessionView, error) { return SessionView{}, ErrInvalidResponse }
-	if view.Cursor == "" || change.Previous != view.Cursor || change.Cursor == "" || change.Cursor == view.Cursor {
-		return fail()
+	key := view.Info.Key()
+	if change.Info.Key() != key || slices.ContainsFunc(change.Items, func(item Item) bool { return item.SessionKey != key }) {
+		return SessionView{}, ErrInvalidResponse
 	}
-	if change.Info != nil {
-		if change.Info.ID != view.Info.ID || change.Info.HistoryID != view.Info.HistoryID {
-			return fail()
-		}
-		view.Info = *change.Info
+	revised := ItemPage{Page: Page[Item]{Data: change.Items}, Runs: change.Runs, Inputs: change.Inputs}
+	return SessionView{Info: change.Info, Items: view.Items.join(revised), Requests: change.Requests}, nil
+}
+
+// Extend returns the view with the page of history before it.
+func (view SessionView) Extend(earlier ItemPage) SessionView {
+	view.Items = earlier.join(view.Items)
+	return view
+}
+
+// join adds what was read later. The later page wins, and the earlier one still
+// says where the history goes on.
+func (page ItemPage) join(later ItemPage) ItemPage {
+	items := index(func(item Item) string { return item.ID }, page.Data, later.Data)
+	inputs := index(func(input InputRecord) string { return input.Delivery.UserItemID }, page.Inputs, later.Inputs)
+	// A message that has entered the history is no input any more.
+	maps.DeleteFunc(inputs, func(id string, _ InputRecord) bool { _, entered := items[id]; return entered })
+	runs := index(func(run Run) string { return run.ID }, page.Runs, later.Runs)
+	return ItemPage{
+		Page: Page[Item]{PageContinuation: page.PageContinuation, Data: slices.SortedFunc(maps.Values(items), func(a, b Item) int { return CompareItems(b, a) })},
+		Runs: slices.SortedFunc(maps.Values(runs), func(a, b Run) int {
+			return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
+		}),
+		Inputs: slices.SortedFunc(maps.Values(inputs), func(a, b InputRecord) int {
+			return compareDecimal(a.Delivery.Sequence, b.Delivery.Sequence)
+		}),
 	}
-	if change.Inputs != nil {
-		view.Inputs = *change.Inputs
-	} else if slices.Contains(change.Invalidate, ViewInputs) {
-		return fail()
-	}
-	if change.Requests != nil {
-		view.Requests = *change.Requests
-	} else if slices.Contains(change.Invalidate, ViewRequests) {
-		return fail()
-	}
-	byID := make(map[string]Item, len(view.Items.Data))
-	if !slices.Contains(change.Invalidate, ViewHistory) {
-		for _, item := range view.Items.Data {
-			byID[item.ID] = item
-		}
-	}
-	changed := map[string]bool{}
-	for _, id := range change.InvalidItems {
-		if _, ok := byID[id]; !ok {
-			return fail()
-		}
-		delete(byID, id)
-		changed[id] = true
-	}
-	for _, item := range change.Items {
-		if changed[item.ID] || item.SessionID != view.Info.ID || item.HistoryID != view.Info.HistoryID {
-			return fail()
-		}
-		if old, ok := byID[item.ID]; ok && (old.Ordinal != item.Ordinal || compareDecimal(old.Revision, item.Revision) > 0) {
-			return fail()
-		}
-		changed[item.ID] = true
-		byID[item.ID] = item
-	}
-	items := make([]Item, 0, len(byID))
-	for _, item := range byID {
-		items = append(items, item)
-	}
-	slices.SortFunc(items, func(a, b Item) int { return compareDecimal(b.Ordinal, a.Ordinal) })
-	for i := 1; i < len(items); i++ {
-		if items[i].Ordinal == items[i-1].Ordinal {
-			return fail()
+}
+
+func index[T any](key func(T) string, lists ...[]T) map[string]T {
+	records := map[string]T{}
+	for _, list := range lists {
+		for _, record := range list {
+			records[key(record)] = record
 		}
 	}
-	view.Items = Page[Item]{Data: items, PageContinuation: change.PageContinuation}
-	view.Cursor = change.Cursor
-	return view, nil
+	return records
 }

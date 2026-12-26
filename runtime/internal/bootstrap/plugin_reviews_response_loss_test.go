@@ -68,7 +68,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("committed review was not recovered: %+v", finished)
 	}
-	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	var updateCalls int
 	for _, item := range items.Data {
 		if item.Body.Tool != nil && item.Body.Tool.Name == "reviews_update_review" {

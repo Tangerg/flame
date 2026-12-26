@@ -158,7 +158,7 @@ func TestProcessExitAroundAModelCallLosesOnlyItsRun(t *testing.T) {
 					}
 				}
 				detail, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: root.Key(), RunID: root.ID})
-				if err != nil || !reflect.DeepEqual(detail.Usage, test.want) {
+				if err != nil || !reflect.DeepEqual(detail.Run.Usage, test.want) {
 					t.Fatalf("usage of the lost Run = %+v, %v, want %+v", detail, err, test.want)
 				}
 				if err := host.Close(); err != nil {

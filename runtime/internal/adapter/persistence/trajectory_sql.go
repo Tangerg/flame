@@ -117,11 +117,12 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 	var scan func(scanRow) (sessions.TrajectoryEntry, error)
 	switch kind {
 	case sessions.TrajectoryKindRun:
-		query = `SELECT ` + runRecordColumns + ` FROM runs AS r ` + runRecordJoins + ` WHERE r.run_id`
-		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
-			value, err := scanRunRecord(row)
-			return sessions.TrajectoryRun{RunRecord: value}, err
+		records, err := s.db.runRecords(ctx, `WHERE r.run_id IN (`+placeholders(len(ids))+`)`, ids...)
+		for _, record := range records {
+			entry := sessions.TrajectoryRun{RunRecord: record}
+			evidence[entry.Position()] = entry
 		}
+		return err
 	case sessions.TrajectoryKindModelCall:
 		query = `SELECT ` + modelCallColumns + ` FROM visible_model_calls AS m WHERE m.id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {

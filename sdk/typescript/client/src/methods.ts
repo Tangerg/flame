@@ -114,9 +114,7 @@ import type {
   ResultRecord,
   ListRequestsRequest,
   GetRequestRequest,
-  OpenSetRequest,
   PreviewRequest,
-  AnswerSet,
   ApprovalPreview,
   Request,
   Started,
@@ -131,11 +129,10 @@ import type {
   Diagnostic,
   GetItemRequest,
   Item,
-  ListInputsRequest,
+  ItemPage,
   Delivery,
   GetSessionSnapshotRequest,
   WatchSessionRequest,
-  WatchStart,
   ListRunsRequest,
   ListSessionsRequest,
   ListProjectsRequest,
@@ -166,8 +163,6 @@ import type {
   Run,
   RunDetail,
   GetRunRequest,
-  GetPlanRequest,
-  Plan,
   Project,
   Session,
   SessionCard,
@@ -302,7 +297,7 @@ export interface Methods {
     watch: (
       params: WatchSessionRequest,
       signal?: AbortSignal,
-    ) => Promise<StreamingResult<WatchStart, SessionEvent>>;
+    ) => Promise<StreamingResult<SessionView, SessionEvent>>;
     snapshot: (params: GetSessionSnapshotRequest, signal?: AbortSignal) => Promise<SessionView>;
     create: (params?: CreateSessionRequest, signal?: AbortSignal) => MutationPromise<SessionInfo>;
     setDefaults: (
@@ -366,13 +361,9 @@ export interface Methods {
     get: (request: GetRunRequest, signal?: AbortSignal) => Promise<RunDetail>;
     list: (query?: ListRunsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Run>>;
   };
-  plans: {
-    get: (request: GetPlanRequest, signal?: AbortSignal) => Promise<Plan | null>;
-  };
   requests: {
     list: (params?: ListRequestsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Request>>;
     get: (params: GetRequestRequest, signal?: AbortSignal) => Promise<Request>;
-    openSet: (params: OpenSetRequest, signal?: AbortSignal) => Promise<AnswerSet>;
     preview: (params: PreviewRequest, signal?: AbortSignal) => Promise<ApprovalPreview>;
   };
   tools: {
@@ -382,11 +373,10 @@ export interface Methods {
   };
   inputs: {
     get: (params: GetInputRequest, signal?: AbortSignal) => Promise<InputRecord>;
-    list: (params: ListInputsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Delivery>>;
   };
   items: {
     get: (params: GetItemRequest, signal?: AbortSignal) => Promise<Item>;
-    list: (params: ListItemsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Item>>;
+    list: (params: ListItemsRequest, signal?: AbortSignal) => AutoPagingPromise<ItemPage>;
     result: (params: GetItemRequest, signal?: AbortSignal) => Promise<ResultRecord>;
     results: (
       params: ListResultsRequest,
@@ -730,12 +720,8 @@ export function createMethods(
       get: (request, signal) => call("runs.get", request, { signal }),
       list: (query, signal) => call("runs.list", query ?? {}, signal ? { signal } : undefined),
     },
-    plans: {
-      get: (request, signal) => call("plans.get", request, { signal }),
-    },
     requests: {
       get: (params, signal) => call("requests.get", params, { signal }),
-      openSet: (params, signal) => call("requests.openSet", params, { signal }),
       preview: (params, signal) => call("requests.preview", params, { signal }),
       list: (query, signal) => call("requests.list", query ?? {}, signal ? { signal } : undefined),
     },
@@ -746,7 +732,6 @@ export function createMethods(
     },
     inputs: {
       get: (params, signal) => call("inputs.get", params, { signal }),
-      list: (params, signal) => call("inputs.list", params, { signal }),
     },
     items: {
       result: (params, signal) => call("items.result", params, { signal }),

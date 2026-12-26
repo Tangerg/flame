@@ -112,7 +112,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 	ratedRun := r.runText(rated.ID, "Answer me.", fixtureCommandKey("reply"))
 	rate := func(payload, supersedes, key string) protocol.OperationResult {
 		t.Helper()
-		items := r.must("items.list", protocol.ListItemsRequest{SessionKey: rated.Key(), RunID: ratedRun, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+		items := r.must("items.list", protocol.ListItemsRequest{SessionKey: rated.Key(), RunID: ratedRun, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 		index := slices.IndexFunc(items.Data, func(item protocol.Item) bool { return item.Kind == protocol.ItemAssistant })
 		if index < 0 {
 			t.Fatalf("no reply to rate: %+v", items.Data)
@@ -140,7 +140,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 		if mode := reviewedMode(t, r.api, planned.ID); mode.PlanOnly {
 			t.Fatal("the approval left the session read-only")
 		}
-		plan := r.must("plans.get", protocol.GetPlanRequest{SessionKey: planned.Key()}, "").(*protocol.Plan)
+		plan := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: planned.ID}, "").(*protocol.SessionInfo).Current.Plan
 		if plan == nil || len(plan.Steps) != 1 || plan.Steps[0].Status != protocol.PlanStatusCompleted {
 			t.Fatalf("the plan could not be revised: %+v", plan)
 		}

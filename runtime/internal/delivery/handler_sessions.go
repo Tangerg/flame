@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	projectdomain "github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -88,32 +89,47 @@ func (s *Handler) GetSession(ctx context.Context, in protocol.GetSessionRequest)
 }
 
 func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
+	view, _, err := s.readView(ctx, in, nil)
+	return view, err
+}
+
+func (s *Handler) readView(ctx context.Context, in protocol.GetSessionSnapshotRequest, since *sessions.ViewPosition) (*protocol.SessionView, sessions.ViewPosition, error) {
+	fail := func(err error) (*protocol.SessionView, sessions.ViewPosition, error) {
+		return nil, sessions.ViewPosition{}, err
+	}
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
-	window, err := s.itemWindow(ctx, in.ItemLimit, in.ItemBytes)
+	page, err := s.itemWindow(in.ItemLimit, in.ItemBytes)
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
-	view, err := s.queries.View(ctx, id, includeChildren(in.IncludeChildren), window.limit, window.consume)
+	// What stands beside the page does not take its bytes away, and the other
+	// way round. An item keeps its form from one read to the next that way.
+	beside := *page
+	beside.items = nil
+	read, err := s.queries.View(ctx, id, includeChildren(in.IncludeChildren), since, page.limit, page.consume(ctx), func(row sessions.ItemRecord) error {
+		return beside.add(ctx, row)
+	})
 	if err != nil {
-		return nil, wireItemScopeError(wirePageError(err))
+		return fail(wireItemScopeError(wirePageError(err)))
 	}
-	info, err := s.presentInfo(ctx, view.Info)
+	shown := append(page.items, beside.items...)
+	slices.SortFunc(shown, func(a, b protocol.Item) int { return protocol.CompareItems(b, a) })
+	info, err := s.presentInfo(ctx, read.Info)
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
-	requests, err := s.presentRequestPage(ctx, view.Requests)
+	items, err := s.presentHistory(ctx, info.Key(), shown, read.HistoryPage)
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
-	out := &protocol.SessionView{Info: *info, Items: *window.page(s.pageCursor(ctx, view.NextItems)), Inputs: *s.presentInputPage(ctx, view.Inputs), Requests: *requests}
-	out.Cursor, err = s.views.position(ctx, in, out)
-	if err != nil {
-		return nil, err
+	view := &protocol.SessionView{Info: *info, Items: *items, Requests: []protocol.Request{}}
+	if len(read.Requests.Requests) > 0 {
+		view.Requests, err = presentRequests(s.approvals, read.Requests, s.answerAction(ctx, read.Requests.Root))
 	}
-	return out, nil
+	return view, read.Position, err
 }
 
 func (s *Handler) commitCreateSession(ctx context.Context, in protocol.CreateSessionRequest, outcome atomicOutcome) error {
@@ -326,11 +342,11 @@ func presentCard(entry sessions.CatalogEntry) protocol.SessionCard {
 	card := protocol.SessionCard{Session: presentSession(entry), Favorite: entry.Preferences.Favorite, Activity: protocol.SessionStatus(entry.Activity), HasFailedChild: entry.HasFailedChild}
 	if active := entry.ActiveRoot; active != nil {
 		card.ActiveRootID = active.ID().String()
-		card.OpenRequests = active.RequiredCount
+		card.OpenRequests = entry.OpenRequests
 	}
 	if last := entry.LastRoot; last != nil {
 		card.LastRootID = last.ID().String()
-		card.LastRootOutcome = new(presentOutcome(last.Run))
+		card.LastRootOutcome = new(presentOutcome(*last))
 	}
 	return card
 }

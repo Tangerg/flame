@@ -371,8 +371,8 @@ describe("Go Runtime with an empty plugin distribution", () => {
     ).rejects.toMatchObject({ data: { code: "model_unavailable" } });
     const snapshot = await fixture.client.sessions.snapshot({ sessionId });
     expect(snapshot.info).toEqual(session);
-    expect(snapshot.info.current.active).toBeUndefined();
-    expect(snapshot.info.current.latest).toBeUndefined();
+    expect(snapshot.info.card.activeRootId).toBeUndefined();
+    expect(snapshot.info.card.lastRootId).toBeUndefined();
     expect(snapshot.items.items).toEqual([]);
     expect((await fixture.client.sessions.list()).items).toEqual([session.card]);
   });

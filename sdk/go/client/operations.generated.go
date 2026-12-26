@@ -46,8 +46,8 @@ func (r *Client) GetSession(ctx context.Context, request protocol.GetSessionRequ
 func (r *Client) GetSessionSnapshot(ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
 	return r.invoke[protocol.GetSessionSnapshotRequest, *protocol.SessionView](ctx, "sessions.snapshot", request, protocol.CommandOptions{})
 }
-func (r *Client) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.WatchStart, iter.Seq2[protocol.SessionEvent, error], error) {
-	return r.invokeStream[protocol.WatchSessionRequest, *protocol.WatchStart, protocol.SessionEvent](ctx, "sessions.watch", request, protocol.CommandOptions{})
+func (r *Client) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
+	return r.invokeStream[protocol.WatchSessionRequest, *protocol.SessionView, protocol.SessionEvent](ctx, "sessions.watch", request, protocol.CommandOptions{})
 }
 func (r *Client) CreateSession(ctx context.Context, request protocol.CreateSessionRequest, options protocol.CommandOptions) (*protocol.SessionInfo, error) {
 	return r.invoke[protocol.CreateSessionRequest, *protocol.SessionInfo](ctx, "sessions.create", request, options)
@@ -127,20 +127,14 @@ func (r *Client) ListRequests(ctx context.Context, request protocol.ListRequests
 func (r *Client) GetRequest(ctx context.Context, request protocol.GetRequestRequest) (*protocol.Request, error) {
 	return r.invoke[protocol.GetRequestRequest, *protocol.Request](ctx, "requests.get", request, protocol.CommandOptions{})
 }
-func (r *Client) OpenRequestSet(ctx context.Context, request protocol.OpenSetRequest) (*protocol.AnswerSet, error) {
-	return r.invoke[protocol.OpenSetRequest, *protocol.AnswerSet](ctx, "requests.openSet", request, protocol.CommandOptions{})
-}
 func (r *Client) PreviewApproval(ctx context.Context, request protocol.PreviewRequest) (*protocol.ApprovalPreview, error) {
 	return r.invoke[protocol.PreviewRequest, *protocol.ApprovalPreview](ctx, "requests.preview", request, protocol.CommandOptions{})
-}
-func (r *Client) GetPlan(ctx context.Context, request protocol.GetPlanRequest) (*protocol.Plan, error) {
-	return r.invoke[protocol.GetPlanRequest, *protocol.Plan](ctx, "plans.get", request, protocol.CommandOptions{})
 }
 func (r *Client) GetItem(ctx context.Context, request protocol.GetItemRequest) (*protocol.Item, error) {
 	return r.invoke[protocol.GetItemRequest, *protocol.Item](ctx, "items.get", request, protocol.CommandOptions{})
 }
-func (r *Client) ListItems(ctx context.Context, request protocol.ListItemsRequest) (*protocol.Page[protocol.Item], error) {
-	return r.invoke[protocol.ListItemsRequest, *protocol.Page[protocol.Item]](ctx, "items.list", request, protocol.CommandOptions{})
+func (r *Client) ListItems(ctx context.Context, request protocol.ListItemsRequest) (*protocol.ItemPage, error) {
+	return r.invoke[protocol.ListItemsRequest, *protocol.ItemPage](ctx, "items.list", request, protocol.CommandOptions{})
 }
 func (r *Client) GetItemResult(ctx context.Context, request protocol.GetItemRequest) (*protocol.ResultRecord, error) {
 	return r.invoke[protocol.GetItemRequest, *protocol.ResultRecord](ctx, "items.result", request, protocol.CommandOptions{})
@@ -150,9 +144,6 @@ func (r *Client) ListItemResults(ctx context.Context, request protocol.ListResul
 }
 func (r *Client) GetInput(ctx context.Context, request protocol.GetInputRequest) (*protocol.InputRecord, error) {
 	return r.invoke[protocol.GetInputRequest, *protocol.InputRecord](ctx, "inputs.get", request, protocol.CommandOptions{})
-}
-func (r *Client) ListInputs(ctx context.Context, request protocol.ListInputsRequest) (*protocol.Page[protocol.Delivery], error) {
-	return r.invoke[protocol.ListInputsRequest, *protocol.Page[protocol.Delivery]](ctx, "inputs.list", request, protocol.CommandOptions{})
 }
 func (r *Client) CreateTask(ctx context.Context, request protocol.CreateTaskRequest, options protocol.CommandOptions) (*protocol.TaskTree, error) {
 	return r.invoke[protocol.CreateTaskRequest, *protocol.TaskTree](ctx, "tasks.create", request, options)

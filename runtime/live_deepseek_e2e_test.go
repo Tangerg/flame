@@ -166,12 +166,11 @@ func TestLiveDeepSeekGoalAndPlan(t *testing.T) {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	plan, err := fixture.runtime.GetPlan(
-		fixture.ctx, protocol.GetPlanRequest{SessionKey: session.Key()},
-	)
+	info, err := fixture.runtime.GetSession(fixture.ctx, protocol.GetSessionRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
+	plan := info.Current.Plan
 	if plan == nil || len(plan.Steps) != 1 ||
 		plan.Steps[0].Description != liveGoalMarker ||
 		plan.Steps[0].Status != protocol.PlanStatusCompleted {
@@ -221,7 +220,7 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 	}
 	shellStarted, steerSent := false, false
 	for view := range events {
-		if last := view.Info.Current.Latest; last != nil && last.ID == started.RunID && last.Status == protocol.RunStatusFinished {
+		if view.Info.LastRootID == started.RunID {
 			break
 		}
 		if !slices.ContainsFunc(view.Items.Data, func(item protocol.Item) bool {

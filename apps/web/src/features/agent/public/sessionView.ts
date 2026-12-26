@@ -9,7 +9,7 @@ import { type CapturedToolResult, type RecordedFileChange } from "@flame/compone
 import type {
   Action,
   Item,
-  AnswerSet,
+  Request,
   Effect,
   RunActions,
   Plan,
@@ -105,7 +105,6 @@ export interface AgentRunView {
   recovering: boolean;
   outcome: AgentRunOutcome | null;
   modelSelection?: AgentModelSelection | null;
-  maxModelCalls?: number;
   contextTokens: number | null;
   createdAt: string;
   finishedAt: string | null;
@@ -119,7 +118,8 @@ export interface AgentSessionView {
   /** Iteration preserves Runtime snapshot and subsequent Run admission order. */
   runsById: ReadonlyMap<string, AgentRunView>;
   assistantTurnByRunId: Record<string, string>;
-  openSet: AnswerSet | null;
+  /** What waits for an answer. All of it is answered together. */
+  requests: readonly Request[];
   start: Action | null;
   /** Actions with an unknown result that the owner has not acknowledged. */
   unresolved: readonly Effect[];
@@ -134,7 +134,7 @@ export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   toolCalls: {},
   runsById: new Map(),
   assistantTurnByRunId: {},
-  openSet: null,
+  requests: [],
   start: null,
   unresolved: [],
   plan: null,

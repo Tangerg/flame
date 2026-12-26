@@ -207,7 +207,7 @@ func newHandler(cfg HandlerConfig) *Handler {
 		serverInfo:             cfg.ServerInfo,
 		managedSecrets:         cfg.ManagedSecrets,
 		runtimeEvents:          newRuntimeEventHub(),
-		views:                  newSessionViews(cfg.ServerInfo.InstanceID, cfg.ActionKey),
+		views:                  newSessionViews(cfg.ActionKey),
 		goals:                  cfg.Goals,
 		workspaceFiles:         cfg.WorkspaceFiles,
 		workspaceVCS:           cfg.WorkspaceVCS,

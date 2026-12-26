@@ -531,38 +531,12 @@ func (g GetRequestRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (o OpenSetRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("rootRunId", o.RootRunID),
-	)
-	return violations
-}
-
 func (p PreviewRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("requestId", p.RequestID),
 		nonEmptyText("condition", p.Condition),
 	)
-	return violations
-}
-
-func (g GetPlanRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", g.SessionID),
-		identity("sessionId", g.SessionID),
-		maxLength("sessionId", g.SessionID, 256),
-		nonEmptyText("historyId", g.HistoryID),
-		identity("historyId", g.HistoryID),
-		maxLength("historyId", g.HistoryID, 256),
-	)
-	if object.present("version") {
-		violations.add(
-			nonEmptyText("version", g.Version),
-		)
-	}
 	return violations
 }
 
@@ -588,22 +562,6 @@ func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 }
 
 func (l ListResultsRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *l.Limit),
-			maximumNumber("limit", *l.Limit, 500),
-		)
-	}
-	if object.present("cursor") {
-		violations.add(
-			maxLength("cursor", l.Cursor, 65536),
-		)
-	}
-	return violations
-}
-
-func (l ListInputsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("limit") {
 		violations.add(
@@ -2052,17 +2010,6 @@ func (d DiffRow) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (w WatchStart) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		requiredWhen(object.equals("kind", "snapshot"), "view", object),
-		forbiddenWhen(object.equals("kind", "snapshot"), "after", object),
-		requiredWhen(object.equals("kind", "replay"), "after", object),
-		forbiddenWhen(object.equals("kind", "replay"), "view", object),
-	)
-	return violations
-}
-
 func (l Locator) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2818,45 +2765,12 @@ func (p PageContinuation) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (s SessionView) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("cursor", s.Cursor),
-	)
-	return violations
-}
-
 func (p PreviewEnd) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("previewId", p.PreviewID),
 		nonEmptyText("itemId", p.ItemID),
 	)
-	return violations
-}
-
-func (v ViewChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("previous", v.Previous),
-		nonEmptyText("cursor", v.Cursor),
-	)
-	if object.present("invalidate") {
-		violations.add(
-			uniqueItems("invalidate", v.Invalidate),
-		)
-	}
-	if object.present("invalidItems") {
-		violations.add(
-			uniqueItems("invalidItems", v.InvalidItems),
-			nonEmptyItems("invalidItems", v.InvalidItems),
-		)
-	}
-	if object.present("next") {
-		violations.add(
-			maxLength("next", v.NextCursor, 65536),
-		)
-	}
 	return violations
 }
 
@@ -3924,6 +3838,16 @@ func (d Discovered) validateWire(object wireObject) []FieldError {
 	if object.present("next") {
 		violations.add(
 			maxLength("next", d.NextCursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (i ItemPage) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("next") {
+		violations.add(
+			maxLength("next", i.NextCursor, 65536),
 		)
 	}
 	return violations

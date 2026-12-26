@@ -71,12 +71,14 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    observes it behind the draft and moves the input into it, so the message
    goes the way of every other one. A Session left over by a lost reply has
    no work and appears in no list.
-3. A Session change can arrive before the admission. Read a coherent view
-   and follow `sessions.watch`. Apply changes against the previous cursor.
-   Reuse unchanged pages. Freeze actions while a newer batch supersedes
-   detail reads. Commit metadata, details and action conditions together.
-   A retired receipt never authorizes attachment to a reused Run ID.
-   Report a failed refresh separately from the command result.
+3. A Session change can arrive before the admission. The
+   [Session binding](src/features/agent/adapters/agentSessionBinding.ts) holds
+   the one view of a mounted Session. `sessions.watch` and earlier history
+   pages extend it, and the page is drawn from it without another read. Only
+   referenced content is fetched, once for each record. Commit metadata,
+   details and action conditions together. A retired receipt never authorizes
+   attachment to a reused Run ID. Report a failed refresh separately from the
+   command result.
 4. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
    joins each input to its committed user Item by ID. Delivery and model
    observation come from Runtime. A pending input can be visible before an

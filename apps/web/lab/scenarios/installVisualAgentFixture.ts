@@ -345,16 +345,8 @@ function visualAgentRuntimeGateway(
       sessions.set(id, { ...session, id, version: "visual_1" });
       return id;
     },
-    loadSessionSnapshot: async (sessionId) => ({
-      cursor: `visual_${sessionId}`,
-      snapshot: projectRuntimeAgentSnapshot(snapshot),
-      projectAssociatedSharedMaterial: (shared) => shared,
-    }),
-    loadSessionHistoryPage: async (_sessionId, _historyId, cursor, signal) => {
-      signal?.throwIfAborted();
-      const page = snapshot.earlierPage;
-      if (!page || page.cursor !== cursor) throw new Error("Visual history page is unavailable");
-      return { items: page.items, runs: [], media: new Map() };
+    loadSessionSnapshot: async () => {
+      throw new Error("The visual fixture publishes the session view itself");
     },
     rollbackSession: async ({ runId, scope, openingItemId }) => {
       if (scope === "files") return {};
@@ -792,6 +784,15 @@ export async function installVisualAgentFixture(
   };
   store.setActions(VISUAL_SESSION_ID, {
     retryOpening: () => null,
+    loadEarlier: async () => {
+      snapshot.items = [...(snapshot.earlierPage?.items ?? []), ...snapshot.items];
+      snapshot.earlierPage = undefined;
+      publishVisualView(
+        store,
+        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+        "Failed to publish the earlier history",
+      );
+    },
     send: (input) => {
       document.documentElement.dataset.visualSentInput = JSON.stringify(input);
       return Promise.resolve({

@@ -62,7 +62,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 					t.Fatalf("Run failed after rejection: %+v", finished.Outcome)
 				}
 			}
-			page, err := r.api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
+			page, err := r.api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -176,7 +176,7 @@ func TestCrashAfterAToolRefusalLeavesTheSessionFree(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, newReplyStub("continued"))
 	ctx := t.Context()
 	session, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: string(id)})
-	if err != nil || session.Current.Latest == nil || session.Current.Latest.Outcome == nil || session.Current.Latest.Outcome.Kind != runoutcome.Lost {
+	if err != nil || session.LastRootOutcome == nil || session.LastRootOutcome.Kind != runoutcome.Lost {
 		t.Fatalf("the interrupted Run was not recovered: %+v, %v", session, err)
 	}
 	if len(session.Current.Unresolved) != 0 || !session.Current.Start.Allowed() {

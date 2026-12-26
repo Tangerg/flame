@@ -75,10 +75,10 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			pendingSnapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{
 				SessionID: session.ID, ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(32)},
 			})
-			if err != nil || len(pendingSnapshot.Inputs.Data) != 1 || pendingSnapshot.Inputs.Data[0].UserItemID != steerItemID || pendingSnapshot.Inputs.Data[0].Disposition != protocol.InputPending {
+			if err != nil || len(pendingSnapshot.Items.Inputs) != 1 || pendingSnapshot.Items.Inputs[0].Delivery.UserItemID != steerItemID || pendingSnapshot.Items.Inputs[0].Delivery.Disposition != protocol.InputPending {
 				t.Fatalf("pending steer: %+v, %v", pendingSnapshot, err)
 			}
-			if pendingSnapshot.Items.NextCursor == "" || len(pendingSnapshot.Requests.Data) != 1 ||
+			if pendingSnapshot.Items.NextCursor == "" || len(pendingSnapshot.Requests) != 1 ||
 				!slices.ContainsFunc(pendingSnapshot.Items.Data, func(item protocol.Item) bool { return item.Kind == protocol.ItemQuestion }) {
 				t.Fatal("the recent history window did not preserve the open question")
 			}
@@ -131,7 +131,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		t.Fatalf("steer receipt=%+v, want original input %q", receipt, steerItemID)
 	}
 	snapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-	if err != nil || len(snapshot.Inputs.Data) != 0 || !slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool {
+	if err != nil || len(snapshot.Items.Inputs) != 0 || !slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool {
 		return item.ID == steerItemID && item.RunID == started.RunID && item.Body.Delivery != nil && item.Body.Delivery.Origin == protocol.DeliverySteer
 	}) {
 		t.Fatalf("the original steer has no committed user Item in the Session: %v", err)

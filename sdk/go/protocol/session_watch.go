@@ -2,50 +2,18 @@ package protocol
 
 type WatchSessionRequest struct {
 	GetSessionSnapshotRequest
-	After    string `json:"after,omitempty"`
-	Previews *bool  `json:"previews,omitzero"`
+	Previews *bool `json:"previews,omitzero"`
 }
 
-//flame:enum
-type WatchKind string
-
-const (
-	WatchSnapshot WatchKind = "snapshot"
-	WatchReplay   WatchKind = "replay"
-)
-
-type WatchStart struct {
-	Kind  WatchKind    `json:"kind"`
-	View  *SessionView `json:"view,omitzero"`
-	After string       `json:"after,omitempty"`
-}
-
-//flame:enum
-type ViewSection string
-
-const (
-	ViewHistory  ViewSection = "history"
-	ViewFeedback ViewSection = "feedback"
-	ViewInputs   ViewSection = "inputs"
-	ViewRequests ViewSection = "requests"
-	ViewChildren ViewSection = "children"
-	ViewGoal     ViewSection = "goal"
-	ViewPlan     ViewSection = "plan"
-	ViewActions  ViewSection = "actions"
-)
-
+// ViewChange has every record that is new or has changed since the last event of
+// the watch. Info and Requests are complete. A history only grows until it is
+// replaced, which ends the watch, so a change never takes a record away.
 type ViewChange struct {
-	// The resulting item continuation travels with the batch. A history
-	// invalidation replaces the first page, other batches patch it by id.
-	PageContinuation
-	Previous     string          `json:"previous"`
-	Cursor       string          `json:"cursor"`
-	Info         *SessionInfo    `json:"info,omitzero"`
-	Items        []Item          `json:"items,omitempty"`
-	InvalidItems []string        `json:"invalidItems,omitempty"`
-	Inputs       *Page[Delivery] `json:"inputs,omitzero"`
-	Requests     *Page[Request]  `json:"requests,omitzero"`
-	Invalidate   []ViewSection   `json:"invalidate,omitempty"`
+	Info     SessionInfo   `json:"info"`
+	Items    []Item        `json:"items,omitempty"`
+	Runs     []Run         `json:"runs,omitempty"`
+	Inputs   []InputRecord `json:"inputs,omitempty"`
+	Requests []Request     `json:"requests"`
 }
 
 //flame:enum

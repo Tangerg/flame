@@ -265,7 +265,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	if session.Title != saved.Title {
 		t.Fatalf("startup rewrote captured execution: %+v", session)
 	}
-	items, err := r.api.query[*protocol.Page[protocol.Item]](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: accepted.RunId, Order: protocol.ItemOrderAsc})
+	items, err := r.api.query[*protocol.ItemPage](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: accepted.RunId, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,22 +10,15 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const (
-	InputsGet  Name = "inputs.get"
-	InputsList Name = "inputs.list"
-)
+const InputsGet Name = "inputs.get"
 
 func registerInputs(registry *Registry) {
 	registry.query(MethodMeta{Name: InputsGet, GoName: "GetInput", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrInputUnavailable,
 	}}, (*Handler).GetInput)
-	registry.query(MethodMeta{Name: InputsList, GoName: "ListInputs", Errors: []protocol.ProblemKind{
-		protocol.ErrNotFound, protocol.ErrHistoryChanged,
-	}}, (*Handler).ListInputs)
 }
 
 func (s *Handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
@@ -41,39 +34,15 @@ func (s *Handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*p
 	if err != nil {
 		return nil, wireHistoryError(err)
 	}
-	blocks, err := s.items().blocks(ctx, in.SessionKey, in.UserItemID, input.Blocks)
+	return s.presentInput(ctx, in.SessionKey, input)
+}
+
+func (s *Handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
+	blocks, err := s.items().blocks(ctx, key, input.ItemID.String(), input.Blocks)
 	if err != nil {
 		return nil, err
 	}
 	return &protocol.InputRecord{Delivery: presentDelivery(input), Blocks: blocks}, nil
-}
-
-func (s *Handler) ListInputs(ctx context.Context, in protocol.ListInputsRequest) (*protocol.Page[protocol.Delivery], error) {
-	sessionID, err := sessionParameter(in.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	rootID, err := wireIdentity("rootRunId", in.RootRunID, identity.ParseOptionalRun)
-	if err != nil {
-		return nil, err
-	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
-	if err != nil {
-		return nil, err
-	}
-	page, err := s.queries.Inputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: in.HistoryID, RootRunID: rootID, Disposition: sessions.InputDisposition(in.Disposition)}, limit, position)
-	if err != nil {
-		return nil, wireHistoryError(wirePageError(err))
-	}
-	return s.presentInputPage(ctx, page), nil
-}
-
-func (s *Handler) presentInputPage(ctx context.Context, page pagination.Page[sessions.InputRecord]) *protocol.Page[protocol.Delivery] {
-	result := make([]protocol.Delivery, len(page.Rows))
-	for i, record := range page.Rows {
-		result[i] = presentDelivery(record)
-	}
-	return protocol.NewPageWithCursor(result, s.pageCursor(ctx, page.NextCursor))
 }
 
 func wireHistoryError(err error) error {

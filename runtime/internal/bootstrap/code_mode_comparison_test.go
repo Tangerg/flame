@@ -101,7 +101,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		t.Fatalf("model-visible data did not shrink: %+v bytes", dataBytes)
 	}
 	t.Logf("same task and coverage 2/2, unique P1=60, greatest exact ID=%s; model-visible read results %d → %d UTF-8 bytes; total chat request bodies %d → %d bytes; elapsed %s → %s", want.Greatest, dataBytes[0], dataBytes[1], requestBytes[0], requestBytes[1], durations[0], durations[1])
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, scriptRun).SessionKey, RunID: scriptRun, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, scriptRun).SessionKey, RunID: scriptRun, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	for _, item := range items.Data {
 		if item.Body.Tool == nil || item.Body.Tool.Name != string(builtin.RunScript) {
 			continue

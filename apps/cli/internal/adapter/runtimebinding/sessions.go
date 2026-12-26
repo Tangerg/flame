@@ -105,6 +105,10 @@ func (r *Connection) projectSession(ctx context.Context, value protocol.SessionI
 	if err != nil {
 		return conversation.Session{}, err
 	}
+	return projectSessionInfo(value, bound), nil
+}
+
+func projectSessionInfo(value protocol.SessionInfo, bound workspace.Workspace) conversation.Session {
 	session := projectSessionCard(value.SessionCard, bound)
 	session.Start, session.Unresolved = value.Current.Start, value.Current.Unresolved
 	session.DefaultsVersion = value.Defaults.Version
@@ -113,7 +117,7 @@ func (r *Connection) projectSession(ctx context.Context, value protocol.SessionI
 	if model := value.Defaults.Model; model != nil {
 		session.Provider, session.Model, session.ReasoningEffort = model.Provider, model.Model, model.ReasoningEffort
 	}
-	return session, nil
+	return session
 }
 
 func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {

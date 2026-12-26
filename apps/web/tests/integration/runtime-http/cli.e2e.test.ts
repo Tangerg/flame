@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RpcError, asRunId, asSessionId } from "@flame/runtime-client";
 import { createProviderGate } from "./fakeProvider";
-import { awaitRun, within, answerText, sessionKey, initialView } from "./observation";
+import { awaitRun, within, answerText, sessionKey, waitingSet } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
@@ -154,7 +154,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const recent = await fixture.client.sessions.snapshot({ sessionId, itemLimit: 1 });
     expect(recent.items.next).toBeDefined();
     expect(recent.items.items).toMatchObject([{ runId: newest, body: { type: "deferred" } }]);
-    expect(recent.info.current.latest?.id).toEqual(newest);
+    expect(recent.info.card.lastRootId).toEqual(newest);
 
     const command = fixture.startCLI(["sessions", "show", "--json", sessionId]);
     try {
@@ -205,12 +205,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       if (!run?.actions.steer.condition) throw new Error("CLI run is not accepting input");
       const runId = asRunId(run.id);
       const view = await observer.sessions.snapshot({ sessionId: asSessionId(run.sessionId) });
-      expect(view.info.current.active?.id).toBe(run.id);
+      expect(view.info.card.activeRootId).toBe(run.id);
       const attached = await retiringView.sessions.watch({ sessionId: run.sessionId });
-      expect(initialView(attached.result).info.current.active).toMatchObject({
-        id: run.id,
-        status: "running",
-      });
+      expect(attached.result.items.runs).toMatchObject([{ id: run.id, status: "running" }]);
       await retiringView.close();
       await expect(
         observer.runs
@@ -333,9 +330,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       if (!run) throw new Error("CLI did not publish its run");
       expect(run.status).toBe("waiting");
       const runId = asRunId(run.id);
-      const set = await first.requests.openSet({ ...sessionKey(run), rootRunId: runId });
-      if (!set.condition) throw new Error("missing answer condition");
-      const resume = answerText({ ...set, condition: set.condition }, "Yes");
+      const resume = answerText(await waitingSet(first, { ...sessionKey(run), runId }), "Yes");
       const attempts = await Promise.allSettled([
         first.runs.respond(resume),
         second.runs.respond(resume),

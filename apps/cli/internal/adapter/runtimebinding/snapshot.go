@@ -2,329 +2,201 @@ package runtimebinding
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-var errViewAdvanced = errors.New("session advanced while loading its details")
+// A sessionReader has what the Runtime sent of a session. A change names every
+// item that became another, so the others are read and projected only once.
+type sessionReader struct {
+	runtime   *Connection
+	view      protocol.SessionView
+	workspace workspace.Workspace
+	items     map[string]shownItem
+}
+
+type shownItem struct {
+	block    conversation.Block
+	delivery *protocol.Delivery
+}
+
+func (r *Connection) newSessionReader(id string, view *protocol.SessionView) (*sessionReader, error) {
+	if view == nil || view.Info.ID != id {
+		return nil, runtimeContractViolation("invalid snapshot for %q", id)
+	}
+	return &sessionReader{runtime: r, view: *view, items: make(map[string]shownItem)}, nil
+}
+
+func (r *Connection) readSession(ctx context.Context, id string) (*sessionReader, error) {
+	view, err := r.client.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: id})
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	return r.newSessionReader(id, view)
+}
 
 func (r *Connection) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-	out, _, err := r.sessionSnapshot(ctx, id, nil, false)
-	return out, err
+	reader, err := r.readSession(ctx, id)
+	if err != nil {
+		return conversation.SessionSnapshot{}, err
+	}
+	return reader.snapshot(ctx)
 }
 
 func (r *Connection) ReadSessionTranscript(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-	out, _, err := r.sessionSnapshot(ctx, id, nil, true)
-	return out, err
-}
-
-// Secondary reads may race a commit. Never attach a new answer set or run detail to
-// an older root. Only retry on evidence that the committed view has advanced.
-func (r *Connection) sessionSnapshot(ctx context.Context, id string, view *protocol.SessionView, full bool) (conversation.SessionSnapshot, *protocol.SessionView, error) {
-	var previous string
-	for {
-		if view == nil {
-			var err error
-			view, err = r.client.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: id})
-			if err != nil {
-				return conversation.SessionSnapshot{}, nil, classifyError(err)
-			}
-		}
-		if view == nil || view.Info.ID != id || view.Cursor == "" {
-			return conversation.SessionSnapshot{}, nil, runtimeContractViolation("invalid snapshot for %q", id)
-		}
-		if view.Cursor == previous {
-			return conversation.SessionSnapshot{}, nil, runtimeContractViolation("session %q details disagree with its view", id)
-		}
-		out, err := r.projectSessionSnapshot(ctx, view, full)
-		if !errors.Is(err, errViewAdvanced) {
-			return out, view, err
-		}
-		previous, view = view.Cursor, nil
-	}
-}
-
-func (r *Connection) projectSessionSnapshot(ctx context.Context, view *protocol.SessionView, full bool) (conversation.SessionSnapshot, error) {
-	var out conversation.SessionSnapshot
-	session, err := r.projectSession(ctx, view.Info)
+	reader, err := r.readSession(ctx, id)
 	if err != nil {
-		return out, err
+		return conversation.SessionSnapshot{}, err
 	}
-	out.Session = session
-	out.Deliveries = slices.Clone(view.Inputs.Data)
-	key := session.Key()
-	current := view.Info.Current
-	out.Goal = current.Goal
-	if ref := current.Plan; ref != nil {
-		out.Plan, err = r.client.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: key, Version: ref.Version})
-		if err != nil {
-			return out, classifyError(err)
+	if cursor := reader.view.Items.NextCursor; cursor != "" {
+		request := protocol.ListItemsRequest{
+			SessionKey: reader.view.Info.Key(), Order: protocol.ItemOrderDesc,
+			PageQuery: protocol.PageQuery{Cursor: cursor, Limit: new(conversation.MaximumPageRows)},
 		}
-		if out.Plan == nil || out.Plan.SessionID != session.ID || out.Plan.PlanRef != *ref {
-			return out, runtimeContractViolation("plan disagrees with its reference")
-		}
-	}
-	items := slices.Clone(view.Items.Data)
-	out.BeforeItems = view.Items.NextCursor
-	if full && out.BeforeItems != "" {
-		query := protocol.ListItemsRequest{SessionKey: key, Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: out.BeforeItems}}
-		for page, err := range r.itemPages(ctx, query) {
+		for page, err := range r.itemPages(ctx, request) {
 			if err != nil {
-				return out, err
+				return conversation.SessionSnapshot{}, err
 			}
-			items = append(items, page.Data...)
+			reader.view = reader.view.Extend(*page)
 		}
-		out.BeforeItems = ""
 	}
-	requests := view.Requests.Data
-	if view.Requests.NextCursor != "" {
-		if current.Active == nil {
-			return out, runtimeContractViolation("open requests without an active run")
-		}
-		set, err := r.client.OpenRequestSet(ctx, protocol.OpenSetRequest{SessionKey: key, RootRunID: current.Active.ID})
+	return reader.snapshot(ctx)
+}
+
+func (s *sessionReader) apply(change protocol.ViewChange) error {
+	view, err := s.view.Apply(change)
+	if err != nil {
+		return runtimeContractViolation("invalid session change")
+	}
+	for _, item := range change.Items {
+		delete(s.items, item.ID)
+	}
+	s.view = view
+	return nil
+}
+
+func (s *sessionReader) snapshot(ctx context.Context) (conversation.SessionSnapshot, error) {
+	info, key := s.view.Info, s.view.Info.Key()
+	if s.workspace.ID != info.WorkspaceID {
+		bound, err := s.runtime.sessionWorkspace(ctx, info.WorkspaceID)
 		if err != nil {
-			if errors.Is(err, protocol.ErrRequestClosed) || errors.Is(err, protocol.ErrRunFinished) {
-				return out, errViewAdvanced
-			}
-			return out, classifyError(err)
+			return conversation.SessionSnapshot{}, err
 		}
-		if set.RequiredCount != len(set.Requests) || len(requests) == 0 || len(set.Requests) < len(requests) || set.Requests[0].ID != requests[0].ID {
-			return out, errViewAdvanced
-		}
-		requests = set.Requests
+		s.workspace = bound
 	}
-	byItem := make(map[string]*protocol.Request, len(requests))
-	for i := range requests {
-		req := &requests[i]
-		if req.SessionKey != key || current.Active == nil || req.RootRunID != current.Active.ID || req.RequiredCount != len(requests) {
-			return out, errViewAdvanced
-		}
-		if req.Answer.Allowed() && req.Answer != current.Active.Actions.Respond {
-			return out, errViewAdvanced
-		}
-		byItem[req.ItemID] = req
-		if !slices.ContainsFunc(items, func(item protocol.Item) bool { return item.ID == req.ItemID }) {
-			item, err := r.client.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: req.ItemID})
-			if err != nil {
-				return out, classifyError(err)
-			}
-			if item.State != protocol.ItemOpen {
-				return out, errViewAdvanced
-			}
-			items = append(items, *item)
-		}
+	out := conversation.SessionSnapshot{
+		Session: projectSessionInfo(info, s.workspace), Plan: info.Current.Plan, Goal: info.Current.Goal,
+		BeforeItems: s.view.Items.NextCursor,
 	}
-	slices.SortFunc(items, func(a, b protocol.Item) int {
-		if len(a.Ordinal) != len(b.Ordinal) {
-			return len(a.Ordinal) - len(b.Ordinal)
+	for _, value := range s.view.Items.Runs {
+		if value.SessionID != key.SessionID || value.HistoryID != key.HistoryID {
+			return out, runtimeContractViolation("run %q has the wrong session history", value.ID)
 		}
-		return strings.Compare(a.Ordinal, b.Ordinal)
-	})
-	if err := r.snapshotRuns(ctx, &out, current, items); err != nil {
-		return out, err
+		run, err := projectRun(value)
+		if err != nil {
+			return out, runtimeContractViolation("session %s: %v", info.ID, err)
+		}
+		out.Runs = append(out.Runs, run)
 	}
-	prompts := make(map[string]conversation.Block, len(requests))
-	for _, item := range items {
+	for _, input := range s.view.Items.Inputs {
+		out.Deliveries = append(out.Deliveries, input.Delivery)
+	}
+	for _, item := range slices.Backward(s.view.Items.Data) {
 		if item.SessionKey != key {
 			return out, runtimeContractViolation("item %s belongs to another session history", item.ID)
 		}
-		block, err := r.projectItem(ctx, item)
+		shown, err := s.show(ctx, item)
 		if err != nil {
 			return out, err
 		}
-		if item.Body.Delivery != nil {
-			out.Deliveries = append(out.Deliveries, *item.Body.Delivery)
+		if shown.delivery != nil {
+			out.Deliveries = append(out.Deliveries, *shown.delivery)
 		}
-		out.Transcript = append(out.Transcript, block)
-		if byItem[item.ID] != nil {
-			prompts[item.ID] = block
-		}
+		out.Transcript = append(out.Transcript, shown.block)
 	}
-	for _, req := range requests {
-		prompt, err := projectRequest(req, prompts[req.ItemID])
+	for _, request := range s.view.Requests {
+		prompt, err := projectRequest(request, s.items[request.ItemID].block)
 		if err != nil {
 			return out, err
 		}
 		out.Interrupts = append(out.Interrupts, prompt)
 	}
 	if err := out.Validate(); err != nil {
-		return out, runtimeContractViolation("session %s: %v", session.ID, err)
+		return out, runtimeContractViolation("session %s: %v", info.ID, err)
 	}
 	return out, nil
 }
 
-// Fetch just enough descending run pages to identify the visible items and
-// their ancestors. The session read owns the active and last settled roots.
-func (r *Connection) snapshotRuns(ctx context.Context, out *conversation.SessionSnapshot, current protocol.Current, items []protocol.Item) error {
-	key := out.Session.Key()
-	need := map[string]bool{}
-	for _, item := range items {
-		need[item.RunID] = true
+func (s *sessionReader) show(ctx context.Context, item protocol.Item) (shownItem, error) {
+	if shown, known := s.items[item.ID]; known {
+		return shown, nil
 	}
-	for _, ref := range []*protocol.Run{current.Active, current.Latest} {
-		if ref != nil {
-			need[ref.ID] = true
-		}
+	if err := s.runtime.resolveItemBody(ctx, &item); err != nil {
+		return shownItem{}, err
 	}
-	var pages pagination.Traversal
-	var runs []protocol.Run
-	for len(need) > 0 {
-		page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{SessionID: key.SessionID, HistoryID: key.HistoryID,
-			IncludeChildren: r.SupportsFeature(protocol.FeatureChildRuns), PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}})
-		if err != nil {
-			return classifyError(err)
-		}
-		for _, value := range page.Data {
-			if value.SessionID != key.SessionID || value.HistoryID != key.HistoryID {
-				return runtimeContractViolation("run %q has the wrong session history", value.ID)
-			}
-			if value.ParentRunID != "" {
-				need[value.ParentRunID] = true
-			}
-			delete(need, value.ID)
-			runs = append(runs, value)
-			if len(need) == 0 {
-				break
-			}
-		}
-		if page.NextCursor == "" {
-			break
-		}
-		if err := pages.Advance(page.NextCursor); err != nil {
-			return runtimeContractViolation("list runs: %v", err)
-		}
+	block, err := s.runtime.projectItem(ctx, item)
+	if err != nil {
+		return shownItem{}, err
 	}
-	if len(need) != 0 {
-		return errViewAdvanced
-	}
-	for _, raw := range slices.Backward(runs) {
-		if raw.ParentRunID == "" {
-			if raw.Status != protocol.RunStatusFinished && (current.Active == nil || current.Active.ID != raw.ID || current.Active.Status != raw.Status) {
-				return errViewAdvanced
-			}
-			if current.Active != nil && raw.ID == current.Active.ID {
-				if current.Active.Status != raw.Status {
-					return errViewAdvanced
-				}
-				raw = *current.Active
-			} else if current.Latest != nil && raw.ID == current.Latest.ID {
-				raw = *current.Latest
-			}
-		}
-		run, err := projectWork(raw)
-		if err != nil {
-			return err
-		}
-		if current.Active != nil && raw.ID == current.Active.ID || current.Latest != nil && raw.ID == current.Latest.ID {
-			detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: raw.ID})
-			if err != nil {
-				return err
-			}
-			if detail.Run.Status != raw.Status {
-				return errViewAdvanced
-			}
-			if run.Work, err = projectDetail(detail); err != nil {
-				return err
-			}
-		}
-		out.Runs = append(out.Runs, run)
-	}
-	if latest, ok := out.LatestRun(); ok {
-		expected := current.Active
-		if expected == nil {
-			expected = current.Latest
-		}
-		if expected == nil || latest.ID != expected.ID {
-			return errViewAdvanced
-		}
-	}
-	return nil
+	shown := shownItem{block: block, delivery: item.Body.Delivery}
+	s.items[item.ID] = shown
+	return shown, nil
 }
 
 func (r *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
-	var out conversation.Observation
 	streamCtx, cancel := context.WithCancel(ctx)
-	start, events, err := r.client.WatchSession(streamCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}})
+	fail := func(err error) (conversation.Observation, error) {
+		cancel()
+		return conversation.Observation{}, err
+	}
+	view, events, err := r.client.WatchSession(streamCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}})
 	if err != nil {
-		cancel()
-		return out, classifyError(err)
+		return fail(classifyError(err))
 	}
-	if start == nil || start.Kind != protocol.WatchSnapshot || start.View == nil || events == nil {
-		cancel()
-		return out, runtimeContractViolation("watch omitted session baseline")
-	}
-	var observed *protocol.SessionView
-	out.Snapshot, observed, err = r.sessionSnapshot(ctx, id, start.View, false)
+	reader, err := r.newSessionReader(id, view)
 	if err != nil {
-		cancel()
-		return out, err
+		return fail(err)
 	}
-	latest := out.Snapshot
-	out.Updates = func(yield func(conversation.SessionUpdate, error) bool) {
+	first, err := reader.snapshot(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	return conversation.Observation{Snapshot: first, Updates: func(yield func(conversation.SessionUpdate, error) bool) {
 		defer cancel()
 		for event, err := range events {
-			var update conversation.SessionUpdate
 			if err != nil {
-				yield(update, classifyError(err))
+				yield(conversation.SessionUpdate{}, classifyError(err))
 				return
 			}
-			switch {
-			case event.Preview != nil:
-				update.Preview = event.Preview
-			case event.PreviewEnd != nil:
-				update.PreviewEnd = event.PreviewEnd
-			case event.Reset != nil:
-				if event.Reset.Reason == protocol.ResetHistoryChanged {
-					yield(update, conversation.ErrDisconnected)
-				} else {
-					yield(update, fmt.Errorf("%w: %s", conversation.ErrNotFound, event.Reset.Reason))
-				}
-				return
-			case event.Change != nil:
-				change := event.Change
-				if change.Cursor == observed.Cursor {
-					continue
-				}
-				// A detail read may have required a newer snapshot while this
-				// change was in transit. Only patch its exact predecessor.
-				var next *protocol.SessionView
-				if change.Previous == observed.Cursor {
-					applied, err := observed.Apply(*change)
-					if err != nil {
-						yield(update, runtimeContractViolation("invalid session change"))
-						return
-					}
-					next = &applied
-				}
-				var view conversation.SessionSnapshot
-				if next != nil && len(change.Invalidate) == 0 && len(change.Items) == 0 && len(change.InvalidItems) == 0 && change.Inputs == nil && change.Requests == nil {
-					view = latest
-					observed = next
-					view.Session, err = r.projectSession(ctx, next.Info)
-					view.BeforeItems = next.Items.NextCursor
-				} else {
-					view, observed, err = r.sessionSnapshot(ctx, id, next, false)
-				}
-				if err != nil {
-					yield(update, err)
-					return
-				}
-				latest = view
-				update.Snapshot = &view
-			default:
-				yield(update, runtimeContractViolation("empty session notification"))
-				return
-			}
-			if !yield(update, nil) {
+			update, err := reader.follow(ctx, event)
+			if !yield(update, err) || err != nil {
 				return
 			}
 		}
+	}}, nil
+}
+
+func (s *sessionReader) follow(ctx context.Context, event protocol.SessionEvent) (conversation.SessionUpdate, error) {
+	switch {
+	case event.Preview != nil:
+		return conversation.SessionUpdate{Preview: event.Preview}, nil
+	case event.PreviewEnd != nil:
+		return conversation.SessionUpdate{PreviewEnd: event.PreviewEnd}, nil
+	case event.Change != nil:
+		if err := s.apply(*event.Change); err != nil {
+			return conversation.SessionUpdate{}, err
+		}
+		snapshot, err := s.snapshot(ctx)
+		return conversation.SessionUpdate{Snapshot: &snapshot}, err
+	case event.Reset == nil:
+		return conversation.SessionUpdate{}, runtimeContractViolation("empty session notification")
+	case event.Reset.Reason == protocol.ResetHistoryChanged:
+		return conversation.SessionUpdate{}, conversation.ErrDisconnected
+	default:
+		return conversation.SessionUpdate{}, fmt.Errorf("%w: %s", conversation.ErrNotFound, event.Reset.Reason)
 	}
-	return out, nil
 }

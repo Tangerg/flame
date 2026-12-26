@@ -29,8 +29,6 @@ The client saves the selected address and registration together. Enter the
 token again after restarting or switching away. The HTTP connection verifies
 that each request reaches the registered store.
 
-A missing committed session batch suspends actions until a fresh snapshot
-restores their conditions. A second gap before progress surfaces an error.
 A failed workspace observation leaves session observation intact. The shared
 catalog watch reconnects without the failed path and refreshes projections
 that may have changed during the interruption.

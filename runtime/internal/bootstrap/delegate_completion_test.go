@@ -47,8 +47,8 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	rootRunID := started.Value.(*protocol.Started).RunID
 	observing.rootID = rootRunID
 	change := awaitBoundary(t, observing, "completed tree")
-	if change.Info.Current.Latest == nil || change.Info.Current.Latest.Outcome == nil || change.Info.Current.Latest.Outcome.Kind != runoutcome.Completed {
-		t.Fatalf("missing tree outcome: %+v", change.Info.Current)
+	if last := change.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+		t.Fatalf("missing tree outcome: %+v", change.Info)
 	}
 	listed := endpoint.Invoke(ctx, delivery.RunsList, protocol.ListRunsRequest{
 		SessionID: session.ID, IncludeChildren: true,
@@ -79,7 +79,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	if older.Failure != nil {
 		t.Fatal(older.Failure)
 	}
-	page := older.Value.(*protocol.Page[protocol.Item])
+	page := older.Value.(*protocol.ItemPage)
 	if len(page.Data) == 0 || page.NextCursor != "" {
 		t.Fatalf("unexpected remainder of root history: %d items, cursor %q", len(page.Data), page.NextCursor)
 	}
@@ -98,7 +98,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if value.ID == rootRunID {
 			want = "all done"
 		}
-		page := read.Value.(*protocol.Page[protocol.Item])
+		page := read.Value.(*protocol.ItemPage)
 		for _, item := range page.Data {
 			if item.RunID != value.ID {
 				t.Fatalf("item %s escaped filter for run %s", item.ID, value.ID)
@@ -137,15 +137,15 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if detail.Usage.Tokens == nil || detail.Usage.Tokens.Input != strconv.FormatInt(wantInput, 10) {
-			t.Fatalf("Run usage includes another process: %+v, want %d input tokens", detail.Usage, wantInput)
+		if detail.Run.Usage.Tokens == nil || detail.Run.Usage.Tokens.Input != strconv.FormatInt(wantInput, 10) {
+			t.Fatalf("Run usage includes another process: %+v, want %d input tokens", detail.Run.Usage, wantInput)
 		}
 		if detail.Run.Outcome == nil || detail.Run.Outcome.Kind != value.Outcome.Kind {
 			t.Fatalf("run %s has inconsistent outcome: %+v", value.ID, detail.Run)
 		}
 		if value.ID != rootRunID && value.Outcome.Kind == runoutcome.Completed {
-			if detail.Usage.Calls != 1 {
-				t.Fatalf("completed child used %d calls, want 1", detail.Usage.Calls)
+			if detail.Run.Usage.Calls != 1 {
+				t.Fatalf("completed child used %d calls, want 1", detail.Run.Usage.Calls)
 			}
 			completedChildren++
 			continue

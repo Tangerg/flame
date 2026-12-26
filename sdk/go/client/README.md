@@ -25,12 +25,6 @@ the caller already supplied an intended command scope.
 the failed attempt on. When `errors.Is(err, client.ErrAcknowledgementUnknown)`
 holds, look up the original key. A processing timeout does not decide the upload.
 
-When `WatchSession` ends with `client.ErrSessionGap`, suspend actions from the
-old view and subscribe without `After` to install a fresh snapshot. The SDK
-ignores a redelivery of the current cursor. A foreign session or invalid
-message remains a protocol error. Preview offsets are independent of the
-committed cursor.
-
 Read operation declarations from `GetPluginRelease`. Only `GetPluginContract`
 reports current caller access and execution budgets.
 
@@ -88,10 +82,9 @@ identity or reporting an unknown acknowledgement for a local encoding failure.
 `GetCommand` after a lost response. `CommandLookup.Result[T]` verifies
 the scope, method and key before decoding the original typed value.
 `RunReferences` can still identify an admitted Run if the result expired.
-Check the current history before reattaching. `WatchSession` acknowledges
-a snapshot or a replay position. The SDK ignores a repeated current cursor
-and rejects gaps. Apply each delivered change atomically before saving its
-cursor. Reopen without `After` when a reset allows a fresh snapshot.
+Check the current history before reattaching. `WatchSession` acknowledges with
+the Session view and then sends its changes. Apply each one with
+`SessionView.Apply`. Open a new watch after a lost stream or a changed history.
 `CancelRun` returns the outcome of a Run that ends within `WaitMs`. A reply of
 `requested` leaves the stop in force. Follow the Run to its end.
 

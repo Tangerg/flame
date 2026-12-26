@@ -18,7 +18,7 @@ export class AnswerDrafts {
     this.#unsubscribe = view.subscribeSessions((sessions) => {
       let changed = false;
       for (const [sessionId, batch] of this.#batches) {
-        if (sessions[sessionId]?.view.openSet?.condition !== batch.condition) {
+        if (sessions[sessionId]?.view.requests[0]?.answer.condition !== batch.condition) {
           this.#batches.delete(sessionId);
           changed = true;
         }
@@ -30,17 +30,12 @@ export class AnswerDrafts {
   stage(request: Request, content: AnswerContent): boolean {
     const { sessionId, id } = request;
     const entry = this.view.getSession(sessionId);
-    const set = entry?.view.openSet;
-    if (
-      this.#retired ||
-      !entry?.actions ||
-      !set?.condition ||
-      set.condition !== request.answer.condition ||
-      !set.requests.some((value) => value.id === id) ||
-      set.requests.length !== set.requiredCount
-    )
+    const { condition } = request.answer;
+    if (this.#retired || !entry?.actions || !condition) return false;
+    const { requests } = entry.view;
+    if (!requests.some((value) => value.id === id && value.answer.condition === condition))
       return false;
-    const { condition, historyId, rootRunId } = set;
+    const { historyId, rootRunId } = request;
     const batch: Batch = this.#batches.get(sessionId) ?? {
       condition,
       answers: new Map(),
@@ -50,8 +45,8 @@ export class AnswerDrafts {
     batch.answers.set(id, { ...content, requestId: id });
     this.#batches.set(sessionId, batch);
     this.#changed();
-    if (batch.answers.size !== set.requiredCount) return true;
-    const answers = set.requests.map((current) => batch.answers.get(current.id)!);
+    if (batch.answers.size !== requests.length) return true;
+    const answers = requests.map((current) => batch.answers.get(current.id)!);
     const rejected = () => {
       if (this.#batches.get(sessionId) !== batch) return;
       this.#batches.delete(sessionId);

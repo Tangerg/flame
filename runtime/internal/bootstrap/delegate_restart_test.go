@@ -342,7 +342,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pending.Data) != 2 || len(openingEvents.Requests.Data) != 2 {
+	if len(pending.Data) != 2 || len(openingEvents.Requests) != 2 {
 		t.Fatalf("waiting sibling barrier = %+v, change=%+v", pending, openingEvents.Requests)
 	}
 	canceledRunID := pending.Data[0].RunID

@@ -186,7 +186,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 	toolResult := func(runID, name string) protocol.Item {
 		t.Helper()
-		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 		for _, item := range items.Data {
 			if item.Body.Tool != nil && item.Body.Tool.Name == name && item.Body.Structured != nil {
 				return item

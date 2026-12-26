@@ -129,7 +129,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       expect(fault.attempts()).toBe(1);
       expect(resumed.rootRunId).toBe(started.runId);
       await within(gate.arrived.promise, "the resumed model request");
-      expect((await fixture.client.sessions.snapshot({ sessionId })).requests.items).toEqual([]);
+      expect((await fixture.client.sessions.snapshot({ sessionId })).requests).toEqual([]);
       gate.release.resolve();
       await expect(awaitRun(fixture.client, started)).resolves.toMatchObject({
         status: "finished",

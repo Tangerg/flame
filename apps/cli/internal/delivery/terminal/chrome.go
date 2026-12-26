@@ -428,7 +428,7 @@ type statusView struct {
 	problem            string
 	offline            bool
 	elapsed            string
-	work               *conversation.Work
+	work               conversation.Work
 	contextTokens      string
 	outcome            conversation.Outcome
 	status             kit.Status
@@ -691,14 +691,14 @@ func (s *statusView) runState() text.Line {
 		}
 		return text.Of("  "+label, s.theme.Muted)
 	}
-	if s.work != nil && s.work.ActiveDuration > 0 {
+	if s.work.ActiveDuration > 0 {
 		state = append(state, text.Of("  "+format.Duration(s.work.ActiveDuration), s.theme.Subtle)...)
 	}
 	return state
 }
 
 func (s *statusView) usageSummary() string {
-	if s.outcome.Kind == "" || s.work == nil || s.work.Usage.Cost == nil {
+	if s.outcome.Kind == "" || s.work.Usage.Cost == nil {
 		return ""
 	}
 	usage := s.work.Usage
@@ -818,7 +818,7 @@ func outcomeActivity(outcome conversation.Outcome) string {
 }
 
 func (s *statusView) beginRun(label string) {
-	s.work = nil
+	s.work = conversation.Work{}
 	s.elapsed = ""
 	s.active(label)
 }
@@ -826,7 +826,7 @@ func (s *statusView) beginRun(label string) {
 func (s *statusView) observeRun(run conversation.Run) {
 	s.work = run.Work
 	// A new Run starts from the context that the last one left.
-	if run.Work != nil && run.Work.ContextTokens != "" {
+	if run.Work.ContextTokens != "" {
 		s.contextTokens = run.Work.ContextTokens
 	}
 }

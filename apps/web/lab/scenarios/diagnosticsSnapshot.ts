@@ -22,7 +22,6 @@ const CALLS: readonly Call[] = [
   { method: "sessions.snapshot", at: 0.21, ms: 96.14 },
   { method: "sessions.watch", at: 0.309, ms: 18.66 },
   { method: "goals.get", at: 0.311, ms: 5.18 },
-  { method: "plans.get", at: 0.312, ms: 6.93 },
   { method: "plugins.asset", at: 0.34, ms: 27.5 },
   { method: "plugins.asset", at: 0.341, ms: 31.09 },
   { method: "sessions.update", at: 41.6, ms: 14.27 },

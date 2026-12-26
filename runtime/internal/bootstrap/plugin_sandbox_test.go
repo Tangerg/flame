@@ -86,7 +86,7 @@ func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || !observed.Load() {
 		t.Fatalf("core did not own the completed Tool Run: outcome=%+v observed=%v result=%s", run.Outcome, observed.Load(), toolResult.Load())
 	}
-	page := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	page := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	var original protocol.Item
 	for _, item := range page.Data {
 		if item.Body.Tool != nil && *item.Body.Tool == offered.Identity {

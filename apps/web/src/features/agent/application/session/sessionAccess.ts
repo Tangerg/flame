@@ -11,7 +11,6 @@ import { type DisplayedSessionProblem } from "@/features/agent/application/view/
 import { type UnknownOutcome } from "@/features/agent/application/view/unknownOutcomes";
 import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
 import {
-  type AgentHistoryPage,
   type AgentOpeningCommand,
   type AgentSteerInput,
 } from "@/features/agent/application/runtimeGateway";
@@ -106,6 +105,8 @@ export interface AgentSessionActions {
   readonly send: SendAgentInputAction;
   readonly respond: RespondAction;
   readonly retryOpening: RetryOpeningAction;
+  /** Adds the page of history before what the view has. */
+  readonly loadEarlier: (signal?: AbortSignal) => Promise<void>;
 }
 
 export interface AgentSessionViewEntry {
@@ -138,11 +139,6 @@ export interface AgentViewRefreshToken {
 /** A read is outdated when the window has changed the view since it began, by a sent message say. */
 export type AgentViewCommit = "committed" | "outdated" | "superseded";
 
-export interface AgentHistoryAnchor {
-  beforeItems: string;
-  viewEpoch: bigint;
-}
-
 export interface AgentProjectionMaterial<T> {
   readonly generation: bigint;
   readonly value: T | undefined;
@@ -154,7 +150,7 @@ export interface AgentSessionViewPort {
   useToolCalls(): AgentSessionView["toolCalls"];
   useActiveRun(runId: string | null): AgentRunView | null;
   usePlan(): AgentSessionView["plan"];
-  useOpenSet(): AgentSessionView["openSet"];
+  useRequests(): AgentSessionView["requests"];
   useSupplementedRunId(): string | null;
   useRunOpening(): boolean;
   useMessageUnderWay(): boolean;
@@ -175,7 +171,6 @@ export interface AgentSessionViewPort {
   getCurrentView(): AgentSessionView;
   getSessions(): Record<string, AgentSessionViewEntry>;
   getSession(sessionId: string): AgentSessionViewEntry | undefined;
-  commitEarlierHistory(sessionId: string, anchor: AgentHistoryAnchor, page: AgentHistoryPage): void;
   dropMessage(sessionId: string, messageId: string): void;
   appendRetiredSteer(sessionId: string, steer: AgentSteerInput): void;
   projectSteerDelivery(

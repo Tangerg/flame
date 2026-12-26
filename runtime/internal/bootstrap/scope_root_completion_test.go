@@ -162,7 +162,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				!calls[0].StartedAt.Equal(originalCall.StartedAt) || !calls[0].EndedAt.Equal(originalCall.FinishedAt) {
 				t.Fatalf("recovery changed the original completed model call: %+v, want %+v", calls, originalCall)
 			}
-			items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: original.SessionKey, RunID: original.RunID, Order: protocol.ItemOrderAsc})
+			items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: original.SessionKey, RunID: original.RunID, Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}

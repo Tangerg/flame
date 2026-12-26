@@ -59,10 +59,11 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 			currentSeen,
 		)
 	}
-	currentPlan, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: finished.Run.Key()})
+	info, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: finished.Run.SessionID})
 	if err != nil {
 		t.Fatal(err)
 	}
+	currentPlan := info.Current.Plan
 	if currentPlan == nil || len(currentPlan.Steps) != 1 ||
 		currentPlan.Steps[0].Description != currentPlanText {
 		t.Fatalf("durable Plan = %+v, want current replacement", currentPlan)

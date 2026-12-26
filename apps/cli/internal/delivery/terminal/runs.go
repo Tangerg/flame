@@ -174,18 +174,14 @@ func unconfirmedStop(err error) error {
 func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
 	switch r.execution.conversation.Phase() {
 	case conversation.Waiting:
-		if r.prompts.review == nil {
-			r.openInterrupts(r.execution.conversation.Interrupts())
-		}
-		r.observeCurrentRunStatus()
-		r.status.note(statusWaitingForAnswers)
+		r.awaitAnswers()
 	case conversation.Running:
 		active, ok := snapshot.ActiveRun()
 		if !ok {
 			r.fail(errors.New("session snapshot has a running conversation without an active run"))
 			return
 		}
-		r.execution.clock.start(active.ActiveDuration(), time.Now())
+		r.execution.clock.start(active.Work.ActiveDuration, time.Now())
 		r.showRecoveredRunStatus(statusWorking, active)
 		r.followRecoveredSession()
 	case conversation.Idle:

@@ -324,7 +324,7 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 	case <-time.After(lifecycleWaitBudget(p.t)):
 		p.t.Fatalf("timed out waiting for resumed model call; ending: %s", p.domainFailureDiagnostic(p.started.RunID))
 	}
-	items, err := api.query[*protocol.Page[protocol.Item]](p.ctx, "items.list", protocol.ListItemsRequest{SessionKey: p.started.SessionKey, RunID: p.started.RunID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.ItemPage](p.ctx, "items.list", protocol.ListItemsRequest{SessionKey: p.started.SessionKey, RunID: p.started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		p.t.Fatalf("items.list after accepted answer: %v", err)
 	}
@@ -363,7 +363,7 @@ func (p *protocolLifecycleFixture) assertColdState() {
 		last.Kind != runoutcome.Canceled || !catalog.LastActivityAt.Equal(recovered.Run.FinishedAt) {
 		p.t.Fatalf("cold Session outcome = %+v, want the recovered Run outcome", last)
 	}
-	items, err := restartedAPI.query[*protocol.Page[protocol.Item]](p.ctx, "items.list", protocol.ListItemsRequest{
+	items, err := restartedAPI.query[*protocol.ItemPage](p.ctx, "items.list", protocol.ListItemsRequest{
 		SessionKey: p.started.SessionKey, Order: protocol.ItemOrderAsc,
 	})
 	if err != nil {
@@ -376,7 +376,7 @@ func (p *protocolLifecycleFixture) assertColdState() {
 		p.t.Fatal("cold items do not contain the structured steering message")
 	}
 	snapshot, err := restartedAPI.query[*protocol.SessionView](p.ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: p.sessionID})
-	if err != nil || len(snapshot.Inputs.Data) != 0 {
+	if err != nil || len(snapshot.Items.Inputs) != 0 {
 		p.t.Fatalf("applied input retained a pending steer projection: %+v, %v", snapshot, err)
 	}
 	if last := snapshot.Info.LastRootOutcome; last == nil || snapshot.Info.LastRootID != catalog.LastRootID || !reflect.DeepEqual(last, catalog.LastRootOutcome) {

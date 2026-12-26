@@ -30,7 +30,7 @@ export function createAgentState(
     useCurrentRootRun,
     useToolCalls,
     usePlan,
-    useOpenSet,
+    useRequests,
     useSupplementedRunId,
     useRunOpening,
     useMessageUnderWay,
@@ -214,7 +214,7 @@ export function createAgentState(
       );
     },
     usePlan,
-    useOpenSet,
+    useRequests,
     useSupplementedRunId,
     useRunOpening,
     useMessageUnderWay,
@@ -236,8 +236,6 @@ export function createAgentState(
     getCurrentView: getCurrentSessionView,
     getSessions: () => useAgentStore.getState().sessions,
     getSession: (sessionId) => useAgentStore.getState().sessions[sessionId],
-    commitEarlierHistory: (sessionId, anchor, page) =>
-      useAgentStore.getState().commitEarlierHistory(sessionId, anchor, page),
     dropMessage: (sessionId, messageId) =>
       useAgentStore.getState().dropMessage(sessionId, messageId),
     projectSteerDelivery: (sessionId, messageId, command) =>

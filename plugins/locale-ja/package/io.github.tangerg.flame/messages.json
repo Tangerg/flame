@@ -867,7 +867,6 @@
   "rpcError.diagnostic_forbidden": "このツールは直接診断に使用できません。",
   "rpcError.rule_invalid": "ルールのツール、範囲、照合条件を確認してください。",
   "rpcError.rule_conflict": "この操作には既存のルールがあります。続ける前に確認してください。",
-  "rpcError.plan_unavailable": "このバージョンの計画は利用できません。",
   "approval.preview.back": "戻る",
   "approval.preview.failed": "リクエストを確認できませんでした。もう一度お試しください。",
   "approval.preview.confirm": "確認して許可",

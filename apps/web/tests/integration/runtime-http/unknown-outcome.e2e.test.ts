@@ -157,11 +157,14 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
       await expect.poll(() => view.getSession(sessionId)?.view.start?.condition).toBeTruthy();
       web.composer.access.checkpoint(DraftContent.fromText("Continue after checking."));
       sendWebInput(web, web.composer);
-      const continued = await awaitSession(client, sessionId, "the continued Run", async (info) => {
-        const latest = info?.current.latest;
-        return latest && latest.id !== started.runId && latest.outcome ? latest : undefined;
-      });
-      expect(continued.outcome).toMatchObject({ kind: "completed" });
+      const outcome = await awaitSession(
+        client,
+        sessionId,
+        "the continued Run",
+        ({ info: { card } }) =>
+          card.lastRootId === started.runId ? undefined : card.lastRootOutcome,
+      );
+      expect(outcome).toMatchObject({ kind: "completed" });
     } finally {
       web.dispose();
     }

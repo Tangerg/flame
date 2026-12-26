@@ -322,14 +322,8 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 			return protocol.OperationResult{}, invalidRemote("plugin stream acknowledged another invocation")
 		}
 	}
-	if start, ok := value.(*protocol.WatchStart); ok {
-		watch := parameters.(protocol.WatchSessionRequest)
-		snapshot := start.Kind == protocol.WatchSnapshot && start.After == "" && start.View != nil &&
-			start.View.Info.ID == watch.SessionID && start.View.Cursor != ""
-		replay := start.Kind == protocol.WatchReplay && start.After != "" && start.After == watch.After && start.View == nil
-		if !snapshot && !replay {
-			return protocol.OperationResult{}, invalidRemote("session watch did not acknowledge the requested position")
-		}
+	if watch, ok := parameters.(protocol.WatchSessionRequest); ok && value.(*protocol.SessionView).Info.ID != watch.SessionID {
+		return protocol.OperationResult{}, invalidRemote("session watch answered with another session")
 	}
 	if start, ok := value.(*protocol.ShellStart); ok {
 		query := parameters.(protocol.WatchShellRequest)

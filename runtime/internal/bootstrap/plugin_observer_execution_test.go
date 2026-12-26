@@ -133,8 +133,8 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 				t.Fatalf("observer before=%d after=%d, upstream generations=%d", observedBefore, observedAfter, dispatched)
 			}
 			calls := runtime.api.modelCalls(t, started.SessionKey, started.RunID)
-			if len(calls) != wantCalls || settled.Usage.Calls != int64(wantCalls) {
-				t.Fatalf("model calls = %+v, usage = %+v, want %d", calls, settled.Usage, wantCalls)
+			if len(calls) != wantCalls || settled.Run.Usage.Calls != int64(wantCalls) {
+				t.Fatalf("model calls = %+v, usage = %+v, want %d", calls, settled.Run.Usage, wantCalls)
 			}
 			if wantCalls == 1 && calls[0].State != test.call {
 				t.Fatalf("model call = %+v, want %s", calls[0], test.call)

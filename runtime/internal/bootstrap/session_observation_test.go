@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -68,12 +69,12 @@ type sessionObservation struct {
 
 func (a *protocolFixture) observe(ctx context.Context, id string) (*sessionObservation, error) {
 	observed, cancel := context.WithCancel(ctx)
-	start, changes, err := a.subscribe[*protocol.WatchStart, protocol.SessionEvent](observed, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
+	view, changes, err := a.subscribe[*protocol.SessionView, protocol.SessionEvent](observed, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
 	if err != nil {
 		cancel()
 		return nil, err
 	}
-	return &sessionObservation{view: start.View, changes: changes, cancel: cancel}, nil
+	return &sessionObservation{view: view, changes: changes, cancel: cancel}, nil
 }
 
 func observeBefore(t *testing.T, ctx context.Context, api *protocolFixture, id string) *sessionObservation {
@@ -131,7 +132,6 @@ func awaitBoundary(t *testing.T, window *sessionObservation, phase string) *prot
 	timer := time.AfterFunc(lifecycleWaitBudget(t), window.cancel)
 	defer timer.Stop()
 	view := *window.view
-	position := window.view.Cursor
 	for event, err := range window.changes {
 		if err != nil {
 			t.Fatalf("%s: %v", phase, err)
@@ -143,26 +143,24 @@ func awaitBoundary(t *testing.T, window *sessionObservation, phase string) *prot
 		if change == nil {
 			continue
 		}
-		if change.Previous != position || change.Cursor == position {
-			t.Fatalf("%s: discontinuous session change", phase)
-		}
 		view, err = view.Apply(*change)
 		if err != nil {
-			t.Fatalf("%s: invalid session patch: %v", phase, err)
+			t.Fatalf("%s: invalid session change: %v", phase, err)
 		}
-		position = change.Cursor
-		if change.Info == nil {
-			continue
-		}
-		current := change.Info.Current
-		if root := current.Latest; root != nil && root.ID == window.rootID && root.Status == protocol.RunStatusFinished {
-			return &view
-		}
-		if root := current.Active; root != nil && root.ID == window.rootID && root.Status == protocol.RunStatusWaiting {
+		if root := shownRun(&view, window.rootID); root != nil && root.Status != protocol.RunStatusRunning {
 			return &view
 		}
 	}
 	t.Fatalf("%s: session observation ended before run %s reached a decision or finished", phase, window.rootID)
+	return nil
+}
+
+func shownRun(view *protocol.SessionView, id string) *protocol.Run {
+	for _, run := range view.Items.Runs {
+		if run.ID == id {
+			return &run
+		}
+	}
 	return nil
 }
 
@@ -178,11 +176,11 @@ func TestNativeSessionObservationPreservesCancellationCause(t *testing.T) {
 		t.Fatal(err)
 	}
 	watch := host.Endpoint().Invoke(ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}, protocol.CommandOptions{})
-	start, events, err := watch.Stream[*protocol.WatchStart, protocol.SessionEvent](delivery.SessionsWatch.String())
+	view, events, err := watch.Stream[*protocol.SessionView, protocol.SessionEvent](delivery.SessionsWatch.String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.StartRunRequest{Target: existingTarget(&start.View.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "hold while the observer detaches"}}}
+	request := protocol.StartRunRequest{Target: existingTarget(&view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "hold while the observer detaches"}}}
 	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](deadline, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: "detach-original-run-observer"})
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +238,7 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 	}
 	watch := func(limit *int) func() *protocol.ViewChange {
 		t.Helper()
-		start, events, err := api.subscribe[*protocol.WatchStart, protocol.SessionEvent](ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{
+		_, events, err := api.subscribe[*protocol.SessionView, protocol.SessionEvent](ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{
 			GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: created.ID, ItemLimit: limit}, Previews: new(false),
 		})
 		if err != nil {
@@ -248,17 +246,14 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 		}
 		next, stop := iter.Pull2(events)
 		t.Cleanup(stop)
-		cursor := start.View.Cursor
 		return func() *protocol.ViewChange {
 			t.Helper()
 			event, err, ok := next()
-			change := event.Change
-			if !ok || err != nil || change == nil || change.Info == nil || change.Previous != cursor || change.Cursor == cursor {
-				t.Errorf("session observation lost its position: %+v, %v", event, err)
+			if !ok || err != nil || event.Change == nil {
+				t.Errorf("session observation missed a change: %+v, %v", event, err)
 				return nil
 			}
-			cursor = change.Cursor
-			return change
+			return event.Change
 		}
 	}
 	first, second, delayed := watch(nil), watch(nil), watch(new(1))
@@ -274,7 +269,7 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 		pair.Go(func() { left = first() })
 		pair.Go(func() { right = second() })
 		pair.Wait()
-		if left == nil || right == nil || left.Cursor != right.Cursor || left.Info.Version != version || len(left.Items) != 0 || len(right.Items) != 0 || len(left.Invalidate) != 0 || left.Inputs != nil || left.Requests != nil {
+		if left == nil || right == nil || !reflect.DeepEqual(left, right) || left.Info.Version != version || len(left.Items)+len(left.Runs)+len(left.Inputs)+len(left.Requests) != 0 {
 			t.Fatalf("observers disagree after %q", title)
 		}
 		left.Info.Title = "local draft"
@@ -282,7 +277,7 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 			t.Fatal("one observer mutated another observer's result")
 		}
 	}
-	if slow := delayed(); slow == nil || slow.Info.Title != "Latest" || slow.Info.Version != version || len(slow.Items) != 0 || slow.NextCursor == "" {
-		t.Fatalf("delayed observer did not receive its own latest window: %+v", slow)
+	if slow := delayed(); slow == nil || slow.Info.Title != "Latest" || slow.Info.Version != version || len(slow.Items) != 0 {
+		t.Fatalf("delayed observer did not receive the latest state at once: %+v", slow)
 	}
 }

@@ -9,7 +9,10 @@ import {
 } from "@/features/agent/application/session/sessionAccess";
 
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
-import { retainLocalMessages } from "@/features/agent/application/view/viewMutations";
+import {
+  retainLocalMessages,
+  shareUnchanged,
+} from "@/features/agent/application/view/viewMutations";
 import { restoreUnresolvedSteers } from "@/features/agent/application/input/steering";
 import { steerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 interface RefreshSessionProjectionOptions {
@@ -23,7 +26,7 @@ export async function refreshAgentSessionProjection(
   agentAccess: AgentDependencies,
   sessionId: string,
   options: RefreshSessionProjectionOptions = {},
-): Promise<string | null> {
+): Promise<SessionView | null> {
   const viewPort = agentAccess.view;
   const token = viewPort.beginViewRefresh(sessionId, options.history ?? "retain");
   if (!token) return null;
@@ -39,7 +42,7 @@ export async function refreshAgentSessionProjection(
   const commit = viewPort.commitViewRefresh(
     sessionId,
     token,
-    previous ? retainLocalMessages(previous, view) : view,
+    previous ? shareUnchanged(previous, retainLocalMessages(previous, view)) : view,
     material.unresolvedOpenings,
   );
   if (commit === "outdated") return refreshAgentSessionProjection(agentAccess, sessionId, options);
@@ -50,7 +53,7 @@ export async function refreshAgentSessionProjection(
   if (material.unresolvedSteers?.length)
     restoreUnresolvedSteers(agentAccess, sessionId, material.unresolvedSteers);
   material.acknowledgeRecoveredCommands?.();
-  return material.cursor;
+  return material.observed;
 }
 
 interface MountedAgentSessionSynchronization {
@@ -78,7 +81,7 @@ export function synchronizeMountedAgentSessions(
   const mountedIds = Object.keys(sessions);
   const requested = request.sessionIds ? new Set(request.sessionIds) : null;
   // Catalog invalidation keeps background views current. A bound Session
-  // already observes the same commits at its own ordered cursor.
+  // already observes the same commits.
   const targets = mountedIds.filter(
     (sessionId) =>
       (!requested || requested.has(sessionId)) &&

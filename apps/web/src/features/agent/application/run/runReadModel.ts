@@ -14,7 +14,6 @@ export class CurrentRootMaterial {
   readonly runId: string | null;
   readonly status: AgentRunView["status"] | "idle";
   readonly outcome: AgentRunOutcome | null;
-  readonly maxModelCalls: number | null;
   readonly contextTokens: number | null;
   readonly modelSelection: AgentModelSelection | null;
   readonly startedAt: number | null;
@@ -24,7 +23,6 @@ export class CurrentRootMaterial {
     this.runId = run?.id ?? null;
     this.status = run?.status ?? "idle";
     this.outcome = run?.outcome ?? null;
-    this.maxModelCalls = run?.maxModelCalls ?? null;
     this.contextTokens = run?.contextTokens ?? null;
     this.modelSelection = run?.modelSelection ?? null;
     this.startedAt = epochMillis(run?.createdAt);

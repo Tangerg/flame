@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -11,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
 type Info struct {
@@ -56,16 +56,31 @@ func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
 	return basis, nil
 }
 
-type SessionView struct {
-	Info      Info
-	NextItems string
-	Inputs    pagination.Page[InputRecord]
-	Requests  pagination.Page[RequestRow]
+// unlimited is the limit of a walk that ends with its filter.
+const unlimited = -1
+
+// A ViewPosition is how far a reader has followed a session.
+type ViewPosition struct {
+	// Newest is the ordinal of the newest item that it has.
+	Newest int64
+	// Unsettled are the items it has that can still change.
+	Unsettled []identity.ItemID
+	// Active is the root Run that it knows as unfinished.
+	Active identity.RunID
 }
 
-// The public windows use exactly the list filters, positions and read point
-// of this view. Only the history window follows the child visibility option.
-func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, children bool, limit int, consume ItemConsumer) (SessionView, error) {
+type SessionView struct {
+	Info Info
+	HistoryPage
+	Requests RequestSet
+	Position ViewPosition
+}
+
+// View reads the newest page of a session with everything around it at one
+// point. Beside the page it includes what is older and can still change, and for
+// a reader that continues, whatever came after its position. Only the history
+// follows the child visibility option.
+func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, children bool, since *ViewPosition, limit int, consume ItemConsumer, include func(ItemRecord) error) (SessionView, error) {
 	var view SessionView
 	err := c.readSnapshot(ctx, func(tx context.Context) error {
 		info, err := c.material.ReadInfo(tx, id)
@@ -73,16 +88,101 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 			return err
 		}
 		view.Info = info
-		view.NextItems, err = c.readItems(tx, ItemFilter{SessionID: id, HistoryID: info.HistoryID, IncludeChildren: children, Order: transcript.NewestFirst}, "", limit, consume)
+		var members []identity.RunID
+		if info.ActiveRoot != nil {
+			view.Position.Active = info.ActiveRoot.ID()
+			members = append(members, info.ActiveRoot.ID())
+		}
+		if info.LastRoot != nil {
+			members = append(members, info.LastRoot.ID())
+		}
+		if since != nil && !since.Active.IsZero() {
+			members = append(members, since.Active)
+		}
+		shown := make(map[identity.ItemID]bool, limit)
+		oldest := int64(0)
+		show := func(row ItemRecord) {
+			shown[row.ID()] = true
+			members = append(members, row.RunID())
+			view.Position.Newest = max(view.Position.Newest, row.Position.Ordinal)
+			if !row.Final() {
+				view.Position.Unsettled = append(view.Position.Unsettled, row.ID())
+			}
+		}
+		add := func(filter ItemFilter, before ItemPosition) error {
+			return c.transcript.WalkItems(tx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
+				if shown[row.ID()] {
+					return true, nil
+				}
+				if err := include(row); err != nil {
+					return false, err
+				}
+				show(row)
+				return true, nil
+			})
+		}
+		addKnown := func(ids []identity.ItemID) error {
+			ids = slices.DeleteFunc(ids, func(id identity.ItemID) bool { return shown[id] })
+			if len(ids) == 0 {
+				return nil
+			}
+			return add(ItemFilter{SessionID: id, HistoryID: info.HistoryID, ItemIDs: ids, IncludeChildren: true, Order: transcript.NewestFirst}, ItemPosition{})
+		}
+		history := ItemFilter{SessionID: id, HistoryID: info.HistoryID, IncludeChildren: children, Order: transcript.NewestFirst}
+		next, err := c.readItems(tx, history, "", limit, func(row ItemRecord) (bool, error) {
+			accepted, err := consume(row)
+			if accepted {
+				show(row)
+				oldest = row.Position.Ordinal
+			}
+			return accepted, err
+		})
 		if err != nil {
 			return err
 		}
-		view.Inputs, err = c.Inputs(tx, InputQuery{SessionID: id, HistoryID: info.HistoryID, Disposition: PendingInput}, pagination.DefaultPageSize, "")
+		switch {
+		case since != nil:
+			if next != "" && oldest > since.Newest {
+				missed := history
+				missed.Beyond = since.Newest
+				if err := add(missed, ItemPosition{Ordinal: oldest}); err != nil {
+					return err
+				}
+			}
+			if err := addKnown(slices.Clone(since.Unsettled)); err != nil {
+				return err
+			}
+		case next != "":
+			if info.ActiveRoot != nil {
+				open := history
+				open.Open = true
+				if err := add(open, ItemPosition{}); err != nil {
+					return err
+				}
+			}
+			unresolved := make([]identity.ItemID, len(info.Unresolved))
+			for i, call := range info.Unresolved {
+				unresolved[i] = call.ID()
+			}
+			if err := addKnown(unresolved); err != nil {
+				return err
+			}
+		}
+		view.HistoryPage, err = c.around(tx, history, members)
+		view.NextItems = next
+		if err != nil || info.ActiveRoot == nil {
+			return err
+		}
+		active := slices.IndexFunc(view.Runs, func(record RunRecord) bool { return record.ID() == info.ActiveRoot.ID() })
+		view.Requests, err = c.requestSet(tx, view.Runs[active])
 		if err != nil {
 			return err
 		}
-		view.Requests, err = c.Requests(tx, RequestFilter{SessionID: id, HistoryID: info.HistoryID}, "", pagination.DefaultPageSize)
-		return err
+		asked := make([]identity.ItemID, len(view.Requests.Requests))
+		for i, request := range view.Requests.Requests {
+			asked[i] = request.Item.ID()
+		}
+		return addKnown(asked)
 	})
 	// End the read transaction before waiting. Finalization needs to write
 	// the checkpoint and release plugin handles before clients can move on.

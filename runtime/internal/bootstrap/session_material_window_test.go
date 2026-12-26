@@ -62,52 +62,42 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	}
 	earliest := protocol.PageQuery{Limit: new(1)}
 	history := protocol.ListItemsRequest{SessionKey: session.Key(), Kind: []protocol.ItemKind{protocol.ItemUser}, Order: protocol.ItemOrderAsc, PageQuery: earliest}
-	inputs := protocol.ListInputsRequest{SessionKey: session.Key(), PageQuery: earliest}
 	initialItems, err := client.ListItems(ctx, history)
 	if err != nil || len(initialItems.Data) != 1 || initialItems.NextCursor == "" {
 		t.Fatalf("read first user item: %+v, %v", initialItems, err)
-	}
-	initialInputs, err := client.ListInputs(ctx, inputs)
-	if err != nil || len(initialInputs.Data) != 1 || initialInputs.NextCursor == "" || initialItems.Data[0].ID != initialInputs.Data[0].UserItemID {
-		t.Fatalf("read first delivery: %+v, %v", initialInputs, err)
 	}
 	model.holdNext.Store(true)
 	newer, original := start(turns + 1)
 	waitForSignal(t, model.holding, "live model call before snapshot attachment")
 
 	history.PageQuery = protocol.PageQuery{Cursor: initialItems.NextCursor}
-	inputs.PageQuery = protocol.PageQuery{Cursor: initialInputs.NextCursor}
 	remainingItems, err := client.ListItems(ctx, history)
 	if err != nil || len(remainingItems.Data) != turns-1 || remainingItems.NextCursor != "" {
 		t.Fatalf("earlier history included a later opening: %+v, %v", remainingItems, err)
 	}
-	remainingInputs, err := client.ListInputs(ctx, inputs)
-	if err != nil || len(remainingInputs.Data) != turns-1 || remainingInputs.NextCursor != "" {
-		t.Fatalf("earlier inputs included a later opening: %+v, %v", remainingInputs, err)
-	}
 	for index, item := range remainingItems.Data {
-		if item.RunID != completedRuns[index+1] || item.ID != remainingInputs.Data[index].UserItemID {
-			t.Fatalf("input and item pages diverged at %d", index)
+		if item.RunID != completedRuns[index+1] {
+			t.Fatalf("earlier history repeated or skipped an opening at %d", index)
 		}
 	}
 
 	watching, cancel := context.WithCancel(ctx)
 	defer cancel()
 	attached, stream, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: read})
-	if err != nil || attached.View == nil || attached.View.Items.NextCursor == "" {
+	if err != nil || attached.Items.NextCursor == "" {
 		t.Fatalf("attach to the Run with a bounded snapshot: %v", err)
 	}
 	seen := make(map[string]struct{}, turns*2+1)
-	for _, item := range attached.View.Items.Data {
+	for _, item := range attached.Items.Data {
 		seen[item.ID] = struct{}{}
 	}
 	if _, found := seen[newer.UserItemID]; !found {
 		t.Fatal("live snapshot omitted the Run's committed opening Item")
 	}
-	live := &sessionObservation{view: attached.View, changes: stream, cancel: cancel, rootID: newer.RunID}
+	live := &sessionObservation{view: attached, changes: stream, cancel: cancel, rootID: newer.RunID}
 	release()
 	var openedOldestRun bool
-	for before := attached.View.Items.NextCursor; before != ""; {
+	for before := attached.Items.NextCursor; before != ""; {
 		page, err := client.ListItems(t.Context(), protocol.ListItemsRequest{SessionKey: session.Key(), IncludeChildren: new(false),
 			Order: protocol.ItemOrderDesc, ItemReadWindow: window, PageQuery: protocol.PageQuery{Cursor: before},
 		})

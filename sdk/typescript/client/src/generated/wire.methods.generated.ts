@@ -11,7 +11,6 @@ import type {
   AcknowledgedEffects,
   AcquireComponentRequest,
   Annotation,
-  AnswerSet,
   ApprovalPreview,
   BackendStatus,
   Background,
@@ -55,7 +54,6 @@ import type {
   GetItemRequest,
   GetModelCallRequest,
   GetModelRoleRequest,
-  GetPlanRequest,
   GetPluginContractRequest,
   GetProjectRequest,
   GetRequestRequest,
@@ -76,11 +74,11 @@ import type {
   InstallPluginRequest,
   InvalidateContributionRequest,
   Item,
+  ItemPage,
   ListChangesRequest,
   ListCompositionsRequest,
   ListFilePathsRequest,
   ListFilesRequest,
-  ListInputsRequest,
   ListItemsRequest,
   ListMCPServersRequest,
   ListManagedSkillsRequest,
@@ -113,13 +111,10 @@ import type {
   ManagedSkill,
   ModelCall,
   OpenRealmRequest,
-  OpenSetRequest,
   PageOfBackendStatus,
   PageOfCatalogEntry,
   PageOfComposition,
-  PageOfDelivery,
   PageOfExecutable,
-  PageOfItem,
   PageOfMCPServer,
   PageOfManagedSkill,
   PageOfModelInfo,
@@ -139,7 +134,6 @@ import type {
   PageOfTrace,
   PageOfWorkspace,
   PageQuery,
-  Plan,
   PluginAssetRequest,
   PluginInstallation,
   PluginLocaleCatalog,
@@ -230,7 +224,6 @@ import type {
   WatchRuntimeRequest,
   WatchSessionRequest,
   WatchShellRequest,
-  WatchStart,
   Workspace,
   WorkspaceRequest,
 } from "./wire.generated";
@@ -303,15 +296,12 @@ const METHOD_NAMES = [
   "modelCalls.get",
   "requests.list",
   "requests.get",
-  "requests.openSet",
   "requests.preview",
-  "plans.get",
   "items.get",
   "items.list",
   "items.result",
   "items.results",
   "inputs.get",
-  "inputs.list",
   "tasks.create",
   "tasks.list",
   "tasks.previewHandoff",
@@ -460,15 +450,12 @@ const VALUE_METHOD_NAMES = [
   "modelCalls.get",
   "requests.list",
   "requests.get",
-  "requests.openSet",
   "requests.preview",
-  "plans.get",
   "items.get",
   "items.list",
   "items.result",
   "items.results",
   "inputs.get",
-  "inputs.list",
   "tasks.create",
   "tasks.list",
   "tasks.previewHandoff",
@@ -857,21 +844,7 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
-  "requests.openSet": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "none",
-  },
   "requests.preview": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "none",
-  },
-  "plans.get": {
     operation: "query",
     response: "unary",
     idempotency: "none",
@@ -912,13 +885,6 @@ export const WIRE_METHOD_POLICY = {
     idempotency: "none",
     returnsDecision: false,
     pagination: "none",
-  },
-  "inputs.list": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "cursor",
   },
   "tasks.create": {
     operation: "command",
@@ -1641,9 +1607,6 @@ export const WIRE_CAPABILITY_POLICY: {
     { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
     { when: [{ field: "parentRunId", operator: "present" }], requires: ["childRuns"] },
   ],
-  "plans.get": [
-    { requires: ["plan"] },
-  ],
   "items.list": [
     { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
   ],
@@ -1844,7 +1807,7 @@ export interface WireShapes {
   "sessions.list": { params: ListSessionsRequest; result: PageOfSessionCard };
   "sessions.get": { params: GetSessionRequest; result: SessionInfo };
   "sessions.snapshot": { params: GetSessionSnapshotRequest; result: SessionView };
-  "sessions.watch": { params: WatchSessionRequest; result: WatchStart };
+  "sessions.watch": { params: WatchSessionRequest; result: SessionView };
   "sessions.create": { params: CreateSessionRequest; result: SessionInfo };
   "sessions.update": { params: UpdateSessionRequest; result: Session };
   "sessions.delete": { params: DeleteSessionRequest; result: Removed };
@@ -1871,15 +1834,12 @@ export interface WireShapes {
   "modelCalls.get": { params: GetModelCallRequest; result: ModelCall };
   "requests.list": { params: ListRequestsRequest; result: PageOfRequest };
   "requests.get": { params: GetRequestRequest; result: Request };
-  "requests.openSet": { params: OpenSetRequest; result: AnswerSet };
   "requests.preview": { params: PreviewRequest; result: ApprovalPreview };
-  "plans.get": { params: GetPlanRequest; result: Plan | null };
   "items.get": { params: GetItemRequest; result: Item };
-  "items.list": { params: ListItemsRequest; result: PageOfItem };
+  "items.list": { params: ListItemsRequest; result: ItemPage };
   "items.result": { params: GetItemRequest; result: ResultRecord };
   "items.results": { params: ListResultsRequest; result: PageOfResultRecord };
   "inputs.get": { params: GetInputRequest; result: InputRecord };
-  "inputs.list": { params: ListInputsRequest; result: PageOfDelivery };
   "tasks.create": { params: CreateTaskRequest; result: TaskTree };
   "tasks.list": { params: ListTasksRequest; result: TreeCatalog };
   "tasks.previewHandoff": { params: TaskKey; result: Handoff };

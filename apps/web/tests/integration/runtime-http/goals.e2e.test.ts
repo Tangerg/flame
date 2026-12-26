@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { asRunId, asSessionId, RpcError } from "@flame/runtime-client";
 import { createProviderGate } from "./fakeProvider";
-import { awaitRun, watchGoal, within, sessionKey, answerText } from "./observation";
+import { awaitRun, watchGoal, within, sessionKey, answerText, waitingSet } from "./observation";
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 
@@ -222,17 +222,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     if (!ownedRun) throw new Error("goal-owned waiting run disappeared");
     const runId = asRunId(ownedRun.id);
     const key = sessionKey(ownedRun);
-    const set = await fixture.client.requests.openSet({ ...key, rootRunId: runId });
-    if (!set.condition) throw new Error("the waiting goal has no answer condition");
+    const set = await waitingSet(fixture.client, { ...key, runId });
     if (!current) throw new Error("missing parked goal");
     await expect(fixture.client.goals.resume(current)).resolves.toMatchObject({
       sessionId: session.card.session.id,
       status: "active",
     });
 
-    const resumed = await fixture.client.runs.respond(
-      answerText({ ...set, condition: set.condition }, "Yes"),
-    );
+    const resumed = await fixture.client.runs.respond(answerText(set, "Yes"));
     expect(resumed.resolutions).toMatchObject([
       { requestId: set.requests[0]!.id, decision: "answer" },
     ]);

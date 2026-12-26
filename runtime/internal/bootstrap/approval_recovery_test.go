@@ -497,8 +497,8 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if snapshot.Info.Current.Latest == nil || snapshot.Info.Current.Latest.Status != protocol.RunStatusFinished || snapshot.Info.Current.Latest.Outcome == nil || snapshot.Info.Current.Latest.Outcome.Kind != runoutcome.Completed || script.calls.Load() != 2 {
-				t.Fatalf("edited approval run did not settle: %+v, model calls=%d", snapshot.Info.Current.Latest, script.calls.Load())
+			if last := snapshot.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed || script.calls.Load() != 2 {
+				t.Fatalf("edited approval run did not settle: %+v, model calls=%d", last, script.calls.Load())
 			}
 			var settled protocol.Item
 			for _, item := range snapshot.Items.Data {

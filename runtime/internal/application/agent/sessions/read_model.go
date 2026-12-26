@@ -15,8 +15,9 @@ import (
 type RunOverview struct {
 	Activity       session.Activity
 	LastActivityAt time.Time
-	ActiveRoot     *RunRecord
-	LastRoot       *RunRecord
+	ActiveRoot     *run.Run
+	OpenRequests   int
+	LastRoot       *run.Run
 	HasFailedChild bool
 }
 
@@ -127,7 +128,7 @@ func (c *Coordinator) ListPage(
 		}
 		for _, entry := range rows {
 			if root := entry.ActiveRoot; root != nil {
-				entry.Activity = entry.CurrentActivity(control(root.Run))
+				entry.Activity = entry.CurrentActivity(control(*root))
 			}
 			if desired := filter.Activity(); desired == "" || entry.Activity == desired {
 				values = append(values, entry)

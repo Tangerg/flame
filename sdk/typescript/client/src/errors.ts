@@ -111,17 +111,6 @@ export function runtimeFailure(error: unknown): FailureData | undefined {
   if (error instanceof RpcTransportError) return error.problem?.failure;
 }
 
-/** A valid change missed its predecessor. Discard previews and request a new snapshot. */
-export class SessionGapError extends Error {
-  readonly requestId?: string;
-
-  constructor(requestId?: string) {
-    super("session change does not continue the acknowledged view");
-    this.name = "SessionGapError";
-    this.requestId = requestId;
-  }
-}
-
 export class RpcProtocolError extends Error {
   readonly violations: readonly WireViolation[];
   readonly requestId?: string;

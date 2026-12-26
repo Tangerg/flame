@@ -95,7 +95,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Managed Tool"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Read accounting with the managed tool.", fixtureCommandKey("run"))
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	data, err := json.Marshal(items)
 	host := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	if err != nil || !strings.Contains(string(data), "captured-tool-owner:"+host.ServerInfo.InstanceID+":") {

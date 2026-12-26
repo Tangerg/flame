@@ -37,7 +37,7 @@ func systemInvariants() []invariantEntry {
 	}, {
 		Key:        "authors_outlive_releases",
 		Why:        "A Goal, each Plan version and each Skill proposal name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal, presents a Plan version it did not write or settles another's proposal. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.",
-		Boundaries: []string{"goals.start", "goals.resume", "plans.get", "runs.respond", "history.restore", "history.fork", "history.rollback", "skills.proposals", "skills.review"},
+		Boundaries: []string{"goals.start", "goals.resume", "runs.respond", "history.restore", "history.fork", "history.rollback", "skills.proposals", "skills.review"},
 	}, {
 		Key:        "consent_and_opinions_outlive_releases",
 		Why:        "Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. Another release of the same installation changes neither.",
@@ -63,9 +63,9 @@ func systemInvariants() []invariantEntry {
 		Why:        "A missing catalog can reject a provider update or model role selection before acceptance. A probe checks the catalog after acceptance and reports a failed decision. A completed authentication probe reports its own state. Provider and model role changes invalidate models. Session defaults invalidate settings.",
 		Boundaries: []string{"providers.list", "providers.update", "providers.test", "models.list", "models.setRole", "commands.get", "runtime.watch"},
 	}, {
-		Key:        "watch_continuity_precedes_projection",
-		Why:        "A current cursor duplicate has no effect. A valid change missing its predecessor requires a fresh snapshot before further actions or previews. An invalid frame or another Session cannot authorize a reload.",
-		Boundaries: []string{"sessions.watch", "sessions.snapshot"},
+		Key:        "watched_history_only_grows",
+		Why:        "A change names every record that is new or was revised and never takes one away. A change may repeat, and an earlier page may join at any time. Replacing the history ends the watch.",
+		Boundaries: []string{"sessions.watch", "sessions.snapshot", "items.list"},
 	}, {
 		Key:        "component_access_is_composed_by_the_host",
 		Why:        "An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.",

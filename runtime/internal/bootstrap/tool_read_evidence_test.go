@@ -148,7 +148,7 @@ func (s *readEvidenceScript) finishedItems(t *testing.T, r *poMCPRuntime, id str
 	if ended.Outcome == nil || ended.Outcome.Kind != runoutcome.Completed || len(s.results) != len(s.steps) {
 		t.Fatalf("file changes: outcome=%+v, received %d of %d results", ended.Outcome, len(s.results), len(s.steps))
 	}
-	return r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, id).SessionKey, RunID: id, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item]).Data
+	return r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, id).SessionKey, RunID: id, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage).Data
 }
 
 type readEvidenceStep struct {

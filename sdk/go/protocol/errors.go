@@ -123,7 +123,6 @@ const (
 	ErrOutputReleased        = ProblemKind("output_released")
 	ErrPackageInvalid        = ProblemKind("package_invalid")
 	ErrPathForbidden         = ProblemKind("path_forbidden")
-	ErrPlanUnavailable       = ProblemKind("plan_unavailable")
 	ErrPluginInUse           = ProblemKind("plugin_in_use")
 	ErrPluginRefused         = ProblemKind(PluginRefused)
 	ErrPolicyInvalid         = ProblemKind("policy_invalid")

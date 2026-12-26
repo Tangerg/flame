@@ -1,13 +1,12 @@
 import { isExpectedAbort, retainCleanupFailure } from "./body";
 import { type EventSourceMessage } from "eventsource-parser";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
-import { isResponse, parseRpcMessage, type RpcMessage } from "../rpcMessage";
+import { parseRpcMessage, type RpcMessage } from "../rpcMessage";
 
 const sseMessageEvent = "rpc";
 
 export function admitStreamFrame(
   event: EventSourceMessage,
-  cursor: string | undefined,
   maximumFrameBytes: number | undefined,
   requestId: string | undefined,
 ): RpcMessage {
@@ -23,10 +22,9 @@ export function admitStreamFrame(
   const invalid = (path: string, detail: string) =>
     new RpcProtocolError("event-stream frame", [{ path, detail }], requestId);
   if (event.event !== sseMessageEvent) throw invalid("$.event", "must use the rpc event name");
+  if (event.id !== undefined) throw invalid("$.id", "is not part of the stream");
   const message = parseRpcMessage(event.data);
   if (!message) throw invalid("$", "must contain a valid JSON-RPC envelope");
-  if ((cursor || event.id !== undefined) && isResponse(message))
-    throw invalid("$.id", "is only valid on event notifications");
   return message;
 }
 

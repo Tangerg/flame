@@ -59,7 +59,6 @@ func assembleReadServices(
 		Interrupts:        cfg.stores.Interrupts,
 		Runs:              cfg.stores.Runs,
 		Sessions:          cfg.stores.Sessions,
-		Plan:              cfg.stores.Plan,
 	})
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct session queries: %w", err)

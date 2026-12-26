@@ -101,13 +101,13 @@ func consume(ctx context.Context, runtime *flameruntime.Runtime, request protoco
 	if err != nil {
 		return err
 	}
-	start, events, err := runtime.WatchSession(ctx, protocol.WatchSessionRequest{
+	view, events, err := runtime.WatchSession(ctx, protocol.WatchSessionRequest{
 		GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: started.SessionID},
 	})
 	if err != nil {
 		return err
 	}
-	if start.View == nil || start.View.Info.ID != started.SessionID {
+	if view.Info.ID != started.SessionID {
 		return errors.New("missing initial session view")
 	}
 	for event, err := range events {

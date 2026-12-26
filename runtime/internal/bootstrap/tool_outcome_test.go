@@ -213,23 +213,18 @@ func (r callingRun) stop() {
 	}
 }
 
-func (r callingRun) end() protocol.Current {
+func (r callingRun) end() *protocol.Outcome {
 	r.t.Helper()
-	current := awaitBoundary(r.t, r.events, "the Run to end").Info.Current
-	if current.Latest == nil || current.Latest.ID != r.id || current.Latest.Outcome == nil {
-		r.t.Fatalf("Run did not end: %s", generatedJSON(r.t, current))
+	info := awaitBoundary(r.t, r.events, "the Run to end").Info
+	if info.LastRootID != r.id {
+		r.t.Fatalf("Run did not end: %s", generatedJSON(r.t, info))
 	}
-	return current
-}
-
-func (r callingRun) outcome() *protocol.Outcome {
-	r.t.Helper()
-	return r.end().Latest.Outcome
+	return info.LastRootOutcome
 }
 
 func (r callingRun) lastCall() protocol.Item {
 	r.t.Helper()
-	page, err := r.api.query[*protocol.Page[protocol.Item]](r.t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: r.session.Key(), RunID: r.id, Order: protocol.ItemOrderAsc})
+	page, err := r.api.query[*protocol.ItemPage](r.t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: r.session.Key(), RunID: r.id, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -315,7 +310,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			},
 			hold: func(t *testing.T, f *callingRuntime) func() {
 				observed := make(chan struct{})
-				_, events, err := f.api.subscribe[*protocol.WatchStart, protocol.SessionEvent](t.Context(), "sessions.watch",
+				_, events, err := f.api.subscribe[*protocol.SessionView, protocol.SessionEvent](t.Context(), "sessions.watch",
 					protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: f.session.ID}})
 				if err != nil {
 					t.Fatal(err)
@@ -427,7 +422,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 				held()
 				run.stop()
 			}
-			if outcome := run.outcome(); outcome.Kind != want {
+			if outcome := run.end(); outcome.Kind != want {
 				t.Fatalf("Run = %s, want %s", generatedJSON(t, outcome), want)
 			}
 			call, problem := run.lastCall(), ""
@@ -440,7 +435,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			if test.after != nil {
 				test.after(t, f)
 			}
-			if outcome := f.start().outcome(); outcome.Kind != runoutcome.Completed {
+			if outcome := f.start().end(); outcome.Kind != runoutcome.Completed {
 				t.Fatalf("next Run of the session = %s", generatedJSON(t, outcome))
 			}
 		})

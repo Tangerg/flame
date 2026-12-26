@@ -880,7 +880,6 @@
   "rpcError.diagnostic_forbidden": "Dieses Werkzeug ist für direkte Diagnosen nicht verfügbar.",
   "rpcError.rule_invalid": "Prüfe Werkzeug, Geltungsbereich und Kriterien dieser Regel.",
   "rpcError.rule_conflict": "Eine Regel deckt diese Aktion bereits ab. Prüfe sie zuerst.",
-  "rpcError.plan_unavailable": "Diese Planversion ist nicht verfügbar.",
   "approval.preview.back": "Zurück",
   "approval.preview.failed": "Die Anfrage konnte nicht geprüft werden. Versuche es erneut.",
   "approval.preview.confirm": "Bestätigen und erlauben",

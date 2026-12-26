@@ -151,7 +151,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			} else if len(pending.Data) != 0 {
 				t.Fatalf("invalid transformed arguments reached approval: %+v", pending.Data)
 			}
-			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 			found := false
 			for _, item := range items.Data {
 				if item.Body.Tool == nil || item.Body.Tool.Name != "reviews_update_review" {

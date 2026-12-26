@@ -131,11 +131,11 @@ func TestUnfinishedCompactionLeavesTheSessionReady(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			current := awaitBoundary(t, events, test.name).Info.Current
-			if current.Latest == nil || current.Latest.Outcome == nil || current.Latest.Outcome.Kind != test.outcome {
-				t.Fatalf("Run ended with %+v, want %s", current.Latest, test.outcome)
+			info := awaitBoundary(t, events, test.name).Info
+			if last := info.LastRootOutcome; last == nil || last.Kind != test.outcome {
+				t.Fatalf("Run ended with %+v, want %s", last, test.outcome)
 			}
-			if len(current.Unresolved) != 0 || !current.Start.Allowed() {
+			if current := info.Current; len(current.Unresolved) != 0 || !current.Start.Allowed() {
 				t.Fatalf("a model call that was never made blocks the session: %+v, start = %+v", current.Unresolved, current.Start)
 			}
 		})

@@ -1,16 +1,20 @@
 import { expect, onTestFinished } from "vitest";
-import { type CatalogEvent, type FlameClient, type SessionId } from "@flame/runtime-client";
 import {
-  type WatchStart,
-  type SessionInfo,
+  applySessionChange,
+  asSessionId,
+  type CatalogEvent,
+  type FlameClient,
+  type SessionId,
+} from "@flame/runtime-client";
+import {
+  type SessionView,
+  type Request,
   type GoalStatus,
   type MCPServerTarget,
   type ModelCall,
   type GetRunRequest,
-  type Started,
   type Run,
   type SessionKey,
-  type AnswerSet,
   type RespondRunRequest,
   type Answer,
   type Invalidation,
@@ -259,30 +263,25 @@ export async function modelCalls(client: FlameClient, run: GetRunRequest): Promi
   );
 }
 
-export function initialView(start: WatchStart) {
-  if (start.kind !== "snapshot") throw new Error("missing initial session snapshot");
-  return start.view;
-}
-
 // Watch registers before its first read, so a change is visible even if it
 // outraced the command that caused it.
 export async function awaitSession<T>(
   client: FlameClient,
   sessionId: string,
   detail: string,
-  observe: (info: SessionInfo | undefined, signal: AbortSignal) => Promise<T | undefined>,
+  observe: (view: SessionView, signal: AbortSignal) => T | undefined | Promise<T | undefined>,
 ): Promise<T> {
   const signal = AbortSignal.timeout(processStartupMilliseconds);
   const { result, events } = await client.sessions.watch({ sessionId, previews: false }, signal);
   const iterator = events[Symbol.asyncIterator]();
   try {
-    let info: SessionInfo | undefined = initialView(result).info;
+    let view = result;
     for (;;) {
-      const observation = await observe(info, signal);
+      const observation = await observe(view, signal);
       if (observation !== undefined) return observation;
       const next = await iterator.next();
       if (next.done || next.value.reset) throw new Error(`watch ended before ${detail}`);
-      info = next.value.change?.info;
+      if (next.value.change) view = applySessionChange(view, next.value.change);
     }
   } finally {
     await iterator.return?.();
@@ -295,14 +294,10 @@ export function awaitRun(
   status: "finished" | "waiting" = "finished",
 ): Promise<Run> {
   const detail = `${target.runId} reached ${status}`;
-  return awaitSession(client, target.sessionId, detail, async (info, signal) => {
-    const current = info?.current;
+  return awaitSession(client, target.sessionId, detail, async (view, signal) => {
     const run =
-      current?.active?.id === target.runId
-        ? current.active
-        : current?.latest?.id === target.runId
-          ? current.latest
-          : (await client.runs.get(runKey(target), signal)).run;
+      view.items.runs.find(({ id }) => id === target.runId) ??
+      (await client.runs.get(runKey(target), signal)).run;
     if (run.historyId !== target.historyId) throw new Error("run appeared in a different history");
     if (run.status === status) return run;
     if (run.status === "finished")
@@ -311,22 +306,38 @@ export function awaitRun(
   });
 }
 
-export async function waitingSet(client: FlameClient, started: Started) {
-  await awaitRun(client, started, "waiting");
-  const set = await client.requests.openSet({ ...sessionKey(started), rootRunId: started.runId });
-  expect(set.requiredCount).toBe(set.requests.length);
-  if (!set.condition || !set.requiredCount) throw new Error("expected an answerable request set");
-  return { ...set, condition: set.condition };
+/** Everything a waiting root needs before it continues. It is answered at once. */
+interface WaitingSet extends SessionKey {
+  rootRunId: string;
+  condition: string;
+  requests: Request[];
 }
 
-export function response(
-  set: AnswerSet & { condition: string },
-  ...answers: Answer[]
-): RespondRunRequest {
+export async function waitingSet(client: FlameClient, root: GetRunRequest): Promise<WaitingSet> {
+  await awaitRun(client, root, "waiting");
+  const { requests } = await client.sessions.snapshot({ sessionId: root.sessionId });
+  const condition = requests[0]?.answer.condition;
+  if (!condition) throw new Error("expected an answerable request set");
+  for (const request of requests) {
+    expect(request).toMatchObject({
+      ...sessionKey(root),
+      rootRunId: root.runId,
+      requiredCount: requests.length,
+      answer: { condition },
+    });
+  }
+  return { ...sessionKey(root), rootRunId: root.runId, condition, requests };
+}
+
+export async function currentPlan(client: FlameClient, sessionId: string) {
+  return (await client.sessions.get(asSessionId(sessionId))).current.plan;
+}
+
+export function response(set: WaitingSet, ...answers: Answer[]): RespondRunRequest {
   return { ...sessionKey(set), rootRunId: set.rootRunId, condition: set.condition, answers };
 }
 
-export function answerText(set: AnswerSet & { condition: string }, text: string) {
+export function answerText(set: WaitingSet, text: string) {
   const [question] = set.requests;
   if (set.requests.length !== 1 || question?.kind !== "question")
     throw new Error("expected one question");
@@ -340,7 +351,7 @@ export function answerText(set: AnswerSet & { condition: string }, text: string)
   });
 }
 
-export function onlyApproval(set: AnswerSet) {
+export function onlyApproval(set: WaitingSet) {
   const [request] = set.requests;
   if (set.requests.length !== 1 || request?.kind !== "approval")
     throw new Error("expected a single approval");

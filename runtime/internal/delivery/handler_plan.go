@@ -1,46 +1,12 @@
 package delivery
 
 import (
-	"context"
-	"errors"
 	"strconv"
-	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-func (s *Handler) GetPlan(ctx context.Context, in protocol.GetPlanRequest) (*protocol.Plan, error) {
-	sessionID, err := sessionParameter(in.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	var revision uint64
-	if in.Version != "" {
-		number, ok := strings.CutPrefix(in.Version, planID(in.SessionID)+".")
-		revision, err = strconv.ParseUint(number, 10, 53)
-		if !ok || err != nil || revision == 0 || strconv.FormatUint(revision, 10) != number {
-			return nil, protocol.ErrPlanUnavailable
-		}
-	}
-	current, err := s.queries.PlanState(ctx, sessionID, in.HistoryID, revision)
-	if errors.Is(err, sessions.ErrHistoryChanged) {
-		return nil, protocol.ErrHistoryChanged
-	}
-	if err != nil {
-		return nil, wireSessionErr(err)
-	}
-	state, authored := current.Authored()
-	if !authored {
-		if in.Version != "" {
-			return nil, protocol.ErrPlanUnavailable
-		}
-		return nil, nil
-	}
-	return presentPlan(in.SessionID, state.Snapshot()), nil
-}
 
 func planID(sessionID string) string {
 	return identity.DigestStrings("plan", sessionID).String()

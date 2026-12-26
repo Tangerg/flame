@@ -11,7 +11,6 @@ func buildContract() *Registry {
 	registerRuns(registry)
 	registerModelCalls(registry)
 	registerRequests(registry)
-	registerPlan(registry)
 	registerItems(registry)
 	registerInputs(registry)
 	registerWorkspace(registry)

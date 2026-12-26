@@ -348,7 +348,9 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 		}
 		var result any = protocol.NewPageWithCursor([]protocol.Run{}, cursor)
 		if method == "items.list" {
-			result = protocol.NewPageWithCursor([]protocol.Item{}, cursor)
+			result = protocol.ItemPage{
+				Page: *protocol.NewPageWithCursor([]protocol.Item{}, cursor), Runs: []protocol.Run{}, Inputs: []protocol.InputRecord{},
+			}
 		}
 		w.Header().Set("Flame-Revision", protocol.Version)
 		w.Header().Set("Flame-Scope", r.Header.Get("Flame-Scope"))

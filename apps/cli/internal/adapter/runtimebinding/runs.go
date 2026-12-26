@@ -32,7 +32,7 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 	}
 	action := session.Current.Start
 	if !action.Allowed() {
-		if session.Current.Active != nil {
+		if session.ActiveRootID != "" {
 			return protocol.StartTarget{}, conversation.ErrSessionBusy
 		}
 		if action.Reason == string(protocol.ErrEffectUnresolved) {

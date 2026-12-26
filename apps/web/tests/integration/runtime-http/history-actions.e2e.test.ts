@@ -20,7 +20,7 @@ import {
 describe("Web history actions through Runtime", () => {
   const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
 
-  it("reads the oldest transcript page when another reader advances the cursor", async () => {
+  it("reads the oldest page beside another reader and keeps it through the next turn", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const run = await fixture.client.runs.start({
@@ -54,10 +54,11 @@ describe("Web history actions through Runtime", () => {
       await publishFirstPage.promise;
       return response;
     });
-    const web = openWebSession(client, sessionId);
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
     const access = web.agent.access;
+    const { view } = web.agent.dependencies;
     try {
-      expect(await access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+      await expect.poll(() => Boolean(view.getSession(sessionId)?.actions)).toBe(true);
       const conversation = () => access.activeAgentConversation()?.messages ?? [];
       expect(conversation().some(({ id }) => id === run.userItemId)).toBe(false);
 
@@ -76,7 +77,18 @@ describe("Web history actions through Runtime", () => {
       }
       await within(complete, "the complete transcript reader reaching the oldest page");
       expect(conversation().filter(({ id }) => id === run.userItemId)).toHaveLength(1);
-      expect(web.agent.dependencies.view.getCurrentView().beforeItems).toBeNull();
+      expect(view.getCurrentView().beforeItems).toBeNull();
+
+      const next = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: "One more turn." }],
+      });
+      await awaitRun(fixture.client, next);
+      await expect
+        .poll(() => view.getCurrentView().runsById.get(next.runId)?.status)
+        .toBe("finished");
+      expect(conversation().filter(({ id }) => id === run.userItemId)).toHaveLength(1);
+      expect(view.getCurrentView().beforeItems).toBeNull();
     } finally {
       web.dispose();
       await client.close();
@@ -140,17 +152,16 @@ describe("Web history actions through Runtime", () => {
       if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "items.list") historyQueries++;
       return fetch(input, init);
     });
-    const web = openWebSession(client, sessionId);
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
     const access = web.agent.access;
     try {
-      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      await expect
+        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
+        .toBe(true);
       expect(historyQueries).toBe(0);
       const recent = access.activeAgentConversation()?.messages ?? [];
       expect(recent.some(({ id }) => id === openingId)).toBe(false);
-      expect([...web.agent.dependencies.view.getCurrentView().runsById.keys()]).toEqual([
-        earlierRuns.at(-1),
-        runId,
-      ]);
+      expect([...web.agent.dependencies.view.getCurrentView().runsById.keys()]).toEqual([runId]);
       const steer = recent.find(({ id }) => id === appliedId);
       if (!steer) throw new Error("expected the applied steer in the recent window");
       expect(

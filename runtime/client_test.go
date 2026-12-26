@@ -14,6 +14,7 @@ import (
 	"net/http/httptrace"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -181,9 +182,9 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatal(err)
 		}
 		request := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}
-		start, events, err := rt.WatchSession(ctx, request)
-		if err != nil || start.Kind != protocol.WatchSnapshot || start.View == nil || start.View.Info.ID != session.ID || start.View.Cursor == "" {
-			t.Fatalf("session baseline = %+v, %v", start, err)
+		opened, events, err := rt.WatchSession(ctx, request)
+		if err != nil || opened.Info.ID != session.ID {
+			t.Fatalf("session baseline = %+v, %v", opened, err)
 		}
 		// Deliberately write after opening and before the first iterator read.
 		updated, err := remote.UpdateSession(ctx, protocol.UpdateSessionRequest{
@@ -195,33 +196,23 @@ func TestRuntimeClients(t *testing.T) {
 		next, stop := iter.Pull2(events)
 		first, err, ok := next()
 		stop()
-		if err != nil || !ok || first.Change == nil || first.Change.Previous != start.View.Cursor || first.Change.Info.Title != updated.Title {
+		if err != nil || !ok || first.Change == nil || first.Change.Info.Title != updated.Title {
 			t.Fatalf("committed title = %+v, %v", first, err)
 		}
-		request.After = first.Change.Cursor
 		pinned, err := rt.SetFavorite(ctx, protocol.SetFavoriteRequest{SessionID: session.ID, Preferences: protocol.Preferences{
 			Version: session.Preferences.Version, Favorite: true,
 		}}, command("session-watch-set-favorite"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		wrong := request
-		wrong.ItemLimit = new(1)
-		if _, _, err := remote.WatchSession(ctx, wrong); !errors.Is(err, protocol.ErrCursorInvalid) {
-			t.Fatalf("reused position for a different window: %v", err)
-		}
-		resumed, stream, err := remote.WatchSession(ctx, request)
-		if err != nil || resumed.Kind != protocol.WatchReplay || resumed.View != nil || resumed.After != request.After {
-			t.Fatalf("session replay = %+v, %v", resumed, err)
+		again, stream, err := remote.WatchSession(ctx, request)
+		if err != nil || again.Info.Preferences != *pinned || again.Info.Title != updated.Title {
+			t.Fatalf("observing again missed a change: %+v, %v", again, err)
 		}
 		read, closeStream := iter.Pull2(stream)
 		defer closeStream()
-		pin, err, ok := read()
-		if err != nil || !ok || pin.Change == nil || pin.Change.Previous != request.After || pin.Change.Info.Preferences != *pinned {
-			t.Fatalf("missed offline favorite = %+v, %v", pin, err)
-		}
 		current, err := remote.GetSessionSnapshot(ctx, request.GetSessionSnapshotRequest)
-		if err != nil || current.Cursor != pin.Change.Cursor {
+		if err != nil || !reflect.DeepEqual(current, again) {
 			t.Fatalf("snapshot and watch diverged: %+v, %v", current, err)
 		}
 		if _, err := rt.DeleteSession(ctx, protocol.DeleteSessionRequest{SessionKey: protocol.SessionKey{SessionID: session.ID, HistoryID: session.HistoryID}, Version: updated.Version}, command("session-watch-delete-session")); err != nil {

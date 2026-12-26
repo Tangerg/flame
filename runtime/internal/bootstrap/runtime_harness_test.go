@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"net/http/httptest"
 	"os"
 	"reflect"
@@ -173,17 +172,10 @@ func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {
 func requireRestoredSession(t *testing.T, ctx context.Context, api *protocolFixture, previous protocol.SessionView) {
 	t.Helper()
 	window := protocol.GetSessionSnapshotRequest{SessionID: previous.Info.ID}
-	if _, _, err := api.subscribe[*protocol.WatchStart, protocol.SessionEvent](ctx, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: window, After: previous.Cursor}); !errors.Is(err, protocol.ErrCursorExpired) {
-		t.Fatalf("subscription with a previous runtime position: want cursor_expired, got %v", err)
-	}
 	restored, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", window)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if restored.Cursor == "" || previous.Cursor == restored.Cursor {
-		t.Fatal("restart reused the previous observation window")
-	}
-	previous.Cursor, restored.Cursor = "", ""
 	if !reflect.DeepEqual(previous, *restored) {
 		t.Fatalf("committed session changed across restart: before=%+v after=%+v", previous, *restored)
 	}

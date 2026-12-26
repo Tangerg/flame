@@ -34,11 +34,11 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	window := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}, Previews: new(true)}
-	start, events, err := api.subscribe[*protocol.WatchStart, protocol.SessionEvent](ctx, "sessions.watch", window)
+	opened, events, err := api.subscribe[*protocol.SessionView, protocol.SessionEvent](ctx, "sessions.watch", window)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.StartRunRequest{Target: existingTarget(&start.View.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "produce only a fragment"}}}
+	request := protocol.StartRunRequest{Target: existingTarget(&opened.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "produce only a fragment"}}}
 	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: "incomplete-publication"})
 	if err != nil {
 		t.Fatal(err)
@@ -62,11 +62,8 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 			}
 			offset += len(part.Text)
 		}
-		if change := event.Change; change != nil && change.Info != nil {
-			current := change.Info.Current.Latest
-			if current != nil && current.ID == started.RunID && current.Status == protocol.RunStatusFinished {
-				failed = current.Outcome != nil && current.Outcome.Kind == runoutcome.Failed
-			}
+		if change := event.Change; change != nil && change.Info.LastRootID == started.RunID {
+			failed = change.Info.LastRootOutcome.Kind == runoutcome.Failed
 		}
 		if failed && offset != 0 {
 			break
@@ -87,7 +84,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	if calls := reader.modelCalls(t, started.SessionKey, started.RunID); len(calls) != 1 || calls[0].State != protocol.ModelCallUnknown {
 		t.Fatalf("interrupted model calls = %+v, want one unknown call", calls)
 	}
-	items, err := reader.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+	items, err := reader.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

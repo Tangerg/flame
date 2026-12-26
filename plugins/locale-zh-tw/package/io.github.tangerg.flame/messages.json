@@ -867,7 +867,6 @@
   "rpcError.diagnostic_forbidden": "此工具不允許直接用於診斷。",
   "rpcError.rule_invalid": "請檢查此規則的工具、範圍和比對條件。",
   "rpcError.rule_conflict": "已有規則涵蓋此操作，請先確認。",
-  "rpcError.plan_unavailable": "此計畫版本無法取得。",
   "approval.preview.back": "返回",
   "approval.preview.failed": "暫時無法檢查這項要求，請再試一次。",
   "approval.preview.confirm": "確認允許",

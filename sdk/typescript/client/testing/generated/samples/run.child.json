@@ -17,6 +17,27 @@
   "historyId": "history01",
   "stopping": false,
   "recovering": false,
+  "usage": {
+    "calls": 1,
+    "completed": 1,
+    "failed": 0,
+    "unknown": 0,
+    "reported": 1,
+    "priced": 1,
+    "tokens": {
+      "input": "400",
+      "output": "80",
+      "cacheRead": "0",
+      "cacheWrite": "0",
+      "reasoning": "0"
+    },
+    "cost": {
+      "currency": "USD",
+      "amount": "0.007"
+    }
+  },
+  "activeMs": "4200",
+  "contextTokens": "400",
   "actions": {
     "cancel": {
       "reason": "run_finished"

@@ -73,10 +73,6 @@ func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := r.Header.Get(headerScope)
-	if len(r.Header.Values("Last-Event-ID")) != 0 {
-		writeProblem(w, protocol.ErrInvalidRequest, "session replay requires an explicit params.after")
-		return
-	}
 	if r.Header.Get(headerIdempotencyKey) != "" {
 		writeProblem(w, protocol.ErrInvalidRequest, "RPC command identity belongs in params._command")
 		return

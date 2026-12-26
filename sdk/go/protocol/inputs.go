@@ -60,10 +60,3 @@ type GetInputRequest struct {
 	SessionKey
 	UserItemID string `json:"userItemId"`
 }
-
-type ListInputsRequest struct {
-	SessionKey
-	PageQuery
-	RootRunID   string           `json:"rootRunId,omitempty"`
-	Disposition InputDisposition `json:"disposition,omitempty"`
-}

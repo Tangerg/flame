@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.4412eb8101857d32203d6d6ccd594822264e0e15e722c3f63ec4df5e13972da8` · 134 methods
+Protocol `flame.rpc.37d4ee13e253c8f13d7e39bac0cd9f2abae9b4c6fb396e4d4ca17c1cc447fc4a` · 131 methods
 
 ## Methods
 
@@ -24,8 +24,8 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `sessions.setFavorite` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `sessions.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `sessions.get` | query | unary | none | none | — | — | `not_found` |
-| `sessions.snapshot` | query | unary | none | none | `items.list`, `runs.list`, `requests.list`, `plans.get`, `goals.get` | `childRuns` | `not_found`, `capability_unavailable` |
-| `sessions.watch` | subscription | stream | none | none | — | `childRuns` | `not_found`, `cursor_expired`, `cursor_invalid`, `capability_unavailable` |
+| `sessions.snapshot` | query | unary | none | none | `items.list`, `runs.list`, `requests.list`, `goals.get` | `childRuns` | `not_found`, `capability_unavailable` |
+| `sessions.watch` | subscription | stream | none | none | — | `childRuns` | `not_found`, `capability_unavailable` |
 | `sessions.create` | command | unary | ownerRuntime | none | — | — | `workspace_unavailable`, `isolation_unavailable`, `binding_invalid`, `model_unavailable` |
 | `sessions.update` | command | unary | ownerRuntime | none | — | `relocate` | `not_found`, `binding_locked`, `binding_invalid`, `isolation_unavailable`, `capability_unavailable`, `version_conflict` |
 | `sessions.delete` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `maintenance_pending`, `session_busy`, `effect_unresolved`, `version_conflict` |
@@ -52,15 +52,12 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `modelCalls.get` | query | unary | none | none | — | — | `not_found`, `history_changed` |
 | `requests.list` | query | unary | none | cursor | — | — | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `requests.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `request_closed` |
-| `requests.openSet` | query | unary | none | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_finished` |
 | `requests.preview` | query | unary | none | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `request_closed`, `edit_forbidden`, `remember_forbidden`, `proposal_changed`, `condition_stale` |
-| `plans.get` | query | unary | none | none | — | `plan` | `not_found`, `history_changed`, `plan_unavailable`, `capability_unavailable` |
 | `items.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `item_not_committed` |
 | `items.list` | query | unary | none | cursor | — | `childRuns` | `not_found`, `history_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `items.result` | query | unary | none | none | — | — | `not_found`, `history_changed`, `result_unavailable` |
 | `items.results` | query | unary | none | cursor | — | `childRuns` | `not_found`, `history_changed`, `source_changed`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `inputs.get` | query | unary | none | none | — | — | `not_found`, `history_changed`, `input_unavailable` |
-| `inputs.list` | query | unary | none | cursor | — | — | `not_found`, `history_changed`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tasks.create` | command | unary | ownerRuntime | none | — | `git` | `not_found`, `workspace_changed`, `vcs_unavailable`, `launch_forbidden`, `task_conflict`, `capability_unavailable` |
 | `tasks.list` | query | unary | none | cursor | — | `git` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tasks.previewHandoff` | query | unary | none | none | — | `git` | `version_conflict`, `not_found`, `task_not_ready`, `workspace_changed`, `vcs_unavailable`, `capability_unavailable` |
@@ -227,7 +224,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `package_invalid` | -32010 | `review` | method |
 | `parse_error` | -32700 | `fix` | common |
 | `path_forbidden` | -32010 | `reauthorize` | method |
-| `plan_unavailable` | -32010 | `refresh` | method |
 | `plugin_in_use` | -32010 | `lookup` | method |
 | `plugin_refused` | -32010 | `review` | method |
 | `plugin_unavailable` | -32007 | `wait` | common |
@@ -477,13 +473,6 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | `added` | `text`, `noNewline`, `rightLine` | — |
 | `deleted` | `text`, `noNewline`, `leftLine` | — |
 
-### `WatchStart`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `snapshot` | `view` | — |
-| `replay` | `after` | — |
-
 ### `Locator`
 
 | tag | required | optional |
@@ -536,7 +525,6 @@ TypeScript validator from this single registry projection.
 | `ShellExit` | `shellId` | `nonEmpty` |
 | `WatchShellRequest` | `offset` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `GetRequestRequest` | `requestId` | `nonEmpty` |
-| `OpenSetRequest` | `rootRunId` | `nonEmpty` |
 | `PreviewRequest` | `requestId` | `nonEmpty` |
 | `PreviewRequest` | `condition` | `nonEmpty` |
 | `RespondRunRequest` | `rootRunId` | `nonEmpty` |
@@ -565,16 +553,10 @@ TypeScript validator from this single registry projection.
 | `PageQuery` | `limit` | `positive` |
 | `PageQuery` | `limit` | `maximum(500)` |
 | `PageQuery` | `cursor` | `maxLength(65536)` |
-| `SessionView` | `cursor` | `nonEmpty` |
 | `Action` | `condition` | `nonEmpty` |
 | `Action` | `reason` | `nonEmpty` |
 | `PreviewEnd` | `previewId` | `nonEmpty` |
 | `PreviewEnd` | `itemId` | `nonEmpty` |
-| `ViewChange` | `previous` | `nonEmpty` |
-| `ViewChange` | `cursor` | `nonEmpty` |
-| `ViewChange` | `invalidate` | `uniqueItems` |
-| `ViewChange` | `invalidItems` | `uniqueItems` |
-| `ViewChange` | `invalidItems` | `nonEmptyItems` |
 | `PreviewDelta` | `previewId` | `nonEmpty` |
 | `PreviewDelta` | `runId` | `nonEmpty` |
 | `PreviewDelta` | `itemId` | `nonEmpty` |
@@ -766,13 +748,6 @@ TypeScript validator from this single registry projection.
 | `GetModelCallRequest` | `callId` | `maxLength(256)` |
 | `ModelCall` | `id` | `nonEmpty` |
 | `ModelCall` | `firstOutputMs` | `nonNegative` |
-| `GetPlanRequest` | `sessionId` | `nonEmpty` |
-| `GetPlanRequest` | `sessionId` | `identity` |
-| `GetPlanRequest` | `sessionId` | `maxLength(256)` |
-| `GetPlanRequest` | `historyId` | `nonEmpty` |
-| `GetPlanRequest` | `historyId` | `identity` |
-| `GetPlanRequest` | `historyId` | `maxLength(256)` |
-| `GetPlanRequest` | `version` | `nonEmpty` |
 | `Plan` | `sessionId` | `nonEmpty` |
 | `Plan` | `sessionId` | `identity` |
 | `Plan` | `sessionId` | `maxLength(256)` |
@@ -1188,7 +1163,6 @@ available. Refusal is `capability_unavailable` — never a silent downgrade.
 | `history.restore` | always | `sessionExport` |
 | `runs.list` | `includeChildren` == `true` | `childRuns` |
 | `runs.list` | `parentRunId` present | `childRuns` |
-| `plans.get` | always | `plan` |
 | `items.list` | `includeChildren` == `true` | `childRuns` |
 | `items.results` | `includeChildren` == `true` | `childRuns` |
 | `tasks.create` | always | `git` |
@@ -1267,7 +1241,7 @@ enforced by a validator — a frame-local check cannot see the whole system.
 - **`binding_choices_outlive_releases`** — Roles and ordered members choose an installation, contribution and accepted contract digest. A new call captures the resolved source. Disappearance or changed authority never selects a substitute or redirects an earlier capture.
   - maintained by: `bindings.roles`, `bindings.choose`, `bindings.compositions`, `bindings.compose`, `bindings.resolve`, `plugins.call`, `commands.get`
 - **`authors_outlive_releases`** — A Goal, each Plan version and each Skill proposal name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal, presents a Plan version it did not write or settles another's proposal. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.
-  - maintained by: `goals.start`, `goals.resume`, `plans.get`, `runs.respond`, `history.restore`, `history.fork`, `history.rollback`, `skills.proposals`, `skills.review`
+  - maintained by: `goals.start`, `goals.resume`, `runs.respond`, `history.restore`, `history.fork`, `history.rollback`, `skills.proposals`, `skills.review`
 - **`consent_and_opinions_outlive_releases`** — Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. Another release of the same installation changes neither.
   - maintained by: `hooks.list`, `hooks.setTrust`, `feedback.record`, `trajectory.list`
 - **`selection_changes_invalidate_dependent_resources`** — A changed effective source invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.
@@ -1280,8 +1254,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `tools.list`, `bindings.choose`, `skills.proposals`, `skills.review`, `runs.admission`
 - **`model_catalog_availability_is_operation_scoped`** — A missing catalog can reject a provider update or model role selection before acceptance. A probe checks the catalog after acceptance and reports a failed decision. A completed authentication probe reports its own state. Provider and model role changes invalidate models. Session defaults invalidate settings.
   - maintained by: `providers.list`, `providers.update`, `providers.test`, `models.list`, `models.setRole`, `commands.get`, `runtime.watch`
-- **`watch_continuity_precedes_projection`** — A current cursor duplicate has no effect. A valid change missing its predecessor requires a fresh snapshot before further actions or previews. An invalid frame or another Session cannot authorize a reload.
-  - maintained by: `sessions.watch`, `sessions.snapshot`
+- **`watched_history_only_grows`** — A change names every record that is new or was revised and never takes one away. A change may repeat, and an earlier page may join at any time. Replacing the history ends the watch.
+  - maintained by: `sessions.watch`, `sessions.snapshot`, `items.list`
 - **`component_access_is_composed_by_the_host`** — An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.
   - maintained by: `host.acquire`, `runtime.describe`, `plugins.contract`, `plugins.call`, `plugins.stream`
 - **`model_dispatch_requires_transport_evidence`** — A proven unsent request is no model call. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.

@@ -893,7 +893,6 @@
   "rpcError.diagnostic_forbidden": "Esta herramienta no está disponible para diagnósticos directos.",
   "rpcError.rule_invalid": "Comprueba la herramienta, el ámbito y los criterios de la regla.",
   "rpcError.rule_conflict": "Una regla ya cubre esta acción. Revísala antes de continuar.",
-  "rpcError.plan_unavailable": "Esta versión del plan no está disponible.",
   "approval.preview.back": "Volver",
   "approval.preview.failed": "No se pudo revisar la solicitud. Vuelve a intentarlo.",
   "approval.preview.confirm": "Confirmar y permitir",

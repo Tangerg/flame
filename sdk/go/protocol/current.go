@@ -12,11 +12,9 @@ type Action struct {
 func (a Action) Allowed() bool { return a.Condition != "" }
 
 type Current struct {
-	Active      *Run          `json:"active,omitzero"`
-	Latest      *Run          `json:"latest,omitzero"`
 	Start       Action        `json:"start"`
 	Policy      EffectiveMode `json:"policy"`
-	Plan        *PlanRef      `json:"plan,omitzero"`
+	Plan        *Plan         `json:"plan,omitzero"`
 	Goal        *Goal         `json:"goal,omitzero"`
 	Maintenance *Maintenance  `json:"maintenance,omitzero"`
 	Unresolved  []Effect      `json:"unresolved"`
@@ -54,6 +52,9 @@ type Run struct {
 	FinishedAt      time.Time    `json:"finishedAt,omitzero"`
 	Outcome         *Outcome     `json:"outcome,omitzero"`
 	Model           SessionModel `json:"model"`
+	Usage           UsageSummary `json:"usage"`
+	ActiveMS        string       `json:"activeMs"`
+	ContextTokens   string       `json:"contextTokens,omitempty"`
 	Actions         RunActions   `json:"actions"`
 }
 

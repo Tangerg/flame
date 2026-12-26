@@ -28,7 +28,6 @@ var (
 	ErrSessionHeld         = errors.New("an action in this session may have taken effect; check it first")
 	ErrPluginChanged       = errors.New("plugin changed while the run was being prepared")
 	ErrRevisionConflict    = errors.New("revision conflict")
-	ErrSessionGap          = errors.New("session observation lost continuity")
 	ErrDisconnected        = errors.New("can't reach the Runtime")
 	ErrIncompatibleRuntime = errors.New("runtime protocol is incompatible")
 )

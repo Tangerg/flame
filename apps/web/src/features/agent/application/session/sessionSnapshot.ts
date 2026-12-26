@@ -1,4 +1,4 @@
-import type { AnswerSet, Block, Delivery, Item } from "@flame/runtime-client/wire";
+import type { Block, Delivery, Item } from "@flame/runtime-client/wire";
 import type { ContentBlock, BlockStatus } from "@/features/agent/public/contentBlock";
 import {
   EMPTY_AGENT_SESSION_VIEW,
@@ -6,15 +6,12 @@ import {
   type Message,
   type ToolCall,
 } from "@/features/agent/public/sessionView";
-import type {
-  AgentHistoryPage,
-  AgentSessionSnapshot,
-} from "@/features/agent/application/runtimeGateway";
+import type { AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
 import { projectToolCall } from "./toolProjection";
 
 function messageBlocks(
   blocks: Block[],
-  media: AgentHistoryPage["media"],
+  media: AgentSessionSnapshot["media"],
   itemId: string,
   status: BlockStatus,
   assistant?: Item,
@@ -83,10 +80,7 @@ export function assistantTurn(
   return { id: `turn:${itemId}`, role: "assistant", runId, phase, blocks };
 }
 
-export function projectHistory(
-  page: AgentHistoryPage,
-  openSet: AnswerSet | null,
-): AgentSessionView {
+export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): AgentSessionView {
   const messages: Message[] = [];
   const toolCalls: Record<string, ToolCall> = {};
   const commands = new Map<string, string>();
@@ -110,7 +104,7 @@ export function projectHistory(
     if (phase === "commentary") openTurns.set(item.runId, message);
     else openTurns.delete(item.runId);
   }
-  for (const item of page.items) {
+  for (const item of snapshot.items) {
     const { body, runId, id: itemId } = item;
     const status =
       item.state === "open" ? "running" : item.state === "settled" ? "complete" : "incomplete";
@@ -118,7 +112,7 @@ export function projectHistory(
       case "message": {
         const blocks = messageBlocks(
           body.blocks,
-          page.media,
+          snapshot.media,
           itemId,
           status,
           item.kind === "assistant" ? item : undefined,
@@ -164,34 +158,21 @@ export function projectHistory(
         throw new Error("unresolved item body");
     }
   }
+  for (const { delivery, blocks } of snapshot.inputs) {
+    const content = messageBlocks(blocks, snapshot.media, delivery.userItemId, "complete");
+    messages.push(userMessage(delivery, content, null));
+  }
   return {
     ...EMPTY_AGENT_SESSION_VIEW,
+    historyId: snapshot.historyId,
     messages,
     toolCalls,
-    openSet,
-    runsById: new Map(page.runs.map((run) => [run.id, run])),
+    requests: snapshot.requests,
+    runsById: new Map(snapshot.runs.map((run) => [run.id, run])),
     assistantTurnByRunId: Object.fromEntries(
       Array.from(openTurns, ([id, message]) => [id, message.id]),
     ),
-    beforeItems: page.beforeItems ?? null,
-  };
-}
-
-export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): AgentSessionView {
-  const view = projectHistory(snapshot, snapshot.openSet);
-  for (const { delivery, blocks } of snapshot.inputs ?? []) {
-    if (!view.messages.some((message) => message.id === delivery.userItemId))
-      view.messages.push(
-        userMessage(
-          delivery,
-          messageBlocks(blocks, snapshot.media, delivery.userItemId, "complete"),
-          null,
-        ),
-      );
-  }
-  return {
-    ...view,
-    historyId: snapshot.historyId,
+    beforeItems: snapshot.beforeItems ?? null,
     start: snapshot.start,
     unresolved: snapshot.unresolved,
     plan: snapshot.plan ?? null,

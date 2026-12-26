@@ -1,4 +1,5 @@
 import {
+  applySessionChange,
   asSessionId,
   createMutationSettler,
   isErrorType,
@@ -18,11 +19,9 @@ import {
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
-import { pendingInput, stageInput, openingDraft } from "./runtimeContent";
+import { pendingInput, stageInput, openingDraft, RecordedContents } from "./runtimeContent";
 import {
   runtimeSessionMaterial,
-  type SessionPages,
-  runtimeHistory,
   unresolvedOpening,
   unresolvedSteer,
 } from "@/features/agent/adapters/runtimeSessionMaterial";
@@ -43,7 +42,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
   readonly runOpenings: RuntimeRunOpenings;
 
-  readonly #pages: SessionPages = new WeakMap();
+  readonly #contents = new RecordedContents();
   #sessionMutations = createMutationSettler();
   async setSessionModel(input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) {
     const client = this.runtimeClient();
@@ -164,22 +163,24 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const commandOwner = this.commands.current();
     const sid = asSessionId(sessionId);
     try {
-      // Observe receipts before reading material so the transcript and all Run
-      // states reflect one Runtime snapshot taken after those observations.
+      // Observe receipts before reading, so that the view has what they name.
       const commands = await client.runs.recoverCommands(signal, sessionId);
       signal?.throwIfAborted();
-      const snapshot =
-        baseline && commands.length === 0
-          ? baseline
-          : await client.sessions.snapshot({ sessionId: sid }, signal);
-      if (snapshot.info.card.session.id !== sessionId)
-        throw new Error("snapshot belongs to a different session");
+      let observed = baseline;
+      if (!observed || commands.length) {
+        const newest = await client.sessions.snapshot({ sessionId: sid }, signal);
+        const { historyId } = newest.info.card.session;
+        observed =
+          observed?.info.card.session.historyId === historyId
+            ? applySessionChange(observed, { ...newest, ...newest.items })
+            : newest;
+      }
       const material = await runtimeSessionMaterial(
         client,
         this.sharedMaterial,
-        snapshot,
+        this.#contents,
+        observed,
         signal,
-        this.#pages,
       );
       const unresolvedOpenings: AgentOpeningCommand[] = [];
       const retiredSteers: AgentSteerInput[] = [];
@@ -237,18 +238,6 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       if (isErrorType(error, "not_found")) return null;
       throw error;
     }
-  }
-
-  async loadSessionHistoryPage(
-    sessionId: string,
-    historyId: string,
-    beforeItems: string,
-    signal?: AbortSignal,
-  ) {
-    const client = this.runtimeClient();
-    const key = { sessionId, historyId };
-    const page = await client.items.list({ ...key, order: "desc", cursor: beforeItems }, signal);
-    return runtimeHistory(client, key, page, signal);
   }
 
   subscribePending(notify: () => void) {

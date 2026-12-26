@@ -121,14 +121,11 @@ type RunSettings struct {
 }
 
 type RunDetail struct {
-	Run     Run          `json:"run"`
-	Options RunSettings  `json:"options"`
-	Usage   UsageSummary `json:"usage"`
+	Run     Run         `json:"run"`
+	Options RunSettings `json:"options"`
 	// LocalCallsUsed counts the model calls made from this store, including
 	// descendants for a root. History import never creates billing evidence.
 	LocalCallsUsed   int64    `json:"localCallsUsed"`
-	ActiveMS         string   `json:"activeMs"`
-	ContextTokens    string   `json:"contextTokens,omitempty"`
 	Effects          []Effect `json:"effects"`
 	RequiredFeatures []string `json:"requiredFeatures"`
 	RequiredCount    int      `json:"requiredCount"`

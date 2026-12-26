@@ -5,16 +5,14 @@ import type { AnswerContent } from "@/features/agent/domain/hitl";
 
 export function usePendingRequest(runId?: string) {
   const { view, answers } = useAgentDependencies();
-  const set = view.useOpenSet();
+  const requests = view.useRequests();
   return useSyncExternalStore(answers.subscribe, () =>
-    set?.condition
-      ? set.requests.find(
-          (request) =>
-            (!runId || request.runId === runId) &&
-            request.answer.condition &&
-            answers.state(set.sessionId, request.id) === "unsubmitted",
-        )
-      : undefined,
+    requests.find(
+      (request) =>
+        (!runId || request.runId === runId) &&
+        request.answer.condition &&
+        answers.state(request.sessionId, request.id) === "unsubmitted",
+    ),
   );
 }
 

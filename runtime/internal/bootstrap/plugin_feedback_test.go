@@ -20,7 +20,7 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	r.awaitBackend(installed.ID, protocol.BackendIdle)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("new-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Review this reply", fixtureCommandKey("feedback-run"))
-	items, err := r.api.query[*protocol.Page[protocol.Item]](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: runID, Order: protocol.ItemOrderAsc})
+	items, err := r.api.query[*protocol.ItemPage](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: runID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

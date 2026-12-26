@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -89,14 +90,47 @@ const runRecordColumns = runColumns + `,
     COALESCE((SELECT trim(json_extract(payload, '$.tool.arguments.summary')) FROM history_items
         WHERE item_id=r.spawned_by_item_id AND json_type(payload, '$.tool.arguments.summary')='text'), '')`
 
-func scanRunRecord(row scanRow, detail ...any) (sessions.RunRecord, error) {
+// runRecords reads the Runs that clause picks, with what their model calls used.
+func (db *database) runRecords(ctx context.Context, clause string, args ...any) ([]sessions.RunRecord, error) {
+	var records []sessions.RunRecord
+	if err := db.eachRow(ctx, `SELECT `+runRecordColumns+` FROM runs AS r `+runRecordJoins+` `+clause, args, func(row scanRow) error {
+		record, err := scanRunRecord(row)
+		records = append(records, record)
+		return err
+	}); err != nil {
+		return nil, fmt.Errorf("sqlite: read Runs: %w", err)
+	}
+	ids := make([]identity.RunID, len(records))
+	for i, record := range records {
+		ids[i] = record.ID()
+	}
+	members, err := idList(ids)
+	if err != nil {
+		return nil, err
+	}
+	usage, err := db.runUsage(ctx, `r.run_id IN (SELECT value FROM json_each(?))`, members)
+	if err != nil {
+		return nil, err
+	}
+	for i := range records {
+		records[i].Usage = usage[records[i].ID()]
+	}
+	return records, nil
+}
+
+func idList[ID identity.RunID | identity.ItemID](ids []ID) (string, error) {
+	encoded, err := json.Marshal(ids)
+	return string(encoded), err
+}
+
+func scanRunRecord(row scanRow) (sessions.RunRecord, error) {
 	var v sessions.RunRecord
 	var err error
 	var source project.BackgroundSource
 	var projectID string
-	columns := []any{&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
-		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &v.TaskLabel}
-	v.Run, err = scanRunRow(row, requirePendingSet, append(columns, detail...)...)
+	v.Run, err = scanRunRow(row, requirePendingSet,
+		&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
+		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &v.TaskLabel)
 	if err == nil && projectID != "" {
 		source.ProjectID, err = identity.ParseProject(projectID)
 		v.Background = &source
@@ -106,24 +140,19 @@ func scanRunRecord(row scanRow, detail ...any) (sessions.RunRecord, error) {
 
 func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.RunDetail, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) (sessions.RunDetail, error) {
-		row := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+runRecordColumns+`, `+treeModelCalls+`, root.max_model_calls
-			FROM runs AS r `+runRecordJoins+`
-			JOIN runs AS root ON root.run_id=coalesce(nullif(r.root_run_id,''),r.run_id)
-			WHERE r.run_id=?`, id)
-		var detail sessions.RunDetail
-		var err error
-		detail.RunRecord, err = scanRunRecord(row, &detail.LocalCallsUsed, &detail.CallLimit)
-		if errors.Is(err, sql.ErrNoRows) {
+		records, err := r.db.runRecords(ctx, `WHERE r.run_id=?`, id)
+		if err != nil {
+			return sessions.RunDetail{}, err
+		}
+		if len(records) == 0 {
 			return sessions.RunDetail{}, runs.ErrRunNotFound
 		}
-		if err != nil {
-			return sessions.RunDetail{}, err
+		detail := sessions.RunDetail{RunRecord: records[0]}
+		if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+treeModelCalls+`, root.max_model_calls
+			FROM runs AS r JOIN runs AS root ON root.run_id=coalesce(nullif(r.root_run_id,''),r.run_id)
+			WHERE r.run_id=?`, id).Scan(&detail.LocalCallsUsed, &detail.CallLimit); err != nil {
+			return sessions.RunDetail{}, fmt.Errorf("sqlite: read the model calls of a Run tree: %w", err)
 		}
-		usage, err := r.db.runUsage(ctx, `r.run_id = ?`, id)
-		if err != nil {
-			return sessions.RunDetail{}, err
-		}
-		detail.Usage = usage[id]
 		detail.UnknownOutcomes, err = newTranscriptStore(r.db).UnknownOutcomes(ctx, detail.SessionID(), id)
 		return detail, err
 	})
@@ -131,9 +160,6 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 
 func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, before *rundomain.PageAnchor, limit int) ([]sessions.RunRecord, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
-		query := `SELECT ` + runRecordColumns + `
-		 FROM runs AS r
-		 ` + runRecordJoins
 		var args []any
 		var conditions []string
 		if !filter.ParentRunID.IsZero() {
@@ -162,28 +188,24 @@ func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, 
 			conditions = append(conditions, `(r.created_at, r.run_id) < (?, ?)`)
 			args = append(args, before.CreatedAt().UnixNano(), before.RunID())
 		}
+		var clause string
 		if len(conditions) > 0 {
-			query += ` WHERE ` + strings.Join(conditions, ` AND `)
+			clause = `WHERE ` + strings.Join(conditions, ` AND `)
 		}
-		query += ` ORDER BY r.created_at DESC, r.run_id DESC LIMIT ?`
-		args = append(args, limit)
-		rows, err := r.db.connection(ctx).QueryContext(ctx, query, args...)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: page runs: %w", err)
-		}
-		defer rows.Close()
-		var out []sessions.RunRecord
-		for rows.Next() {
-			run, err := scanRunRecord(rows)
-			if err != nil {
-				return nil, fmt.Errorf("sqlite: page runs: %w", err)
-			}
-			out = append(out, run)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: page runs: %w", err)
-		}
-		return out, nil
+		return r.db.runRecords(ctx, clause+` ORDER BY r.created_at DESC, r.run_id DESC LIMIT ?`, append(args, limit)...)
+	})
+}
+
+// RunTrees reads the complete trees that members belong to, oldest first.
+func (r *RunStore) RunTrees(ctx context.Context, members []identity.RunID) ([]sessions.RunRecord, error) {
+	const roots = `(SELECT CASE WHEN root_run_id = '' THEN run_id ELSE root_run_id END FROM runs WHERE run_id IN (SELECT value FROM json_each(?1)))`
+	list, err := idList(members)
+	if err != nil {
+		return nil, err
+	}
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
+		return r.db.runRecords(ctx, `WHERE r.run_id IN `+roots+` OR (r.root_run_id != '' AND r.root_run_id IN `+roots+`)
+			ORDER BY r.created_at, r.run_id`, list)
 	})
 }
 

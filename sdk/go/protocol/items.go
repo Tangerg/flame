@@ -130,6 +130,16 @@ type ListItemsRequest struct {
 	IncludeChildren *bool      `json:"includeChildren,omitzero"`
 }
 
+// ItemPage is a page of history with what a client needs to show it.
+type ItemPage struct {
+	Page[Item]
+	// Runs are the complete trees that the items belong to, oldest first.
+	Runs []Run `json:"runs"`
+	// Inputs are the messages that these Runs accepted and that are not in the
+	// history, in the order of their acceptance.
+	Inputs []InputRecord `json:"inputs"`
+}
+
 type ListResultsRequest struct {
 	PageQuery
 	Tool            ToolID    `json:"tool"`

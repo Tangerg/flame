@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 
@@ -29,10 +28,6 @@ type queryTranscriptReader interface {
 	LastOrdinal(context.Context, identity.SessionID) (int64, error)
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
 	WalkItems(context.Context, ItemFilter, ItemPosition, int, func(ItemRecord) (bool, error)) error
-}
-
-type queryPlanReader interface {
-	Version(ctx context.Context, sessionID identity.SessionID, revision uint64) (plan.Current, error)
 }
 
 type querySessionReader interface {
@@ -52,6 +47,7 @@ type queryRunReader interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
 	RunDetail(ctx context.Context, id identity.RunID) (RunDetail, error)
 	PageRuns(ctx context.Context, filter RunPageFilter, before *run.PageAnchor, limit int) ([]RunRecord, error)
+	RunTrees(ctx context.Context, members []identity.RunID) ([]RunRecord, error)
 }
 
 type QueryCoordinator struct {
@@ -65,7 +61,6 @@ type QueryCoordinator struct {
 	interrupts        QueryInterruptReader
 	runs              queryRunReader
 	sessions          querySessionReader
-	plan              queryPlanReader
 }
 
 type QueryDependencies struct {
@@ -79,7 +74,6 @@ type QueryDependencies struct {
 	Interrupts        QueryInterruptReader
 	Runs              queryRunReader
 	Sessions          querySessionReader
-	Plan              queryPlanReader
 }
 
 func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
@@ -91,7 +85,6 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		{"interrupt reader", deps.Interrupts},
 		{"Run reader", deps.Runs},
 		{"session reader", deps.Sessions},
-		{"Plan reader", deps.Plan},
 		{"model call reader", deps.ModelCalls},
 		{"snapshot read", deps.ReadSnapshot},
 		{"session settlement", deps.WaitForSettlement},
@@ -111,24 +104,7 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		interrupts: deps.Interrupts,
 		runs:       deps.Runs,
 		sessions:   deps.Sessions,
-		plan:       deps.Plan,
 	}, nil
-}
-
-func (c *QueryCoordinator) PlanState(ctx context.Context, sessionID identity.SessionID, historyID string, revision uint64) (plan.Current, error) {
-	var state plan.Current
-	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		current, err := c.sessions.HistoryID(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		if current != historyID {
-			return ErrHistoryChanged
-		}
-		state, err = c.plan.Version(ctx, sessionID, revision)
-		return err
-	})
-	return state, err
 }
 
 func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID) (run.Run, error) {
@@ -159,11 +135,11 @@ type RunRecord struct {
 	TaskLabel      string
 	RequestVersion string
 	RequiredCount  int
+	Usage          RunUsage
 }
 
 type RunDetail struct {
 	RunRecord
-	Usage           RunUsage
 	LocalCallsUsed  int64
 	CallLimit       int64
 	UnknownOutcomes []transcript.Item

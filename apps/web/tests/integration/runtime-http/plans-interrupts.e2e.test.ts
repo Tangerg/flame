@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS, type Policy } from "@flame/runtime-client/wire";
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
+import { RecordedContents } from "@/features/agent/adapters/runtimeContent";
 import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
@@ -20,6 +21,7 @@ import {
 import { queryClient } from "@/lib/queryClient";
 import {
   awaitRun,
+  currentPlan,
   nextSingleSessionChange,
   watchCatalog,
   within,
@@ -36,7 +38,7 @@ import { createProviderGate } from "./fakeProvider";
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
   const fixture = useRuntimeFixture("plans-interrupts", { packages: ["plans", "providers"] });
 
-  it("publishes the Plan on the stream and through the exact cold read", async () => {
+  it("publishes the Plan with the Session and announces its change", async () => {
     const plans = await fixture.packageNamed("flame.plans");
     const progress = plans.release.components.find(
       ({ placement }) => placement === "composerStatus",
@@ -68,16 +70,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       input: [{ kind: "text", text: "E2E_PLAN publish the two-step plan." }],
     });
     await awaitRun(fixture.client, started);
-    const {
-      info: {
-        current: { plan },
-      },
-    } = await fixture.client.sessions.snapshot({ sessionId: started.sessionId });
-    if (!plan) throw new Error("session view omitted the committed plan");
     await nextSingleSessionChange(runtimeEvents, "plan", session.card.session.id);
-    await expect(
-      fixture.client.plans.get({ ...sessionKey(started), version: plan.version }),
-    ).resolves.toMatchObject({
+    const { info } = await fixture.client.sessions.snapshot({ sessionId: started.sessionId });
+    expect(info.current.plan).toMatchObject({
       sessionId: session.card.session.id,
       version: expect.any(String),
       author: { contributionId: "plan-workflow" },
@@ -118,9 +113,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         ],
       },
     });
-    await expect(
-      fixture.client.plans.get({ sessionId, historyId: session.card.session.historyId }),
-    ).resolves.toMatchObject({
+    await expect(currentPlan(fixture.client, sessionId)).resolves.toMatchObject({
       version: expect.any(String),
       author: { contributionId: "plan-workflow" },
       steps: [
@@ -241,6 +234,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const material = await runtimeSessionMaterial(
       client,
       createAgentSharedMaterial(),
+      new RecordedContents(),
       await client.sessions.snapshot({ sessionId: started.sessionId }),
     );
     const answered = buildTranscriptRows(projectAgentSessionSnapshot(material.snapshot))
@@ -435,6 +429,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const waitingMaterial = await runtimeSessionMaterial(
       fixture.client,
       createAgentSharedMaterial(),
+      new RecordedContents(),
       waiting,
     );
     const waitingView = projectAgentSessionSnapshot(waitingMaterial.snapshot);
@@ -504,11 +499,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       outcome: { kind: "completed" },
     });
     const cold = await fixture.client.sessions.snapshot({ sessionId: started.sessionId });
-    expect(cold.requests.items).toEqual([]);
+    expect(cold.requests).toEqual([]);
     expect(cold.items.items.filter((entry) => entry.id === item.id)).toEqual([item]);
     const material = await runtimeSessionMaterial(
       fixture.client,
       createAgentSharedMaterial(),
+      new RecordedContents(),
       cold,
     );
     const view = projectAgentSessionSnapshot(material.snapshot);

@@ -67,8 +67,8 @@ func (r *runs) restorePendingAnswers() {
 		current := r.execution.conversation
 		if decisions, asked := pending.Decisions(current.Interrupts()); asked {
 			r.reopenReview(answeredReview(decisions), "Not sent yet")
-		} else if current.Phase() == conversation.Waiting && r.prompts.review == nil {
-			r.openInterrupts(current.Interrupts())
+		} else if current.Phase() == conversation.Waiting {
+			r.awaitAnswers()
 		}
 	})
 }

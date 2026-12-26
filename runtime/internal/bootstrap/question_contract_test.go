@@ -96,7 +96,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 	}
 	assertAnswers := func(api *protocolFixture, key protocol.SessionKey, runID string) {
 		t.Helper()
-		items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: key, RunID: runID, Order: protocol.ItemOrderAsc})
+		items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: key, RunID: runID, Order: protocol.ItemOrderAsc})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +111,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 		}
 	}
 	complete := awaitBoundary(t, events, "questions resolved")
-	if last := complete.Info.Current.Latest; last == nil || last.Outcome == nil || last.Outcome.Kind != runoutcome.Completed {
+	if last := complete.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
 		t.Fatalf("model did not accept selected values: %+v", last)
 	}
 	assertAnswers(api, started.SessionKey, started.RunID)
@@ -200,19 +200,19 @@ func TestQuestionsBeyondOneAnswerBatchFinishInCompleteRounds(t *testing.T) {
 	}
 	seen := make(map[string]bool)
 	for {
-		state := awaitBoundary(t, events, "question round").Info.Current
-		if state.Active == nil {
-			if len(seen) != protocol.MaxAnswerBatch+1 || state.Latest == nil || state.Latest.ID != started.RunID || state.Latest.Outcome == nil || state.Latest.Outcome.Kind != runoutcome.Completed {
-				t.Fatalf("finished after %d answers: %+v", len(seen), state.Latest)
+		view := awaitBoundary(t, events, "question round")
+		if info := view.Info; info.ActiveRootID == "" {
+			if len(seen) != protocol.MaxAnswerBatch+1 || info.LastRootID != started.RunID || info.LastRootOutcome.Kind != runoutcome.Completed {
+				t.Fatalf("finished after %d answers: %+v", len(seen), info.LastRootOutcome)
 			}
 			break
 		}
-		set, err := api.query[*protocol.AnswerSet](ctx, "requests.openSet", protocol.OpenSetRequest{SessionKey: started.SessionKey, RootRunID: started.RunID})
-		if err != nil || set.Condition == "" || set.RequiredCount != len(set.Requests) || set.RequiredCount == 0 || set.RequiredCount > protocol.MaxAnswerBatch {
-			t.Fatalf("unanswerable checkpoint: %+v %v", set, err)
+		asked := view.Requests
+		if len(asked) == 0 || len(asked) > protocol.MaxAnswerBatch || !asked[0].Answer.Allowed() || asked[0].RequiredCount != len(asked) {
+			t.Fatalf("unanswerable checkpoint: %+v", asked)
 		}
-		reply := protocol.RespondRunRequest{SessionKey: started.SessionKey, RootRunID: started.RunID, Condition: set.Condition}
-		for _, request := range set.Requests {
+		reply := protocol.RespondRunRequest{SessionKey: started.SessionKey, RootRunID: started.RunID, Condition: asked[0].Answer.Condition}
+		for _, request := range asked {
 			if seen[request.ID] || len(seen) > protocol.MaxAnswerBatch {
 				t.Fatalf("unexpected question %s after %d answers", request.ID, len(seen))
 			}

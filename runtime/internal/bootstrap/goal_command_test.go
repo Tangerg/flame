@@ -128,7 +128,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	}
 	waitForSignal(t, replacementCall, "replacement Goal Model call")
 	currentRun, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, originalRunID))
-	if err != nil || currentRun.Run.Status != protocol.RunStatusFinished || currentRun.LocalCallsUsed != 1 || !usedInput(currentRun.Usage, 1, "10") {
+	if err != nil || currentRun.Run.Status != protocol.RunStatusFinished || currentRun.LocalCallsUsed != 1 || !usedInput(currentRun.Run.Usage, 1, "10") {
 		t.Fatalf("original Run when replacement starts = %+v, %v, want finished", currentRun, err)
 	}
 	stop := func() protocol.OperationResult {

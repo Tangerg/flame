@@ -88,7 +88,7 @@ func (s *Handler) presentRequestPage(ctx context.Context, page pagination.Page[s
 }
 
 func (s *Handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
-	return s.presentWork(ctx, root, s.runStreams.ControlState(root.Run)).Actions.Respond
+	return s.presentRun(ctx, root).Actions.Respond
 }
 
 func (s *Handler) readRequest(ctx context.Context, key protocol.SessionKey, id string) (sessions.RequestRow, error) {
@@ -138,23 +138,14 @@ func (s *Handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root
 	return set, nil
 }
 
-func (s *Handler) OpenRequestSet(ctx context.Context, in protocol.OpenSetRequest) (*protocol.AnswerSet, error) {
-	set, err := s.readOpenSet(ctx, in.SessionKey, in.RootRunID)
-	if err != nil {
-		return nil, err
-	}
-	return presentOpenSet(s.approvals, set, s.answerAction(ctx, set.Root))
-}
-
-func presentOpenSet(policy *approvals.RuntimePolicy, set sessions.RequestSet, action protocol.Action) (*protocol.AnswerSet, error) {
-	key := protocol.SessionKey{SessionID: set.Root.SessionID().String(), HistoryID: set.Root.HistoryID}
-	out := &protocol.AnswerSet{SessionKey: key, RootRunID: set.Root.ID().String(), Condition: action.Condition, RequiredCount: set.Root.RequiredCount, Requests: make([]protocol.Request, 0, len(set.Requests))}
-	for _, entry := range set.Requests {
+func presentRequests(policy *approvals.RuntimePolicy, set sessions.RequestSet, action protocol.Action) ([]protocol.Request, error) {
+	out := make([]protocol.Request, len(set.Requests))
+	for i, entry := range set.Requests {
 		request, err := presentRequest(policy, sessions.RequestRow{Set: &set, Request: entry}, action)
 		if err != nil {
 			return nil, err
 		}
-		out.Requests = append(out.Requests, request)
+		out[i] = request
 	}
 	return out, nil
 }

@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"iter"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -22,11 +21,11 @@ func observeRemote(t *testing.T, ctx context.Context, client *runtimeclient.Clie
 	t.Helper()
 	watching, cancel := context.WithCancel(ctx)
 	t.Cleanup(cancel)
-	start, events, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
-	if err != nil || start.View == nil {
-		t.Fatalf("attach to session: %+v,%v", start, err)
+	view, events, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
+	if err != nil {
+		t.Fatalf("attach to session: %v", err)
 	}
-	return &sessionObservation{view: start.View, changes: events, cancel: cancel}
+	return &sessionObservation{view: view, changes: events, cancel: cancel}
 }
 
 func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
@@ -168,15 +167,6 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 		damage func(string, string) string
 	}{
 		{"wrong-session", protocol.ErrInvalidResponse, func(frame, id string) string { return strings.ReplaceAll(frame, id, "ses_different") }},
-		{"gap", runtimeclient.ErrSessionGap, func(frame, _ string) string { return strings.Replace(frame, `"previous":"`, `"previous":"wrong-`, 1) }},
-		{"inherited-cursor", protocol.ErrInvalidResponse, func(frame, _ string) string {
-			prefix, data, ok := strings.Cut(frame, "id: ")
-			id, rest, found := strings.Cut(data, "\n")
-			if !ok || !found {
-				return frame
-			}
-			return "id: " + id + "\n\n" + prefix + rest
-		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}})
@@ -256,7 +246,7 @@ func TestRemoteSessionMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if watch.View == nil || watch.View.Info.ID != session.ID {
+			if watch.Info.ID != session.ID {
 				t.Fatalf("watch acknowledged another session: %+v", watch)
 			}
 		})
@@ -312,42 +302,4 @@ func (w *changedSessionFrame) Write(data []byte) (int, error) {
 		return 0, err
 	}
 	return len(data), nil
-}
-
-func TestRemoteSessionWatchAppliesEachBatchOnce(t *testing.T) {
-	t.Setenv("FLAME_HOME", t.TempDir())
-	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := connectSessionObserver(t, host, discovery.ServerInfo, 0, func(frame string) string {
-		if strings.Contains(frame, `"session.change"`) {
-			return frame + frame
-		}
-		return frame
-	})
-	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	watch := observeRemote(t, ctx, client, created.ID)
-	next, stop := iter.Pull2(watch.changes)
-	defer stop()
-	cursor := watch.view.Cursor
-	version := created.Version
-	for _, title := range []string{"First", "Second"} {
-		updated, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{SessionID: created.ID, Version: version, Title: &title}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: fixtureCommandKey("watch-" + title)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		event, err, ok := next()
-		change := event.Change
-		if !ok || err != nil || change == nil || change.Previous != cursor || change.Info == nil || change.Info.Title != title || change.Info.Version != updated.Version {
-			t.Fatalf("wanted committed rename to %q after %s, got %+v, %v", title, cursor, change, err)
-		}
-		cursor, version = change.Cursor, updated.Version
-	}
 }

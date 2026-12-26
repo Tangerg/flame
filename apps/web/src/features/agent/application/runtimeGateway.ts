@@ -7,7 +7,6 @@ import type {
   HistoryPreview,
   InputBlock,
   Action,
-  AnswerSet,
   Answer,
   Item,
   Delivery,
@@ -16,6 +15,7 @@ import type {
   RunOptions,
   InputRecord,
   Effect,
+  Request,
 } from "@flame/runtime-client/wire";
 import { type RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
@@ -25,24 +25,24 @@ import { type AgentOpeningAcceptance } from "@/features/agent/application/input/
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 export type AgentSteerInput = { runId: string; userItemId: string; input: DraftPart[] };
 
-export interface AgentHistoryPage {
-  items: Item[];
+export interface AgentSessionSnapshot {
+  historyId: string;
+  /** Oldest first, with their whole content. */
+  items: readonly Item[];
   runs: readonly AgentRunView[];
+  /** Messages that a Run accepted and that are not in the history. */
+  inputs: readonly InputRecord[];
   media: ReadonlyMap<string, Exclude<DraftPart, { kind: "text" }>>;
   beforeItems?: string;
-}
-
-export interface AgentSessionSnapshot extends AgentHistoryPage {
-  historyId: string;
-  openSet: AnswerSet | null;
+  requests: readonly Request[];
   start: Action;
   unresolved: Effect[];
   plan?: AgentPlan;
-  inputs?: InputRecord[];
 }
 
 export interface AgentSessionMaterialRead {
-  cursor: string;
+  /** What the snapshot was made of. */
+  observed: SessionView;
   snapshot: AgentSessionSnapshot;
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
   acknowledgeRecoveredCommands?: () => void;
@@ -132,12 +132,6 @@ export interface AgentRuntimeGateway {
     signal?: AbortSignal,
     baseline?: SessionView,
   ): Promise<AgentSessionMaterialRead | null>;
-  loadSessionHistoryPage(
-    sessionId: string,
-    historyId: string,
-    beforeItems: string,
-    signal?: AbortSignal,
-  ): Promise<AgentHistoryPage>;
   pendingHistory(sessionId: string): PendingHistoryAction[];
   subscribePending(notify: () => void): () => void;
   rollbackSession(input: {

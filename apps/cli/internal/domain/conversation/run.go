@@ -12,6 +12,7 @@ type Run struct {
 	SessionID       string
 	HistoryID       string
 	Lineage         RunLineage
+	OpeningItemID   string
 	TaskLabel       string
 	GoalID          string
 	Provider        string
@@ -24,11 +25,10 @@ type Run struct {
 	CreatedAt       time.Time
 	FinishedAt      time.Time
 	Outcome         Outcome
-	Work            *Work
+	Work            Work
 }
 
-// Work is what only a Run's own detail tells, so a listed Run carries none.
-// Copies of a Run share it, and nothing changes it after it was read.
+// Copies of a Run share its Usage. Nothing changes it after it was read.
 type Work struct {
 	ActiveDuration time.Duration
 	ContextTokens  string
@@ -77,16 +77,9 @@ func (r Run) Clone() Run {
 	return r
 }
 
-func (r Run) ActiveDuration() time.Duration {
-	if r.Work == nil {
-		return 0
-	}
-	return r.Work.ActiveDuration
-}
-
 func (r Run) Equal(other Run) bool {
 	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage &&
-		r.TaskLabel == other.TaskLabel && r.GoalID == other.GoalID && r.Provider == other.Provider &&
+		r.OpeningItemID == other.OpeningItemID && r.TaskLabel == other.TaskLabel && r.GoalID == other.GoalID && r.Provider == other.Provider &&
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
 		r.Status == other.Status && r.Stopping == other.Stopping && r.Recovering == other.Recovering && r.Actions == other.Actions &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&

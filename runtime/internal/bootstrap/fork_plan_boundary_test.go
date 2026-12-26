@@ -81,15 +81,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		original.Plan.Author.InstallationID != author.ID {
 		t.Fatalf("earlier Plan did not retain its author before the fork: %+v, %v", original, err)
 	}
-	firstVersion, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: parent.Key()})
-	if err != nil || firstVersion == nil || len(firstVersion.Steps) != 1 || firstVersion.Steps[0].ID == "" {
-		t.Fatalf("original step identity: %+v, %v", firstVersion, err)
-	}
 	latestRun := start(latestStep)
-	earlier, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: parent.Key(), Version: firstVersion.Version})
-	if err != nil || earlier == nil || earlier.PlanRef != firstVersion.PlanRef || len(earlier.Steps) != 1 || earlier.Steps[0] != firstVersion.Steps[0] {
-		t.Fatalf("reading the earlier immutable version after replacement: %+v, %v", earlier, err)
-	}
 
 	expectPlan := func(sessionID, step string) {
 		t.Helper()
@@ -97,17 +89,14 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		current, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: info.Key()})
-		if err != nil {
-			t.Fatal(err)
-		}
+		current := info.Current.Plan
 		if step == "" {
-			if current != nil || info.Current.Plan != nil {
+			if current != nil {
 				t.Errorf("session %q did not restore the empty plan slot: %+v", sessionID, current)
 			}
 			return
 		}
-		if current == nil || info.Current.Plan == nil || current.PlanRef != *info.Current.Plan || len(current.Steps) != 1 || current.Steps[0].Description != step {
+		if current == nil || len(current.Steps) != 1 || current.Steps[0].ID == "" || current.Steps[0].Description != step {
 			t.Errorf("Session %q Plan = %+v, want %q", sessionID, current, step)
 		}
 	}

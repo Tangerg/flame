@@ -170,7 +170,7 @@ func componentMethod(binding pluginbrowser.Binding, name Name) bool {
 		return scope == extension.ComponentScopeSession || scope == extension.ComponentScopeToolResult
 	case SessionsGet, sessionsSnapshot, SessionsWatch, SessionsUpdate, historyExport, RunsGet, RunsList, ItemsList,
 		ModelCallsGet, TrajectoryList, feedbackCreate, goalsGet, goalsStart, goalsRevise,
-		goalsClear, goalsStop, goalsResume, planGet, sessionShellsList, sessionShellsSubscribe:
+		goalsClear, goalsStop, goalsResume, sessionShellsList, sessionShellsSubscribe:
 		return scope == extension.ComponentScopeSession
 	case WorkspaceChangesList, WorkspaceDiffGet:
 		return binding.Has(extension.ResourceChanges)

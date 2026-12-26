@@ -918,7 +918,6 @@ export const en = {
   "rpcError.diagnostic_forbidden": "This tool isn’t available for direct diagnostics.",
   "rpcError.rule_invalid": "Check the tool, scope and match criteria for this rule.",
   "rpcError.rule_conflict": "A rule already covers this action. Review it before continuing.",
-  "rpcError.plan_unavailable": "This version of the plan is unavailable.",
   "approval.preview.back": "Back",
   "approval.preview.failed": "Couldn’t review this request. Try again.",
   "approval.preview.confirm": "Confirm and allow",

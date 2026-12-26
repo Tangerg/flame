@@ -14,7 +14,7 @@ import {
   isErrorType,
   RpcConnectionError,
   RpcStreamError,
-  SessionGapError,
+  withEarlierHistory,
 } from "@flame/runtime-client";
 import {
   settleAgentInput,
@@ -64,20 +64,18 @@ export function bindAgentSession(
   };
 
   let openingWatch: Promise<boolean> | undefined;
+  // Everything this window knows of the history. The page is drawn from it alone.
   let observed: SessionView | undefined;
-  let needsSnapshot = false;
   const projectionSynchronization = createSessionProjectionSynchronization({
     async synchronize(signal) {
       try {
-        const cursor = await refreshAgentSessionProjection(agentAccess, sessionId, {
+        const shown = await refreshAgentSessionProjection(agentAccess, sessionId, {
           signal,
-          baseline: needsSnapshot ? undefined : observed,
+          baseline: observed,
           canCommit: () => !signal.aborted && !disposed,
         });
-        if (disposed || signal.aborted || !observation || !cursor) return false;
-        // Receipt recovery or a racing detail read can advance past queued
-        // events. Resume incremental projection only at a shared position.
-        needsSnapshot = observed?.cursor !== cursor;
+        if (disposed || signal.aborted || !observation || !shown) return false;
+        observed = shown;
         if (store().sessions[sessionId]?.actions !== observation.actions)
           store().setActions(sessionId, observation.actions);
         return true;
@@ -91,18 +89,13 @@ export function bindAgentSession(
     if (!observation || disposed) return Promise.resolve(false);
     return projectionSynchronization.request();
   };
-  const refresh = () => {
-    if (openingWatch) return openingWatch;
-    needsSnapshot = true;
-    return project();
-  };
+  const refresh = () => openingWatch ?? project();
   const stopObservation = () => {
     if (!observation) return;
     const current = observation;
     observation = null;
     openingWatch = undefined;
     observed = undefined;
-    needsSnapshot = false;
     projectionSynchronization.retire();
     current.controller.abort();
     store().setActions(sessionId, null);
@@ -126,12 +119,12 @@ export function bindAgentSession(
     stopObservation();
     store().retireProjectionGeneration([sessionId]);
   }
-  async function observe(rebuildingGap = false): Promise<boolean> {
+  async function observe(): Promise<boolean> {
     stopObservation();
     if (disposed) return false;
     const controller = new AbortController();
     observation = { controller, actions: createActions(controller.signal) };
-    const opened = openWatch(controller.signal, rebuildingGap);
+    const opened = openWatch(controller.signal);
     openingWatch = opened;
     try {
       return await opened;
@@ -139,7 +132,7 @@ export function bindAgentSession(
       if (openingWatch === opened) openingWatch = undefined;
     }
   }
-  async function openWatch(signal: AbortSignal, rebuildingGap: boolean): Promise<boolean> {
+  async function openWatch(signal: AbortSignal): Promise<boolean> {
     const previews = new SessionPreviews();
     // WebKit can suspend animation frames for an occluded window while
     // network events keep arriving. Batch bursts without waiting for paint.
@@ -164,8 +157,7 @@ export function bindAgentSession(
     try {
       const watch = await client().sessions.watch({ sessionId }, signal);
       if (signal.aborted) return false;
-      if (watch.result.kind !== "snapshot") throw new Error("missing initial session snapshot");
-      observed = watch.result.view;
+      observed = watch.result;
       const initial = project();
       void initial.then((committed) => committed && schedulePreview());
       let projecting = initial;
@@ -182,7 +174,6 @@ export function bindAgentSession(
             recordSessionEvent("change");
             if (!observed) throw new Error("missing watch baseline");
             observed = applySessionChange(observed, event.change);
-            rebuildingGap = false;
             projecting = project();
             void projecting.then((committed) => {
               if (committed && store().sessions[sessionId]?.previews.length) publishPreviews();
@@ -205,15 +196,7 @@ export function bindAgentSession(
         }
         if (!signal.aborted) throw new RpcConnectionError("session observation ended unexpectedly");
       })().catch((error: unknown) => {
-        if (signal.aborted) return;
-        if (error instanceof SessionGapError) {
-          resetObservation();
-          // A new snapshot alone does not prove that incremental delivery works.
-          if (!rebuildingGap) void observe(true);
-          else reportSynchronizationFailure(error);
-          return;
-        }
-        observationFailed(error);
+        if (!signal.aborted) observationFailed(error);
       });
       return await initial;
     } catch (error) {
@@ -325,7 +308,7 @@ export function bindAgentSession(
         entry.openingCommands.length ||
         request.sessionId !== sessionId ||
         entry.view.historyId !== request.historyId ||
-        entry.view.openSet?.condition !== request.condition
+        entry.view.requests[0]?.answer.condition !== request.condition
       )
         return false;
       runOpening.begin(() => runOpenings.respond(request), {
@@ -349,8 +332,21 @@ export function bindAgentSession(
       });
       return opening;
     };
+    const loadEarlier: AgentSessionActions["loadEarlier"] = async (reading) => {
+      const cursor = observed?.items.next;
+      if (signal.aborted || !observed || !cursor) return;
+      const { id, historyId } = observed.info.card.session;
+      const page = await client().items.list(
+        { sessionId: id, historyId, order: "desc", cursor },
+        reading ? AbortSignal.any([signal, reading]) : signal,
+      );
+      if (signal.aborted || observed.items.next !== cursor) return;
+      if (page.next === cursor) throw new Error("session history page repeated its cursor");
+      observed = withEarlierHistory(observed, page);
+      await project();
+    };
     signal.addEventListener("abort", () => runOpening.retire(), { once: true });
-    return { send, respond, retryOpening };
+    return { send, respond, retryOpening, loadEarlier };
   }
 
   store().setSynchronize(sessionId, (ownership) => {

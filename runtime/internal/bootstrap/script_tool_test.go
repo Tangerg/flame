@@ -108,7 +108,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 
 func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixture, runID string) builtin.ScriptResult {
 	t.Helper()
-	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: getRunRequest(t, api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: getRunRequest(t, api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	canceled, err := r.api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, r.api, started.RunID, "Cancel the original read"))
 	if err != nil || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
 		current, _ := r.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-		items, _ := r.api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+		items, _ := r.api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 		t.Fatalf("cancel script = %+v, %v; Run = %s; items = %s", canceled, err, generatedJSON(t, current), generatedJSON(t, items))
 	}
 	awaitBoundary(t, events, "script callback cancellation")

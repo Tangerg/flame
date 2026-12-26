@@ -166,21 +166,36 @@ func (s *steerDesk) stopped(runID string) bool {
 	return found && current.ID == runID && (s.runs.stopping() || current.Outcome.Kind == runoutcome.Canceled)
 }
 
-// follow drops what the snapshot shows as read, and asks for the fate of what
-// it no longer holds as pending.
+// follow decides every message that the snapshot shows, and asks for the fate
+// of one that it does not.
 func (s *steerDesk) follow(snapshot conversation.SessionSnapshot) {
-	var gone []unreadSteer
+	var shown, missing []unreadSteer
+	var deliveries []protocol.Delivery
 	for _, steer := range s.accepted() {
 		at := slices.IndexFunc(snapshot.Deliveries, func(delivery protocol.Delivery) bool { return delivery.UserItemID == steer.userItemID })
-		switch {
-		case at < 0:
-			gone = append(gone, steer)
-		case snapshot.Deliveries[at].Disposition == protocol.InputApplied:
+		if at < 0 {
+			missing = append(missing, steer)
+			continue
+		}
+		shown, deliveries = append(shown, steer), append(deliveries, snapshot.Deliveries[at])
+	}
+	s.decide(shown, deliveries)
+	s.resolve(missing)
+}
+
+func (s *steerDesk) decide(steers []unreadSteer, deliveries []protocol.Delivery) {
+	var refused []unreadSteer
+	stopped := false
+	for i, steer := range steers {
+		switch deliveries[i].Disposition {
+		case protocol.InputApplied:
 			s.forget(steer)
+		case protocol.InputNotApplied:
+			refused = append(refused, steer)
+			stopped = stopped || deliveries[i].Reason == stoppedBeforeReading
 		}
 	}
-	s.present()
-	s.resolve(gone)
+	s.returnUnread(refused, stopped)
 }
 
 // resolve holds the next prompt back until it is known which messages go first.
@@ -210,18 +225,7 @@ func (s *steerDesk) resolve(steers []unreadSteer) {
 			s.goOn()
 			return
 		}
-		var refused []unreadSteer
-		stopped := false
-		for i, steer := range steers {
-			switch deliveries[i].Disposition {
-			case protocol.InputApplied:
-				s.forget(steer)
-			case protocol.InputNotApplied:
-				refused = append(refused, steer)
-				stopped = stopped || deliveries[i].Reason == stoppedBeforeReading
-			}
-		}
-		s.returnUnread(refused, stopped)
+		s.decide(steers, deliveries)
 		s.goOn()
 	})
 }

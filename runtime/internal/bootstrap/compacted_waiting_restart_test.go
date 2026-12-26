@@ -66,9 +66,9 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	before := api.modelCalls(t, started.SessionKey, started.RunID)
 	mainCalls, summaries, _, _ := longRun.Snapshot()
 	wantCalls := mainCalls + 2
-	if summaries != 1 || len(before) != wantCalls || waiting.Usage.Calls != int64(wantCalls) || waiting.ContextTokens != fmt.Sprint(waitingContext) || waiting.Usage.Tokens == nil {
+	if summaries != 1 || len(before) != wantCalls || waiting.Run.Usage.Calls != int64(wantCalls) || waiting.Run.ContextTokens != fmt.Sprint(waitingContext) || waiting.Run.Usage.Tokens == nil {
 		t.Fatalf("before restart: main calls before summary=%d, summaries=%d, model calls=%+v, usage=%+v, context=%s",
-			mainCalls, summaries, before, waiting.Usage, waiting.ContextTokens)
+			mainCalls, summaries, before, waiting.Run.Usage, waiting.Run.ContextTokens)
 	}
 	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", readInterrupts)
 	if err != nil || len(pending.Data) != 1 {
@@ -118,14 +118,14 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	awaitBoundary(t, events, "original Run after the answer")
 	finished, err := restored.query[*protocol.RunDetail](ctx, "runs.get", readRun)
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed ||
-		finished.Usage.Calls != int64(wantCalls)+1 || finished.Usage.Tokens == nil || callsAfterRestart.Load() != 1 {
+		finished.Run.Usage.Calls != int64(wantCalls)+1 || finished.Run.Usage.Tokens == nil || callsAfterRestart.Load() != 1 {
 		t.Fatalf("after answer: Run = %+v, new model requests = %d, error = %v", finished, callsAfterRestart.Load(), err)
 	}
-	usage := finished.Usage.Tokens
-	in, inErr := strconv.ParseInt(waiting.Usage.Tokens.Input, 10, 64)
-	out, outErr := strconv.ParseInt(waiting.Usage.Tokens.Output, 10, 64)
+	usage := finished.Run.Usage.Tokens
+	in, inErr := strconv.ParseInt(waiting.Run.Usage.Tokens.Input, 10, 64)
+	out, outErr := strconv.ParseInt(waiting.Run.Usage.Tokens.Output, 10, 64)
 	if inErr != nil || outErr != nil || usage.Input != fmt.Sprint(in+resumedContext) ||
-		usage.Output != fmt.Sprint(out+resumedTokens) || finished.ContextTokens != fmt.Sprint(resumedContext) {
-		t.Fatalf("resumed call usage = %+v, context = %s, waiting usage = %+v", usage, finished.ContextTokens, waiting.Usage.Tokens)
+		usage.Output != fmt.Sprint(out+resumedTokens) || finished.Run.ContextTokens != fmt.Sprint(resumedContext) {
+		t.Fatalf("resumed call usage = %+v, context = %s, waiting usage = %+v", usage, finished.Run.ContextTokens, waiting.Run.Usage.Tokens)
 	}
 }

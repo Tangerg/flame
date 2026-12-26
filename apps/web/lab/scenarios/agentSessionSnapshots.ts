@@ -8,7 +8,6 @@ import type {
   Request,
   Field,
   Action,
-  AnswerSet,
   Plan,
   PreviewDelta,
   Resolution,
@@ -25,6 +24,7 @@ import {
   VISUAL_MEMORY_INSTALLATION,
 } from "./agentFixtureFacts";
 import { GENUI_REPORT } from "./genuiReport";
+import { visualSummary } from "./usageSnapshot";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
 
@@ -81,6 +81,9 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
     model: { provider: "openai", model: "gpt-5.6-sol" },
     stopping: false,
     recovering: false,
+    usage: visualSummary([]),
+    activeMs: "0",
+    contextTokens: String(VISUAL_CONTEXT_TOKENS),
     ...patch,
     status,
   };
@@ -1123,7 +1126,7 @@ export const LONG_RESPONSE_MARKDOWN = [
   "| Operation | Response fields |",
   "|---|---|",
   "| `runs.start` | `runId`, `userItemId`, `delivery` |",
-  "| `sessions.snapshot` | `info`, `items`, `inputs`, `requests`, `cursor` |",
+  "| `sessions.snapshot` | `info`, `items`, `requests` |",
   "",
   "![Inline architecture](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgOTYiIHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2U4ZWVmYyIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjQ4IiByPSIyMiIgZmlsbD0iIzM1NzRmMCIvPjwvc3ZnPg==) ![Inline detail](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgOTYiIHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2U4ZWVmYyIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjQ4IiByPSIyMiIgZmlsbD0iIzM1NzRmMCIvPjwvc3ZnPg==)",
   "",
@@ -2425,25 +2428,18 @@ export function unresolvedEffects(items: readonly Item[]): Effect[] {
 export function projectRuntimeAgentSnapshot({
   earlierPage,
   requests = [],
+  inputs = [],
   runs,
   items,
-  ...snapshot
+  plan,
 }: RuntimeAgentSessionSnapshot): AgentSessionSnapshot {
   const root = runs.findLast((r) => !r.parentRunId);
-  const openSet: AnswerSet | null = requests.length
-    ? {
-        ...SCOPE,
-        condition: root?.actions.respond.condition,
-        rootRunId: ROOT_RUN_ID,
-        requiredCount: requests.length,
-        requests,
-      }
-    : null;
   const unresolved = unresolvedEffects(items);
   return {
-    ...snapshot,
     historyId: SCOPE.historyId,
-    openSet,
+    plan,
+    inputs,
+    requests,
     start:
       root && root.status !== "finished"
         ? { reason: "session_busy" }
@@ -2453,7 +2449,7 @@ export function projectRuntimeAgentSnapshot({
     unresolved,
     media: new Map(),
     beforeItems: earlierPage?.cursor,
-    runs: runs.map((value) => ({ ...runtimeRun(value), contextTokens: VISUAL_CONTEXT_TOKENS })),
+    runs: runs.map(runtimeRun),
     items: items.map((value, index) => ({
       ...value,
       ordinal: String(index + 1 + (earlierPage?.items.length ?? 0)),

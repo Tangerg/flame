@@ -338,7 +338,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "child complete", "completed", "$0.")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Work == nil || snapshot.Runs[0].Work.Usage.Cost == nil {
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Work.Usage.Cost == nil {
 		t.Fatalf("missing Run cost in %v", snapshot.Runs)
 	}
 	cost := snapshot.Runs[0].Work.Usage.Cost

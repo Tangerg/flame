@@ -193,7 +193,7 @@ func (s *SessionStores) ReadForkMaterial(ctx context.Context, sessionID identity
 		if err != nil {
 			return err
 		}
-		history.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: info.HistoryID, IncludeBlocks: true})
+		history.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: info.HistoryID})
 		if err != nil {
 			return err
 		}

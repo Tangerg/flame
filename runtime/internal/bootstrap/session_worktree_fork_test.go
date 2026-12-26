@@ -142,7 +142,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 			t.Fatalf("fork copy of %s = %q, %v", file, content, err)
 		}
 	}
-	if items, err := r.api.query[*protocol.SessionView](t.Context(), "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: child.ID}); err != nil || items.Info.Current.Latest == nil {
+	if items, err := r.api.query[*protocol.SessionView](t.Context(), "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: child.ID}); err != nil || items.Info.LastRootID == "" {
 		t.Fatalf("fork lost its retained history: %+v, %v", items, err)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)

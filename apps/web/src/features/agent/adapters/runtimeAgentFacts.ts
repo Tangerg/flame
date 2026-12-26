@@ -1,4 +1,4 @@
-import type { Outcome, Run, RunDetail } from "@flame/runtime-client";
+import type { Outcome, Run } from "@flame/runtime-client";
 import type { AgentRunOutcome, AgentRunView } from "@/features/agent/public/sessionView";
 
 function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
@@ -24,8 +24,8 @@ function runtimeRunOutcome(outcome: Outcome): AgentRunOutcome {
   }
 }
 
-export function runtimeRun(run: Run, detail?: RunDetail): AgentRunView {
-  const tokens = detail?.contextTokens && Number(detail.contextTokens);
+export function runtimeRun(run: Run): AgentRunView {
+  const tokens = run.contextTokens && Number(run.contextTokens);
   return {
     id: run.id,
     sessionId: run.sessionId,
@@ -38,7 +38,6 @@ export function runtimeRun(run: Run, detail?: RunDetail): AgentRunView {
     actions: run.actions,
     outcome: run.outcome ? runtimeRunOutcome(run.outcome) : null,
     modelSelection: run.model,
-    maxModelCalls: detail?.options.maxModelCalls,
     contextTokens: typeof tokens === "number" && Number.isSafeInteger(tokens) ? tokens : null,
     createdAt: run.createdAt,
     finishedAt: run.finishedAt ?? null,

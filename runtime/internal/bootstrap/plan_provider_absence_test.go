@@ -116,8 +116,7 @@ func TestRestoredPlanContinuesWithTheDestinationProvider(t *testing.T) {
 	}
 	readPlan := func() *protocol.Plan {
 		t.Helper()
-		info := destination.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "").(*protocol.SessionInfo)
-		return destination.must("plans.get", protocol.GetPlanRequest{SessionKey: info.Key()}, "").(*protocol.Plan)
+		return destination.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "").(*protocol.SessionInfo).Current.Plan
 	}
 	restored := readPlan()
 	if restored == nil || restored.Author != archive.Plan.Author || !slices.Equal(restored.Steps, archive.Plan.Steps) {

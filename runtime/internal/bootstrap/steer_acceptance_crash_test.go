@@ -128,7 +128,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		t.Fatalf("cold input=%+v,%v", saved, err)
 	}
 	snapshot, err := api.query[*protocol.SessionView](t.Context(), "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: request.SessionID})
-	if err != nil || len(snapshot.Inputs.Data) != 0 || snapshot.Info.Current.Latest == nil || snapshot.Info.Current.Latest.ID != request.RootRunID || snapshot.Info.Current.Latest.Status != protocol.RunStatusFinished {
+	if err != nil || snapshot.Info.ActiveRootID != "" || snapshot.Info.LastRootID != request.RootRunID || len(snapshot.Items.Inputs) != 1 || snapshot.Items.Inputs[0].Delivery.UserItemID != receipt.UserItemID || snapshot.Items.Inputs[0].Delivery.Disposition != protocol.InputNotApplied {
 		t.Fatalf("unapplied input left its original Run live: %+v, %v", snapshot, err)
 	}
 	if slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.ID == receipt.UserItemID }) {

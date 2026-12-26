@@ -51,7 +51,6 @@ function sessionRuntime(client: FlameClient) {
     shells: Object.freeze({ list: shells.list, watch: shells.watch }),
     modelCalls: client.modelCalls,
     trajectory: client.trajectory,
-    plans: client.plans,
     goals: client.goals,
     feedback: client.feedback,
   });
@@ -79,7 +78,6 @@ function workbenchRuntime(client: FlameClient) {
     changes: client.changes,
     modelCalls: client.modelCalls,
     runs: Object.freeze({ get: client.runs.get, list: client.runs.list }),
-    plans: client.plans,
     requests: client.requests,
     tools: client.tools,
     items: client.items,

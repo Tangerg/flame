@@ -7,7 +7,6 @@ import {
 } from "@/features/agent/application/run/rootAttention";
 import {
   type AgentSessionViewEntry,
-  type AgentHistoryAnchor,
   type AgentViewCommit,
   type AgentViewRefreshToken,
   type AgentSessionActions,
@@ -32,11 +31,7 @@ import {
   ProblemPresentation,
 } from "@/features/agent/application/view/problemPresentation";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import {
-  type AgentHistoryPage,
-  type AgentOpeningCommand,
-} from "@/features/agent/application/runtimeGateway";
-import { prependEarlierHistory } from "@/features/agent/application/session/earlierHistory";
+import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 interface SessionEntry extends AgentSessionViewEntry {
   // problem is presentation the user and local commands own; an authoritative
   // refresh replaces view but never this.
@@ -53,11 +48,6 @@ interface AgentStore {
   setPreviews: (sessionId: string, previews: readonly SessionPreview[]) => void;
   appendLocalMessage: (sessionId: string, message: Message) => void;
   ensureSession: (sessionId: string) => void;
-  commitEarlierHistory: (
-    sessionId: string,
-    anchor: AgentHistoryAnchor,
-    page: AgentHistoryPage,
-  ) => void;
   beginViewRefresh: (sessionId: string, history: HistoryRefresh) => AgentViewRefreshToken | null;
   commitViewRefresh: (
     sessionId: string,
@@ -179,19 +169,6 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           sessions: { ...state.sessions, [sessionId]: emptyEntry(viewEpoch) },
           projectionGenerationSequence: viewEpoch,
         };
-      }),
-    commitEarlierHistory: (sessionId, anchor, page) =>
-      set((state) => {
-        const entry = state.sessions[sessionId];
-        if (
-          !entry ||
-          entry.viewEpoch !== anchor.viewEpoch ||
-          entry.view.beforeItems !== anchor.beforeItems
-        )
-          return state;
-        return patchSessionState(state, sessionId, {
-          view: prependEarlierHistory(entry.view, page),
-        });
       }),
     beginViewRefresh: (sessionId, history) => {
       let token: AgentViewRefreshToken | null = null;

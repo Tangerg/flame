@@ -31,7 +31,6 @@ func registerRequestUnions(s *Shapes) {
 	}
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Resolution](), Rules: resolved})
 	nonEmpty[protocol.GetRequestRequest](s, "requestId")
-	nonEmpty[protocol.OpenSetRequest](s, "rootRunId")
 	nonEmpty[protocol.PreviewRequest](s, "requestId", "condition")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RespondRunRequest](), Constraints: []FieldConstraint{
 		{Field: "rootRunId", Kind: ConstraintNonEmpty},

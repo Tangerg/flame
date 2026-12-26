@@ -11,27 +11,28 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-// Scope resumes a whole checkpoint. Publishing a partial set would leave the
-// remaining members unreachable. Check the same projection used by openSet.
+// Half of a message is for the open requests. The rest of a session view needs
+// far less than the other half.
+const maxOpenRequestBytes = protocol.MaximumMessageBytes / 2
+
+// Scope resumes a whole checkpoint. A partial set would leave the remaining
+// members unreachable, so all of it has to fit into a session view.
 func CheckAnswerBudget(ctx context.Context, key [32]byte, policy *approvals.RuntimePolicy, set sessions.RequestSet) error {
 	if len(set.Requests) == 0 || len(set.Requests) > protocol.MaxAnswerBatch {
 		return fmt.Errorf("runs: cannot resume a group of %d requests in one batch", len(set.Requests))
 	}
-	out, err := presentOpenSet(policy, set, actionKey(key).respondAction(ctx, set.Root))
+	requests, err := presentRequests(policy, set, actionKey(key).respondAction(ctx, set.Root))
 	if err != nil {
 		return err
 	}
-	if err := protocol.ValidateWireTree(out); err != nil {
+	if err := protocol.ValidateWireTree(requests); err != nil {
 		return err
 	}
-	encoded, err := json.Marshal(out)
+	encoded, err := json.Marshal(requests)
 	if err != nil {
 		return err
 	}
-	// The response must also carry the caller's ID, itself bounded by
-	// the request envelope. Choice labels, arguments and plan bodies
-	// never have to be echoed in an answer.
-	if len(encoded) > protocol.MaximumMessageBytes-MaxRPCBodyBytes {
+	if len(encoded) > maxOpenRequestBytes {
 		return errors.New("runs: open requests exceed the delivery budget")
 	}
 	return nil

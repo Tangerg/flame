@@ -13,11 +13,6 @@ type Plan struct {
 	UpdatedAt time.Time  `json:"updatedAt"`
 }
 
-type GetPlanRequest struct {
-	SessionKey
-	Version string `json:"version,omitempty"`
-}
-
 type PlanStep struct {
 	ID          string     `json:"id"`
 	Description string     `json:"description"`

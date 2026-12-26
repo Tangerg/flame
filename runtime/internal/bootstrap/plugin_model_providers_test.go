@@ -284,8 +284,8 @@ func TestOnlyADispatchedModelCallIsRecorded(t *testing.T) {
 				t.Fatalf("Run = %+v, %v, want failed", settled, err)
 			}
 			calls := runtime.api.modelCalls(t, started.SessionKey, started.RunID)
-			if len(calls) != test.wantCalls || settled.Usage.Calls != int64(test.wantCalls) {
-				t.Fatalf("model calls = %+v, usage = %+v, want %d", calls, settled.Usage, test.wantCalls)
+			if len(calls) != test.wantCalls || settled.Run.Usage.Calls != int64(test.wantCalls) {
+				t.Fatalf("model calls = %+v, usage = %+v, want %d", calls, settled.Run.Usage, test.wantCalls)
 			}
 			if wantDispatch && calls[0].State != protocol.ModelCallUnknown {
 				t.Fatalf("model call without an answer = %+v", calls[0])
@@ -347,12 +347,9 @@ func TestFailedModelCallLeavesTheSessionReady(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			current := awaitBoundary(t, events, test.name).Info.Current
-			if current.Latest == nil || current.Latest.Outcome == nil {
-				t.Fatalf("Run did not settle: %+v", current)
-			}
-			outcome := current.Latest.Outcome
-			if outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != test.problem {
+			info := awaitBoundary(t, events, test.name).Info
+			current, outcome := info.Current, info.LastRootOutcome
+			if outcome == nil || outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != test.problem {
 				t.Fatalf("Run outcome = %+v, want failure %s", outcome, test.problem)
 			}
 			if len(current.Unresolved) != 0 || !current.Start.Allowed() {
@@ -414,8 +411,8 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 		t.Fatalf("Run accepted an inconsistent receipt: %+v, %v", settled, err)
 	}
 	calls := runtime.api.modelCalls(t, started.SessionKey, started.RunID)
-	if dispatched.Load() != 1 || len(calls) != 1 || settled.Usage.Calls != 1 {
-		t.Fatalf("dispatches = %d, model calls = %+v, usage = %+v", dispatched.Load(), calls, settled.Usage)
+	if dispatched.Load() != 1 || len(calls) != 1 || settled.Run.Usage.Calls != 1 {
+		t.Fatalf("dispatches = %d, model calls = %+v, usage = %+v", dispatched.Load(), calls, settled.Run.Usage)
 	}
 	if calls[0].State != protocol.ModelCallUnknown || calls[0].Response != nil {
 		t.Fatalf("model call accepted unconfirmed output: %+v", calls[0])

@@ -78,7 +78,7 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 				waitForSignal(t, received, "the server to receive the call")
 				run.stop()
 			}
-			if outcome := run.outcome(); outcome.Kind != runoutcome.Lost || outcome.LossReason != protocol.LossUnresolvedEffects {
+			if outcome := run.end(); outcome.Kind != runoutcome.Lost || outcome.LossReason != protocol.LossUnresolvedEffects {
 				t.Fatalf("Run = %s, want it lost to an unknown action", generatedJSON(t, outcome))
 			}
 			call, action := run.lastCall(), f.heldBy(f.session.ID)
@@ -129,7 +129,7 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 				t.Fatalf("restored action = %s, want %s", generatedJSON(t, ended.Effects), generatedJSON(t, acknowledged))
 			}
 
-			if outcome := f.start().outcome(); outcome.Kind != runoutcome.Completed {
+			if outcome := f.start().end(); outcome.Kind != runoutcome.Completed {
 				t.Fatalf("next Run = %s", generatedJSON(t, outcome))
 			}
 			told := toolResultNamed(f.asked.Load(), f.calls[0].Name)
@@ -205,8 +205,8 @@ func TestCrashDuringACommandHoldsItsSession(t *testing.T) {
 		t.Fatalf("sessions after the crash = %+v", catalog.Data)
 	}
 	f.session = f.sessionInfo(catalog.Data[0].ID)
-	if latest := f.session.Current.Latest; latest == nil || latest.Outcome == nil || latest.Outcome.Kind != runoutcome.Lost {
-		t.Fatalf("Run after the crash = %s, want lost", generatedJSON(t, f.session.Current))
+	if last := f.session.LastRootOutcome; last == nil || last.Kind != runoutcome.Lost {
+		t.Fatalf("Run after the crash = %s, want lost", generatedJSON(t, f.session))
 	}
 	action := f.heldBy(f.session.ID)
 	if action.Title == "" || !strings.Contains(action.Target, "sleep 60") {
@@ -214,7 +214,7 @@ func TestCrashDuringACommandHoldsItsSession(t *testing.T) {
 	}
 	f.refusesToStart()
 	f.acknowledge(f.session, action)
-	if outcome := f.start().outcome(); outcome.Kind != runoutcome.Completed {
+	if outcome := f.start().end(); outcome.Kind != runoutcome.Completed {
 		t.Fatalf("next Run = %s", generatedJSON(t, outcome))
 	}
 }

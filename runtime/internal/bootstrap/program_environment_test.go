@@ -31,7 +31,7 @@ func TestStartedProgramsFindTheAccountAndNoKeyOfFlame(t *testing.T) {
 	activateHookProvider(t, f.api)
 	installExternalConnector(f.poMCPRuntime)
 
-	if outcome := f.start().outcome(); outcome.Kind != runoutcome.Completed {
+	if outcome := f.start().end(); outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %s", generatedJSON(t, outcome))
 	}
 	programs, err := f.api.query[*protocol.Page[protocol.Executable]](t.Context(), "host.executables", protocol.PageQuery{})

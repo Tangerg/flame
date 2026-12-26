@@ -10,15 +10,7 @@ import {
   RpcConnectionError,
 } from "./errors";
 import { isPluginDeliveryMethod } from "./request";
-import {
-  PROBLEM_CODES,
-  SESSION_CHANGE,
-  SESSION_RESET,
-  SESSION_PREVIEW,
-  SESSION_PREVIEW_END,
-  STREAM_ERROR,
-  type FailureData,
-} from "@flame/runtime-client/wire";
+import { PROBLEM_CODES, STREAM_ERROR, type FailureData } from "@flame/runtime-client/wire";
 import type {
   Transport,
   TransportMessageMetadata,
@@ -84,26 +76,6 @@ export function observeNotifications<M extends WireNotificationName>(
         );
         return;
       }
-      const frame = metadata?.eventStream;
-      if (
-        (frame?.idSet && kind !== SESSION_CHANGE) ||
-        (frame?.cursor &&
-          kind !== SESSION_CHANGE &&
-          kind !== SESSION_RESET &&
-          kind !== SESSION_PREVIEW &&
-          kind !== SESSION_PREVIEW_END &&
-          kind !== STREAM_ERROR)
-      ) {
-        consumer.fail(
-          new RpcProtocolError(
-            method,
-            [{ path: "$.id", detail: "is only valid on replayable notifications" }],
-            metadata?.requestId,
-          ),
-        );
-        return;
-      }
-
       let params: WireNotificationParams[M];
       try {
         const violations = validateNotificationParams(kind, message.params);
@@ -265,7 +237,7 @@ function settleResult(
   metadata?: TransportMessageMetadata,
 ): void {
   const requestId = metadata?.requestId;
-  const streamed = metadata?.eventStream !== undefined;
+  const streamed = metadata?.streamed === true;
   if (
     !streamed &&
     isWireStreamingMethodName(entry.method) &&

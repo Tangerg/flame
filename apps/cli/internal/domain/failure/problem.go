@@ -131,7 +131,6 @@ var implied = map[string]string{
 	string(protocol.ErrNotResumable):          "it cannot be continued",
 	string(protocol.ErrOutputReleased):        "its output is no longer kept",
 	string(protocol.ErrPathForbidden):         "the path is outside the folder",
-	string(protocol.ErrPlanUnavailable):       "this version of the plan is no longer there",
 	string(protocol.ErrPluginInUse):           "the plugin is still in use",
 	string(protocol.ErrPluginRefused):         "the plugin declined this",
 	string(protocol.ErrPluginUnavailable):     "a plugin this needs is not available right now",

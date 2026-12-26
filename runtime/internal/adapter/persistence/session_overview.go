@@ -87,26 +87,25 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 		byID[id] = &entries[i].RunOverview
 		args[i] = id
 	}
-	rows, err := s.db.connection(ctx).QueryContext(ctx, `WITH selected AS MATERIALIZED (
+	if err := s.db.eachRow(ctx, `WITH selected AS MATERIALIZED (
         SELECT latest_root_id,settled_root_id FROM `+sessionCatalog+` WHERE id IN (`+placeholders(len(args))+`)
     )
-    SELECT `+runRecordColumns+` FROM runs AS r `+runRecordJoins+`
-        WHERE r.run_id IN (SELECT latest_root_id FROM selected UNION SELECT settled_root_id FROM selected)`, args...)
-	if err != nil {
-		return fmt.Errorf("sqlite: read session roots: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		root, err := scanRunRecord(rows)
+    SELECT `+runColumns+`, COALESCE(json_array_length(i.pending, '$.interrupts'), 0) FROM runs AS r `+runReadJoins+`
+        WHERE r.run_id IN (SELECT latest_root_id FROM selected UNION SELECT settled_root_id FROM selected)`, args, func(row scanRow) error {
+		var open int
+		root, err := scanRunRow(row, requirePendingSet, &open)
 		if err != nil {
-			return fmt.Errorf("sqlite: read session root: %w", err)
+			return err
 		}
 		overview := byID[root.SessionID()]
 		if root.State().IsTerminal() {
 			overview.LastRoot = &root
 		} else {
-			overview.ActiveRoot = &root
+			overview.ActiveRoot, overview.OpenRequests = &root, open
 		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("sqlite: read session roots: %w", err)
 	}
-	return rows.Err()
+	return nil
 }

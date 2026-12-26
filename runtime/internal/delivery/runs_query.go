@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -44,20 +43,15 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	if err != nil {
 		return nil, wireRunAccessError(err)
 	}
-	work := s.presentWork(ctx, detail.RunRecord, s.runStreams.ControlState(detail.Run))
 	out := &protocol.RunDetail{
-		Run:            work,
-		Options:        protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
-		Usage:          presentUsage(detail.Usage.Summary),
-		LocalCallsUsed: detail.LocalCallsUsed, ActiveMS: strconv.FormatInt(detail.ActiveDuration().Milliseconds(), 10),
+		Run:              s.presentRun(ctx, detail.RunRecord),
+		Options:          protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
+		LocalCallsUsed:   detail.LocalCallsUsed,
 		Effects:          presentEffects(detail.UnknownOutcomes),
 		RequiredFeatures: requiredRunFeatures(detail.Capabilities()), RequiredCount: detail.RequiredCount,
 	}
 	if detail.CallLimit > 0 {
 		out.Options.MaxModelCalls = &detail.CallLimit
-	}
-	if tokens := detail.Usage.ContextTokens; tokens > 0 {
-		out.ContextTokens = strconv.FormatInt(tokens, 10)
 	}
 	return out, nil
 }
@@ -96,11 +90,7 @@ func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, wirePageError(wireSessionErr(err))
 	}
-	out := make([]protocol.Run, 0, len(page.Rows))
-	for _, record := range page.Rows {
-		out = append(out, s.presentWork(ctx, record, s.runStreams.ControlState(record.Run)))
-	}
-	return protocol.NewPageWithCursor(out, s.pageCursor(ctx, page.NextCursor)), nil
+	return protocol.NewPageWithCursor(s.presentRuns(ctx, page.Rows), s.pageCursor(ctx, page.NextCursor)), nil
 }
 
 // Go's decoder puts any string into a named string type, so an unknown value must

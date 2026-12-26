@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"bytes"
-	"context"
 	json "encoding/json/v2"
 	"io"
 	"net/http"
@@ -19,13 +18,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -66,76 +61,6 @@ func loseReply(t *testing.T, next http.Handler, request *http.Request) {
 		t.Errorf("%s was refused at transport: %d", request.Header.Get("X-Method"), reply.Code)
 	}
 	panic(http.ErrAbortHandler)
-}
-
-type missingChange struct {
-	http.ResponseWriter
-	buffer []byte
-	resume chan struct{}
-}
-
-func (w *missingChange) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-func (w *missingChange) Write(data []byte) (int, error) {
-	w.buffer = append(w.buffer, data...)
-	for {
-		frame, rest, complete := bytes.Cut(w.buffer, []byte("\n\n"))
-		if !complete {
-			return len(data), nil
-		}
-		if w.resume != nil && bytes.Contains(frame, []byte(`"session.change"`)) {
-			close(w.resume)
-			w.resume = nil
-		} else if _, err := w.ResponseWriter.Write(w.buffer[:len(frame)+2]); err != nil {
-			return 0, err
-		}
-		w.buffer = rest
-	}
-}
-
-func TestTerminalRecoversSessionGapWithoutRestartingTheRun(t *testing.T) {
-	resume := make(chan struct{})
-	provider := httptest.NewServer(runtimefixture.StreamReply(t, resume))
-	t.Cleanup(provider.Close)
-	var starts, watches atomic.Int32
-	connection, session := terminalProxy(t, provider.URL, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
-		switch req.Header.Get("X-Method") {
-		case "runs.start":
-			starts.Add(1)
-		case "sessions.watch":
-			if watches.Add(1) == 1 {
-				w = &missingChange{ResponseWriter: w, resume: resume}
-			}
-		}
-		next.ServeHTTP(w, req)
-	})
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	target, err := connection.PrepareStart(ctx, authoring.Destination{SessionID: session.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	started, err := connection.StartRun(authoring.StartRun{
-		Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
-		Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Observe a missing batch."}},
-	}).Begin(ctx, connection.NewCommand())
-	if err != nil {
-		t.Fatal(err)
-	}
-	changed := false
-	follow := runworkflow.Follow{Source: connection, SessionID: session.ID, RootRunID: started.RootRunID, Update: func(update conversation.SessionUpdate) error {
-		if !changed && update.Snapshot != nil {
-			changed = true
-			_, err := connection.SetFavorite(ctx, session.ID, update.Snapshot.Session.PreferencesVersion, true)
-			return err
-		}
-		return nil
-	}}
-	final, err := follow.UntilBoundary(ctx)
-	if err != nil || !final.Session.Favorite || len(final.Runs) != 1 || final.Session.LastRootOutcome != runoutcome.Completed ||
-		!final.Session.Start.Allowed() || starts.Load() != 1 || watches.Load() != 2 {
-		t.Fatalf("recovered session = %+v, starts=%d watches=%d: %v", final.Session, starts.Load(), watches.Load(), err)
-	}
 }
 
 func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {

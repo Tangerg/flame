@@ -68,9 +68,13 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 	var issued string
 	read := func() {
 		t.Helper()
-		current, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: session.Key()})
-		if err != nil || current == nil || current.Version == "" || (issued != "" && current.Version != issued) || current.Author.InstallationID != installed.ID || len(current.Steps) != 1 || current.Steps[0].Description != "inspect original source" {
-			t.Fatalf("current plan=%+v, %v", current, err)
+		info, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		current := info.Current.Plan
+		if current == nil || current.Version == "" || (issued != "" && current.Version != issued) || current.Author.InstallationID != installed.ID || len(current.Steps) != 1 || current.Steps[0].Description != "inspect original source" {
+			t.Fatalf("current plan=%+v", current)
 		}
 		issued = current.Version
 	}

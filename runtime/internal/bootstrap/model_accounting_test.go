@@ -58,15 +58,15 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 		Tokens: &protocol.TokenUsage{Input: "7", Output: "2", CacheRead: "0", CacheWrite: "0", Reasoning: "0"},
 		Cost:   &protocol.Money{Currency: "USD", Amount: "0.25"},
 	}
-	if model.calls != 2 || !reflect.DeepEqual(finished.Usage, want) || !reflect.DeepEqual(report.Totals, want) {
-		t.Fatalf("after %d calls the Run used %+v and the report says %+v, want %+v", model.calls, finished.Usage, report.Totals, want)
+	if model.calls != 2 || !reflect.DeepEqual(finished.Run.Usage, want) || !reflect.DeepEqual(report.Totals, want) {
+		t.Fatalf("after %d calls the Run used %+v and the report says %+v, want %+v", model.calls, finished.Run.Usage, report.Totals, want)
 	}
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	restored, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-	if err != nil || !reflect.DeepEqual(restored.Usage, want) {
+	if err != nil || !reflect.DeepEqual(restored.Run.Usage, want) {
 		t.Fatalf("restart changed what the Run used: %+v, %v", restored, err)
 	}
 	t.Run("imported Run keeps what its archive says", func(t *testing.T) {
@@ -86,7 +86,7 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 			t.Fatal(err)
 		}
 		imported, err := reader.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, reader, started.RunID))
-		if err != nil || !reflect.DeepEqual(imported.Usage, free) {
+		if err != nil || !reflect.DeepEqual(imported.Run.Usage, free) {
 			t.Fatalf("imported usage = %+v, %v, want %+v", imported, err, free)
 		}
 	})

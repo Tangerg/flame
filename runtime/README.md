@@ -318,11 +318,13 @@ independent identities. Never reinterpret an old artifact as a new format.
   by its Tools. Responding keeps the original budget. A call whose answer was
   lost consumes a slot. A call proved unexecuted frees it.
 - `runs.steer` takes the active root, its steer condition and the input.
-  Retain the returned `userItemId`. Use `inputs.get` or `inputs.list` to
-  distinguish pending, applied and unapplied input. Check `observation`
-  separately for model inclusion. An Item alone cannot establish delivery.
-- `requests.openSet` identifies the required answers across a Run tree.
-  Send the whole set with its condition and root to `runs.respond`.
+  Retain the returned `userItemId`. The `inputs` of a Session view are what
+  was accepted and is not in the history. `inputs.get` reads one input at any
+  time and distinguishes pending, applied and unapplied. Check `observation`
+  separately for model inclusion.
+- The `requests` of a Session view are everything that its waiting root needs,
+  across the whole Run tree. They share `rootRunId` and `answer.condition`.
+  Answer all of them in one `runs.respond` with that root and condition.
   Include any new input in the same command. The result reports each
   resolution and whether the Run is resuming, stopping or finished.
 - Start, Steer, Respond and Cancel are unary admissions. After a lost reply,
@@ -445,34 +447,29 @@ and the desired `favorite` boolean. The preference and command receipt
 commit together. A stale version fails with `version_conflict`. The choice
 is included in a Session archive.
 
-`sessions.snapshot` returns a coherent recent window with `info`, `items`,
-`inputs`, `requests` and a watch cursor. Use the Session and history IDs
-from `info.card.session`. Continue `items.next` with `items.list` in
-descending order and the original `includeChildren` choice. Read earlier
-pages by cursor and merge by Item ID. `itemLimit` and `itemBytes` bound
-the Item window independently of pending input and requests. Follow their
-own continuations with `inputs.list` and `requests.list`.
+`sessions.snapshot` reads at one point all that a client shows of a Session:
+`info`, the newest page of `items` and the complete `requests`. A page also has
+the complete `runs` trees of its items and the accepted `inputs` that are not
+in the history. The first page adds older items that can still change. Use the
+Session and history IDs from `info.card.session`. Continue `items.next` with
+`items.list` in descending order and the original `includeChildren` choice.
+`itemLimit` and `itemBytes` bound a page.
 
-`sessions.watch` subscribes before reading the view. Omit `after` for
-a snapshot. Reconnect with the same Session, window and last applied
-cursor to resume. Ignore a redelivery of the current cursor. Check each
-new change’s `previous`. Remove `invalidItems`, upsert `items` by ID and
-order by descending decimal ordinal. Replace the continuation with `next`
-(absence ends the page). An invalidation of `history` replaces the whole
-window, including when the new page is empty. Supplied `info`, `requests`
-and `inputs` replace their sections. Invalidate the named detail projections.
-Apply the entire change before saving `cursor`. A watch may
-coalesce several commits. When a new batch skips the applied predecessor,
-stop using its baseline for actions and reopen without `after`. Treat
-malformed batches and foreign Session IDs as protocol failures. After
-`cursor_expired` or a reset with
-`canReload`, resubscribe without `after`. Deletion ends observation and
-invalidates cached material. Leaving the stream leaves execution running.
+`sessions.watch` acknowledges with the same view and then sends what changes.
+A change has the complete `info` and `requests` and every item, Run and input
+that is new or was revised. It never takes a record away. Upsert by ID and
+order items by descending decimal ordinal. An input ends when its item enters
+the history. Earlier pages join the same way and the watch keeps them current.
+Applying a change again has no effect. A watch may coalesce several commits.
+After a lost stream open a new watch, which starts with the newest page. A
+`reset` ends the observation: read a changed history anew and discard a deleted
+one. Treat malformed changes and foreign Session IDs as protocol failures.
+Leaving the stream leaves execution running.
 
 Optional `preview` deltas and `previewEnd` events describe assistant text
 and streamed tool output in flight.
 Track UTF-8 byte offsets separately for each `previewId`, block and channel.
-Freeze on a gap and replace the preview with the committed Item. Previews have no replay cursor.
+Freeze on a gap and replace the preview with the committed Item.
 Pass `previews: false` to omit them.
 
 Mutable catalog cursors retain the first page's ordered range of IDs. Each
@@ -542,9 +539,8 @@ binds the evidence digest, author and selected provider independently.
 `supersedesId` requires the original author, provider and subject. An installed
 contribution stays the same author or provider across releases. A settled Item
 carries an `evidenceDigest` independent of current bindings. Select the
-authorized source separately through `bindings.roles`. A vote advances the annotation ledger and count
-without changing the Item or its evidence digest. `info.annotationCount` and the `feedback`
-invalidation cover changes outside the watched Item page as well.
+authorized source separately through `bindings.roles`. A vote advances the annotation ledger and
+`info.annotationCount` without changing the Item or its evidence digest.
 
 `trajectory.list` with `kind: "modelCall"` lists the model calls of a Session or
 a Run. `modelCalls.get` reads one of them with references to what it sent and

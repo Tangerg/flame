@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.4412eb8101857d32203d6d6ccd594822264e0e15e722c3f63ec4df5e13972da8";
+export const PROTOCOL_VERSION = "flame.rpc.37d4ee13e253c8f13d7e39bac0cd9f2abae9b4c6fb396e4d4ca17c1cc447fc4a";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -232,7 +232,6 @@ export const PROBLEM_CODES = {
   "package_invalid": -32010,
   "parse_error": -32700,
   "path_forbidden": -32010,
-  "plan_unavailable": -32010,
   "plugin_in_use": -32010,
   "plugin_refused": -32010,
   "plugin_unavailable": -32007,
@@ -358,7 +357,6 @@ export const PROBLEM_RECOVERY = {
   "package_invalid": "review",
   "parse_error": "fix",
   "path_forbidden": "reauthorize",
-  "plan_unavailable": "refresh",
   "plugin_in_use": "lookup",
   "plugin_refused": "review",
   "plugin_unavailable": "wait",
@@ -487,15 +485,6 @@ export type Answer =
   | { decision: "rejectPlan"; reason?: string; requestId: string };
 
 export type AnswerDecision = "allow" | "deny" | "answer" | "approvePlan" | "requestChanges" | "rejectPlan";
-
-export interface AnswerSet {
-  condition?: string;
-  historyId: string;
-  requests: Request[];
-  requiredCount: number;
-  rootRunId: string;
-  sessionId: string;
-}
 
 export interface AppliedChange {
   from?: string;
@@ -919,11 +908,9 @@ export interface CreateTaskRequest {
 }
 
 export interface Current {
-  active?: Run;
   goal?: Goal;
-  latest?: Run;
   maintenance?: Maintenance;
-  plan?: PlanRef;
+  plan?: Plan;
   policy: EffectiveMode;
   start: Action;
   unresolved: Effect[];
@@ -1228,12 +1215,6 @@ export interface GetModelRoleRequest {
   role: ModelRole;
 }
 
-export interface GetPlanRequest {
-  historyId: string;
-  sessionId: string;
-  version?: string;
-}
-
 export interface GetPluginContractRequest {
   source: Source;
 }
@@ -1492,6 +1473,13 @@ export type ItemKind = "user" | "assistant" | "tool" | "question" | "planReview"
 
 export type ItemOrder = "asc" | "desc";
 
+export interface ItemPage {
+  inputs: InputRecord[];
+  items: Item[];
+  next?: string;
+  runs: Run[];
+}
+
 export interface ItemReadWindow {
   itemBytes?: number;
 }
@@ -1527,15 +1515,6 @@ export interface ListFilesRequest {
   recursive?: boolean;
   revision?: string;
   workspaceId: string;
-}
-
-export interface ListInputsRequest {
-  cursor?: string;
-  disposition?: InputDisposition;
-  historyId: string;
-  limit?: number;
-  rootRunId?: string;
-  sessionId: string;
 }
 
 export interface ListItemsRequest {
@@ -1917,12 +1896,6 @@ export interface OpenRealmRequest {
   resumeToken: string;
 }
 
-export interface OpenSetRequest {
-  historyId: string;
-  rootRunId: string;
-  sessionId: string;
-}
-
 export interface OperationBudget {
   availability: string;
   frameBytes: number;
@@ -1955,8 +1928,6 @@ export type PageOfBackgroundRun = Page<BackgroundRun>;
 export type PageOfCatalogEntry = Page<CatalogEntry>;
 
 export type PageOfComposition = Page<Composition>;
-
-export type PageOfDelivery = Page<Delivery>;
 
 export type PageOfExecutable = Page<Executable>;
 
@@ -2885,7 +2856,9 @@ export interface RuleTarget {
 
 export interface Run {
   actions: RunActions;
+  activeMs: string;
   background?: TriggerRef;
+  contextTokens?: string;
   createdAt: string;
   finishedAt?: string;
   goalId?: string;
@@ -2902,6 +2875,7 @@ export interface Run {
   status: RunStatus;
   stopping: boolean;
   taskLabel?: string;
+  usage: UsageSummary;
 }
 
 export interface RunActions {
@@ -2911,15 +2885,12 @@ export interface RunActions {
 }
 
 export interface RunDetail {
-  activeMs: string;
-  contextTokens?: string;
   effects: Effect[];
   localCallsUsed: number;
   options: RunSettings;
   requiredCount: number;
   requiredFeatures: string[];
   run: Run;
-  usage: UsageSummary;
 }
 
 export interface RunOptions {
@@ -3139,11 +3110,9 @@ export interface SessionReset {
 export type SessionStatus = "running" | "waiting" | "idle" | "stopping" | "recovering";
 
 export interface SessionView {
-  cursor: string;
   info: SessionInfo;
-  inputs: PageOfDelivery;
-  items: PageOfItem;
-  requests: PageOfRequest;
+  items: ItemPage;
+  requests: Request[];
 }
 
 export interface SetApprovalModeRequest {
@@ -3663,27 +3632,18 @@ export interface Value {
 }
 
 export interface ViewChange {
-  cursor: string;
-  info?: SessionInfo;
-  inputs?: PageOfDelivery;
-  invalidItems?: string[];
-  invalidate?: ViewSection[];
+  info: SessionInfo;
+  inputs?: InputRecord[];
   items?: Item[];
-  next?: string;
-  previous: string;
-  requests?: PageOfRequest;
+  requests: Request[];
+  runs?: Run[];
 }
-
-export type ViewSection = "history" | "feedback" | "inputs" | "requests" | "children" | "goal" | "plan" | "actions";
-
-export type WatchKind = "snapshot" | "replay";
 
 export interface WatchRuntimeRequest {
   topics: Topic[];
 }
 
 export interface WatchSessionRequest {
-  after?: string;
   includeChildren?: boolean;
   itemBytes?: number;
   itemLimit?: number;
@@ -3696,10 +3656,6 @@ export interface WatchShellRequest {
   sessionId: string;
   shellId: string;
 }
-
-export type WatchStart =
-  | { kind: "snapshot"; view: SessionView }
-  | { kind: "replay"; after: string };
 
 export interface Workspace {
   id: string;
@@ -3860,8 +3816,6 @@ export const WIRE_ENUMS = {
   TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "backends", "components", "bindings", "contribution"],
   TreeState: ["preparing", "ready", "handingOff", "releasing", "released"],
   UsageDimension: ["day", "provider", "model", "use", "session", "project"],
-  ViewSection: ["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"],
-  WatchKind: ["snapshot", "replay"],
   WorkspaceKind: ["local", "task"],
   WorkspaceState: ["ready", "missing", "unavailable", "released"],
 } as const;

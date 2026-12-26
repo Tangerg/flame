@@ -152,6 +152,22 @@ const SCRIPT: readonly ScriptRule[] = [
       }),
   },
   {
+    when: (turn) =>
+      said(turn, "E2E_LONG_TASK ") && turn.tools.has("delegate_task") && turn.toolResults === 0,
+    reply: () =>
+      call("delegate_task", { summary: "Read a lot", instructions: "E2E_LONG_TASK_READS" }),
+  },
+  {
+    when: (turn) =>
+      said(turn, "E2E_LONG_TASK_READS") && turn.tools.has("read") && turn.toolResults === 0,
+    reply: () => ({
+      tools: Array.from({ length: 60 }, () => ({
+        name: "read",
+        arguments: JSON.stringify({ path: "long-task.txt" }),
+      })),
+    }),
+  },
+  {
     when: (turn) => said(turn, "E2E_CITED_ANSWER"),
     reply: () => ({
       text: "Measured result.",

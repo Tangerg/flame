@@ -67,12 +67,12 @@ type GetSessionSnapshotRequest struct {
 	ItemReadWindow
 }
 
+// SessionView is all that a client shows of a session, read at one point. Its
+// items are the newest ones and older ones that can still change.
 type SessionView struct {
-	Info     SessionInfo    `json:"info"`
-	Items    Page[Item]     `json:"items"`
-	Inputs   Page[Delivery] `json:"inputs"`
-	Requests Page[Request]  `json:"requests"`
-	Cursor   string         `json:"cursor"`
+	Info     SessionInfo `json:"info"`
+	Items    ItemPage    `json:"items"`
+	Requests []Request   `json:"requests"`
 }
 
 type AcknowledgeEffectsRequest struct {

@@ -25,7 +25,7 @@ func New(endpoint *delivery.Endpoint) (*Router, error) {
 
 type Reply struct {
 	Response    jsonrpc.Response
-	EventStream iter.Seq[StreamFrame]
+	EventStream iter.Seq[jsonrpc.Message]
 }
 
 func (r *Router) Call(ctx context.Context, request *jsonrpc.Request) Reply {
@@ -65,12 +65,12 @@ func errorReply(id jsonrpc.ID, failure *jsonrpc.Error) Reply {
 	return Reply{Response: *protocol.NewRPCErrorResponse(id, failure)}
 }
 
-func adaptOperationEvents(requestID string, events iter.Seq2[any, error]) iter.Seq[StreamFrame] {
-	return func(yield func(StreamFrame) bool) {
+func adaptOperationEvents(requestID string, events iter.Seq2[any, error]) iter.Seq[jsonrpc.Message] {
+	return func(yield func(jsonrpc.Message) bool) {
 		for event, err := range events {
 			if err == nil {
-				if frame, ok := frameOperationEvent(event); ok {
-					if !yield(frame) {
+				if notification, ok := eventNotification(event); ok {
+					if !yield(notification) {
 						return
 					}
 					continue
@@ -83,7 +83,7 @@ func adaptOperationEvents(requestID string, events iter.Seq2[any, error]) iter.S
 			}
 			notification, err := protocol.NewRPCNotification(NotificationStreamError, failure)
 			if err == nil {
-				yield(StreamFrame{Notification: notification})
+				yield(notification)
 			}
 			return
 		}

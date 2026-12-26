@@ -7,7 +7,6 @@ import {
   type WatchRuntimeRequest,
   type CatalogStart,
   type WatchSessionRequest,
-  type WatchStart,
   type ViewChange,
   type SessionView,
   type SessionReset,
@@ -28,7 +27,7 @@ import {
   SESSION_PREVIEW,
   SESSION_PREVIEW_END,
 } from "@flame/runtime-client/wire";
-import { RpcConnectionError, RpcProtocolError, SessionGapError } from "./errors";
+import { RpcConnectionError, RpcProtocolError } from "./errors";
 
 export function iterableOf<T>(
   channel: PushPullChannel<T>,
@@ -163,69 +162,6 @@ export function streamShellOutput(request: WatchShellRequest, signal?: AbortSign
   };
 }
 
-function compareDecimal(left: string, right: string) {
-  return left.length - right.length || (left < right ? -1 : left === right ? 0 : 1);
-}
-
-// Project a complete page in one step, leaving the previous cursor untouched
-// on malformed data. Session detail reads remain owned by this new position.
-export function applySessionChange(view: SessionView, change: ViewChange): SessionView {
-  const invalid = (path: string): never => {
-    throw new RpcProtocolError("session change", [
-      { path, detail: "Batch does not continue this view" },
-    ]);
-  };
-  const { session } = view.info.card;
-  const info = change.info ?? view.info;
-  if (
-    !view.cursor ||
-    view.cursor !== change.previous ||
-    change.cursor === view.cursor ||
-    !change.cursor
-  )
-    invalid("previous");
-  if (info.card.session.id !== session.id || info.card.session.historyId !== session.historyId)
-    invalid("info");
-  const drop = change.invalidate ?? [];
-  if (
-    (drop.includes("inputs") && !change.inputs) ||
-    (drop.includes("requests") && !change.requests)
-  )
-    invalid("invalidate");
-  const byId = new Map(
-    (drop.includes("history") ? [] : view.items.items).map((item) => [item.id, item]),
-  );
-  const changed = new Set<string>();
-  for (const id of change.invalidItems ?? []) {
-    if (!byId.delete(id)) invalid("invalidItems");
-    changed.add(id);
-  }
-  for (const item of change.items ?? []) {
-    const old = byId.get(item.id);
-    if (
-      changed.has(item.id) ||
-      item.sessionId !== session.id ||
-      item.historyId !== session.historyId ||
-      (old && (old.ordinal !== item.ordinal || compareDecimal(old.revision, item.revision) > 0))
-    )
-      invalid("items");
-    byId.set(item.id, item);
-    changed.add(item.id);
-  }
-  const items = [...byId.values()].sort((a, b) => compareDecimal(b.ordinal, a.ordinal));
-  if (items.some((item, i) => items[i - 1]?.ordinal === item.ordinal)) invalid("items.ordinal");
-  return {
-    info,
-    cursor: change.cursor,
-    items:
-      changed.size === 0 && !drop.includes("history") && view.items.next === change.next
-        ? view.items
-        : { items, ...(change.next ? { next: change.next } : {}) },
-    inputs: change.inputs ?? view.inputs,
-    requests: change.requests ?? view.requests,
-  };
-}
-
 export type SessionEvent =
   | { change: ViewChange; reset?: never; preview?: never; previewEnd?: never }
   | { reset: SessionReset; change?: never; preview?: never; previewEnd?: never }
@@ -237,48 +173,29 @@ export function streamSession(request: WatchSessionRequest, signal?: AbortSignal
   const stream = eventStream(channel, signal);
   return {
     ...stream,
-    observe(start: WatchStart) {
-      const valid =
-        start.kind === "snapshot"
-          ? start.view.info.card.session.id === request.sessionId
-          : !!start.after && start.after === request.after;
-      if (!valid) {
+    observe(start: SessionView) {
+      const { id, historyId } = start.info.card.session;
+      if (id !== request.sessionId) {
         throw new RpcProtocolError("session watch", [
-          { path: "$", detail: "invalid initial position" },
+          { path: "$.info.card.session.id", detail: "does not match the watched session" },
         ]);
       }
-      let position = start.kind === "snapshot" ? start.view.cursor : start.after;
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("session subscription ended unexpectedly"));
       const changes = observeNotifications(SESSION_CHANGE, {
         async next(change, metadata) {
-          const frame = metadata?.eventStream;
-          if (frame && (!frame.idSet || frame.cursor !== change.cursor)) {
+          const { session } = change.info.card;
+          if (session.id !== id || session.historyId !== historyId) {
             stream.fail(
               new RpcProtocolError(
                 "session change",
-                [{ path: "$.id", detail: "must equal the committed session cursor" }],
+                [{ path: "$.info.card.session", detail: "does not match the watched session" }],
                 metadata?.requestId,
               ),
             );
             return;
           }
-          if (change.info && change.info.card.session.id !== request.sessionId) {
-            stream.fail(
-              new RpcProtocolError(
-                "session change",
-                [{ path: "$.info.card.session.id", detail: "does not match the watched session" }],
-                metadata?.requestId,
-              ),
-            );
-            return;
-          }
-          if (change.cursor === position) return;
-          if (change.previous !== position) {
-            stream.fail(new SessionGapError(metadata?.requestId));
-            return;
-          }
-          if (await channel.send({ change })) position = change.cursor;
+          await channel.send({ change });
         },
         fail: stream.fail,
         end,

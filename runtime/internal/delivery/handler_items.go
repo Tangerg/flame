@@ -17,13 +17,15 @@ import (
 
 const maxInlineWindowBytes = 1 << 20
 
+// An itemWindow presents items until its bytes are used up.
 type itemWindow struct {
-	limit   int
-	items   []protocol.Item
-	consume sessions.ItemConsumer
+	handler   *Handler
+	limit     int
+	remaining int
+	items     []protocol.Item
 }
 
-func (s *Handler) itemWindow(ctx context.Context, count, bytes *int) (*itemWindow, error) {
+func (s *Handler) itemWindow(count, bytes *int) (*itemWindow, error) {
 	limit, err := pagination.PageSize(count)
 	if err != nil {
 		return nil, wirePageError(err)
@@ -35,45 +37,70 @@ func (s *Handler) itemWindow(ctx context.Context, count, bytes *int) (*itemWindo
 		}
 		remaining = min(remaining, *bytes)
 	}
-	window := &itemWindow{limit: limit, items: make([]protocol.Item, 0, limit)}
-	window.consume = func(row sessions.ItemRecord) (bool, error) {
-		item, err := s.items().publicItem(ctx, row)
-		if err != nil {
-			return false, err
-		}
-		encoded, err := json.Marshal(item)
-		if err != nil {
-			return false, err
-		}
-		if len(encoded) > remaining && len(window.items) == 0 {
-			data, err := json.Marshal(item.Body, json.Deterministic(true))
-			if err != nil {
-				return false, err
-			}
-			ref, err := s.itemReference(ctx, item.SessionKey, item.ID, completeBodyPart, data, "application/json", "")
-			if err != nil {
-				return false, err
-			}
-			item.Body = protocol.ItemBody{Type: protocol.BodyDeferred, Content: ref}
-			encoded, err = json.Marshal(item)
-			if err != nil {
-				return false, err
-			}
-		}
-		// Even a one-byte window must advance. Its first item can exceed
-		// the requested budget only by the cost of a deferred envelope.
-		if len(encoded) > remaining && len(window.items) > 0 {
-			return false, nil
-		}
-		window.items = append(window.items, item)
-		remaining -= len(encoded)
-		return true, nil
-	}
-	return window, nil
+	return &itemWindow{handler: s, limit: limit, remaining: remaining, items: make([]protocol.Item, 0, limit)}, nil
 }
 
-func (w *itemWindow) page(cursor string) *protocol.Page[protocol.Item] {
-	return protocol.NewPageWithCursor(w.items, cursor)
+// Even a one-byte window must advance, so its first item always gets in.
+func (w *itemWindow) consume(ctx context.Context) sessions.ItemConsumer {
+	return func(row sessions.ItemRecord) (bool, error) {
+		item, size, err := w.present(ctx, row)
+		if err != nil || size > w.remaining && len(w.items) > 0 {
+			return false, err
+		}
+		return true, w.place(ctx, item, size)
+	}
+}
+
+func (w *itemWindow) add(ctx context.Context, row sessions.ItemRecord) error {
+	item, size, err := w.present(ctx, row)
+	if err != nil {
+		return err
+	}
+	return w.place(ctx, item, size)
+}
+
+func (w *itemWindow) present(ctx context.Context, row sessions.ItemRecord) (protocol.Item, int, error) {
+	item, err := w.handler.items().publicItem(ctx, row)
+	if err != nil {
+		return protocol.Item{}, 0, err
+	}
+	encoded, err := json.Marshal(item)
+	return item, len(encoded), err
+}
+
+// A body that exceeds the budget travels as a reference to its content.
+func (w *itemWindow) place(ctx context.Context, item protocol.Item, size int) error {
+	if size > w.remaining {
+		data, err := json.Marshal(item.Body, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		ref, err := w.handler.itemReference(ctx, item.SessionKey, item.ID, completeBodyPart, data, "application/json", "")
+		if err != nil {
+			return err
+		}
+		item.Body = protocol.ItemBody{Type: protocol.BodyDeferred, Content: ref}
+		encoded, err := json.Marshal(item)
+		if err != nil {
+			return err
+		}
+		size = len(encoded)
+	}
+	w.items = append(w.items, item)
+	w.remaining -= size
+	return nil
+}
+
+func (s *Handler) presentHistory(ctx context.Context, key protocol.SessionKey, items []protocol.Item, page sessions.HistoryPage) (*protocol.ItemPage, error) {
+	inputs := make([]protocol.InputRecord, len(page.Inputs))
+	for i, input := range page.Inputs {
+		record, err := s.presentInput(ctx, key, input)
+		if err != nil {
+			return nil, err
+		}
+		inputs[i] = *record
+	}
+	return &protocol.ItemPage{Page: *protocol.NewPageWithCursor(items, s.pageCursor(ctx, page.NextItems)), Runs: s.presentRuns(ctx, page.Runs), Inputs: inputs}, nil
 }
 
 func wirePageError(err error) error {
@@ -117,16 +144,12 @@ func (s *Handler) GetItem(ctx context.Context, in protocol.GetItemRequest) (*pro
 	if err != nil {
 		return nil, err
 	}
-	window, err := s.itemWindow(ctx, new(1), nil)
+	window, err := s.itemWindow(new(1), nil)
 	if err != nil {
 		return nil, err
 	}
-	ok, err := window.consume(row)
-	if err != nil {
+	if err := window.add(ctx, row); err != nil {
 		return nil, err
-	}
-	if !ok {
-		return nil, wirePageError(sessions.ErrItemExceedsWindow)
 	}
 	return &window.items[0], nil
 }
@@ -166,7 +189,7 @@ func (s *Handler) itemFilter(ctx context.Context, key protocol.SessionKey, runID
 	return f, err
 }
 
-func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.Page[protocol.Item], error) {
+func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.ItemPage, error) {
 	if in.SessionID == "" || in.HistoryID == "" {
 		return nil, protocol.ErrInvalidParams
 	}
@@ -181,15 +204,15 @@ func (s *Handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	if err != nil {
 		return nil, err
 	}
-	window, err := s.itemWindow(ctx, in.Limit, in.ItemBytes)
+	window, err := s.itemWindow(in.Limit, in.ItemBytes)
 	if err != nil {
 		return nil, err
 	}
-	next, err := s.queries.Items(ctx, f, position, window.limit, window.consume)
+	page, err := s.queries.History(ctx, f, position, window.limit, window.consume(ctx))
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
 	}
-	return window.page(s.pageCursor(ctx, next)), nil
+	return s.presentHistory(ctx, in.SessionKey, window.items, page)
 }
 
 func (s *Handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {

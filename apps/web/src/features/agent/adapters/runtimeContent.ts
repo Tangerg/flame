@@ -77,11 +77,7 @@ async function readText(client: FlameClient, content: Content, signal?: AbortSig
   );
 }
 
-export async function resolveBody(
-  client: FlameClient,
-  item: Item,
-  signal?: AbortSignal,
-): Promise<Item> {
+async function resolveBody(client: FlameClient, item: Item, signal?: AbortSignal): Promise<Item> {
   let body = item.body;
   if (body.type === "deferred") {
     const raw = parseJSON(await readText(client, body.content, signal));
@@ -133,7 +129,7 @@ async function readMedia(
   return { kind: "attachment", label, content };
 }
 
-export async function loadMedia(client: FlameClient, blocks: Block[], signal?: AbortSignal) {
+async function loadMedia(client: FlameClient, blocks: readonly Block[], signal?: AbortSignal) {
   const parts = new Map<string, MediaPart>();
   for (const block of blocks) {
     if ((block.kind === "image" || block.kind === "attachment") && !parts.has(block.content.ref)) {
@@ -141,6 +137,28 @@ export async function loadMedia(client: FlameClient, blocks: Block[], signal?: A
     }
   }
   return parts;
+}
+
+/** What the records of a view refer to. It is read once, as a view keeps the object of a record until the record changes. */
+export class RecordedContents {
+  readonly #items = new WeakMap<Item, Item>();
+  readonly #media = new WeakMap<readonly Block[], ReadonlyMap<string, MediaPart>>();
+
+  async item(client: FlameClient, item: Item, signal?: AbortSignal): Promise<Item> {
+    const known = this.#items.get(item);
+    if (known) return known;
+    const resolved = await resolveBody(client, item, signal);
+    this.#items.set(item, resolved);
+    return resolved;
+  }
+
+  async media(client: FlameClient, blocks: readonly Block[], signal?: AbortSignal) {
+    const known = this.#media.get(blocks);
+    if (known) return known;
+    const parts = await loadMedia(client, blocks, signal);
+    this.#media.set(blocks, parts);
+    return parts;
+  }
 }
 
 export async function openingDraft(client: FlameClient, blocks: Block[], signal?: AbortSignal) {

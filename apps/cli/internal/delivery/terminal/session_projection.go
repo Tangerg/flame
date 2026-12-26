@@ -151,16 +151,12 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 		// Runtime accrues active time at segment boundaries. Snapshots and
 		// preview retirement within the same segment must not restart its clock.
 		if previous.Phase() != conversation.Running || previous.RunID() != active.ID ||
-			r.execution.clock.carried != active.ActiveDuration() {
-			r.execution.clock.start(active.ActiveDuration(), time.Now())
+			r.execution.clock.carried != active.Work.ActiveDuration {
+			r.execution.clock.start(active.Work.ActiveDuration, time.Now())
 		}
 		r.showRunProgress(active)
 	case conversation.Waiting:
-		r.observeCurrentRunStatus()
-		if r.prompts.review == nil {
-			r.openInterrupts(snapshot.Interrupts)
-		}
-		r.status.note(statusWaitingForAnswers)
+		r.awaitAnswers()
 	}
 	r.link.refreshOpenTimeline()
 	l.steering.follow(snapshot)

@@ -45,7 +45,7 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	if err != nil || current.Run.Outcome == nil || current.Run.Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("reopened run=%+v error=%v", current, err)
 	}
-	items, err := reader.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
+	items, err := reader.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

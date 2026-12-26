@@ -76,7 +76,6 @@ type sessionSnapshots interface {
 type MaterialReader interface {
 	ReadInfo(context.Context, identity.SessionID) (Info, error)
 	ReadInputs(context.Context, InputQuery) ([]InputRecord, error)
-	LastInputSequence(context.Context, identity.SessionID) (int64, error)
 }
 
 type transientState interface {

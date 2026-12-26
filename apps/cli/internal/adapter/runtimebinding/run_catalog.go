@@ -87,7 +87,7 @@ func projectRunPage(page *protocol.Page[protocol.Run], query conversation.RunQue
 	}
 	projected := conversation.RunPage{Items: make([]conversation.Run, 0, len(page.Data)), NextCursor: page.NextCursor}
 	for _, value := range page.Data {
-		run, err := projectWork(value)
+		run, err := projectRun(value)
 		if err != nil {
 			return conversation.RunPage{}, runtimeContractViolation("list runs returned an invalid run: %v", err)
 		}

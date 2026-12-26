@@ -119,9 +119,10 @@ export function createAgentViewSelectors(
   }
 
   function useHasPrecedingRootRun(runId: string | null): boolean {
-    return useActiveAgentView((view) =>
-      Boolean(runId && selectRootRollbackBoundary(view.runsById.values(), runId)?.toRunId),
-    );
+    return useActiveAgentView(({ runsById, beforeItems }) => {
+      const boundary = runId && selectRootRollbackBoundary(runsById.values(), runId);
+      return !!boundary && (!!boundary.toRunId || !!beforeItems);
+    });
   }
 
   function useSessionActions(): AgentSessionActions | null {
@@ -210,7 +211,7 @@ export function createAgentViewSelectors(
     useCurrentRootRun,
     useToolCalls: () => useActiveAgentView((view) => view.toolCalls),
     usePlan: () => useActiveAgentView((view) => view.plan),
-    useOpenSet: () => useActiveAgentView((view) => view.openSet),
+    useRequests: () => useActiveAgentView((view) => view.requests),
     useSupplementedRunId,
     useRunOpening,
     useMessageUnderWay,

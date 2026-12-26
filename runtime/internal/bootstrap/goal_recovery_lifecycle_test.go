@@ -38,10 +38,10 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Info.Current.Goal.Used.Runs != 0 {
 			t.Fatalf("Goal after restart = %s, usage %+v; want awaiting input without charging a Run", after.Info.Current.Goal.Reason.Code, after.Info.Current.Goal.Used)
 		}
-		if after.Info.Current.Active.Status != protocol.RunStatusWaiting ||
-			len(after.Requests.Data) != 1 ||
-			after.Requests.Data[0].ItemID != before.Requests.Data[0].ItemID {
-			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the same committed question", after.Info.Current.Active, after.Requests.Data)
+		if after.Info.Activity != protocol.SessionStatusWaiting ||
+			len(after.Requests) != 1 ||
+			after.Requests[0].ItemID != before.Requests[0].ItemID {
+			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the same committed question", after.Info.SessionCard, after.Requests)
 		}
 	})
 	t.Run("canceled", func(t *testing.T) {
@@ -50,8 +50,8 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != 1 {
 			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Info.Current.Goal.Reason, after.Info.Current.Goal.Used)
 		}
-		if after.Info.Current.Latest.Outcome == nil || after.Info.Current.Latest.Outcome.Kind != runoutcome.Canceled || len(after.Requests.Data) != 0 {
-			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the canceled Run and no open question", after.Info.Current.Latest, after.Requests.Data)
+		if last := after.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Canceled || len(after.Requests) != 0 {
+			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the canceled Run and no open question", last, after.Requests)
 		}
 	})
 }
@@ -87,12 +87,12 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	request := protocol.GetSessionSnapshotRequest{SessionID: session.ID}
 	before, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
 	if err != nil || before.Info.Current.Goal == nil || before.Info.Current.Goal.Status != protocol.GoalActive ||
-		before.Info.Current.Active == nil || before.Info.Current.Active.Status != protocol.RunStatusWaiting ||
-		len(before.Requests.Data) != 1 {
+		before.Info.Activity != protocol.SessionStatusWaiting ||
+		len(before.Requests) != 1 {
 		t.Fatalf("Session before restart = %+v, %v; want an active Goal with a committed question", before, err)
 	}
 	if cancelWaiting {
-		if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, before.Info.Current.Active.ID, "the question is no longer needed")); err != nil {
+		if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, before.Info.ActiveRootID, "the question is no longer needed")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -104,12 +104,12 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	if err != nil {
 		t.Fatal(err)
 	}
-	recoveredRun := after.Info.Current.Active
+	recoveredRun := after.Info.ActiveRootID
 	if cancelWaiting {
-		recoveredRun = after.Info.Current.Latest
+		recoveredRun = after.Info.LastRootID
 	}
 	if after.Info.Current.Goal == nil || after.Info.Current.Goal.Status != protocol.GoalPaused || after.Info.Current.Goal.Reason == nil ||
-		recoveredRun == nil || recoveredRun.ID != before.Info.Current.Active.ID {
+		recoveredRun != before.Info.ActiveRootID {
 		t.Fatalf("Session after restart = %+v, %v; want the original Run and a paused Goal", after, err)
 	}
 	return before, after

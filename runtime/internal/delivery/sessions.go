@@ -46,13 +46,13 @@ func registerSessions(registry *Registry) {
 	registry.query(MethodMeta{
 		Name: sessionsSnapshot, GoName: "GetSessionSnapshot",
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound},
-		Materializes:    []Name{ItemsList, RunsList, RequestsList, planGet, goalsGet},
+		Materializes:    []Name{ItemsList, RunsList, RequestsList, goalsGet},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
 	}, (*Handler).GetSessionSnapshot)
 
 	registry.subscription(MethodMeta{
 		Name: SessionsWatch, GoName: "WatchSession",
-		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrCursorExpired, protocol.ErrCursorInvalid},
+		Errors:          []protocol.ProblemKind{protocol.ErrNotFound},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
 	}, (*Handler).WatchSession)
 

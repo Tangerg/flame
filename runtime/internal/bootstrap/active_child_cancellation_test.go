@@ -192,7 +192,7 @@ func startCancelableActiveChild(t *testing.T, ctx context.Context, api *protocol
 
 func spawningItem(t *testing.T, ctx context.Context, api *protocolFixture, child protocol.Run) protocol.Item {
 	t.Helper()
-	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

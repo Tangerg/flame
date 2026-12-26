@@ -66,14 +66,12 @@ and principal that returned it.
   Identical topic requests can share a connection. Subscribe before reading
   the catalog. Refresh affected projections on invalidation, resync and
   reconnect. Abort or return the iterator to unsubscribe.
-- `sessions.watch({ sessionId, after }, signal)` returns `result` and `events`.
-  Omit `after` for a snapshot. Narrow `result.kind` to `snapshot` or `replay`.
-  The SDK skips redeliveries of the current cursor. On `SessionGapError`,
-  suspend actions from the old view and subscribe without `after` for a new
-  snapshot. Foreign session IDs and malformed messages are protocol errors.
-  Use `applySessionChange(view, event.change)` to validate and merge a batch.
-  Invalidate dependent details and commit the resulting cursor with the view. Clear cached data
-  on deletion or loss of access. A reloadable `reset` needs a new baseline.
+- `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
+  and its changes as `events`. `applySessionChange(view, event.change)` returns
+  the next view and `withEarlierHistory(view, page)` adds an earlier page of
+  `items.list`. Both keep the object of every record that did not change. Open
+  a new watch after a lost stream or a `historyChanged` reset. Clear the view
+  on deletion or loss of access.
 - A `stream.error` frame rejects iteration with `RpcStreamError`. Honor
   `reconnect` and `data.retryAfterMs` for observations. Resolve an interrupted
   plugin command by its original key.
@@ -132,9 +130,9 @@ plan.
 
 `runs.start`, `runs.steer` and `runs.respond` acknowledge admissions.
 Observe progress with `sessions.watch`. Track delivery and model observation
-by user Item ID through `inputs.get`. Use `requests.openSet` for the current
-answer batch and its condition. Preview argument edits and remembered rules
-with `requests.preview` before responding.
+by user Item ID through `inputs.get`. The `requests` of the view are the
+current answer batch and carry its condition. Preview argument edits and
+remembered rules with `requests.preview` before responding.
 
 ## Installed providers
 
@@ -190,11 +188,8 @@ The [HTTP transport](src/transports/http.ts) captures the endpoint, credentials
 and limits on creation. Use HTTPS for bearer credentials outside loopback.
 `maximumResponseBytes` limits ordinary response bodies including errors.
 `maximumEventStreamFrameBytes` limits each SSE JSON-RPC envelope, excluding
-field prefixes and delimiters. Replayable events must carry their matching
-SSE IDs. Custom transports mark stream frames with
-`TransportMessageMetadata.eventStream`. Its `cursor` is the effective last
-event ID, including one inherited from an earlier block. Set `idSet` only
-when this block carried a valid ID field, including an explicit reset.
+field prefixes and delimiters. Custom transports mark stream frames with
+`TransportMessageMetadata.streamed`.
 
 Cancellation preserves the signal reason as the cause of `RpcCancellationError`.
 Await `client.close()` to release streams and join transport and consumer work.

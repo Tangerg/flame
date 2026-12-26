@@ -94,7 +94,7 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				row.Summary = string(presentRunStatus(source.State()))
 				row.Evidence = []protocol.Ref{{Type: "Run", ID: pos.ID}}
 				if export {
-					out.Runs = append(out.Runs, s.presentWork(tx, source.RunRecord, s.runStreams.ControlState(source.Run)))
+					out.Runs = append(out.Runs, s.presentRun(tx, source.RunRecord))
 				}
 			case sessions.TrajectoryModelCall:
 				row.RunID, row.CallID = source.RunID.String(), pos.ID

@@ -11,7 +11,6 @@ export {
   RpcError,
   RpcStreamError,
   RpcProtocolError,
-  SessionGapError,
   RpcTransportError,
   RpcCancellationError,
   runtimeFailure,
@@ -39,7 +38,7 @@ export type { MutationSettler } from "./mutationSettlement";
 export type { Methods } from "./methods";
 export type { PendingComponentCommand } from "./componentJournal";
 export type { StreamingResult } from "./stream";
-export { applySessionChange } from "./stream";
+export { applySessionChange, withEarlierHistory } from "./sessionView";
 export type { RunCommandRecovery } from "./runCommands";
 export { createFlameClient, connectComponentClient } from "./sdk";
 export { reconnectPause } from "./componentTransport";
@@ -78,8 +77,8 @@ export type {
   InputRecord,
   Delivery,
   GetInputRequest,
-  ListInputsRequest,
   GetItemRequest,
+  ItemPage,
   Project,
   Session,
   Shell,
@@ -118,7 +117,6 @@ export type {
   RestorePreview,
   SessionView,
   WatchSessionRequest,
-  WatchStart,
   ViewChange,
   SessionReset,
   PreviewDelta,
@@ -142,7 +140,6 @@ export type {
   Answer,
   Resolution,
   ResolvedRequest,
-  AnswerSet,
   Request,
   ApprovalPreview,
   PreviewRequest,

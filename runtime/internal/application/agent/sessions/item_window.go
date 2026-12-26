@@ -18,6 +18,8 @@ var ErrItemNotCommitted = errors.New("sessions: input has not committed a transc
 var ErrItemExceedsWindow = errors.New("sessions: the first item cannot fit in this window")
 
 type ItemFilter struct {
+	// Beyond and Through bound the ordinals. Zero does not.
+	Beyond          int64
 	Through         int64
 	SessionID       identity.SessionID
 	HistoryID       string
@@ -25,7 +27,9 @@ type ItemFilter struct {
 	IncludeChildren bool
 	Kinds           []string
 	Order           transcript.SequenceOrder
-	ItemID          identity.ItemID
+	ItemIDs         []identity.ItemID
+	// Open selects what unfinished Runs still work on.
+	Open bool
 	// ResultsOf selects the results of one exact Tool.
 	ResultsOf tool.Identity
 }
@@ -46,7 +50,30 @@ type ItemRecord struct {
 	ThroughItemID identity.ItemID
 }
 
+// Final reports that nothing changes the record any more.
+func (r ItemRecord) Final() bool {
+	switch body := r.Body().(type) {
+	case transcript.UserMessageBody:
+		return r.Delivery.ResponseRecorded || !r.Delivery.RootFinishedAt.IsZero()
+	case transcript.QuestionBody:
+		return r.Decision().By != ""
+	case transcript.ToolCallBody:
+		return r.Status() != transcript.ItemRunning && !(body.OutcomeUnknown() && body.AcknowledgedAt.IsZero())
+	default:
+		return r.Status() != transcript.ItemRunning
+	}
+}
+
 type ItemConsumer func(ItemRecord) (bool, error)
+
+// HistoryPage is what belongs to the items of a page: the complete trees of
+// their Runs, oldest first, and the messages that these Runs accepted and that
+// are not in the history.
+type HistoryPage struct {
+	NextItems string
+	Runs      []RunRecord
+	Inputs    []InputRecord
+}
 
 func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, history string, itemID identity.ItemID) (ItemRecord, bool, error) {
 	var item ItemRecord
@@ -58,7 +85,7 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if err := c.checkHistory(tx, id, history); err != nil {
 			return err
 		}
-		filter := ItemFilter{SessionID: id, HistoryID: history, ItemID: itemID, IncludeChildren: true, Order: transcript.NewestFirst}
+		filter := ItemFilter{SessionID: id, HistoryID: history, ItemIDs: []identity.ItemID{itemID}, IncludeChildren: true, Order: transcript.NewestFirst}
 		err := c.transcript.WalkItems(tx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
 			item, found = row, true
 			return false, nil
@@ -66,7 +93,7 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if err != nil || found {
 			return err
 		}
-		records, err := c.material.ReadInputs(tx, InputQuery{SessionID: id, HistoryID: history, ItemID: itemID, Limit: 1})
+		records, err := c.material.ReadInputs(tx, InputQuery{SessionID: id, HistoryID: history, ItemID: itemID})
 		if err != nil {
 			return err
 		}
@@ -89,9 +116,58 @@ func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.Session
 	return nil
 }
 
+func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (HistoryPage, error) {
+	var page HistoryPage
+	err := c.itemScope(ctx, filter, func(tx context.Context, filter ItemFilter) error {
+		var members []identity.RunID
+		next, err := c.readItems(tx, filter, cursor, limit, func(row ItemRecord) (bool, error) {
+			accepted, err := consume(row)
+			if accepted {
+				members = append(members, row.RunID())
+			}
+			return accepted, err
+		})
+		if err != nil {
+			return err
+		}
+		page, err = c.around(tx, filter, members)
+		page.NextItems = next
+		return err
+	})
+	return page, err
+}
+
+func (c *QueryCoordinator) around(ctx context.Context, filter ItemFilter, members []identity.RunID) (HistoryPage, error) {
+	var page HistoryPage
+	var err error
+	page.Runs, err = c.runs.RunTrees(ctx, members)
+	if err != nil {
+		return page, err
+	}
+	var roots []identity.RunID
+	for _, record := range page.Runs {
+		if !record.Lineage().IsChild() {
+			roots = append(roots, record.ID())
+		}
+	}
+	if len(roots) > 0 {
+		page.Inputs, err = c.material.ReadInputs(ctx, InputQuery{SessionID: filter.SessionID, HistoryID: filter.HistoryID, UnappliedBy: roots})
+	}
+	return page, err
+}
+
 func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {
 	var next string
-	err := c.readSnapshot(ctx, func(tx context.Context) error {
+	err := c.itemScope(ctx, filter, func(tx context.Context, filter ItemFilter) error {
+		var err error
+		next, err = c.readItems(tx, filter, cursor, limit, consume)
+		return err
+	})
+	return next, err
+}
+
+func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, read func(context.Context, ItemFilter) error) error {
+	return c.readSnapshot(ctx, func(tx context.Context) error {
 		if !filter.SessionID.IsZero() {
 			current, err := c.sessions.HistoryID(tx, filter.SessionID)
 			if err != nil {
@@ -111,11 +187,8 @@ func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor 
 				return runs.ErrRunNotFound
 			}
 		}
-		var err error
-		next, err = c.readItems(tx, filter, cursor, limit, consume)
-		return err
+		return read(tx, filter)
 	})
-	return next, err
 }
 
 func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {

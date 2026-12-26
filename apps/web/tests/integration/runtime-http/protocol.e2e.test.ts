@@ -1909,8 +1909,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const started = await opening;
       expect(fault.attempts()).toBe(1);
       expect(
-        (await fixture.client.sessions.snapshot({ sessionId: started.sessionId })).info.current
-          .active?.id,
+        (await fixture.client.sessions.snapshot({ sessionId: started.sessionId })).info.card
+          .activeRootId,
       ).toBe(started.runId);
       gate.release.resolve();
       await expect(awaitRun(fixture.client, started)).resolves.toMatchObject({
@@ -2029,7 +2029,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const lookup = await cold.commands.get({ key: pending.idempotencyKey });
       expect(lookup).toMatchObject({ state: "accepted", decision: { value: opening } });
       const view = await cold.sessions.snapshot({ sessionId });
-      expect(view.info.current.active?.id).toBe(opening.runId);
+      expect(view.info.card.activeRootId).toBe(opening.runId);
       gate.release.resolve();
       await expect(awaitRun(cold, opening)).resolves.toMatchObject({
         status: "finished",

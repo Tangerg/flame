@@ -5,7 +5,6 @@ import type {
   ModelCallState,
   Outcome,
   Run,
-  RunDetail,
   Trace,
 } from "@flame/runtime-client/wire";
 import {
@@ -280,7 +279,7 @@ export function visualAnswer({ items }: RuntimeAgentSessionSnapshot, { ref }: Co
 export function visualRunTotals(
   snapshot: RuntimeAgentSessionSnapshot,
   { id, createdAt, finishedAt, outcome }: Run,
-): Pick<RunDetail, "activeMs" | "usage"> {
+): Pick<Run, "activeMs" | "usage"> {
   const usage = visualSummary(visualCalls(snapshot).filter(({ runId }) => runId === id));
   if (!finishedAt || outcome?.kind === "lost") return { activeMs: "0", usage };
   const waited = snapshot.items

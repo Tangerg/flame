@@ -89,7 +89,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 		if run.Outcome == nil || run.Outcome.Kind != want {
 			t.Fatalf("guarded outcome: %+v", run)
 		}
-		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 		authored := false
 		for _, item := range items.Data {
 			if item.Kind == protocol.ItemUser && len(item.Body.Blocks) == 1 && item.Body.Blocks[0].Text == text {

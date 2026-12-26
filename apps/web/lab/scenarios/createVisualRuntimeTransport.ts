@@ -280,8 +280,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     const run = snapshot.runs.find((candidate) => candidate.id === runId);
     if (!run) throw new Error(`Visual Runtime has no Run named "${runId}"`);
     return {
-      run,
-      ...visualRunTotals(snapshot, run),
+      run: { ...run, ...visualRunTotals(snapshot, run) },
       effects: snapshot.items.flatMap(({ runId: owner, body }) =>
         owner === runId && body.type === "tool" ? body.effects : [],
       ),
@@ -436,7 +435,6 @@ export function createVisualRuntimeTransport(
     TransportRequest["id"],
     { topics: WatchRuntimeRequest["topics"]; signal?: AbortSignal }
   >();
-  const eventStreamMetadata = { eventStream: { cursor: undefined, idSet: false } };
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
   const publish = (
     name:
@@ -472,11 +470,7 @@ export function createVisualRuntimeTransport(
           at: new Date().toISOString(),
           ...(name === "workspace" ? { changedPaths: [VISUAL_DIRECTORY_PATH] } : {}),
         };
-        transport.inject(
-          { jsonrpc: "2.0", method: CATALOG_INVALIDATE, params },
-          eventStreamMetadata,
-          rpcId,
-        );
+        transport.inject({ jsonrpc: "2.0", method: CATALOG_INVALIDATE, params }, undefined, rpcId);
       }
     }
   };
@@ -654,7 +648,7 @@ export function createVisualRuntimeTransport(
       }
       transport.inject(
         { jsonrpc: "2.0", id: request.id, result },
-        watches.has(request.id) ? eventStreamMetadata : undefined,
+        { streamed: watches.has(request.id) },
       );
     },
   };

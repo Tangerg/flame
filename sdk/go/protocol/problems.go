@@ -128,7 +128,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrOutputReleased, rpcDomain, RecoverNone),
 	declaredProblem(ErrPackageInvalid, rpcDomain, RecoverReview),
 	declaredProblem(ErrPathForbidden, rpcDomain, RecoverReauthorize),
-	declaredProblem(ErrPlanUnavailable, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrPluginInUse, rpcDomain, RecoverLookup),
 	declaredProblem(ErrPluginRefused, rpcDomain, RecoverReview),
 	declaredProblem(ErrPolicyInvalid, rpcDomain, RecoverFix),

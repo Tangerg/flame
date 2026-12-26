@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -23,7 +22,7 @@ import (
 // one blocked write fail instead.
 const streamWriteTimeout = 30 * time.Second
 
-func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response, events iter.Seq[dispatch.StreamFrame], methodLabel string, cancel context.CancelFunc) {
+func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response, events iter.Seq[jsonrpc.Message], methodLabel string, cancel context.CancelFunc) {
 	w.Header().Set(headerCacheControl, cacheEventStream)
 	w.Header().Set("X-Accel-Buffering", "no")
 	if methodLabel != "" {
@@ -36,24 +35,24 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 	setWriteDeadline := func() { _ = rc.SetWriteDeadline(time.Now().Add(streamWriteTimeout)) }
 
 	setWriteDeadline()
-	if err := writeSSEMessage(sw, "", resp); err != nil {
+	if err := writeSSEMessage(sw, resp); err != nil {
 		return
 	}
 
-	type deliveryFrame struct {
-		frame   dispatch.StreamFrame
-		written chan struct{}
+	type delivered struct {
+		notification jsonrpc.Message
+		written      chan struct{}
 	}
-	frames := make(chan deliveryFrame)
+	notifications := make(chan delivered)
 	settled := make(chan struct{})
 	go func() {
 		defer close(settled)
-		defer close(frames)
+		defer close(notifications)
 		defer recoverStreamSourceDefect(ctx)
-		for frame := range events {
-			delivery := deliveryFrame{frame: frame, written: make(chan struct{})}
+		for notification := range events {
+			delivery := delivered{notification: notification, written: make(chan struct{})}
 			select {
-			case frames <- delivery:
+			case notifications <- delivery:
 			case <-ctx.Done():
 				return
 			}
@@ -74,12 +73,12 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 
 	for {
 		select {
-		case delivery, ok := <-frames:
+		case delivery, ok := <-notifications:
 			if !ok {
 				return
 			}
 			setWriteDeadline()
-			if err := writeSSEMessage(sw, delivery.frame.SSEID, delivery.frame.Notification); err != nil {
+			if err := writeSSEMessage(sw, delivery.notification); err != nil {
 				return
 			}
 			close(delivery.written)
@@ -107,7 +106,7 @@ func recoverStreamSourceDefect(ctx context.Context) {
 	trace.SpanFromContext(ctx).RecordError(defect)
 }
 
-func writeSSEMessage(sw *sse.Writer, eventID string, message jsonrpc.Message) error {
+func writeSSEMessage(sw *sse.Writer, message jsonrpc.Message) error {
 	body, err := jsonrpc.EncodeMessage(message)
 	if err != nil {
 		return err
@@ -115,9 +114,5 @@ func writeSSEMessage(sw *sse.Writer, eventID string, message jsonrpc.Message) er
 	if len(body) > protocol.MaximumMessageBytes {
 		return fmt.Errorf("stream: frame exceeds %d bytes", protocol.MaximumMessageBytes)
 	}
-	event := sse.Message{Data: body, Event: "rpc"}
-	if eventID != "" {
-		event.ID = &eventID
-	}
-	return sw.Write(event)
+	return sw.Write(sse.Message{Data: body, Event: "rpc"})
 }

@@ -168,10 +168,12 @@ func (r *runs) handleRuntimeCancellation(
 	}
 	r.execution.opening = nil
 	if err != nil {
-		warnFailed(r.status, "stop the run", err)
-		if observed {
+		if current.Phase() == conversation.Waiting {
+			r.awaitAnswers()
+		} else if observed {
 			r.showRunProgress(active)
 		}
+		warnFailed(r.status, "stop the run", err)
 	}
 	// Only the Runtime's outcome ends observation, including when completion won
 	// the cancellation race. An opening without its first observation needs a

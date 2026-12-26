@@ -893,7 +893,6 @@
   "rpcError.diagnostic_forbidden": "Cet outil ne peut pas être utilisé pour un diagnostic direct.",
   "rpcError.rule_invalid": "Vérifiez l’outil, la portée et les critères de la règle.",
   "rpcError.rule_conflict": "Une règle couvre déjà cette action. Vérifiez-la avant de continuer.",
-  "rpcError.plan_unavailable": "Cette version du plan est indisponible.",
   "approval.preview.back": "Retour",
   "approval.preview.failed": "Impossible de vérifier cette demande. Réessayez.",
   "approval.preview.confirm": "Confirmer et autoriser",

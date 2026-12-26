@@ -20,11 +20,6 @@ type GetRequestRequest struct {
 	RequestID string `json:"requestId"`
 }
 
-type OpenSetRequest struct {
-	SessionKey
-	RootRunID string `json:"rootRunId"`
-}
-
 type PreviewRequest struct {
 	SessionKey
 	RequestID  string               `json:"requestId"`
@@ -134,14 +129,6 @@ type Answer struct {
 	Values    []question.Value `json:"values,omitzero"`
 	Preview   *Preview         `json:"preview,omitzero"`
 	Reason    string           `json:"reason,omitempty"`
-}
-
-type AnswerSet struct {
-	SessionKey
-	RootRunID     string    `json:"rootRunId"`
-	Requests      []Request `json:"requests"`
-	Condition     string    `json:"condition,omitempty"`
-	RequiredCount int       `json:"requiredCount"`
 }
 
 //flame:enum

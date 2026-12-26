@@ -31,7 +31,7 @@ func TestRestartEndsACallThatKeepsItsPluginRunning(t *testing.T) {
 	waitForSignal(t, entered, "the installed tool")
 
 	f.restartBackend(installation)
-	if outcome := run.outcome(); outcome.Kind != runoutcome.Completed {
+	if outcome := run.end(); outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %s", generatedJSON(t, outcome))
 	}
 	call := run.lastCall()

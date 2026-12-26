@@ -867,7 +867,6 @@
   "rpcError.diagnostic_forbidden": "이 도구는 직접 진단에 사용할 수 없습니다.",
   "rpcError.rule_invalid": "규칙의 도구, 적용 범위 및 일치 조건을 확인하세요.",
   "rpcError.rule_conflict": "이 작업에 적용되는 규칙이 이미 있습니다. 계속하기 전에 확인하세요.",
-  "rpcError.plan_unavailable": "이 버전의 계획을 사용할 수 없습니다.",
   "approval.preview.back": "뒤로",
   "approval.preview.failed": "요청을 검토할 수 없습니다. 다시 시도하세요.",
   "approval.preview.confirm": "확인 후 허용",

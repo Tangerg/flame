@@ -108,7 +108,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || failureText.Load().(string) != missingCredential {
 		t.Fatalf("the model must see an unconfigured installation despite parent credentials: %+v model=%s", run, failureText.Load())
 	}
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: run.Key(), RunID: run.ID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: run.Key(), RunID: run.ID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	for _, item := range items.Data {
 		if item.Body.Tool != nil && item.Body.Tool.Name == name.Load().(string) {
 			if body := item.Body; body.Resolution != nil || body.Problem == nil || body.Problem.Code != protocol.ProblemToolRejected || len(body.Result) != 1 || body.Result[0].Text != missingCredential {

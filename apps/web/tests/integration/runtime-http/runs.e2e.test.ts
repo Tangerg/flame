@@ -19,8 +19,8 @@ import { wireMethodRequiresIdempotency, type WireMethodName } from "@flame/runti
 import { HTTP_HEADERS, PROTOCOL_VERSION, RPC_HTTP } from "@flame/runtime-client/wire";
 import { createProviderGate } from "./fakeProvider";
 import {
-  initialView,
   collectSessionChanges,
+  currentPlan,
   nextInvalidation,
   nextSingleSessionChange,
   watchCatalog,
@@ -34,8 +34,6 @@ import {
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-
-const sseCursorLine = /^id: .+\n/m;
 
 function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): string {
   return frame.replace(/^data: (.+)$/m, (_, encoded) => {
@@ -445,57 +443,27 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     });
   }, 30_000);
 
-  it("replays a lost connection and refuses cursor reuse across subscriptions", async () => {
+  it("shows what a lost watch missed to the watch that replaces it", async () => {
     const { client } = fixture;
     const session = await client.sessions.create();
     const sessionId = asSessionId(session.card.session.id);
     const gate = createProviderGate("E2E_SUBSCRIBE");
     fixture.providerGate = gate;
-    const target = await fixture.startTarget(sessionId);
     try {
       const started = await client.runs.start({
-        target,
+        target: await fixture.startTarget(sessionId),
         input: [{ kind: "text", text: gate.marker }],
       });
       await within(gate.arrived.promise, "the in-flight model call");
-      const live = await client.sessions.watch({ sessionId });
-      const { cursor: after, info } = initialView(live.result);
-      expect(info.current.active?.id).toBe(started.runId);
-      await live.events[Symbol.asyncIterator]().return?.();
+      const lost = await client.sessions.watch({ sessionId });
+      expect(lost.result.info.card.activeRootId).toBe(started.runId);
+      await lost.events[Symbol.asyncIterator]().return?.();
       gate.release.resolve();
       const completed = await awaitRun(client, started);
-      const resumed = await client.sessions.watch({ sessionId, after, previews: false });
-      expect(resumed.result).toEqual({ kind: "replay", after });
-      const next = resumed.events[Symbol.asyncIterator]();
-      try {
-        const { value } = await within(next.next(), "the replacement Session view");
-        expect(value).toMatchObject({
-          change: { previous: after, info: { current: { latest: completed } } },
-        });
-      } finally {
-        await next.return?.();
-      }
-      const foreign = await client.sessions.create();
-      await expect(
-        client.sessions.watch({ sessionId: foreign.card.session.id, after }),
-      ).rejects.toMatchObject({ data: { code: "cursor_expired" } });
-      await expect(client.sessions.watch({ sessionId, after, itemLimit: 1 })).rejects.toMatchObject(
-        { data: { code: "cursor_invalid" } },
-      );
-      const denied = await fixture.postRPC(
-        "runs.start",
-        {
-          target: await fixture.startTarget(sessionId),
-          input: [{ kind: "text", text: "Never admitted." }],
-        },
-        {
-          [HTTP_HEADERS.method]: "runs.start",
-          commandKey: crypto.randomUUID(),
-          "Last-Event-ID": after,
-        },
-      );
-      expect(denied.ok).toBe(false);
-      expect((await client.runs.list({ sessionId })).items).toHaveLength(1);
+      const { result, events } = await client.sessions.watch({ sessionId });
+      await events[Symbol.asyncIterator]().return?.();
+      expect(result.items.runs).toEqual([completed]);
+      expect(result.items.items.map(({ kind }) => kind)).toEqual(["assistant", "user"]);
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
@@ -503,22 +471,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   });
 
   it.each([
-    {
-      fault: "a mismatched replay cursor",
-      path: "$.id",
-      change: (frame: string, initialCursorLine: string) =>
-        frame.replace(sseCursorLine, initialCursorLine),
-    },
-    {
-      fault: "an omitted replay cursor",
-      path: "$.id",
-      change: (frame: string) => frame.replace(sseCursorLine, ""),
-    },
-    {
-      fault: "a matching cursor carried only by a preceding control block",
-      path: "$.id",
-      change: (frame: string) => frame.replace(sseCursorLine, "$&\n"),
-    },
     {
       fault: "a different event name",
       path: "$.event",
@@ -540,54 +492,43 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       change: (frame: string) => patchSSEEnvelope(frame, { method: "notifications.unrecognized" }),
     },
   ] as const)(
-    "rejects a Session change with $fault without changing the committed result",
+    "rejects a Session change with $fault",
     async ({ change, path }) => {
-      const session = await fixture.client.sessions.create({ title: "Invalid stream" });
-      const sessionId = asSessionId(session.card.session.id);
-      const baseline = await fixture.client.sessions.snapshot({ sessionId });
-      const started = await fixture.client.runs.start({
-        target: await fixture.startTarget(sessionId),
-        input: [{ kind: "text", text: "E2E_RUN reply." }],
-      });
-      await awaitRun(fixture.client, started);
+      const { sessions } = fixture.client;
+      const { id: sessionId, version } = (await sessions.create({ title: "Invalid stream" })).card
+        .session;
       const client = fixture.createRuntimeClient(async (input, init) => {
         const source = await fetch(input, init);
         if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.watch") return source;
         if (!source.body) throw new Error("missing stream");
+        await sessions.update({ sessionId, version, title: "Changed while watched" });
         const reader = source.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer = "";
         try {
           while (buffer.split("\n\n").length < 3) {
             const next = await reader.read();
-            if (next.done) throw new Error("missing replay frame");
+            if (next.done) throw new Error("missing change");
             buffer += next.value;
           }
         } finally {
           await reader.cancel();
         }
         const [opening, frame] = buffer.split("\n\n");
-        if (!frame || !sseCursorLine.test(frame)) throw new Error("missing change cursor");
-        return new Response(
-          [opening, frame, frame, change(frame, "id: " + baseline.cursor + "\n"), ""].join("\n\n"),
-          { headers: source.headers },
-        );
+        return new Response([opening, frame, change(frame!), ""].join("\n\n"), {
+          headers: source.headers,
+        });
       });
       try {
-        const watch = await client.sessions.watch({ sessionId, after: baseline.cursor });
+        const watch = await client.sessions.watch({ sessionId });
         const events = watch.events[Symbol.asyncIterator]();
         expect(await within(events.next(), "the first change")).toMatchObject({
-          value: { change: { previous: baseline.cursor } },
+          value: { change: { info: { card: { session: { title: "Changed while watched" } } } } },
         });
-        await expect(
-          within(events.next(), "the invalid change after redelivery"),
-        ).rejects.toSatisfy(
+        await expect(within(events.next(), "the invalid change")).rejects.toSatisfy(
           (error: unknown) =>
             error instanceof RpcProtocolError &&
             error.violations[0]?.path === path &&
             Boolean(error.requestId),
-        );
-        expect((await fixture.client.runs.get(runKey(started))).run.outcome?.kind).toBe(
-          "completed",
         );
       } finally {
         await client.close();
@@ -596,7 +537,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     30_000,
   );
 
-  it("keeps UTF-8 preview offsets separate from committed Session positions", async () => {
+  it("streams a reply by UTF-8 offset and ends its preview after the message is committed", async () => {
     const session = await fixture.client.sessions.create({
       title: "Preview observation",
       workspaceId: fixture.workspaceId,
@@ -604,14 +545,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const sessionId = asSessionId(session.card.session.id);
     const signal = AbortSignal.timeout(15_000);
     const observed = await fixture.client.sessions.watch({ sessionId }, signal);
-    expect(observed.result.kind).toBe("snapshot");
     const chunks = [...Array.from({ length: 512 }, () => "火🔥"), " done"];
     const gate = createProviderGate("E2E_UTF8_PREVIEW", { textChunks: chunks });
     fixture.providerGate = gate;
     const read = async () => {
       const encoder = new TextEncoder();
       let text = "";
-      let previous = initialView(observed.result).cursor;
       let item: string | undefined;
       let settled = false;
       let published = false;
@@ -628,8 +567,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
           settled = true;
         }
         if (change) {
-          expect(change.previous).toBe(previous);
-          previous = change.cursor;
           published ||= !!change.items?.some(
             (entry) => entry.kind === "assistant" && entry.state === "settled",
           );
@@ -671,14 +608,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await within(gate.arrived.promise, "streaming provider");
       gate.release.resolve();
       await awaitRun(client, started);
-      let view = initialView(watch.result);
+      let view = watch.result;
       for (;;) {
         const next = await iterator.next();
         if (next.done || next.value.reset) throw new Error("watch lost the committed view");
         const change = next.value.change;
         if (!change) continue;
         view = applySessionChange(view, change);
-        if (view.info.current.latest?.id === started.runId) {
+        if (view.info.card.lastRootId === started.runId) {
           expect(view.items.items.find((item) => item.kind === "assistant")?.body).toMatchObject({
             type: "message",
             blocks: [{ kind: "text", text: textChunks.join("") }],
@@ -788,36 +725,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await expect(
         fixture.client.items.get({ ...history, itemId: accepted.userItemId }),
       ).rejects.toMatchObject({ data: { code: "item_not_committed" } });
-      const pendingDeliveries = await fixture.client.inputs
-        .list({ ...history, rootRunId: runId, disposition: "pending", limit: 1 })
-        .autoPagingToArray();
-      expect(pendingDeliveries.map(({ userItemId }) => userItemId)).toEqual([
-        accepted.userItemId,
-        another.userItemId,
-      ]);
-      expect(snapshot.inputs.items).toEqual(pendingDeliveries);
+      const waiting = snapshot.items.inputs;
+      expect(waiting).toMatchObject(
+        [accepted, another].map(({ userItemId }) => ({
+          delivery: { userItemId, rootRunId: runId, disposition: "pending" },
+          blocks: [{ kind: "text", text: steerText }],
+        })),
+      );
+      const inputQuery = { ...history, userItemId: accepted.userItemId };
+      await expect(fixture.client.inputs.get(inputQuery)).resolves.toEqual(waiting[0]);
       await expect(
-        fixture.client.inputs.get({ ...history, userItemId: accepted.userItemId }),
-      ).resolves.toEqual({
-        delivery: pendingDeliveries[0],
-        blocks: [{ kind: "text", text: steerText }],
-      });
-      await expect(
-        fixture.client.inputs.list({ ...history, historyId: crypto.randomUUID() }),
+        fixture.client.inputs.get({ ...inputQuery, historyId: crypto.randomUUID() }),
       ).rejects.toMatchObject({ data: { code: "history_changed" } });
       gate.release.resolve();
       await awaitRun(fixture.client, started);
       const items = await fixture.client.items
         .list({ ...runKey(started), order: "asc", kind: ["user"] })
         .autoPagingToArray();
-      const inputs = items
-        .filter(
-          (item) =>
-            item.body.type === "message" &&
-            item.body.blocks.some((block) => block.kind === "text" && block.text === steerText),
-        )
-        .map((item) => item.id);
-      expect(inputs).toEqual([accepted.userItemId, another.userItemId]);
+      expect(items.map(({ id }) => id)).toEqual([
+        started.userItemId,
+        accepted.userItemId,
+        another.userItemId,
+      ]);
+      expect(items.slice(1)).toMatchObject(
+        waiting.map(({ delivery, blocks }) => ({
+          body: {
+            blocks,
+            delivery: {
+              ...delivery,
+              disposition: "applied",
+              observation: "included",
+              resolvedAt: expect.any(String),
+            },
+          },
+        })),
+      );
       const itemQuery = { ...history, itemId: accepted.userItemId };
       await expect(fixture.client.items.get(itemQuery)).resolves.toMatchObject({
         id: accepted.userItemId,
@@ -828,16 +770,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await expect(
         fixture.client.items.get({ ...itemQuery, historyId: crypto.randomUUID() }),
       ).rejects.toMatchObject({ data: { code: "history_changed" } });
-      const recorded = await fixture.client.inputs
-        .list({ ...history, disposition: "applied" })
-        .autoPagingToArray();
-      expect(recorded.map(({ userItemId }) => userItemId)).toEqual([started.userItemId, ...inputs]);
-      expect(recorded[1]).toMatchObject({
-        ...pendingDeliveries[0],
-        disposition: "applied",
-        observation: "included",
-        resolvedAt: expect.any(String),
-      });
     } finally {
       allowDispatch.resolve();
       gate.release.resolve();
@@ -1062,7 +994,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         historyId: source.card.session.historyId,
         runId: started.runId,
       }),
-    ).resolves.toMatchObject({ usage: { calls: 1 }, localCallsUsed: 1 });
+    ).resolves.toMatchObject({ run: { usage: { calls: 1 } }, localCallsUsed: 1 });
     expect(sourceItems).toHaveLength(2);
 
     const { events: runtimeEvents } = await watchCatalog(fixture.client, {
@@ -1227,12 +1159,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       .autoPagingToArray();
     expect(rolledRuns.map((run) => run.id)).toEqual([first.runId]);
     expect(rolledItems.every((item) => item.runId === first.runId)).toBe(true);
-    await expect(
-      fixture.client.plans.get({
-        sessionId: current.id,
-        historyId: current.historyId,
-      }),
-    ).resolves.toMatchObject({
+    await expect(currentPlan(fixture.client, current.id)).resolves.toMatchObject({
       steps: archive.plan?.steps,
     });
 
@@ -1265,12 +1192,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         arguments: archivedPlan.body.arguments,
       },
     });
-    await expect(
-      fixture.client.plans.get({
-        sessionId: imported.session.id,
-        historyId: imported.session.historyId,
-      }),
-    ).resolves.toMatchObject({
+    await expect(currentPlan(fixture.client, imported.session.id)).resolves.toMatchObject({
       steps: archive.plan?.steps,
     });
 

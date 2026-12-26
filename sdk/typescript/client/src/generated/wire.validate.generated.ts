@@ -26,7 +26,6 @@ export type WireTypeName =
   | "Annotation"
   | "Answer"
   | "AnswerDecision"
-  | "AnswerSet"
   | "AppliedChange"
   | "ApprovalMode"
   | "ApprovalPreview"
@@ -146,7 +145,6 @@ export type WireTypeName =
   | "GetItemRequest"
   | "GetModelCallRequest"
   | "GetModelRoleRequest"
-  | "GetPlanRequest"
   | "GetPluginContractRequest"
   | "GetProjectRequest"
   | "GetRequestRequest"
@@ -191,13 +189,13 @@ export type WireTypeName =
   | "ItemBodyType"
   | "ItemKind"
   | "ItemOrder"
+  | "ItemPage"
   | "ItemReadWindow"
   | "ItemState"
   | "ListChangesRequest"
   | "ListCompositionsRequest"
   | "ListFilePathsRequest"
   | "ListFilesRequest"
-  | "ListInputsRequest"
   | "ListItemsRequest"
   | "ListMCPServersRequest"
   | "ListManagedSkillsRequest"
@@ -256,7 +254,6 @@ export type WireTypeName =
   | "Observation"
   | "OmittedSkill"
   | "OpenRealmRequest"
-  | "OpenSetRequest"
   | "OperationBudget"
   | "Outcome"
   | "PackageSource"
@@ -266,7 +263,6 @@ export type WireTypeName =
   | "PageOfBackgroundRun"
   | "PageOfCatalogEntry"
   | "PageOfComposition"
-  | "PageOfDelivery"
   | "PageOfExecutable"
   | "PageOfFileChange"
   | "PageOfFileEntry"
@@ -549,12 +545,9 @@ export type WireTypeName =
   | "Use"
   | "Value"
   | "ViewChange"
-  | "ViewSection"
-  | "WatchKind"
   | "WatchRuntimeRequest"
   | "WatchSessionRequest"
   | "WatchShellRequest"
-  | "WatchStart"
   | "Workspace"
   | "WorkspaceAccess"
   | "WorkspaceKind"
@@ -658,14 +651,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   AnswerDecision: enumOf(["allow", "deny", "answer", "approvePlan", "requestChanges", "rejectPlan"]),
-  AnswerSet: object({
-    condition: text(),
-    historyId: text(),
-    requests: array(ref(() => CHECKS.Request)),
-    requiredCount: integer(),
-    rootRunId: text(),
-    sessionId: text(),
-  }, ["historyId", "requests", "requiredCount", "rootRunId", "sessionId"]),
   AppliedChange: object({
     from: text(),
     hunks: integer(),
@@ -1306,11 +1291,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sourceId: allOf([text(), minLength(1)]),
   }, ["base", "revision", "sourceId"]),
   Current: object({
-    active: ref(() => CHECKS.Run),
     goal: ref(() => CHECKS.Goal),
-    latest: ref(() => CHECKS.Run),
     maintenance: ref(() => CHECKS.Maintenance),
-    plan: ref(() => CHECKS.PlanRef),
+    plan: ref(() => CHECKS.Plan),
     policy: ref(() => CHECKS.EffectiveMode),
     start: ref(() => CHECKS.Action),
     unresolved: array(ref(() => CHECKS.Effect)),
@@ -1639,11 +1622,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   GetModelRoleRequest: object({
     role: ref(() => CHECKS.ModelRole),
   }, ["role"]),
-  GetPlanRequest: object({
-    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    version: allOf([text(), minLength(1)]),
-  }, ["historyId", "sessionId"]),
   GetPluginContractRequest: object({
     source: ref(() => CHECKS.Source),
   }, ["source"]),
@@ -2261,6 +2239,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ItemBodyType: enumOf(["message", "tool", "question", "planReview", "compaction", "deferred", "restricted"]),
   ItemKind: enumOf(["user", "assistant", "tool", "question", "planReview", "compaction"]),
   ItemOrder: enumOf(["asc", "desc"]),
+  ItemPage: object({
+    inputs: array(ref(() => CHECKS.InputRecord)),
+    items: array(ref(() => CHECKS.Item)),
+    next: allOf([text(), maxLength(65536)]),
+    runs: array(ref(() => CHECKS.Run)),
+  }, ["inputs", "items", "runs"]),
   ItemReadWindow: object({
     itemBytes: allOf([integer(), minimum("1")]),
   }, []),
@@ -2292,14 +2276,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     revision: text(),
     workspaceId: allOf([text(), minLength(1)]),
   }, ["directory", "workspaceId"]),
-  ListInputsRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    disposition: ref(() => CHECKS.InputDisposition),
-    historyId: text(),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    rootRunId: text(),
-    sessionId: text(),
-  }, ["historyId", "sessionId"]),
   ListItemsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     historyId: text(),
@@ -2882,11 +2858,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     resumeRealmId: allOf([text(), minLength(1)]),
     resumeToken: allOf([text(), minLength(1)]),
   }, ["resumeToken"]),
-  OpenSetRequest: object({
-    historyId: text(),
-    rootRunId: allOf([text(), minLength(1)]),
-    sessionId: text(),
-  }, ["historyId", "rootRunId", "sessionId"]),
   OperationBudget: object({
     availability: text(),
     frameBytes: integer(),
@@ -2968,10 +2939,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["items"]),
   PageOfComposition: object({
     items: array(ref(() => CHECKS.Composition)),
-    next: allOf([text(), maxLength(65536)]),
-  }, ["items"]),
-  PageOfDelivery: object({
-    items: array(ref(() => CHECKS.Delivery)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfExecutable: object({
@@ -4295,7 +4262,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["ruleId", "version"]),
   Run: object({
     actions: ref(() => CHECKS.RunActions),
+    activeMs: text(),
     background: ref(() => CHECKS.TriggerRef),
+    contextTokens: text(),
     createdAt: text(),
     finishedAt: text(),
     goalId: text(),
@@ -4312,23 +4281,21 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     status: ref(() => CHECKS.RunStatus),
     stopping: flag(),
     taskLabel: text(),
-  }, ["actions", "createdAt", "historyId", "id", "model", "recovering", "rootRunId", "sessionId", "status", "stopping"]),
+    usage: ref(() => CHECKS.UsageSummary),
+  }, ["actions", "activeMs", "createdAt", "historyId", "id", "model", "recovering", "rootRunId", "sessionId", "status", "stopping", "usage"]),
   RunActions: object({
     cancel: ref(() => CHECKS.Action),
     respond: ref(() => CHECKS.Action),
     steer: ref(() => CHECKS.Action),
   }, ["cancel", "respond", "steer"]),
   RunDetail: object({
-    activeMs: text(),
-    contextTokens: text(),
     effects: array(ref(() => CHECKS.Effect)),
     localCallsUsed: integer(),
     options: ref(() => CHECKS.RunSettings),
     requiredCount: integer(),
     requiredFeatures: array(text()),
     run: ref(() => CHECKS.Run),
-    usage: ref(() => CHECKS.UsageSummary),
-  }, ["activeMs", "effects", "localCallsUsed", "options", "requiredCount", "requiredFeatures", "run", "usage"]),
+  }, ["effects", "localCallsUsed", "options", "requiredCount", "requiredFeatures", "run"]),
   RunOptions: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     maxOutputTokens: allOf([integer(), minimum("1")]),
@@ -4531,12 +4498,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["reason"]),
   SessionStatus: enumOf(["running", "waiting", "idle", "stopping", "recovering"]),
   SessionView: object({
-    cursor: allOf([text(), minLength(1)]),
     info: ref(() => CHECKS.SessionInfo),
-    inputs: ref(() => CHECKS.PageOfDelivery),
-    items: ref(() => CHECKS.PageOfItem),
-    requests: ref(() => CHECKS.PageOfRequest),
-  }, ["cursor", "info", "inputs", "items", "requests"]),
+    items: ref(() => CHECKS.ItemPage),
+    requests: array(ref(() => CHECKS.Request)),
+  }, ["info", "items", "requests"]),
   SetApprovalModeRequest: object({
     mode: ref(() => CHECKS.ApprovalMode),
     version: text(),
@@ -5144,23 +5109,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     text: text(),
   }, []),
   ViewChange: object({
-    cursor: allOf([text(), minLength(1)]),
     info: ref(() => CHECKS.SessionInfo),
-    inputs: ref(() => CHECKS.PageOfDelivery),
-    invalidItems: allOf([array(text()), minItems(1), uniqueItems()]),
-    invalidate: allOf([array(ref(() => CHECKS.ViewSection)), uniqueItems()]),
+    inputs: array(ref(() => CHECKS.InputRecord)),
     items: array(ref(() => CHECKS.Item)),
-    next: allOf([text(), maxLength(65536)]),
-    previous: allOf([text(), minLength(1)]),
-    requests: ref(() => CHECKS.PageOfRequest),
-  }, ["cursor", "previous"]),
-  ViewSection: enumOf(["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"]),
-  WatchKind: enumOf(["snapshot", "replay"]),
+    requests: array(ref(() => CHECKS.Request)),
+    runs: array(ref(() => CHECKS.Run)),
+  }, ["info", "requests"]),
   WatchRuntimeRequest: object({
     topics: array(ref(() => CHECKS.Topic)),
   }, ["topics"]),
   WatchSessionRequest: object({
-    after: text(),
     includeChildren: flag(),
     itemBytes: allOf([integer(), minimum("1")]),
     itemLimit: allOf([integer(), minimum("1")]),
@@ -5172,23 +5130,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: allOf([text(), minLength(1)]),
     shellId: allOf([text(), minLength(1)]),
   }, ["sessionId", "shellId"]),
-  WatchStart: allOf([
-    object({
-      after: text(),
-      kind: ref(() => CHECKS.WatchKind),
-      view: ref(() => CHECKS.SessionView),
-    }, []),
-    oneOf([
-      fields({
-        after: absent(),
-        kind: literal("snapshot"),
-      }, ["kind", "view"]),
-      fields({
-        kind: literal("replay"),
-        view: absent(),
-      }, ["after", "kind"]),
-    ]),
-  ]),
   Workspace: object({
     id: text(),
     isolationAvailable: flag(),
@@ -5258,15 +5199,12 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "modelCalls.get": ref(() => CHECKS.GetModelCallRequest),
   "requests.list": ref(() => CHECKS.ListRequestsRequest),
   "requests.get": ref(() => CHECKS.GetRequestRequest),
-  "requests.openSet": ref(() => CHECKS.OpenSetRequest),
   "requests.preview": ref(() => CHECKS.PreviewRequest),
-  "plans.get": ref(() => CHECKS.GetPlanRequest),
   "items.get": ref(() => CHECKS.GetItemRequest),
   "items.list": ref(() => CHECKS.ListItemsRequest),
   "items.result": ref(() => CHECKS.GetItemRequest),
   "items.results": ref(() => CHECKS.ListResultsRequest),
   "inputs.get": ref(() => CHECKS.GetInputRequest),
-  "inputs.list": ref(() => CHECKS.ListInputsRequest),
   "tasks.create": ref(() => CHECKS.CreateTaskRequest),
   "tasks.list": ref(() => CHECKS.ListTasksRequest),
   "tasks.previewHandoff": ref(() => CHECKS.TaskKey),
@@ -5375,7 +5313,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "sessions.list": ref(() => CHECKS.PageOfSessionCard),
   "sessions.get": ref(() => CHECKS.SessionInfo),
   "sessions.snapshot": ref(() => CHECKS.SessionView),
-  "sessions.watch": ref(() => CHECKS.WatchStart),
+  "sessions.watch": ref(() => CHECKS.SessionView),
   "sessions.create": ref(() => CHECKS.SessionInfo),
   "sessions.update": ref(() => CHECKS.Session),
   "sessions.delete": ref(() => CHECKS.Removed),
@@ -5402,15 +5340,12 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "modelCalls.get": ref(() => CHECKS.ModelCall),
   "requests.list": ref(() => CHECKS.PageOfRequest),
   "requests.get": ref(() => CHECKS.Request),
-  "requests.openSet": ref(() => CHECKS.AnswerSet),
   "requests.preview": ref(() => CHECKS.ApprovalPreview),
-  "plans.get": nullable(ref(() => CHECKS.Plan)),
   "items.get": ref(() => CHECKS.Item),
-  "items.list": ref(() => CHECKS.PageOfItem),
+  "items.list": ref(() => CHECKS.ItemPage),
   "items.result": ref(() => CHECKS.ResultRecord),
   "items.results": ref(() => CHECKS.PageOfResultRecord),
   "inputs.get": ref(() => CHECKS.InputRecord),
-  "inputs.list": ref(() => CHECKS.PageOfDelivery),
   "tasks.create": ref(() => CHECKS.TaskTree),
   "tasks.list": ref(() => CHECKS.TreeCatalog),
   "tasks.previewHandoff": ref(() => CHECKS.Handoff),

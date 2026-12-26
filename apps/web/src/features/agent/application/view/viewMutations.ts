@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
 function assertSteerOwner(message: Message, runId: string): void {
   if (
@@ -138,6 +139,22 @@ export function dropMessage(view: AgentSessionView, id: string): AgentSessionVie
     messages: view.messages.filter((message) => message.id !== id),
     assistantTurnByRunId: Object.fromEntries(
       Object.entries(view.assistantTurnByRunId).filter(([, messageId]) => messageId !== id),
+    ),
+  };
+}
+
+/** Every row that is another object is drawn and measured anew, so what has not changed stays the same one. */
+export function shareUnchanged(previous: AgentSessionView, next: AgentSessionView) {
+  const messages = new Map(previous.messages.map((message) => [message.id, message]));
+  return {
+    ...next,
+    messages: next.messages.map((message) => replaceEqualDeep(messages.get(message.id), message)),
+    toolCalls: replaceEqualDeep(previous.toolCalls, next.toolCalls),
+    runsById: new Map(
+      Array.from(next.runsById, ([id, run]) => [
+        id,
+        replaceEqualDeep(previous.runsById.get(id), run),
+      ]),
     ),
   };
 }

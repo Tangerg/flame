@@ -120,8 +120,8 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.Se
 	}
 }
 
-func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.Page[protocol.Item], error] {
-	return func(yield func(*protocol.Page[protocol.Item], error) bool) {
+func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ItemPage, error] {
+	return func(yield func(*protocol.ItemPage, error) bool) {
 		request := first
 		pages := pagination.FromCursor(request.Cursor)
 		for {
@@ -134,7 +134,7 @@ func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequ
 	}
 }
 
-func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.Page[protocol.Item], error) {
+func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.ItemPage, error) {
 	page, err := r.client.ListItems(ctx, request)
 	if err != nil {
 		return nil, classifyError(err)

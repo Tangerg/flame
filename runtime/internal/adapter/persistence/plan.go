@@ -52,10 +52,6 @@ func (p *PlanStore) List(ctx context.Context, sessionID identity.SessionID) ([]p
 }
 
 func (p *PlanStore) State(ctx context.Context, sessionID identity.SessionID) (plan.Current, error) {
-	return p.Version(ctx, sessionID, 0)
-}
-
-func (p *PlanStore) Version(ctx context.Context, sessionID identity.SessionID, requested uint64) (plan.Current, error) {
 	return scopedValue(ctx, p.db.read, func(ctx context.Context) (plan.Current, error) {
 		if err := validateResource("read Session Plan", sessionID); err != nil {
 			return plan.Current{}, err
@@ -65,16 +61,10 @@ func (p *PlanStore) Version(ctx context.Context, sessionID identity.SessionID, r
 			revision  uint64
 			updatedNs int64
 		)
-		query := `SELECT doc.content,p.revision,p.updated_at FROM plan_revisions p
+		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT doc.content,p.revision,p.updated_at FROM plan_revisions p
            JOIN sessions s ON s.id=p.session_id AND s.history_id=p.history_id
-           LEFT JOIN plan_documents doc ON doc.digest=p.document WHERE p.session_id=?`
-		args := []any{sessionID}
-		if requested != 0 {
-			query += " AND p.revision=?"
-			args = append(args, requested)
-		}
-		query += " ORDER BY p.revision DESC LIMIT 1"
-		err := p.db.connection(ctx).QueryRowContext(ctx, query, args...).Scan(planContent.OrNull().Into(&stored), &revision, &updatedNs)
+           LEFT JOIN plan_documents doc ON doc.digest=p.document
+           WHERE p.session_id=? ORDER BY p.revision DESC LIMIT 1`, sessionID).Scan(planContent.OrNull().Into(&stored), &revision, &updatedNs)
 		if errors.Is(err, sql.ErrNoRows) {
 			return plan.Current{}, nil
 		}

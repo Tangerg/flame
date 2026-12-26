@@ -230,7 +230,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	detaching, detach := context.WithCancel(ctx)
 	defer detach()
 	first, detached, err := client.WatchSession(detaching, target)
-	if err != nil || first.View == nil || first.View.Info.Current.Active == nil || first.View.Info.Current.Active.ID != id || !first.View.Info.Current.Active.Recovering {
+	if err != nil || first.Info.ActiveRootID != id || !shownRun(first, id).Recovering {
 		t.Fatalf("inspect recovering run: %+v, %v", first, err)
 	}
 	detach()
@@ -246,10 +246,9 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	watching, stopWatching := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer stopWatching()
-	target.After = first.View.Cursor
-	resumed, changes, err := client.WatchSession(watching, target)
-	if err != nil || resumed.Kind != protocol.WatchReplay || resumed.After != target.After {
-		t.Fatalf("resume session observation: %+v, %v", resumed, err)
+	again, changes, err := client.WatchSession(watching, target)
+	if err != nil || again.Info.ActiveRootID != id {
+		t.Fatalf("observe the session again: %+v, %v", again, err)
 	}
 	upstream.release()
 	if outcome == runoutcome.Canceled {
@@ -276,7 +275,6 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		}
 	}
 	f.releaseModel()
-	cursor := resumed.After
 	observed := false
 	for event, err := range changes {
 		if err != nil || event.Reset != nil {
@@ -285,14 +283,9 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		if event.Change == nil {
 			continue
 		}
-		if event.Change.Previous != cursor {
-			t.Fatalf("session update skipped the last observed position")
-		}
-		cursor = event.Change.Cursor
-		current := event.Change.Info.Current
-		if current.Latest != nil && current.Latest.ID == id && current.Latest.Outcome != nil {
-			if current.Active != nil || current.Latest.Outcome.Kind != outcome || (outcome == runoutcome.Canceled && current.Latest.Outcome.Detail != stopRun.Reason) {
-				t.Fatalf("unexpected restored outcome: %+v", current)
+		if info := event.Change.Info; info.LastRootID == id {
+			if info.ActiveRootID != "" || info.LastRootOutcome.Kind != outcome || outcome == runoutcome.Canceled && info.LastRootOutcome.Detail != stopRun.Reason {
+				t.Fatalf("unexpected restored outcome: %+v", info)
 			}
 			observed = true
 			break

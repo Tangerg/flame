@@ -218,10 +218,7 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	return n.err
 }
 
-func encodeWork(work *conversation.Work) workJSON {
-	if work == nil {
-		return workJSON{}
-	}
+func encodeWork(work conversation.Work) workJSON {
 	return workJSON{
 		ActiveMS:      strconv.FormatInt(work.ActiveDuration.Milliseconds(), 10),
 		ContextTokens: work.ContextTokens, Usage: &work.Usage,

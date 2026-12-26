@@ -83,8 +83,7 @@ describe("CLI Workbench Runtime ownership", () => {
     });
     expect(restored).toMatchObject({
       localCallsUsed: 0,
-      activeMs: detail.activeMs,
-      usage: detail.usage,
+      run: { activeMs: detail.run.activeMs, usage: detail.run.usage },
     });
     expect(await charges()).toEqual(before);
     const client = replacement.client;
@@ -263,11 +262,6 @@ describe("CLI Workbench Runtime ownership", () => {
         await expect(
           replacementWeb.commands.get({ key: String(originalKey) }),
         ).resolves.toMatchObject({ state: "absent" });
-        await expect(
-          replacementWeb.sessions.watch({ sessionId, after: view.cursor }),
-        ).rejects.toMatchObject({
-          data: { code: "cursor_expired" },
-        });
         await expect(
           replacementWeb.runs.start({
             target: { ...(await replacement.startTarget(sessionId)), condition: oldAction },

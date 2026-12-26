@@ -299,10 +299,7 @@ func (t *textRenderer) answered(record conversation.QuestionRecord) {
 	}
 }
 
-func (t *textRenderer) showWork(work *conversation.Work) {
-	if work == nil {
-		return
-	}
+func (t *textRenderer) showWork(work conversation.Work) {
 	summary := format.Usage(work.Usage)
 	if work.ActiveDuration > 0 {
 		summary += "  " + format.Duration(work.ActiveDuration)

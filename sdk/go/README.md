@@ -82,11 +82,10 @@ session. Refresh both on `protocol.TopicPolicy`.
   verified `Evidence` of a recorded decision including processing and
   unconfirmed results. Use the typed problem kind or `errors.Is` for control
   flow. Human-readable messages may change.
-- `WatchSession` returns the initial view or accepted position and a stream
-  of changes. Use `SessionView.Apply` to validate and merge each batch.
-  Discard invalidated detail caches before saving the new cursor.
-  On a reloadable reset, subscribe again without `After`. On deletion,
-  discard the local view and its position.
+- `WatchSession` returns the Session view and a stream of its changes. Use
+  `SessionView.Apply` for each change and `SessionView.Extend` for an earlier
+  page of `ListItems`. A changed history needs a new watch. On deletion,
+  discard the view.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
 - Follow the cursor on a page. A `protocol.List[T]` is complete. For file

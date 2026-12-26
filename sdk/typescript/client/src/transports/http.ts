@@ -199,22 +199,16 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     const { id: requestId } = msg;
     let streamError: Error | undefined;
     let readFailure: { error: unknown } | undefined;
-    let cursor: string | undefined;
     let delivery: Promise<boolean> | undefined;
     const deliver = async (event: EventSourceMessage) => {
-      const frame = admitStreamFrame(
-        event,
-        cursor,
-        maximumEventStreamFrameBytes,
-        metadata.requestId,
-      );
+      const frame = admitStreamFrame(event, maximumEventStreamFrameBytes, metadata.requestId);
       const message = isResponse(frame) ? projectDecision(frame, msg, key, metadata) : frame;
       const consumed = awaitConsumption ? Promise.withResolvers<void>() : undefined;
       const accepted = await channel.send({
         type: "message",
         message,
         requestRpcId: requestId,
-        metadata: { ...metadata, eventStream: { cursor, idSet: event.id !== undefined } },
+        metadata: { ...metadata, streamed: true },
         ...(consumed ? { consumed: consumed.resolve } : {}),
       });
       if (!accepted) return false;
@@ -222,9 +216,6 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       return signal?.aborted !== true;
     };
     const parser = createParser({
-      onId(id) {
-        cursor = id;
-      },
       onEvent(event) {
         delivery = deliver(event);
       },

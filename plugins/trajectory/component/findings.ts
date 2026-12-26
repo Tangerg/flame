@@ -86,13 +86,14 @@ function runFacts(
   fmt: Formatters,
 ) {
   const facts: Fact[] = [];
-  const active = Number(row.activeMs);
+  const { usage, activeMs } = row.run;
+  const active = Number(activeMs);
   const waited = (duration(row) ?? 0) - active >= 1_000;
   if (active && waited) facts.push([t("fact.active"), fmt.duration(active)]);
-  const { calls, reported } = row.usage;
+  const { calls, reported } = usage;
   if (reported > 0 && reported < calls)
     facts.push([t("fact.usage"), t("value.partial")]);
-  if (calls > 0) facts.push(...spending(row.usage, t, fmt));
+  if (calls > 0) facts.push(...spending(usage, t, fmt));
   return facts;
 }
 

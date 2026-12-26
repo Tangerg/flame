@@ -96,11 +96,11 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed || finished.Run.Outcome.Problem == nil {
 		t.Fatalf("root did not stop with a definite failure: %+v", finished.Run.Outcome)
 	}
-	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.LocalCallsUsed != limit || finished.Usage.Calls != 1 {
-		t.Fatalf("root options = %+v, usage = %+v, failure = %+v", finished.Options, finished.Usage, finished.Run.Outcome.Problem)
+	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.LocalCallsUsed != limit || finished.Run.Usage.Calls != 1 {
+		t.Fatalf("root options = %+v, usage = %+v, failure = %+v", finished.Options, finished.Run.Usage, finished.Run.Outcome.Problem)
 	}
 	childRun, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, question.RunID))
-	if err != nil || childRun.Run.Outcome == nil || childRun.Run.Outcome.Kind != runoutcome.Completed || childRun.Usage.Calls != 2 {
+	if err != nil || childRun.Run.Outcome == nil || childRun.Run.Outcome.Kind != runoutcome.Completed || childRun.Run.Usage.Calls != 2 {
 		t.Fatalf("child could not use the remaining original budget: %+v, %v", childRun, err)
 	}
 	catalog, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
@@ -203,7 +203,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		if child.TaskLabel != label {
 			t.Fatalf("failed child lost label: %+v", child)
 		}
-		launch, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
+		launch, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
 		if err != nil || !slices.ContainsFunc(launch.Data, func(item protocol.Item) bool {
 			var args map[string]any
 			return item.ID == child.SpawnedByItemID && item.Body.Tool != nil && json.Unmarshal(item.Body.Arguments, &args) == nil && args["summary"] == label
@@ -223,7 +223,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	if err != nil || snapshot.Items.NextCursor == "" || !snapshot.Info.HasFailedChild || snapshot.Info.LastRootID != failure.RootRunID {
 		t.Fatalf("the bounded snapshot lost the catalog failure: %+v, %v", snapshot, err)
 	}
-	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: ack.SessionKey, RunID: ack.RunID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: ack.SessionKey, RunID: ack.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -613,9 +613,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         historyId: originalRun.historyId,
         runId: originalRun.id,
       });
-      await expect(within(entry.synchronize("after-live"), "the first finished Run")).resolves.toBe(
-        true,
-      );
+      const shown = () => web.agent.dependencies.view.getSession(sessionId)?.view.runsById;
+      await expect.poll(() => shown()?.get(originalRun.id)?.status).toBe("finished");
       const captured = await submitCapturedAgentInput(
         web.agent.dependencies,
         sessionId,
@@ -634,14 +633,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(new Set(runs.items.map(({ id }) => id))).toEqual(
         new Set([previous.items[0]?.id, captured.runId]),
       );
-      await expect(
-        within(entry.synchronize("after-live"), "both Run receipts in the Session view"),
-      ).resolves.toBe(true);
-      const visibleRuns = web.agent.dependencies.view.getSession(sessionId)?.view.runsById;
-      expect([...(visibleRuns?.keys() ?? [])]).toEqual(
+      await expect.poll(() => shown()?.get(captured.runId)?.status).toBe("finished");
+      expect([...(shown()?.keys() ?? [])]).toEqual(
         expect.arrayContaining(runs.items.map(({ id }) => id)),
       );
-      expect(visibleRuns?.get(captured.runId)?.status).toBe("finished");
       await expect(client.runs.recoverCommands()).resolves.toEqual([]);
     } finally {
       unbind();
@@ -651,21 +646,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     }
   }, 30_000);
 
-  it("recovers the original Run receipt while the Session refresh is still waiting", async () => {
+  it("recovers the original Run receipt after its reply and its first lookup were lost", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
-    const refreshing = Promise.withResolvers<void>();
-    const allowRefresh = Promise.withResolvers<void>();
     const submitted: string[] = [];
     let originalCommitted = false;
     let loseReceipt = true;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const headers = new Headers(init?.headers);
       const method = headers.get(HTTP_HEADERS.method);
-      if (originalCommitted && method === "sessions.snapshot") {
-        refreshing.resolve();
-        await allowRefresh.promise;
-      }
       if (loseReceipt && originalCommitted && method === "commands.get") {
         throw new Error("lost original Run acceptance lookup");
       }
@@ -706,7 +695,6 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       );
       expect(original).toMatchObject({ status: "unknown" });
       if (original.status !== "unknown") throw new Error("the original reply was meant to be lost");
-      await within(refreshing.promise, "the held Session snapshot request");
       const [first] = (await fixture.client.runs.list({ sessionId })).items;
       if (!first) throw new Error("the original command lost its Run");
       await awaitRun(fixture.client, { sessionId, historyId: first.historyId, runId: first.id });
@@ -721,14 +709,12 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       ).resolves.toMatchObject({ status: "accepted", sessionId, runId: committed?.id });
       expect(submitted).toEqual([original.idempotencyKey]);
 
-      allowRefresh.resolve();
       await expect(
         within(entry.synchronize("after-live"), "the committed Session view"),
       ).resolves.toBe(true);
       await expect(client.runs.recoverCommands()).resolves.toEqual([]);
       await expect(fixture.client.runs.list({ sessionId })).resolves.toEqual(remote);
     } finally {
-      allowRefresh.resolve();
       unbind();
       web.dispose();
       await client.close();
@@ -786,9 +772,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       await expect(fixture.client.runs.list({ sessionId: otherId })).resolves.toMatchObject({
         items: [],
       });
-      await expect(
-        within(entry.synchronize("after-live"), "the original Session's finished Run"),
-      ).resolves.toBe(true);
+      const { view } = web.agent.dependencies;
+      await expect
+        .poll(() => view.getSession(sessionId)?.view.runsById.get(accepted.id)?.status)
+        .toBe("finished");
     } finally {
       unbind();
       web.dispose();

@@ -916,26 +916,6 @@ func (UsageDimension) wireEnumValues() []string {
 	}
 }
 
-func (ViewSection) wireEnumValues() []string {
-	return []string{
-		string(ViewHistory),
-		string(ViewFeedback),
-		string(ViewInputs),
-		string(ViewRequests),
-		string(ViewChildren),
-		string(ViewGoal),
-		string(ViewPlan),
-		string(ViewActions),
-	}
-}
-
-func (WatchKind) wireEnumValues() []string {
-	return []string{
-		string(WatchSnapshot),
-		string(WatchReplay),
-	}
-}
-
 func (WorkspaceKind) wireEnumValues() []string {
 	return []string{
 		string(WorkspaceLocal),

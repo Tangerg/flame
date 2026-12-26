@@ -87,7 +87,7 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %+v, %v", finished, err)
 	}
-	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
+	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc}, "").(*protocol.ItemPage)
 	for _, item := range items.Data {
 		if item.Body.Tool != nil && item.Body.Tool.Name == "create" {
 			if item.Body.Title != title {
