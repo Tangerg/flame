@@ -69,7 +69,7 @@ func currentSnapshot(ctx context.Context, installations plugins.Store, binding f
 	if !found || !snapshot.Installation.Enabled() || snapshot.Selected.Digest() != binding.Source.Release {
 		return plugin.Snapshot{}, framehost.ErrStaleBinding
 	}
-	encoded, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
+	encoded, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation)
 	if err != nil || framevalue.Hash(encoded) != binding.Configuration {
 		return plugin.Snapshot{}, errors.Join(framehost.ErrStaleBinding, err)
 	}

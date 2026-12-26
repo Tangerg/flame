@@ -1,8 +1,8 @@
 package persistence_test
 
 import (
-	"bytes"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -37,7 +37,16 @@ func TestUnfinishedOAuthAuthorizationPreservesTheCommittedGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	grant := []byte(`{"grant":"original-fixture"}`)
+	session := func(access string) mcpserver.OAuthSession {
+		return mcpserver.OAuthSession{
+			Client: mcpserver.OAuthClient{
+				ID: "client", Authentication: mcpserver.OAuthAuthenticationDetected,
+				AuthorizationURL: "https://issuer.example/authorize", TokenURL: "https://issuer.example/token", RedirectURL: "http://127.0.0.1/callback",
+			},
+			Token: mcpserver.OAuthToken{Access: access},
+		}
+	}
+	grant := session("original-fixture")
 	original, err := authorizations.CommitOAuthGrant(ctx, target.Name, originalClaim, grant)
 	if err != nil {
 		t.Fatal(err)
@@ -54,15 +63,15 @@ func TestUnfinishedOAuthAuthorizationPreservesTheCommittedGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	authorizations = stores.MCPAuthorization()
-	assertGrant := func(wantBinding string, wantPayload []byte) {
+	assertGrant := func(wantBinding string, want mcpserver.OAuthSession) {
 		t.Helper()
-		payload, binding, found, err := authorizations.LoadOAuthSession(ctx, target)
-		if err != nil || !found || binding != wantBinding || !bytes.Equal(payload, wantPayload) {
+		stored, binding, found, err := authorizations.LoadOAuthSession(ctx, target)
+		if err != nil || !found || binding != wantBinding || !reflect.DeepEqual(stored, want) {
 			t.Fatalf("wrong committed grant: found=%t matching reference=%t err=%v", found, binding == wantBinding, err)
 		}
 	}
 	assertGrant(original, grant)
-	refreshed := []byte(`{"grant":"refreshed-original-fixture"}`)
+	refreshed := session("refreshed-original-fixture")
 	if err := authorizations.RefreshOAuthSession(ctx, target.Name, original, refreshed); err != nil {
 		t.Fatal(err)
 	}
@@ -70,11 +79,11 @@ func TestUnfinishedOAuthAuthorizationPreservesTheCommittedGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replacement := []byte(`{"grant":"replacement-fixture"}`)
+	replacement := session("replacement-fixture")
 	if _, err := authorizations.CommitOAuthGrant(ctx, target.Name, interrupted, replacement); !errors.Is(err, mcpserver.ErrOAuthSessionSuperseded) {
 		t.Fatalf("superseded claim was accepted: %v", err)
 	}
-	if _, err := authorizations.CommitOAuthGrant(ctx, target.Name, currentClaim, nil); err == nil {
+	if _, err := authorizations.CommitOAuthGrant(ctx, target.Name, currentClaim, mcpserver.OAuthSession{}); err == nil {
 		t.Fatal("empty replacement was accepted")
 	}
 	assertGrant(original, refreshed)

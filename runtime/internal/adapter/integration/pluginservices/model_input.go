@@ -7,6 +7,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -14,7 +15,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (o *CallComposition) ResolveInput(ctx context.Context) ([]plugins.ContributionBinding, error) {
+func (o *CallComposition) ResolveInput(ctx context.Context) ([]plugin.ContributionSource, error) {
 	contract, err := pluginsdk.ModelInputContract()
 	if err != nil {
 		return nil, err
@@ -22,7 +23,7 @@ func (o *CallComposition) ResolveInput(ctx context.Context) ([]plugins.Contribut
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
 }
 
-func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.ContributionBinding, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {
+func (o *CallComposition) PrepareInput(ctx context.Context, sources []plugin.ContributionSource, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {
 	if err := selection.ValidateExact(); err != nil {
 		return nil, err
 	}
@@ -40,9 +41,9 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 		return nil, err
 	}
 	current := request.Clone()
-	for _, binding := range bindings {
+	for _, source := range sources {
 		input := pluginsdk.ModelInputRequest{Selection: pluginsdk.ModelSelection{Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort()}, Request: *current.Clone()}
-		projected, err := callContribution(ctx, o.calls.backends, binding, method, input)
+		projected, err := callContribution(ctx, o.calls.backends, source, method, input)
 		if err != nil {
 			return nil, err
 		}
@@ -54,11 +55,11 @@ func (o *CallComposition) PrepareInput(ctx context.Context, bindings []plugins.C
 			before, beforeErr := modeladapter.DescribeRequest(current)
 			after, afterErr := modeladapter.DescribeRequest(&result)
 			if err := errors.Join(beforeErr, afterErr); err != nil {
-				slog.DebugContext(ctx, "model input diagnostics unavailable", telemetry.ContributionID(string(binding.ContributionID)), telemetry.Error(err))
+				slog.DebugContext(ctx, "model input diagnostics unavailable", telemetry.ContributionID(string(source.Contribution)), telemetry.Error(err))
 			} else {
 				invocation, _ := framecall.InvocationFrom(ctx)
 				slog.DebugContext(ctx, "model input projection change", telemetry.ModelCallID(invocation.ID),
-					telemetry.InstallationID(binding.InstallationID), telemetry.ContributionID(string(binding.ContributionID)),
+					telemetry.InstallationID(source.Installation), telemetry.ContributionID(string(source.Contribution)),
 					telemetry.ScopeRequestProjection(), slog.Any("before.bytes", before.Bytes), slog.Any("after.bytes", after.Bytes),
 					slog.Any("messages.first_changed", before.FirstChangedMessage(after)),
 					slog.Any("system.changed", before.SystemDigest != after.SystemDigest),

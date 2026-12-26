@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -54,7 +53,7 @@ func EncodeResolution(resolution run.InterruptResolution) (scoperun.Payload, err
 		value := resolution.Question()
 		wire.Question = &questionAnswerPayload{Values: value.Values(), Review: value.Review()}
 	case run.InterruptApproval:
-		wire.Approval = new(transcriptjson.CaptureApproval(*resolution.Approval()))
+		wire.Approval = resolution.Approval()
 	default:
 		return scoperun.Payload{}, errors.New("run input codec: answer is required")
 	}
@@ -129,8 +128,8 @@ func (i interruptWire) interrupt() (runs.Interrupt, error) {
 }
 
 type resolutionPayload struct {
-	Question *questionAnswerPayload   `json:"question,omitempty" jsonschema:"oneof_required=question"`
-	Approval *transcriptjson.Approval `json:"approval,omitempty" jsonschema:"oneof_required=approval"`
+	Question *questionAnswerPayload `json:"question,omitempty" jsonschema:"oneof_required=question"`
+	Approval *approval.Resolution   `json:"approval,omitempty" jsonschema:"oneof_required=approval"`
 }
 
 type questionAnswerPayload struct {
@@ -151,9 +150,5 @@ func (r resolutionPayload) resolution() (run.InterruptResolution, error) {
 		}
 		return run.NewQuestionAnswer(r.Question.Values)
 	}
-	answer, err := r.Approval.Resolution()
-	if err != nil {
-		return run.InterruptResolution{}, err
-	}
-	return run.NewApprovalAnswer(answer)
+	return run.NewApprovalAnswer(*r.Approval)
 }

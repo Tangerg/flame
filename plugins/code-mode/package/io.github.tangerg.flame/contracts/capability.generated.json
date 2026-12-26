@@ -86,6 +86,15 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "completed",
+              "failed",
+              "timedOut",
+              "callLimitExceeded",
+              "outputLimitExceeded",
+              "resultLimitExceeded",
+              "canceled"
+            ],
             "type": "string"
           }
         },

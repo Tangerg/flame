@@ -18,6 +18,13 @@ local declaration with the public `plugincontract.Protocol`. Each callable
 contribution has its own ID, contract and export. The one backend of a package
 serves all of them. Installation inspects metadata before any activation.
 
+Runtime accepts a declaration as a whole. An unknown member, a missing file, a
+contract it cannot read or two entries that contradict each other refuse the
+package, and the refusal names the entry. Only a field of `plugin.json` that
+Flame does not know and a Skill that is not valid are left out, because the
+package standard has a client go on without them. The release lists both under
+`omissions`. The author tool refuses a package with either.
+
 `plugin.json` says in one short sentence what the plugin does. The declaration
 gives it a `title`, and `localizedTitles` and `localizedDescriptions` by
 locale. Each of its `inputs` takes the same `title`, `description` and
@@ -317,7 +324,7 @@ and original receipt remain with Runtime.
 
 ## Workbench locales
 
-Declare `{tag, title, entry}` in `contributes.locales`. Use a canonical
+Declare `{tag, title, entry}` in `locales`. Use a canonical
 BCP-47 language tag. The host reserves `en` for its fallback. The entry must
 be a `.json` file under the Flame namespace, at most 4 MiB, containing a
 nonempty flat dictionary of unique message keys and string values.

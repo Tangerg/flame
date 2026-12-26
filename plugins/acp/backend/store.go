@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"slices"
 	"strings"
@@ -12,14 +11,19 @@ import (
 
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
-const sessionSchema = `CREATE TABLE IF NOT EXISTS native_sessions (
-	origin TEXT NOT NULL CHECK(json_valid(origin)), authority TEXT NOT NULL,
-	state TEXT NOT NULL CHECK(json_valid(state)),
+var (
+	storedOrigin  = sqljson.New[wire.SessionOrigin]("origin")
+	storedState   = sqljson.New[wire.SessionState]("state")
+	sessionSchema = `CREATE TABLE IF NOT EXISTS native_sessions (
+	` + storedOrigin.Definition() + `, authority TEXT NOT NULL,
+	` + storedState.Definition() + `,
 	id TEXT GENERATED ALWAYS AS (json_extract(origin, '$.id')) VIRTUAL NOT NULL UNIQUE
 )`
+)
 
 const selectSessions = `SELECT origin,authority,state FROM native_sessions`
 
@@ -56,11 +60,8 @@ func titleFrom(message string) string {
 
 func scanSession(scan func(...any) error) (nativeSession, error) {
 	var value nativeSession
-	var origin, state []byte
-	if err := scan(&origin, &value.authority, &state); err != nil {
-		return value, err
-	}
-	return value, errors.Join(json.Unmarshal(origin, &value.SessionOrigin), json.Unmarshal(state, &value.SessionState))
+	err := scan(storedOrigin.Into(&value.SessionOrigin), &value.authority, storedState.Into(&value.SessionState))
+	return value, err
 }
 
 func (c *connector) findSession(ctx context.Context, id string) (nativeSession, error) {
@@ -108,24 +109,12 @@ func (c *connector) latestSessions(ctx context.Context) ([]nativeSession, error)
 }
 
 func (c *connector) registerSession(ctx context.Context, value nativeSession) error {
-	origin, err := json.Marshal(value.SessionOrigin)
-	if err != nil {
-		return err
-	}
-	state, err := json.Marshal(value.SessionState)
-	if err != nil {
-		return err
-	}
-	_, err = c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO native_sessions(origin,authority,state) VALUES(?,?,?)`, string(origin), value.authority, string(state))
+	_, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO native_sessions(origin,authority,state) VALUES(?,?,?)`, storedOrigin.Of(value.SessionOrigin), value.authority, storedState.Of(value.SessionState))
 	return err
 }
 
 func (c *connector) saveState(ctx context.Context, value nativeSession) error {
-	state, err := json.Marshal(value.SessionState)
-	if err != nil {
-		return err
-	}
-	_, err = c.db.Executor(ctx).ExecContext(ctx, `UPDATE native_sessions SET state=? WHERE id=?`, string(state), value.ID)
+	_, err := c.db.Executor(ctx).ExecContext(ctx, `UPDATE native_sessions SET state=? WHERE id=?`, storedState.Of(value.SessionState), value.ID)
 	return err
 }
 

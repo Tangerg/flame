@@ -72,7 +72,7 @@ type commandRoute struct {
 	method    string
 	input     framevalue.JSON
 	streaming bool
-	resolve   func(context.Context) (plugins.ContributionBinding, error)
+	resolve   func(context.Context) (plugin.ContributionSource, error)
 	target    func(identity.InstallationID) framecall.Target
 }
 
@@ -90,16 +90,16 @@ type openedCommand struct {
 	calls    *CommandCalls
 	record   plugin.CommandRecord
 	method   frame.Method
+	input    framevalue.JSON
 	lease    *backend.Lease
 	finished func()
 }
 
 func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (*openedCommand, error) {
-	id := operation.Identity(ctx)
-	record, found, err := c.routing.Find(ctx, id, route.method, route.input)
+	record, found, err := c.routing.Find(ctx, operation.Identity(ctx), route.method, route.input.Digest())
 	opened := &openedCommand{calls: c, record: record}
 	if err == nil && !found {
-		opened, err = c.acceptCommand(ctx, id, route)
+		opened, err = c.acceptCommand(ctx, route)
 	}
 	if err == nil && opened.lease == nil {
 		err = route.admitReplay(ctx, opened.record)
@@ -126,45 +126,44 @@ func (r commandRoute) admitReplay(ctx context.Context, record plugin.CommandReco
 
 // acceptCommand records a command together with the instance that will receive
 // it. Another call may have recorded the same command first.
-func (c *CommandCalls) acceptCommand(ctx context.Context, id string, route commandRoute) (*openedCommand, error) {
+func (c *CommandCalls) acceptCommand(ctx context.Context, route commandRoute) (*openedCommand, error) {
 	candidate, err := route.resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
-	contract, err := plugincontract.ParseCapability(candidate.Contract.Bytes())
+	snapshot, _, err := c.installations.Get(ctx, candidate.Installation)
 	if err != nil {
 		return nil, err
 	}
-	method, err := route.commandMethod(contract)
+	declared, err := candidate.Active(snapshot)
 	if err != nil {
 		return nil, err
 	}
-	if err := method.ValidateInput(route.input); err != nil {
-		return nil, errors.Join(plugin.ErrInvalid, err)
+	method, err := route.commandMethod(declared.Contract)
+	if err != nil {
+		return nil, err
+	}
+	invocation, err := operation.Capture(ctx, route.target(candidate.Installation))
+	if err != nil {
+		return nil, err
+	}
+	command, err := plugin.NewCommand(candidate, method, invocation, route.input)
+	if err != nil {
+		return nil, err
 	}
 	lease, err := borrowContribution(ctx, c.backends, candidate)
 	if err != nil {
 		return nil, err
 	}
-	opened := &openedCommand{calls: c, method: method, lease: lease}
+	opened := &openedCommand{calls: c, method: method, input: route.input, lease: lease}
 	var accepted bool
-	opened.record, accepted, err = c.routing.Accept(ctx, id, route.method, route.input, func(ctx context.Context) (*plugin.Command, error) {
+	opened.record, accepted, err = c.routing.Accept(ctx, command, func(ctx context.Context) error {
 		if err := c.admitSource(ctx, route, candidate); err != nil {
-			return nil, err
-		}
-		invocation, err := operation.Capture(ctx, route.target(candidate.InstallationID))
-		if err != nil {
-			return nil, err
-		}
-		command, err := plugin.NewCommand(contract, plugin.CommandRecord{
-			ID: id, Method: route.method, Input: route.input, Source: candidate.Source(contract), Invocation: invocation,
-		})
-		if err != nil {
-			return nil, err
+			return err
 		}
 		// Whoever reads the record must also learn that it is still being sent.
-		opened.finished = c.running.TrackDispatch(id)
-		return command, nil
+		opened.finished = c.running.TrackDispatch(invocation.ID)
+		return nil
 	})
 	if err != nil || !accepted {
 		opened.release(ctx)
@@ -173,7 +172,7 @@ func (c *CommandCalls) acceptCommand(ctx context.Context, id string, route comma
 	return opened, nil
 }
 
-func (c *CommandCalls) admitSource(ctx context.Context, route commandRoute, candidate plugins.ContributionBinding) error {
+func (c *CommandCalls) admitSource(ctx context.Context, route commandRoute, candidate plugin.ContributionSource) error {
 	current, err := route.resolve(ctx)
 	if err != nil {
 		return err
@@ -203,7 +202,7 @@ func (o *openedCommand) run(ctx context.Context, emit frame.Send[framevalue.JSON
 	if err != nil {
 		return plugins.CommandReceipt{}, err
 	}
-	end, err := o.lease.Command(ctx, o.record.Source.Contribution, o.method, o.record.Input, emit, scoped...)
+	end, err := o.lease.Command(ctx, o.record.Source.Contribution, o.method, o.input, emit, scoped...)
 	o.calls.publish.Notify(dataNotices(o.record.Source)...)
 	if err != nil {
 		return plugins.CommandReceipt{}, err
@@ -219,7 +218,7 @@ func (c *CommandCalls) settle(ctx context.Context, record plugin.CommandRecord, 
 	case record.Phase.Settled() && phase != record.Phase:
 		return plugins.CommandReceipt{Phase: record.Phase}, plugin.ErrReceiptUnavailable
 	case phase != record.Phase:
-		if err := c.routing.Observe(context.WithoutCancel(ctx), record.ID, phase); err != nil {
+		if err := c.routing.Observe(context.WithoutCancel(ctx), record.ID(), phase); err != nil {
 			return plugins.CommandReceipt{}, errors.Join(plugin.ErrCommandUnconfirmed, err)
 		}
 	}
@@ -253,10 +252,7 @@ func (c *CommandCalls) observe(ctx context.Context, record plugin.CommandRecord)
 		}
 		return plugins.CommandReceipt{Phase: record.Phase}, errors.Join(unreadable, err)
 	}
-	method, found, err := currentMethod(snapshot, record)
-	if err != nil {
-		return plugins.CommandReceipt{}, err
-	}
+	method, found := currentMethod(snapshot, record)
 	if found {
 		end = end.Under(method)
 	}
@@ -270,7 +266,7 @@ func (c *CommandCalls) observe(ctx context.Context, record plugin.CommandRecord)
 // awaitSent waits while this process sends the command. A record is visible
 // before its command is sent, and a backend denies one it has not received.
 func (c *CommandCalls) awaitSent(ctx context.Context, record plugin.CommandRecord) (plugin.CommandRecord, error) {
-	sending := c.running.ActiveDispatch(record.ID)
+	sending := c.running.ActiveDispatch(record.ID())
 	if sending == nil {
 		return record, nil
 	}
@@ -279,7 +275,7 @@ func (c *CommandCalls) awaitSent(ctx context.Context, record plugin.CommandRecor
 		return record, frame.ContextError(ctx)
 	case <-sending:
 	}
-	current, _, err := c.routing.Find(ctx, record.ID, record.Method, record.Input)
+	current, _, err := c.routing.Find(ctx, record.ID(), record.Method, record.InputDigest)
 	return current, err
 }
 
@@ -303,22 +299,17 @@ func (c *CommandCalls) readEnd(ctx context.Context, record plugin.CommandRecord)
 		return plugins.CommandEnd{}, err
 	}
 	defer lease.Release(ctx)
-	return lease.End(ctx, record.Method, record.Input)
+	return lease.End(ctx, record.Method, record.InputDigest)
 }
 
 // currentMethod finds the method a command was sent under while the current
 // release still declares the same contract.
-func currentMethod(snapshot plugin.Snapshot, record plugin.CommandRecord) (frame.Method, bool, error) {
+func currentMethod(snapshot plugin.Snapshot, record plugin.CommandRecord) (frame.Method, bool) {
 	declared, found := snapshot.Selected.Contribution(record.Source.Contribution)
-	if !found || declared.Contract.Digest() != record.Source.ContractDigest {
-		return frame.Method{}, false, nil
+	if !found || declared.Contract.Identity().Digest() != record.Source.ContractDigest {
+		return frame.Method{}, false
 	}
-	contract, err := plugincontract.ParseCapability(declared.Contract.Bytes())
-	if err != nil {
-		return frame.Method{}, false, err
-	}
-	method, found := contract.Method(record.Method)
-	return method, found, nil
+	return declared.Contract.Method(record.Method)
 }
 
 // settleCommand runs one command of Runtime's own to its end.
@@ -343,12 +334,12 @@ func (c *CommandCalls) invokeCommand(ctx context.Context, route commandRoute, sc
 }
 
 // installationCommand routes a command to the installation that resolve picks.
-func installationCommand(method string, input any, resolve func(context.Context) (plugins.ContributionBinding, error)) (commandRoute, error) {
+func installationCommand(method string, input any, resolve func(context.Context) (plugin.ContributionSource, error)) (commandRoute, error) {
 	admitted, err := framevalue.EncodeJSON(input)
 	return commandRoute{method: method, input: admitted, resolve: resolve, target: plugin.InstallationTarget}, err
 }
 
-func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, method frame.TypedMethod[P, R], input P, resolve func(context.Context) (plugins.ContributionBinding, error), scoped ...frame.Implementation) (R, error) {
+func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, method frame.TypedMethod[P, R], input P, resolve func(context.Context) (plugin.ContributionSource, error), scoped ...frame.Implementation) (R, error) {
 	var value R
 	route, err := installationCommand(method.Method().Name(), input, resolve)
 	if err != nil {
@@ -362,8 +353,8 @@ func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, metho
 	return value, err
 }
 
-func boundTo(binding plugins.ContributionBinding) func(context.Context) (plugins.ContributionBinding, error) {
-	return func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }
+func boundTo(source plugin.ContributionSource) func(context.Context) (plugin.ContributionSource, error) {
+	return func(context.Context) (plugin.ContributionSource, error) { return source, nil }
 }
 
 func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.ContributionSource, commit operation.Reply[struct{}]) error {
@@ -383,7 +374,7 @@ func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.Contributio
 		if err := actor.CheckInstallation(snapshot); err != nil {
 			return empty, err
 		}
-		_, _, err = source.Match(snapshot.Selected)
+		_, err = source.Match(snapshot.Selected)
 		return empty, err
 	})
 	if err != nil {

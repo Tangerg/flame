@@ -89,7 +89,6 @@ func (r GoalReasonCode) PausesWithoutOutcome() bool {
 	return slices.Contains(PauseReasonsWithoutOutcome(), string(r))
 }
 
-func (GoalReasonCode) Values() []string {
+func (GoalReasonCode) JSONSchemaEnum() []string {
 	return append(PauseReasonsWithoutOutcome(), string(GoalReasonRunNotCompleted), string(GoalReasonBlockedByModel))
 }
-func (r GoalReasonCode) JSONSchemaEnum() []string { return r.Values() }

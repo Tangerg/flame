@@ -44,12 +44,12 @@ func (c Client) Read(ctx context.Context, source string) (Index, error) {
 	origin := endpoint.Origin()
 	body, err := c.open(ctx, endpoint, &origin)
 	if err != nil {
-		return Index{}, fmt.Errorf("fetch release catalog: %w", err)
+		return Index{}, err
 	}
 	defer body.Close()
 	data, err := io.ReadAll(io.LimitReader(body, maxIndexBytes+1))
 	if err != nil {
-		return Index{}, fmt.Errorf("read release catalog: %w", err)
+		return Index{}, err
 	}
 	if len(data) > maxIndexBytes {
 		return Index{}, errors.New("release catalog exceeds its size limit")

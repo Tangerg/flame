@@ -96,10 +96,11 @@ cursor. Reopen without `After` when a reset allows a fresh snapshot.
 
 `WatchRuntimeTopics` reports a resync of the watched topics each time its
 subscription opens and then each change on those topics, so a background worker
-reacts to committed Runtime changes instead of polling. A `stream.error` ends the stream with a
-`*protocol.StreamError`. The watcher backs off after connection loss or a
-retryable error, and stops when the server denies reconnection. A plugin
-command on an interrupted stream still requires a receipt lookup.
+reacts to committed Runtime changes instead of polling. It backs off and opens
+the subscription again after it was lost. It reports a failure only when Runtime
+did not ask to wait, and stops at a refusal. A `stream.error` ends any other
+stream with a `*protocol.StreamError`. A plugin command on an interrupted stream
+still requires a receipt lookup.
 
 Backend implementations use `sdk/go/plugin`. Add this client only when
 they need a Runtime callback; the backend SDK does not depend on the client.

@@ -28,7 +28,7 @@ func Load(ctx context.Context, name string, content []byte) (*skillspec.Skill, e
 		return nil, fmt.Errorf("load skill %q: %w", name, canceled)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w %q: %w", skillspec.ErrInvalidSkill, name, err)
+		return nil, err
 	}
 	if err := skill.ValidateFor(name); err != nil {
 		return nil, err

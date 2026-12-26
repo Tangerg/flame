@@ -150,8 +150,8 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	}
 	defer db.Close()
 	changed, err := db.ExecContext(t.Context(), `UPDATE idempotency_records
-		SET steer_input = CAST(json_set(steer_input, '$[1].data', 'Zh==') AS BLOB)
-		WHERE key=? AND json_extract(steer_input, '$[1].data')='Zg=='`, steerCrashKey)
+		SET steer_input = json_set(steer_input, '$[1].bytes', 'damaged')
+		WHERE key=? AND steer_input ->> '$[1].bytes'='Zg=='`, steerCrashKey)
 	if err != nil {
 		t.Fatal(err)
 	}

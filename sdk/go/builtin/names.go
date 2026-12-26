@@ -36,7 +36,7 @@ const (
 
 func Names() []Name { return slices.Sorted(maps.Keys(presentations)) }
 
-func (Name) Values() []string {
+func (Name) JSONSchemaEnum() []string {
 	names := Names()
 	values := make([]string, len(names))
 	for index, name := range names {

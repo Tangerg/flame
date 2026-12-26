@@ -180,7 +180,7 @@ const NOTES_CITATIONS: Citation[] = [
       "A request method is considered idempotent if the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request.",
   },
   {
-    source: { kind: "file", value: "runtime/internal/domain/run/run.go" },
+    source: { kind: "reference", value: "runtime/internal/domain/run/run.go" },
     title: "Run aggregate",
   },
   {
@@ -191,9 +191,9 @@ const NOTES_CITATIONS: Citation[] = [
     title: "Patterns of Distributed Systems",
     quote: "Persist every state change as a log entry before acknowledging it.",
   },
-  { source: { kind: "document", value: "Runtime recovery notes (draft)" } },
+  { source: { kind: "reference", value: "Runtime recovery notes (draft)" } },
   {
-    source: { kind: "file", value: "docs/architecture/transactions.md" },
+    source: { kind: "reference", value: "docs/architecture/transactions.md" },
     title: "Transaction ownership",
     quote: "Application owns the transaction boundary; the framework never opens one.",
   },

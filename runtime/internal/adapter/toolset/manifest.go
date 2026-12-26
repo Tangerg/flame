@@ -123,7 +123,7 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	}
 	var engine extension.ContributionSource
 	if m.script.Tool != nil {
-		engine = m.script.Engine.ContributionSource()
+		engine = m.script.Engine.Member()
 		releases = append(releases, m.script.Engine.Dependency())
 	}
 	for _, tools := range [2][]toolcontract.Tool{m.visible, m.deferred} {

@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -28,7 +27,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
-	binding, chosen, err := o.selectedModelRoute(ctx, contract)
+	source, chosen, err := o.selectedModelRoute(ctx, contract)
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -53,7 +52,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if err := input.Validate(); err != nil {
 		return flamemodel.Selection{}, err
 	}
-	result, err := callContribution(ctx, o.calls.backends, binding, method, input)
+	result, err := callContribution(ctx, o.calls.backends, source, method, input)
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -67,19 +66,19 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	return selected, nil
 }
 
-func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plugincontract.Capability) (plugins.ContributionBinding, bool, error) {
-	var binding plugins.ContributionBinding
+func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plugincontract.Capability) (plugin.ContributionSource, bool, error) {
+	var source plugin.ContributionSource
 	chosen := false
 	err := o.admission.Admit(ctx, func(ctx context.Context) error {
 		resolved, err := o.calls.role(ctx, contract)
 		if err != nil || resolved.Availability == plugin.Unselected {
 			return err
 		}
-		binding, err = resolved.Required()
+		source, err = resolved.Required()
 		chosen = err == nil
 		return err
 	})
-	return binding, chosen, err
+	return source, chosen, err
 }
 
 // derivedInvocation identifies a call Runtime makes on behalf of whatever ctx

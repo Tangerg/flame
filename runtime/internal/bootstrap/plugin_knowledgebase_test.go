@@ -76,7 +76,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	r := poMCPOpen(t, cfg)
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-embedding-fixture")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	if len(installed.Details.Diagnostics) != 0 || len(installed.Details.Contributions) != 2 {
+	if len(installed.Details.Contributions) != 2 {
 		t.Fatalf("knowledge package was not admitted: %+v", installed.Selected)
 	}
 	kb.toolName.Store(r.awaitTool(installed.ID, "knowledgebase_search").Name)

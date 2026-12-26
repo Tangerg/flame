@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/management"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
 func (a *AgentMemoryStore) PrepareUpdate(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, content *agentmemory.Content, pinned *bool, now time.Time) (management.Mutation, error) {
@@ -226,7 +227,7 @@ func (a *AgentMemoryStore) SetEmbeddings(ctx context.Context, updates []agentmem
 			if _, err := a.db.Executor(ctx).ExecContext(ctx,
 				`UPDATE agent_memory_items SET embedding_space = ?, embedding = ?
 				 WHERE id = ? AND digest = ? AND status = 'active'`,
-				update.Space, encodeVec(update.Vector), update.ItemID.String(), update.ContentDigest); err != nil {
+				update.Space, pluginstorage.Vector(update.Vector), update.ItemID.String(), update.ContentDigest); err != nil {
 				return fmt.Errorf("sqlite: set agent memory embedding: %w", err)
 			}
 		}

@@ -24,7 +24,7 @@ func (c BindingChoice) Validate() error {
 }
 
 func (c BindingChoice) Matches(snapshot Snapshot, declaration Contribution) bool {
-	return c.Installation == snapshot.Installation.ID() && c.Contribution == declaration.ID && c.ContractDigest == declaration.Contract.Digest()
+	return c.Installation == snapshot.Installation.ID() && c.Contribution == declaration.ID && c.ContractDigest == declaration.Contract.Identity().Digest()
 }
 
 type Availability string

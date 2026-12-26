@@ -17,9 +17,6 @@ func (e *invalidRequest) Error() string { return "web: invalid " + e.operation +
 func (e *invalidRequest) Unwrap() error { return e.cause }
 
 func classify(err error) (string, bool) {
-	if errors.Is(err, errStoredSnapshot) {
-		return "", false
-	}
 	if _, invalid := errors.AsType[*invalidRequest](err); invalid {
 		return pluginsdk.InvalidInputCode, true
 	}

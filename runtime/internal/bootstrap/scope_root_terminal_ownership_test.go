@@ -28,11 +28,7 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 	}
 	if err := modernsqlite.RegisterScalarFunction("test_exit_during_cancel_run_projection", 1,
 		func(_ *modernsqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-			payload, ok := args[0].([]byte)
-			if !ok {
-				return nil, errors.New("the Run transaction had no original Scope head")
-			}
-			log, err := waitingChildScopeLog(payload)
+			log, err := decodeStoredScopeLog(args[0])
 			if err != nil || !hasConfirmedScopeRootCancellation(log) {
 				return nil, errors.Join(err, errors.New("the Run transaction did not see the original Scope Exit"))
 			}
@@ -53,10 +49,10 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 	if err := os.WriteFile(path, encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER crash_scope_cancel_projection BEFORE UPDATE OF outcome ON runs
+	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER crash_scope_cancel_projection BEFORE UPDATE OF ending ON runs
 		WHEN NEW.run_id = '%s' AND NEW.outcome = 'canceled'
 		BEGIN SELECT test_exit_during_cancel_run_projection(
-			(`+testSessionScopeBatches+`)
+			(`+selectSessionScopeLog+`)
 		); END`, request.RunID))
 	reply, err := stopRun(ctx, host, request, stopKey(activeRootCancelKey))
 	t.Fatalf("the cancellation never reached the transaction cut: %+v, %v", reply, err)

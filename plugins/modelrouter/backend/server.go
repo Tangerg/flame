@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 
 	rpc "github.com/Tangerg/flame/plugins/modelrouter/internal/contract"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/routing"
@@ -13,6 +12,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -21,10 +21,9 @@ const (
 	selectionContribution = "modelrouter-selection"
 )
 
-func newUnit(store *store) (backend.Unit, error) {
-	if store == nil || !store.db.Valid() {
-		return backend.Unit{}, errors.New("model router: private store is required")
-	}
+var policies = pluginstorage.NewState("policy", routing.NewPolicy(), routing.Restore)
+
+func newUnit(db sqlite.Database) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -37,21 +36,23 @@ func newUnit(store *store) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	replace, err := pluginstorage.CommandImplementation(store.db, contracts.Replace, classify, func(ctx context.Context, input wire.ReplaceInput) (pluginstorage.CommandPlan[routing.Snapshot], error) {
-		return store.prepareReplacement(ctx, input.ExpectedRevision, input.Rules)
+	replace, err := pluginstorage.CommandImplementation(db, contracts.Replace, classify, func(ctx context.Context, input wire.ReplaceInput) (pluginstorage.CommandPlan[routing.Snapshot], error) {
+		return policies.Update(ctx, db, func(policy routing.Policy) (routing.Policy, error) {
+			return policy.Replace(input.ExpectedRevision, input.Rules)
+		}, routing.Policy.Snapshot)
 	})
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	get, err := contracts.Get.ImplementQuery(func(ctx context.Context, _ struct{}) (routing.Snapshot, error) {
-		policy, err := store.read(ctx)
+		policy, err := policies.Read(ctx, db)
 		return policy.Snapshot(), pluginsdk.Refuse(err, classify)
 	})
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	selection, err := selectionMethod.ImplementQuery(func(ctx context.Context, request pluginsdk.ModelSelectionRequest) (pluginsdk.ModelSelection, error) {
-		return selectModel(ctx, store, request)
+		return selectModel(ctx, db, request)
 	})
 	if err != nil {
 		return backend.Unit{}, err
@@ -61,13 +62,13 @@ func newUnit(store *store) (backend.Unit, error) {
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{policyContribution: {replace, get}, selectionContribution: {selection}},
-				Receipts:      pluginstorage.Receipts(store.db),
+				Receipts:      pluginstorage.Receipts(db),
 			}, nil
 		},
 	}, nil
 }
 
-func selectModel(ctx context.Context, store *store, request pluginsdk.ModelSelectionRequest) (pluginsdk.ModelSelection, error) {
+func selectModel(ctx context.Context, db sqlite.Database, request pluginsdk.ModelSelectionRequest) (pluginsdk.ModelSelection, error) {
 	if err := request.Validate(); err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}
@@ -76,7 +77,7 @@ func selectModel(ctx context.Context, store *store, request pluginsdk.ModelSelec
 	if err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}
-	policy, err := store.read(ctx)
+	policy, err := policies.Read(ctx, db)
 	if err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}

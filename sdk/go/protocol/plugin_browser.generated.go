@@ -15,11 +15,13 @@ type PluginBrowserCommandID struct {
 
 type PluginBrowserContractKind string
 
-func (PluginBrowserContractKind) Values() []string { return []string{"service", "point", "event"} }
+func (PluginBrowserContractKind) JSONSchemaEnum() []string {
+	return []string{"service", "point", "event"}
+}
 
 type PluginBrowserContractMode string
 
-func (PluginBrowserContractMode) Values() []string { return []string{"native", "portable"} }
+func (PluginBrowserContractMode) JSONSchemaEnum() []string { return []string{"native", "portable"} }
 
 type PluginBrowserContractRef struct {
 	Name    string                    "json:\"name\""

@@ -68,7 +68,7 @@ func (s *segmentPump) stageChildPublications(publications []ChildRunPublication,
 			return nil, nil, fmt.Errorf("runs: invalid child publication outcome")
 		}
 		managed := s.childStarts[publication.Binding.MemberID]
-		if managed == nil || managed.prepared.reservation.Binding != publication.Binding {
+		if managed == nil || managed.prepared.reservation.Binding() != publication.Binding {
 			return nil, nil, fmt.Errorf("runs: published child has no matching reservation")
 		}
 		if managed.outcome.Valid() {

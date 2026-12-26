@@ -126,31 +126,27 @@ func (d Draft) Texts() []string {
 
 func (d Draft) Content() Content { return d.content }
 
+// IndexedDraft holds one vector per chunk, one after another.
 type IndexedDraft struct {
 	draft   Draft
 	space   string
-	vectors [][]float32
+	vectors []float32
 }
 
 func (d IndexedDraft) ID() string { return d.draft.content.ID }
 
-func (d Draft) Index(space string, vectors [][]float32) (IndexedDraft, error) {
-	if space == "" || !validVectors(vectors, len(d.chunkEnds)) {
-		return IndexedDraft{}, ErrInvalidIndex
-	}
-	return IndexedDraft{draft: d, space: space, vectors: cloneVectors(vectors)}, nil
-}
+func (d IndexedDraft) Vectors() []float32 { return slices.Clone(d.vectors) }
 
-func validVectors(vectors [][]float32, chunks int) bool {
-	if len(vectors) == 0 || len(vectors) != chunks {
-		return false
+func (d Draft) Index(space string, vectors [][]float32) (IndexedDraft, error) {
+	if space == "" || len(vectors) == 0 || len(vectors) != len(d.chunkEnds) {
+		return IndexedDraft{}, ErrInvalidIndex
 	}
 	for _, vector := range vectors {
 		if len(vector) != len(vectors[0]) || vectorNorm(vector) == 0 {
-			return false
+			return IndexedDraft{}, ErrInvalidIndex
 		}
 	}
-	return true
+	return IndexedDraft{draft: d, space: space, vectors: slices.Concat(vectors...)}, nil
 }
 
 type Document struct {
@@ -197,8 +193,6 @@ func (d Document) Replace(expected int64, indexed IndexedDraft) (Document, error
 	}
 	return Document{draft: indexed.draft, revision: d.revision + 1, space: indexed.space}, nil
 }
-
-func (d IndexedDraft) Vectors() [][]float32 { return cloneVectors(d.vectors) }
 
 func (d Document) Move(expected int64, from, to string) (Document, error) {
 	if !d.Exists() || d.draft.content.Project != from || from == "" {
@@ -309,36 +303,33 @@ type Match struct {
 
 type IndexedDocument struct {
 	document Document
-	vectors  [][]float32
+	vectors  []float32
 }
 
-// WithVectors takes ownership of vectors decoded for this exact revision.
-func (d Document) WithVectors(vectors [][]float32) (IndexedDocument, error) {
-	if !validVectors(vectors, len(d.draft.chunkEnds)) {
-		return IndexedDocument{}, ErrInvalidIndex
-	}
-	return IndexedDocument{document: d, vectors: vectors}, nil
+// WithVectors takes the vectors that were stored for this exact revision.
+func (d Document) WithVectors(vectors []float32) IndexedDocument {
+	return IndexedDocument{document: d, vectors: vectors}
 }
 
 func (d IndexedDocument) Search(space string, query []float32) ([]Match, error) {
 	if space != d.document.space {
 		return nil, ErrEmbeddingSpace
 	}
+	texts := d.document.draft.Texts()
 	queryNorm := vectorNorm(query)
-	if queryNorm == 0 || len(d.vectors) == 0 || len(query) != len(d.vectors[0]) {
+	if queryNorm == 0 || len(query)*len(texts) != len(d.vectors) {
 		return nil, ErrInvalidIndex
 	}
-	texts := d.document.draft.Texts()
 	matches := make([]Match, 0, len(texts))
 	header := d.document.Header()
 	position := SourcePosition{PageLine: PageLine{Page: 1, Line: 1}, Column: 1}
-	for i, vector := range d.vectors {
+	for i, text := range texts {
+		vector := d.vectors[i*len(query) : (i+1)*len(query)]
 		var dot float64
 		for j, value := range vector {
 			dot += float64(value) * float64(query[j])
 		}
 		score := dot / (queryNorm * vectorNorm(vector))
-		text := texts[i]
 		if score > 0 {
 			matches = append(matches, Match{Document: header, Chunk: i + 1, Start: position, Text: text, Score: min(1, score)})
 		}
@@ -369,12 +360,4 @@ func vectorNorm(vector []float32) float64 {
 		sum += float64(value) * float64(value)
 	}
 	return math.Sqrt(sum)
-}
-
-func cloneVectors(vectors [][]float32) [][]float32 {
-	result := make([][]float32, len(vectors))
-	for i, vector := range vectors {
-		result[i] = slices.Clone(vector)
-	}
-	return result
 }

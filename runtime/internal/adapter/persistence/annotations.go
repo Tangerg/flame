@@ -7,10 +7,18 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+)
+
+var (
+	annotatingComponent = sqljson.New[extension.AnnotationSource]("component").OrNull()
+	annotatedPosition   = sqljson.New[framevalue.JSON]("position")
+	annotationContent   = sqljson.New[framevalue.JSON]("content")
 )
 
 type annotationStore struct{ db *database }
@@ -29,15 +37,11 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
 				return err
 			}
 		}
-		component, err := encodeStoredJSON(e.Component)
-		if err != nil {
-			return err
-		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_annotations (`+annotationColumns+`)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
 			e.CommandID, e.Source.InstallationID, e.Source.Release, e.Source.Contribution, e.Source.ContractReference, e.Source.ContractDigest,
 			e.Subject.SessionID, e.Subject.RunID, e.Subject.ItemID, e.Subject.HistoryID, e.Subject.Digest,
-			string(component), e.Position.String(), e.Content.String(), e.CreatedAt.UnixNano(), sql.NullString{String: e.SupersedesID, Valid: e.SupersedesID != ""})
+			annotatingComponent.Of(e.Component), annotatedPosition.Of(e.Position), annotationContent.Of(e.Content), e.CreatedAt.UnixNano(), sql.NullString{String: e.SupersedesID, Valid: e.SupersedesID != ""})
 		if err != nil {
 			return err
 		}
@@ -58,21 +62,14 @@ const (
 
 func scanAnnotation(row interface{ Scan(...any) error }) (annotation.Entry, error) {
 	var e annotation.Entry
-	var component, position, content []byte
 	var createdAt int64
 	var supersedes sql.NullString
 	if err := row.Scan(&e.CommandID, &e.Source.InstallationID, &e.Source.Release, &e.Source.Contribution, &e.Source.ContractReference, &e.Source.ContractDigest,
 		&e.Subject.SessionID, &e.Subject.RunID, &e.Subject.ItemID, &e.Subject.HistoryID, &e.Subject.Digest,
-		&component, &position, &content, &createdAt, &supersedes); err != nil {
-		return annotation.Entry{}, err
+		annotatingComponent.Into(&e.Component), annotatedPosition.Into(&e.Position), annotationContent.Into(&e.Content), &createdAt, &supersedes); err != nil {
+		return annotation.Entry{}, fmt.Errorf("sqlite: read annotation %s: %w", e.CommandID, err)
 	}
 	e.CreatedAt, e.SupersedesID = time.Unix(0, createdAt).UTC(), supersedes.String
-	var positionErr, contentErr error
-	e.Position, positionErr = framevalue.ParseJSON(position)
-	e.Content, contentErr = framevalue.ParseJSON(content)
-	if err := errors.Join(decodeStoredJSON(component, &e.Component), positionErr, contentErr); err != nil {
-		return annotation.Entry{}, fmt.Errorf("sqlite: decode annotation %s: %w", e.CommandID, err)
-	}
 	return e, e.Validate()
 }
 

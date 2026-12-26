@@ -4,30 +4,32 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var directoryIntent = sqljson.New[mcpapp.DirectoryIntent]("intent")
 
 func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange, replacement *mcpserver.Server) (mcpapp.PendingDirectoryChange, error) {
 	intent := pending.Intent
 	if (intent.Change.Replacement == nil) != (replacement == nil) {
 		return mcpapp.PendingDirectoryChange{}, errors.New("mcp: directory replacement and launch material must be staged together")
 	}
-	var material []byte
+	var material *launchMaterial
 	if replacement != nil {
 		if intent.Change.Replacement.LaunchGrant != "" || intent.Change.Name != replacement.Name.String() {
 			return mcpapp.PendingDirectoryChange{}, errors.New("mcp: launch material differs from its directory change")
 		}
-		var err error
-		material, err = encodeLaunchMaterial(*replacement)
+		prepared, err := newLaunchMaterial(*replacement)
 		if err != nil {
 			return mcpapp.PendingDirectoryChange{}, err
 		}
+		material = &prepared
 		intent.Change.Replacement = new(*intent.Change.Replacement)
 	}
 
@@ -54,7 +56,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 			grant := &intent.Change.Replacement.LaunchGrant
 			err := db.QueryRowContext(tx, `SELECT grant_id FROM mcp_launch_grants
 				WHERE connector=? AND server=? AND material=? AND proposal IS NULL`,
-				intent.Connector.Installation.String(), intent.Change.Name, material).Scan(grant)
+				intent.Connector.Installation.String(), intent.Change.Name, grantedLaunch.Of(*material)).Scan(grant)
 			if errors.Is(err, sql.ErrNoRows) {
 				newGrant = rand.Text()
 				*grant = newGrant
@@ -65,11 +67,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		if err := intent.Validate(); err != nil {
 			return err
 		}
-		data, err := json.Marshal(intent, json.Deterministic(true))
-		if err != nil {
-			return err
-		}
-		if _, err := db.ExecContext(tx, `INSERT INTO pending_mcp_directory_changes(intent,receipt_key) VALUES(?,?)`, string(data), pending.Receipt.Key); err != nil {
+		if _, err := db.ExecContext(tx, `INSERT INTO pending_mcp_directory_changes(intent,receipt_key) VALUES(?,?)`, directoryIntent.Of(intent), pending.Receipt.Key); err != nil {
 			return err
 		}
 		if newGrant == "" {
@@ -79,7 +77,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 			return err
 		}
 		_, err = db.ExecContext(tx, `INSERT INTO mcp_launch_grants(grant_id,connector,server,material,proposal) VALUES(?,?,?,?,?)`,
-			newGrant, intent.Connector.Installation.String(), intent.Change.Name, material, intent.Invocation.ID)
+			newGrant, intent.Connector.Installation.String(), intent.Change.Name, grantedLaunch.Of(*material), intent.Invocation.ID)
 		return err
 	})
 	if err != nil {
@@ -91,20 +89,20 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 
 func (m *MCPServerStore) PendingDirectoryChange(ctx context.Context, receipt operation.ReplayClaim) (mcpapp.PendingDirectoryChange, bool, error) {
 	return scopedPair(ctx, m.db.read, func(ctx context.Context) (mcpapp.PendingDirectoryChange, bool, error) {
-		var body string
+		pending := mcpapp.PendingDirectoryChange{Receipt: receipt}
 		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT pending.intent
 			FROM pending_mcp_directory_changes pending
 			JOIN idempotency_records receipt ON receipt.key=pending.receipt_key
 			WHERE receipt.key=? AND receipt.fingerprint=? AND receipt.kind=?`,
-			receipt.Key, receipt.Fingerprint, idempotencyPendingResponse).Scan(&body)
+			receipt.Key, receipt.Fingerprint, idempotencyPendingResponse).Scan(directoryIntent.Into(&pending.Intent))
 		if errors.Is(err, sql.ErrNoRows) {
 			return mcpapp.PendingDirectoryChange{}, false, nil
 		}
 		if err != nil {
 			return mcpapp.PendingDirectoryChange{}, false, err
 		}
-		intent, err := decodeDirectoryIntent(body)
-		return mcpapp.PendingDirectoryChange{Intent: intent, Receipt: receipt}, err == nil, err
+		err = pending.Intent.Validate()
+		return pending, err == nil, err
 	})
 }
 
@@ -121,27 +119,17 @@ func (m *MCPServerStore) PendingDirectoryChanges(ctx context.Context) ([]mcpapp.
 		defer rows.Close()
 		var changes []mcpapp.PendingDirectoryChange
 		for rows.Next() {
-			var body string
 			var change mcpapp.PendingDirectoryChange
-			if err := rows.Scan(&body, &change.Receipt.Key, &change.Receipt.Fingerprint); err != nil {
+			if err := rows.Scan(directoryIntent.Into(&change.Intent), &change.Receipt.Key, &change.Receipt.Fingerprint); err != nil {
 				return nil, err
 			}
-			change.Intent, err = decodeDirectoryIntent(body)
-			if err != nil {
+			if err := change.Intent.Validate(); err != nil {
 				return nil, err
 			}
 			changes = append(changes, change)
 		}
 		return changes, rows.Err()
 	})
-}
-
-func decodeDirectoryIntent(body string) (mcpapp.DirectoryIntent, error) {
-	var intent mcpapp.DirectoryIntent
-	if err := json.Unmarshal([]byte(body), &intent, json.RejectUnknownMembers(true)); err != nil {
-		return mcpapp.DirectoryIntent{}, err
-	}
-	return intent, intent.Validate()
 }
 
 func (m *MCPServerStore) CompleteDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange, accepted bool, payload []byte) error {

@@ -195,7 +195,7 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	}
 	candidate, err := c.sources.Acquire(ctx, request.PackageInput)
 	if err != nil {
-		return fmt.Errorf("%w: %w", plugin.ErrPackage, err)
+		return err
 	}
 	defer finishCandidate(ctx, candidate, id, &err)
 	release := candidate.Release()
@@ -232,7 +232,7 @@ func (d *FrameworkDefinitions) currentFrameworkInstallation(snapshot plugin.Snap
 	if !found {
 		return framehost.InstallationRecord{}, plugin.ErrNotFound
 	}
-	configuration, err := EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
+	configuration, err := EncodeFrameworkConfiguration(snapshot.Installation)
 	if err != nil {
 		return framehost.InstallationRecord{}, err
 	}

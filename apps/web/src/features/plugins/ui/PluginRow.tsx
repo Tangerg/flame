@@ -42,9 +42,6 @@ const styles = stylex.create({
 
 export type PluginTask = "configure" | "enable" | "update" | "replace" | "uninstall";
 
-// The refusals that filled-in settings answer.
-const NEEDS_SETTINGS = ["grant_required", "config_invalid"] as const;
-
 /** The release that waits to be accepted. One of Flame's own is still to be fetched. */
 function waitingUpdate({ installation }: ListedPlugin) {
   const { distributionDigest, management, selected, source, staged } = installation;
@@ -234,8 +231,7 @@ export function PluginRow({
           <CommandNotice
             command={command}
             remedy={
-              command?.phase === "refused" &&
-              NEEDS_SETTINGS.some((code) => isErrorType(command.error, code))
+              command?.phase === "refused" && isErrorType(command.error, "config_invalid")
                 ? {
                     label: t("plugins.configure"),
                     onClick: () => onTask("configure", menu.current!),

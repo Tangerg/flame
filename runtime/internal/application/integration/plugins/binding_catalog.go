@@ -34,22 +34,16 @@ func (c requirementCatalog) resolve(choice plugin.BindingChoice, candidates []pl
 	return Resolution{Choice: choice, Availability: state}
 }
 
-func (c requirementCatalog) eachCandidate(composition plugincontract.Composition, visit func(plugin.ContributionSource, plugin.Contribution, bool)) error {
+func (c requirementCatalog) eachCandidate(composition plugincontract.Composition, visit func(plugin.ContributionSource, plugin.Contribution, bool)) {
 	ids := slices.SortedFunc(maps.Keys(c.installations), func(a, b identity.InstallationID) int { return strings.Compare(a.String(), b.String()) })
 	for _, id := range ids {
 		s := c.installations[id]
 		for _, declaration := range s.Selected.Declaration().Contributions {
-			contract, err := plugincontract.ParseCapability(declaration.Contract.Bytes())
-			if err != nil {
-				return err
+			if declaration.Contract.Config().Composition == composition {
+				visit(plugin.SourceOf(id, s.Selected, declaration), declaration, s.Installation.Enabled())
 			}
-			if contract.Config().Composition != composition {
-				continue
-			}
-			visit(plugin.SourceOf(id, s.Selected, declaration, contract), declaration, s.Installation.Enabled())
 		}
 	}
-	return nil
 }
 
 // A choice retains its revision when its provider disappears. Include the
@@ -95,11 +89,7 @@ func (c requirementCatalog) checkBindings(ref string) error {
 		}
 		for _, declaration := range snapshot.Selected.Declaration().Contributions {
 			for _, slot := range declaration.Requires {
-				required, err := plugincontract.ParseCapability(slot.Contract.Bytes())
-				if err != nil {
-					return err
-				}
-				if required.Config().Reference == ref {
+				if slot.Contract.Config().Reference == ref {
 					if _, err := c.graph(snapshot); err != nil {
 						return err
 					}
@@ -152,16 +142,13 @@ func (b *Bindings) checkRemoval(tx context.Context, removed plugin.Snapshot) err
 				if slot.Optional {
 					continue
 				}
-				required, err := plugincontract.ParseCapability(slot.Contract.Bytes())
-				if err != nil {
-					return err
-				}
-				ref := required.Config().Reference
+				required := slot.Contract.Config()
+				ref := required.Reference
 				for _, provider := range removed.Selected.Declaration().Contributions {
-					if provider.Contract != slot.Contract {
+					if provider.Contract.Identity() != slot.Contract.Identity() {
 						continue
 					}
-					switch required.Config().Composition {
+					switch required.Composition {
 					case plugincontract.Selection:
 						if choice := catalog.selections[ref]; choice.Matches(removed, provider) {
 							return plugin.ErrDependencyInUse

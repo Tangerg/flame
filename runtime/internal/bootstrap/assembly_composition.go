@@ -110,7 +110,7 @@ func buildWorkspaceComposition(ctx context.Context, cfg assemblyConfig) (workspa
 	var backend git.Workspace
 	var writer string
 	if selection := cfg.distribution.WorkspaceGit; selection != nil {
-		command, err := gitprocess.Resolve(selection.Executable)
+		command, err := gitprocess.Resolve(ctx, selection.Executable)
 		if err != nil {
 			return workspaceComposition{}, err
 		}

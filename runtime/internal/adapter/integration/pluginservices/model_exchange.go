@@ -14,8 +14,8 @@ import (
 // heldExchange is what one independent exchange runs with. Its releases stay
 // installed until the exchange ends.
 type heldExchange struct {
-	observers []plugins.ContributionBinding
-	inputs    []plugins.ContributionBinding
+	observers []plugin.ContributionSource
+	inputs    []plugin.ContributionSource
 	releases  []plugin.Dependency
 }
 
@@ -52,8 +52,8 @@ func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
 		return nil, err
 	}
 	held := &heldExchange{observers: observers, inputs: inputs}
-	for _, binding := range slices.Concat(observers, inputs) {
-		held.releases = append(held.releases, binding.Dependency())
+	for _, source := range slices.Concat(observers, inputs) {
+		held.releases = append(held.releases, source.Dependency())
 	}
 	err = o.admission.Admit(ctx, func(ctx context.Context) error {
 		if err := plugins.RequireReleasesUnder(ctx, o.calls.framework, held.releases); err != nil {

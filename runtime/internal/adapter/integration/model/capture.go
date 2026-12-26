@@ -5,20 +5,20 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 type ProviderCapture struct {
-	Binding plugins.ContributionBinding `json:"binding"`
-	Profile modelprovider.Profile       `json:"profile"`
-	Chat    modelprovider.Chat          `json:"chat"`
+	Source  plugin.ContributionSource `json:"source"`
+	Profile modelprovider.Profile     `json:"profile"`
+	Chat    modelprovider.Chat        `json:"chat"`
 }
 
 func (c ProviderCapture) Validate() error {
-	if err := errors.Join(c.Profile.Validate(), c.Chat.Validate()); err != nil {
+	if err := errors.Join(c.Source.Validate(), c.Profile.Validate(), c.Chat.Validate()); err != nil {
 		return err
 	}
 	if c.Profile.ID != c.Chat.Provider {
@@ -28,7 +28,7 @@ func (c ProviderCapture) Validate() error {
 	if err != nil {
 		return err
 	}
-	if c.Binding.Contract != contract.Identity() {
+	if c.Source.ContractDigest != contract.Identity().Digest() {
 		return errors.New("model: exact installed provider binding is required")
 	}
 	return nil

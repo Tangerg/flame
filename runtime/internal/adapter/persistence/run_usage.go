@@ -2,14 +2,16 @@ package persistence
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var importedUsage = sqljson.New[runUsageRow]("imported_usage").OrNull()
 
 const contextTokens = `(SELECT input_tokens FROM model_calls
 	WHERE run_id = r.run_id AND use = '` + string(flamemodel.Interaction) + `' AND input_tokens IS NOT NULL
@@ -20,11 +22,11 @@ func (db *database) runUsage(ctx context.Context, selection string, args ...any)
 	usage := make(map[identity.RunID]sessions.RunUsage)
 	if err := db.eachRow(ctx, `SELECT r.run_id, r.imported_usage, COALESCE(`+contextTokens+`, 0) FROM runs AS r WHERE `+selection, args, func(row scanRow) error {
 		var id identity.RunID
-		var imported sql.NullString
+		var imported *runUsageRow
 		var used sessions.RunUsage
-		err := row.Scan(&id, &imported, &used.ContextTokens)
-		if err == nil && imported.Valid {
-			used, err = decodeRunUsage(imported.String)
+		err := row.Scan(&id, importedUsage.Into(&imported), &used.ContextTokens)
+		if err == nil && imported != nil {
+			used, err = imported.usage()
 		}
 		usage[id] = used
 		return err
@@ -73,22 +75,17 @@ type runUsageRow struct {
 	ContextTokens int64  `json:"contextTokens,omitzero"`
 }
 
-func encodeRunUsage(usage sessions.RunUsage) (string, error) {
-	encoded, err := encodeStoredJSON(runUsageRow{
+func newRunUsageRow(usage sessions.RunUsage) runUsageRow {
+	return runUsageRow{
 		Calls: usage.Calls, Completed: usage.Completed, Failed: usage.Failed, Unknown: usage.Unknown,
 		Reported: usage.Reported, Priced: usage.Priced,
 		Input: usage.Tokens.Input, Output: usage.Tokens.Output, Reasoning: usage.Tokens.Reasoning,
 		CacheRead: usage.Tokens.CacheRead, CacheWrite: usage.Tokens.CacheWrite,
 		CostNanoUSD: usage.Cost.OptionalNanoUSD(), ContextTokens: usage.ContextTokens,
-	})
-	return string(encoded), err
+	}
 }
 
-func decodeRunUsage(encoded string) (sessions.RunUsage, error) {
-	var row runUsageRow
-	if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
-		return sessions.RunUsage{}, err
-	}
+func (row runUsageRow) usage() (sessions.RunUsage, error) {
 	cost, err := modelcall.RestoreCost(row.CostNanoUSD)
 	if err != nil {
 		return sessions.RunUsage{}, err

@@ -5,13 +5,14 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (o *CallComposition) ResolveToolProposals(ctx context.Context) ([]plugins.ContributionBinding, error) {
+func (o *CallComposition) ResolveToolProposals(ctx context.Context) ([]plugin.ContributionSource, error) {
 	contract, err := pluginsdk.ToolProposalContract()
 	if err != nil {
 		return nil, err
@@ -19,7 +20,7 @@ func (o *CallComposition) ResolveToolProposals(ctx context.Context) ([]plugins.C
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
 }
 
-func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []plugins.ContributionBinding, proposal chat.ToolCall) (chat.ToolCall, error) {
+func (o *CallComposition) PrepareToolProposal(ctx context.Context, sources []plugin.ContributionSource, proposal chat.ToolCall) (chat.ToolCall, error) {
 	if err := proposal.Validate(); err != nil {
 		return chat.ToolCall{}, err
 	}
@@ -35,8 +36,8 @@ func (o *CallComposition) PrepareToolProposal(ctx context.Context, bindings []pl
 		return chat.ToolCall{}, err
 	}
 	current := proposal
-	for _, binding := range bindings {
-		result, err := callContribution(ctx, o.calls.backends, binding, method, current)
+	for _, source := range sources {
+		result, err := callContribution(ctx, o.calls.backends, source, method, current)
 		if err != nil {
 			return chat.ToolCall{}, err
 		}

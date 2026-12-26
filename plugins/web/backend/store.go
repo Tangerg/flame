@@ -4,21 +4,22 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
-type store struct {
-	db     sqlite.Database
-	reader capture.Reader
-}
+type store struct{ db sqlite.Database }
 
-var errStoredSnapshot = errors.New("web: invalid stored snapshot")
+var storedContent = sqljson.New[capture.Content]("content")
 
 func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{`CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, content TEXT NOT NULL CHECK(json_valid(content)))`})
+	db, err := sqlite.OpenSchema(ctx, path, []string{
+		`CREATE TABLE IF NOT EXISTS snapshots (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, ` + storedContent.Definition() + `)`,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -26,9 +27,9 @@ func openStore(ctx context.Context, path string) (*store, error) {
 }
 
 func (s *store) read(ctx context.Context, id string) (capture.Document, error) {
-	var raw []byte
+	var content capture.Content
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT content FROM snapshots WHERE id=?`, id).Scan(&raw)
+		return reader.QueryRowContext(ctx, `SELECT content FROM snapshots WHERE id=?`, id).Scan(storedContent.Into(&content))
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return capture.Document{}, capture.ErrNotFound
@@ -36,49 +37,34 @@ func (s *store) read(ctx context.Context, id string) (capture.Document, error) {
 	if err != nil {
 		return capture.Document{}, err
 	}
-	document, err := s.reader.Open(id, raw)
+	document, err := capture.NewDocument(content)
 	if err != nil {
-		return capture.Document{}, errors.Join(errStoredSnapshot, err)
+		// A fetched page is refused with the same errors. Here they are a defect.
+		return capture.Document{}, fmt.Errorf("web: restore snapshot %s: %v", id, err)
+	}
+	if document.ID() != id {
+		return capture.Document{}, fmt.Errorf("web: snapshot %s holds another content", id)
 	}
 	return document, nil
 }
 
+// capture keeps a page as the newest one, also when it was kept before.
 func (s *store) capture(ctx context.Context, content capture.Content) (capture.Document, error) {
-	document, encoded, err := capture.Encode(content)
+	document, err := capture.NewDocument(content)
 	if err != nil {
 		return capture.Document{}, err
 	}
-	payload := string(encoded)
-	err = s.db.RunInTx(ctx, func(ctx context.Context) error {
-		conn := s.db.Executor(ctx)
-		result, err := conn.ExecContext(ctx, `INSERT INTO snapshots(id,content) VALUES(?,?) ON CONFLICT(id) DO NOTHING`, document.ID(), payload)
-		if err != nil {
+	return document, s.db.RunInTx(ctx, func(ctx context.Context) error {
+		connection := s.db.Executor(ctx)
+		if _, err := connection.ExecContext(ctx, `INSERT OR REPLACE INTO snapshots(id,content) VALUES(?,?)`, document.ID(), storedContent.Of(content)); err != nil {
 			return err
 		}
-		inserted, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if inserted == 0 {
-			var matches bool
-			if err := conn.QueryRowContext(ctx, `SELECT content=? FROM snapshots WHERE id=?`, payload, document.ID()).Scan(&matches); err != nil {
-				return err
-			}
-			if !matches {
-				return errStoredSnapshot
-			}
-			return nil
-		}
-		_, err = conn.ExecContext(ctx, `DELETE FROM snapshots WHERE id IN (
-			SELECT id FROM (
-				SELECT id, row_number() OVER newest AS position, sum(octet_length(content)) OVER newest AS bytes
-				FROM snapshots WINDOW newest AS (ORDER BY rowid DESC)
-			) WHERE position>? OR bytes>?
+		_, err := connection.ExecContext(ctx, `DELETE FROM snapshots WHERE position IN (
+			SELECT position FROM (
+				SELECT position, row_number() OVER newest AS rank, sum(octet_length(content)) OVER newest AS bytes
+				FROM snapshots WINDOW newest AS (ORDER BY position DESC)
+			) WHERE rank>? OR bytes>?
 		)`, capture.MaxDocuments, capture.MaxArchiveBytes)
 		return err
 	})
-	if err != nil {
-		return capture.Document{}, err
-	}
-	return document, nil
 }

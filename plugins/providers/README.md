@@ -53,8 +53,8 @@ Gateways accept request extensions through
 
 ## Handle lifetime and recovery
 
-Opening a model captures its credentials and construction parameters.
-Restart reconstructs that snapshot. Rotating a credential cannot retarget
+Opening a model keeps how it was constructed, with its credentials. A restart
+constructs the same model again. Rotating a credential cannot retarget
 an open handle. Embedding space identity uses the exact provider, model
 and endpoint and excludes credential rotation.
 
@@ -68,13 +68,14 @@ Runtime sends an exchange once and the backend refuses redirects on POST.
 The backend retains neither the request nor the response, because Runtime
 owns the conversation. A stream ends with the final response digest and any
 observed failure. Runtime verifies the digest before delivering the ending
-delta. Keep private storage protected because handles contain secrets.
+delta. Keep private storage protected because constructions contain secrets.
 
-Closing stops new handle use, joins admitted exchanges and removes the
-snapshot. Opening and closing keep a receipt, so a backend that exits on the way
-does not leave its Run undecided. A waiting Run still needs its original
-release and construction receipt. A disabled or missing adapter fails
-explicitly. Finish waiting work with its matching deployment before upgrading.
+Closing stops new handle use, joins admitted exchanges and removes the handle.
+The construction of an embedding model goes with it. That of a chat stays,
+because a waiting Run opens the chat again under a new handle. Opening and
+closing keep a receipt, so a backend that exits on the way does not leave its
+Run undecided. A waiting Run still needs the release that constructed its chat.
+A disabled or missing adapter fails explicitly. Finish waiting work with its matching deployment before upgrading.
 
 Run `go generate ./plugins/providers/backend` from the repository root after
 changing the registry. Rebuild and select the new package digest.

@@ -12,9 +12,10 @@ const maxWatchRetry = 30 * time.Second
 
 // WatchRuntimeTopics passes changed a resync of topics each time its
 // subscription opens, so a change committed while none was open cannot be
-// missed, and then every event on topics or resync. A failed subscription is
-// reported to failed. A terminal refusal stops observation. A reconnectable
-// failure waits for both local backoff and any delay specified by Runtime.
+// missed, and then every event on topics or resync. It opens the subscription
+// again after it was lost. A Runtime that asks to wait, as one that is shutting
+// down does, has not failed; every other failure is passed to failed, and a
+// refusal among them ends the observation.
 func (r *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic, changed func(protocol.CatalogEvent), failed func(error)) {
 	failures := 0
 	for {
@@ -25,17 +26,15 @@ func (r *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic
 		if opened {
 			failures = 0
 		}
-		failed(err)
 		delay := min(time.Second<<min(failures, 5), maxWatchRetry)
-		if terminal, ok := errors.AsType[*protocol.StreamError](err); ok && !terminal.Reconnect {
-			return
-		}
-		if failure, ok := errors.AsType[protocol.Failure](err); ok {
-			problem := failure.Problem()
-			if problem.Recovery != protocol.RecoverWait {
+		failure, answered := errors.AsType[protocol.Failure](err)
+		if answered && failure.Problem().Recovery == protocol.RecoverWait {
+			delay = max(delay, time.Duration(failure.Problem().RetryAfterMS)*time.Millisecond)
+		} else {
+			failed(err)
+			if answered {
 				return
 			}
-			delay = max(delay, time.Duration(problem.RetryAfterMS)*time.Millisecond)
 		}
 		select {
 		case <-ctx.Done():

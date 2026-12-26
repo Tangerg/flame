@@ -22,21 +22,21 @@ type storedTranscriptRow struct {
 	RunID      identity.RunID
 	ItemID     identity.ItemID
 	OccurredAt int64
-	Payload    string
+	Payload    transcriptItemPayload
 	OffloadID  string
 	ModelOnly  bool
 
 	displayBody sql.NullString
 }
 
-func encodeStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error) {
-	payload, err := encodeTranscriptItem(item)
+func newStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error) {
+	payload, err := newTranscriptItemPayload(item)
 	if err != nil {
 		return storedTranscriptRow{}, err
 	}
 	row := storedTranscriptRow{
 		SessionID: item.SessionID(), RunID: item.RunID(), ItemID: item.ID(),
-		OccurredAt: item.OccurredAt().UnixNano(), Payload: string(payload),
+		OccurredAt: item.OccurredAt().UnixNano(), Payload: payload,
 	}
 	if ref, ok := item.ToolResultRef(); ok {
 		row.OffloadID, row.ModelOnly = ref.ID.String(), ref.ModelOnly
@@ -45,11 +45,11 @@ func encodeStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error
 }
 
 func (s *storedTranscriptRow) fields() []any {
-	return []any{&s.SessionID, &s.RunID, &s.ItemID, &s.OccurredAt, &s.Payload, &s.OffloadID, &s.ModelOnly}
+	return []any{&s.SessionID, &s.RunID, &s.ItemID, &s.OccurredAt, itemPayload.Into(&s.Payload), &s.OffloadID, &s.ModelOnly}
 }
 
 func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
-	snapshot, err := decodeTranscriptItem([]byte(s.Payload))
+	snapshot, err := s.Payload.snapshot()
 	if err != nil {
 		return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: decode history item %q: %w", s.ItemID, err)
 	}
@@ -96,7 +96,7 @@ func (s *storedTranscriptRow) restore() (transcript.Item, error) {
 func scanTranscriptItem(row scanRow) (transcript.Item, error) {
 	var stored storedTranscriptRow
 	if err := row.Scan(append(stored.fields(), &stored.displayBody)...); err != nil {
-		return transcript.Item{}, err
+		return transcript.Item{}, fmt.Errorf("sqlite: read history item %q: %w", stored.ItemID, err)
 	}
 	return stored.restore()
 }

@@ -45,7 +45,7 @@ work.
 `PLUGIN_DATA/schedules.db` holds definitions and firings, and belongs to the
 Runtime store that it first connected to. Explicit working directories are
 resolved when a schedule is saved. A missing or replaced directory requires a
-new selection. Use a fresh plugin store with this schema.
+new selection.
 
 A [firing](internal/schedule/firing.go) is either an occurrence, named by its
 schedule and due time, or a run that a command asked for. It captures the

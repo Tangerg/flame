@@ -18,9 +18,6 @@ func (s *Handler) commitPluginConfiguration(ctx context.Context, in protocol.Con
 	if err != nil {
 		return err
 	}
-	if len(in.Inputs)+len(in.Skills) == 0 {
-		return protocol.ErrConfigInvalid
-	}
 	changes := plugin.Configuration{Values: make(map[string]plugin.ValueChange, len(in.Inputs)), SkillEnablement: in.Skills}
 	var violations []protocol.FieldError
 	invalid := func(field, key, detail string) {
@@ -49,5 +46,5 @@ func (s *Handler) commitPluginConfiguration(ctx context.Context, in protocol.Con
 		slices.SortFunc(violations, func(a, b protocol.FieldError) int { return cmp.Compare(a.Field, b.Field) })
 		return protocol.InvalidParameters(&protocol.ConstraintError{Fields: violations})
 	}
-	return o.installationError(s.plugins.Configure(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, changes, o.installation()))
+	return directoryError(protocol.ErrConfigInvalid, s.plugins.Configure(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, changes, o.installation()))
 }

@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -21,17 +20,17 @@ func (c *CommandCalls) AcquireCodeIntelligence(ctx context.Context) (toolset.Cod
 	if err != nil || resolved.Availability == plugin.Unselected {
 		return nil, false, err
 	}
-	binding, borrowed, err := c.open(ctx, resolved)
+	source, borrowed, err := c.open(ctx, resolved)
 	if err != nil {
 		return nil, false, err
 	}
-	return &codeIntelligenceUse{ctx: ctx, binding: binding, session: borrowed}, true, nil
+	return &codeIntelligenceUse{ctx: ctx, source: source, session: borrowed}, true, nil
 }
 
 // codeIntelligenceUse serves one acquisition's calls under its caller's context.
 type codeIntelligenceUse struct {
 	ctx     context.Context
-	binding plugins.ContributionBinding
+	source  plugin.ContributionSource
 	session *backend.Lease
 }
 
@@ -43,7 +42,7 @@ func (u *codeIntelligenceUse) Format(document codeintel.Document) (codeintel.Tra
 	if err != nil {
 		return codeintel.Transformation{}, err
 	}
-	result, err := query(u.ctx, u.binding, u.session, method, document)
+	result, err := query(u.ctx, u.source, u.session, method, document)
 	if err == nil {
 		err = result.Validate(document)
 	}
@@ -58,7 +57,7 @@ func (u *codeIntelligenceUse) Inspect(input codeintel.Inspection) (codeintel.Rep
 	if err != nil {
 		return codeintel.Report{}, err
 	}
-	result, err := query(u.ctx, u.binding, u.session, method, input)
+	result, err := query(u.ctx, u.source, u.session, method, input)
 	if err == nil {
 		err = result.Validate(input.Document)
 	}

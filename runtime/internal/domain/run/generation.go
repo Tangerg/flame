@@ -9,10 +9,10 @@ import (
 // Generation is the sampling policy captured at admission. Resuming a parked
 // tree or reopening its history must never apply a later caller's defaults.
 type Generation struct {
-	Temperature     *float64
-	MaxOutputTokens *int64
-	TopP            *float64
-	Stop            []string
+	Temperature     *float64 `json:"temperature,omitzero"`
+	MaxOutputTokens *int64   `json:"maxOutputTokens,omitzero"`
+	TopP            *float64 `json:"topP,omitzero"`
+	Stop            []string `json:"stop,omitempty"`
 }
 
 func GenerationFrom(options *chat.Options) Generation {

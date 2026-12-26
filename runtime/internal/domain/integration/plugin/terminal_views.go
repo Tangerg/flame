@@ -2,11 +2,12 @@ package plugin
 
 import (
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -14,224 +15,239 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// TerminalView is a page of the terminal client. It shows either a list, of the
+// plugin's own contribution or of a Runtime query, or one host action.
 type TerminalView struct {
-	ID           string
-	Title        string
-	Contribution ContributionID
-	HostAction   extension.TerminalHostAction
-	List         *TerminalList
-	Actions      []TerminalAction
+	ID           string                       `json:"id"`
+	Title        string                       `json:"title"`
+	Contribution ContributionID               `json:"contribution,omitzero"`
+	HostAction   extension.TerminalHostAction `json:"hostAction,omitzero"`
+	List         *TerminalList                `json:"list,omitzero"`
+	Actions      []TerminalAction             `json:"actions,omitzero"`
 }
 
 type TerminalList struct {
-	Method  string
-	Input   []InputBinding
-	Rows    string
-	Key     string
-	Refresh string
-	Summary []TerminalColumn
-	Paging  *TerminalPaging
-	Columns []TerminalColumn
+	Method  string             `json:"method"`
+	Input   map[string]Binding `json:"input,omitzero"`
+	Rows    string             `json:"rows"`
+	Key     string             `json:"key"`
+	Refresh string             `json:"refresh,omitzero"`
+	Summary []TerminalColumn   `json:"summary,omitzero"`
+	Paging  *TerminalPaging    `json:"paging,omitzero"`
+	Columns []TerminalColumn   `json:"columns"`
 }
 
 type TerminalPaging struct {
-	Input  string
-	Output string
+	Input  string `json:"input"`
+	Output string `json:"output"`
 }
 
 type TerminalColumn struct {
-	Title string
-	Field string
+	Title string `json:"title"`
+	Field string `json:"field"`
 }
 
 type TerminalAction struct {
-	ID      string
-	Title   string
-	Method  string
-	Target  extension.TerminalActionTarget
-	Confirm bool
-	Input   []InputBinding
+	ID      string                         `json:"id"`
+	Title   string                         `json:"title"`
+	Method  string                         `json:"method"`
+	Target  extension.TerminalActionTarget `json:"target"`
+	Confirm bool                           `json:"confirm,omitzero"`
+	Input   map[string]Binding             `json:"input,omitzero"`
 }
 
-type InputBinding struct {
-	Path  string
-	Value Binding
-}
-
+// Binding says where one input of a method comes from: from a person who fills
+// in a form, or from what is known without asking.
 type Binding struct {
-	Source  extension.TerminalBindingSource
-	Literal framevalue.JSON
-	Field   string
-	Context extension.TerminalContext
-	Form    *FormField
+	Fill
+	Form *FormField `json:"form,omitzero"`
 }
 
+// Fill is a literal, a member of the row that a person chose, or a fact about
+// where the view is open.
+type Fill struct {
+	Value   framevalue.JSON           `json:"value,omitzero"`
+	Row     string                    `json:"row,omitzero"`
+	Context extension.TerminalContext `json:"context,omitzero"`
+}
+
+// FormField asks a person. What the field takes follows from the contract.
 type FormField struct {
-	Title   string
-	Default *Binding
-	Kind    extension.TerminalFormKind
-	Options []string
+	Title   string                     `json:"title"`
+	Default *Fill                      `json:"default,omitzero"`
+	Kind    extension.TerminalFormKind `json:"-"`
+	Options []string                   `json:"-"`
 }
 
 func (v TerminalView) clone() TerminalView {
 	if v.List != nil {
 		list := *v.List
 		list.Input = cloneBindings(list.Input)
-		if list.Paging != nil {
-			paging := *list.Paging
-			list.Paging = &paging
-		}
 		list.Columns = slices.Clone(list.Columns)
 		list.Summary = slices.Clone(list.Summary)
+		if list.Paging != nil {
+			list.Paging = new(*list.Paging)
+		}
 		v.List = &list
 	}
-	v.Actions = slices.Clone(v.Actions)
-	for i := range v.Actions {
-		v.Actions[i].Input = cloneBindings(v.Actions[i].Input)
-	}
+	v.Actions = cloneEach(v.Actions, func(action TerminalAction) TerminalAction {
+		action.Input = cloneBindings(action.Input)
+		return action
+	})
 	return v
 }
 
-func cloneBindings(bindings []InputBinding) []InputBinding {
-	bindings = slices.Clone(bindings)
-	for i := range bindings {
-		bindings[i].Value = bindings[i].Value.clone()
+func cloneBindings(bindings map[string]Binding) map[string]Binding {
+	bindings = maps.Clone(bindings)
+	for path, binding := range bindings {
+		if binding.Form == nil {
+			continue
+		}
+		form := *binding.Form
+		form.Options = slices.Clone(form.Options)
+		if form.Default != nil {
+			form.Default = new(*form.Default)
+		}
+		binding.Form = &form
+		bindings[path] = binding
 	}
 	return bindings
 }
 
-func (b Binding) clone() Binding {
+// Source is where an admitted input comes from.
+func (b Binding) Source() extension.TerminalBindingSource {
 	if b.Form != nil {
-		form := *b.Form
-		form.Options = slices.Clone(form.Options)
-		if form.Default != nil {
-			value := form.Default.clone()
-			form.Default = &value
-		}
-		b.Form = &form
+		return extension.TerminalBindingForm
 	}
-	return b
+	return b.Fill.Source()
 }
 
-func (b *Builder) AdmitTerminalView(value TerminalView) error {
-	value = value.clone()
-	if !identity.ValidDeclarationID(value.ID) {
-		return refuse(DiagnosticInvalidDeclaration, "invalid terminal view identity %q", value.ID)
+func (f Fill) Source() extension.TerminalBindingSource {
+	switch {
+	case f.Value != framevalue.JSON{}:
+		return extension.TerminalBindingValue
+	case f.Row != "":
+		return extension.TerminalBindingRow
+	default:
+		return extension.TerminalBindingContext
 	}
-	if !validTitle(value.Title) {
-		return refuse(DiagnosticInvalidDeclaration, "invalid terminal view %q title", value.ID)
-	}
-	if slices.ContainsFunc(b.declaration.TerminalViews, func(current TerminalView) bool { return current.ID == value.ID }) {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate terminal view %q", value.ID)
-	}
-	if (value.List == nil) == (value.HostAction == "") {
-		return refuse(DiagnosticInvalidDeclaration, "terminal view %q requires exactly one of list or hostAction", value.ID)
-	}
-	if value.HostAction != "" {
-		if err := b.admitTerminalHostAction(value); err != nil {
-			return err
-		}
-		b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
-		return nil
-	}
-	if value.Contribution == "" {
-		if err := admitRuntimeTerminalList(value); err != nil {
-			return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
-		}
-		b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
-		return nil
-	}
-	contribution, found := b.release().Contribution(value.Contribution)
-	if !found {
-		return refuse(DiagnosticInvalidDependencies, "terminal view %q has no declared callable contribution", value.ID)
-	}
-	contract, err := plugincontract.ParseCapability(contribution.Contract.Bytes())
-	if err != nil {
-		return refuse(DiagnosticInvalidDependencies, "terminal view %q contract: %v", value.ID, err)
-	}
-	if err := admitTerminalList(contract, *value.List); err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
-	}
-	rows, err := listRowSchema(contract, *value.List)
-	if err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "terminal view %q list: %v", value.ID, err)
-	}
-	actions := make(map[string]bool, len(value.Actions))
-	for _, action := range value.Actions {
-		if actions[action.ID] {
-			return refuse(DiagnosticInvalidDeclaration, "terminal view %q repeats action %q", value.ID, action.ID)
-		}
-		actions[action.ID] = true
-		if err := admitTerminalAction(contract, rows, action); err != nil {
-			return refuse(DiagnosticInvalidDeclaration, "terminal view %q action %q: %v", value.ID, action.ID, err)
-		}
-	}
-	b.declaration.TerminalViews = append(b.declaration.TerminalViews, value)
-	return nil
 }
 
-func (b *Builder) admitTerminalHostAction(view TerminalView) error {
-	if len(view.Actions) != 0 {
-		return refuse(DiagnosticInvalidDeclaration, "terminal host action %q cannot declare list actions", view.ID)
+func (v TerminalView) name() string { return v.ID }
+
+func (d *Declaration) admitTerminalView(v *TerminalView) error {
+	if err := validateDeclarationID(v.ID); err != nil {
+		return err
 	}
-	switch view.HostAction {
+	if err := validateTitle(v.Title); err != nil {
+		return err
+	}
+	if (v.List == nil) == (v.HostAction == "") {
+		return errors.New("a view has either a list or a hostAction")
+	}
+	if v.HostAction != "" {
+		return d.admitHostAction(v)
+	}
+	if v.Contribution == "" {
+		return v.validateRuntimeList()
+	}
+	contribution, declared := d.contribution(v.Contribution)
+	if !declared {
+		return fmt.Errorf("the plugin has no contribution %q", v.Contribution)
+	}
+	if err := v.List.admitQuery(contribution.Contract); err != nil {
+		return fmt.Errorf("list: %w", err)
+	}
+	row, err := v.List.rowSchema(contribution.Contract)
+	if err != nil {
+		return fmt.Errorf("list: %w", err)
+	}
+	return admitEach("action", v.Actions, TerminalAction.name, func(action *TerminalAction) error {
+		return action.admit(contribution.Contract, row)
+	})
+}
+
+func (d *Declaration) admitHostAction(v *TerminalView) error {
+	if len(v.Actions) != 0 {
+		return errors.New("a hostAction has no actions of a list")
+	}
+	switch v.HostAction {
 	case extension.TerminalImportSession, extension.TerminalExportSession:
-		if view.Contribution != "" {
-			return refuse(DiagnosticInvalidDeclaration, "terminal host action %q cannot declare a contribution", view.ID)
+		if v.Contribution != "" {
+			return fmt.Errorf("the hostAction %s takes no contribution", v.HostAction)
 		}
 	case extension.TerminalRecordFeedback:
 		expected, err := pluginsdk.FeedbackContract()
 		if err != nil {
 			return err
 		}
-		contribution, found := b.release().Contribution(view.Contribution)
-		if !found || contribution.Contract != expected.Identity() {
-			return refuse(DiagnosticInvalidDependencies, "terminal host action %q requires its own feedback contribution", view.ID)
+		contribution, declared := d.contribution(v.Contribution)
+		if !declared || contribution.Contract.Identity() != expected.Identity() {
+			return fmt.Errorf("the hostAction %s needs a contribution of the contract %s", v.HostAction, expected.Config().Reference)
 		}
 	default:
-		return refuse(DiagnosticInvalidDeclaration, "terminal view %q has unknown host action %q", view.ID, view.HostAction)
+		return fmt.Errorf("unknown hostAction %q", v.HostAction)
 	}
 	return nil
 }
 
-func admitRuntimeTerminalList(view TerminalView) error {
-	list := view.List
-	if list.Method == "" || list.Refresh == "" || !validTerminalPath(list.Rows) || !validTerminalPath(list.Key) {
-		return fmt.Errorf("Runtime list requires a query, refresh topic, rows and row key")
+// A list of a Runtime query reads the answer by paths alone, because the plugin
+// declares no contract for it.
+func (v TerminalView) validateRuntimeList() error {
+	list := v.List
+	if list.Method == "" || list.Refresh == "" {
+		return errors.New("a list of a Runtime query names its method and what refreshes it")
 	}
-	if len(view.Actions) != 0 {
-		return fmt.Errorf("Runtime list supports a single read-only projection")
+	if len(v.Actions) != 0 {
+		return errors.New("a list of a Runtime query has no actions")
 	}
-	if len(list.Columns) == 0 {
-		return fmt.Errorf("a list names at least one column")
+	paths := []string{list.Rows, list.Key}
+	for _, column := range slices.Concat(list.Columns, list.Summary) {
+		paths = append(paths, column.Field)
 	}
-	invalidColumn := func(column TerminalColumn) bool {
-		return !validTitle(column.Title) || !validTerminalPath(column.Field)
-	}
-	if slices.ContainsFunc(list.Columns, invalidColumn) || slices.ContainsFunc(list.Summary, invalidColumn) {
-		return fmt.Errorf("invalid list field")
-	}
-	var paths []string
 	if list.Paging != nil {
-		if !validTerminalPath(list.Paging.Input) || !validTerminalPath(list.Paging.Output) {
-			return fmt.Errorf("invalid Runtime list paging paths")
-		}
-		paths = append(paths, list.Paging.Input)
+		paths = append(paths, list.Paging.Input, list.Paging.Output)
 	}
-	for _, binding := range list.Input {
-		if !validTerminalPath(binding.Path) || terminalPathOverlaps(paths, binding.Path) {
-			return fmt.Errorf("invalid or overlapping input %q", binding.Path)
+	for _, path := range paths {
+		if !validTerminalPath(path) {
+			return fmt.Errorf("%q is no JSON pointer to a member", path)
 		}
-		switch binding.Value.Source {
-		case extension.TerminalBindingValue:
-		case extension.TerminalBindingContext:
-			if !binding.Value.Context.Valid() {
-				return fmt.Errorf("unknown context %q", binding.Value.Context)
-			}
-		default:
-			return fmt.Errorf("Runtime list input %q requires a literal or captured context", binding.Path)
+	}
+	if err := list.validateColumns(); err != nil {
+		return err
+	}
+	bound := list.pagingInput()
+	for _, path := range slices.Sorted(maps.Keys(list.Input)) {
+		if !validTerminalPath(path) || terminalPathOverlaps(bound, path) {
+			return fmt.Errorf("the input %q is no JSON pointer to a member of its own", path)
 		}
-		paths = append(paths, binding.Path)
+		binding := list.Input[path]
+		if err := binding.validateSource(); err != nil {
+			return fmt.Errorf("input %q: %w", path, err)
+		}
+		if source := binding.Source(); source != extension.TerminalBindingValue && source != extension.TerminalBindingContext {
+			return fmt.Errorf("input %q: a list of a Runtime query takes a value or a context", path)
+		}
+		bound = append(bound, path)
+	}
+	return nil
+}
+
+func (l TerminalList) pagingInput() []string {
+	if l.Paging == nil {
+		return nil
+	}
+	return []string{l.Paging.Input}
+}
+
+func (l TerminalList) validateColumns() error {
+	if len(l.Columns) == 0 {
+		return errors.New("a list has at least one column")
+	}
+	for _, column := range slices.Concat(l.Columns, l.Summary) {
+		if err := validateTitle(column.Title); err != nil {
+			return fmt.Errorf("column %q: %w", column.Field, err)
+		}
 	}
 	return nil
 }
@@ -240,96 +256,82 @@ func validTerminalPath(path string) bool {
 	return path != "" && jsontext.Pointer(path).IsValid()
 }
 
-func admitTerminalList(contract *plugincontract.Capability, list TerminalList) error {
-	method, err := terminalMethod(contract, list.Method)
+func (l TerminalList) admitQuery(contract *plugincontract.Capability) error {
+	method, err := terminalMethod(contract, l.Method)
 	if err != nil {
 		return err
 	}
 	if method.Kind() != frame.Query {
-		return fmt.Errorf("method %q is not a query", list.Method)
+		return fmt.Errorf("the method %q is not a query", l.Method)
 	}
 	input, err := newSchemaNode(method.Descriptor().Input)
 	if err != nil {
 		return err
 	}
-	bound := make([]string, 0, len(list.Input)+1)
-	if list.Paging != nil {
+	if l.Paging != nil {
 		output, err := newSchemaNode(method.Descriptor().Output)
 		if err != nil {
 			return err
 		}
-		if cursor, ok := input.property(list.Paging.Input); !ok || !slices.Equal(cursor.inputTypes(), []framevalue.SchemaType{framevalue.SchemaTypeString}) {
-			return fmt.Errorf("paging input %q must be a string input property", list.Paging.Input)
+		if cursor, ok := input.property(l.Paging.Input); !ok || !slices.Equal(cursor.inputTypes(), []framevalue.SchemaType{framevalue.SchemaTypeString}) {
+			return fmt.Errorf("the paging input %q is no string member of the input", l.Paging.Input)
 		}
-		if cursor, ok := output.property(list.Paging.Output); !ok || !cursor.isType(framevalue.SchemaTypeString) {
-			return fmt.Errorf("paging output %q must be a string output property", list.Paging.Output)
-		}
-		bound = append(bound, list.Paging.Input)
-	}
-	for _, binding := range list.Input {
-		if binding.Value.Source == extension.TerminalBindingRow {
-			return fmt.Errorf("input %q reads a row before the list has one", binding.Path)
+		if cursor, ok := output.property(l.Paging.Output); !ok || !cursor.isType(framevalue.SchemaTypeString) {
+			return fmt.Errorf("the paging output %q is no string member of the output", l.Paging.Output)
 		}
 	}
-	return admitBindings(input, list.Input, nil, bound)
+	return admitBindings(input, l.Input, nil, l.pagingInput())
 }
 
-func listRowSchema(contract *plugincontract.Capability, list TerminalList) (schemaNode, error) {
-	method, _ := contract.Method(list.Method)
+func (l TerminalList) rowSchema(contract *plugincontract.Capability) (schemaNode, error) {
+	method, _ := contract.Method(l.Method)
 	output, err := newSchemaNode(method.Descriptor().Output)
 	if err != nil {
 		return schemaNode{}, err
 	}
+	if err := l.validateColumns(); err != nil {
+		return schemaNode{}, err
+	}
 	if !output.isType(framevalue.SchemaTypeObject) {
-		return schemaNode{}, fmt.Errorf("list output must be an object")
+		return schemaNode{}, errors.New("the output is no object")
 	}
-	for _, column := range list.Summary {
-		if !validTitle(column.Title) {
-			return schemaNode{}, fmt.Errorf("summary field %q has an invalid title", column.Field)
-		}
+	for _, column := range l.Summary {
 		if _, ok := output.property(column.Field); !ok {
-			return schemaNode{}, fmt.Errorf("summary field %q is not an output property", column.Field)
+			return schemaNode{}, fmt.Errorf("the summary field %q is no member of the output", column.Field)
 		}
 	}
-	rows, ok := output.property(list.Rows)
+	rows, ok := output.property(l.Rows)
 	if !ok {
-		return schemaNode{}, fmt.Errorf("rows %q is not an output property", list.Rows)
+		return schemaNode{}, fmt.Errorf("the rows %q are no member of the output", l.Rows)
 	}
 	row, ok := rows.items()
-	if !ok {
-		return schemaNode{}, fmt.Errorf("rows %q is not an array", list.Rows)
+	if !ok || !row.isType(framevalue.SchemaTypeObject) {
+		return schemaNode{}, fmt.Errorf("the rows %q are no array of objects", l.Rows)
 	}
-	if !row.isType(framevalue.SchemaTypeObject) {
-		return schemaNode{}, fmt.Errorf("rows %q must contain objects", list.Rows)
+	if _, ok := row.property(l.Key); !ok {
+		return schemaNode{}, fmt.Errorf("the key %q is no member of a row", l.Key)
 	}
-	if _, ok := row.property(list.Key); !ok {
-		return schemaNode{}, fmt.Errorf("key %q is not a row property", list.Key)
-	}
-	if len(list.Columns) == 0 {
-		return schemaNode{}, fmt.Errorf("a list names at least one column")
-	}
-	for _, column := range list.Columns {
-		if !validTitle(column.Title) {
-			return schemaNode{}, fmt.Errorf("column %q has an invalid title", column.Field)
-		}
+	for _, column := range l.Columns {
 		if _, ok := row.property(column.Field); !ok {
-			return schemaNode{}, fmt.Errorf("column %q is not a row property", column.Field)
+			return schemaNode{}, fmt.Errorf("the column %q is no member of a row", column.Field)
 		}
 	}
 	return row, nil
 }
 
-func admitTerminalAction(contract *plugincontract.Capability, row schemaNode, action TerminalAction) error {
-	if !identity.ValidDeclarationID(action.ID) {
-		return fmt.Errorf("invalid action identity")
+func (a TerminalAction) name() string { return a.ID }
+
+func (a *TerminalAction) admit(contract *plugincontract.Capability, row schemaNode) error {
+	if err := validateDeclarationID(a.ID); err != nil {
+		return err
 	}
-	if !validTitle(action.Title) {
-		return fmt.Errorf("invalid action title")
+	if err := validateTitle(a.Title); err != nil {
+		return err
 	}
-	if !action.Target.Valid() {
-		return fmt.Errorf("unknown target %q", action.Target)
+	if !a.Target.Valid() {
+		return fmt.Errorf("unknown target %q", a.Target)
 	}
-	method, err := terminalMethod(contract, action.Method)
+	method, err := terminalMethod(contract, a.Method)
 	if err != nil {
 		return err
 	}
@@ -337,43 +339,44 @@ func admitTerminalAction(contract *plugincontract.Capability, row schemaNode, ac
 	if err != nil {
 		return err
 	}
-	var rows *schemaNode
-	if action.Target == extension.TerminalActionRow {
-		rows = &row
+	if a.Target == extension.TerminalActionRow {
+		return admitBindings(input, a.Input, &row, nil)
 	}
-	return admitBindings(input, action.Input, rows, nil)
+	return admitBindings(input, a.Input, nil, nil)
 }
 
 func terminalMethod(contract *plugincontract.Capability, name string) (frame.Method, error) {
 	method, found := contract.Method(name)
 	if !found {
-		return frame.Method{}, fmt.Errorf("method %q is not in the contribution contract", name)
+		return frame.Method{}, fmt.Errorf("the contract has no method %q", name)
 	}
 	if method.Target() != extension.ScopeInstallation || method.Streaming() {
-		return frame.Method{}, fmt.Errorf("terminal method %q requires unary delivery and an installation target", name)
+		return frame.Method{}, fmt.Errorf("the method %q streams or has another target than the installation", name)
 	}
 	return method, nil
 }
 
-func admitBindings(input schemaNode, bindings []InputBinding, row *schemaNode, alsoBound []string) error {
+// admitBindings checks every input against the schema of the method. A target
+// without a row has none to read.
+func admitBindings(input schemaNode, bindings map[string]Binding, row *schemaNode, bound []string) error {
 	if !input.acceptsType(framevalue.SchemaTypeObject) {
-		return fmt.Errorf("terminal input must accept an object")
+		return errors.New("the method takes no object")
 	}
-	paths := slices.Clone(alsoBound)
-	for _, binding := range bindings {
-		if terminalPathOverlaps(paths, binding.Path) {
-			return fmt.Errorf("input %q overlaps another binding", binding.Path)
+	bound = slices.Clone(bound)
+	for _, path := range slices.Sorted(maps.Keys(bindings)) {
+		if terminalPathOverlaps(bound, path) {
+			return fmt.Errorf("the input %q overlaps another one", path)
 		}
-		property, ok := input.property(binding.Path)
+		property, ok := input.property(path)
 		if !ok {
-			return fmt.Errorf("input %q is not an input property", binding.Path)
+			return fmt.Errorf("the method takes no input %q", path)
 		}
-		if err := admitBinding(binding.Value, property, row, inputBinding); err != nil {
-			return fmt.Errorf("input %q: %w", binding.Path, err)
+		if err := bindings[path].admit(property, row); err != nil {
+			return fmt.Errorf("input %q: %w", path, err)
 		}
-		paths = append(paths, binding.Path)
+		bound = append(bound, path)
 	}
-	return input.requireBound("", paths)
+	return input.requireBound("", bound)
 }
 
 func terminalPathOverlaps(paths []string, candidate string) bool {
@@ -383,58 +386,73 @@ func terminalPathOverlaps(paths []string, candidate string) bool {
 	})
 }
 
-// A form field's default is filled before the form opens, so it cannot itself be a form field.
-type bindingPosition int
-
-const (
-	inputBinding bindingPosition = iota
-	formDefaultBinding
-)
-
-func admitBinding(value Binding, property schemaNode, row *schemaNode, position bindingPosition) error {
-	switch value.Source {
-	case extension.TerminalBindingValue:
-		if err := property.validate(value.Literal.Bytes()); err != nil {
-			return fmt.Errorf("value binding: %w", err)
-		}
-	case extension.TerminalBindingRow:
-		if row == nil {
-			return fmt.Errorf("reads a row the target does not select")
-		}
-		if _, ok := row.property(value.Field); !ok {
-			return fmt.Errorf("row field %q is not a row property", value.Field)
-		}
-	case extension.TerminalBindingContext:
-		if !value.Context.Valid() {
-			return fmt.Errorf("unknown context %q", value.Context)
-		}
-	case extension.TerminalBindingForm:
-		if position == formDefaultBinding || value.Form == nil {
-			return fmt.Errorf("a form field cannot appear here")
-		}
-		if !validTitle(value.Form.Title) {
-			return fmt.Errorf("form field has an invalid title")
-		}
-		kind, options, ok := property.formKind()
-		if !ok {
-			return fmt.Errorf("a form field must be a string, number, integer, boolean or string enum")
-		}
-		value.Form.Kind, value.Form.Options = kind, options
-		if value.Form.Default != nil {
-			if err := admitBinding(*value.Form.Default, property, row, formDefaultBinding); err != nil {
-				return fmt.Errorf("default: %w", err)
-			}
-		}
-	default:
-		return fmt.Errorf("unknown binding source %q", value.Source)
+func (b Binding) validateSource() error {
+	if b.Form == nil {
+		return b.Fill.validateSource()
+	}
+	if b.Fill != (Fill{}) {
+		return errOneSource
 	}
 	return nil
 }
 
-func (r Release) TerminalViews() []TerminalView {
-	views := slices.Clone(r.declaration.TerminalViews)
-	for i := range views {
-		views[i] = views[i].clone()
+func (f Fill) validateSource() error {
+	given := 0
+	for _, source := range []bool{f.Value != framevalue.JSON{}, f.Row != "", f.Context != ""} {
+		if source {
+			given++
+		}
 	}
-	return views
+	if given != 1 {
+		return errOneSource
+	}
+	if f.Context != "" && !f.Context.Valid() {
+		return fmt.Errorf("unknown context %q", f.Context)
+	}
+	return nil
+}
+
+var errOneSource = errors.New("an input comes from exactly one of value, row, context and form")
+
+func (b Binding) admit(property schemaNode, row *schemaNode) error {
+	if err := b.validateSource(); err != nil {
+		return err
+	}
+	if b.Form == nil {
+		return b.Fill.admit(property, row)
+	}
+	if err := validateTitle(b.Form.Title); err != nil {
+		return err
+	}
+	var asked bool
+	b.Form.Kind, b.Form.Options, asked = property.formKind()
+	if !asked {
+		return errors.New("a form asks for a string, a number, a boolean or one of several strings")
+	}
+	if b.Form.Default == nil {
+		return nil
+	}
+	err := b.Form.Default.validateSource()
+	if err == nil {
+		err = b.Form.Default.admit(property, row)
+	}
+	if err != nil {
+		return fmt.Errorf("default: %w", err)
+	}
+	return nil
+}
+
+func (f Fill) admit(property schemaNode, row *schemaNode) error {
+	switch f.Source() {
+	case extension.TerminalBindingValue:
+		return property.validate(f.Value.Bytes())
+	case extension.TerminalBindingRow:
+		if row == nil {
+			return errors.New("there is no row to read")
+		}
+		if _, ok := row.property(f.Row); !ok {
+			return fmt.Errorf("the row has no member %q", f.Row)
+		}
+	}
+	return nil
 }

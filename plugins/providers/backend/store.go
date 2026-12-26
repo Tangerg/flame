@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/scope/core/chat"
@@ -50,21 +50,18 @@ type store struct {
 	clients map[modelprovider.HandleID]*client
 }
 
-type clientConstruction struct {
-	handle   modelprovider.Handle
-	kind     clientKind
-	snapshot []byte
-	client   *client
-}
-
 const refusalModelUnavailable = "model_unavailable"
 
 var errClientStoreRetired = errors.New("model provider: client store is retired")
 
+var storedSpecification = sqljson.New[modelprovider.Open]("specification")
+
 func openStore(ctx context.Context, path string) (*store, error) {
 	db, err := sqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('%s','%s')), snapshot TEXT CHECK(snapshot IS NULL OR json_valid(snapshot)))`, chatClient, embeddingClient),
+		// A chat outlives its handles, because a waiting Run opens it again.
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS constructions (original TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('%s','%s')), %s)`, chatClient, embeddingClient, storedSpecification.Definition()),
+		`CREATE TABLE IF NOT EXISTS handles (id TEXT PRIMARY KEY, original TEXT NOT NULL REFERENCES constructions(original) ON DELETE CASCADE)`,
 	})
 	if err != nil {
 		return nil, err
@@ -98,89 +95,57 @@ func constructClient(ctx context.Context, kind clientKind, input modelprovider.O
 	return result, nil
 }
 
-// Commands never publish into the in-memory cache, so a close cannot be overtaken
-// by a late publication of the client it retired.
+// openClient opens what the invocation itself constructs.
 func openClient[R interface{ Validate() error }](ctx context.Context, s *store, kind clientKind, invocation frame.Invocation, input modelprovider.Open, project func(modelprovider.Handle, *client) R) (R, error) {
 	return pluginstorage.Invoke(ctx, s.db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[R], error) {
-		construction, err := prepareClient(ctx, kind, input)
+		return planHandle(ctx, s, kind, pluginsdk.CommandID(invocation.CommandID()), input, project)
+	})
+}
+
+func (s *store) reopenChat(ctx context.Context, invocation frame.Invocation, input modelprovider.Reopen) (modelprovider.Chat, error) {
+	return pluginstorage.Invoke(ctx, s.db, invocation, nil, func(ctx context.Context) (plan pluginstorage.CommandPlan[modelprovider.Chat], err error) {
+		if err := input.Validate(); err != nil {
+			return plan, err
+		}
+		var specification modelprovider.Open
+		err = s.db.Executor(ctx).QueryRowContext(ctx, `SELECT specification FROM constructions WHERE original=? AND kind=?`, input.Original, chatClient).
+			Scan(storedSpecification.Into(&specification))
+		if errors.Is(err, sql.ErrNoRows) {
+			return plan, errors.New("model provider: the original chat was never opened")
+		}
 		if err != nil {
-			return pluginstorage.CommandPlan[R]{}, err
+			return plan, err
 		}
-		result := project(construction.handle, construction.client)
-		if err := result.Validate(); err != nil {
-			return pluginstorage.CommandPlan[R]{}, err
-		}
-		return pluginstorage.NewCommandPlan(result, func(ctx context.Context) error {
-			return construction.insert(ctx, s.db)
+		return planHandle(ctx, s, chatClient, input.Original, specification, func(handle modelprovider.Handle, client *client) modelprovider.Chat {
+			return chatProjection(handle, client, specification, input.Original)
 		})
 	})
 }
 
-func prepareClient(ctx context.Context, kind clientKind, input modelprovider.Open) (clientConstruction, error) {
-	created, err := constructClient(ctx, kind, input)
+// planHandle gives a construction a new handle. Commands never publish into the
+// in-memory cache, so a close cannot be overtaken by a late publication of the
+// client it retired.
+func planHandle[R interface{ Validate() error }](ctx context.Context, s *store, kind clientKind, original pluginsdk.CommandID, specification modelprovider.Open, project func(modelprovider.Handle, *client) R) (plan pluginstorage.CommandPlan[R], err error) {
+	created, err := constructClient(ctx, kind, specification)
 	if err != nil {
-		return clientConstruction{}, &frame.Refusal{Code: refusalModelUnavailable, Message: "model provider: client construction was refused"}
+		return plan, &frame.Refusal{Code: refusalModelUnavailable, Message: "model provider: client construction was refused"}
 	}
 	id, err := modelprovider.NewHandleID()
 	if err != nil {
-		return clientConstruction{}, err
+		return plan, err
 	}
-	encoded, err := json.Marshal(input)
-	if err != nil {
-		return clientConstruction{}, err
+	result := project(modelprovider.Handle{ID: id}, created)
+	if err := result.Validate(); err != nil {
+		return plan, err
 	}
-	return clientConstruction{handle: modelprovider.Handle{ID: id}, kind: kind, snapshot: encoded, client: created}, nil
-}
-
-func (c clientConstruction) insert(ctx context.Context, db sqlite.Database) error {
-	_, err := db.Executor(ctx).ExecContext(ctx, `INSERT INTO clients(id,kind,snapshot) VALUES(?,?,?)`, c.handle.ID, string(c.kind), string(c.snapshot))
-	return err
-}
-
-func (s *store) reopenChat(ctx context.Context, originalMethod string, invocation frame.Invocation, input modelprovider.Reopen) (modelprovider.Chat, error) {
-	return pluginstorage.Invoke(ctx, s.db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[modelprovider.Chat], error) {
-		if err := input.Validate(); err != nil {
-			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
+	return pluginstorage.NewCommandPlan(result, func(ctx context.Context) error {
+		connection := s.db.Executor(ctx)
+		if _, err := connection.ExecContext(ctx, `INSERT INTO constructions(original,kind,specification) VALUES(?,?,?) ON CONFLICT(original) DO NOTHING`, original, kind, storedSpecification.Of(specification)); err != nil {
+			return err
 		}
-		original, specification, err := s.originalChat(ctx, originalMethod, input.Original)
-		if err != nil {
-			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
-		}
-		construction, err := prepareClient(ctx, chatClient, specification)
-		if err != nil {
-			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
-		}
-		restored := chatProjection(construction.handle, construction.client, specification, original.Original)
-		if err := original.ValidateReopen(restored); err != nil {
-			return pluginstorage.CommandPlan[modelprovider.Chat]{}, err
-		}
-		return pluginstorage.NewCommandPlan(restored, func(ctx context.Context) error {
-			return construction.insert(ctx, s.db)
-		})
+		_, err := connection.ExecContext(ctx, `INSERT INTO handles(id,original) VALUES(?,?)`, id, original)
+		return err
 	})
-}
-
-func (s *store) originalChat(ctx context.Context, originalMethod string, originalID pluginsdk.CommandID) (modelprovider.Chat, modelprovider.Open, error) {
-	var storedMethod, snapshot string
-	var reply []byte
-	if err := s.db.Executor(ctx).QueryRowContext(ctx, `SELECT method,business_input_json,reply FROM commands WHERE id=?`, originalID).Scan(&storedMethod, &snapshot, &reply); err != nil {
-		return modelprovider.Chat{}, modelprovider.Open{}, err
-	}
-	if storedMethod != originalMethod || len(reply) == 0 {
-		return modelprovider.Chat{}, modelprovider.Open{}, errors.New("model provider: original chat construction is unconfirmed")
-	}
-	original, err := pluginsdk.DecodeReply[modelprovider.Chat](reply)
-	if err != nil || original.Original != originalID {
-		return modelprovider.Chat{}, modelprovider.Open{}, errors.New("model provider: original chat construction was refused")
-	}
-	var specification modelprovider.Open
-	if err := json.Unmarshal([]byte(snapshot), &specification, json.RejectUnknownMembers(true)); err != nil {
-		return modelprovider.Chat{}, modelprovider.Open{}, err
-	}
-	if err := original.Validate(); err != nil || original.Model != specification.Model || original.Provider != specification.Connection.Provider {
-		return modelprovider.Chat{}, modelprovider.Open{}, errors.Join(err, errors.New("model provider: original construction identity changed"))
-	}
-	return original, specification, nil
 }
 
 func (s *store) acquire(ctx context.Context, handle modelprovider.Handle, kind clientKind) (*client, func(), error) {
@@ -192,31 +157,24 @@ func (s *store) acquire(ctx context.Context, handle modelprovider.Handle, kind c
 	if s.retired {
 		return nil, nil, errClientStoreRetired
 	}
-	var storedKind string
-	var snapshot sql.NullString
-	if err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT kind,snapshot FROM clients WHERE id=?`, handle.ID).Scan(&storedKind, &snapshot)
-	}); err != nil {
-		return nil, nil, err
-	}
-	if !snapshot.Valid || clientKind(storedKind) != kind {
+	var specification modelprovider.Open
+	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+		return reader.QueryRowContext(ctx, `SELECT specification FROM handles JOIN constructions USING(original) WHERE id=? AND kind=?`, handle.ID, kind).
+			Scan(storedSpecification.Into(&specification))
+	})
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, errors.New("model provider: captured client is unavailable")
+	}
+	if err != nil {
+		return nil, nil, err
 	}
 	entry := s.clients[handle.ID]
 	if entry == nil {
-		var input modelprovider.Open
-		if err := json.Unmarshal([]byte(snapshot.String), &input, json.RejectUnknownMembers(true)); err != nil {
-			return nil, nil, err
-		}
-		var err error
-		entry, err = constructClient(ctx, kind, input)
+		entry, err = constructClient(ctx, kind, specification)
 		if err != nil {
 			return nil, nil, err
 		}
 		s.clients[handle.ID] = entry
-	}
-	if (kind == chatClient && entry.chat == nil) || (kind == embeddingClient && entry.embed == nil) {
-		return nil, nil, errors.New("model provider: captured client is unavailable")
 	}
 	if !entry.calls.TryRLock() {
 		return nil, nil, errors.New("model provider: captured client is retiring")
@@ -242,7 +200,12 @@ func (s *store) closeClient(ctx context.Context, invocation frame.Invocation, cl
 			return pluginstorage.CommandPlan[struct{}]{}, &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid handle"}
 		}
 		return pluginstorage.NewCommandPlan(struct{}{}, func(ctx context.Context) error {
-			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, closing.ID)
+			connection := s.db.Executor(ctx)
+			// Nothing opens an embedding again, so its key does not stay behind.
+			if _, err := connection.ExecContext(ctx, `DELETE FROM constructions WHERE kind=? AND original=(SELECT original FROM handles WHERE id=?)`, embeddingClient, closing.ID); err != nil {
+				return err
+			}
+			_, err := connection.ExecContext(ctx, `DELETE FROM handles WHERE id=?`, closing.ID)
 			return err
 		})
 	})

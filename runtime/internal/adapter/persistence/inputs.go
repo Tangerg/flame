@@ -7,13 +7,15 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var archivedInput = sqljson.New[[]transcript.ContentBlock]("archived_body").OrNull()
 
 func (s *SessionStore) HistoryID(ctx context.Context, sessionID identity.SessionID) (string, error) {
 	return s.db.sessionHistoryID(ctx, sessionID)
@@ -144,8 +146,8 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		var at, end int64
 		var applied sql.NullInt64
 		var key sql.NullString
-		var archived []byte
-		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, &archived, &input.RootRunID, &input.Outcome, &end, &applied, &input.DispatchRecorded, &input.ResponseRecorded); err != nil {
+		var archived *[]transcript.ContentBlock
+		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, archivedInput.Into(&archived), &input.RootRunID, &input.Outcome, &end, &applied, &input.DispatchRecorded, &input.ResponseRecorded); err != nil {
 			return nil, err
 		}
 		input.AcceptedAt = time.Unix(0, at).UTC()
@@ -158,12 +160,8 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		if q.Disposition != "" && input.Disposition() != q.Disposition {
 			continue
 		}
-		if len(archived) > 0 {
-			var body transcriptjson.Input
-			if err := decodeStoredJSON(archived, &body); err != nil {
-				return nil, err
-			}
-			input.Blocks = body.Blocks()
+		if archived != nil {
+			input.Blocks = *archived
 		}
 		inputs = append(inputs, input)
 		keys = append(keys, key)
@@ -217,16 +215,9 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 // Preserve an unapplied body only when no committed Item owns the bytes.
 func (s *SessionStores) restoreInputs(ctx context.Context, id identity.SessionID, inputs []sessions.InputRecord) error {
 	for _, input := range inputs {
-		var body []byte
+		var body *[]transcript.ContentBlock
 		if input.AppliedAt.IsZero() {
-			value, err := transcriptjson.CaptureInput(input.Blocks)
-			if err != nil {
-				return err
-			}
-			body, err = encodeStoredJSON(value)
-			if err != nil {
-				return err
-			}
+			body = &input.Blocks
 		}
 		observation := ""
 		if input.ResponseRecorded {
@@ -235,7 +226,7 @@ func (s *SessionStores) restoreInputs(ctx context.Context, id identity.SessionID
 			observation = "sent"
 		}
 		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(session_id,run_id,item_id,origin,accepted_at,archived_body,archived_observation)
-    VALUES (?,?,?,?,?,?,nullif(?,''))`, id, input.RootRunID, input.ItemID, input.Origin, input.AcceptedAt.UnixNano(), body, observation)
+    VALUES (?,?,?,?,?,?,nullif(?,''))`, id, input.RootRunID, input.ItemID, input.Origin, input.AcceptedAt.UnixNano(), archivedInput.Of(body), observation)
 		if err != nil {
 			return err
 		}

@@ -1,14 +1,12 @@
 package execution
 
 import (
-	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -23,8 +21,8 @@ import (
 
 type interactionCheckpointPayloadWire struct {
 	RestrictedTools *[]builtin.Name                                    `json:"restrictedTools,omitzero"`
-	ModelProvider   jsontext.Value                                     `json:"modelProvider"`
-	Composition     interactionCompositionWire                         `json:"composition"`
+	ModelProvider   *modeladapter.ProviderCapture                      `json:"modelProvider,omitzero"`
+	Composition     interactionComposition                             `json:"composition"`
 	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
 	Options         *corechat.Options                                  `json:"options"`
 	ToolCalls       []recoverableToolCallWire                          `json:"toolCalls,omitempty"`
@@ -44,7 +42,7 @@ type interactionPendingInputWire struct {
 	Origin  transcript.UserInputOrigin   `json:"origin"`
 	Command *interactionSteerCommandWire `json:"command,omitzero"`
 	ItemID  identity.ItemID              `json:"itemId"`
-	Content transcriptjson.Input         `json:"content"`
+	Content []transcript.ContentBlock    `json:"content"`
 }
 
 type interactionSteerCommandWire struct {
@@ -124,14 +122,10 @@ func encodeInteractionModelContexts(
 
 func encodeInteractionPendingInputs(
 	pending map[scoperun.SignalID]runs.AppliedUserInput,
-) ([]interactionPendingInputWire, error) {
+) []interactionPendingInputWire {
 	values := make([]interactionPendingInputWire, 0, len(pending))
 	for _, input := range pending {
-		content, err := transcriptjson.CaptureInput(input.Input())
-		if err != nil {
-			return nil, fmt.Errorf("pending input %q: %w", input.ItemID(), err)
-		}
-		value := interactionPendingInputWire{Origin: transcript.UserInputResume, ItemID: input.ItemID(), Content: content}
+		value := interactionPendingInputWire{Origin: transcript.UserInputResume, ItemID: input.ItemID(), Content: input.Input()}
 		if steer, ok := input.(runs.PreparedSteer); ok {
 			value.Origin = transcript.UserInputSteer
 			command := steer.Command()
@@ -145,7 +139,7 @@ func encodeInteractionPendingInputs(
 	slices.SortFunc(values, func(left, right interactionPendingInputWire) int {
 		return left.ItemID.Compare(right.ItemID)
 	})
-	return values, nil
+	return values
 }
 
 func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointState, error) {
@@ -157,12 +151,12 @@ func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointSt
 }
 
 func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointState, error) {
-	provider, err := decodeModelProvider(wire.ModelProvider)
-	if err != nil {
-		return interactionCheckpointState{}, err
+	if wire.ModelProvider != nil {
+		if err := wire.ModelProvider.Validate(); err != nil {
+			return interactionCheckpointState{}, err
+		}
 	}
-	composition, err := wire.Composition.restore()
-	if err != nil {
+	if err := wire.Composition.validate(); err != nil {
 		return interactionCheckpointState{}, err
 	}
 	if wire.Options == nil || wire.Instructions == "" {
@@ -191,7 +185,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		return interactionCheckpointState{}, err
 	}
 	state := interactionCheckpointState{
-		modelProvider: provider, composition: composition, toolGroups: wire.ToolGroups, handoff: handoff,
+		modelProvider: wire.ModelProvider, composition: wire.Composition, toolGroups: wire.ToolGroups, handoff: handoff,
 		contextByProcess: contextByProcess, instructions: wire.Instructions, options: wire.Options.Clone(),
 		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
 	}
@@ -250,10 +244,9 @@ func decodeInteractionPendingInputs(
 }
 
 func (w interactionPendingInputWire) decode() (runs.AppliedUserInput, error) {
-	content := w.Content.Blocks()
 	switch {
 	case w.Origin == transcript.UserInputResume && w.Command == nil:
-		return runs.NewResumeInput(w.ItemID, content)
+		return runs.NewResumeInput(w.ItemID, w.Content)
 	case w.Origin != transcript.UserInputSteer:
 		return nil, fmt.Errorf("unsupported pending input origin %q", w.Origin)
 	case w.Command == nil:
@@ -263,7 +256,7 @@ func (w interactionPendingInputWire) decode() (runs.AppliedUserInput, error) {
 		CommandIdentity: runs.CommandIdentity{Key: w.Command.Key, Fingerprint: w.Command.Fingerprint, RequestID: w.Command.RequestID},
 		SessionID:       w.Command.SessionID, RunID: w.Command.RunID, SegmentID: w.Command.SegmentID,
 	}
-	steer, err := binding.Prepare(content)
+	steer, err := binding.Prepare(w.Content)
 	if err != nil {
 		return nil, err
 	}

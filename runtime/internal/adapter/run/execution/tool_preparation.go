@@ -41,7 +41,7 @@ func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontrac
 	if continued, ok := bound.Continuation(); ok {
 		return o.resumePreparedTool(callID, continued, admission)
 	}
-	if len(o.session.composition.proposals) > 0 {
+	if len(o.session.composition.Proposals) > 0 {
 		proposed, err := o.proposedArguments(ctx, callID, arguments)
 		if err != nil {
 			return preparedCall{}, fmt.Errorf("prepare its arguments: %w", err)
@@ -68,7 +68,7 @@ func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID 
 	if err != nil {
 		return tool.Arguments{}, err
 	}
-	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.composition.proposals, corechat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
+	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.composition.Proposals, corechat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
 	if err != nil {
 		return tool.Arguments{}, err
 	}

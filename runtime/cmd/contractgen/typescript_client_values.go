@@ -36,7 +36,7 @@ func newClientValues(set *schemaSet) (string, error) {
 		}
 		fmt.Fprintf(&out, "export type %s = %s;\n\n", defName(scalar), strings.Join(wiregen.QuoteAll(values), " | "))
 	}
-	out.WriteString("export type BuiltinToolName = " + strings.Join(wiregen.QuoteAll(builtin.Name("").Values()), " | ") + ";\n\n")
+	out.WriteString("export type BuiltinToolName = " + strings.Join(wiregen.QuoteAll(builtin.Name("").JSONSchemaEnum()), " | ") + ";\n\n")
 	out.WriteString("export const BUILTIN_TOOLS: Readonly<Record<BuiltinToolName, Readonly<{title: string; category: ToolCategory; resultShape?: ResultShape}>>> = {\n")
 	for _, name := range builtin.Names() {
 		fmt.Fprintf(&out, "  %s: { title: %s, category: %s", wiregen.Literal(string(name)), wiregen.Literal(name.Title()), wiregen.Literal(string(name.Category())))

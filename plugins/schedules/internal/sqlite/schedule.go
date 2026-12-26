@@ -132,13 +132,18 @@ func scanSchedule(scan scan) (schedule.Schedule, error) {
 		&provider, &model, &reasoningEffort, &state.Cron, &state.TimeZone, &nextRunAt, &createdAt, &state.Revision); err != nil {
 		return schedule.Schedule{}, err
 	}
-	var err error
-	if state.ModelSelection, err = flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort); err != nil {
-		return schedule.Schedule{}, err
-	}
 	if nextRunAt.Valid {
 		state.NextRunAt = time.UnixMilli(nextRunAt.Int64)
 	}
 	state.CreatedAt = time.UnixMilli(createdAt)
-	return schedule.Restore(state)
+	var scheduled schedule.Schedule
+	var err error
+	if state.ModelSelection, err = flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort); err == nil {
+		scheduled, err = schedule.Restore(state)
+	}
+	if err != nil {
+		// A person's edit is refused with the same errors. Here they are a defect.
+		return schedule.Schedule{}, fmt.Errorf("restore schedule %q: %v", state.ID, err)
+	}
+	return scheduled, nil
 }

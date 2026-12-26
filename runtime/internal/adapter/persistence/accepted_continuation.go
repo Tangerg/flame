@@ -6,7 +6,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var acceptedSegments = sqljson.New[[]runs.AcceptedSegment]("segments")
 
 type acceptedContinuationStore struct{ db *database }
 
@@ -24,18 +27,10 @@ type acceptedContinuationRecord struct {
 
 func (s *acceptedContinuationStore) saveContinuation(ctx context.Context, record acceptedContinuationRecord) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
-		payload, err := encodeStoredJSON(record.Pending)
-		if err != nil {
-			return fmt.Errorf("sqlite: encode accepted continuation: %w", err)
-		}
-		segments, err := encodeStoredJSON(record.Segments)
-		if err != nil {
-			return err
-		}
-		_, err = s.db.connection(ctx).ExecContext(ctx, `INSERT INTO accepted_continuations
+		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO accepted_continuations
 		  (session_id, pending, segments, input_item_id, canceled_run_id)
 		  VALUES (?, ?, ?, ?, NULLIF(?, ''))`,
-			record.SessionID, string(payload), string(segments), record.InputItemID, record.CanceledRunID)
+			record.SessionID, pendingSet.Of(record.Pending), acceptedSegments.Of(record.Segments), record.InputItemID, record.CanceledRunID)
 		if err != nil {
 			return fmt.Errorf("sqlite: put accepted continuation: %w", err)
 		}
@@ -74,15 +69,9 @@ func (s *acceptedContinuationStore) continuationRecords(ctx context.Context, fil
 		var records []acceptedContinuationRecord
 		for rows.Next() {
 			var record acceptedContinuationRecord
-			var payload, segments []byte
-			if err := rows.Scan(&record.SessionID, &payload, &segments, &record.InputItemID, &record.CanceledRunID); err != nil {
+			if err := rows.Scan(&record.SessionID, pendingSet.Into(&record.Pending), acceptedSegments.Into(&record.Segments),
+				&record.InputItemID, &record.CanceledRunID); err != nil {
 				return nil, fmt.Errorf("sqlite: scan accepted continuation: %w", err)
-			}
-			if err := decodeStoredJSON(payload, &record.Pending); err != nil {
-				return nil, fmt.Errorf("sqlite: decode accepted continuation: %w", err)
-			}
-			if err := decodeStoredJSON(segments, &record.Segments); err != nil {
-				return nil, err
 			}
 			records = append(records, record)
 		}

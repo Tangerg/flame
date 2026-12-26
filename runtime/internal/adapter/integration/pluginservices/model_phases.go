@@ -5,18 +5,17 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 )
 
 type contributionPhaseKey struct{}
 
-func enterContributionPhase(ctx context.Context, binding plugins.ContributionBinding) (context.Context, error) {
-	active, _ := ctx.Value(contributionPhaseKey{}).([]plugins.ContributionBinding)
-	if slices.Contains(active, binding) {
-		return nil, fmt.Errorf("%w: recursive contribution %s", plugin.ErrInvalid, binding.ContributionID)
+func enterContributionPhase(ctx context.Context, source plugin.ContributionSource) (context.Context, error) {
+	active, _ := ctx.Value(contributionPhaseKey{}).([]plugin.ContributionSource)
+	if slices.Contains(active, source) {
+		return nil, fmt.Errorf("%w: recursive contribution %s", plugin.ErrInvalid, source.Contribution)
 	}
-	return context.WithValue(ctx, contributionPhaseKey{}, append(slices.Clone(active), binding)), nil
+	return context.WithValue(ctx, contributionPhaseKey{}, append(slices.Clone(active), source)), nil
 }
 
 func modelContinuationContext(captured, request context.Context) (context.Context, func()) {

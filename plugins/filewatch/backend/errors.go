@@ -7,9 +7,6 @@ import (
 )
 
 func classify(err error) (string, bool) {
-	if errors.Is(err, errStored) {
-		return "", false
-	}
 	switch {
 	case errors.Is(err, filewatch.ErrInvalid):
 		return "invalid_trigger", true

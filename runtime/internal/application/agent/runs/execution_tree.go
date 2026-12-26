@@ -2,10 +2,9 @@ package runs
 
 import (
 	"context"
-	json "encoding/json/v2"
+	"crypto/rand"
 	"errors"
 	"slices"
-	"strconv"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 
@@ -17,20 +16,21 @@ var (
 	ErrExecutionTreeWriterConflict = errors.New("runs: execution tree writer conflict")
 )
 
+// ExecutionTreeHead is the last entry of a tree's log and the commit that
+// wrote it.
 type ExecutionTreeHead struct {
 	SessionID identity.SessionID
 	RootID    string
-	Writer    string
-	Sequence  uint64
+	Epoch     scoperun.Epoch
+	Position  scoperun.LSN
 	CommitID  string
 }
 
-// ExecutionTreeUpdate owns the exact bytes the writer will publish. Keeping
-// the encoded batch immutable lets the receipt and the store share its digest.
+// ExecutionTreeUpdate extends a log by what one commit writes.
 type ExecutionTreeUpdate struct {
 	previous ExecutionTreeHead
 	head     ExecutionTreeHead
-	batch    string
+	entries  ExecutionEntries
 }
 
 func NewExecutionTreeUpdate(sessionID identity.SessionID, previous ExecutionTreeHead, batch scoperun.Batch) (ExecutionTreeUpdate, error) {
@@ -40,58 +40,45 @@ func NewExecutionTreeUpdate(sessionID identity.SessionID, previous ExecutionTree
 	if !batch.Valid() {
 		return ExecutionTreeUpdate{}, scoperun.ErrInvalidLog
 	}
-	if previous.Sequence != 0 && (previous.SessionID != sessionID || previous.RootID != batch.Root().String()) {
+	if previous.Position != 0 && (previous.SessionID != sessionID || previous.RootID != batch.Root().String()) {
 		return ExecutionTreeUpdate{}, errors.New("runs: execution batch belongs to a different tree")
 	}
-	if uint64(batch.After()) != previous.Sequence {
+	if batch.After() != previous.Position {
 		return ExecutionTreeUpdate{}, ErrExecutionTreeCommitConflict
 	}
 	entries := batch.EncodedEntries()
-	data, err := json.Marshal(StoredExecutionBatch{Root: batch.Root(), Entries: entries})
-	if err != nil {
-		return ExecutionTreeUpdate{}, err
-	}
-	last := entries[len(entries)-1]
 	return ExecutionTreeUpdate{
 		previous: previous,
 		head: ExecutionTreeHead{
 			SessionID: sessionID, RootID: batch.Root().String(),
-			Writer: strconv.FormatUint(uint64(last.Epoch), 10), Sequence: uint64(last.LSN),
-			CommitID: scoperun.ComputeDigest(data).String(),
+			Epoch: entries[len(entries)-1].Epoch, Position: batch.Head(), CommitID: rand.Text(),
 		},
-		batch: string(data),
+		entries: entries,
 	}, nil
 }
 
 func (u ExecutionTreeUpdate) Head() ExecutionTreeHead { return u.head }
 
-func (u ExecutionTreeUpdate) EncodedBatch() string { return u.batch }
+func (u ExecutionTreeUpdate) Entries() ExecutionEntries { return u.entries }
 
-// The store admits the batch and its product facts in one transaction.
+// The store admits the entries and their product facts in one transaction.
 // Only the same current commit can acknowledge a retried publication.
-func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead, recorded bool) (replayed bool, err error) {
-	if u.head.CommitID == "" {
+func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead) (replayed bool, err error) {
+	switch {
+	case u.head.CommitID == "":
 		return false, errors.New("runs: empty execution tree update")
-	}
-	if recorded && current == u.head {
+	case current == u.head:
 		return true, nil
-	}
-	if current.Writer != u.previous.Writer {
+	case current.Epoch != u.previous.Epoch:
 		return false, ErrExecutionTreeWriterConflict
-	}
-	if recorded || current != u.previous {
+	case current != u.previous:
 		return false, ErrExecutionTreeCommitConflict
 	}
 	return false, nil
 }
 
-// Persist the bytes admitted by Scope. Append retries compare against the
-// stored record bodies, even if an encoder would now format them differently.
-type StoredExecutionBatch struct {
-	Root    scoperun.ProcessID `json:"root"`
-	Entries ExecutionEntries   `json:"entries"`
-}
-
+// ExecutionEntries keep the exact bytes that Scope admitted, because it
+// compares them when it repeats an append.
 type ExecutionEntries []scoperun.EncodedEntry
 
 func (entries ExecutionEntries) Decode() ([]scoperun.Entry, error) {

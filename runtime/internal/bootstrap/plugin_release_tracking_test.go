@@ -136,8 +136,8 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 		t.Fatal(err)
 	}
 	return source, catalogAsset{
-		entry: releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
-			Digest: release.Digest, ArchiveSHA256: value.Hash(archive.Bytes())},
+		entry: releasecatalog.Entry{Package: release.Name(), Version: release.Version(),
+			Digest: release.Digest(), ArchiveSHA256: value.Hash(archive.Bytes())},
 		archive: archive.Bytes(),
 	}
 }

@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -33,10 +34,10 @@ func (c *Coordinator) SetReleaseTracking(ctx context.Context, target Installatio
 			return err
 		}
 		if catalog != "" && current.Management != plugin.Manual {
-			return fmt.Errorf("%w: catalog tracking requires manual release management", plugin.ErrUntrusted)
+			return plugin.Refuse(errors.New("the plugin is updated together with Flame"))
 		}
 		if catalog != "" && !releasecatalog.Stable(current.Selected.Version()) {
-			return fmt.Errorf("%w: following requires a selected stable semantic version", plugin.ErrUntrusted)
+			return plugin.Refuse(errors.New("only a plugin with a stable version can follow a catalog"))
 		}
 		if catalog != current.FollowCatalog {
 			if err := c.store.SaveReleaseTracking(tx, target.ID, target.Version, catalog); err != nil {

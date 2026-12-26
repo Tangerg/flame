@@ -17,11 +17,10 @@ const Namespace = "io.github.tangerg.flame"
 const MaxInstallations = 128
 
 var (
-	ErrGrantRequired   = errors.New("plugin: required credential is not configured")
 	ErrDependencyInUse = errors.New("plugin: required by an active installation")
 	ErrLocaleMissing   = errors.New("plugin: locale missing")
 	ErrAssetForbidden  = errors.New("plugin: resource does not belong to component")
-	ErrInvalid         = errors.New("plugin: invalid installation")
+	ErrInvalid         = errors.New("plugin: invalid value")
 	ErrVersionConflict = errors.New("plugin: installation version changed")
 	ErrStale           = errors.New("plugin: stale release")
 	ErrInUse           = errors.New("plugin: release is in use")
@@ -206,13 +205,13 @@ func (i Installation) checkReplacement(selected, candidate Release, source Packa
 
 func validateStaged(selected, candidate Release) error {
 	if candidate.declaration.Isolated != selected.declaration.Isolated {
-		return fmt.Errorf("%w: this release changes the installation's isolation profile", ErrInvalid)
+		return Refuse(errors.New("this release changes the installation's isolation profile"))
 	}
 	if candidate.Name() != selected.Name() {
-		return fmt.Errorf("%w: this is a release of %s, not of %s", ErrInvalid, candidate.Name(), selected.Name())
+		return Refuse(fmt.Errorf("this is a release of %s, not of %s", candidate.Name(), selected.Name()))
 	}
 	if candidate.Digest() == selected.Digest() {
-		return fmt.Errorf("%w: this release is already in use", ErrInvalid)
+		return Refuse(errors.New("this release is already in use"))
 	}
 	return nil
 }
@@ -281,8 +280,8 @@ func (i Installation) Configure(release Release, configuration Configuration) (I
 	}
 	values := maps.Clone(i.record.Values)
 	for key, change := range configuration.Values {
-		if _, declared := release.input(key); !declared {
-			return Installation{}, fmt.Errorf("%w: unknown input %q", ErrInvalid, key)
+		if err := release.takesInput(key); err != nil {
+			return Installation{}, err
 		}
 		if change.value == nil {
 			delete(values, key)
@@ -296,7 +295,7 @@ func (i Installation) Configure(release Release, configuration Configuration) (I
 	disabledSkills := slices.Clone(i.record.DisabledSkills)
 	for name, enabled := range configuration.SkillEnablement {
 		if !release.declaresSkill(name) {
-			return Installation{}, fmt.Errorf("%w: unknown skill %q", ErrInvalid, name)
+			return Installation{}, Refuse(fmt.Errorf("the plugin has no Skill %q", name))
 		}
 		disabledSkills = slices.DeleteFunc(disabledSkills, func(existing string) bool { return existing == name })
 		if !enabled {
@@ -315,23 +314,23 @@ func (i Installation) Configure(release Release, configuration Configuration) (I
 	return Installation{record: next}, nil
 }
 
-func validateValueText(key, value string) error {
-	if !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
-		return fmt.Errorf("%w: input %q encoding", ErrInvalid, key)
-	}
-	if utf8.RuneCountInString(value) > MaximumValueCharacters {
-		return fmt.Errorf("%w: input %q length", ErrInvalid, key)
+func (r Release) takesInput(id string) error {
+	if _, declared := r.input(id); !declared {
+		return Refuse(fmt.Errorf("the plugin has no input %q", id))
 	}
 	return nil
 }
 
 func validateValues(release Release, values map[string]string) error {
 	for key, value := range values {
-		if _, declared := release.input(key); !declared {
-			return fmt.Errorf("%w: unknown input %q", ErrInvalid, key)
-		}
-		if err := validateValueText(key, value); err != nil {
+		if err := release.takesInput(key); err != nil {
 			return err
+		}
+		if !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
+			return Refuse(fmt.Errorf("the input %q is not text", key))
+		}
+		if utf8.RuneCountInString(value) > MaximumValueCharacters {
+			return Refuse(fmt.Errorf("the input %q has more than %d characters", key, MaximumValueCharacters))
 		}
 	}
 	return nil
@@ -340,10 +339,7 @@ func validateValues(release Release, values map[string]string) error {
 func requiredValues(release Release, values map[string]string) error {
 	for _, input := range release.declaration.Inputs {
 		if input.Required && values[input.ID] == "" {
-			if input.Secret {
-				return fmt.Errorf("%w: %s", ErrGrantRequired, input.ID)
-			}
-			return fmt.Errorf("%w: required input %q", ErrInvalid, input.ID)
+			return Refuse(fmt.Errorf("the input %q is required", input.ID))
 		}
 	}
 	return nil

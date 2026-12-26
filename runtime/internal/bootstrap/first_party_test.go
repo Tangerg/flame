@@ -15,7 +15,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *testing.T) {
+func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: disttest.TempDirectory(t), ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)
@@ -94,17 +94,9 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	if installed, err := stores.Installations.List(t.Context()); err != nil || len(installed) != 0 {
 		t.Fatalf("invalid provider preset published installations: %d, %v", len(installed), err)
 	}
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"diagnostic-release":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	optional := filepath.Join(catalog, "diagnostic-release")
-	if err := os.Mkdir(optional, 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(optional, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"flame.diagnostic-fixture","version":"1.0.0","description":"fixture","unsupportedField":true}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	authorPluginPackage(t, optional)
 	if err := initialize(catalog); err != nil {
 		t.Fatal(err)
 	}
@@ -115,18 +107,6 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	rows, err := stores.Installations.List(t.Context())
 	if err != nil || len(rows) != len(sources)-1 {
 		t.Fatalf("resumed catalog installed %d of %d packages: %v", len(rows), len(sources)-1, err)
-	}
-	var found bool
-	for _, item := range rows {
-		if item.Selected.Declaration().Name == "flame.diagnostic-fixture" {
-			found = true
-			if item.Installation.Enabled() || len(item.Selected.Declaration().Diagnostics) == 0 {
-				t.Fatalf("optional release not quarantined: %+v", item)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("optional installation not available for diagnosis")
 	}
 	if err := initialize(catalog); err != nil {
 		t.Fatalf("unchanged distribution did not restart: %v", err)

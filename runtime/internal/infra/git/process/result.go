@@ -33,7 +33,7 @@ type Executable struct {
 	lease string
 }
 
-func Resolve(name string) (Executable, error) {
+func Resolve(ctx context.Context, name string) (Executable, error) {
 	if name == "" {
 		return Executable{}, nil
 	}
@@ -48,7 +48,7 @@ func Resolve(name string) (Executable, error) {
 		return Executable{}, errors.New("git: executable must resolve to an absolute path")
 	}
 	if runtime.GOOS == "darwin" && path == appleGit {
-		path = developerGit()
+		path = developerGit(ctx)
 	}
 	return Executable{path: path}, nil
 }
@@ -57,8 +57,8 @@ const appleGit = "/usr/bin/git"
 
 // Apple's Git only starts the one of the selected developer tools. That takes
 // longer than most answers read here, and every comparison asks for many.
-func developerGit() string {
-	selected, err := exec.Command("/usr/bin/xcode-select", "--print-path").Output()
+func developerGit(ctx context.Context) string {
+	selected, err := exec.CommandContext(ctx, "/usr/bin/xcode-select", "--print-path").Output()
 	if err != nil {
 		return appleGit
 	}

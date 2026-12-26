@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
+
+var acceptedSteer = sqljson.New[[]transcript.ContentBlock]("steer_input").OrNull()
 
 type commandAcceptanceStore struct{ db *database }
 
@@ -27,7 +29,7 @@ func (s *commandAcceptanceStore) Save(ctx context.Context, acceptance runs.Comma
 			return err
 		}
 		var (
-			steerInput   []byte
+			steerInput   *[]transcript.ContentBlock
 			cancelReason sql.NullString
 		)
 		switch acceptance.Operation {
@@ -36,13 +38,7 @@ func (s *commandAcceptanceStore) Save(ctx context.Context, acceptance runs.Comma
 			if err != nil || recorded {
 				return err
 			}
-			input, err := transcriptjson.CaptureInput(acceptance.SteerInput)
-			if err != nil {
-				return err
-			}
-			if steerInput, err = encodeStoredJSON(input); err != nil {
-				return err
-			}
+			steerInput = &acceptance.SteerInput
 		case runs.CommandCancellation:
 			recorded, err := s.admit(ctx, acceptance)
 			if err != nil || recorded {
@@ -53,7 +49,7 @@ func (s *commandAcceptanceStore) Save(ctx context.Context, acceptance runs.Comma
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO idempotency_records(
 			key, kind, fingerprint, operation, session_id, run_id, segment_id, user_item_id, material_run_id, steer_input, cancel_reason, method, request_id, decided_at,admitted_history_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT history_id FROM sessions WHERE id=?))`, acceptance.Key, idempotencyRunAcceptance, acceptance.Fingerprint, string(acceptance.Operation), acceptance.SessionID, acceptance.RunID, acceptance.SegmentID, acceptance.UserItemID, acceptance.RunID, steerInput, cancelReason, "", acceptance.RequestID, now.UnixMilli(), acceptance.SessionID)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT history_id FROM sessions WHERE id=?))`, acceptance.Key, idempotencyRunAcceptance, acceptance.Fingerprint, string(acceptance.Operation), acceptance.SessionID, acceptance.RunID, acceptance.SegmentID, acceptance.UserItemID, acceptance.RunID, acceptedSteer.Of(steerInput), cancelReason, "", acceptance.RequestID, now.UnixMilli(), acceptance.SessionID)
 		if err != nil {
 			return fmt.Errorf("sqlite: record command acceptance: %w", err)
 		}
@@ -137,11 +133,11 @@ func scanCommandAcceptance(row scanRow) (runs.CommandAcceptanceRecord, error) {
 		operation   sql.NullString
 		acceptance  runs.CommandAcceptance
 		materialRun identity.RunID
-		steerInput  []byte
+		steerInput  *[]transcript.ContentBlock
 		reason      sql.NullString
 	)
 	if err := row.Scan(&kind, &acceptance.Key, &acceptance.Fingerprint, &acceptance.RequestID, &operation, &acceptance.SessionID,
-		&acceptance.RunID, &acceptance.SegmentID, &acceptance.UserItemID, &materialRun, &steerInput, &reason); err != nil {
+		&acceptance.RunID, &acceptance.SegmentID, &acceptance.UserItemID, &materialRun, acceptedSteer.Into(&steerInput), &reason); err != nil {
 		return runs.CommandAcceptanceRecord{}, err
 	}
 	if kind != idempotencyRunAcceptance {
@@ -149,12 +145,8 @@ func scanCommandAcceptance(row scanRow) (runs.CommandAcceptanceRecord, error) {
 	}
 	acceptance.Operation = runs.CommandOperation(operation.String)
 	acceptance.CancelReason = reason.String
-	if len(steerInput) > 0 {
-		var input transcriptjson.Input
-		if err := decodeStoredJSON(steerInput, &input); err != nil {
-			return runs.CommandAcceptanceRecord{}, err
-		}
-		acceptance.SteerInput = input.Blocks()
+	if steerInput != nil {
+		acceptance.SteerInput = *steerInput
 	}
 	if err := acceptance.Validate(); err != nil {
 		return runs.CommandAcceptanceRecord{}, fmt.Errorf("sqlite: decode command acceptance: %w", err)

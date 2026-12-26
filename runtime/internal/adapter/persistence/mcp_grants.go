@@ -3,14 +3,16 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var grantedLaunch = sqljson.New[launchMaterial]("material")
 
 type launchMaterial struct {
 	HTTP    *httpGrant  `json:"http,omitzero"`
@@ -24,14 +26,14 @@ type httpGrant struct {
 	Headers       grantSlots `json:"headers"`
 }
 
-// A nil Env inherits the parent environment and an empty one supplies none, so the
-// encoding keeps null distinct from {}.
+// Without Env a process inherits the parent environment, and an empty one
+// supplies none.
 type stdioGrant struct {
 	Program     mcpserver.Program `json:"program"`
 	WorkspaceID string            `json:"workspaceId"`
 	Command     string            `json:"command"`
 	Args        []string          `json:"args"`
-	Env         grantSlots        `json:"env"`
+	Env         grantSlots        `json:"env,omitzero"`
 	Dir         string            `json:"dir"`
 }
 
@@ -107,45 +109,41 @@ func (g httpGrant) connection(registry secret.Registry) (mcpserver.HTTPConnectio
 	return mcpserver.HTTPConnection{URL: g.URL, Authorization: auth, Headers: headers}, err
 }
 
-func encodeLaunchMaterial(server mcpserver.Server) ([]byte, error) {
+func newLaunchMaterial(server mcpserver.Server) (launchMaterial, error) {
 	if err := server.Validate(); err != nil {
-		return nil, err
+		return launchMaterial{}, err
 	}
-	var material launchMaterial
 	switch connection := server.Connection.(type) {
 	case mcpserver.HTTPConnection:
-		material.HTTP = encodeHTTPGrant(connection)
+		return launchMaterial{HTTP: encodeHTTPGrant(connection)}, nil
 	case mcpserver.StdioConnection:
-		material.Process = encodeStdioGrant(connection)
+		return launchMaterial{Process: encodeStdioGrant(connection)}, nil
 	default:
-		return nil, errors.New("mcp: unsupported launch material")
+		return launchMaterial{}, errors.New("mcp: unsupported launch material")
 	}
-	return json.Marshal(material, json.Deterministic(true), json.FormatNilMapAsNull(true), json.FormatNilSliceAsNull(true))
 }
 
 func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.InstallationID, name mcpserver.Name, token string) (mcpapp.LaunchGrant, bool, error) {
 	return scopedPair(ctx, m.db.read, func(ctx context.Context) (mcpapp.LaunchGrant, bool, error) {
-		var body []byte
-		var intent sql.NullString
+		var material launchMaterial
+		var proposal *mcpapp.DirectoryIntent
 		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT grant.material, pending.intent
 			FROM mcp_launch_grants grant
 			LEFT JOIN pending_mcp_directory_changes pending ON pending.invocation = grant.proposal
-			WHERE grant.grant_id=? AND grant.connector=? AND grant.server=?`, token, owner.String(), name.String()).Scan(&body, &intent)
+			WHERE grant.grant_id=? AND grant.connector=? AND grant.server=?`, token, owner.String(), name.String()).
+			Scan(grantedLaunch.Into(&material), directoryIntent.OrNull().Into(&proposal))
 		if errors.Is(err, sql.ErrNoRows) {
 			return mcpapp.LaunchGrant{}, false, nil
 		}
 		if err != nil {
 			return mcpapp.LaunchGrant{}, false, err
 		}
-		var proposal *mcpapp.DirectoryIntent
-		if intent.Valid {
-			value, err := decodeDirectoryIntent(intent.String)
-			if err != nil {
+		if proposal != nil {
+			if err := proposal.Validate(); err != nil {
 				return mcpapp.LaunchGrant{}, false, err
 			}
-			proposal = &value
 		}
-		connection, err := decodeLaunchMaterial(body, m.registry)
+		connection, err := material.connection(m.registry)
 		if err != nil {
 			return mcpapp.LaunchGrant{}, false, err
 		}
@@ -153,11 +151,7 @@ func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.Installat
 	})
 }
 
-func decodeLaunchMaterial(body []byte, registry secret.Registry) (mcpserver.Connection, error) {
-	var material launchMaterial
-	if err := json.Unmarshal(body, &material, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
-	}
+func (material launchMaterial) connection(registry secret.Registry) (mcpserver.Connection, error) {
 	var connection mcpserver.Connection
 	var err error
 	switch {

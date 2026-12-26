@@ -73,10 +73,11 @@ func (s *ScheduleStore) Page(ctx context.Context, projectID, cursor string, requ
 }
 
 func scanListing(scan scan) (schedule.Listing, error) {
-	var sessionID, runID, refusal sql.NullString
+	var sessionID, runID sql.NullString
 	var startedAt, refusedAt sql.NullInt64
+	var reason *protocol.FailureData
 	scheduled, err := scanSchedule(func(columns ...any) error {
-		return scan(append(columns, &sessionID, &runID, &startedAt, &refusal, &refusedAt)...)
+		return scan(append(columns, &sessionID, &runID, &startedAt, firingRefusal.Into(&reason), &refusedAt)...)
 	})
 	if err != nil {
 		return schedule.Listing{}, err
@@ -87,9 +88,8 @@ func scanListing(scan scan) (schedule.Listing, error) {
 			RunReference: schedule.RunReference{SessionID: sessionID.String, RunID: runID.String}, FiredAt: time.UnixMilli(startedAt.Int64).UTC(),
 		}
 	}
-	reason, err := decodeStored[protocol.FailureData](refusal)
-	if reason != nil && err == nil {
+	if reason != nil {
 		listing.LatestRefusal = schedule.RefusedRun{Code: reason.Code, Message: reason.Message, FiredAt: time.UnixMilli(refusedAt.Int64).UTC()}
 	}
-	return listing, err
+	return listing, nil
 }

@@ -82,7 +82,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	if err := modernsqlite.RegisterScalarFunction("test_crash_waiting_child_cancel", 2,
 		func(_ *modernsqlite.FunctionContext, arguments []driver.Value) (driver.Value, error) {
 			if cut == waitingChildAfterControl {
-				log, err := waitingChildScopeLog(arguments[0].([]byte))
+				log, err := decodeStoredScopeLog(arguments[0])
 				if err != nil {
 					return nil, err
 				}
@@ -162,11 +162,11 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		}
 		os.Exit(commandCrashExit)
 	}
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER waiting_child_cancel_crash BEFORE UPDATE ON execution_trees
-		WHEN NEW.session_id = '%s' AND EXISTS (SELECT 1 FROM runs WHERE run_id = '%s' AND outcome = 'canceled')
+	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER waiting_child_cancel_crash BEFORE INSERT ON execution_log
+		WHEN EXISTS (SELECT 1 FROM runs WHERE run_id = '%s' AND outcome = 'canceled')
 		BEGIN SELECT test_crash_waiting_child_cancel(
-			(`+testScopeBatches+` WHERE root_id=OLD.root_id), (SELECT active_segment_id FROM runs WHERE run_id = '%s')
-		); END`, session.ID, marker.ChildID, marker.RootID))
+			(`+selectScopeLog+earlierEntries+`), (SELECT active_segment_id FROM runs WHERE run_id = '%s')
+		); END`, marker.ChildID, marker.RootID))
 	request := saveCancelRequest(t, os.Getenv(waitingChildMarkerEnv), cancelRequest(t, api, marker.ChildID, waitingChildRecoveryReason))
 	reply, err := stopRun(ctx, host, request, stopKey(waitingChildRecoveryKey))
 	t.Fatalf("cancellation did not reach the %s cut: %+v, %v", cut, reply, err)
@@ -256,23 +256,21 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	}
 }
 
-const testScopeBatches = `SELECT CAST(json_group_array(json(CAST(batch AS TEXT)) ORDER BY sequence) AS BLOB) FROM execution_tree_commits`
-const testSessionScopeBatches = testScopeBatches + ` WHERE root_id IN (SELECT root_id FROM execution_trees WHERE session_id = NEW.session_id)`
+// selectScopeLog reads one log in the form that Scope decodes.
+const selectScopeLog = `SELECT json_object('root', entry.root_id, 'entries', json_group_array(
+	json_object('lsn', entry.position, 'epoch', entry.epoch, 'kind', entry.kind, 'body', json(entry.body)) ORDER BY entry.position)) FROM `
 
-func waitingChildScopeLog(payload []byte) (scoperun.Log, error) {
-	var batches []scoperun.Log
-	if err := json.Unmarshal(payload, &batches); err != nil {
-		return scoperun.Log{}, err
+// selectSessionScopeLog reads the log of the Session whose Run a trigger sees.
+const selectSessionScopeLog = selectScopeLog + `execution_log entry JOIN execution_trees tree USING(root_id) WHERE tree.session_id = NEW.session_id`
+
+func decodeStoredScopeLog(stored driver.Value) (scoperun.Log, error) {
+	text, ok := stored.(string)
+	if !ok {
+		return scoperun.Log{}, fmt.Errorf("the stored Scope log is %T", stored)
 	}
 	var history scoperun.Log
-	for _, batch := range batches {
-		if !history.Root.Valid() {
-			history.Root = batch.Root
-		}
-		if batch.Root != history.Root || len(batch.Entries) == 0 || batch.Entries[0].LSN != history.Head()+1 {
-			return scoperun.Log{}, scoperun.ErrInvalidLog
-		}
-		history.Entries = append(history.Entries, batch.Entries...)
+	if err := json.Unmarshal([]byte(text), &history); err != nil {
+		return scoperun.Log{}, err
 	}
 	return history, history.Validate()
 }
@@ -284,11 +282,11 @@ func readWaitingChildScopeLog(t *testing.T, home string) scoperun.Log {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	var data []byte
-	if err := db.QueryRowContext(t.Context(), testScopeBatches).Scan(&data); err != nil {
+	var stored string
+	if err := db.QueryRowContext(t.Context(), selectScopeLog+`execution_log entry`).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
-	log, err := waitingChildScopeLog(data)
+	log, err := decodeStoredScopeLog(stored)
 	if err != nil {
 		t.Fatal(err)
 	}

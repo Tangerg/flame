@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 
 	rpc "github.com/Tangerg/flame/plugins/guardrails/internal/contract"
 	"github.com/Tangerg/flame/plugins/guardrails/internal/guardrail"
@@ -13,6 +12,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 
+	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -21,10 +21,9 @@ const (
 	inputContribution  = "guardrails-input"
 )
 
-func newUnit(store *store) (backend.Unit, error) {
-	if store == nil || !store.db.Valid() {
-		return backend.Unit{}, errors.New("guardrails: private store is required")
-	}
+var policies = pluginstorage.NewState("policy", guardrail.NewPolicy(), guardrail.Restore)
+
+func newUnit(db sqlite.Database) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -37,21 +36,23 @@ func newUnit(store *store) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	replace, err := pluginstorage.CommandImplementation(store.db, contracts.Replace, classify, func(ctx context.Context, input wire.ReplaceInput) (pluginstorage.CommandPlan[guardrail.Summary], error) {
-		return store.prepareReplacement(ctx, input.ExpectedRevision, input.Phrases)
+	replace, err := pluginstorage.CommandImplementation(db, contracts.Replace, classify, func(ctx context.Context, input wire.ReplaceInput) (pluginstorage.CommandPlan[guardrail.Summary], error) {
+		return policies.Update(ctx, db, func(policy guardrail.Policy) (guardrail.Policy, error) {
+			return policy.Replace(input.ExpectedRevision, input.Phrases)
+		}, guardrail.Policy.Summary)
 	})
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	get, err := contracts.Get.ImplementQuery(func(ctx context.Context, _ struct{}) (guardrail.Summary, error) {
-		policy, err := store.read(ctx)
+		policy, err := policies.Read(ctx, db)
 		return policy.Summary(), pluginsdk.Refuse(err, classify)
 	})
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	input, err := inputMethod.ImplementQuery(func(ctx context.Context, request pluginsdk.ModelInputRequest) (chat.Request, error) {
-		projected, err := guard(ctx, store, request)
+		projected, err := guard(ctx, db, request)
 		return projected, pluginsdk.Refuse(err, classify)
 	})
 	if err != nil {
@@ -62,17 +63,17 @@ func newUnit(store *store) (backend.Unit, error) {
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{policyContribution: {replace, get}, inputContribution: {input}},
-				Receipts:      pluginstorage.Receipts(store.db),
+				Receipts:      pluginstorage.Receipts(db),
 			}, nil
 		},
 	}, nil
 }
 
-func guard(ctx context.Context, store *store, request pluginsdk.ModelInputRequest) (chat.Request, error) {
+func guard(ctx context.Context, db sqlite.Database, request pluginsdk.ModelInputRequest) (chat.Request, error) {
 	if err := request.Validate(); err != nil {
 		return chat.Request{}, err
 	}
-	policy, err := store.read(ctx)
+	policy, err := policies.Read(ctx, db)
 	if err != nil {
 		return chat.Request{}, err
 	}

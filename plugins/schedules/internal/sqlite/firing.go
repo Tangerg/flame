@@ -3,18 +3,23 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const waitingOccurrence = "capture IS NOT NULL AND due_at IS NOT NULL"
+
+var (
+	firingCapture = sqljson.New[schedule.Capture]("capture").OrNull()
+	firingRefusal = sqljson.New[protocol.FailureData]("refusal").OrNull()
+)
 
 // Firing reads one firing. An occurrence is gone once its schedule was paused
 // or deleted.
@@ -22,10 +27,10 @@ func (s *ScheduleStore) Firing(ctx context.Context, version string) (firing sche
 	state := schedule.FiringSnapshot{Version: version}
 	var dueAt sql.NullInt64
 	var firedAt int64
-	var capture, sessionID, runID, refusal sql.NullString
+	var sessionID, runID sql.NullString
 	err = s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT schedule_id, due_at, fired_at, capture, session_id, run_id, refusal FROM firings WHERE version = ?`, version).
-			Scan(&state.ScheduleID, &dueAt, &firedAt, &capture, &sessionID, &runID, &refusal)
+			Scan(&state.ScheduleID, &dueAt, &firedAt, firingCapture.Into(&state.Capture), &sessionID, &runID, firingRefusal.Into(&state.Refusal))
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return schedule.Firing{}, false, nil
@@ -40,35 +45,18 @@ func (s *ScheduleStore) Firing(ctx context.Context, version string) (firing sche
 	if runID.Valid {
 		state.Run = &schedule.RunReference{SessionID: sessionID.String, RunID: runID.String}
 	}
-	if state.Capture, err = decodeStored[schedule.Capture](capture); err == nil {
-		state.Refusal, err = decodeStored[protocol.FailureData](refusal)
-	}
-	if err == nil {
-		firing, err = schedule.RestoreFiring(state)
-	}
+	firing, err = schedule.RestoreFiring(state)
 	if err != nil {
-		return schedule.Firing{}, false, fmt.Errorf("sqlite: restore firing %q: %w", version, err)
+		return schedule.Firing{}, false, fmt.Errorf("sqlite: restore firing %q: %v", version, err)
 	}
 	return firing, true, nil
 }
 
-func decodeStored[T any](text sql.NullString) (*T, error) {
-	if !text.Valid {
-		return nil, nil
-	}
-	value := new(T)
-	return value, json.Unmarshal([]byte(text.String), value, json.RejectUnknownMembers(true))
-}
-
 func (s *ScheduleStore) Capture(ctx context.Context, firing schedule.Firing) error {
 	state := firing.Snapshot()
-	capture, err := json.Marshal(state.Capture)
-	if err != nil {
-		return err
-	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		if _, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO firings(version, schedule_id, due_at, fired_at, capture) VALUES(?,?,?,?,?)`,
-			state.Version, state.ScheduleID, nullableMillis(state.DueAt), state.FiredAt.UnixMilli(), string(capture)); err != nil {
+			state.Version, state.ScheduleID, nullableMillis(state.DueAt), state.FiredAt.UnixMilli(), firingCapture.Of(state.Capture)); err != nil {
 			return fmt.Errorf("sqlite: capture firing %q: %w", state.Version, err)
 		}
 		return nil
@@ -102,20 +90,13 @@ func (s *ScheduleStore) Pending(ctx context.Context) ([]string, error) {
 // End replaces the capture of a pending firing with what became of it.
 func (s *ScheduleStore) End(ctx context.Context, firing schedule.Firing) error {
 	state := firing.Snapshot()
-	var sessionID, runID, refusal any
+	var sessionID, runID any
 	if state.Run != nil {
 		sessionID, runID = state.Run.SessionID, state.Run.RunID
 	}
-	if state.Refusal != nil {
-		encoded, err := json.Marshal(state.Refusal)
-		if err != nil {
-			return err
-		}
-		refusal = string(encoded)
-	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
 		result, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE firings SET capture = NULL, session_id = ?, run_id = ?, refusal = ? WHERE version = ? AND capture IS NOT NULL`,
-			sessionID, runID, refusal, state.Version)
+			sessionID, runID, firingRefusal.Of(state.Refusal), state.Version)
 		if err != nil {
 			return fmt.Errorf("sqlite: end firing %q: %w", state.Version, err)
 		}

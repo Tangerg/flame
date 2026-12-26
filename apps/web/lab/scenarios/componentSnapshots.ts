@@ -211,8 +211,7 @@ export function visualPackage(
     skills: [],
     locales: [],
     themes: [],
-    diagnostics: [],
-    assets: [],
+    omissions: { fields: [], skills: [] },
     ...declarations,
   };
   return { installation, release };

@@ -29,7 +29,7 @@ from 1 to 8192 and defaults to 8192. The last page omits `nextOffset`.
 
 [`pages.db`](backend/store.go) retains the newest 32 distinct captures within
 64 MiB of encoded content. The ID binds the URL, format and exact text.
-An identical capture keeps its insertion order. Corrupt records fail
+Fetching the same page again makes it the newest one. Corrupt records fail
 verification. Eviction returns `snapshot_not_found`. Only an explicit fetch
 can contact the provider again. Searches are never archived.
 

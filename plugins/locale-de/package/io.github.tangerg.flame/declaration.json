@@ -10,13 +10,11 @@
     "fr": "Affiche Flame en allemand.",
     "de": "Zeigt Flame auf Deutsch an."
   },
-  "contributes": {
-    "locales": [
-      {
-        "tag": "de",
-        "title": "Deutsch",
-        "entry": "io.github.tangerg.flame/messages.json"
-      }
-    ]
-  }
+  "locales": [
+    {
+      "tag": "de",
+      "title": "Deutsch",
+      "entry": "io.github.tangerg.flame/messages.json"
+    }
+  ]
 }

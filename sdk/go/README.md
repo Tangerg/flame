@@ -41,6 +41,7 @@ original-command recovery.
 | Make typed calls or issue a registered unary query as JSON | `client`, `protocol` |
 | Declare a backend, capability, Tool or model role | [plugin](plugin/README.md), `plugin/backend`, `plugin/contract` |
 | Commit a plugin change with its original receipt | [plugin/sqlite](plugin/sqlite/README.md) |
+| Keep a Go value as a JSON document in a SQLite column | `sqljson` |
 | Identify an installed contribution and its invocation scope | `extension` |
 | Present a built-in Tool result or edit a structured answer | `builtin`, `question` |
 | Select a model and its options | [model](model/README.md) |

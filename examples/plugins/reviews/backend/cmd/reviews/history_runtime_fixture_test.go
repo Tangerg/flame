@@ -49,8 +49,8 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 		_, err := store.db.Executor(ctx).ExecContext(ctx, `WITH RECURSIVE ids(n) AS (
     SELECT 2 UNION ALL SELECT n+1 FROM ids WHERE n < ?
 )
-INSERT INTO commands (id,method,business_input_json,reply)
-SELECT 'history-' || n, method, business_input_json, reply FROM ids, commands WHERE id='history-1'`, history)
+INSERT INTO commands (id,method,input_digest,reply)
+SELECT 'history-' || n, method, input_digest, reply FROM ids, commands WHERE id='history-1'`, history)
 		return err
 	})
 	if err != nil {

@@ -139,7 +139,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		Counter:     i.counter,
 		PreCompact:  preCompact,
 	}
-	if len(i.session.composition.inputs) > 0 {
+	if len(i.session.composition.Inputs) > 0 {
 		input.Counter = nil
 	} else {
 		countable := contextView.compose(candidate)
@@ -176,11 +176,11 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 	if err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	if len(contextView.tail) > 0 || len(i.session.composition.inputs) > 0 {
+	if len(contextView.tail) > 0 || len(i.session.composition.Inputs) > 0 {
 		prepared.Request = &interaction.Input{Messages: validation.Messages, Options: validation.Options}
 	}
 	estimate := result.EstimatedTokens()
-	if len(i.session.composition.inputs) > 0 {
+	if len(i.session.composition.Inputs) > 0 {
 		estimate, err = model.EstimateRequestTokens(validation)
 		if err != nil {
 			return interaction.PreparedContext{}, err
@@ -291,10 +291,10 @@ func sameInteractionMessages(left, right []corechat.Message) (bool, error) {
 var _ interaction.ContextPreparer = (*interactionModelContextReducer)(nil)
 
 func (i *interactionModelContextReducer) prepareInput(calling context.Context, request *corechat.Request) (*corechat.Request, error) {
-	if len(i.session.composition.inputs) == 0 {
+	if len(i.session.composition.Inputs) == 0 {
 		return request, i.session.selectedChat.AdmitInput(request)
 	}
-	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.composition.inputs, i.start.ModelSelection, request)
+	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.composition.Inputs, i.start.ModelSelection, request)
 	if err != nil {
 		return nil, err
 	}

@@ -5,34 +5,24 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// ContributionSource is a contribution as one release of its plugin declares it.
 type ContributionSource struct {
-	Installation   identity.InstallationID
-	Release        framevalue.Digest
-	Contribution   ContributionID
-	Contract       string
-	ContractDigest framevalue.Digest
+	Installation   identity.InstallationID `json:"installation"`
+	Release        framevalue.Digest       `json:"release"`
+	Contribution   ContributionID          `json:"contribution"`
+	Contract       string                  `json:"contract"`
+	ContractDigest framevalue.Digest       `json:"contractDigest"`
 }
 
-func (s ContributionSource) Match(release Release) (Contribution, *plugincontract.Capability, error) {
-	if release.Digest() != s.Release {
-		return Contribution{}, nil, ErrStale
-	}
+func (s ContributionSource) Match(release Release) (Contribution, error) {
 	declared, found := release.Contribution(s.Contribution)
-	if !found || declared.Contract.Digest() != s.ContractDigest {
-		return Contribution{}, nil, ErrStale
+	if !found || SourceOf(s.Installation, release, declared) != s {
+		return Contribution{}, ErrStale
 	}
-	contract, err := plugincontract.ParseCapability(declared.Contract.Bytes())
-	if err != nil {
-		return Contribution{}, nil, err
-	}
-	if contract.Config().Reference != s.Contract {
-		return Contribution{}, nil, ErrStale
-	}
-	return declared, contract, nil
+	return declared, nil
 }
 
 func (s ContributionSource) Validate() error {
@@ -47,19 +37,33 @@ func (s ContributionSource) Member() extension.ContributionSource {
 	return extension.ContributionSource{InstallationID: s.Installation.String(), Release: s.Release.String(), Contribution: s.Contribution.String()}
 }
 
+func (s ContributionSource) Dependency() Dependency {
+	return Dependency{InstallationID: s.Installation, Digest: s.Release}
+}
+
 func (s ContributionSource) Choice() BindingChoice {
 	return BindingChoice{Installation: s.Installation, Contribution: s.Contribution, ContractDigest: s.ContractDigest}
 }
 
-func SourceOf(id identity.InstallationID, release Release, declaration Contribution, contract *plugincontract.Capability) ContributionSource {
-	return ContributionSource{Installation: id, Release: release.Digest(), Contribution: declaration.ID, Contract: contract.Config().Reference, ContractDigest: declaration.Contract.Digest()}
+func SourceOf(id identity.InstallationID, release Release, declaration Contribution) ContributionSource {
+	return ContributionSource{
+		Installation: id, Release: release.Digest(), Contribution: declaration.ID,
+		Contract: declaration.Contract.Config().Reference, ContractDigest: declaration.Contract.Identity().Digest(),
+	}
+}
+
+func PointSourceOf(id identity.InstallationID, release Release, value PointValue) ContributionSource {
+	return ContributionSource{
+		Installation: id, Release: release.Digest(), Contribution: value.ID,
+		Contract: value.Contract.Definition().Reference, ContractDigest: value.Contract.Identity().Digest(),
+	}
 }
 
 func (s ContributionSource) Active(snapshot Snapshot) (Contribution, error) {
 	if s.Installation != snapshot.Installation.ID() {
 		return Contribution{}, ErrStale
 	}
-	declared, _, err := s.Match(snapshot.Selected)
+	declared, err := s.Match(snapshot.Selected)
 	if err != nil {
 		return Contribution{}, err
 	}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,10 +15,15 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	"github.com/Tangerg/frame/runtime/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const reviewWorkSchema = `CREATE TABLE IF NOT EXISTS review_work (scope TEXT PRIMARY KEY, snapshot TEXT NOT NULL CHECK(json_valid(snapshot)))`
+var (
+	storedReview     = sqljson.New[reviewSnapshot]("snapshot")
+	reviewWorkSchema = `CREATE TABLE IF NOT EXISTS review_work (scope TEXT PRIMARY KEY, ` + storedReview.Definition() + `)`
+)
 
 const (
 	maxReviewVersions   = 32
@@ -98,31 +102,26 @@ func (s reviewSnapshot) view(pull wire.PullRequest, selected int) wire.ReviewWor
 	return view
 }
 
-func encodeReviewSnapshot(snapshot reviewSnapshot) ([]byte, error) {
-	raw, err := json.Marshal(snapshot)
+func (s reviewSnapshot) checkCapacity() error {
+	document, err := framevalue.EncodeJSON(s)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if len(raw) > maxReviewWorkBytes {
-		return nil, refused(refusalNotAllowed, "review work storage capacity reached")
+	if len(document.String()) > maxReviewWorkBytes {
+		return refused(refusalNotAllowed, "review work storage capacity reached")
 	}
-	return raw, nil
+	return nil
 }
 
-func (s *store) saveReviewSnapshot(ctx context.Context, scope string, raw []byte) error {
-	_, err := s.db.Executor(ctx).ExecContext(ctx,
-		`INSERT INTO review_work(scope,snapshot) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET snapshot=excluded.snapshot`, scope, string(raw))
+func (s *store) saveReviewSnapshot(ctx context.Context, scope string, snapshot reviewSnapshot) error {
+	_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT OR REPLACE INTO review_work(scope,snapshot) VALUES(?,?)`, scope, storedReview.Of(snapshot))
 	return err
 }
 
 func (s *store) reviewSnapshot(ctx context.Context, scope string) (reviewSnapshot, error) {
 	var snapshot reviewSnapshot
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		var raw string
-		if err := reader.QueryRowContext(ctx, `SELECT snapshot FROM review_work WHERE scope=?`, scope).Scan(&raw); err != nil {
-			return err
-		}
-		return json.Unmarshal([]byte(raw), &snapshot, json.RejectUnknownMembers(true))
+		return reader.QueryRowContext(ctx, `SELECT snapshot FROM review_work WHERE scope=?`, scope).Scan(storedReview.Into(&snapshot))
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return reviewSnapshot{}, nil
@@ -375,12 +374,11 @@ func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invoc
 			return empty, err
 		}
 		snapshot.Version++
-		encoded, err := encodeReviewSnapshot(snapshot)
-		if err != nil {
+		if err := snapshot.checkCapacity(); err != nil {
 			return empty, err
 		}
 		return storage.NewCommandPlan(snapshot.view(pull, selected), func(ctx context.Context) error {
-			return c.store.saveReviewSnapshot(ctx, scope, encoded)
+			return c.store.saveReviewSnapshot(ctx, scope, snapshot)
 		})
 	})
 	if err == nil && (input.Follow != nil || input.Revision == "" && input.Finding == nil && input.Decision == nil) {

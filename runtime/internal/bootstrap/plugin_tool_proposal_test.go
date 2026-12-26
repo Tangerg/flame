@@ -41,7 +41,7 @@ func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace s
 	installed := r.installAndInspect(source, fixtureCommandKey("install-"+mode))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-"+mode))
 	installed = r.pluginInstallation(installed.ID)
-	if len(installed.Details.Diagnostics) != 0 || installed.Details.Backend == nil || len(installed.Details.Contributions) != 1 {
+	if installed.Details.Backend == nil || len(installed.Details.Contributions) != 1 {
 		t.Fatalf("public contributor package was not admitted: %+v", installed.Selected)
 	}
 	r.awaitBackend(installed.ID, protocol.BackendRunning)

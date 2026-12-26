@@ -25,11 +25,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 	})
 	err := modernsqlite.RegisterScalarFunction("test_gate_natural_exit_before_cancel", 1,
 		func(_ *modernsqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-			payload, ok := args[0].([]byte)
-			if !ok {
-				return nil, errors.New("the Run transaction had no Scope head")
-			}
-			history, err := waitingChildScopeLog(payload)
+			history, err := decodeStoredScopeLog(args[0])
 			if err != nil || !scopeRootCompleted(history) {
 				return nil, errors.Join(err, errors.New("the Scope root did not complete in the Run transaction"))
 			}
@@ -67,10 +63,10 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForSignal(t, entered, "the original Run's model")
-	questionCrashDatabase(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF outcome ON runs
+	questionCrashDatabase(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF ending ON runs
 		WHEN NEW.outcome = 'completed'
 		BEGIN SELECT test_gate_natural_exit_before_cancel(
-			(`+testSessionScopeBatches+`)
+			(`+selectSessionScopeLog+`)
 		); END`)
 	request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
 	close(finish)

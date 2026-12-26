@@ -1,6 +1,5 @@
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import type { PluginDiagnostic } from "@flame/runtime-client/wire";
 import { Facts, FormField, Notice, Select, type SelectOption } from "@flame/ui";
 import type { PluginError } from "@/extensions/errors";
 import { usePluginCatalog, type PackageOperations } from "@/features/plugins/adapters/packages";
@@ -9,7 +8,7 @@ import {
   followedCatalog,
   followUpdates,
 } from "@/features/plugins/adapters/pluginTasks";
-import { useLocale, useT, type Translate } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { PluginErrors } from "./PluginErrors";
 import { PluginInternals } from "./PluginInternals";
@@ -92,11 +91,6 @@ function UpdatePolicy({
   );
 }
 
-function diagnosticText(t: Translate, { kind, code, componentId }: PluginDiagnostic): string {
-  const component = t(`plugins.component.${kind}`, { name: componentId ?? "" });
-  return t(`plugins.diagnostic.${code}`, { component });
-}
-
 export function PluginDetails({
   plugin,
   operations,
@@ -112,12 +106,13 @@ export function PluginDetails({
   const locale = useLocale();
   const { installation, isOwn } = plugin;
   const { release, selected, source } = installation;
+  const { omissions } = release;
   const list = new Intl.ListFormat(locale);
   return (
     <>
-      {release.diagnostics.map((diagnostic, index) => (
-        <Notice key={index} status="warning">
-          {diagnosticText(t, diagnostic)}
+      {omissions.skills.map(({ name, reason }) => (
+        <Notice key={name} status="warning">
+          {t("plugins.omittedSkill", { name, reason })}
         </Notice>
       ))}
       <Facts
@@ -136,6 +131,10 @@ export function PluginDetails({
               : null,
           ],
           [t("plugins.isolation"), selected.isolated ? t("plugins.isolated") : null],
+          [
+            t("plugins.ignoredFields"),
+            omissions.fields.length > 0 ? list.format(omissions.fields) : null,
+          ],
         ]}
       />
       <UpdatePolicy plugin={plugin} operations={operations} isHeld={isHeld} />

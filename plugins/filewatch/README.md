@@ -55,7 +55,7 @@ none will start, such as an unavailable model or a target Session that was
 deleted or works in another folder now. Until then the observation is pending. A
 busy target Session, a paused project or an unreachable Runtime only delays it.
 The `dispatchError` of the status names the reason, unless the Session is just
-busy. Use a fresh plugin store for this schema.
+busy.
 
 The [store](backend/store.go) keeps up to 32 pending observations and 256 in
 total. It prunes the oldest ended ones first. At capacity, observation stops

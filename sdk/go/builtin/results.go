@@ -50,7 +50,7 @@ const (
 	Moved    ChangeStatus = "moved"
 )
 
-func (ChangeStatus) Values() []string {
+func (ChangeStatus) JSONSchemaEnum() []string {
 	return []string{string(Added), string(Deleted), string(Modified), string(Moved)}
 }
 
@@ -80,7 +80,7 @@ const (
 	ScriptCanceled            ScriptStatus = "canceled"
 )
 
-func (ScriptStatus) Values() []string {
+func (ScriptStatus) JSONSchemaEnum() []string {
 	return []string{
 		string(ScriptCompleted), string(ScriptFailed), string(ScriptTimedOut),
 		string(ScriptCallLimitExceeded), string(ScriptOutputLimitExceeded), string(ScriptResultLimitExceeded),
@@ -112,7 +112,7 @@ const (
 	ScriptCallNotDispatched ScriptCallStatus = "notDispatched"
 )
 
-func (ScriptCallStatus) Values() []string {
+func (ScriptCallStatus) JSONSchemaEnum() []string {
 	return []string{
 		string(ScriptCallSucceeded), string(ScriptCallFailed), string(ScriptCallRejected),
 		string(ScriptCallUnconfirmed), string(ScriptCallNotDispatched),

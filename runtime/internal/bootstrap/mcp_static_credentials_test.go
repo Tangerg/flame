@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -124,9 +123,14 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload := fmt.Appendf(nil, `{"config":{"clientId":"fixture","authUrl":%q,"tokenUrl":%q,"redirectUrl":%q},"token":{"accessToken":%q,"tokenType":"Bearer"}}`,
-		upstream.URL+"/authorize", upstream.URL+"/token", upstream.URL+"/callback", accessToken)
-	if _, err := credentials.CommitOAuthGrant(ctx, target.Name, claim, payload); err != nil {
+	granted := mcpserver.OAuthSession{
+		Client: mcpserver.OAuthClient{
+			ID: "fixture", Authentication: mcpserver.OAuthAuthenticationDetected,
+			AuthorizationURL: upstream.URL + "/authorize", TokenURL: upstream.URL + "/token", RedirectURL: upstream.URL + "/callback",
+		},
+		Token: mcpserver.OAuthToken{Access: accessToken, Type: "Bearer"},
+	}
+	if _, err := credentials.CommitOAuthGrant(ctx, target.Name, claim, granted); err != nil {
 		t.Fatal(err)
 	}
 	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "connect-with-issued-grant")

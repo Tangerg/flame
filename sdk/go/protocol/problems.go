@@ -109,7 +109,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrGoalExists, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrGoalLocked, rpcDomain, RecoverReview),
 	declaredProblem(ErrGoalStale, rpcDomain, RecoverRefresh),
-	declaredProblem(ErrGrantRequired, rpcDomain, RecoverReauthorize),
 	declaredProblem(ErrHooksInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrIdentityConflict, rpcDomain, RecoverReview),
 	declaredProblem(ErrInputInvalid, rpcDomain, RecoverFix),

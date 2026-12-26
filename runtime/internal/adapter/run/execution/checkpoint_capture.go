@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
@@ -54,12 +53,8 @@ func (i *interactionSession) captureCheckpointPayload(
 	if err != nil {
 		return nil, err
 	}
-	var provider *modeladapter.ProviderCapture
-	if capture, found := i.selectedChat.Capture(); found {
-		provider = &capture
-	}
 	wire := interactionCheckpointPayloadWire{
-		Composition:  i.composition.wire(),
+		Composition:  i.composition,
 		ToolGroups:   toolGroups,
 		ToolCalls:    recoverable,
 		Options:      new(executionOptions(i.start.ModelSelection, i.start.Options)),
@@ -69,17 +64,13 @@ func (i *interactionSession) captureCheckpointPayload(
 	if i.start.RestrictedTools != nil {
 		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())
 	}
-	wire.ModelProvider, err = encodeModelProvider(provider)
-	if err != nil {
-		return nil, err
+	if capture, found := i.selectedChat.Capture(); found {
+		wire.ModelProvider = &capture
 	}
 	wire.Contexts, err = encodeInteractionModelContexts(i.calibrations.checkpoint(), handoff.Processes)
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction model contexts: %w", err)
 	}
-	wire.PendingInputs, err = encodeInteractionPendingInputs(pendingInputs)
-	if err != nil {
-		return nil, fmt.Errorf("execution: encode pending Interaction inputs: %w", err)
-	}
+	wire.PendingInputs = encodeInteractionPendingInputs(pendingInputs)
 	return wire.encode()
 }

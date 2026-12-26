@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -8,8 +9,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type ContributionID string
@@ -28,18 +27,21 @@ func (id ContributionID) Validate() error {
 	return nil
 }
 
+// Contribution is one implementation of a contract. Contracts are the same if
+// their identities are.
 type Contribution struct {
-	ModelProviders []string
-	Background     bool
-	ID             ContributionID
-	Contract       framevalue.JSON
-	Requires       []Requirement
+	ID       ContributionID             `json:"id"`
+	Contract *plugincontract.Capability `json:"contract"`
+	// ModelProviders are the providers that a model adapter serves.
+	ModelProviders []string      `json:"modelProviders,omitzero"`
+	Background     bool          `json:"background,omitzero"`
+	Requires       []Requirement `json:"requires,omitzero"`
 }
 
 type Requirement struct {
-	ID       ContributionID
-	Contract framevalue.JSON
-	Optional bool
+	ID       ContributionID             `json:"id"`
+	Contract *plugincontract.Capability `json:"contract"`
+	Optional bool                       `json:"optional,omitzero"`
 }
 
 func (c Contribution) clone() Contribution {
@@ -48,94 +50,90 @@ func (c Contribution) clone() Contribution {
 	return c
 }
 
-func (b *Builder) AdmitContribution(value Contribution) error {
-	value = value.clone()
-	if err := value.ID.Validate(); err != nil {
+func (c Contribution) name() string { return c.ID.String() }
+
+func (d *Declaration) admitContribution(c *Contribution) error {
+	if err := validateDeclarationID(c.name()); err != nil {
 		return err
 	}
-	contract, err := plugincontract.ParseCapability(value.Contract.Bytes())
-	if err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "invalid contribution contract: %v", err)
+	if c.Contract == nil {
+		return errors.New("it has no contract")
 	}
-	value.Contract = contract.Identity()
-	if err := admitModelProviders(value.ModelProviders, contract); err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "contribution %q: %v", value.ID, err)
+	if d.Backend == nil {
+		return errors.New("the plugin has no backend that serves it")
 	}
-	seen := make(map[ContributionID]bool, len(value.Requires))
-	for i, requirement := range value.Requires {
-		if err := requirement.ID.Validate(); err != nil {
-			return err
+	if err := c.admitModelProviders(); err != nil {
+		return err
+	}
+	if err := admitEach("requirement", c.Requires, Requirement.name, (*Requirement).admit); err != nil {
+		return err
+	}
+	if !c.Background {
+		return nil
+	}
+	if d.Backend.OnDemand {
+		return errors.New("an on-demand backend does no background work")
+	}
+	for _, other := range d.Contributions {
+		if other.Background && other.ID != c.ID {
+			return fmt.Errorf("the background work is already %q", other.ID)
 		}
-		if seen[requirement.ID] {
-			return refuse(DiagnosticInvalidDependencies, "duplicate dependency %q", requirement.ID)
-		}
-		seen[requirement.ID] = true
-		required, err := plugincontract.ParseCapability(requirement.Contract.Bytes())
-		if err != nil {
-			return refuse(DiagnosticInvalidDependencies, "invalid dependency %q contract: %v", requirement.ID, err)
-		}
-		value.Requires[i].Contract = required.Identity()
 	}
-	if slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool { return current.ID == value.ID }) {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate contribution %q", value.ID)
-	}
-	if slices.ContainsFunc(b.declaration.PointValues, func(current PointValue) bool { return current.ID == value.ID }) {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate contribution %q", value.ID)
-	}
-	if b.declaration.Backend == nil {
-		return refuse(DiagnosticInvalidDependencies, "contribution %q has no backend that serves it", value.ID)
-	}
-	if b.declaration.Backend.OnDemand && value.Background {
-		return refuse(DiagnosticInvalidDeclaration, "contribution %q is background work of an on-demand backend", value.ID)
-	}
-	if value.Background && slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool { return current.Background }) {
-		return refuse(DiagnosticInvalidDeclaration, "contribution %q is not the only background work", value.ID)
-	}
-	b.declaration.Contributions = append(b.declaration.Contributions, value)
 	return nil
+}
+
+func (r Requirement) name() string { return r.ID.String() }
+
+func (r *Requirement) admit() error {
+	if r.Contract == nil {
+		return errors.New("it has no contract")
+	}
+	return validateDeclarationID(r.name())
+}
+
+func (r Requirement) same(other Requirement) bool {
+	return r.ID == other.ID && r.Optional == other.Optional && r.Contract.Identity() == other.Contract.Identity()
 }
 
 func (r Release) Contribution(id ContributionID) (Contribution, bool) {
-	index := slices.IndexFunc(r.declaration.Contributions, func(value Contribution) bool { return value.ID == id })
-	if index < 0 {
-		return Contribution{}, false
-	}
-	return r.declaration.Contributions[index].clone(), true
+	contribution, found := r.declaration.contribution(id)
+	return contribution.clone(), found
 }
 
-func admitModelProviders(providers []string, contract *plugincontract.Capability) error {
-	config := contract.Config()
+func (c *Contribution) admitModelProviders() error {
+	config := c.Contract.Config()
 	if _, reserved := extension.ProviderFromRole(config.Reference); reserved {
-		return fmt.Errorf("model provider selection roles are reserved for the model adapter contract")
+		return fmt.Errorf("the contract %s is a role of a model adapter", config.Reference)
 	}
 	if config.Reference != extension.ModelProviderContract {
-		if len(providers) != 0 {
-			return fmt.Errorf("model provider scopes require the model adapter contract")
+		if len(c.ModelProviders) != 0 {
+			return errors.New("only a model adapter names model providers")
 		}
 		return nil
 	}
-	if config.Composition != plugincontract.Selection || len(providers) == 0 {
-		return fmt.Errorf("model adapter requires explicit provider scopes")
+	if config.Composition != plugincontract.Selection || len(c.ModelProviders) == 0 {
+		return errors.New("a model adapter is a selection and names the providers that it serves")
 	}
-	slices.Sort(providers)
-	for i, id := range providers {
+	slices.Sort(c.ModelProviders)
+	for i, id := range c.ModelProviders {
 		if err := flamemodel.ValidateProviderIdentity(id); err != nil {
 			return err
 		}
-		if i > 0 && providers[i-1] == id {
-			return fmt.Errorf("duplicate model provider scope %q", id)
+		if i > 0 && c.ModelProviders[i-1] == id {
+			return fmt.Errorf("the model provider %q is named twice", id)
 		}
 	}
 	return nil
 }
 
+// SelectionRoles are the roles that a person can choose the contribution for.
 func (c Contribution) SelectionRoles() []string {
+	config := c.Contract.Config()
+	if config.Composition != plugincontract.Selection {
+		return nil
+	}
 	if len(c.ModelProviders) == 0 {
-		contract, err := plugincontract.ParseCapability(c.Contract.Bytes())
-		if err != nil || contract.Config().Composition != plugincontract.Selection {
-			return nil
-		}
-		return []string{contract.Config().Reference}
+		return []string{config.Reference}
 	}
 	roles := make([]string, 0, len(c.ModelProviders))
 	for _, provider := range c.ModelProviders {

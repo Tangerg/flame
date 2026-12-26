@@ -109,7 +109,7 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 		t.Fatalf("failed publication changed the document: %+v, %v", summaries, err)
 	}
 	if err := reopened.db.RunInTx(t.Context(), func(ctx context.Context) error {
-		_, err := reopened.db.Executor(ctx).ExecContext(ctx, `UPDATE documents SET source='{"content":{}}'`)
+		_, err := reopened.db.Executor(ctx).ExecContext(ctx, `UPDATE documents SET source=json_set(source,'$.chunkEnds',json('[]'))`)
 		return err
 	}); err != nil {
 		t.Fatal(err)

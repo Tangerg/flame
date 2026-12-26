@@ -2,10 +2,8 @@ package packagefile
 
 import (
 	"encoding/json/jsontext"
-	json "encoding/json/v2"
-	"errors"
 	"fmt"
-	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,96 +20,59 @@ func ValidName(name string) bool {
 	return len(name) <= 64 && namePattern.MatchString(name) && !strings.Contains(name, "--") && !strings.Contains(name, "..")
 }
 
+// Manifest is the plugin.json of the Agent Plugins standard.
 type Manifest struct {
-	Name          string
-	Version       string
-	Description   string
-	Extensions    jsontext.Value
-	UnknownFields []string
+	Schema      string   `json:"$schema"`
+	Name        string   `json:"name"`
+	Version     string   `json:"version,omitzero"`
+	Description string   `json:"description,omitzero"`
+	Homepage    string   `json:"homepage,omitzero"`
+	Repository  string   `json:"repository,omitzero"`
+	License     string   `json:"license,omitzero"`
+	Keywords    []string `json:"keywords,omitzero"`
+	Author      *Author  `json:"author,omitzero"`
+	// Extensions go by the namespace that defines them.
+	Extensions map[string]jsontext.Value `json:"extensions,omitzero"`
+
+	// UnknownFields are not in the standard, which has a client report them and
+	// go on without them.
+	UnknownFields []string `json:"-"`
+}
+
+type Author struct {
+	Name  string `json:"name,omitzero"`
+	Email string `json:"email,omitzero"`
+	URL   string `json:"url,omitzero"`
 }
 
 func ParseManifest(body []byte) (Manifest, error) {
-	var fields map[string]jsontext.Value
-	if err := json.Unmarshal(body, &fields); err != nil {
-		return Manifest{}, fmt.Errorf("manifest object: %w", err)
+	var members map[string]jsontext.Value
+	if err := framevalue.DecodeValue(body, &members, ManifestName); err != nil {
+		return Manifest{}, err
 	}
-	if fields == nil {
-		return Manifest{}, errors.New("manifest must be a JSON object")
+	fields := framevalue.Fields(reflect.TypeFor[Manifest]())
+	var unknown []string
+	for name := range members {
+		if !slices.ContainsFunc(fields, func(field framevalue.Field) bool { return field.Name == name }) {
+			unknown = append(unknown, name)
+			delete(members, name)
+		}
+	}
+	slices.Sort(unknown)
+	defined, err := framevalue.EncodeJSON(members)
+	if err != nil {
+		return Manifest{}, err
 	}
 	var manifest Manifest
-	var schema, metadata string
-	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		raw := fields[name]
-		var err error
-		switch name {
-		case "$schema":
-			err = readText(raw, &schema)
-		case "name":
-			err = readText(raw, &manifest.Name)
-		case "version":
-			err = readText(raw, &manifest.Version)
-		case "description":
-			err = readText(raw, &manifest.Description)
-		case "homepage", "repository", "license":
-			err = readText(raw, &metadata)
-		case "keywords":
-			err = validateKeywords(raw)
-		case "author":
-			err = validateAuthor(raw)
-		case "extensions":
-			manifest.Extensions = raw
-		default:
-			manifest.UnknownFields = append(manifest.UnknownFields, name)
-		}
-		if err != nil {
-			return Manifest{}, fmt.Errorf("manifest field %q: %w", name, err)
-		}
+	if err := framevalue.DecodeValue(defined.Bytes(), &manifest, ManifestName); err != nil {
+		return Manifest{}, err
 	}
-	if schema != ManifestSchema {
-		return Manifest{}, fmt.Errorf("unsupported manifest schema %q", schema)
+	if manifest.Schema != ManifestSchema {
+		return Manifest{}, fmt.Errorf("%s: unsupported manifest schema %q", ManifestName, manifest.Schema)
 	}
 	if !ValidName(manifest.Name) {
-		return Manifest{}, fmt.Errorf("invalid package name %q", manifest.Name)
+		return Manifest{}, fmt.Errorf("%s: invalid package name %q", ManifestName, manifest.Name)
 	}
+	manifest.UnknownFields = unknown
 	return manifest, nil
-}
-
-func validateKeywords(raw jsontext.Value) error {
-	var keywords []string
-	if err := framevalue.DecodeValue(raw, &keywords, "plugin declaration"); err != nil {
-		return fmt.Errorf("manifest keywords: %w", err)
-	}
-	if keywords == nil {
-		return errors.New("invalid keywords")
-	}
-	return nil
-}
-
-func validateAuthor(raw jsontext.Value) error {
-	var author map[string]jsontext.Value
-	if err := json.Unmarshal(raw, &author); err != nil {
-		return fmt.Errorf("manifest author: %w", err)
-	}
-	if author == nil {
-		return errors.New("invalid author")
-	}
-	for field, value := range author {
-		switch field {
-		case "name", "email", "url":
-			var text string
-			if err := readText(value, &text); err != nil {
-				return fmt.Errorf("author field %q: %w", field, err)
-			}
-		default:
-			return fmt.Errorf("invalid author field %q", field)
-		}
-	}
-	return nil
-}
-
-func readText(raw jsontext.Value, target *string) error {
-	if raw.Kind() != '"' {
-		return errors.New("expected text")
-	}
-	return json.Unmarshal(raw, target)
 }

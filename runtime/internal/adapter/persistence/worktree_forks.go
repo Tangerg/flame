@@ -12,7 +12,7 @@ import (
 )
 
 func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, plan sessions.ForkPlan) error {
-	history, err := encodeForkHistory(plan)
+	history, err := newForkHistory(plan)
 	if err != nil {
 		return fmt.Errorf("sqlite: freeze fork history: %w", err)
 	}
@@ -29,7 +29,7 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 		row, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_worktree_forks(
 			checkout_id, checkout_path, source_id, source_path, repository, base, patch, writer_id, receipt_key, history
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
-			tree.ID, tree.Path, tree.SourceID, tree.Source, tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, history)
+			tree.ID, tree.Path, tree.SourceID, tree.Source, tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, stagedFork.Of(history))
 		if err != nil {
 			return fmt.Errorf("sqlite: admit worktree fork: %w", err)
 		}
@@ -100,19 +100,15 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 	err := s.tx(ctx, func(tx context.Context) error {
 		// The draft is consumed in the transaction that makes the child and
 		// its receipt visible. The source Session can change after admission.
-		var encoded []byte
+		var draft forkHistory
 		err := s.db.connection(tx).QueryRowContext(tx,
 			`DELETE FROM pending_worktree_forks WHERE receipt_key = ? AND writer_id = ? RETURNING history`,
-			intent.Receipt.Key, intent.WriteID).Scan(&encoded)
+			intent.Receipt.Key, intent.WriteID).Scan(stagedFork.Into(&draft))
 		if err != nil {
 			return err
 		}
 		payload := refusal
 		if len(refusal) == 0 {
-			var draft forkHistory
-			if err := decodeStoredJSON(encoded, &draft); err != nil {
-				return fmt.Errorf("sqlite: decode admitted fork history: %w", err)
-			}
 			history, plan, err := draft.restore(bound)
 			if err != nil {
 				return err

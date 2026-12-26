@@ -3,7 +3,6 @@ package plugins
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -23,7 +22,7 @@ func (c *Coordinator) Stage(ctx context.Context, target InstallationTarget, inpu
 	}
 	candidate, err := c.sources.Acquire(ctx, input)
 	if err != nil {
-		return fmt.Errorf("%w: %w", plugin.ErrPackage, err)
+		return err
 	}
 	defer finishCandidate(ctx, candidate, target.ID, &err)
 	staged, err := before.Installation.Stage(before.Selected, candidate.Release(), input.Source)

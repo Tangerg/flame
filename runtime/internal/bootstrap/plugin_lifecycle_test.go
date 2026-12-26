@@ -134,7 +134,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		independent.must(delivery.PluginsUninstall, independent.retiredInstallation(added.ID), fixtureCommandKey("remove-independent"))
 	})
 	blocked := fixture.invoke(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("select-while-waiting"))
-	if !errors.Is(blocked.Failure, protocol.ErrReleaseUnavailable) {
+	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting dependency switch: %v", blocked.Failure)
 	}
 	fixture = reopenPluginRuntime(t, fixture, &cfg)
@@ -143,7 +143,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		t.Fatal("cold replay created another installation")
 	}
 	blocked = fixture.invoke(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("select-after-restart"))
-	if !errors.Is(blocked.Failure, protocol.ErrReleaseUnavailable) {
+	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("cold waiting dependency switch: %v", blocked.Failure)
 	}
 

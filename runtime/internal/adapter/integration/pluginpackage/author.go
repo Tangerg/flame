@@ -12,11 +12,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 
 	"github.com/Tangerg/frame/runtime/distribution"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -32,39 +34,52 @@ func supportsNative(target plugin.Target) bool {
 	return slices.Contains(nativeOperatingSystems, target.OS) && slices.Contains(nativeArchitectures, target.Arch)
 }
 
-func BuildRelease(ctx context.Context, source string, target plugin.Target, archive io.Writer, hasQuery func(string) bool) (_ distribution.Release, err error) {
+// BuildRelease gives the package in source the manifest that makes it a release.
+// The author learns of everything that Runtime would leave out of it.
+func BuildRelease(ctx context.Context, source string, target plugin.Target, archive io.Writer, hasQuery func(string) bool) (_ plugin.Release, err error) {
 	if !filepath.IsAbs(source) || archive == nil {
-		return distribution.Release{}, plugin.ErrInvalid
+		return plugin.Release{}, plugin.ErrInvalid
 	}
 	root, err := os.OpenRoot(source)
 	if err != nil {
-		return distribution.Release{}, err
+		return plugin.Release{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	declaration, err := readDeclaration(ctx, authoredFiles(root), hasQuery)
+	contents, err := readContents(ctx, authoredFiles(root), hasQuery)
 	if err != nil {
-		return distribution.Release{}, err
+		return plugin.Release{}, err
 	}
-	projection, err := plugins.ProjectFrameworkDeclaration(declaration, nil)
-	if err != nil {
-		return distribution.Release{}, err
+	if err := contents.complete(); err != nil {
+		return plugin.Release{}, plugin.Refuse(err)
 	}
-	manifest, err := authorManifest(declaration, projection, target)
+	manifest, err := authorManifest(contents.declaration, contents.modules, target)
 	if err != nil {
-		return distribution.Release{}, err
+		return plugin.Release{}, err
 	}
 	manifest.Artifacts, err = inventoryArtifacts(ctx, root, manifest)
 	if err != nil {
-		return distribution.Release{}, err
+		return plugin.Release{}, err
 	}
-	release, err := distribution.Build(ctx, source, manifest, archive)
+	built, err := distribution.Build(ctx, source, manifest, archive)
 	if err != nil {
-		return distribution.Release{}, err
+		return plugin.Release{}, err
 	}
-	if err := writeRecord(root, distribution.ManifestName, release.Manifest); err != nil {
-		return distribution.Release{}, err
+	release, err := contents.release(built)
+	if err != nil {
+		return plugin.Release{}, err
 	}
-	return release, nil
+	return release, writeRecord(root, distribution.ManifestName, built.Manifest)
+}
+
+func (c contents) complete() error {
+	var omitted []error
+	for _, field := range c.omissions.Fields {
+		omitted = append(omitted, fmt.Errorf("%s has the unknown field %q", packagefile.ManifestName, field))
+	}
+	for _, skill := range c.omissions.Skills {
+		omitted = append(omitted, fmt.Errorf("Skill %q: %s", skill.Name, skill.Reason))
+	}
+	return errors.Join(omitted...)
 }
 
 // A native variant entry must already be executable because the archive preserves
@@ -94,12 +109,12 @@ func inventoryArtifacts(ctx context.Context, root *os.Root, manifest distributio
 			return err
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%w: non-regular artifact %q", plugin.ErrInvalid, name)
+			return plugin.Refuse(fmt.Errorf("%q is not a regular file", name))
 		}
 		executable := info.Mode().Perm()&filesystem.ExecutableBits != 0
 		if _, native := nativeEntries[name]; native {
 			if !executable && runtime.GOOS != "windows" {
-				return fmt.Errorf("%w: native artifact %q must have executable permissions", plugin.ErrInvalid, name)
+				return plugin.Refuse(fmt.Errorf("backend: %q is not executable", name))
 			}
 			executable = true
 		}
@@ -117,10 +132,15 @@ func writeRecord(root *os.Root, name string, record any) error {
 	return root.WriteFile(name, append(encoded, '\n'), filesystem.PrivateFileMode)
 }
 
-func authorManifest(declaration plugin.Declaration, projection plugins.FrameworkDefinition, target plugin.Target) (distribution.Manifest, error) {
+func authorManifest(declaration plugin.Declaration, modules map[plugin.ContributionID]plugin.ComponentModule, target plugin.Target) (distribution.Manifest, error) {
 	manifest := distribution.Manifest{Package: declaration.Name, Version: declaration.Version, Artifacts: []distribution.Artifact{}, Units: []distribution.Unit{}}
-	if manifest.Version == "" {
-		return manifest, fmt.Errorf("%w: a release version is required", plugin.ErrInvalid)
+	projection, err := plugins.ProjectFrameworkDeclaration(declaration, nil)
+	if err != nil {
+		return manifest, err
+	}
+	components := make(map[frame.UnitID]plugin.ContributionID, len(modules))
+	for id := range modules {
+		components[plugins.ComponentUnit(id)] = id
 	}
 	referenced := make(map[frame.ContractRef]bool)
 	metadata := make(map[string]framevalue.JSON, len(declaration.PointValues))
@@ -150,18 +170,15 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 			}
 			unit.Variants = variants
 		case frame.BrowserJS:
-			index := slices.IndexFunc(declaration.Components, func(component plugin.ClientComponent) bool { return plugins.ComponentUnit(component.ID) == unit.ID })
-			if index < 0 {
-				return manifest, plugin.ErrInvalid
-			}
-			module, err := componentModule(declaration.Components[index])
+			id := components[unit.ID]
+			module, err := frameModule(modules[id])
 			if err != nil {
-				return manifest, err
+				return manifest, plugin.Refuse(fmt.Errorf("component %q: %w", id, err))
 			}
 			unit.Module = module
 		case frame.NativeGo:
 		default:
-			return manifest, fmt.Errorf("%w: unsupported Flame profile %s", plugin.ErrInvalid, unit.Profile)
+			return manifest, fmt.Errorf("pluginpackage: unsupported Flame profile %s", unit.Profile)
 		}
 		manifest.Units = append(manifest.Units, unit)
 	}
@@ -176,7 +193,8 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 func processVariants(backend plugin.Backend, target plugin.Target) ([]distribution.Variant, error) {
 	if backend.Runtime == plugin.Native {
 		if !supportsNative(target) {
-			return nil, fmt.Errorf("%w: native package target is required", plugin.ErrInvalid)
+			return nil, plugin.Refuse(fmt.Errorf("a native backend needs an operating system (%s) and an architecture (%s), not %q and %q",
+				strings.Join(nativeOperatingSystems, ", "), strings.Join(nativeArchitectures, ", "), target.OS, target.Arch))
 		}
 		return []distribution.Variant{{OS: target.OS, Arch: target.Arch, Path: backend.Entry}}, nil
 	}
@@ -198,31 +216,11 @@ func processVariants(backend plugin.Backend, target plugin.Target) ([]distributi
 	return variants, nil
 }
 
+// validateProjection proves that a manifest is the one that BuildRelease makes
+// from the declaration.
 func validateProjection(release plugin.Release, manifest distribution.Manifest) error {
-	projection, err := plugins.ProjectFrameworkDeclaration(release.Declaration(), nil)
-	if err != nil {
-		return err
-	}
-	var target plugin.Target
-	for _, unit := range manifest.Units {
-		if unit.Profile != frame.LocalProcess {
-			continue
-		}
-		for _, variant := range unit.Variants {
-			if variant.Runtime != nil {
-				continue
-			}
-			if len(unit.Variants) != 1 {
-				return fmt.Errorf("%w: a native Flame build has one target", plugin.ErrInvalid)
-			}
-			current := plugin.Target{OS: variant.OS, Arch: variant.Arch}
-			if target != (plugin.Target{}) && target != current {
-				return fmt.Errorf("%w: inconsistent native build targets", plugin.ErrInvalid)
-			}
-			target = current
-		}
-	}
-	expected, err := authorManifest(release.Declaration(), projection, target)
+	target, _ := release.NativeHost()
+	expected, err := authorManifest(release.Declaration(), release.Inventory().Modules, target)
 	if err != nil {
 		return err
 	}
@@ -236,7 +234,7 @@ func validateProjection(release plugin.Release, manifest distribution.Manifest) 
 		return err
 	}
 	if identity != actual {
-		return fmt.Errorf("%w: neutral declaration differs from Flame projection", plugin.ErrInvalid)
+		return plugin.Refuse(fmt.Errorf("%s is not what Flame's package tool writes for this package", distribution.ManifestName))
 	}
 	return nil
 }

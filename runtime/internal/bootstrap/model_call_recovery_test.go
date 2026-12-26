@@ -67,7 +67,7 @@ func TestModelCallCrashHelper(t *testing.T) {
 			WHEN NEW.run_id IS NOT NULL
 			BEGIN SELECT test_exit_model_call(); END`)
 	case afterModelAnswer:
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_call BEFORE INSERT ON execution_tree_commits
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_call BEFORE INSERT ON execution_log
 			WHEN EXISTS (SELECT 1 FROM model_calls WHERE state = 'completed')
 			BEGIN SELECT test_exit_model_call(); END`)
 	}

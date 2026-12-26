@@ -13,6 +13,12 @@ import (
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
+)
+
+var (
+	pendingSet        = sqljson.New[runs.Pending]("pending")
+	previewedProposal = sqljson.New[runs.ApprovalPreview]("proposal")
 )
 
 type InterruptStore struct{ db *database }
@@ -25,11 +31,7 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 	if err := pending.Validate(); err != nil {
 		return err
 	}
-	encoded, err := encodeStoredJSON(pending)
-	if err != nil {
-		return fmt.Errorf("sqlite: encode Pending: %w", err)
-	}
-	root := pending.Root()
+	stored, root := pendingSet.Of(pending), pending.Root()
 	return s.db.write(ctx, func(ctx context.Context) error {
 		db := s.db.connection(ctx)
 		var foreign sql.NullString
@@ -40,7 +42,7 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 				  AND member.session_id = root.session_id
 				  AND (member.run_id = root.run_id OR member.root_run_id = root.run_id)
 			) LIMIT 1
-		) FROM runs AS root WHERE root.run_id = ?1 AND root.root_run_id = ''`, root.RunID, string(encoded)).Scan(&foreign)
+		) FROM runs AS root WHERE root.run_id = ?1 AND root.root_run_id = ''`, root.RunID, stored).Scan(&foreign)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("%w: Pending root Run %q is not a root Run", transcript.ErrIdentityConflict, root.RunID)
 		}
@@ -50,7 +52,7 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 		if foreign.Valid {
 			return fmt.Errorf("%w: Pending continuation %q is not a Run of its tree", transcript.ErrIdentityConflict, foreign.String)
 		}
-		_, err = db.ExecContext(ctx, `INSERT INTO interrupts(pending) VALUES (?)`, string(encoded))
+		_, err = db.ExecContext(ctx, `INSERT INTO interrupts(pending) VALUES (?)`, stored)
 		if isUniqueViolation(err) {
 			return fmt.Errorf("%w: Pending root Run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, root.RunID, root.MemberID)
 		}
@@ -143,16 +145,10 @@ func optionalPending(row scanRow) (runs.Pending, bool, error) {
 }
 
 func scanPending(row scanRow) (runs.Pending, error) {
-	var data []byte
-	var version string
-	if err := row.Scan(&data, &version); err != nil {
+	var pending runs.Pending
+	if err := row.Scan(pendingSet.Into(&pending), &pending.Version); err != nil {
 		return runs.Pending{}, fmt.Errorf("sqlite: read Pending: %w", err)
 	}
-	var pending runs.Pending
-	if err := decodeStoredJSON(data, &pending); err != nil {
-		return runs.Pending{}, fmt.Errorf("sqlite: decode Pending: %w", err)
-	}
-	pending.Version = version
 	if err := pending.Validate(); err != nil {
 		return runs.Pending{}, fmt.Errorf("sqlite: read Pending: %w", err)
 	}
@@ -229,10 +225,6 @@ func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.Reque
 }
 
 func (s *InterruptStore) SavePreview(ctx context.Context, value runs.ApprovalPreview, now time.Time) error {
-	data, err := encodeStoredJSON(value)
-	if err != nil {
-		return err
-	}
 	return s.db.write(ctx, func(tx context.Context) error {
 		db := s.db.connection(tx)
 		if _, err := db.ExecContext(tx, `DELETE FROM request_previews WHERE expires_at<=?`, now.UnixNano()); err != nil {
@@ -240,7 +232,7 @@ func (s *InterruptStore) SavePreview(ctx context.Context, value runs.ApprovalPre
 		}
 		result, err := db.ExecContext(tx, `INSERT INTO request_previews(id,root_run_id,item_id,expires_at,proposal)
             SELECT ?,root_run_id,?,?,? FROM interrupts WHERE root_run_id=? AND version=?`,
-			value.ID, value.ItemID, value.ExpiresAt.UnixNano(), string(data), value.RootRunID, value.SetVersion)
+			value.ID, value.ItemID, value.ExpiresAt.UnixNano(), previewedProposal.Of(value), value.RootRunID, value.SetVersion)
 		if err != nil {
 			return fmt.Errorf("sqlite: store approval preview: %w", err)
 		}
@@ -258,16 +250,13 @@ func (s *InterruptStore) SavePreview(ctx context.Context, value runs.ApprovalPre
 func (s *InterruptStore) Preview(ctx context.Context, id string) (runs.ApprovalPreview, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.ApprovalPreview, bool, error) {
 		var value runs.ApprovalPreview
-		var data []byte
 		var expires int64
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT root_run_id,item_id,expires_at,proposal FROM request_previews WHERE id=?`, id).Scan(&value.RootRunID, &value.ItemID, &expires, &data)
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT proposal,root_run_id,item_id,expires_at FROM request_previews WHERE id=?`, id).
+			Scan(previewedProposal.Into(&value), &value.RootRunID, &value.ItemID, &expires)
 		if errors.Is(err, sql.ErrNoRows) {
 			return runs.ApprovalPreview{}, false, nil
 		}
 		if err != nil {
-			return runs.ApprovalPreview{}, false, err
-		}
-		if err := decodeStoredJSON(data, &value); err != nil {
 			return runs.ApprovalPreview{}, false, err
 		}
 		value.ID = id

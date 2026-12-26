@@ -125,7 +125,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "web_search"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -146,7 +146,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "web_request"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -167,7 +167,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "web_fetch"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -188,7 +188,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "web_read_page"
       },
       "entry": "io.github.tangerg.flame/components/component.js",

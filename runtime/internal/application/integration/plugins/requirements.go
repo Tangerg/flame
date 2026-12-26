@@ -14,7 +14,7 @@ import (
 type Collaborator struct {
 	Optional bool
 	ID       plugin.ContributionID
-	Bindings []ContributionBinding
+	Sources  []plugin.ContributionSource
 }
 
 type requirementCatalog struct {
@@ -47,11 +47,11 @@ func (b *Bindings) ResolveRequirements(ctx context.Context, owner plugin.Contrib
 	}
 	result := Requirements{Ready: err == nil}
 	for _, required := range declared.Requires {
-		bindings, err := catalog.candidates(required)
+		sources, err := catalog.candidates(required)
 		if err != nil {
 			return Requirements{}, err
 		}
-		result.Slots = append(result.Slots, Collaborator{ID: required.ID, Optional: required.Optional, Bindings: bindings})
+		result.Slots = append(result.Slots, Collaborator{ID: required.ID, Optional: required.Optional, Sources: sources})
 	}
 	return result, nil
 }
@@ -94,43 +94,35 @@ func readRequirementCatalog(ctx context.Context, store Store, selections Selecti
 
 // providers are the implementations that a backend starts with. A requirement
 // that is not optional needs one.
-func (c requirementCatalog) providers(required plugin.Requirement) ([]ContributionBinding, error) {
+func (c requirementCatalog) providers(required plugin.Requirement) ([]plugin.ContributionSource, error) {
 	candidates, err := c.candidates(required)
 	if err != nil || len(candidates) != 0 || required.Optional {
 		return candidates, err
 	}
-	contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
-	if err != nil {
-		return nil, err
-	}
-	return nil, fmt.Errorf("%w: %w", ErrDependencyMissing, plugin.Unselected.Require(contract.Config().Reference))
+	return nil, fmt.Errorf("%w: %w", ErrDependencyMissing, plugin.Unselected.Require(required.Contract.Config().Reference))
 }
 
-func (c requirementCatalog) candidates(required plugin.Requirement) ([]ContributionBinding, error) {
-	contract, err := plugincontract.ParseCapability(required.Contract.Bytes())
-	if err != nil {
-		return nil, err
-	}
-	config := contract.Config()
+func (c requirementCatalog) candidates(required plugin.Requirement) ([]plugin.ContributionSource, error) {
+	config := required.Contract.Config()
 	if config.Composition == plugincontract.Decoration {
-		return c.decorators(required, contract)
+		return c.decorators(required)
 	}
 	if config.Composition == plugincontract.Collection {
-		return enabledContributions(maps.Values(c.installations), contract, nil), nil
+		return enabledContributions(maps.Values(c.installations), required.Contract, nil), nil
 	}
 	choice, found := c.selections[config.Reference]
 	if !found {
 		return nil, nil
 	}
-	return enabledContributions(maps.Values(c.installations), contract, choice.Matches), nil
+	return enabledContributions(maps.Values(c.installations), required.Contract, choice.Matches), nil
 }
 
-func (c requirementCatalog) decorators(required plugin.Requirement, contract *plugincontract.Capability) ([]ContributionBinding, error) {
-	composition, found := c.compositions[contract.Config().Reference]
+func (c requirementCatalog) decorators(required plugin.Requirement) ([]plugin.ContributionSource, error) {
+	composition, found := c.compositions[required.Contract.Config().Reference]
 	if !found {
 		return nil, nil
 	}
-	if members := composition.Members(); len(members) != 0 && members[0].ContractDigest != contract.Identity().Digest() {
+	if members := composition.Members(); len(members) != 0 && members[0].ContractDigest != required.Contract.Identity().Digest() {
 		return nil, fmt.Errorf("%w: dependency %s composition contract differs", plugin.ErrUnavailable, required.ID)
 	}
 	return resolveCompositionMembers(composition, func(id identity.InstallationID) (plugin.Snapshot, bool, error) {

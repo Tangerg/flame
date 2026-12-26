@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,7 +14,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
+
 	"github.com/Tangerg/frame/runtime/distribution"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 type catalogs struct {
@@ -43,13 +46,23 @@ func ReadDistributionPackage(ctx context.Context, directory string, enabled bool
 	if err != nil {
 		return plugins.DistributionPackage{}, err
 	}
-	label, err := ReadLabel(ctx, directory)
+	label, err := readLabel(ctx, directory)
 	if err != nil {
 		return plugins.DistributionPackage{}, err
 	}
 	source := plugins.DistributionSource(manifest.Package, digest)
-	entry := plugins.CatalogEntry{Source: source, Name: manifest.Package, Version: manifest.Version, Label: label}
+	entry := plugins.CatalogEntry{Source: source, Name: manifest.Package, Version: manifest.Version, Label: label.Titled(manifest.Package)}
 	return plugins.DistributionPackage{Directory: directory, Entry: entry, Enabled: enabled}, nil
+}
+
+func readLabel(ctx context.Context, directory string) (_ plugin.Label, err error) {
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return plugin.Label{}, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	source, err := readAuthored(ctx, authoredFiles(root))
+	return source.label(), err
 }
 
 func (c catalogs) DistributionTarget(name string) (plugins.CatalogEntry, bool) {
@@ -97,7 +110,10 @@ func (c catalogs) read(ctx context.Context, id string) ([]published, error) {
 	}
 	index, err := c.client.Read(ctx, c.remotes[id])
 	if err != nil {
-		return nil, err
+		if frame.ContextError(ctx) != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %w", plugin.ErrCatalog, err)
 	}
 	for _, release := range index.Entries() {
 		if release.OS != "" && (release.OS != runtime.GOOS || release.Arch != runtime.GOARCH) {
@@ -123,7 +139,7 @@ func (c catalogs) Acquire(ctx context.Context, input plugins.PackageInput) (plug
 	}
 	entries, err := c.read(ctx, source.CatalogID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", plugin.ErrUntrusted, err)
+		return nil, err
 	}
 	for _, entry := range entries {
 		if entry.Source != source {
@@ -153,7 +169,7 @@ func (c catalogs) archive(ctx context.Context, input plugins.PackageInput, entry
 		}
 	}()
 	if entry != nil {
-		err = c.client.Download(ctx, entry.ArchiveURL, entry.ArchiveSHA256, file)
+		err = c.download(ctx, *entry, file)
 	} else {
 		_, err = file.Write(input.Archive)
 	}
@@ -161,4 +177,18 @@ func (c catalogs) archive(ctx context.Context, input plugins.PackageInput, entry
 		return nil, err
 	}
 	return c.releases.capture(ctx, path, false, &input.Source.SHA256, entry)
+}
+
+func (c catalogs) download(ctx context.Context, entry releasecatalog.Entry, destination io.Writer) error {
+	err := c.client.Download(ctx, entry.ArchiveURL, entry.ArchiveSHA256, destination)
+	switch {
+	case err == nil || frame.ContextError(ctx) != nil:
+		return err
+	case errors.Is(err, releasecatalog.ErrArchive):
+		return plugin.Refuse(err)
+	case errors.Is(err, releasecatalog.ErrUnreachable):
+		return fmt.Errorf("%w: %w", plugin.ErrCatalog, err)
+	default:
+		return err
+	}
 }

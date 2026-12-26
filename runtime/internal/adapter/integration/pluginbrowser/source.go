@@ -47,7 +47,7 @@ func (s *Source) component(ctx context.Context, binding framehost.UnitBinding) (
 	if err != nil {
 		return plugin.Snapshot{}, plugin.ClientComponent{}, err
 	}
-	configuration, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
+	configuration, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation)
 	if err != nil || framevalue.Hash(configuration) != binding.Configuration {
 		return plugin.Snapshot{}, plugin.ClientComponent{}, errors.Join(framehost.ErrStaleBinding, err)
 	}
@@ -77,13 +77,14 @@ func (s *Source) Configuration(ctx context.Context, setup framehost.Setup) ([]by
 	if !setup.Valid() {
 		return nil, plugin.ErrInvalid
 	}
-	_, component, err := s.component(ctx, setup.Binding())
+	snapshot, component, err := s.component(ctx, setup.Binding())
 	if err != nil {
 		return nil, err
 	}
+	module, _ := snapshot.Selected.Module(component.ID)
 	encoded, err := framevalue.EncodeJSON(componentConfiguration{
 		ComponentID: component.ID.String(), Export: component.Export,
-		ModuleProfile: component.Module.Profile, SharedModules: component.Module.Shared,
+		ModuleProfile: module.Profile, SharedModules: module.Shared,
 	})
 	if err != nil {
 		return nil, err

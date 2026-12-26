@@ -150,7 +150,7 @@ func (c *Commands) RestoreInvocation(ctx context.Context, invocation framecall.I
 	return operation.Adopt(ctx, invocation.ID, invocation.Origin, invocation.Parent), nil
 }
 
-func (c *Commands) Find(ctx context.Context, id, method string, input framevalue.JSON) (plugin.CommandRecord, bool, error) {
+func (c *Commands) Find(ctx context.Context, id, method string, input framevalue.Digest) (plugin.CommandRecord, bool, error) {
 	command, found, err := c.store.Get(ctx, id)
 	if err != nil || !found {
 		return plugin.CommandRecord{}, false, err
@@ -161,21 +161,21 @@ func (c *Commands) Find(ctx context.Context, id, method string, input framevalue
 	return command.Snapshot(), true, nil
 }
 
-// Accept records the command that admit validates, or returns the one that
-// already took the identity. Only the caller whose command it recorded may
+// Accept records a command that admit still allows, or returns the one that
+// already took its identity. Only the caller whose command it recorded may
 // send it.
-func (c *Commands) Accept(ctx context.Context, id, method string, input framevalue.JSON, admit func(context.Context) (*plugin.Command, error)) (record plugin.CommandRecord, accepted bool, err error) {
+func (c *Commands) Accept(ctx context.Context, command *plugin.Command, admit func(context.Context) error) (record plugin.CommandRecord, accepted bool, err error) {
 	err = c.transact(ctx, func(tx context.Context) error {
-		previous, found, err := c.Find(tx, id, method, input)
+		offered := command.Snapshot()
+		previous, found, err := c.Find(tx, offered.ID(), offered.Method, offered.InputDigest)
 		if err != nil || found {
 			record = previous
 			return err
 		}
-		command, err := admit(tx)
-		if err != nil {
+		if err := admit(tx); err != nil {
 			return err
 		}
-		record, accepted = command.Snapshot(), true
+		record, accepted = offered, true
 		return c.store.Add(tx, command)
 	})
 	if err != nil {

@@ -290,5 +290,5 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 	if err != nil {
 		t.Fatalf("author plugin release: %v", err)
 	}
-	return release.Digest
+	return release.Digest()
 }

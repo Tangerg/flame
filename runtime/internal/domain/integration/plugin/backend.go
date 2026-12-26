@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,49 +16,38 @@ const (
 	Node   BackendRuntime = "node"
 )
 
-// Target is a host that a package was built for.
-type Target struct {
-	OS   string
-	Arch string
-}
+func (BackendRuntime) JSONSchemaEnum() []string { return []string{string(Native), string(Node)} }
 
 // Backend is the process that a plugin runs. It serves everything that the
 // plugin contributes, and the plugin's settings are its environment.
 type Backend struct {
-	Runtime BackendRuntime
-	Entry   string
-	Args    []string
+	Runtime BackendRuntime `json:"runtime"`
+	Entry   string         `json:"entry"`
+	Args    []string       `json:"args,omitzero"`
 	// OnDemand starts the process with its first use.
-	OnDemand bool
-	// Targets come from the release inventory. An authored declaration has none.
-	Targets []Target
+	OnDemand bool `json:"onDemand,omitzero"`
 }
-
-func (b Backend) RunsOn(host Target) bool { return slices.Contains(b.Targets, host) }
 
 func (b Backend) clone() Backend {
 	b.Args = slices.Clone(b.Args)
-	b.Targets = slices.Clone(b.Targets)
 	return b
 }
 
 func (b Backend) validate() error {
 	if !ValidResourcePath(b.Entry) {
-		return fmt.Errorf("%w: backend entry must be a package resource", ErrInvalid)
+		return fmt.Errorf("the entry %q is no path in the package", b.Entry)
 	}
 	switch b.Runtime {
 	case Native:
-		if err := mcpserver.ValidateArguments(b.Args); err != nil {
-			return fmt.Errorf("%w: backend arguments: %w", ErrInvalid, err)
-		}
+		return mcpserver.ValidateArguments(b.Args)
 	case Node:
-		if !strings.HasSuffix(b.Entry, ".mjs") || b.Args != nil {
-			return fmt.Errorf("%w: managed node backend requires one ESM entry without arguments", ErrInvalid)
+		if !strings.HasSuffix(b.Entry, ".mjs") || len(b.Args) != 0 {
+			return errors.New("a node backend has an .mjs entry and no arguments")
 		}
+		return nil
 	default:
-		return fmt.Errorf("%w: unknown backend runtime %q", ErrInvalid, b.Runtime)
+		return fmt.Errorf("unknown runtime %q", b.Runtime)
 	}
-	return nil
 }
 
 func (r Release) Backend() (Backend, bool) {
@@ -65,17 +55,6 @@ func (r Release) Backend() (Backend, bool) {
 		return Backend{}, false
 	}
 	return r.declaration.Backend.clone(), true
-}
-
-func (b *Builder) AdmitBackend(backend Backend) error {
-	if b.declaration.Backend != nil {
-		return refuse(DiagnosticInvalidDeclaration, "a plugin has one backend")
-	}
-	if err := backend.validate(); err != nil {
-		return &Refusal{Code: DiagnosticInvalidDeclaration, cause: err}
-	}
-	b.declaration.Backend = new(backend.clone())
-	return nil
 }
 
 // Environment holds what the plugin's settings pass to its backend.

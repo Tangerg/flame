@@ -18,40 +18,10 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-// ContributionBinding is a contribution as one release of its plugin declares it.
-type ContributionBinding struct {
-	InstallationID identity.InstallationID
-	Digest         framevalue.Digest
-	ContributionID plugin.ContributionID
-	Contract       framevalue.JSON
-}
-
-func BindContribution(snapshot plugin.Snapshot, declaration plugin.Contribution) ContributionBinding {
-	return ContributionBinding{
-		InstallationID: snapshot.Installation.ID(), Digest: snapshot.Selected.Digest(),
-		ContributionID: declaration.ID, Contract: declaration.Contract,
-	}
-}
-
-func (b ContributionBinding) Choice() plugin.BindingChoice {
-	return plugin.BindingChoice{Installation: b.InstallationID, Contribution: b.ContributionID, ContractDigest: b.Contract.Digest()}
-}
-
-func (b ContributionBinding) Dependency() plugin.Dependency {
-	return plugin.Dependency{InstallationID: b.InstallationID, Digest: b.Digest}
-}
-
-func (b ContributionBinding) Source(contract *plugincontract.Capability) plugin.ContributionSource {
-	return plugin.ContributionSource{
-		Installation: b.InstallationID, Release: b.Digest, Contribution: b.ContributionID,
-		Contract: contract.Config().Reference, ContractDigest: b.Contract.Digest(),
-	}
-}
-
 // EnabledContributions lists every contribution of a contract whose plugin is
 // enabled now, in an order that only the installed set decides. The provider a
 // role chooses is one of them.
-func EnabledContributions(ctx context.Context, store Store, required *plugincontract.Capability) ([]ContributionBinding, error) {
+func EnabledContributions(ctx context.Context, store Store, required *plugincontract.Capability) ([]plugin.ContributionSource, error) {
 	if required == nil {
 		return nil, plugin.ErrInvalid
 	}
@@ -64,40 +34,40 @@ func EnabledContributions(ctx context.Context, store Store, required *plugincont
 
 // enabledContributions keeps the contributions that chosen admits. Without it
 // every enabled implementation of the contract counts.
-func enabledContributions(installed iter.Seq[plugin.Snapshot], contract *plugincontract.Capability, chosen func(plugin.Snapshot, plugin.Contribution) bool) []ContributionBinding {
-	var bindings []ContributionBinding
+func enabledContributions(installed iter.Seq[plugin.Snapshot], contract *plugincontract.Capability, chosen func(plugin.Snapshot, plugin.Contribution) bool) []plugin.ContributionSource {
+	var sources []plugin.ContributionSource
 	for snapshot := range installed {
 		if !snapshot.Installation.Enabled() {
 			continue
 		}
 		for _, declaration := range snapshot.Selected.Declaration().Contributions {
-			if declaration.Contract == contract.Identity() && (chosen == nil || chosen(snapshot, declaration)) {
-				bindings = append(bindings, BindContribution(snapshot, declaration))
+			if declaration.Contract.Identity() == contract.Identity() && (chosen == nil || chosen(snapshot, declaration)) {
+				sources = append(sources, plugin.SourceOf(snapshot.Installation.ID(), snapshot.Selected, declaration))
 			}
 		}
 	}
-	slices.SortFunc(bindings, func(a, b ContributionBinding) int {
+	slices.SortFunc(sources, func(a, b plugin.ContributionSource) int {
 		return cmp.Or(
-			strings.Compare(a.InstallationID.String(), b.InstallationID.String()),
-			strings.Compare(a.ContributionID.String(), b.ContributionID.String()),
+			strings.Compare(a.Installation.String(), b.Installation.String()),
+			strings.Compare(a.Contribution.String(), b.Contribution.String()),
 		)
 	})
-	return bindings
+	return sources
 }
 
-// RoleResolution carries a Binding only while it is Available. Distributed
+// RoleResolution carries a Source only while it is Available. Distributed
 // reports that the distribution supplied the selected release.
 type RoleResolution struct {
-	Binding      ContributionBinding
+	Source       plugin.ContributionSource
 	Availability plugin.Availability
 	Distributed  bool
 	// name is what an error calls the plugin or its absence.
 	name string
 }
 
-// Required is the Binding for work that cannot go on without the role.
-func (r RoleResolution) Required() (ContributionBinding, error) {
-	return r.Binding, r.Availability.Require(r.name)
+// Required is the Source for work that cannot go on without the role.
+func (r RoleResolution) Required() (plugin.ContributionSource, error) {
+	return r.Source, r.Availability.Require(r.name)
 }
 
 func ResolveRole(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability, role string) (RoleResolution, error) {
@@ -141,7 +111,7 @@ func resolveSelection(ctx context.Context, store Store, required *plugincontract
 		return RoleResolution{}, err
 	}
 	declaration, state := record.Resolve(snapshot)
-	if state == plugin.Available && declaration.Contract != required.Identity() {
+	if state == plugin.Available && declaration.Contract.Identity() != required.Identity() {
 		state = plugin.Incompatible
 	}
 	resolved := RoleResolution{Availability: state, name: record.Choice.Contribution.String()}
@@ -154,13 +124,13 @@ func resolveSelection(ctx context.Context, store Store, required *plugincontract
 		return RoleResolution{}, state.Require(resolved.name)
 	case plugin.Available:
 		resolved.Distributed = snapshot.Installation.DistributionEntry() != ""
-		resolved.Binding = BindContribution(snapshot, declaration)
+		resolved.Source = plugin.SourceOf(snapshot.Installation.ID(), snapshot.Selected, declaration)
 	}
 	return resolved, nil
 }
 
 func (r RoleResolution) admitted(host framehost.Host) (RoleResolution, error) {
-	if r.Availability == plugin.Available && !ReleaseEnabled(host, r.Binding.Dependency()) {
+	if r.Availability == plugin.Available && !ReleaseEnabled(host, r.Source.Dependency()) {
 		return RoleResolution{}, plugin.NotRunning(r.name, errNotAdmitted)
 	}
 	return r, nil
@@ -171,24 +141,25 @@ var errNotAdmitted = errors.New("the framework does not run its selected release
 // CapturedContribution finds the contribution that a call was given. It never
 // consults the current role choice, and fails with ErrStale once that release
 // does not serve the role any more.
-func CapturedContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, source extension.ContributionSource) (ContributionBinding, error) {
+func CapturedContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, source extension.ContributionSource) (plugin.ContributionSource, error) {
+	var none plugin.ContributionSource
 	if !host.Valid() || required == nil {
-		return ContributionBinding{}, plugin.ErrInvalid
+		return none, plugin.ErrInvalid
 	}
 	if err := source.Validate(); err != nil {
-		return ContributionBinding{}, err
+		return none, err
 	}
 	installation, err := identity.ParseInstallation(source.InstallationID)
 	if err != nil {
-		return ContributionBinding{}, err
+		return none, err
 	}
 	release, err := framevalue.ParseDigest(source.Release)
 	if err != nil {
-		return ContributionBinding{}, err
+		return none, err
 	}
 	snapshot, _, err := store.Get(ctx, installation)
 	if err != nil {
-		return ContributionBinding{}, err
+		return none, err
 	}
 	exact := plugin.ContributionSource{Installation: installation, Release: release, Contribution: plugin.ContributionID(source.Contribution), Contract: required.Config().Reference, ContractDigest: required.Identity().Digest()}
 	declaration, err := exact.Active(snapshot)
@@ -199,12 +170,7 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 		err = fmt.Errorf("%w: %w", plugin.ErrStale, err)
 	}
 	if err != nil {
-		return ContributionBinding{}, err
+		return none, err
 	}
-	binding := BindContribution(snapshot, declaration)
-	return binding, requireReleases(host, []plugin.Dependency{binding.Dependency()})
-}
-
-func (b ContributionBinding) ContributionSource() extension.ContributionSource {
-	return extension.ContributionSource{InstallationID: b.InstallationID.String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
+	return exact, requireReleases(host, []plugin.Dependency{exact.Dependency()})
 }

@@ -16,7 +16,7 @@ import (
 )
 
 const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_id, r.root_run_id,
-	r.active_segment_id, r.outcome,
+	r.active_segment_id,
 	r.provider, r.model, r.reasoning_effort, r.goal_incarnation_id, r.ending,
 	r.active_duration_ns,
 	r.capabilities, r.max_model_calls,r.generation,
@@ -78,7 +78,7 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 
 // The launch item owns the task label. History rewrites remap that item
 // together with its child, so a page never needs a separately stored label.
-const runRecordJoins = runReadJoins + ` LEFT JOIN project_background_runs AS bg ON bg.run_id=r.run_id AND bg.retired_finished_at IS NULL `
+const runRecordJoins = runReadJoins + ` LEFT JOIN project_background_runs AS bg ON bg.run_id=r.run_id AND bg.retired_ending IS NULL `
 const runRecordColumns = runColumns + `,
     coalesce(bg.project_id,''),coalesce(bg.installation_id,''),coalesce(bg.release_digest,''),coalesce(bg.contribution,''),coalesce(bg.contract,''),coalesce(bg.contract_digest,''),
     coalesce(bg.source_name,''),coalesce(bg.source_id,''),coalesce(bg.source_version,''),coalesce(bg.title,''),
@@ -237,7 +237,7 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 		}
 		err = r.db.connection(ctx).QueryRowContext(ctx, `
 			SELECT member_id FROM child_run_start_reservations
-			WHERE run_id = ? AND session_id = ? AND state = ?`,
+			WHERE run_id = ? AND session_id = ? AND outcome = ?`,
 			runID, target.SessionID(), runs.ChildRunStarted,
 		).Scan(&address.MemberID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {

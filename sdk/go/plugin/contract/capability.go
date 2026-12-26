@@ -22,13 +22,15 @@ const (
 	Decoration Composition = "decoration"
 )
 
+func (Composition) JSONSchemaEnum() []string {
+	return []string{string(Collection), string(Selection), string(Decoration)}
+}
+
 func (c Composition) Validate() error {
-	switch c {
-	case Collection, Selection, Decoration:
-		return nil
-	default:
-		return errors.New("plugin contract: unknown composition")
+	if !slices.Contains(c.JSONSchemaEnum(), string(c)) {
+		return fmt.Errorf("plugin contract: unknown composition %q", c)
 	}
+	return nil
 }
 
 type CapabilityConfig struct {
@@ -138,12 +140,33 @@ func (c *Capability) descriptor(service frame.Capability) CapabilityDescriptor {
 	return CapabilityDescriptor{Protocol: Protocol, Reference: d.Reference, Composition: c.composition, Scope: c.scope, SnapshotStreams: slices.Clone(c.snapshotStreams), Methods: d.Methods}
 }
 
-func (c *Capability) WriteDescriptor(w io.Writer) error {
+// MarshalJSON writes the descriptor, from which UnmarshalJSON admits the same
+// contract again.
+func (c *Capability) MarshalJSON() ([]byte, error) {
 	encoded, err := value.EncodeJSON(c.Descriptor())
 	if err != nil {
-		return fmt.Errorf("plugin contract: encode descriptor: %w", err)
+		return nil, fmt.Errorf("plugin contract: encode descriptor: %w", err)
 	}
-	_, err = w.Write(encoded.Bytes())
+	return encoded.Bytes(), nil
+}
+
+func (c *Capability) UnmarshalJSON(data []byte) error {
+	parsed, err := ParseCapability(data)
+	if err != nil {
+		return err
+	}
+	*c = *parsed
+	return nil
+}
+
+func (Capability) JSONSchemaModel() any { return CapabilityDescriptor{} }
+
+func (c *Capability) WriteDescriptor(w io.Writer) error {
+	encoded, err := c.MarshalJSON()
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(encoded)
 	return err
 }
 

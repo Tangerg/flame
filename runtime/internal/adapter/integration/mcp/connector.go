@@ -101,7 +101,7 @@ func (c *Connector) RestoreCommands(ctx context.Context) error {
 
 type connectorUse struct {
 	epoch  string
-	source plugins.ContributionBinding
+	source plugin.ContributionSource
 	lease  *backend.Lease
 }
 
@@ -128,11 +128,11 @@ func (c *Connector) acquireOriginal(ctx context.Context, connector plugin.Bindin
 }
 
 func (c *Connector) open(ctx context.Context, resolved plugins.RoleResolution) (*connectorUse, error) {
-	binding, err := resolved.Required()
+	chosen, err := resolved.Required()
 	if err != nil {
 		return nil, err
 	}
-	source, lease, err := c.backends.BorrowContribution(ctx, binding)
+	source, lease, err := c.backends.BorrowContribution(ctx, chosen)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func (c *Connector) open(ctx context.Context, resolved plugins.RoleResolution) (
 }
 
 func (u *connectorUse) invocation(ctx context.Context) (framecall.Invocation, error) {
-	return operation.Capture(ctx, plugin.InstallationTarget(u.source.InstallationID))
+	return operation.Capture(ctx, plugin.InstallationTarget(u.source.Installation))
 }
 
 func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.TypedMethod[P, R], input P) (R, error) {
@@ -155,7 +155,7 @@ func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.Type
 	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
 		return zero, err
 	}
-	return backend.Invoke(ctx, u.lease, u.source.ContributionID, m, input)
+	return backend.Invoke(ctx, u.lease, u.source.Contribution, m, input)
 }
 
 func (c *Connector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {
@@ -185,7 +185,7 @@ func (c *Connector) materialize(ctx context.Context, u *connectorUse, e wire.Ent
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	grant, found, err := c.vault.OpenGrant(ctx, u.source.InstallationID, name, e.LaunchGrant)
+	grant, found, err := c.vault.OpenGrant(ctx, u.source.Installation, name, e.LaunchGrant)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
@@ -198,7 +198,7 @@ func (c *Connector) materialize(ctx context.Context, u *connectorUse, e wire.Ent
 		}
 	}
 	s := mcpserver.Server{
-		DirectoryRevision: e.Revision, Name: name, Connector: u.source.InstallationID, Connection: grant.Connection,
+		DirectoryRevision: e.Revision, Name: name, Connector: u.source.Installation, Connection: grant.Connection,
 		Enabled: e.Enabled, Description: e.Description, HandshakeMS: e.HandshakeMS,
 	}
 	if err := s.Validate(); err != nil {

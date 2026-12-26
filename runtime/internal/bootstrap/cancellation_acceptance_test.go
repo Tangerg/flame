@@ -23,7 +23,7 @@ const (
 
 var cancelWrites = map[string]string{
 	cancelAcceptanceWrite: "BEFORE INSERT ON idempotency_records WHEN NEW.operation = 'cancel'",
-	cancelTerminalWrite:   "BEFORE UPDATE OF outcome ON runs WHEN NEW.outcome = 'canceled'",
+	cancelTerminalWrite:   "BEFORE UPDATE OF ending ON runs WHEN NEW.outcome = 'canceled'",
 }
 
 func TestParkedCancellationCrashHelper(t *testing.T) {

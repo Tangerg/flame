@@ -121,7 +121,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 		t.Fatalf("source switch merged independent proposals: %+v", originals)
 	}
 
-	if len(installed.Details.Components) != 1 || len(installed.Details.Diagnostics) != 0 {
+	if len(installed.Details.Components) != 1 {
 		t.Fatalf("Skills admission: %+v", installed.Selected)
 	}
 	component := installed.Details.Components[0]

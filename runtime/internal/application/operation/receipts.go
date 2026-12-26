@@ -77,7 +77,7 @@ func (r CommandEvidence) AwaitedDispatch(key string) string {
 	case r.External && len(r.Payload) == 0:
 		return key
 	case r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandDispatched:
-		return r.Plugin.Snapshot().ID
+		return r.Plugin.Snapshot().ID()
 	default:
 		return ""
 	}

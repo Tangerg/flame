@@ -88,7 +88,7 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "deliverables_create"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -111,7 +111,7 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "deliverables_import"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -134,7 +134,7 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "deliverables_edit"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -157,7 +157,7 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "deliverables_recalculate"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -180,7 +180,7 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "deliverables_restore"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -203,7 +203,7 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "pluginTool",
+        "kind": "pluginTool",
         "name": "deliverables_copy"
       },
       "entry": "io.github.tangerg.flame/components/component.js",

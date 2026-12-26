@@ -53,11 +53,7 @@ func TestReleaseRequiresExactCompiledComponentRuntimeProfile(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				components := release.Declaration().Components
-				if len(components) != 1 {
-					t.Fatalf("admitted components = %v", components)
-				}
-				if module := components[0].Module; module.Profile != hostModuleProfile || !slices.Equal(module.Shared, shared) {
+				if module, found := release.Module("view"); !found || module.Profile != hostModuleProfile || !slices.Equal(module.Shared, shared) {
 					t.Fatalf("admitted component module: %+v", module)
 				}
 			})

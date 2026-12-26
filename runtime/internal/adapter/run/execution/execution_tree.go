@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
@@ -91,7 +90,7 @@ func readExecutionHistory(ctx context.Context, store runs.ExecutionTreeStore, he
 		return scoperun.Log{}, err
 	}
 	history := scoperun.Log{Root: root, Entries: entries}
-	if strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence {
+	if history.Epoch() != head.Epoch || history.Head() != head.Position {
 		return scoperun.Log{}, errors.New("execution: execution log storage identity mismatch")
 	}
 	return history, nil

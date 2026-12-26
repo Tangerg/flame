@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -13,24 +12,29 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/skill"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
-const (
+var (
+	storedDraft   = sqljson.New[skillprovider.Draft]("draft")
 	reviewsSchema = `CREATE TABLE IF NOT EXISTS reviews (
 		proposal TEXT PRIMARY KEY,
-		draft TEXT NOT NULL CHECK(json_valid(draft)),
+		` + storedDraft.Definition() + `,
 		repository TEXT NOT NULL GENERATED ALWAYS AS (coalesce(draft ->> '$.repository', '')) VIRTUAL,
 		name TEXT NOT NULL GENERATED ALWAYS AS (draft ->> '$.skill.name') VIRTUAL,
 		status TEXT NOT NULL CHECK(status IN ('open','approved','rejected'))
 	)`
-	openReviewsSchema = `CREATE UNIQUE INDEX IF NOT EXISTS open_reviews ON reviews(repository, name) WHERE status = 'open'`
 )
 
-const refusalHumanRequired = "human_required"
+const (
+	openReviewsSchema = `CREATE UNIQUE INDEX IF NOT EXISTS open_reviews ON reviews(repository, name) WHERE status = 'open'`
+
+	refusalHumanRequired = "human_required"
+)
 
 func staleReview() error {
 	return &frame.Refusal{Code: skillprovider.StaleReview, Message: "the proposal is no longer available for this decision"}
@@ -75,16 +79,12 @@ func (s reviewStore) prepareOpen(ctx context.Context, ref skillprovider.ReviewRe
 	if others >= skill.MaxPendingProposalsPerScope {
 		return nil, &frame.Refusal{Code: skillprovider.ReviewQueueFull, Message: fmt.Sprintf("%d other proposals for this library still wait for a decision", others)}
 	}
-	document, err := json.Marshal(draft)
-	if err != nil {
-		return nil, err
-	}
 	return func(ctx context.Context) error {
 		connection := s.db.Executor(ctx)
 		if _, err := connection.ExecContext(ctx, `DELETE FROM reviews WHERE status='open' AND repository=? AND name=?`, draft.Repository, draft.Skill.Name); err != nil {
 			return err
 		}
-		_, err := connection.ExecContext(ctx, `INSERT INTO reviews(proposal,draft,status) VALUES(?,?,?)`, ref.Command, string(document), skill.Open)
+		_, err := connection.ExecContext(ctx, `INSERT INTO reviews(proposal,draft,status) VALUES(?,?,?)`, ref.Command, storedDraft.Of(draft), skill.Open)
 		return err
 	}, nil
 }
@@ -112,16 +112,11 @@ func (s reviewStore) list(ctx context.Context, filter skillprovider.ReviewFilter
 func (s reviewStore) read(ctx context.Context, ref skillprovider.ReviewRef) (skillprovider.Review, error) {
 	var review skillprovider.Review
 	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
-		var draft []byte
-		err := reader.QueryRowContext(ctx, `SELECT draft,status FROM reviews WHERE proposal=?`, ref.Command).Scan(&draft, &review.Status)
-		if errors.Is(err, sql.ErrNoRows) {
-			return staleReview()
-		}
-		if err != nil {
-			return err
-		}
-		return json.Unmarshal(draft, &review.Draft)
+		return reader.QueryRowContext(ctx, `SELECT draft,status FROM reviews WHERE proposal=?`, ref.Command).Scan(storedDraft.Into(&review.Draft), &review.Status)
 	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return review, staleReview()
+	}
 	return review, err
 }
 

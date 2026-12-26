@@ -161,7 +161,7 @@ func (s *segmentPump) handleChildRunReservation(
 			claimed.refuse(err)
 			return true
 		}
-		claimed.grant(existing.prepared.reservation.Binding)
+		claimed.grant(existing.prepared.reservation.Binding())
 		return true
 	}
 	if s.activeChildReservations(event.Member.ParentID) >= MaxActiveChildRuns {
@@ -182,7 +182,7 @@ func (s *segmentPump) handleChildRunReservation(
 		s.childStarts = make(map[string]*managedChildStart)
 	}
 	s.childStarts[event.Member.MemberID] = &managedChildStart{prepared: prepared}
-	claimed.grant(prepared.reservation.Binding)
+	claimed.grant(prepared.reservation.Binding())
 	return true
 }
 

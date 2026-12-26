@@ -27,7 +27,7 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if err != nil || resolved.Availability != plugin.Available {
 		return "", err
 	}
-	location, borrowed, err := c.open(ctx, resolved)
+	source, borrowed, err := c.open(ctx, resolved)
 	if err != nil {
 		return "", err
 	}
@@ -46,5 +46,5 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if text := []rune(opening); len(text) > pluginsdk.SessionTitleOpeningRunes {
 		opening = string(text[:pluginsdk.SessionTitleOpeningRunes])
 	}
-	return backend.Invoke(ctx, borrowed, location.ContributionID, method, opening)
+	return backend.Invoke(ctx, borrowed, source.Contribution, method, opening)
 }

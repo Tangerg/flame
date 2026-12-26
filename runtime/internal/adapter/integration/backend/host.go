@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -124,11 +123,7 @@ func backendActor(snapshot plugin.Snapshot) (operation.Actor, error) {
 		if !contribution.Background {
 			continue
 		}
-		contract, err := plugincontract.ParseCapability(contribution.Contract.Bytes())
-		if err != nil {
-			return operation.Actor{}, err
-		}
-		actor = actor.WithBackgroundGrant(contribution.ID, contract.Config().Reference, contribution.Contract.Digest())
+		actor = actor.WithBackgroundGrant(contribution.ID, contribution.Contract.Config().Reference, contribution.Contract.Identity().Digest())
 	}
 	return actor, nil
 }

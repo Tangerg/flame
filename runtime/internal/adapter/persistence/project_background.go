@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
@@ -58,7 +57,7 @@ func backgroundAvailability(ctx context.Context, db sqlite.Executor, id identity
 	err = db.QueryRowContext(ctx, `SELECT
 		COUNT(CASE WHEN r.outcome = '' THEN 1 END),
 		COUNT(CASE WHEN b.admitted_at >= ? AND b.admitted_at < ? THEN 1 END)
-		FROM project_background_runs b LEFT JOIN runs r ON b.retired_finished_at IS NULL AND r.run_id = b.run_id
+		FROM project_background_runs b LEFT JOIN runs r ON b.retired_ending IS NULL AND r.run_id = b.run_id
 		WHERE b.project_id = ?`, start.UnixNano(), end.UnixNano(), id).Scan(&active, &admitted)
 	return policy, active, admitted, err
 }
@@ -77,8 +76,8 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		}
 		_, activity.DailyResetAt = project.DailyWindow(now)
 		query := `SELECT b.installation_id, b.release_digest, b.contribution,b.contract,b.contract_digest, b.source_name, b.source_id, b.source_version, b.title, b.session_id, b.run_id,
- COALESCE(r.state,?), COALESCE(r.outcome,b.retired_outcome),COALESCE(r.ending,b.retired_ending),b.admitted_at
- FROM project_background_runs b LEFT JOIN runs r ON b.retired_finished_at IS NULL AND r.run_id = b.run_id
+ COALESCE(r.state,?), COALESCE(r.ending,b.retired_ending),b.admitted_at
+ FROM project_background_runs b LEFT JOIN runs r ON b.retired_ending IS NULL AND r.run_id = b.run_id
  WHERE b.project_id = ?`
 		args := []any{string(run.Finished), id}
 		if !read.AfterRun.IsZero() {
@@ -95,17 +94,18 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		for rows.Next() {
 			row := projects.BackgroundRun{BackgroundSource: project.BackgroundSource{BackgroundEvent: project.BackgroundEvent{ProjectID: id}}}
 			var admittedAt int64
-			var status, outcome, ending string
+			var status string
+			var ending *runEndingRow
 			if err := rows.Scan(&row.InstallationID, &row.Release, &row.Contribution, &row.Contract, &row.ContractDigest, &row.Name, &row.ID, &row.Version, &row.Title, &row.SessionID, &row.RunID,
-				&status, &outcome, &ending, &admittedAt); err != nil {
+				&status, runEnding.Into(&ending), &admittedAt); err != nil {
 				return err
 			}
 			row.Status, err = parseRunState(status)
 			if err != nil {
 				return err
 			}
-			if row.Status.IsTerminal() {
-				row.Ending, err = decodeRunEnding(runoutcome.Kind(outcome), ending)
+			if ending != nil {
+				row.Ending, err = ending.ending()
 				if err != nil {
 					return err
 				}

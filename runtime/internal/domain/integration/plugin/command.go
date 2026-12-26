@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	"github.com/Tangerg/frame/sdk/go"
 
@@ -45,41 +44,37 @@ func validCommandText(value string) bool {
 }
 
 // CommandRecord names a command Runtime sent and the contribution it was sent
-// to. The plugin owns how the command ended; Phase repeats what it stated.
+// to. The plugin owns how the command ended; Phase repeats what it stated. The
+// digest recognizes a repeated input, which can be large or hold a secret.
 type CommandRecord struct {
-	ID         string
-	Method     string
-	Input      framevalue.JSON
-	Source     ContributionSource
-	Invocation framecall.Invocation
-	Phase      CommandPhase
+	Method      string               `json:"method"`
+	InputDigest framevalue.Digest    `json:"inputDigest"`
+	Source      ContributionSource   `json:"source"`
+	Invocation  framecall.Invocation `json:"invocation"`
+	Phase       CommandPhase         `json:"-"`
 }
+
+func (r CommandRecord) ID() string { return r.Invocation.ID }
 
 type Command struct {
 	record CommandRecord
 }
 
-// NewCommand admits a command that is about to be sent under contract.
-func NewCommand(contract *plugincontract.Capability, record CommandRecord) (*Command, error) {
-	record.Phase = CommandDispatched
-	command, err := RestoreCommand(record)
-	if err != nil {
-		return nil, err
+// NewCommand admits a command that is about to be sent to source, which
+// declares method.
+func NewCommand(source ContributionSource, method frame.Method, invocation framecall.Invocation, input framevalue.JSON) (*Command, error) {
+	if method.Kind() != frame.Command {
+		return nil, fmt.Errorf("%w: %s is no command", ErrInvalid, method.Name())
 	}
-	if contract == nil || contract.Config().Reference != record.Source.Contract || contract.Identity().Digest() != record.Source.ContractDigest {
-		return nil, fmt.Errorf("%w: command contract differs from its source", ErrInvalid)
-	}
-	method, found := contract.Method(record.Method)
-	if !found || method.Kind() != frame.Command {
-		return nil, fmt.Errorf("%w: command does not belong to its contract", ErrInvalid)
-	}
-	if err := method.ValidateInput(record.Input); err != nil {
+	if err := method.ValidateInput(input); err != nil {
 		return nil, fmt.Errorf("%w: command input differs from its contract: %w", ErrInvalid, err)
 	}
-	if record.Invocation.Target.Scope != method.Target() {
+	if invocation.Target.Scope != method.Target() {
 		return nil, fmt.Errorf("%w: command target differs from its contract", ErrInvalid)
 	}
-	return command, nil
+	return RestoreCommand(CommandRecord{
+		Method: method.Name(), InputDigest: input.Digest(), Source: source, Invocation: invocation, Phase: CommandDispatched,
+	})
 }
 
 // NewRetirement takes an identity that no command has used, so that a late
@@ -88,21 +83,18 @@ func NewRetirement(id string) (*Command, error) {
 	if !validCommandText(id) {
 		return nil, fmt.Errorf("%w: command identity", ErrInvalid)
 	}
-	return &Command{record: CommandRecord{ID: id, Phase: CommandRetired}}, nil
+	return &Command{record: CommandRecord{Invocation: framecall.Invocation{ID: id}, Phase: CommandRetired}}, nil
 }
 
 func RestoreCommand(record CommandRecord) (*Command, error) {
-	if !validCommandText(record.ID) || !validCommandText(record.Method) {
+	if !validCommandText(record.ID()) || !validCommandText(record.Method) {
 		return nil, fmt.Errorf("%w: command identity or method", ErrInvalid)
 	}
 	if record.Phase != CommandDispatched && !record.Phase.Settled() {
 		return nil, fmt.Errorf("%w: command phase", ErrInvalid)
 	}
-	if err := errors.Join(record.Input.Validate(), record.Source.Validate(), extension.ValidateInvocation(record.Invocation)); err != nil {
+	if err := errors.Join(record.InputDigest.Validate(), record.Source.Validate(), extension.ValidateInvocation(record.Invocation)); err != nil {
 		return nil, err
-	}
-	if record.Invocation.ID != record.ID {
-		return nil, fmt.Errorf("%w: command invocation differs from its identity", ErrInvalid)
 	}
 	if target := record.Invocation.Target; target.Scope == extension.ScopeInstallation && target.Reference != record.Source.Installation.String() {
 		return nil, fmt.Errorf("%w: command target differs from its installation", ErrInvalid)
@@ -114,11 +106,11 @@ func (c *Command) Snapshot() CommandRecord { return c.record }
 
 func (c *Command) Retired() bool { return c.record.Phase == CommandRetired }
 
-func (c *Command) AdmitReplay(method string, input framevalue.JSON) error {
+func (c *Command) AdmitReplay(method string, input framevalue.Digest) error {
 	if c.Retired() {
 		return ErrCommandRetired
 	}
-	if c.record.Method != method || c.record.Input != input {
+	if c.record.Method != method || c.record.InputDigest != input {
 		return ErrCommandConflict
 	}
 	return nil

@@ -65,7 +65,6 @@ the repository workspace. Set `FLAME_PI_ACP_NATIVE_EXECUTABLE` and
 `FLAME_PI_NATIVE_EXECUTABLE` to exercise the Registry adapter and Pi with
 `go test ./runtime/internal/bootstrap -run '^TestACPRegistry'`.
 
-The ACP installation stores its sessions and command receipts in `acp.db` and
-refuses a store of another schema.
+The ACP installation stores its sessions and command receipts in `acp.db`.
 
 [OpenCode ACP documentation](https://opencode.ai/docs/cli/acp/)

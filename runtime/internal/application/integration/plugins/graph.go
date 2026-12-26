@@ -116,7 +116,7 @@ func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
 		id, unit := snapshot.Installation.ID(), backendUnitRef(snapshot)
 		if active, seen := visiting[id]; seen {
 			if active {
-				return fmt.Errorf("%w: cyclic dependency at %s", plugin.ErrInvalid, unit)
+				return plugin.Refuse(fmt.Errorf("%s needs a plugin that needs it in turn", snapshot.Selected.Label().Title))
 			}
 			return nil
 		}
@@ -124,7 +124,7 @@ func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
 			return fmt.Errorf("%w: %w", ErrDependencyMissing, plugin.Disabled.Require(snapshot.Selected.Label().Title))
 		}
 		visiting[id] = true
-		configuration, err := EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
+		configuration, err := EncodeFrameworkConfiguration(snapshot.Installation)
 		if err != nil {
 			return err
 		}
@@ -142,16 +142,17 @@ func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
 					return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
 				}
 				for _, provider := range providers {
-					source, err := provider.exportRef()
+					collaborator := c.installations[provider.Installation]
+					source, err := contributionExport(backendUnitRef(collaborator), provider.Contribution, required.Contract)
 					if err != nil {
 						return err
 					}
 					choice.Providers = append(choice.Providers, source)
-					if err := visit(c.installations[provider.InstallationID]); err != nil {
+					if err := visit(collaborator); err != nil {
 						return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
 					}
-					if !slices.Contains(graph.collaborators, provider.InstallationID) {
-						graph.collaborators = append(graph.collaborators, provider.InstallationID)
+					if !slices.Contains(graph.collaborators, provider.Installation) {
+						graph.collaborators = append(graph.collaborators, provider.Installation)
 					}
 				}
 				graph.choices = append(graph.choices, choice)

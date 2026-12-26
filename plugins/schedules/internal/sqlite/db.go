@@ -43,10 +43,10 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			schedule_id TEXT NOT NULL,
 			due_at INTEGER CHECK(due_at IS NULL OR version = schedule_id || ':' || due_at),
 			fired_at INTEGER NOT NULL CHECK(due_at IS NULL OR fired_at >= due_at),
-			capture TEXT CHECK(json_valid(capture)),
+			` + firingCapture.Definition() + `,
 			session_id TEXT UNIQUE,
 			run_id TEXT UNIQUE,
-			refusal TEXT CHECK(json_valid(refusal)),
+			` + firingRefusal.Definition() + `,
 			CHECK((session_id IS NULL) = (run_id IS NULL)),
 			CHECK((capture IS NOT NULL) + (run_id IS NOT NULL) + (refusal IS NOT NULL) = 1)
 		)`,

@@ -140,7 +140,7 @@ creates a distinct command identity even for the same release and component.
 
 ## Render an assistant block
 
-Use a selector such as `{"type":"markdownFence","name":"widget"}`. Only an
+Use a selector such as `{"kind":"markdownFence","name":"widget"}`. Only an
 assistant text block with a top-level `widget render` fence selects it.
 Ordinary code examples, user messages, reasoning, excerpts and Tool output
 continue through their normal readers. While the plugin registry loads,

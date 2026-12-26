@@ -171,5 +171,5 @@ func buildContentRelease(t *testing.T, name, contents string) (source, digest st
 	if err != nil {
 		t.Fatal(err)
 	}
-	return source, release.Digest.String()
+	return source, release.Digest().String()
 }

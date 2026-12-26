@@ -35,9 +35,6 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
-	if len(installed.Details.Diagnostics) != 0 {
-		t.Fatalf("GitHub release diagnostics: %+v", installed.Details.Diagnostics)
-	}
 	for _, input := range []protocol.PluginInput{
 		{ID: "token", Secret: true, Key: "GITHUB_TOKEN"},
 		{ID: "review-checks", Key: "GITHUB_REVIEW_CHECKS"},

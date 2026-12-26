@@ -69,10 +69,7 @@ func (b *Bindings) ListCompositions(ctx context.Context, contract string) ([]Com
 	if err != nil {
 		return nil, err
 	}
-	rows, err := catalog.compositionRows()
-	if err != nil {
-		return nil, err
-	}
+	rows := catalog.compositionRows()
 	var result []Composition
 	for _, name := range slices.Sorted(maps.Keys(rows)) {
 		if contract == "" || name == contract {
@@ -82,12 +79,12 @@ func (b *Bindings) ListCompositions(ctx context.Context, contract string) ([]Com
 	return result, nil
 }
 
-func (c requirementCatalog) compositionRows() (map[string]Composition, error) {
+func (c requirementCatalog) compositionRows() map[string]Composition {
 	rows := map[string]Composition{}
 	for ref := range c.compositions {
 		rows[ref] = Composition{Contract: ref}
 	}
-	err := c.eachCandidate(plugincontract.Decoration, func(source plugin.ContributionSource, _ plugin.Contribution, enabled bool) {
+	c.eachCandidate(plugincontract.Decoration, func(source plugin.ContributionSource, _ plugin.Contribution, enabled bool) {
 		row := rows[source.Contract]
 		row.Contract = source.Contract
 		if enabled {
@@ -95,14 +92,11 @@ func (c requirementCatalog) compositionRows() (map[string]Composition, error) {
 		}
 		rows[source.Contract] = row
 	})
-	if err != nil {
-		return nil, err
-	}
 	for ref, row := range rows {
 		row.resolve(c, c.compositions[ref])
 		rows[ref] = row
 	}
-	return rows, nil
+	return rows
 }
 
 func (row *Composition) resolve(c requirementCatalog, stored plugin.OrderedComposition) {
@@ -138,11 +132,7 @@ func (b *Bindings) Compose(ctx context.Context, ref, version string, members []p
 		if err != nil {
 			return Composition{}, err
 		}
-		rows, err := catalog.compositionRows()
-		if err != nil {
-			return Composition{}, err
-		}
-		current, found := rows[ref]
+		current, found := catalog.compositionRows()[ref]
 		if !found {
 			return Composition{}, plugin.ErrInvalid
 		}
@@ -190,11 +180,11 @@ func (b *Bindings) realizeChoice(ctx context.Context) {
 	}
 }
 
-func ResolveComposition(ctx context.Context, installations Store, compositions CompositionStore, required *plugincontract.Capability) ([]ContributionBinding, error) {
+func ResolveComposition(ctx context.Context, installations Store, compositions CompositionStore, required *plugincontract.Capability) ([]plugin.ContributionSource, error) {
 	if required == nil || required.Config().Composition != plugincontract.Decoration {
 		return nil, plugin.ErrInvalid
 	}
-	var result []ContributionBinding
+	var result []plugin.ContributionSource
 	err := installations.ReadSnapshot(ctx, func(tx context.Context) error {
 		value, found, err := compositions.Get(tx, required.Config().Reference)
 		if err != nil || !found {
@@ -211,9 +201,9 @@ func ResolveComposition(ctx context.Context, installations Store, compositions C
 	return result, err
 }
 
-func resolveCompositionMembers(composition plugin.OrderedComposition, snapshotFor func(identity.InstallationID) (plugin.Snapshot, bool, error)) ([]ContributionBinding, error) {
+func resolveCompositionMembers(composition plugin.OrderedComposition, snapshotFor func(identity.InstallationID) (plugin.Snapshot, bool, error)) ([]plugin.ContributionSource, error) {
 	members := composition.Members()
-	bindings := make([]ContributionBinding, 0, len(members))
+	sources := make([]plugin.ContributionSource, 0, len(members))
 	for _, member := range members {
 		snapshot, found, err := snapshotFor(member.Installation)
 		if err != nil {
@@ -226,7 +216,7 @@ func resolveCompositionMembers(composition plugin.OrderedComposition, snapshotFo
 		if state != plugin.Available {
 			return nil, fmt.Errorf("%w: composition member is not admitted", plugin.ErrUnavailable)
 		}
-		bindings = append(bindings, BindContribution(snapshot, contribution))
+		sources = append(sources, plugin.SourceOf(member.Installation, snapshot.Selected, contribution))
 	}
-	return bindings, nil
+	return sources, nil
 }

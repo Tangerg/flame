@@ -25,9 +25,6 @@ func requireProject(project string) error {
 }
 
 func classify(err error) (string, bool) {
-	if errors.Is(err, errStoredDocument) {
-		return "", false
-	}
 	for _, failure := range []struct {
 		cause error
 		code  string

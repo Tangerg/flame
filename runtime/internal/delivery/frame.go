@@ -45,7 +45,7 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	}
 	for event, err := range result.Events {
 		if err != nil {
-			return framevalue.JSON{}, err
+			return framevalue.JSON{}, refusal(protocol.ProjectError(err))
 		}
 		if err := emitPart(ctx, emit, protocol.RuntimeStreamPart[any, any]{Event: &event}); err != nil {
 			return framevalue.JSON{}, err

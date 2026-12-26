@@ -37,7 +37,6 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	found := discovery{deployments: deployments}
-	originalChat := openChat.Method().Name()
 	implement := func(implementation frame.Implementation, err error) frame.Implementation {
 		errs = append(errs, err)
 		return implementation
@@ -53,9 +52,7 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 				return chatProjection(handle, client, input, pluginsdk.CommandID(invocation.CommandID()))
 			})
 		})),
-		implement(reopen.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Reopen) (modelprovider.Chat, error) {
-			return store.reopenChat(ctx, originalChat, invocation, input)
-		})),
+		implement(reopen.ImplementInvocation(store.reopenChat)),
 		implement(openEmbedding.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Open) (modelprovider.Embedder, error) {
 			return openClient(ctx, store, embeddingClient, invocation, input, func(handle modelprovider.Handle, _ *client) modelprovider.Embedder {
 				return modelprovider.Embedder{Handle: handle, Provider: input.Connection.Provider, Model: input.Model, Space: embeddingSpaceID(input.Connection.Provider, input.Model, input.Connection.BaseURL)}

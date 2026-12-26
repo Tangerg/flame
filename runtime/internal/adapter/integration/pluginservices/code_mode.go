@@ -22,29 +22,29 @@ func (c *CommandCalls) ResolveScriptTool(ctx context.Context, source extension.C
 	if err != nil {
 		return toolset.ScriptTool{}, err
 	}
-	var binding plugins.ContributionBinding
+	var engine plugin.ContributionSource
 	if source == (extension.ContributionSource{}) {
-		binding, err = c.required(ctx, contract)
+		engine, err = c.required(ctx, contract)
 		if err == nil {
-			err = reach(ctx, c.backends, binding)
+			err = reach(ctx, c.backends, engine)
 		}
 		if errors.Is(err, plugin.ErrUnavailable) {
 			return toolset.ScriptTool{}, nil
 		}
 	} else {
-		binding, err = plugins.CapturedContribution(ctx, c.framework, c.installations, contract, source)
+		engine, err = plugins.CapturedContribution(ctx, c.framework, c.installations, contract, source)
 	}
 	if err != nil {
 		return toolset.ScriptTool{}, err
 	}
-	tool, err := toolset.NewScriptTool(c.useScriptEngine(binding))
+	tool, err := toolset.NewScriptTool(c.useScriptEngine(engine))
 	if err != nil {
 		return toolset.ScriptTool{}, err
 	}
-	return toolset.ScriptTool{Tool: tool, Engine: binding}, nil
+	return toolset.ScriptTool{Tool: tool, Engine: engine}, nil
 }
 
-func (c *CommandCalls) useScriptEngine(binding plugins.ContributionBinding) toolset.ScriptRunner {
+func (c *CommandCalls) useScriptEngine(engine plugin.ContributionSource) toolset.ScriptRunner {
 	return func(ctx context.Context, input codemode.Request, invoke func(context.Context, codemode.ToolRequest) (codemode.Settlement, error)) (_ codemode.Outcome, returned error) {
 		run, err := codemode.RunMethod()
 		if err != nil {
@@ -58,11 +58,11 @@ func (c *CommandCalls) useScriptEngine(binding plugins.ContributionBinding) tool
 		if err != nil {
 			return codemode.Outcome{}, err
 		}
-		calling, err := enterContributionPhase(ctx, binding)
+		calling, err := enterContributionPhase(ctx, engine)
 		if err != nil {
 			return codemode.Outcome{}, err
 		}
-		borrowed, err := borrowContribution(calling, c.backends, binding)
+		borrowed, err := borrowContribution(calling, c.backends, engine)
 		if err != nil {
 			return codemode.Outcome{}, err
 		}
@@ -75,6 +75,6 @@ func (c *CommandCalls) useScriptEngine(binding plugins.ContributionBinding) tool
 		if err != nil {
 			return codemode.Outcome{}, err
 		}
-		return backend.Invoke(calling, borrowed, binding.ContributionID, run, input, tools)
+		return backend.Invoke(calling, borrowed, engine.Contribution, run, input, tools)
 	}
 }

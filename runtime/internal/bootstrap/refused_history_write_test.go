@@ -17,7 +17,7 @@ func TestAnswerThatCannotBeRecordedEndsItsRun(t *testing.T) {
 		refusal string
 		call    protocol.ModelCallState
 	}{
-		{name: "in the history", call: protocol.ModelCallCompleted, refusal: `BEFORE INSERT ON execution_tree_commits`},
+		{name: "in the history", call: protocol.ModelCallCompleted, refusal: `BEFORE INSERT ON execution_log`},
 		{name: "on its model call", call: protocol.ModelCallUnknown, refusal: `BEFORE UPDATE OF state ON model_calls WHEN NEW.state = 'completed'`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

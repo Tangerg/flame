@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -33,6 +34,8 @@ type taskBinding struct {
 	ContextID string             `json:"contextId"`
 }
 
+var storedBinding = sqljson.New[taskBinding]("binding")
+
 const (
 	refusalAgentChanged      = "agent_changed"
 	refusalAgentUnconfigured = "agent_unconfigured"
@@ -49,7 +52,7 @@ func openConnector(ctx context.Context, path string, specs []agentSpec) (*connec
 	}
 	db, err := sqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
-		`CREATE TABLE IF NOT EXISTS bindings (request_id TEXT PRIMARY KEY REFERENCES commands(id), binding TEXT NOT NULL CHECK(json_valid(binding)))`,
+		`CREATE TABLE IF NOT EXISTS bindings (request_id TEXT PRIMARY KEY REFERENCES commands(id), ` + storedBinding.Definition() + `)`,
 	})
 	if err != nil {
 		return nil, err
@@ -110,7 +113,10 @@ func (c *connector) send(ctx context.Context, command frame.Invocation, request 
 				if result.TaskID == "" {
 					return nil
 				}
-				return c.bind(ctx, command.CommandID(), taskBinding{Agent: request.Agent, Authority: selected.authority, Endpoint: endpoint, TaskID: a2a.TaskID(result.TaskID), ContextID: result.ContextID})
+				_, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO bindings(request_id,binding) VALUES(?,?)`, command.CommandID(), storedBinding.Of(taskBinding{
+					Agent: request.Agent, Authority: selected.authority, Endpoint: endpoint, TaskID: a2a.TaskID(result.TaskID), ContextID: result.ContextID,
+				}))
+				return err
 			})
 		})
 	})
@@ -171,35 +177,19 @@ func (c *connector) cancel(ctx context.Context, command frame.Invocation, reques
 	})
 }
 
-func (c *connector) bind(ctx context.Context, id string, binding taskBinding) error {
-	data, err := json.Marshal(binding)
-	if err != nil {
-		return err
-	}
-	_, err = c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO bindings(request_id,binding) VALUES(?,?)`, id, string(data))
-	return err
-}
-
 func (c *connector) binding(ctx context.Context, id string) (taskBinding, agent, error) {
 	if pluginsdk.CommandID(id).Validate() != nil {
 		return taskBinding{}, agent{}, invalidRequest()
 	}
-	var raw string
+	var binding taskBinding
 	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT binding FROM bindings WHERE request_id=?`, id).Scan(&raw)
+		return reader.QueryRowContext(ctx, `SELECT binding FROM bindings WHERE request_id=?`, id).Scan(storedBinding.Into(&binding))
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return taskBinding{}, agent{}, &frame.Refusal{Code: refusalTaskUnavailable, Message: "a2a: original request has no confirmed remote task binding"}
 	}
 	if err != nil {
 		return taskBinding{}, agent{}, err
-	}
-	var binding taskBinding
-	if err := json.Unmarshal([]byte(raw), &binding, json.RejectUnknownMembers(true)); err != nil {
-		return taskBinding{}, agent{}, err
-	}
-	if binding.TaskID == "" || binding.ContextID == "" || binding.Authority.Validate() != nil {
-		return taskBinding{}, agent{}, errors.New("a2a: invalid stored task binding")
 	}
 	selected, found := c.agents[binding.Agent]
 	if !found || selected.authority != binding.Authority {

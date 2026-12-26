@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -10,6 +11,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const itemKindSQL = `CASE json_extract(h.payload,'$.kind')
@@ -92,14 +95,14 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		direction, comparison = " ASC", " > "
 	}
 	if !f.ResultsOf.IsZero() {
-		wanted, err := encodeStoredJSON(f.ResultsOf)
+		wanted, err := framevalue.EncodeJSON(f.ResultsOf)
 		if err != nil {
 			return err
 		}
 		// A fork copies history without executing a second invocation.
 		query += " AND " + completedToolResult + " AND " + recordedTool + `=?
             AND EXISTS (SELECT 1 FROM tool_invocations t WHERE t.item_id=h.item_id AND t.session_id=h.session_id AND t.state=?)`
-		args = append(args, string(wanted), runs.ToolInvocationCompleted)
+		args = append(args, wanted.String(), runs.ToolInvocationCompleted)
 		if !after.ItemID.IsZero() {
 			query += " AND (" + settledAtSQL + ",h.item_id)" + comparison + "(?,?)"
 			args = append(args, after.SettledAt, after.ItemID)
@@ -139,7 +142,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	values = append(values, stored.fields()...)
 	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.DispatchRecorded, &input.ResponseRecorded, &children, &out.ThroughItemID)
 	if err := row.Scan(values...); err != nil {
-		return out, fmt.Errorf("sqlite: scan item record: %w", err)
+		return out, fmt.Errorf("sqlite: scan item record %q: %w", stored.ItemID, err)
 	}
 	item, err := stored.restore()
 	if err != nil {
@@ -162,7 +165,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 		}
 		out.Delivery = &input
 	case transcript.ToolCallBody:
-		if err := decodeStoredJSON([]byte(children), &out.Children); err != nil {
+		if err := framevalue.DecodeValue(jsontext.Value(children), &out.Children, "children"); err != nil {
 			return out, err
 		}
 	}

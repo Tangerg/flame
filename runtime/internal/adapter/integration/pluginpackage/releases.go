@@ -4,17 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 
@@ -24,9 +23,6 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
-
-const maxPackageBytes int64 = 128 << 20
-const maxManifestBytes int64 = 4 << 20
 
 var errResourceLimit = errors.New("pluginpackage: resource limit exceeded")
 
@@ -181,23 +177,19 @@ func (r *Releases) Materialize(ctx context.Context, source string) (plugins.Cand
 
 func (r *Releases) capture(ctx context.Context, source string, directory bool, pin *framevalue.Digest, entry *releasecatalog.Entry) (plugins.Candidate, error) {
 	var release plugin.Release
-	inspect := func(ctx context.Context, neutral distribution.Release, files fs.FS) error {
-		if entry != nil && (entry.Digest != neutral.Digest || entry.Package != neutral.Manifest.Package || entry.Version != neutral.Manifest.Version) {
-			return fmt.Errorf("%w: archive differs from the catalog release", plugin.ErrInvalid)
+	inspect := func(ctx context.Context, built distribution.Release, files fs.FS) error {
+		if entry != nil && (entry.Digest != built.Digest || entry.Package != built.Manifest.Package || entry.Version != built.Manifest.Version) {
+			return plugin.Refuse(errors.New("the archive holds another release than the catalog says"))
 		}
-		root := capturedFiles(files)
 		var err error
-		release, err = r.catalog.Get(ctx, neutral.Digest)
+		release, err = r.catalog.Get(ctx, built.Digest)
 		if errors.Is(err, plugin.ErrNotFound) {
-			release, err = parse(ctx, root, neutral, r.hasQuery)
+			release, err = r.interpret(ctx, built, capturedFiles(files))
 		}
 		if err != nil {
 			return err
 		}
-		if release.Name() != neutral.Manifest.Package || release.Version() != neutral.Manifest.Version {
-			return fmt.Errorf("%w: Flame metadata disagrees with its neutral manifest", plugin.ErrInvalid)
-		}
-		return validateProjection(release, neutral.Manifest)
+		return validateProjection(release, built.Manifest)
 	}
 	var lease distribution.Lease
 	var err error
@@ -207,10 +199,18 @@ func (r *Releases) capture(ctx context.Context, source string, directory bool, p
 		lease, err = r.content.ImportArchive(ctx, source, pin, inspect)
 	}
 	if err != nil {
-		return nil, packageInputError(err)
+		return nil, importError(err)
 	}
 	r.proved(release.Digest(), true)
 	return &Candidate{releases: r, lease: lease, release: release}, nil
+}
+
+func (r *Releases) interpret(ctx context.Context, built distribution.Release, files packageFiles) (plugin.Release, error) {
+	contents, err := readContents(ctx, files, r.hasQuery)
+	if err != nil {
+		return plugin.Release{}, err
+	}
+	return contents.release(built)
 }
 
 func (r *Releases) Sweep(ctx context.Context) error {
@@ -267,40 +267,28 @@ func (r *Releases) ReadResource(ctx context.Context, installation plugin.Install
 	return body, err
 }
 
-func packageInputError(err error) error {
-	if errors.Is(err, frame.ErrInvalid) || errors.Is(err, distribution.ErrIntegrity) || errors.Is(err, frame.ErrCapacity) || errors.Is(err, filesystem.ErrFileTooLarge) || errors.Is(err, filesystem.ErrNotRegular) || errors.Is(err, os.ErrNotExist) {
-		return errors.Join(plugin.ErrInvalid, err)
+// importError refuses the package for what Frame found wrong with it. Every
+// other failure is one of the host.
+func importError(err error) error {
+	if _, already := errors.AsType[*plugin.Refusal](err); already {
+		return err
+	}
+	for _, category := range []error{frame.ErrInvalid, frame.ErrCapacity, distribution.ErrIntegrity} {
+		if errors.Is(err, category) {
+			return plugin.Refuse(fault{error: err, category: category})
+		}
 	}
 	return err
 }
 
-func read(ctx context.Context, root packageFiles, name string, limit int64) (body []byte, err error) {
-	if cause := frame.ContextError(ctx); cause != nil {
-		return nil, cause
-	}
-	file, err := root.openRegular(name, limit)
-	if err != nil {
-		if errors.Is(err, filesystem.ErrFileTooLarge) {
-			return nil, errors.Join(errResourceLimit, err)
-		}
-		return nil, err
-	}
-	defer func() {
-		err = errors.Join(err, file.Close())
-		if err != nil {
-			body = nil
-		}
-	}()
-	contextReader, err := capture.NewReader(ctx, file)
-	if err != nil {
-		return nil, err
-	}
-	body, err = io.ReadAll(io.LimitReader(contextReader, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(body)) > limit {
-		return nil, errResourceLimit
-	}
-	return body, frame.ContextError(ctx)
+// A fault says what is wrong without the category that a library puts first.
+type fault struct {
+	error
+	category error
 }
+
+func (f fault) Error() string {
+	return strings.TrimPrefix(f.error.Error(), f.category.Error()+": ")
+}
+
+func (f fault) Unwrap() error { return f.error }

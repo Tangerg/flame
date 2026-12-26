@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.6db8a2dc69e7e8738b98b88ba2719de8ff59d7e86587e47f2319ea87267831b6";
+export const PROTOCOL_VERSION = "flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -201,7 +201,6 @@ export const PROBLEM_CODES = {
   "goal_exists": -32010,
   "goal_locked": -32010,
   "goal_stale": -32010,
-  "grant_required": -32010,
   "history_changed": -32005,
   "hooks_invalid": -32010,
   "identity_conflict": -32010,
@@ -329,7 +328,6 @@ export const PROBLEM_RECOVERY = {
   "goal_exists": "refresh",
   "goal_locked": "review",
   "goal_stale": "refresh",
-  "grant_required": "reauthorize",
   "history_changed": "refresh",
   "hooks_invalid": "fix",
   "identity_conflict": "review",
@@ -602,17 +600,6 @@ export interface ArchiveSession {
   workspaceLabel?: string;
 }
 
-export interface Asset {
-  bytes: string;
-  componentId?: string;
-  mediaType: string;
-  path: string;
-  purpose: AssetPurpose;
-  sha256: string;
-}
-
-export type AssetPurpose = "module" | "locale";
-
 export type BackendState = "idle" | "starting" | "running" | "failed";
 
 export interface BackendStatus {
@@ -766,9 +753,11 @@ export interface Citation {
 }
 
 export interface CitationSource {
-  kind: string;
+  kind: CitationSourceKind;
   value: string;
 }
+
+export type CitationSourceKind = "uri" | "reference";
 
 export interface CommandBody {
   refs: Ref[];
@@ -1935,6 +1924,11 @@ export interface Observation {
   target: Ref;
 }
 
+export interface OmittedSkill {
+  name: string;
+  reason: string;
+}
+
 export interface OpenRealmRequest {
   resumeRealmId?: string;
   resumeToken: string;
@@ -2141,8 +2135,6 @@ export interface PluginClientComponent {
   toolCategory?: ToolCategory;
 }
 
-export type PluginComponentType = "manifestField" | "flameExtension" | "extensionField" | "contribution" | "skills" | "skill";
-
 export interface PluginContribution {
   background: boolean;
   composition: string;
@@ -2153,14 +2145,6 @@ export interface PluginContribution {
   scope: string;
   source: Source;
 }
-
-export interface PluginDiagnostic {
-  code: PluginDiagnosticCode;
-  componentId?: string;
-  kind: PluginComponentType;
-}
-
-export type PluginDiagnosticCode = "unknownField" | "invalidDeclaration" | "unsupportedContribution" | "componentLimit" | "invalidDependencies" | "unavailableComponent";
 
 export interface PluginFailure {
   code: string;
@@ -2590,14 +2574,13 @@ export interface Ref {
 }
 
 export interface Release {
-  assets: Asset[];
   backend?: PluginBackend;
   components: PluginClientComponent[];
   contributions: PluginContribution[];
-  diagnostics: PluginDiagnostic[];
   inputs: PluginInput[];
   installationId: string;
   locales: PluginLocale[];
+  omissions: ReleaseOmissions;
   points: PluginPoint[];
   release: string;
   skills: PluginSkill[];
@@ -2608,11 +2591,9 @@ export interface Release {
 }
 
 export interface ReleaseDeclarations {
-  assets: Asset[];
   backend?: PluginBackend;
   components: PluginClientComponent[];
   contributions: PluginContribution[];
-  diagnostics: PluginDiagnostic[];
   inputs: PluginInput[];
   locales: PluginLocale[];
   points: PluginPoint[];
@@ -2625,6 +2606,11 @@ export interface ReleaseDeclarations {
 export interface ReleaseID {
   installationId: string;
   release: string;
+}
+
+export interface ReleaseOmissions {
+  fields: string[];
+  skills: OmittedSkill[];
 }
 
 export interface ReleaseShellRequest {
@@ -3775,7 +3761,6 @@ export const WIRE_ENUMS = {
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
   ApprovalSubjectType: ["all", "exact", "glob"],
-  AssetPurpose: ["module", "locale"],
   BackendState: ["idle", "starting", "running", "failed"],
   BindingAvailability: ["available", "unselected", "missing", "disabled", "incompatible"],
   BindingKind: ["requirements", "composition"],
@@ -3786,6 +3771,7 @@ export const WIRE_ENUMS = {
   CancellationState: ["requested", "alreadyEnded"],
   ChangeKind: ["added", "modified", "deleted", "renamed", "untracked", "conflict"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],
+  CitationSourceKind: ["uri", "reference"],
   ComparisonAfter: ["index", "worktree"],
   ComparisonBefore: ["empty", "head", "index", "mergeBase"],
   ComparisonMode: ["all", "staged", "unstaged", "base"],
@@ -3841,8 +3827,6 @@ export const WIRE_ENUMS = {
   PluginBackendRuntime: ["native", "node"],
   PluginBrowserContractKind: ["service", "point", "event"],
   PluginBrowserContractMode: ["native", "portable"],
-  PluginComponentType: ["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"],
-  PluginDiagnosticCode: ["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"],
   PluginInputStateType: ["unset", "configured", "value"],
   PluginManagement: ["manual", "distribution"],
   PluginPresentation: ["admitted", "withheld"],

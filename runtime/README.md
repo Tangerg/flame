@@ -282,11 +282,11 @@ Replaying an expired upload returns `content_gone`. Use
 `commands.get` with the original key to confirm the decision and see the
 expired body state. A new upload requires a new intent.
 
-This development revision changes the wire, the database schema and the
-persisted encoding of component resource grants and execution effects.
-The database no longer advances an Item revision for a new annotation.
-Stop the old process and preserve its directory. Start with a fresh isolated
-Runtime home and matching clients and plugin builds. Resolve unconfirmed work
+A build refuses a database whose tables have another definition than its own and
+names the file. The shape of every stored document is part of that definition.
+The backend of a plugin does the same with its own database and logs why it
+stopped. Stop the old process and preserve its directory. Start with a fresh
+isolated Runtime home and matching clients and plugin builds. Resolve unconfirmed work
 against its original store before switching. Never copy its journal into a
 new store. The [SDK revision](../sdk/go/protocol/version.generated.go) is the only
 accepted RPC revision. Build all generated contracts and the distribution
@@ -743,8 +743,9 @@ Only the installation that recorded a proposal can settle it, in whichever
 release it runs.
 
 `plugins.release` returns immutable declarations, including each operation's
-audience. Read `plugins.contract` under the current caller for callability
-and effective budgets. A cached declaration conveys no execution authority.
+audience. Its `omissions` name the parts of the package that Flame leaves out.
+Read `plugins.contract` under the current caller for callability and effective
+budgets. A cached declaration conveys no execution authority.
 
 `bindings.roles` returns the saved `choice`, `availability`, execution
 `resolved` source and exact `candidates`. Each `bindings.compositions`

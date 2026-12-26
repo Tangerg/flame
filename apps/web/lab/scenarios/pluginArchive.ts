@@ -66,7 +66,7 @@ interface Contract {
   readonly scope: string;
 }
 
-interface Declaration extends Partial<PluginLabel> {
+interface Declaration extends Partial<PluginLabel>, Partial<Pick<Release, "themes" | "locales">> {
   readonly backend?: Pick<PluginBackend, "runtime" | "entry"> & Partial<PluginBackend>;
   readonly inputs?: readonly (Omit<PluginInput, keyof PluginLabel> & Partial<PluginLabel>)[];
   readonly contributions?: readonly {
@@ -76,7 +76,6 @@ interface Declaration extends Partial<PluginLabel> {
   }[];
   readonly components?: readonly (Pick<PluginClientComponent, "id" | "title" | "placement"> &
     Partial<Pick<PluginClientComponent, "localizedTitles">>)[];
-  readonly contributes?: Partial<Pick<Release, "themes" | "locales">>;
 }
 
 const manifests = import.meta.glob<Manifest>("../../../../plugins/*/package/plugin.json", {
@@ -237,9 +236,10 @@ const RELEASES: Record<string, readonly (readonly [Manifest, Declared])[]> = {
     [
       PALETTE,
       {
-        diagnostics: [
-          { code: "unavailableComponent", kind: "extensionField", componentId: "dusk" },
-        ],
+        omissions: {
+          fields: ["keywordsLocalized"],
+          skills: [{ name: "palettes", reason: "a Skill has a description" }],
+        },
         themes: [
           {
             id: "mist",
@@ -275,14 +275,15 @@ async function shippedReleases(): Promise<Release[]> {
         backend,
         components = [],
         contributions = [],
-        contributes,
         inputs = [],
+        locales = [],
+        themes = [],
       } = declaration;
       const { title, localizedTitles, localizedDescriptions } = declaration;
       const labelledManifest = { ...manifest, title, localizedTitles, localizedDescriptions };
       return release(id, labelledManifest, {
-        themes: contributes?.themes ?? [],
-        locales: (contributes?.locales ?? []).map(({ tag, title }) => ({ tag, title })),
+        themes,
+        locales: locales.map(({ tag, title }) => ({ tag, title })),
         backend: backend && { args: [], onDemand: false, ...backend },
         inputs: inputs.map((declared) => ({ ...declared, ...labelled(declared.id, declared) })),
         components: components.map((declared) => ({
@@ -427,7 +428,7 @@ export class VisualPlugins {
         ({ id, required }) => required && before.inputs[id]?.state === "unset",
       );
       if (enabled && isIncomplete)
-        throw new VisualRefusal("grant_required", "required plugin input is missing", true);
+        throw new VisualRefusal("config_invalid", "a required input has no value", true);
       return { ...before, enabled };
     });
   }

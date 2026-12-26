@@ -3,16 +3,18 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+var storedMessage = sqljson.New[chat.Message]("message")
 
 type ConversationStore struct{ db *database }
 
@@ -35,13 +37,9 @@ func (c *ConversationStore) Read(ctx context.Context, sessionID identity.Session
 		out := make([]chat.Message, 0)
 		for rows.Next() {
 			var seq int64
-			var blob string
-			if err := rows.Scan(&seq, &blob); err != nil {
-				return nil, fmt.Errorf("sqlite: scan message: %w", err)
-			}
-			message, err := decodeMessage(seq, blob)
-			if err != nil {
-				return nil, err
+			var message chat.Message
+			if err := rows.Scan(&seq, storedMessage.Into(&message)); err != nil {
+				return nil, fmt.Errorf("sqlite: read message row %d: %w", seq, err)
 			}
 			out = append(out, message)
 		}
@@ -58,25 +56,16 @@ func (c *ConversationStore) Last(ctx context.Context, sessionID identity.Session
 	}
 	return scopedPair(ctx, c.db.read, func(ctx context.Context) (chat.Message, bool, error) {
 		var seq int64
-		var blob string
-		err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq DESC LIMIT 1`, sessionID).Scan(&seq, &blob)
+		var message chat.Message
+		err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq DESC LIMIT 1`, sessionID).Scan(&seq, storedMessage.Into(&message))
 		if errors.Is(err, sql.ErrNoRows) {
 			return chat.Message{}, false, nil
 		}
 		if err != nil {
-			return chat.Message{}, false, fmt.Errorf("sqlite: read newest message: %w", err)
+			return chat.Message{}, false, fmt.Errorf("sqlite: read newest message row %d: %w", seq, err)
 		}
-		message, err := decodeMessage(seq, blob)
-		return message, err == nil, err
+		return message, true, nil
 	})
-}
-
-func decodeMessage(seq int64, blob string) (chat.Message, error) {
-	var message chat.Message
-	if err := json.Unmarshal([]byte(blob), &message); err != nil {
-		return chat.Message{}, fmt.Errorf("sqlite: decode message row %d: %w", seq, err)
-	}
-	return message, nil
 }
 
 func (c *ConversationStore) Write(ctx context.Context, sessionID identity.SessionID, messages ...chat.Message) error {
@@ -102,11 +91,7 @@ func (c *ConversationStore) append(ctx context.Context, sessionID identity.Sessi
 	return c.db.write(ctx, func(ctx context.Context) error {
 		q := c.db.connection(ctx)
 		for _, msg := range messages {
-			data, err := encodeStoredJSON(msg)
-			if err != nil {
-				return fmt.Errorf("sqlite: marshal message: %w", err)
-			}
-			if _, err := q.ExecContext(ctx, `INSERT INTO messages(session_id, message) VALUES (?, ?)`, sessionID, string(data)); err != nil {
+			if _, err := q.ExecContext(ctx, `INSERT INTO messages(session_id, message) VALUES (?, ?)`, sessionID, storedMessage.Of(msg)); err != nil {
 				return fmt.Errorf("sqlite: append message: %w", err)
 			}
 		}

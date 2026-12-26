@@ -11,16 +11,16 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func decodeLocale(body []byte) (map[string]string, error) {
+func decodeLocale(body []byte, locale plugin.Locale) (map[string]string, error) {
 	var messages map[string]string
-	if err := framevalue.DecodeValue(body, &messages, "plugin declaration"); err != nil {
-		return nil, fmt.Errorf("%w: locale catalog: %w", plugin.ErrInvalid, err)
+	if err := framevalue.DecodeValue(body, &messages, locale.Entry); err != nil {
+		return nil, err
 	}
 	if len(messages) == 0 {
-		return nil, fmt.Errorf("%w: empty locale catalog", plugin.ErrInvalid)
+		return nil, fmt.Errorf("%s has no messages", locale.Entry)
 	}
 	if _, exists := messages[""]; exists {
-		return nil, fmt.Errorf("%w: empty locale message key", plugin.ErrInvalid)
+		return nil, fmt.Errorf("%s has a message without a key", locale.Entry)
 	}
 	return messages, nil
 }
@@ -33,5 +33,5 @@ func (r *Releases) ReadLocale(ctx context.Context, installation plugin.Installat
 		}
 		return nil, errors.Join(plugin.ErrUnavailable, err)
 	}
-	return decodeLocale(body)
+	return decodeLocale(body, locale)
 }

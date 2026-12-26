@@ -38,7 +38,7 @@
       },
       "scope": "session",
       "placement": "assistantBlockRenderer",
-      "selector": { "type": "markdownFence", "name": "a2ui" },
+      "selector": { "kind": "markdownFence", "name": "a2ui" },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "GenUIBlock"
     }

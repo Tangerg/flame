@@ -45,11 +45,11 @@ own work on a model it names. A conversation outgrows its first request, so
 explicit way to send small background tasks to a cheaper configured model without
 pretending to estimate monetary cost.
 
-Policy replacement, its revision and its original-input command receipt commit in
-one private transaction. Repeated command identities return the original result;
-changed inputs conflict. Stale revisions refuse replacement, including across
-backend restart. Missing or corrupt stored policy refuses startup rather than
-recreating a default policy. Generated management contracts live beside the
+Policy replacement, its revision and its command receipt commit in one private
+transaction. Repeated command identities return the original result; changed
+inputs conflict. Stale revisions refuse replacement, including across backend
+restart. A stored policy that cannot be read refuses the selection rather than
+routing without rules. Generated management contracts live beside the
 generated selection contract; regenerate with:
 
 ```sh

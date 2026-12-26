@@ -3,7 +3,6 @@ package pluginservices
 import (
 	"context"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -24,7 +23,7 @@ func (c *CommandCalls) FeedbackSource(ctx context.Context) (extension.Annotation
 	if err != nil || resolved.Availability != plugin.Available {
 		return extension.AnnotationSource{}, false, err
 	}
-	return feedbackSource(resolved.Binding.Source(contract)), true, nil
+	return feedbackSource(resolved.Source), true, nil
 }
 
 func (c *CommandCalls) PrepareFeedback(ctx context.Context, expected extension.AnnotationSource, input extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error) {
@@ -37,12 +36,12 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, expected extension.A
 	if err != nil {
 		return zero, framevalue.JSON{}, err
 	}
-	route, err := installationCommand(method.Method().Name(), input, func(ctx context.Context) (plugins.ContributionBinding, error) {
-		binding, err := c.required(ctx, contract)
-		if err == nil && feedbackSource(binding.Source(contract)) != expected {
+	route, err := installationCommand(method.Method().Name(), input, func(ctx context.Context) (plugin.ContributionSource, error) {
+		source, err := c.required(ctx, contract)
+		if err == nil && feedbackSource(source) != expected {
 			err = plugin.ErrStale
 		}
-		return binding, err
+		return source, err
 	})
 	if err != nil {
 		return zero, framevalue.JSON{}, err

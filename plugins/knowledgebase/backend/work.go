@@ -2,10 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
-	json "encoding/json/v2"
 	"errors"
 	"strings"
 
@@ -14,17 +11,23 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const methodSchema = `CREATE TABLE IF NOT EXISTS research_methods (
-	project TEXT NOT NULL, version TEXT NOT NULL, method TEXT NOT NULL CHECK(json_valid(method)), PRIMARY KEY(project, version))`
+var (
+	storedMethod = sqljson.New[wire.ResearchMethod]("method")
+	methodSchema = `CREATE TABLE IF NOT EXISTS research_methods (
+	project TEXT NOT NULL, version TEXT NOT NULL, ` + storedMethod.Definition() + `, PRIMARY KEY(project, version))`
 
-const workSchema = `CREATE TABLE IF NOT EXISTS research_work (
+	storedWork = sqljson.New[workVersion]("work")
+	workSchema = `CREATE TABLE IF NOT EXISTS research_work (
 	project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, title TEXT NOT NULL,
-	method_version TEXT NOT NULL, work TEXT NOT NULL CHECK(json_valid(work)),
+	method_version TEXT NOT NULL, ` + storedWork.Definition() + `,
 	FOREIGN KEY(project, method_version) REFERENCES research_methods(project, version),
 	PRIMARY KEY (project, id, revision))`
+)
 
 var errWorkInvalid = errors.New("knowledge base: research work requires a title, a method, current claims and an exact project deliverable revision")
 
@@ -111,24 +114,19 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 			return empty, knowledge.ErrRevisionConflict
 		}
 	}
-	method, err := json.Marshal(input.Method, json.Deterministic(true))
+	method, err := framevalue.EncodeJSON(input.Method)
 	if err != nil {
 		return empty, err
 	}
-	digest := sha256.Sum256(method)
-	version := hex.EncodeToString(digest[:])
-	value, err := json.Marshal(workVersion{Claims: input.Claims, Artifact: input.Artifact, SHA256: documentSHA})
-	if err != nil {
-		return empty, err
-	}
+	version := method.Digest().String()
 	return storage.NewCommandPlan(wire.WorkReceipt{ID: input.ID, Revision: head + 1, MethodVersion: version}, func(tx context.Context) error {
 		db := s.db.Executor(tx)
 		if _, err := db.ExecContext(tx, `INSERT INTO research_methods(project,version,method) VALUES(?,?,?)
-			ON CONFLICT(project,version) DO NOTHING`, input.Project, version, string(method)); err != nil {
+			ON CONFLICT(project,version) DO NOTHING`, input.Project, version, storedMethod.Of(input.Method)); err != nil {
 			return err
 		}
 		_, err := db.ExecContext(tx, `INSERT INTO research_work(project,id,revision,title,method_version,work)
-			VALUES(?,?,?,?,?,?)`, input.Project, input.ID, head+1, input.Title, version, string(value))
+			VALUES(?,?,?,?,?,?)`, input.Project, input.ID, head+1, input.Title, version, storedWork.Of(workVersion{Claims: input.Claims, Artifact: input.Artifact, SHA256: documentSHA}))
 		return err
 	})
 }
@@ -139,7 +137,7 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 		return view, err
 	}
 	view.ID = input.ID
-	var raw, method string
+	var method wire.ResearchMethod
 	var saved workVersion
 	var hidden bool
 	err := l.store.db.RunReadSnapshot(ctx, func(tx context.Context) error {
@@ -147,14 +145,11 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 			FROM research_work w JOIN research_methods m USING(project)
 			WHERE w.method_version=m.version AND w.project=? AND w.id=? AND (?=0 OR w.revision=?)
 			ORDER BY w.revision DESC LIMIT 1`, input.Project, input.ID, input.Revision, input.Revision).
-			Scan(&view.Revision, &view.Title, &view.MethodVersion, &raw, &method)
+			Scan(&view.Revision, &view.Title, &view.MethodVersion, storedWork.Into(&saved), storedMethod.Into(&method))
 		if errors.Is(err, sql.ErrNoRows) {
 			return knowledge.ErrNotFound
 		}
 		if err != nil {
-			return err
-		}
-		if err := json.Unmarshal([]byte(raw), &saved); err != nil {
 			return err
 		}
 		for _, ref := range saved.Claims {
@@ -181,10 +176,7 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 		view.Title = ""
 		return view, nil
 	}
-	view.Method = new(wire.ResearchMethod)
-	if err := json.Unmarshal([]byte(method), view.Method); err != nil {
-		return view, err
-	}
+	view.Method = &method
 	evidence, err := l.readArtifact(ctx, input.Project, saved.Artifact)
 	if err != nil {
 		return view, err

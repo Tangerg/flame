@@ -13,11 +13,11 @@ const (
 	ComponentScopeToolResult   ComponentScope = "toolResult"
 )
 
-func (ComponentScope) Values() []string {
+func (ComponentScope) JSONSchemaEnum() []string {
 	return []string{string(ComponentScopeInstallation), string(ComponentScopeWorkspace), string(ComponentScopeSession), string(ComponentScopeClient), string(ComponentScopeFile), string(ComponentScopeToolResult)}
 }
 
-func (s ComponentScope) Valid() bool { return slices.Contains(s.Values(), string(s)) }
+func (s ComponentScope) Valid() bool { return slices.Contains(s.JSONSchemaEnum(), string(s)) }
 
 // A resource identifies a host-defined family of operations. A component
 // supplies only its captured target when requesting a Use.
@@ -31,7 +31,7 @@ const (
 	ResourceTaskSessions ComponentResource = "taskSessions"
 )
 
-func (ComponentResource) Values() []string {
+func (ComponentResource) JSONSchemaEnum() []string {
 	return []string{string(ResourceFiles), string(ResourceChanges), string(ResourceRepositories), string(ResourceTasks), string(ResourceTaskSessions)}
 }
 
@@ -58,7 +58,7 @@ const (
 	ComponentPlacementToolResultRenderer     ComponentPlacement = "toolResultRenderer"
 )
 
-func (ComponentPlacement) Values() []string {
+func (ComponentPlacement) JSONSchemaEnum() []string {
 	return []string{
 		string(ComponentPlacementWorkspaceChangesAction), string(ComponentPlacementSharedClientEffect),
 		string(ComponentPlacementSessionSummary),
@@ -82,7 +82,7 @@ const (
 	RendererMarkdownFence RendererSelectorKind = "markdownFence"
 )
 
-func (RendererSelectorKind) Values() []string {
+func (RendererSelectorKind) JSONSchemaEnum() []string {
 	return []string{string(RendererBuiltInTool), string(RendererPluginTool), string(RendererResultShape), string(RendererFileExtension), string(RendererMarkdownFence)}
 }
 
@@ -94,8 +94,8 @@ const (
 	ResultShapeCommand ResultShape = "command"
 )
 
-func (ResultShape) Values() []string {
+func (ResultShape) JSONSchemaEnum() []string {
 	return []string{string(ResultShapeSearch), string(ResultShapePatch), string(ResultShapeCommand)}
 }
 
-func (s ResultShape) Valid() bool { return slices.Contains(s.Values(), string(s)) }
+func (s ResultShape) Valid() bool { return slices.Contains(s.JSONSchemaEnum(), string(s)) }

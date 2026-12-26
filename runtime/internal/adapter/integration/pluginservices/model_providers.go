@@ -69,8 +69,8 @@ func (p *ModelProviders) heldReleases(_ context.Context, installation frame.Inst
 	defer p.mu.Unlock()
 	var releases []framevalue.Digest
 	for use := range p.uses {
-		if use.binding.InstallationID.Host() == installation {
-			releases = append(releases, use.binding.Digest)
+		if use.source.Installation.Host() == installation {
+			releases = append(releases, use.source.Release)
 		}
 	}
 	return releases, nil
@@ -81,38 +81,38 @@ func (p *ModelProviders) resolveRole(ctx context.Context, role string) (plugins.
 }
 
 func implementationOf(resolved plugins.RoleResolution) provider.Implementation {
-	return provider.Implementation{Source: resolved.Binding.ContributionSource(), Distributed: resolved.Distributed}
+	return provider.Implementation{Source: resolved.Source.Member(), Distributed: resolved.Distributed}
 }
 
 func (p *ModelProviders) acquireSelected(ctx context.Context, id string) (*providerUse, provider.Implementation, error) {
 	var resolved plugins.RoleResolution
-	use, err := p.acquire(ctx, func(ctx context.Context) (plugins.ContributionBinding, error) {
+	use, err := p.acquire(ctx, func(ctx context.Context) (plugin.ContributionSource, error) {
 		var err error
 		if resolved, err = p.resolveRole(ctx, extension.ModelProviderRole(id)); err != nil {
-			return plugins.ContributionBinding{}, err
+			return plugin.ContributionSource{}, err
 		}
-		binding, err := resolved.Required()
+		source, err := resolved.Required()
 		if resolved.Availability == plugin.Unselected {
 			err = errors.Join(modelapp.ErrProviderUnsupported, err)
 		}
-		return binding, err
+		return source, err
 	})
 	return use, implementationOf(resolved), err
 }
 
 // acquire keeps the release of the provider that resolve picks installed until
 // the use has closed.
-func (p *ModelProviders) acquire(ctx context.Context, resolve func(context.Context) (plugins.ContributionBinding, error)) (*providerUse, error) {
+func (p *ModelProviders) acquire(ctx context.Context, resolve func(context.Context) (plugin.ContributionSource, error)) (*providerUse, error) {
 	var use *providerUse
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		binding, err := resolve(ctx)
+		source, err := resolve(ctx)
 		if err != nil {
 			return err
 		}
-		if binding.Contract != p.contract.Identity() {
+		if source.ContractDigest != p.contract.Identity().Digest() {
 			return plugin.ErrInvalid
 		}
-		if err := plugins.RequireReleasesUnder(ctx, p.config.Framework, []plugin.Dependency{binding.Dependency()}); err != nil {
+		if err := plugins.RequireReleasesUnder(ctx, p.config.Framework, []plugin.Dependency{source.Dependency()}); err != nil {
 			return err
 		}
 		p.mu.Lock()
@@ -121,7 +121,7 @@ func (p *ModelProviders) acquire(ctx context.Context, resolve func(context.Conte
 			return errUseClosed
 		}
 		lifetime, cancel := context.WithCancelCause(p.config.Lifetime)
-		use = &providerUse{owner: p, binding: binding, lifetime: lifetime, cancel: cancel}
+		use = &providerUse{owner: p, source: source, lifetime: lifetime, cancel: cancel}
 		p.uses[use] = struct{}{}
 		return nil
 	})
@@ -169,19 +169,19 @@ func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[strin
 	if err != nil {
 		return nil, err
 	}
-	for source, ids := range bySource {
-		profiles, err := p.selectedProfiles(ctx, source.Binding, ids)
+	for resolved, ids := range bySource {
+		profiles, err := p.selectedProfiles(ctx, resolved.Source, ids)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
 			// An independent adapter's failure is a catalog result, never
 			// permission to use a different implementation for the same ID.
-			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.Binding.InstallationID), telemetry.Error(err))
+			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(resolved.Source.Installation), telemetry.Error(err))
 			continue
 		}
 		for _, profile := range profiles {
-			result[profile.ID] = &modeladapter.BoundProfile{Implementation: implementationOf(source), Profile: profile}
+			result[profile.ID] = &modeladapter.BoundProfile{Implementation: implementationOf(resolved), Profile: profile}
 		}
 	}
 	return result, nil
@@ -203,13 +203,13 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source exte
 		return err
 	}
 	declaration, state := record.Resolve(installation)
-	if !found || state != plugin.Available || installation.Selected.Digest().String() != source.Release || declaration.Contract != p.contract.Identity() {
+	if !found || state != plugin.Available || installation.Selected.Digest().String() != source.Release || declaration.Contract.Identity() != p.contract.Identity() {
 		return modelapp.ErrProviderChanged
 	}
 	return nil
 }
 
-func (p *ModelProviders) selectedProfiles(ctx context.Context, source plugins.ContributionBinding, ids []string) (_ []modelprovider.Profile, returned error) {
+func (p *ModelProviders) selectedProfiles(ctx context.Context, source plugin.ContributionSource, ids []string) (_ []modelprovider.Profile, returned error) {
 	use, err := p.acquire(ctx, boundTo(source))
 	if err != nil {
 		return nil, err
@@ -336,7 +336,7 @@ func (p *ModelProviders) RestoreChat(ctx context.Context, selection flamemodel.S
 	if err := capture.ValidateSelection(selection); err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}
-	use, err := p.acquire(ctx, boundTo(capture.Binding))
+	use, err := p.acquire(ctx, boundTo(capture.Source))
 	if err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}
@@ -375,7 +375,7 @@ func (u *providerUse) chat(selection flamemodel.Selection, profile modelprovider
 	if opened.TokenCounting {
 		counter = &providerCounter{use: u}
 	}
-	return modeladapter.NewCapturedChat(selection, modeladapter.ProviderCapture{Binding: u.binding, Profile: profile, Chat: opened}, model, counter, u.Close)
+	return modeladapter.NewCapturedChat(selection, modeladapter.ProviderCapture{Source: u.source, Profile: profile, Chat: opened}, model, counter, u.Close)
 }
 
 func (p *ModelProviders) Close(ctx context.Context) error {
@@ -401,16 +401,16 @@ func providerMethod[P, R any](ctx context.Context, use *providerUse, method fram
 		return zero, err
 	}
 	defer leave()
-	if ctx, err = providerContext(ctx, use.binding, uuid.NewString()); err != nil {
+	if ctx, err = providerContext(ctx, use.source, uuid.NewString()); err != nil {
 		return zero, err
 	}
 	return borrowProvider(ctx, use, func(lease *backend.Lease) (R, error) {
-		return backend.Invoke(ctx, lease, use.binding.ContributionID, method, input)
+		return backend.Invoke(ctx, lease, use.source.Contribution, method, input)
 	})
 }
 
 func openProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], id string, input P) (R, error) {
-	ctx, err := providerContext(ctx, use.binding, id)
+	ctx, err := providerContext(ctx, use.source, id)
 	if err != nil {
 		var zero R
 		return zero, err
@@ -421,12 +421,12 @@ func openProvider[P, R any](ctx context.Context, use *providerUse, method frame.
 // settleProvider opens or closes a client, whose handle the provider retains.
 func settleProvider[P, R any](ctx context.Context, use *providerUse, method frame.TypedMethod[P, R], input P) (R, error) {
 	return borrowProvider(ctx, use, func(lease *backend.Lease) (R, error) {
-		return backend.Command(ctx, lease, use.binding.ContributionID, method, input)
+		return backend.Command(ctx, lease, use.source.Contribution, method, input)
 	})
 }
 
 func borrowProvider[R any](ctx context.Context, use *providerUse, call func(*backend.Lease) (R, error)) (_ R, returned error) {
-	lease, err := borrowContribution(ctx, use.owner.config.Backends, use.binding)
+	lease, err := borrowContribution(ctx, use.owner.config.Backends, use.source)
 	if err != nil {
 		var zero R
 		return zero, err
@@ -435,8 +435,8 @@ func borrowProvider[R any](ctx context.Context, use *providerUse, call func(*bac
 	return call(lease)
 }
 
-func providerContext(ctx context.Context, binding plugins.ContributionBinding, id string) (context.Context, error) {
-	target := plugin.InstallationTarget(binding.InstallationID)
+func providerContext(ctx context.Context, source plugin.ContributionSource, id string) (context.Context, error) {
+	target := plugin.InstallationTarget(source.Installation)
 	caller, found := framecall.InvocationFrom(ctx)
 	if !found {
 		if operation.Identity(ctx) == "" {

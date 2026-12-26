@@ -59,20 +59,20 @@ func (s *SkillGovernance) ProposalAvailable(ctx context.Context) (bool, error) {
 	return s.calls.hasAuthor(ctx, s.contract)
 }
 
-func (s *SkillGovernance) provider(ctx context.Context) (plugins.ContributionBinding, error) {
+func (s *SkillGovernance) provider(ctx context.Context) (plugin.ContributionSource, error) {
 	return s.calls.required(ctx, s.contract)
 }
 
 // author finds the release that now serves the provider of a review. A review
 // stays with its provider when the role moves to another one.
-func (s *SkillGovernance) author(ctx context.Context, choice plugin.BindingChoice) (plugins.ContributionBinding, error) {
+func (s *SkillGovernance) author(ctx context.Context, choice plugin.BindingChoice) (plugin.ContributionSource, error) {
 	c := s.calls
 	resolved, err := plugins.ResolveChoice(ctx, c.framework, c.installations, s.contract, choice)
 	if err != nil {
-		return plugins.ContributionBinding{}, err
+		return plugin.ContributionSource{}, err
 	}
 	if resolved.Availability == plugin.Missing {
-		return plugins.ContributionBinding{}, fmt.Errorf("%w: its provider was removed", skills.ErrProposalChanged)
+		return plugin.ContributionSource{}, fmt.Errorf("%w: its provider was removed", skills.ErrProposalChanged)
 	}
 	return resolved.Required()
 }
@@ -133,7 +133,7 @@ func (s *SkillGovernance) Reviews(ctx context.Context, root string, status skill
 	return reviews, nil
 }
 
-func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.ContributionBinding, filter skillprovider.ReviewFilter) (_ []workspace.SkillReview, returned error) {
+func (s *SkillGovernance) list(ctx context.Context, root string, source plugin.ContributionSource, filter skillprovider.ReviewFilter) (_ []workspace.SkillReview, returned error) {
 	method, err := skillprovider.ReviewsMethod()
 	if err != nil {
 		return nil, err
@@ -175,7 +175,7 @@ func (s *SkillGovernance) Review(ctx context.Context, root string, author plugin
 	return s.read(ctx, root, source, lease, skillprovider.ReviewRef{Command: revision})
 }
 
-func (s *SkillGovernance) read(ctx context.Context, root string, source plugins.ContributionBinding, lease *backend.Lease, ref skillprovider.ReviewRef) (workspace.SkillReview, error) {
+func (s *SkillGovernance) read(ctx context.Context, root string, source plugin.ContributionSource, lease *backend.Lease, ref skillprovider.ReviewRef) (workspace.SkillReview, error) {
 	method, err := skillprovider.ReviewMethod()
 	if err != nil {
 		return workspace.SkillReview{}, err
@@ -247,7 +247,7 @@ func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillRevi
 	if _, managed := operation.ActorFrom(ctx); managed || caller.Origin != extension.Human {
 		return plugin.ErrInvalid
 	}
-	route, err := installationCommand(name, skillprovider.ReviewRef{Command: review.Revision}, func(ctx context.Context) (plugins.ContributionBinding, error) {
+	route, err := installationCommand(name, skillprovider.ReviewRef{Command: review.Revision}, func(ctx context.Context) (plugin.ContributionSource, error) {
 		return s.author(ctx, review.Author)
 	})
 	if err != nil {

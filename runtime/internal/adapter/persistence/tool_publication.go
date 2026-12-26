@@ -8,9 +8,13 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+// modelResult is empty while a Tool call has given the model no result.
+var modelResult = sqljson.New[chat.ToolResult]("model_result")
 
 type toolPublication struct {
 	runID     identity.RunID
@@ -71,13 +75,9 @@ func (r *RunStore) UnpublishedToolResults(ctx context.Context, sessionID identit
 		defer rows.Close()
 		var results []chat.ToolResult
 		for rows.Next() {
-			var encoded []byte
-			if err := rows.Scan(&encoded); err != nil {
-				return nil, fmt.Errorf("sqlite: scan unpublished Tool result: %w", err)
-			}
 			var result chat.ToolResult
-			if err := decodeStoredJSON(encoded, &result); err != nil {
-				return nil, fmt.Errorf("sqlite: decode unpublished Tool result: %w", err)
+			if err := rows.Scan(modelResult.Into(&result)); err != nil {
+				return nil, fmt.Errorf("sqlite: read unpublished Tool result: %w", err)
 			}
 			if err := result.Validate(); err != nil {
 				return nil, fmt.Errorf("sqlite: stored unpublished Tool result: %w", err)

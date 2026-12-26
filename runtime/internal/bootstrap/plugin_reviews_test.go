@@ -174,7 +174,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	r := poMCPOpen(t, cfg)
 	source := reviewExamplePackage(t)
 	installed := poMCPActivate(r, source)
-	if len(installed.Details.Diagnostics) != 0 || installed.Details.Backend == nil {
+	if installed.Details.Backend == nil {
 		t.Fatalf("example admission = %+v", installed.Selected)
 	}
 	r.awaitTools(installed.ID, toolCount(3))

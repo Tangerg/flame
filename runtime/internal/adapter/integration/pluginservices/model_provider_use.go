@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
@@ -12,7 +12,7 @@ import (
 
 type providerUse struct {
 	owner    *ModelProviders
-	binding  plugins.ContributionBinding
+	source   plugin.ContributionSource
 	handle   modelprovider.Handle
 	lifetime context.Context
 	cancel   context.CancelCauseFunc
@@ -83,7 +83,7 @@ func (u *providerUse) retireHandle(ctx context.Context) error {
 	// retry and its receipt to the same captured handle and installation.
 	ctx = context.WithoutCancel(ctx)
 	if u.retirementInvocation.ID == "" {
-		ctx, err = providerContext(ctx, u.binding, uuid.NewString())
+		ctx, err = providerContext(ctx, u.source, uuid.NewString())
 		if err != nil {
 			return err
 		}

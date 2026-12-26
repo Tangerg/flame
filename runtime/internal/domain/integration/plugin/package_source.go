@@ -12,7 +12,6 @@ var (
 	ErrUntrusted = errors.New("plugin: untrusted package source")
 	ErrIsolation = errors.New("plugin: required isolation unavailable")
 	ErrCatalog   = errors.New("plugin: package catalog unavailable")
-	ErrPackage   = errors.New("plugin: invalid package")
 )
 
 type PackageSource struct {

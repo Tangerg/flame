@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
@@ -52,7 +53,7 @@ func (c *CommandCalls) ContributeRunContext(ctx context.Context, started session
 	return contributed, nil
 }
 
-func (c *CommandCalls) askContributor(ctx context.Context, contributor plugins.ContributionBinding, method frame.TypedMethod[pluginsdk.RunContextRequest, pluginsdk.RunContext], request pluginsdk.RunContextRequest) (_ execution.PluginContext, returned error) {
+func (c *CommandCalls) askContributor(ctx context.Context, contributor plugin.ContributionSource, method frame.TypedMethod[pluginsdk.RunContextRequest, pluginsdk.RunContext], request pluginsdk.RunContextRequest) (_ execution.PluginContext, returned error) {
 	contributor, lease, err := c.backends.BorrowContribution(ctx, contributor)
 	if err != nil {
 		return execution.PluginContext{}, err

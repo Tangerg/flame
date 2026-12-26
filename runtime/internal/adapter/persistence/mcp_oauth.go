@@ -7,7 +7,10 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var oauthSession = sqljson.New[mcpserver.OAuthSession]("session")
 
 type mcpAuthorizationStore struct{ db *database }
 
@@ -33,15 +36,18 @@ func (m *mcpAuthorizationStore) BeginOAuthExchange(ctx context.Context, target m
 	})
 }
 
-func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcpserver.Name, claim string, payload []byte) (string, error) {
+func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcpserver.Name, claim string, session mcpserver.OAuthSession) (string, error) {
+	if err := session.Validate(); err != nil {
+		return "", err
+	}
 	return scopedValue(ctx, m.db.independent, func(ctx context.Context) (string, error) {
 		var binding string
-		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_sessions(server, target_fingerprint, binding, payload)
+		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_sessions(server, target_fingerprint, binding, session)
 		 SELECT server, target_fingerprint, lower(hex(randomblob(16))), ?
 		 FROM mcp_oauth_exchange_claims WHERE server = ? AND claim = ?
 		 ON CONFLICT(server) DO UPDATE SET
-		 target_fingerprint = excluded.target_fingerprint, binding = excluded.binding, payload = excluded.payload
-		 RETURNING binding`, payload, server.String(), claim).Scan(&binding)
+		 target_fingerprint = excluded.target_fingerprint, binding = excluded.binding, session = excluded.session
+		 RETURNING binding`, oauthSession.Of(session), server.String(), claim).Scan(&binding)
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", mcpserver.ErrOAuthSessionSuperseded
 		}
@@ -55,25 +61,31 @@ func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcp
 	})
 }
 
-func (m *mcpAuthorizationStore) LoadOAuthSession(ctx context.Context, target mcpserver.OAuthTarget) ([]byte, string, bool, error) {
-	return scopedTriple(ctx, m.db.read, func(ctx context.Context) ([]byte, string, bool, error) {
-		var payload []byte
+func (m *mcpAuthorizationStore) LoadOAuthSession(ctx context.Context, target mcpserver.OAuthTarget) (mcpserver.OAuthSession, string, bool, error) {
+	return scopedTriple(ctx, m.db.read, func(ctx context.Context) (mcpserver.OAuthSession, string, bool, error) {
+		var session mcpserver.OAuthSession
 		var binding string
-		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT payload, binding FROM mcp_oauth_sessions
-		 WHERE server = ? AND target_fingerprint = ?`, target.Name.String(), target.Fingerprint()).Scan(&payload, &binding)
+		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT session, binding FROM mcp_oauth_sessions
+		 WHERE server = ? AND target_fingerprint = ?`, target.Name.String(), target.Fingerprint()).Scan(oauthSession.Into(&session), &binding)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, "", false, nil
+			return mcpserver.OAuthSession{}, "", false, nil
+		}
+		if err == nil {
+			err = session.Validate()
 		}
 		if err != nil {
-			return nil, "", false, fmt.Errorf("sqlite: load mcp oauth session: %w", err)
+			return mcpserver.OAuthSession{}, "", false, fmt.Errorf("sqlite: load mcp oauth session: %w", err)
 		}
-		return payload, binding, true, nil
+		return session, binding, true, nil
 	})
 }
 
-func (m *mcpAuthorizationStore) RefreshOAuthSession(ctx context.Context, server mcpserver.Name, binding string, payload []byte) error {
+func (m *mcpAuthorizationStore) RefreshOAuthSession(ctx context.Context, server mcpserver.Name, binding string, session mcpserver.OAuthSession) error {
+	if err := session.Validate(); err != nil {
+		return err
+	}
 	return m.db.write(ctx, func(ctx context.Context) error {
-		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE mcp_oauth_sessions SET payload = ? WHERE server = ? AND binding = ?`, payload, server.String(), binding)
+		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE mcp_oauth_sessions SET session = ? WHERE server = ? AND binding = ?`, oauthSession.Of(session), server.String(), binding)
 		if err != nil {
 			return fmt.Errorf("sqlite: refresh mcp oauth grant: %w", err)
 		}

@@ -2,12 +2,13 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
+	"fmt"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
 
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
@@ -16,73 +17,35 @@ const (
 	maxPending = 32
 	maxEvents  = 256
 
-	configurationTable = "configuration"
-
 	eventID = `event ->> '$.capture.invocation.id'`
 	pending = `event -> '$.destination' IS NULL AND event -> '$.refusal' IS NULL`
 )
 
-var errStored = errors.New("filewatch: invalid private data")
+var (
+	configurations = pluginstorage.NewState("configuration", filewatch.Initial(), filewatch.Restore)
+	storedEvent    = sqljson.New[filewatch.Event]("event")
+)
 
-type store struct {
-	db       sqlite.Database
-	settings *pluginstorage.Snapshot[filewatch.Snapshot]
-}
+type store struct{ db sqlite.Database }
 
 func openStore(ctx context.Context, path string) (*store, error) {
 	db, err := sqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
-		pluginstorage.SnapshotSchema(configurationTable),
+		configurations.Schema(),
 		pluginstorage.RuntimeTargetSchema,
-		`CREATE TABLE IF NOT EXISTS events (position INTEGER PRIMARY KEY, event TEXT NOT NULL CHECK(json_valid(event)))`,
+		`CREATE TABLE IF NOT EXISTS events (position INTEGER PRIMARY KEY, ` + storedEvent.Definition() + `)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS events_id ON events(` + eventID + `)`,
 	})
 	if err != nil {
 		return nil, err
 	}
-	settings, err := pluginstorage.OpenSnapshot(ctx, db, configurationTable, filewatch.Initial().Snapshot())
-	if err != nil {
-		return nil, errors.Join(err, db.Close())
-	}
-	s := &store{db: db, settings: settings}
-	if _, err := s.configuration(ctx); err != nil {
-		return nil, errors.Join(err, db.Close())
-	}
-	return s, nil
-}
-
-func (s *store) configuration(ctx context.Context) (filewatch.Configuration, error) {
-	snapshot, err := s.settings.Read(ctx)
-	if err != nil {
-		return filewatch.Configuration{}, errors.Join(errStored, err)
-	}
-	value, err := filewatch.Restore(snapshot)
-	if err != nil {
-		return filewatch.Configuration{}, errors.Join(errStored, err)
-	}
-	return value, nil
-}
-
-func (s *store) prepareConfiguration(ctx context.Context, expected int64, draft *filewatch.Draft) (pluginstorage.CommandPlan[filewatch.Snapshot], error) {
-	current, err := s.configuration(ctx)
-	if err != nil {
-		return pluginstorage.CommandPlan[filewatch.Snapshot]{}, err
-	}
-	next, err := current.Replace(expected, draft)
-	if err != nil {
-		return pluginstorage.CommandPlan[filewatch.Snapshot]{}, err
-	}
-	return pluginstorage.Replace(s.settings, next.Snapshot(), next.Snapshot())
+	return &store{db: db}, nil
 }
 
 // capture retains an observation of the rule that is still in force.
 func (s *store) capture(ctx context.Context, observation filewatch.Observation) error {
-	encoded, err := json.Marshal(observation.Event())
-	if err != nil {
-		return err
-	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		current, err := s.configuration(ctx)
+		current, err := configurations.Read(ctx, s.db)
 		if err != nil {
 			return err
 		}
@@ -103,7 +66,7 @@ func (s *store) capture(ctx context.Context, observation filewatch.Observation) 
 		)`, maxEvents-1); err != nil {
 			return err
 		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO events(event) VALUES(?)`, string(encoded))
+		_, err = connection.ExecContext(ctx, `INSERT INTO events(event) VALUES(?)`, storedEvent.Of(observation.Event()))
 		return err
 	})
 }
@@ -141,17 +104,13 @@ func (s *store) observations(ctx context.Context, selection string, arguments ..
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var encoded string
-			if err := rows.Scan(&encoded); err != nil {
-				return err
-			}
 			var event filewatch.Event
-			if err := json.Unmarshal([]byte(encoded), &event, json.RejectUnknownMembers(true)); err != nil {
-				return errors.Join(errStored, err)
+			if err := rows.Scan(storedEvent.Into(&event)); err != nil {
+				return err
 			}
 			observation, err := filewatch.NewObservation(event)
 			if err != nil {
-				return errors.Join(errStored, err)
+				return fmt.Errorf("filewatch: restore an observation: %v", err)
 			}
 			observations = append(observations, observation)
 		}
@@ -162,17 +121,13 @@ func (s *store) observations(ctx context.Context, selection string, arguments ..
 
 // end records what became of an observation that was still pending.
 func (s *store) end(ctx context.Context, observation filewatch.Observation) error {
-	encoded, err := json.Marshal(observation.Event())
-	if err != nil {
-		return err
-	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		result, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE events SET event = ? WHERE `+eventID+` = ? AND `+pending, string(encoded), observation.ID())
+		result, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE events SET event = ? WHERE `+eventID+` = ? AND `+pending, storedEvent.Of(observation.Event()), observation.ID())
 		if err != nil {
 			return err
 		}
 		if changed, err := result.RowsAffected(); err != nil || changed != 1 {
-			return errors.Join(errStored, err)
+			return errors.Join(err, errors.New("filewatch: the observation has already ended"))
 		}
 		return nil
 	})

@@ -10,13 +10,11 @@
     "fr": "Affiche Flame en japonais.",
     "de": "Zeigt Flame auf Japanisch an."
   },
-  "contributes": {
-    "locales": [
-      {
-        "tag": "ja",
-        "title": "日本語",
-        "entry": "io.github.tangerg.flame/messages.json"
-      }
-    ]
-  }
+  "locales": [
+    {
+      "tag": "ja",
+      "title": "日本語",
+      "entry": "io.github.tangerg.flame/messages.json"
+    }
+  ]
 }

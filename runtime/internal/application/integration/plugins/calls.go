@@ -66,8 +66,8 @@ func (c *Coordinator) Contract(ctx context.Context, source plugin.ContributionSo
 	if err != nil {
 		return nil, err
 	}
-	_, contract, err := source.Match(release)
-	return contract, err
+	declared, err := source.Match(release)
+	return declared.Contract, err
 }
 
 type CallRequest struct {

@@ -124,18 +124,14 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("issued-grant"), URL: endpoint}
 	grantStore := oauthStoreFixture(t, target)
 	previousToken := &oauth2.Token{AccessToken: previousAccess, RefreshToken: previousRefresh}
-	originalConfig, _ := oauthSessionFixture(t, previousToken)
+	originalConfig := oauthConfigFixture()
 	originalConfig.Endpoint.AuthURL = issuer.URL + authorizationPath
 	originalConfig.Endpoint.TokenURL = issuer.URL + tokenPath
-	original, err := encodeOAuthSession(originalConfig, previousToken)
-	if err != nil {
-		t.Fatal(err)
-	}
 	originalClaim, err := grantStore.BeginOAuthExchange(ctx, target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	originalBinding, err := grantStore.CommitOAuthGrant(ctx, target.Name, originalClaim, original)
+	originalBinding, err := grantStore.CommitOAuthGrant(ctx, target.Name, originalClaim, newStoredSession(originalConfig, previousToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +205,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatal("the connection owner selected the wrong session")
 	}
 
-	payload, binding, found, err := grantStore.LoadOAuthSession(ctx, target)
+	stored, binding, found, err := grantStore.LoadOAuthSession(ctx, target)
 	if err != nil || !found || (binding != originalBinding) != admit || exchanges.Load() != 1 {
 		t.Fatalf("stored grant disagrees with admission: found=%t previous=%t exchanges=%d err=%v", found, binding == originalBinding, exchanges.Load(), err)
 	}
@@ -217,9 +213,8 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	if !admit {
 		wantAccess, wantRefresh = previousAccess, previousRefresh
 	}
-	_, token, err := decodeOAuthSession(payload)
-	if err != nil || token.AccessToken != wantAccess || token.RefreshToken != wantRefresh {
-		t.Fatalf("stored credentials disagree with admission: %v", err)
+	if stored.Token.Access != wantAccess || stored.Token.Refresh != wantRefresh {
+		t.Fatal("stored credentials disagree with admission")
 	}
 	restored, err := restoreOAuthHandler(ctx, ctx, grantStore, target)
 	if err != nil {

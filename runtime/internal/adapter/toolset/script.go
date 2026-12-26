@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -58,7 +58,7 @@ func readAuthorityWithheld(ctx context.Context) bool {
 // while there is none.
 type ScriptTool struct {
 	Tool   toolcontract.Tool
-	Engine plugins.ContributionBinding
+	Engine plugin.ContributionSource
 }
 
 // ScriptResolver finds the engine that a person chose, or the captured one.
@@ -260,7 +260,7 @@ func scriptCallCounts(calls []builtincontract.ScriptCall) string {
 		counts[call.Status]++
 	}
 	var parts []string
-	for _, status := range builtincontract.ScriptCallStatus("").Values() {
+	for _, status := range builtincontract.ScriptCallStatus("").JSONSchemaEnum() {
 		if count := counts[builtincontract.ScriptCallStatus(status)]; count > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", count, scriptCallStatusText(builtincontract.ScriptCallStatus(status))))
 		}

@@ -4,12 +4,12 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"strings"
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
@@ -21,12 +21,15 @@ const (
 	maximumTitleBytes   = 2048
 )
 
-const historySchema = `CREATE TABLE IF NOT EXISTS session_entries (
+var (
+	storedEntry   = sqljson.New[entry]("entry")
+	historySchema = `CREATE TABLE IF NOT EXISTS session_entries (
 	session TEXT NOT NULL, place INTEGER NOT NULL,
-	entry TEXT NOT NULL CHECK(json_valid(entry)),
+	` + storedEntry.Definition() + `,
 	tool TEXT GENERATED ALWAYS AS (json_extract(entry, '$.tool.id')) VIRTUAL,
 	PRIMARY KEY (session, place), UNIQUE (session, tool)
 ) WITHOUT ROWID`
+)
 
 // entry keeps the agent's own ID of a message, which tells its chunks from
 // those of the next one.
@@ -129,15 +132,11 @@ func (c *connector) record(ctx context.Context, session string, observed ...entr
 			}
 		}
 		kept.extend(next)
-		encoded, err := json.Marshal(kept)
-		if err != nil {
-			return err
-		}
 		if place == 0 {
 			_, err = db.ExecContext(ctx, `INSERT INTO session_entries(session,place,entry)
-				SELECT ?1,coalesce(max(place),0)+1,?2 FROM session_entries WHERE session=?1`, session, string(encoded))
+				SELECT ?1,coalesce(max(place),0)+1,?2 FROM session_entries WHERE session=?1`, session, storedEntry.Of(kept))
 		} else {
-			_, err = db.ExecContext(ctx, `UPDATE session_entries SET entry=? WHERE session=? AND place=?`, string(encoded), session, place)
+			_, err = db.ExecContext(ctx, `UPDATE session_entries SET entry=? WHERE session=? AND place=?`, storedEntry.Of(kept), session, place)
 		}
 		if err != nil {
 			return err
@@ -161,16 +160,12 @@ func (c *connector) placeOf(ctx context.Context, session string, next entry) (in
 		query, args = `SELECT place,entry FROM session_entries WHERE session=? AND tool=?`, []any{session, next.Tool.ID}
 	}
 	var place int64
-	var encoded []byte
 	var kept entry
-	err := c.db.Executor(ctx).QueryRowContext(ctx, query, args...).Scan(&place, &encoded)
+	err := c.db.Executor(ctx).QueryRowContext(ctx, query, args...).Scan(&place, storedEntry.Into(&kept))
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, entry{}, nil
 	}
 	if err != nil {
-		return 0, entry{}, err
-	}
-	if err := json.Unmarshal(encoded, &kept); err != nil {
 		return 0, entry{}, err
 	}
 	if next.Tool == nil && !next.continues(kept) {
@@ -193,15 +188,12 @@ func (c *connector) history(ctx context.Context, session string) ([]wire.Event, 
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var event wire.Event
-			var encoded []byte
-			if err := rows.Scan(&event.Place, &encoded); err != nil {
+			var place int64
+			var kept entry
+			if err := rows.Scan(&place, storedEntry.Into(&kept)); err != nil {
 				return err
 			}
-			if err := json.Unmarshal(encoded, &event.Entry); err != nil {
-				return err
-			}
-			events = append(events, event)
+			events = append(events, wire.Event{Place: place, Entry: kept.Entry})
 		}
 		return rows.Err()
 	})

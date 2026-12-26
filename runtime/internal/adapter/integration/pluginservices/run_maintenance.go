@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -100,17 +101,17 @@ func (m *RunMaintenance) maintain(ctx context.Context, work run.CompletedWork) e
 		}
 		if err != nil {
 			slog.ErrorContext(ctx, "runtime: a plugin did not maintain a completed Run", telemetry.RunID(work.RunID),
-				telemetry.Error(fmt.Errorf("%s/%s: %w", maintainer.InstallationID, maintainer.ContributionID, err)))
+				telemetry.Error(fmt.Errorf("%s/%s: %w", maintainer.Installation, maintainer.Contribution, err)))
 		}
 	}
 	return nil
 }
 
-func (m *RunMaintenance) tell(ctx context.Context, maintainer plugins.ContributionBinding, work run.CompletedWork) error {
+func (m *RunMaintenance) tell(ctx context.Context, maintainer plugin.ContributionSource, work run.CompletedWork) error {
 	// The provider calls made meanwhile are attributed to the Session.
 	ctx = executionctx.WithSessionScope(ctx, work.SessionID, "")
 	ctx = operation.Start(ctx, extension.Automatic, m.complete.Method().Name(),
-		work.RunID.String()+"/"+maintainer.InstallationID.String()+"/"+maintainer.ContributionID.String())
+		work.RunID.String()+"/"+maintainer.Installation.String()+"/"+maintainer.Contribution.String())
 	_, err := invokeResolvedCommand(ctx, m.commands, m.complete, runmaintenance.CompletedRun{
 		RunID: work.RunID.String(), SessionID: work.SessionID.String(), FinishedAt: work.FinishedAt,
 		ToolCalls: work.ToolCalls, Compacted: work.Compacted,

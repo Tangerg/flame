@@ -10,7 +10,7 @@ const (
 	TerminalExportSession  TerminalHostAction = "exportSession"
 )
 
-func (TerminalHostAction) Values() []string {
+func (TerminalHostAction) JSONSchemaEnum() []string {
 	return []string{string(TerminalRecordFeedback), string(TerminalImportSession), string(TerminalExportSession)}
 }
 
@@ -21,11 +21,11 @@ const (
 	TerminalActionRow  TerminalActionTarget = "row"
 )
 
-func (TerminalActionTarget) Values() []string {
+func (TerminalActionTarget) JSONSchemaEnum() []string {
 	return []string{string(TerminalActionView), string(TerminalActionRow)}
 }
 
-func (t TerminalActionTarget) Valid() bool { return slices.Contains(t.Values(), string(t)) }
+func (t TerminalActionTarget) Valid() bool { return slices.Contains(t.JSONSchemaEnum(), string(t)) }
 
 type TerminalBindingSource string
 
@@ -36,11 +36,11 @@ const (
 	TerminalBindingForm    TerminalBindingSource = "form"
 )
 
-func (TerminalBindingSource) Values() []string {
+func (TerminalBindingSource) JSONSchemaEnum() []string {
 	return []string{string(TerminalBindingValue), string(TerminalBindingRow), string(TerminalBindingContext), string(TerminalBindingForm)}
 }
 
-func (s TerminalBindingSource) Valid() bool { return slices.Contains(s.Values(), string(s)) }
+func (s TerminalBindingSource) Valid() bool { return slices.Contains(s.JSONSchemaEnum(), string(s)) }
 
 type TerminalContext string
 
@@ -50,11 +50,11 @@ const (
 	TerminalContextTimeZone    TerminalContext = "timeZone"
 )
 
-func (TerminalContext) Values() []string {
+func (TerminalContext) JSONSchemaEnum() []string {
 	return []string{string(TerminalContextWorkspace), string(TerminalContextWorkspaceID), string(TerminalContextTimeZone)}
 }
 
-func (c TerminalContext) Valid() bool { return slices.Contains(c.Values(), string(c)) }
+func (c TerminalContext) Valid() bool { return slices.Contains(c.JSONSchemaEnum(), string(c)) }
 
 type TerminalFormKind string
 
@@ -66,6 +66,6 @@ const (
 	TerminalFormChoice  TerminalFormKind = "choice"
 )
 
-func (TerminalFormKind) Values() []string {
+func (TerminalFormKind) JSONSchemaEnum() []string {
 	return []string{string(TerminalFormText), string(TerminalFormInteger), string(TerminalFormNumber), string(TerminalFormBoolean), string(TerminalFormChoice)}
 }

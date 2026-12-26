@@ -61,7 +61,7 @@ func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.Cont
 		return nil, err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
-	if use.binding.ContributionSource() != source {
+	if use.source.Member() != source {
 		return nil, modelapp.ErrProviderChanged
 	}
 	if profile.ModelSource != modelprovider.EndpointModels {
@@ -80,7 +80,7 @@ func (p *ModelProviders) Verify(ctx context.Context, source extension.Contributi
 		return err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
-	if use.binding.ContributionSource() != source {
+	if use.source.Member() != source {
 		return modelapp.ErrProviderChanged
 	}
 	method, err := modelprovider.VerifyMethod()
@@ -139,12 +139,12 @@ func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Reques
 	}
 	defer leave()
 	id := uuid.NewString()
-	calling, err = providerContext(calling, p.use.binding, id)
+	calling, err = providerContext(calling, p.use.source, id)
 	if err != nil {
 		sender.fail(notExecuted(err))
 		return
 	}
-	borrowed, err := borrowContribution(calling, p.use.owner.config.Backends, p.use.binding)
+	borrowed, err := borrowContribution(calling, p.use.owner.config.Backends, p.use.source)
 	if err != nil {
 		sender.fail(notExecuted(err))
 		return
@@ -156,7 +156,7 @@ func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Reques
 	}()
 	relay := providerRelay{sender: sender}
 	var receipt modelprovider.StreamReceipt
-	err = borrowed.Call(calling, p.use.binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+	err = borrowed.Call(calling, p.use.source.Contribution.String(), func(ctx context.Context, service frame.Service) error {
 		var err error
 		receipt, err = method.Command(ctx, service, id, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request}, relay.chunk)
 		return err

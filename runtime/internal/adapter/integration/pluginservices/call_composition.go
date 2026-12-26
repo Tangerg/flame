@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
@@ -29,9 +28,9 @@ func NewCallComposition(calls *CommandCalls, admission framehost.Admission) (*Ca
 
 // Reach lets work be refused before it starts, while a contribution that it was
 // given cannot run.
-func (o *CallComposition) Reach(ctx context.Context, bindings []plugins.ContributionBinding) error {
-	for _, binding := range bindings {
-		if err := reach(ctx, o.calls.backends, binding); err != nil {
+func (o *CallComposition) Reach(ctx context.Context, sources []plugin.ContributionSource) error {
+	for _, source := range sources {
+		if err := reach(ctx, o.calls.backends, source); err != nil {
 			return err
 		}
 	}

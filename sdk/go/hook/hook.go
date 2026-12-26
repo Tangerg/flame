@@ -55,11 +55,9 @@ const (
 	FailureRequired FailurePolicy = "required"
 )
 
-func (FailurePolicy) Values() []string {
+func (FailurePolicy) JSONSchemaEnum() []string {
 	return []string{string(FailureAdvisory), string(FailureRequired)}
 }
-
-func (p FailurePolicy) JSONSchemaEnum() []string { return p.Values() }
 
 func (p FailurePolicy) Effective() FailurePolicy {
 	if p == "" {
@@ -72,7 +70,7 @@ func (p FailurePolicy) validate(event Event, hasCommand bool) error {
 	if p == "" {
 		return nil
 	}
-	if !slices.Contains(p.Values(), string(p)) {
+	if !slices.Contains(p.JSONSchemaEnum(), string(p)) {
 		return fmt.Errorf("%w: unsupported failurePolicy %q", ErrInvalidHook, p)
 	}
 	if !hasCommand {

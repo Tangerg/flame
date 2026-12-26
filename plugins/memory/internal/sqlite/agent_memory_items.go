@@ -4,43 +4,18 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
 func newMemoryItemID() agentmemory.ItemID {
 	var entropy [agentmemory.ItemIDEntropyBytes]byte
 	rand.Read(entropy[:])
 	return agentmemory.NewItemID(entropy)
-}
-
-const float32Bytes = 4
-
-func encodeVec(vector []float32) []byte {
-	encoded := make([]byte, 0, float32Bytes*len(vector))
-	for _, value := range vector {
-		encoded = binary.LittleEndian.AppendUint32(encoded, math.Float32bits(value))
-	}
-	return encoded
-}
-
-func decodeVec(encoded []byte) ([]float32, error) {
-	if len(encoded) == 0 || len(encoded)%float32Bytes != 0 {
-		return nil, errors.New("sqlite: invalid agent memory embedding encoding")
-	}
-	vector := make([]float32, len(encoded)/float32Bytes)
-	for index := range vector {
-		vector[index] = math.Float32frombits(binary.LittleEndian.Uint32(encoded[index*float32Bytes:]))
-	}
-	if err := agentmemory.ValidateEmbeddingVector(vector); err != nil {
-		return nil, fmt.Errorf("sqlite: decode agent memory embedding: %w", err)
-	}
-	return vector, nil
 }
 
 func (a *AgentMemoryStore) reconcileItems(ctx context.Context, publication agentmemory.Publication) error {
@@ -209,19 +184,12 @@ func (a *AgentMemoryStore) SearchCorpus(ctx context.Context, project string) ([]
 		visibleByScope := make(map[agentmemory.Scope]int, 2)
 		for rows.Next() {
 			var columns itemColumns
-			var blob []byte
-			if scanErr := rows.Scan(append(columns.targets(), &columns.snapshot.EmbeddingSpace, &blob)...); scanErr != nil {
+			if scanErr := rows.Scan(append(columns.targets(), &columns.snapshot.EmbeddingSpace, (*pluginstorage.Vector)(&columns.snapshot.Embedding))...); scanErr != nil {
 				return fmt.Errorf("sqlite: scan agent memory item: %w", scanErr)
 			}
 			snapshot, err := columns.decode()
 			if err != nil {
 				return err
-			}
-			if len(blob) != 0 {
-				snapshot.Embedding, err = decodeVec(blob)
-				if err != nil {
-					return err
-				}
 			}
 			item, err := restoreItem(snapshot)
 			if err != nil {

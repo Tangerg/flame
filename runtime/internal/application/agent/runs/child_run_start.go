@@ -14,14 +14,19 @@ import (
 )
 
 type ChildRunStartReservation struct {
-	SessionID       identity.SessionID
-	ExecutorID      string
-	Member          ExecutorMember
-	Binding         ChildRunBinding
-	SegmentID       identity.SegmentID
-	SpawnedByItemID identity.ItemID
-	RootRunID       identity.RunID
-	ReservedAt      time.Time
+	SessionID       identity.SessionID `json:"sessionId"`
+	ExecutorID      string             `json:"executorId"`
+	Member          ExecutorMember     `json:"member"`
+	RunID           identity.RunID     `json:"runId"`
+	ParentRunID     identity.RunID     `json:"parentRunId"`
+	RootRunID       identity.RunID     `json:"rootRunId"`
+	SegmentID       identity.SegmentID `json:"segmentId"`
+	SpawnedByItemID identity.ItemID    `json:"spawnedByItemId"`
+	ReservedAt      time.Time          `json:"reservedAt"`
+}
+
+func (c ChildRunStartReservation) Binding() ChildRunBinding {
+	return ChildRunBinding{MemberID: c.Member.MemberID, RunID: c.RunID, ParentRunID: c.ParentRunID}
 }
 
 func (c ChildRunStartReservation) Validate() error {
@@ -34,14 +39,10 @@ func (c ChildRunStartReservation) Validate() error {
 	if !c.Member.Child() || c.Member.SpawnCallID == "" {
 		return errors.New("runs: child Run start reservation requires a causal child member")
 	}
-	if err := c.Binding.Validate(); err != nil {
+	if err := c.Binding().Validate(); err != nil {
 		return fmt.Errorf("runs: child Run start reservation binding: %w", err)
 	}
-	if c.Binding.MemberID != c.Member.MemberID {
-		return errors.New("runs: child Run start reservation member differs from its binding")
-	}
-	if c.Binding.ParentRunID == c.Binding.RunID ||
-		c.Binding.RunID == c.RootRunID {
+	if c.RunID == c.RootRunID {
 		return errors.New("runs: child Run start reservation has contradictory Run identity")
 	}
 	if c.ReservedAt.IsZero() {
@@ -71,10 +72,10 @@ func (c ChildRunStartReservation) validateIdentity() error {
 
 func (c ChildRunStartReservation) draft(model flamemodel.Selection, startedAt time.Time) rundomain.Draft {
 	return rundomain.Draft{
-		RunID:           c.Binding.RunID,
+		RunID:           c.RunID,
 		SessionID:       c.SessionID,
 		SpawnedByItemID: c.SpawnedByItemID,
-		ParentRunID:     c.Binding.ParentRunID,
+		ParentRunID:     c.ParentRunID,
 		RootRunID:       c.RootRunID,
 		SegmentID:       c.SegmentID,
 		ModelSelection:  model,
@@ -224,11 +225,9 @@ func (c *Segments) prepareChildStart(
 	}
 	reservation := ChildRunStartReservation{
 		SessionID: spec.SessionID, ExecutorID: spec.ExecutorID, Member: member,
-		Binding: ChildRunBinding{
-			MemberID: member.MemberID, RunID: child.runID, ParentRunID: child.lineage.ParentRunID(),
-		},
+		RunID: child.runID, ParentRunID: child.lineage.ParentRunID(), RootRunID: child.rootRunID,
 		SegmentID: child.segmentID, SpawnedByItemID: spawningItem.ID(),
-		RootRunID: child.rootRunID, ReservedAt: c.publications.nowUTC().UTC(),
+		ReservedAt: c.publications.nowUTC().UTC(),
 	}
 	if err := reservation.Validate(); err != nil {
 		return nil, err

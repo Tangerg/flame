@@ -36,13 +36,12 @@ func (l *Lease) Title() string          { return l.release.Label().Title }
 func (l *Lease) Close() error           { l.once.Do(l.close); return l.err }
 func (l *Lease) close()                 { _, l.err = l.use.Close(context.Background()) }
 
-func (l *Lease) current(binding plugins.ContributionBinding) (plugins.ContributionBinding, error) {
-	declared, found := l.release.Contribution(binding.ContributionID)
-	if !found || declared.Contract != binding.Contract {
-		return plugins.ContributionBinding{}, errOtherRelease
+func (l *Lease) current(source plugin.ContributionSource) (plugin.ContributionSource, error) {
+	source.Release = l.release.Digest()
+	if _, err := source.Match(l.release); err != nil {
+		return plugin.ContributionSource{}, errOtherRelease
 	}
-	binding.Digest = l.release.Digest()
-	return binding, nil
+	return source, nil
 }
 
 // Release closes the lease of a call that has ended. A failed cleanup cannot
@@ -167,14 +166,14 @@ func (b *Backends) Borrow(ctx context.Context, id identity.InstallationID) (*Lea
 // BorrowContribution leases the backend that serves a contribution now, and
 // names the contribution as its release declares it. The caller can have found
 // it in an earlier one.
-func (b *Backends) BorrowContribution(ctx context.Context, binding plugins.ContributionBinding) (plugins.ContributionBinding, *Lease, error) {
-	lease, err := b.Borrow(ctx, binding.InstallationID)
+func (b *Backends) BorrowContribution(ctx context.Context, source plugin.ContributionSource) (plugin.ContributionSource, *Lease, error) {
+	lease, err := b.Borrow(ctx, source.Installation)
 	if err != nil {
-		return binding, nil, err
+		return source, nil, err
 	}
-	current, err := lease.current(binding)
+	current, err := lease.current(source)
 	if err != nil {
-		return binding, nil, errors.Join(err, lease.Close())
+		return source, nil, errors.Join(err, lease.Close())
 	}
 	return current, lease, nil
 }

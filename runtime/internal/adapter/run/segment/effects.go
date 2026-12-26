@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -86,13 +85,9 @@ type executorCheckpointStore interface {
 }
 
 type childRunStartReservationStore interface {
-	Reserve(ctx context.Context, record persistence.ChildRunStartReservationRecord) error
-	Concluded(context.Context, persistence.ChildRunStartReservationRecord, runs.ChildRunStartOutcome) (bool, error)
-	Conclude(
-		ctx context.Context,
-		record persistence.ChildRunStartReservationRecord,
-		conclusion runs.ChildRunStartOutcome,
-	) (changed bool, err error)
+	Reserve(ctx context.Context, reservation runs.ChildRunStartReservation) error
+	Concluded(ctx context.Context, reservation runs.ChildRunStartReservation, outcome runs.ChildRunStartOutcome) (bool, error)
+	Conclude(ctx context.Context, reservation runs.ChildRunStartReservation, outcome runs.ChildRunStartOutcome) (changed bool, err error)
 	DeleteSession(ctx context.Context, sessionID identity.SessionID) error
 }
 

@@ -49,24 +49,21 @@ func admitCaller(ctx context.Context) error {
 
 func (c *installedCall) Kind() frame.MethodKind { return c.method.Kind() }
 
-func (c *installedCall) resolve(ctx context.Context) (plugins.ContributionBinding, error) {
+func (c *installedCall) resolve(ctx context.Context) (plugin.ContributionSource, error) {
 	return c.calls.resolveContribution(ctx, c.request)
 }
 
-func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRequest) (plugins.ContributionBinding, error) {
+func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRequest) (plugin.ContributionSource, error) {
 	snapshot, found, err := c.installations.Get(ctx, r.Installation)
 	if err != nil {
-		return plugins.ContributionBinding{}, err
+		return plugin.ContributionSource{}, err
 	}
 	if !found {
-		return plugins.ContributionBinding{}, plugin.ErrNotFound
+		return plugin.ContributionSource{}, plugin.ErrNotFound
 	}
 	source := plugin.ContributionSource{Installation: r.Installation, Release: r.Digest, Contribution: r.Contribution, Contract: r.Contract.Config().Reference, ContractDigest: r.Contract.Identity().Digest()}
-	contribution, err := source.Active(snapshot)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	return plugins.BindContribution(snapshot, contribution), nil
+	_, err = source.Active(snapshot)
+	return source, err
 }
 
 func (c *installedCall) target(identity.InstallationID) framecall.Target { return c.request.Target }
@@ -164,7 +161,7 @@ func consumedOnce(ctx context.Context, abandon func(), invoke plugins.Invocation
 
 func answerQuery(ctx context.Context, query openedQuery, invocation frame.Invocation, send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	var result framevalue.JSON
-	err := query.lease.Query(ctx, query.location.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+	err := query.lease.Query(ctx, query.source.Contribution.String(), func(ctx context.Context, service frame.Service) error {
 		var err error
 		if send == nil {
 			result, err = service.Invoke(ctx, invocation)
@@ -177,12 +174,12 @@ func answerQuery(ctx context.Context, query openedQuery, invocation frame.Invoca
 }
 
 type openedQuery struct {
-	location plugins.ContributionBinding
-	lease    *backend.Lease
+	source plugin.ContributionSource
+	lease  *backend.Lease
 }
 
 func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQuery, error) {
-	location, err := c.resolve(ctx)
+	source, err := c.resolve(ctx)
 	if err != nil {
 		return ctx, openedQuery{}, err
 	}
@@ -193,11 +190,11 @@ func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQ
 	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
 		return ctx, openedQuery{}, err
 	}
-	lease, err := borrowContribution(ctx, c.calls.backends, location)
+	lease, err := borrowContribution(ctx, c.calls.backends, source)
 	if err != nil {
 		return ctx, openedQuery{}, err
 	}
-	return ctx, openedQuery{location: location, lease: lease}, nil
+	return ctx, openedQuery{source: source, lease: lease}, nil
 }
 
 func (c *CommandCalls) Audience(reference string, method frame.Method) plugins.Audience {

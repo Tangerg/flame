@@ -126,7 +126,7 @@ test("replacement checks an existing release's inventory before swapping catalog
 
   await assert.rejects(
     buildCatalog(output, "--plugin", "memory", "--arch", "arm64", "--replace"),
-    /native package target is required/,
+    /native backend needs an operating system/,
   );
   assert.deepEqual(await readFile(manifest), original);
 

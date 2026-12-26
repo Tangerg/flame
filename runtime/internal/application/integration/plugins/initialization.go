@@ -124,7 +124,7 @@ type distributionCandidate struct {
 func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store) error {
 	release := entry.candidate.Release()
 	source := entry.Entry.Source
-	id, err := firstPartyID(release.Declaration().Name)
+	id, err := firstPartyID(release.Name())
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func (entry distributionCandidate) install(ctx context.Context, framework *Frame
 	if err != nil {
 		return err
 	}
-	if entry.Enabled && len(release.Declaration().Diagnostics) == 0 {
+	if entry.Enabled {
 		installation, err = installation.Enable(release)
 		if err != nil {
 			return err
@@ -172,11 +172,7 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 		if !found {
 			return nil, fmt.Errorf("plugins: distribution package %q does not declare contribution %q", initial.Package, contribution)
 		}
-		contract, err := plugincontract.ParseCapability(declared.Contract.Bytes())
-		if err != nil {
-			return nil, err
-		}
-		if contract.Config().Composition != plugincontract.Selection {
+		if declared.Contract.Config().Composition != plugincontract.Selection {
 			return nil, fmt.Errorf("plugins: distribution contribution %q is not selectable", contribution)
 		}
 		id, err := firstPartyID(initial.Package)
@@ -188,7 +184,7 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 				return nil, fmt.Errorf("plugins: distribution declares multiple defaults for role %q", role)
 			}
 			seen[role] = true
-			records = append(records, plugin.SelectionRecord{Role: role, Choice: plugin.SourceOf(id, entry.candidate.Release(), declared, contract).Choice()})
+			records = append(records, plugin.SelectionRecord{Role: role, Choice: plugin.SourceOf(id, entry.candidate.Release(), declared).Choice()})
 		}
 	}
 	return records, nil

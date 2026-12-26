@@ -60,13 +60,6 @@ func (ApprovalSubjectType) wireEnumValues() []string {
 	}
 }
 
-func (AssetPurpose) wireEnumValues() []string {
-	return []string{
-		string(AssetModule),
-		string(AssetLocale),
-	}
-}
-
 func (BackendState) wireEnumValues() []string {
 	return []string{
 		string(BackendIdle),
@@ -575,28 +568,6 @@ func (PluginBackendRuntime) wireEnumValues() []string {
 	return []string{
 		string(PluginBackendNative),
 		string(PluginBackendNode),
-	}
-}
-
-func (PluginComponentType) wireEnumValues() []string {
-	return []string{
-		string(PluginComponentManifestField),
-		string(PluginComponentFlameExtension),
-		string(PluginComponentExtensionField),
-		string(PluginComponentContribution),
-		string(PluginComponentSkills),
-		string(PluginComponentSkill),
-	}
-}
-
-func (PluginDiagnosticCode) wireEnumValues() []string {
-	return []string{
-		string(PluginDiagnosticUnknownField),
-		string(PluginDiagnosticInvalidDeclaration),
-		string(PluginDiagnosticUnsupportedContribution),
-		string(PluginDiagnosticComponentLimit),
-		string(PluginDiagnosticInvalidDependencies),
-		string(PluginDiagnosticUnavailableComponent),
 	}
 }
 

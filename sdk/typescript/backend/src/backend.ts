@@ -278,6 +278,13 @@ function report(summary: string, cause: unknown): void {
   process.stderr.write(failureDiagnostic(summary, cause));
 }
 
+// A host that gives up a start closes the connection without a request, so an
+// answer can find no reader. That ends the backend like the end of its input.
+function endedByHost(cause: unknown): void {
+  if (!(cause instanceof Error && "code" in cause && cause.code === "EPIPE"))
+    throw cause;
+}
+
 async function admitResult(
   { admitOutput }: ToolContract,
   produced: Awaitable<ToolResult>,
@@ -670,6 +677,6 @@ export class Backend {
         },
       },
       { ...options, log: report },
-    );
+    ).catch(endedByHost);
   }
 }

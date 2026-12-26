@@ -37,12 +37,12 @@ func (c *Connector) change(ctx context.Context, server mcpserver.Server, replace
 			err = errors.Join(err, u.lease.Close())
 		}
 	}()
-	if server.DirectoryRevision != "" && server.Connector != u.source.InstallationID {
+	if server.DirectoryRevision != "" && server.Connector != u.source.Installation {
 		return nil, plugin.ErrStale
 	}
 	if replacement != nil && (server.DirectoryRevision == "" || replacement.Enabled) {
 		candidate := *replacement
-		candidate.Connector = u.source.InstallationID
+		candidate.Connector = u.source.Installation
 		if err := candidate.CheckSecrets(); err != nil {
 			return nil, err
 		}
@@ -145,7 +145,7 @@ func (c *Connector) settleDirectory(ctx context.Context, u *connectorUse, pendin
 		result.Saved = new(mcpapp.AcceptedServer(granted))
 	}
 	return &mcpapp.DirectorySettlement{
-		Connector: u.source.InstallationID, Name: name, Refusal: refusal,
+		Connector: u.source.Installation, Name: name, Refusal: refusal,
 		Complete: func(ctx context.Context) error {
 			defer func() {
 				if err := u.lease.Close(); err != nil {
@@ -186,7 +186,7 @@ func (c connectorCommand[P, R]) Call(ctx context.Context, input P) (R, error) {
 		var zero R
 		return zero, err
 	}
-	return backend.Command(ctx, c.use.lease, c.use.source.ContributionID, c.method, input)
+	return backend.Command(ctx, c.use.lease, c.use.source.Contribution, c.method, input)
 }
 
 // End learns how the command ended without sending it.

@@ -71,18 +71,14 @@ func (s *Handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindin
 		}
 		result.Ready = resolved.Ready
 		for _, slot := range resolved.Slots {
-			bindings, err := presentSources(slot.Bindings)
-			if err != nil {
-				return nil, err
-			}
 			state := protocol.DependencySatisfied
-			if len(bindings) == 0 {
+			if len(slot.Sources) == 0 {
 				state = protocol.DependencyMissing
 				if slot.Optional {
 					state = protocol.DependencyOptionalEmpty
 				}
 			}
-			result.Requirements = append(result.Requirements, protocol.Dependency{ID: slot.ID.String(), State: state, Bindings: bindings})
+			result.Requirements = append(result.Requirements, protocol.Dependency{ID: slot.ID.String(), State: state, Bindings: presentAll(slot.Sources, presentBindingSource)})
 		}
 	default:
 		return nil, protocol.InvalidParameters(plugin.ErrInvalid)
@@ -230,8 +226,7 @@ func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}
 	matches := presentAll(values, func(value plugins.PointBinding) protocol.PluginPointValue {
-		source := presentBindingSource(value.Source)
-		return protocol.PluginPointValue{ID: source.ContributionID, Contract: source.Contract, Source: source, Value: value.Value.Bytes()}
+		return presentPointValue(value.Source, value.Value)
 	})
 	version, err := bindingVersion(in, matches)
 	if err != nil {

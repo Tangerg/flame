@@ -34,10 +34,7 @@ func (b *Bindings) Roles(ctx context.Context, role string) ([]Role, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := catalog.roles()
-	if err != nil {
-		return nil, err
-	}
+	rows := catalog.roles()
 	var result []Role
 	for _, name := range slices.Sorted(maps.Keys(rows)) {
 		if role == "" || name == role {
@@ -47,12 +44,12 @@ func (b *Bindings) Roles(ctx context.Context, role string) ([]Role, error) {
 	return result, nil
 }
 
-func (c requirementCatalog) roles() (map[string]Role, error) {
+func (c requirementCatalog) roles() map[string]Role {
 	rows := map[string]Role{}
 	for role := range c.selections {
 		rows[role] = Role{Role: role}
 	}
-	err := c.eachCandidate(plugincontract.Selection, func(source plugin.ContributionSource, declaration plugin.Contribution, enabled bool) {
+	c.eachCandidate(plugincontract.Selection, func(source plugin.ContributionSource, declaration plugin.Contribution, enabled bool) {
 		for _, role := range declaration.SelectionRoles() {
 			row := rows[role]
 			row.Role = role
@@ -62,15 +59,12 @@ func (c requirementCatalog) roles() (map[string]Role, error) {
 			rows[role] = row
 		}
 	})
-	if err != nil {
-		return nil, err
-	}
 	for name, row := range rows {
 		row.Binding = c.resolve(c.selections[name].Choice, row.Candidates)
 		row.Version = c.bindingVersion(name, c.selections[name].Revision, row.Candidates, row.Binding)
 		rows[name] = row
 	}
-	return rows, nil
+	return rows
 }
 
 func (b *Bindings) Choose(ctx context.Context, role, version string, selected plugin.ContributionSource, reply operation.Reply[Role]) error {
@@ -83,11 +77,7 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 			if err != nil {
 				return Role{}, err
 			}
-			rows, err := catalog.roles()
-			if err != nil {
-				return Role{}, err
-			}
-			current, found := rows[role]
+			current, found := catalog.roles()[role]
 			if !found {
 				return Role{}, plugin.ErrInvalid
 			}

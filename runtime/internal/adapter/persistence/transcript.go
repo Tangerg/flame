@@ -74,7 +74,7 @@ func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, p
 			return fmt.Errorf("sqlite: history item %q offload body has a different identity", item.ID())
 		}
 	}
-	payload, err := encodeTranscriptItem(item)
+	payload, err := newTranscriptItemPayload(item)
 	if err != nil {
 		return fmt.Errorf("sqlite: encode history item: %w", err)
 	}
@@ -92,7 +92,7 @@ func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, p
 		}
 		_, err = t.db.connection(ctx).ExecContext(ctx, `INSERT INTO history_items(session_id, run_id, item_id, occurred_at, payload)
 		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(item_id) DO UPDATE SET payload = excluded.payload, revision=history_items.revision+1`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), string(payload))
+		 ON CONFLICT(item_id) DO UPDATE SET payload = excluded.payload, revision=history_items.revision+1`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), itemPayload.Of(payload))
 		if err != nil {
 			return fmt.Errorf("sqlite: write history item %q: %w", item.ID(), err)
 		}
@@ -115,7 +115,7 @@ func (t *TranscriptStore) storedItem(ctx context.Context, itemID identity.ItemID
 			return transcript.Item{}, false, nil
 		}
 		if err != nil {
-			return transcript.Item{}, false, fmt.Errorf("sqlite: inspect history item: %w", err)
+			return transcript.Item{}, false, fmt.Errorf("sqlite: inspect history item %q: %w", itemID, err)
 		}
 		item, err := stored.restore()
 		if err != nil {
@@ -199,7 +199,7 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 		for rows.Next() {
 			var stored storedTranscriptRow
 			if err := rows.Scan(stored.fields()...); err != nil {
-				return nil, fmt.Errorf("sqlite: scan stored history item: %w", err)
+				return nil, fmt.Errorf("sqlite: scan stored history item %q: %w", stored.ItemID, err)
 			}
 			item, err := stored.restore()
 			if err != nil {

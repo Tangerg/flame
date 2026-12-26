@@ -81,14 +81,16 @@ func (w *watcher) start(ctx context.Context) error {
 }
 
 func (w *watcher) configure(ctx context.Context, command frame.Invocation, input wire.ConfigureInput) (filewatch.Snapshot, error) {
-	configured, err := pluginstorage.Invoke(ctx, w.store.db, command, classify, func(ctx context.Context) (plan pluginstorage.CommandPlan[filewatch.Snapshot], err error) {
+	configured, err := pluginstorage.Invoke(ctx, w.store.db, command, classify, func(ctx context.Context) (pluginstorage.CommandPlan[filewatch.Snapshot], error) {
 		if input.Trigger != nil && input.Trigger.TargetSessionID != "" {
 			invocation, found := framecall.InvocationFrom(ctx)
 			if !found || invocation.Origin != extension.Human {
-				return plan, filewatch.ErrInvalid
+				return pluginstorage.CommandPlan[filewatch.Snapshot]{}, filewatch.ErrInvalid
 			}
 		}
-		return w.store.prepareConfiguration(ctx, input.ExpectedRevision, input.Trigger)
+		return configurations.Update(ctx, w.store.db, func(configuration filewatch.Configuration) (filewatch.Configuration, error) {
+			return configuration.Replace(input.ExpectedRevision, input.Trigger)
+		}, filewatch.Configuration.Snapshot)
 	})
 	if err == nil {
 		w.configured.raise()

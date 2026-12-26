@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"strings"
 	"time"
@@ -11,9 +10,13 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
-const researchSchema = `CREATE TABLE IF NOT EXISTS research_claims (project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, claim TEXT NOT NULL CHECK(json_valid(claim)), PRIMARY KEY(project, id, revision))`
+var (
+	storedClaim    = sqljson.New[claimVersion]("claim")
+	researchSchema = `CREATE TABLE IF NOT EXISTS research_claims (project TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, ` + storedClaim.Definition() + `, PRIMARY KEY(project, id, revision))`
+)
 
 var errClaimInvalid = errors.New("knowledge base: a statement, reason and valid material citations are required")
 
@@ -29,13 +32,13 @@ func (s *store) readEvidence(ctx context.Context, project string, citation wire.
 	if err != nil {
 		return wire.ClaimEvidence{}, err
 	}
-	before, valid := citation.Excerpt(original.Text)
+	before, valid := citation.Excerpt(original.Content().Text)
 	if !valid {
 		return wire.ClaimEvidence{}, errClaimInvalid
 	}
-	after, present := citation.Excerpt(current.Text)
+	after, present := citation.Excerpt(current.Content().Text)
 	return wire.ClaimEvidence{
-		MaterialCitation: citation, Title: original.Header.Title, Source: original.Header.Source,
+		MaterialCitation: citation, Title: original.Content().Title, Source: original.Content().Source,
 		Excerpt: before, NeedsRecheck: !present || before != after,
 	}, nil
 }
@@ -107,13 +110,9 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 			return empty, errClaimInvalid
 		}
 	}
-	encoded, err := json.Marshal(newVersion)
-	if err != nil {
-		return empty, err
-	}
 	return storage.NewCommandPlan(wire.ClaimReceipt{ID: input.ID, Revision: head + 1, AcceptedAt: newVersion.AcceptedAt}, func(ctx context.Context) error {
 		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO research_claims(project,id,revision,claim) VALUES(?,?,?,?)`,
-			input.Project, input.ID, head+1, string(encoded))
+			input.Project, input.ID, head+1, storedClaim.Of(newVersion))
 		return err
 	})
 }
@@ -123,29 +122,21 @@ func (s *store) readClaim(ctx context.Context, input wire.ClaimReadInput) (resul
 		return result, err
 	}
 	err = s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		var raw string
+		var claim claimVersion
 		var revision int64
 		err := s.db.Executor(ctx).QueryRowContext(ctx,
 			`SELECT revision,claim FROM research_claims WHERE project=? AND id=? AND (?=0 OR revision=?) ORDER BY revision DESC LIMIT 1`,
-			input.Project, input.ID, input.Revision, input.Revision).Scan(&revision, &raw)
+			input.Project, input.ID, input.Revision, input.Revision).Scan(&revision, storedClaim.Into(&claim))
 		if errors.Is(err, sql.ErrNoRows) {
 			return knowledge.ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		result, err = s.decodeClaim(ctx, input.Project, input.ID, revision, raw)
+		result, err = s.renderClaim(ctx, input.Project, input.ID, revision, claim)
 		return err
 	})
 	return result, err
-}
-
-func (s *store) decodeClaim(ctx context.Context, project, id string, revision int64, raw string) (wire.ClaimRead, error) {
-	var source claimVersion
-	if err := json.Unmarshal([]byte(raw), &source, json.RejectUnknownMembers(true)); err != nil {
-		return wire.ClaimRead{}, errors.Join(errStoredDocument, err)
-	}
-	return s.renderClaim(ctx, project, id, revision, source)
 }
 
 func (s *store) listClaims(ctx context.Context, input wire.ProjectScope) ([]wire.ClaimSummary, error) {
@@ -163,16 +154,17 @@ func (s *store) listClaims(ctx context.Context, input wire.ProjectScope) ([]wire
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var id, raw string
+			var id string
 			var revision int64
-			if err := rows.Scan(&id, &revision, &raw); err != nil {
+			var claim claimVersion
+			if err := rows.Scan(&id, &revision, storedClaim.Into(&claim)); err != nil {
 				return err
 			}
-			claim, err := s.decodeClaim(ctx, input.Project, id, revision, raw)
+			view, err := s.renderClaim(ctx, input.Project, id, revision, claim)
 			if err != nil {
 				return err
 			}
-			result = append(result, claim.ClaimSummary)
+			result = append(result, view.ClaimSummary)
 		}
 		return rows.Err()
 	})

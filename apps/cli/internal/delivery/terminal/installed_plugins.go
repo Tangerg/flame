@@ -157,14 +157,19 @@ func runtimePluginSections(installations []pluginview.Package, programs []protoc
 		if installation.Problem != nil {
 			problems = append(problems, installation.Problem.Error())
 		}
-		for _, diagnostic := range installation.Release.Diagnostics {
-			component := string(diagnostic.Kind)
-			if diagnostic.ComponentID != "" {
-				component += "/" + diagnostic.ComponentID
-			}
-			problems = append(problems, component+" "+string(diagnostic.Code))
-		}
+		problems = append(problems, omittedParts(installation.Release.Omissions)...)
 		table.rows = append(table.rows, []string{selected.Name, selected.PackageVersion, state, strings.Join(problems, "; ")})
 	}
 	return []toolSection{table.section("")}
+}
+
+func omittedParts(omitted protocol.ReleaseOmissions) []string {
+	var parts []string
+	if len(omitted.Fields) != 0 {
+		parts = append(parts, "plugin.json has unknown fields: "+strings.Join(omitted.Fields, ", "))
+	}
+	for _, skill := range omitted.Skills {
+		parts = append(parts, "the Skill "+skill.Name+" is left out: "+skill.Reason)
+	}
+	return parts
 }

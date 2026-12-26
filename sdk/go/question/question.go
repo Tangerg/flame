@@ -25,7 +25,9 @@ const (
 	Multi  FieldKind = "multi"
 )
 
-func (FieldKind) Values() []string { return []string{string(Text), string(Single), string(Multi)} }
+func (FieldKind) JSONSchemaEnum() []string {
+	return []string{string(Text), string(Single), string(Multi)}
+}
 
 // Field is one question.
 type Field struct {

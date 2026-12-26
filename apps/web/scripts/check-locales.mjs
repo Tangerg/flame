@@ -89,7 +89,7 @@ for (const directory of readdirSync(PLUGINS_DIR, { withFileTypes: true })) {
   const reference = manifest.extensions?.["io.github.tangerg.flame"]?.declaration;
   if (!reference) continue;
   const declaration = JSON.parse(readFileSync(join(root, reference), "utf8"));
-  for (const locale of declaration.contributes?.locales ?? []) {
+  for (const locale of declaration.locales ?? []) {
     if (catalogFiles.has(locale.tag)) throw new Error(`duplicate first-party locale ${locale.tag}`);
     catalogFiles.set(locale.tag, join(root, locale.entry));
   }

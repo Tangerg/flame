@@ -78,10 +78,10 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		host.startWorkers()
 	}
 	if cut == rootCompletionTx {
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF outcome ON runs
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF ending ON runs
 			WHEN NEW.outcome = 'completed'
 			BEGIN SELECT test_exit_during_root_completion(
-				(`+testSessionScopeBatches+`)
+				(`+selectSessionScopeLog+`)
 			); END`)
 	}
 	ctx := t.Context()
@@ -236,11 +236,7 @@ func scopeRootCompleted(log scoperun.Log) bool {
 // exitDuringRootCompletion exits the process inside the Run transaction once
 // it can see the original Scope completion in the same commit.
 func exitDuringRootCompletion(_ *modernsqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-	payload, ok := args[0].([]byte)
-	if !ok {
-		return nil, errors.New("the Run transaction had no Scope head")
-	}
-	log, err := waitingChildScopeLog(payload)
+	log, err := decodeStoredScopeLog(args[0])
 	if err != nil || !scopeRootCompleted(log) {
 		return nil, errors.Join(err, errors.New("the Run transaction did not see the original Scope completion"))
 	}

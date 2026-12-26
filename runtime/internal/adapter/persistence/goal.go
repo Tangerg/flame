@@ -13,9 +13,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var goalAuthor = sqljson.New[plugin.BindingChoice]("author")
 
 type GoalStore struct{ db *database }
 
@@ -62,18 +66,11 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 		record := replacement.State()
 		expected := replacement.ExpectedVersion()
 		snapshot := record.Snapshot()
-		author, err := encodeStoredJSON(snapshot.Author)
-		if err != nil {
-			return false, err
-		}
-		capabilities, err := encodeRunCapabilities(snapshot.Capabilities)
-		if err != nil {
-			return false, fmt.Errorf("sqlite: encode goal capabilities: %w", err)
-		}
+		author, capabilities := goalAuthor.Of(snapshot.Author), runCapabilities.Of(snapshot.Capabilities)
 		if expected.IsUnwritten() {
 			res, execContextErr := g.db.connection(ctx).ExecContext(ctx, `INSERT INTO goals(session_id, objective, status, reason_code, reason_detail, provider, model, reasoning_effort, capabilities, author, max_model_calls, incarnation_id, revision, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			 ON CONFLICT(session_id) DO NOTHING`, snapshot.SessionID, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, string(author), snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano())
+			 ON CONFLICT(session_id) DO NOTHING`, snapshot.SessionID, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, author, snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano())
 			if execContextErr != nil {
 				return false, fmt.Errorf("sqlite: insert goal: %w", execContextErr)
 			}
@@ -95,7 +92,7 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 			}
 		}
 		res, err := g.db.connection(ctx).ExecContext(ctx, `UPDATE goals SET objective = ?, status = ?, reason_code = ?, reason_detail = ?, provider = ?, model = ?, reasoning_effort = ?, capabilities = ?, author = ?, max_model_calls=?, incarnation_id = ?, revision = ?, created_at = ?, updated_at = ?
-		 WHERE session_id = ? AND incarnation_id = ? AND revision = ?`, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, string(author), snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.SessionID, expectedIncarnation.String(), expectedRevision)
+		 WHERE session_id = ? AND incarnation_id = ? AND revision = ?`, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, author, snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.SessionID, expectedIncarnation.String(), expectedRevision)
 		if err != nil {
 			return false, fmt.Errorf("sqlite: save goal: %w", err)
 		}
@@ -186,12 +183,12 @@ func scanGoal(row scanRow) (goal.Snapshot, error) {
 		reasonCode                       string
 		reasonDetail                     string
 		provider, model, reasoningEffort string
-		capabilitiesJSON                 string
+		capabilities                     run.Capabilities
+		author                           plugin.BindingChoice
 		createdAt, updatedAt             int64
 	)
-	var authorJSON string
 	var maxModelCalls int64
-	if err := row.Scan(&sessionID, &objective, &status, &reasonCode, &reasonDetail, &provider, &model, &reasoningEffort, &capabilitiesJSON, &authorJSON, &maxModelCalls, &incarnationID, &revision, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&sessionID, &objective, &status, &reasonCode, &reasonDetail, &provider, &model, &reasoningEffort, runCapabilities.Into(&capabilities), goalAuthor.Into(&author), &maxModelCalls, &incarnationID, &revision, &createdAt, &updatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return goal.Snapshot{}, err
 		}
@@ -201,18 +198,11 @@ func scanGoal(row scanRow) (goal.Snapshot, error) {
 	if err != nil {
 		return goal.Snapshot{}, fmt.Errorf("sqlite: decode goal model selection: %w", err)
 	}
-	capabilities, err := decodeRunCapabilities(capabilitiesJSON)
-	if err != nil {
-		return goal.Snapshot{}, fmt.Errorf("sqlite: decode goal capabilities: %w", err)
-	}
 	incarnation, err := goalref.ParseIncarnation(incarnationID)
 	if err != nil {
 		return goal.Snapshot{}, fmt.Errorf("sqlite: decode goal incarnation: %w", err)
 	}
-	snapshot := goal.Snapshot{MaxModelCalls: maxModelCalls, SessionID: sessionID, Objective: objective, Status: goal.Status(status), ReasonCode: goalworkflow.GoalReasonCode(reasonCode), ModelSelection: selection, Capabilities: capabilities, IncarnationID: incarnation, Revision: revision, CreatedAt: time.Unix(0, createdAt).UTC(), UpdatedAt: time.Unix(0, updatedAt).UTC()}
-	if err := decodeStoredJSON([]byte(authorJSON), &snapshot.Author); err != nil {
-		return goal.Snapshot{}, err
-	}
+	snapshot := goal.Snapshot{Author: author, MaxModelCalls: maxModelCalls, SessionID: sessionID, Objective: objective, Status: goal.Status(status), ReasonCode: goalworkflow.GoalReasonCode(reasonCode), ModelSelection: selection, Capabilities: capabilities, IncarnationID: incarnation, Revision: revision, CreatedAt: time.Unix(0, createdAt).UTC(), UpdatedAt: time.Unix(0, updatedAt).UTC()}
 	switch snapshot.ReasonCode {
 	case goalworkflow.GoalReasonRunNotCompleted:
 		snapshot.ReasonRunOutcome = runoutcome.Kind(reasonDetail)
@@ -293,16 +283,13 @@ func (g *GoalStore) Slot(ctx context.Context, id identity.SessionID) (goal.Slot,
 			return slot, err
 		}
 		var last goal.End
-		var incarnation, author string
+		var incarnation string
 		var endedAt int64
-		err = g.db.connection(tx).QueryRowContext(tx, `SELECT incarnation_id,author,ended_at,cause FROM goal_endings WHERE session_id=? ORDER BY seq DESC LIMIT 1`, id).Scan(&incarnation, &author, &endedAt, &last.Cause)
+		err = g.db.connection(tx).QueryRowContext(tx, `SELECT incarnation_id,author,ended_at,cause FROM goal_endings WHERE session_id=? ORDER BY seq DESC LIMIT 1`, id).Scan(&incarnation, goalAuthor.Into(&last.Author), &endedAt, &last.Cause)
 		if errors.Is(err, sql.ErrNoRows) {
 			return slot, nil
 		}
 		if err != nil {
-			return slot, err
-		}
-		if err := decodeStoredJSON([]byte(author), &last.Author); err != nil {
 			return slot, err
 		}
 		last.IncarnationID, err = goalref.ParseIncarnation(incarnation)

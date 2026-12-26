@@ -92,7 +92,7 @@ func writeBrowserType(out *bytes.Buffer, name string, value reflect.Type) {
 	if value.Kind() == reflect.String || value == reflect.TypeFor[framevalue.Digest]() {
 		fmt.Fprintf(out, "type %s string\n\n", name)
 		if vocabulary, ok := reflect.Zero(value).Interface().(interface{ JSONSchemaEnum() []string }); ok {
-			fmt.Fprintf(out, "func (%s) Values() []string { return []string{", name)
+			fmt.Fprintf(out, "func (%s) JSONSchemaEnum() []string { return []string{", name)
 			for _, text := range vocabulary.JSONSchemaEnum() {
 				fmt.Fprintf(out, "%q,", text)
 			}

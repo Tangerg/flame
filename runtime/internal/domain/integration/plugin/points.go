@@ -1,54 +1,57 @@
 package plugin
 
 import (
-	"slices"
+	"errors"
+	"fmt"
 
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// Point is where other plugins can add values.
 type Point struct {
-	ID       ContributionID
-	Contract framevalue.JSON
+	ID       ContributionID        `json:"id"`
+	Contract *plugincontract.Point `json:"contract"`
 }
 
+// PointValue is what a plugin adds to a point.
 type PointValue struct {
-	ID       ContributionID
-	Contract framevalue.JSON
-	Value    framevalue.JSON
+	ID       ContributionID        `json:"id"`
+	Contract *plugincontract.Point `json:"contract"`
+	Value    framevalue.JSON       `json:"value"`
 }
 
-func (b *Builder) AdmitPoint(value Point) error {
-	if err := value.ID.Validate(); err != nil {
+func (p Point) name() string { return p.ID.String() }
+
+func (d *Declaration) admitPoint(p *Point) error {
+	if err := validateDeclarationID(p.name()); err != nil {
 		return err
 	}
-	contract, err := plugincontract.ParsePoint(value.Contract.Bytes())
-	if err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "invalid point contract: %v", err)
+	if p.Contract == nil {
+		return errors.New("it has no contract")
 	}
-	if slices.ContainsFunc(b.declaration.Points, func(current Point) bool { return current.ID == value.ID || current.Contract == contract.Identity() }) {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate point %q", value.ID)
+	for _, other := range d.Points {
+		if other.ID == p.ID {
+			return nil
+		}
+		if other.Contract.Identity() == p.Contract.Identity() {
+			return fmt.Errorf("the point %q has the same contract", other.ID)
+		}
 	}
-	value.Contract = contract.Identity()
-	b.declaration.Points = append(b.declaration.Points, value)
 	return nil
 }
 
-func (b *Builder) AdmitPointValue(value PointValue) error {
-	if err := value.ID.Validate(); err != nil {
+func (v PointValue) name() string { return v.ID.String() }
+
+func (d *Declaration) admitPointValue(v *PointValue) error {
+	if err := validateDeclarationID(v.name()); err != nil {
 		return err
 	}
-	contract, err := plugincontract.ParsePoint(value.Contract.Bytes())
-	if err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "invalid point value contract: %v", err)
+	if v.Contract == nil {
+		return errors.New("it has no contract")
 	}
-	if err := contract.ValidateValue(value.Value); err != nil {
-		return refuse(DiagnosticInvalidDeclaration, "point value %q: %v", value.ID, err)
+	if _, taken := d.contribution(v.ID); taken {
+		return errors.New("a contribution has the same identity")
 	}
-	if slices.ContainsFunc(b.declaration.PointValues, func(current PointValue) bool { return current.ID == value.ID }) || slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool { return current.ID == value.ID }) {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate contribution %q", value.ID)
-	}
-	value.Contract = contract.Identity()
-	b.declaration.PointValues = append(b.declaration.PointValues, value)
-	return nil
+	return v.Contract.ValidateValue(v.Value)
 }

@@ -4,15 +4,36 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	json "encoding/json/v2"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
+
+var (
+	installationSource = sqljson.New[plugin.PackageSource]("source")
+	stagedSource       = sqljson.New[plugin.PackageSource]("staged_source").OrNull()
+)
+
+// Frame keeps an installation's configuration without knowing its shape.
+func pluginInstallationsSchema() string {
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_installations (
+            id TEXT PRIMARY KEY CONSTRAINT "configuration %s" CHECK (%s),
+            version TEXT NOT NULL CHECK (version <> ''),
+            %s,
+            selected_digest TEXT NOT NULL REFERENCES plugin_releases(digest),
+            staged_digest TEXT REFERENCES plugin_releases(digest) CHECK (staged_digest IS NOT selected_digest),
+            %s,
+            management TEXT NOT NULL CHECK (management IN ('manual','distribution')),
+            follow_catalog TEXT NOT NULL DEFAULT '' CHECK (follow_catalog = '' OR management = 'manual'),
+            enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+            CHECK ((staged_source IS NULL) = (staged_digest IS NULL))
+        )`, sqljson.Shape[plugins.FrameworkConfiguration](), installationIDCheck("id"), installationSource.Definition(), stagedSource.Definition())
+}
 
 type InstallationStore struct {
 	db       *database
@@ -89,12 +110,10 @@ func (s *InstallationStore) records(ctx context.Context, query string, args ...a
 			var record storedInstallation
 			var id, selected string
 			var staged sql.NullString
-			var source, stage []byte
-			if err := rows.Scan(&id, &record.version, &source, &selected, &staged, &stage, &record.Enabled, &record.management, &record.followCatalog); err != nil {
-				return nil, err
-			}
-			if err := json.Unmarshal(source, &record.Source, json.RejectUnknownMembers(true)); err != nil {
-				return nil, fmt.Errorf("sqlite: decode installation source: %w", err)
+			var stagedFrom *plugin.PackageSource
+			if err := rows.Scan(&id, &record.version, installationSource.Into(&record.Source), &selected, &staged, stagedSource.Into(&stagedFrom),
+				&record.Enabled, &record.management, &record.followCatalog); err != nil {
+				return nil, fmt.Errorf("sqlite: read installation: %w", err)
 			}
 			if record.ID, err = identity.ParseInstallation(id); err != nil {
 				return nil, fmt.Errorf("sqlite: decode installation identity: %w", err)
@@ -107,10 +126,7 @@ func (s *InstallationStore) records(ctx context.Context, query string, args ...a
 				if err != nil {
 					return nil, fmt.Errorf("sqlite: decode staged release: %w", err)
 				}
-				record.Staged = &plugin.StagedPackage{Digest: digest}
-				if err := json.Unmarshal(stage, &record.Staged.Source, json.RejectUnknownMembers(true)); err != nil {
-					return nil, fmt.Errorf("sqlite: decode staged source: %w", err)
-				}
+				record.Staged = &plugin.StagedPackage{Digest: digest, Source: *stagedFrom}
 			}
 			result = append(result, record)
 		}
@@ -227,14 +243,10 @@ func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Rec
 
 func projectInstallationRow(ctx context.Context, db framesqlite.Executor, record plugin.Record, selectedBefore *framevalue.Digest, intent plugins.InstallationIntent) error {
 	id, selected, expected := record.ID.String(), record.Selected.String(), intent.ExpectedVersion
-	source, err := json.Marshal(record.Source)
-	if err != nil {
-		return err
-	}
-	version := rand.Text()
+	source, version := installationSource.Of(record.Source), rand.Text()
 	switch {
 	case selectedBefore == nil:
-		_, err = db.ExecContext(ctx, `INSERT INTO plugin_installations(id,version,source,selected_digest,enabled,management) VALUES(?,?,?,?,?,?)`, id, version, source, selected, record.Enabled, intent.Management)
+		_, err := db.ExecContext(ctx, `INSERT INTO plugin_installations(id,version,source,selected_digest,enabled,management) VALUES(?,?,?,?,?,?)`, id, version, source, selected, record.Enabled, intent.Management)
 		return err
 	case *selectedBefore == record.Selected:
 		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,enabled=? WHERE id=? AND version=? AND selected_digest=?`, version, record.Enabled, id, expected, selected))
@@ -272,13 +284,10 @@ func (s *InstallationStore) MarkInitialized(ctx context.Context) error {
 
 // SaveStaged clears the slot when candidate is nil.
 func (s *InstallationStore) SaveStaged(ctx context.Context, id identity.InstallationID, expected string, candidate *plugin.StagedRelease) error {
-	var digest, source any
+	var digest sql.NullString
+	var source *plugin.PackageSource
 	if candidate != nil {
-		encoded, err := json.Marshal(candidate.Source())
-		if err != nil {
-			return err
-		}
-		digest, source = candidate.Digest().String(), encoded
+		digest, source = sql.NullString{String: candidate.Digest().String(), Valid: true}, new(candidate.Source())
 	}
 	return s.db.write(ctx, func(tx context.Context) error {
 		if candidate != nil {
@@ -287,6 +296,6 @@ func (s *InstallationStore) SaveStaged(ctx context.Context, id identity.Installa
 			}
 		}
 		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET version=?,staged_digest=?,staged_source=? WHERE id=? AND version=?`,
-			rand.Text(), digest, source, id.String(), expected))
+			rand.Text(), digest, stagedSource.Of(source), id.String(), expected))
 	})
 }

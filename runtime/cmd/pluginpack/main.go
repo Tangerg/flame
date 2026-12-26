@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -55,16 +54,13 @@ func run(args []string, output io.Writer) (err error) {
 	}
 	var encoded []byte
 	if *archiveURL != "" {
-		label, err := pluginpackage.ReadLabel(context.Background(), *source)
-		if err != nil {
-			return err
-		}
-		osName, arch := releasePlatform(release.Manifest)
-		entry := releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
+		label := release.Declaration().Label
+		host, _ := release.NativeHost()
+		entry := releasecatalog.Entry{Package: release.Name(), Version: release.Version(),
 			Title: label.Title, LocalizedTitles: label.LocalizedTitles,
 			Description: label.Description, LocalizedDescriptions: label.LocalizedDescriptions,
-			Digest: release.Digest, ArchiveURL: *archiveURL, ArchiveSHA256: hash.Digest(),
-			OS: osName, Arch: arch}
+			Digest: release.Digest(), ArchiveURL: *archiveURL, ArchiveSHA256: hash.Digest(),
+			OS: host.OS, Arch: host.Arch}
 		if err := entry.Validate(); err != nil {
 			return fmt.Errorf("pluginpack: catalog entry: %w", err)
 		}
@@ -74,7 +70,7 @@ func run(args []string, output io.Writer) (err error) {
 			Package string `json:"package"`
 			Version string `json:"version"`
 			Release string `json:"release"`
-		}{release.Manifest.Package, release.Manifest.Version, release.Digest.String()})
+		}{release.Name(), release.Version(), release.Digest().String()})
 	}
 	if err != nil {
 		return err
@@ -86,17 +82,6 @@ func run(args []string, output io.Writer) (err error) {
 	}
 	_, err = output.Write(append(encoded, '\n'))
 	return err
-}
-
-func releasePlatform(manifest distribution.Manifest) (string, string) {
-	for _, unit := range manifest.Units {
-		for _, variant := range unit.Variants {
-			if variant.Runtime == nil {
-				return variant.OS, variant.Arch
-			}
-		}
-	}
-	return "", ""
 }
 
 func main() {

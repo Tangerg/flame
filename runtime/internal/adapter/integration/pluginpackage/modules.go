@@ -10,9 +10,12 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+
 	"github.com/Tangerg/frame/runtime/distribution"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// moduleGraph is what the component compiler wrote about the modules beside it.
 type moduleGraph struct {
 	SchemaVersion    int           `json:"schemaVersion"`
 	RuntimeProfile   string        `json:"runtimeProfile"`
@@ -27,92 +30,109 @@ type moduleEntry struct {
 	Exports        []string `json:"exports"`
 }
 
-func loadComponentModule(ctx context.Context, root packageFiles, component plugin.ClientComponent) (plugin.ComponentModule, error) {
-	encoded, err := read(ctx, root, path.Join(path.Dir(component.Entry), moduleGraphFilename), maxManifestBytes)
-	if err != nil {
-		return plugin.ComponentModule{}, fmt.Errorf("%w: component module graph: %w", plugin.ErrInvalid, err)
+func readModules(ctx context.Context, files packageFiles, components []plugin.ClientComponent) (map[plugin.ContributionID]plugin.ComponentModule, error) {
+	modules := make(map[plugin.ContributionID]plugin.ComponentModule, len(components))
+	for _, component := range components {
+		module, err := readModule(ctx, files, component)
+		if err != nil {
+			return nil, fmt.Errorf("component %q: %w", component.ID, err)
+		}
+		modules[component.ID] = module
 	}
-	graph, err := decodeModuleGraph(encoded, component)
+	return modules, nil
+}
+
+func readModule(ctx context.Context, files packageFiles, component plugin.ClientComponent) (plugin.ComponentModule, error) {
+	directory := path.Dir(component.Entry)
+	name := path.Join(directory, moduleGraphFilename)
+	encoded, err := files.read(ctx, name, maxManifestBytes)
 	if err != nil {
 		return plugin.ComponentModule{}, err
 	}
-	module := plugin.ComponentModule{Profile: graph.RuntimeProfile, Shared: graph.SharedSpecifiers}
+	graph, err := decodeModuleGraph(encoded, name)
+	if err != nil {
+		return plugin.ComponentModule{}, err
+	}
+	if err := graph.validate(component); err != nil {
+		return plugin.ComponentModule{}, fmt.Errorf("%s: %w", name, err)
+	}
+	module := plugin.ComponentModule{Profile: graph.RuntimeProfile, Paths: []string{component.Entry}, Shared: graph.SharedSpecifiers}
 	for _, item := range graph.Modules {
 		if item.Path != graph.Entry {
-			module.Local = append(module.Local, item.Path)
+			module.Paths = append(module.Paths, path.Join(directory, item.Path))
 		}
 	}
 	return module, nil
 }
 
-func componentModule(component plugin.ClientComponent) (*distribution.Module, error) {
-	module := component.Module
-	if module.Profile != hostModuleProfile {
-		return nil, fmt.Errorf("%w: component runtime profile %q requires rebuilding for %q", plugin.ErrInvalid, module.Profile, hostModuleProfile)
+func decodeModuleGraph(encoded []byte, name string) (moduleGraph, error) {
+	// Another version can differ in everything but this member.
+	var version struct {
+		SchemaVersion int `json:"schemaVersion"`
 	}
-	result := &distribution.Module{Entry: component.Entry, Imports: []distribution.ModuleImport{}}
-	for _, name := range module.Local {
-		result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: "./" + name, Path: path.Join(path.Dir(component.Entry), name)})
+	if err := json.Unmarshal(encoded, &version); err != nil {
+		return moduleGraph{}, fmt.Errorf("%s: %w", name, err)
+	}
+	if version.SchemaVersion != moduleGraphSchemaVersion {
+		return moduleGraph{}, fmt.Errorf("%s has the schema version %d, so the component requires rebuilding for %d", name, version.SchemaVersion, moduleGraphSchemaVersion)
+	}
+	var graph moduleGraph
+	return graph, framevalue.DecodeValue(encoded, &graph, name)
+}
+
+func (g moduleGraph) validate(component plugin.ClientComponent) error {
+	if g.Entry != path.Base(component.Entry) {
+		return fmt.Errorf("its entry is %q, not %q", g.Entry, path.Base(component.Entry))
+	}
+	modules := make(map[string]moduleEntry, len(g.Modules))
+	for _, module := range g.Modules {
+		if !plugin.ValidResourcePath(module.Path) {
+			return fmt.Errorf("the module %q has no portable path", module.Path)
+		}
+		if _, duplicate := modules[module.Path]; duplicate {
+			return fmt.Errorf("the module %q is listed twice", module.Path)
+		}
+		modules[module.Path] = module
+	}
+	if entry := modules[g.Entry]; !slices.Contains(entry.Exports, component.Export) {
+		return fmt.Errorf("the entry does not export %q", component.Export)
+	}
+	imported := make(map[string]bool)
+	for _, module := range g.Modules {
+		for _, dependency := range slices.Concat(module.Imports, module.DynamicImports) {
+			if _, own := modules[dependency]; !own {
+				imported[dependency] = true
+			}
+		}
+	}
+	shared := make(map[string]bool, len(g.SharedSpecifiers))
+	for _, name := range g.SharedSpecifiers {
+		shared[name] = true
+	}
+	if len(shared) != len(g.SharedSpecifiers) || !maps.Equal(imported, shared) {
+		return fmt.Errorf("the shared modules %q are not the ones that the modules import", g.SharedSpecifiers)
+	}
+	return nil
+}
+
+// frameModule describes the program of a component to Frame, if this host has
+// the modules that it was built for.
+func frameModule(module plugin.ComponentModule) (*distribution.Module, error) {
+	if module.Profile != hostModuleProfile {
+		return nil, fmt.Errorf("the component was built for %q and requires rebuilding for %q", module.Profile, hostModuleProfile)
+	}
+	entry, own := module.Paths[0], module.Paths[1:]
+	directory := path.Dir(entry) + "/"
+	result := &distribution.Module{Entry: entry, Imports: []distribution.ModuleImport{}}
+	for _, name := range own {
+		result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: "./" + strings.TrimPrefix(name, directory), Path: name})
 	}
 	for _, name := range module.Shared {
+		if !slices.Contains(hostModuleSpecifiers[:], name) {
+			return nil, fmt.Errorf("the host has no module %q", name)
+		}
 		result.Imports = append(result.Imports, distribution.ModuleImport{Specifier: name, Shared: &distribution.HostModuleReference{Profile: module.Profile}})
 	}
 	slices.SortFunc(result.Imports, func(a, b distribution.ModuleImport) int { return strings.Compare(a.Specifier, b.Specifier) })
 	return result, nil
-}
-
-func decodeModuleGraph(encoded []byte, component plugin.ClientComponent) (moduleGraph, error) {
-	var graph moduleGraph
-	if err := json.Unmarshal(encoded, &graph, json.RejectUnknownMembers(true)); err != nil {
-		return moduleGraph{}, fmt.Errorf("%w: component module graph: %w", plugin.ErrInvalid, err)
-	}
-	return graph, graph.validate(component)
-}
-
-func (g moduleGraph) importedHostModules(local map[string]moduleEntry) (map[string]bool, error) {
-	shared := make(map[string]bool)
-	for _, module := range g.Modules {
-		for _, dependency := range slices.Concat(module.Imports, module.DynamicImports) {
-			if _, found := local[dependency]; found {
-				continue
-			}
-			if !slices.Contains(hostModuleSpecifiers[:], dependency) {
-				return nil, fmt.Errorf("%w: component shared module is outside host profile", plugin.ErrInvalid)
-			}
-			shared[dependency] = true
-		}
-	}
-	return shared, nil
-}
-
-func (g moduleGraph) validate(component plugin.ClientComponent) error {
-	if g.SchemaVersion != moduleGraphSchemaVersion || g.Entry != path.Base(component.Entry) || len(g.Modules) == 0 {
-		return plugin.ErrInvalid
-	}
-	modules := make(map[string]moduleEntry, len(g.Modules))
-	for _, module := range g.Modules {
-		if _, duplicate := modules[module.Path]; duplicate || !plugin.ValidResourcePath(module.Path) {
-			return plugin.ErrInvalid
-		}
-		modules[module.Path] = module
-	}
-	entry, found := modules[g.Entry]
-	if !found || !slices.Contains(entry.Exports, component.Export) {
-		return fmt.Errorf("%w: component export differs from compiled module graph", plugin.ErrInvalid)
-	}
-	shared, err := g.importedHostModules(modules)
-	if err != nil {
-		return err
-	}
-	declared := make(map[string]bool, len(g.SharedSpecifiers))
-	for _, name := range g.SharedSpecifiers {
-		if declared[name] {
-			return plugin.ErrInvalid
-		}
-		declared[name] = true
-	}
-	if !maps.Equal(shared, declared) {
-		return plugin.ErrInvalid
-	}
-	return nil
 }

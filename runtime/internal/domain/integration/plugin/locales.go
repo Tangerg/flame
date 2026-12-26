@@ -2,42 +2,31 @@ package plugin
 
 import (
 	"fmt"
-	"slices"
-	"strings"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"golang.org/x/text/language"
 )
 
 const MaxLocaleTagBytes = 128
-const maxLocales = 32
 
 var baseLocale = language.English
 
 type Locale struct {
-	Tag   string
-	Title string
-	Entry string
+	Tag   string `json:"tag"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
 }
 
-func (b *Builder) AdmitLocale(value Locale) error {
-	if len(b.declaration.Locales) >= maxLocales {
-		return refuse(DiagnosticComponentLimit, "locale capacity")
+func (l Locale) name() string { return l.Tag }
+
+func (l *Locale) admit() error {
+	if err := validateTranslationTag(l.Tag); err != nil {
+		return err
 	}
-	if !validTranslationTag(value.Tag) {
-		return refuse(DiagnosticInvalidDeclaration, "locale tag %q", value.Tag)
+	if err := validateTitle(l.Title); err != nil {
+		return err
 	}
-	if slices.ContainsFunc(b.declaration.Locales, func(current Locale) bool { return current.Tag == value.Tag }) {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate locale %q", value.Tag)
-	}
-	if !validTitle(value.Title) {
-		return refuse(DiagnosticInvalidDeclaration, "locale %q title", value.Tag)
-	}
-	if !ValidResourcePath(value.Entry) || !strings.HasPrefix(value.Entry, Namespace+"/") || !strings.HasSuffix(value.Entry, ".json") {
-		return refuse(DiagnosticInvalidDeclaration, "locale %q entry", value.Tag)
-	}
-	b.declaration.Locales = append(b.declaration.Locales, value)
-	return nil
+	return validateEntry(l.Entry, ".json")
 }
 
 func (i Installation) AuthorizeLocale(release Release, digest framevalue.Digest, tag string) (Locale, error) {
@@ -54,8 +43,14 @@ func (i Installation) AuthorizeLocale(release Release, digest framevalue.Digest,
 
 var undeterminedBase, _, _ = language.Und.Raw()
 
-func validTranslationTag(value string) bool {
+func validateTranslationTag(value string) error {
 	tag, err := language.Parse(value)
 	base, _, _ := tag.Raw()
-	return err == nil && tag.String() == value && base != undeterminedBase && tag != baseLocale && len(value) <= MaxLocaleTagBytes
+	if err != nil || tag.String() != value || base == undeterminedBase || len(value) > MaxLocaleTagBytes {
+		return fmt.Errorf("%q is no canonical language tag", value)
+	}
+	if tag == baseLocale {
+		return fmt.Errorf("the texts in %s stand without a language tag", baseLocale)
+	}
+	return nil
 }

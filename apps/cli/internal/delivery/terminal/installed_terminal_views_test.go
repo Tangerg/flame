@@ -24,7 +24,7 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 		installation := installed[index]
 		if installation.Presentation != protocol.PluginPresentationAdmitted ||
 			!slices.ContainsFunc(installation.Release.TerminalViews, func(view protocol.PluginTerminalView) bool { return view.ID == command }) {
-			t.Fatalf("%s did not provide its %q view: presentation %v, views %+v, diagnostics %+v", pkg, command, installation.Presentation, installation.Release.TerminalViews, installation.Release.Diagnostics)
+			t.Fatalf("%s did not provide its %q view: presentation %v, views %+v", pkg, command, installation.Presentation, installation.Release.TerminalViews)
 		}
 	}
 	hooks := slices.IndexFunc(installed, func(installation pluginview.Package) bool {

@@ -92,13 +92,13 @@ const (
 )
 
 type ContentBlock struct {
-	Kind      ContentKind
-	Text      string
-	MediaType string
-	Bytes     []byte
-	Label     string
-	Name      string
-	Citations []content.Citation
+	Kind      ContentKind        `json:"kind"`
+	Text      string             `json:"text,omitempty"`
+	MediaType string             `json:"mediaType,omitempty"`
+	Bytes     []byte             `json:"bytes,omitempty"`
+	Label     string             `json:"label,omitempty"`
+	Name      string             `json:"name,omitempty"`
+	Citations []content.Citation `json:"citations,omitempty"`
 }
 
 // A text selection can have a human title (for example a path and line

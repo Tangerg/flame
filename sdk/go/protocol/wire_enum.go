@@ -11,8 +11,8 @@ func WireEnumValues(owner reflect.Type) ([]string, bool) {
 		return nil, false
 	}
 	switch enum := reflect.Zero(owner).Interface().(type) {
-	case interface{ Values() []string }:
-		return enum.Values(), true
+	case interface{ JSONSchemaEnum() []string }:
+		return enum.JSONSchemaEnum(), true
 	case wireEnum:
 		return enum.wireEnumValues(), true
 	default:

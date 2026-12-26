@@ -24,22 +24,20 @@
     "entry": "bin/trajectory",
     "onDemand": true
   },
-  "contributes": {
-    "themes": [
-      {
-        "id": "graphite",
-        "title": "Graphite",
-        "scheme": "dark",
-        "colors": {
-          "background": "#181a1e",
-          "foreground": "#eef0f4",
-          "accent": "#91baff",
-          "muted": "#a3a8b2",
-          "border": "#373b43"
-        }
+  "themes": [
+    {
+      "id": "graphite",
+      "title": "Graphite",
+      "scheme": "dark",
+      "colors": {
+        "background": "#181a1e",
+        "foreground": "#eef0f4",
+        "accent": "#91baff",
+        "muted": "#a3a8b2",
+        "border": "#373b43"
       }
-    ]
-  },
+    }
+  ],
   "components": [
     {
       "id": "session-transfers",

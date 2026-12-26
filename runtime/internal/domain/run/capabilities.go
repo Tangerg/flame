@@ -16,8 +16,8 @@ func (i *InsufficientCapabilitiesError) Error() string {
 }
 
 type Capabilities struct {
-	ChildRuns      bool
-	InterruptTypes []InterruptType
+	ChildRuns      bool            `json:"childRuns,omitzero"`
+	InterruptTypes []InterruptType `json:"interruptTypes,omitempty"`
 }
 
 func (c Capabilities) Clone() Capabilities {

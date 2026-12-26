@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"maps"
 	"slices"
@@ -32,16 +31,9 @@ type FrameworkConfiguration struct {
 	DisabledSkills []string             `json:"disabledSkills"`
 }
 
-func EncodeFrameworkConfiguration(record plugin.Record) ([]byte, error) {
-	value := FrameworkConfiguration{Source: record.Source, Values: record.Values, DisabledSkills: slices.Clone(record.DisabledSkills)}
-	if value.Values == nil {
-		value.Values = map[string]string{}
-	}
-	if value.DisabledSkills == nil {
-		value.DisabledSkills = []string{}
-	}
-	slices.Sort(value.DisabledSkills)
-	encoded, err := framevalue.EncodeJSON(value)
+func EncodeFrameworkConfiguration(installation plugin.Installation) ([]byte, error) {
+	record := installation.Snapshot()
+	encoded, err := framevalue.EncodeJSON(FrameworkConfiguration{Source: record.Source, Values: record.Values, DisabledSkills: record.DisabledSkills})
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +42,7 @@ func EncodeFrameworkConfiguration(record plugin.Record) ([]byte, error) {
 
 func DecodeFrameworkConfiguration(record framehost.InstallationRecord) (plugin.Record, error) {
 	var value FrameworkConfiguration
-	if err := json.Unmarshal(record.Configuration, &value, json.RejectUnknownMembers(true)); err != nil {
+	if err := framevalue.DecodeValue(record.Configuration, &value, "installation configuration"); err != nil {
 		return plugin.Record{}, err
 	}
 	id, err := identity.ParseHostInstallation(record.ID)
@@ -132,12 +124,8 @@ func ComponentContract() (frame.Contract[any], error) {
 	return frame.NewContract[any]("io.github.tangerg.flame/component", "1")
 }
 
-func capabilityDeclarations(encoded framevalue.JSON) (frame.Point[framevalue.JSON, any], frame.Contract[any], error) {
+func capabilityDeclarations(contract *plugincontract.Capability) (frame.Point[framevalue.JSON, any], frame.Contract[any], error) {
 	var point frame.Point[framevalue.JSON, any]
-	contract, err := plugincontract.ParseCapability(encoded.Bytes())
-	if err != nil {
-		return point, frame.Contract[any]{}, err
-	}
 	// Frame registers one immutable declaration per name and version. Two
 	// installations may expose the same role with different accepted contracts.
 	version := contract.Identity().Digest().String()
@@ -151,9 +139,6 @@ func capabilityDeclarations(encoded framevalue.JSON) (frame.Point[framevalue.JSO
 
 func dataPointDeclarations(contract *plugincontract.Point) (frame.Point[framevalue.JSON, framevalue.JSON], frame.Contract[framevalue.JSON], error) {
 	var point frame.Point[framevalue.JSON, framevalue.JSON]
-	if contract == nil {
-		return point, frame.Contract[framevalue.JSON]{}, plugin.ErrInvalid
-	}
 	definition := contract.Definition()
 	version := contract.Identity().Digest().String()
 	value, err := frame.NewDescriptorContract[framevalue.JSON](definition.Reference, version, contract.Identity().Bytes())
@@ -209,8 +194,8 @@ type frameworkProjection struct {
 	contracts map[frame.ContractRef]frame.Declaration
 }
 
-func (p frameworkProjection) capability(encoded framevalue.JSON) (frame.ContractRef, error) {
-	point, value, err := capabilityDeclarations(encoded)
+func (p frameworkProjection) capability(contract *plugincontract.Capability) (frame.ContractRef, error) {
+	point, value, err := capabilityDeclarations(contract)
 	if err != nil {
 		return frame.ContractRef{}, err
 	}
@@ -219,11 +204,7 @@ func (p frameworkProjection) capability(encoded framevalue.JSON) (frame.Contract
 	return point.Ref(), nil
 }
 
-func (p frameworkProjection) dataPoint(encoded framevalue.JSON) (frame.Point[framevalue.JSON, framevalue.JSON], error) {
-	contract, err := plugincontract.ParsePoint(encoded.Bytes())
-	if err != nil {
-		return frame.Point[framevalue.JSON, framevalue.JSON]{}, err
-	}
+func (p frameworkProjection) dataPoint(contract *plugincontract.Point) (frame.Point[framevalue.JSON, framevalue.JSON], error) {
 	point, value, err := dataPointDeclarations(contract)
 	if err != nil {
 		return point, err
@@ -320,13 +301,8 @@ func (p frameworkProjection) sortedContracts() []frame.Declaration {
 	return contracts
 }
 
-func (b ContributionBinding) exportRef() (frame.ExportRef, error) {
-	unit := frame.UnitRef{InstallationID: b.InstallationID.Host(), Release: b.Digest, UnitID: backend.UnitID}
-	return contributionExport(unit, b.ContributionID, b.Contract)
-}
-
-func contributionExport(unit frame.UnitRef, id plugin.ContributionID, encoded framevalue.JSON) (frame.ExportRef, error) {
-	point, _, err := capabilityDeclarations(encoded)
+func contributionExport(unit frame.UnitRef, id plugin.ContributionID, contract *plugincontract.Capability) (frame.ExportRef, error) {
+	point, _, err := capabilityDeclarations(contract)
 	if err != nil {
 		return frame.ExportRef{}, err
 	}
@@ -336,7 +312,7 @@ func contributionExport(unit frame.UnitRef, id plugin.ContributionID, encoded fr
 func FrameworkError(err error) error {
 	switch {
 	case errors.Is(err, framehost.ErrDependencyCycle), errors.Is(err, frame.ErrInvalid), errors.Is(err, frame.ErrContractMismatch):
-		return errors.Join(plugin.ErrInvalid, err)
+		return plugin.Refuse(err)
 	case errors.Is(err, framehost.ErrStaleBinding):
 		return errors.Join(plugin.ErrStale, err)
 	case errors.Is(err, framehost.ErrInUse):

@@ -146,7 +146,7 @@ func registerCanceledRunRefusal(t *testing.T) canceledRunRefusal {
 
 func (canceledRunRefusal) install(t *testing.T, home string) {
 	t.Helper()
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_canceled_run BEFORE UPDATE OF outcome ON runs WHEN NEW.outcome = 'canceled'
+	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_canceled_run BEFORE UPDATE OF ending ON runs WHEN NEW.outcome = 'canceled'
 		BEGIN SELECT test_note_refused_cancellation(); SELECT RAISE(ABORT, 'canceled Run refused'); END`)
 }
 

@@ -6,7 +6,10 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var providerChoice = sqljson.New[plugin.BindingChoice]("choice").OrNull()
 
 type providerSelectionStore struct{ db *database }
 
@@ -14,52 +17,38 @@ func newProviderSelectionStore(db *database) *providerSelectionStore {
 	return &providerSelectionStore{db: db}
 }
 
+const selectProviderSelections = `SELECT role,revision,choice FROM plugin_provider_selections`
+
 func (s *providerSelectionStore) Get(ctx context.Context, role string) (plugin.ProviderSelection, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (plugin.ProviderSelection, bool, error) {
-		var revision string
-		var selected sql.NullString
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT revision,choice FROM plugin_provider_selections WHERE role=?`, role).Scan(&revision, &selected)
+		value, err := readProviderSelection(s.db.connection(ctx).QueryRowContext(ctx, selectProviderSelections+` WHERE role=?`, role))
 		if errors.Is(err, sql.ErrNoRows) {
 			return plugin.ProviderSelection{}, false, nil
 		}
-		if err != nil {
-			return plugin.ProviderSelection{}, false, err
-		}
-		value, err := restoreProviderSelection(role, revision, selected)
 		return value, err == nil, err
 	})
 }
 
 func (s *providerSelectionStore) List(ctx context.Context) ([]plugin.ProviderSelection, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]plugin.ProviderSelection, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT role,revision,choice FROM plugin_provider_selections ORDER BY role`)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
 		var result []plugin.ProviderSelection
-		for rows.Next() {
-			var role, revision string
-			var selected sql.NullString
-			if err := rows.Scan(&role, &revision, &selected); err != nil {
-				return nil, err
-			}
-			value, err := restoreProviderSelection(role, revision, selected)
-			if err != nil {
-				return nil, err
-			}
+		err := s.db.eachRow(ctx, selectProviderSelections+` ORDER BY role`, nil, func(row scanRow) error {
+			value, err := readProviderSelection(row)
 			result = append(result, value)
-		}
-		return result, rows.Err()
+			return err
+		})
+		return result, err
 	})
 }
 
-func restoreProviderSelection(role, revision string, selected sql.NullString) (plugin.ProviderSelection, error) {
-	record := plugin.SelectionRecord{Role: role, Revision: revision}
-	if selected.Valid {
-		if err := decodeStoredJSON([]byte(selected.String), &record.Choice); err != nil {
-			return plugin.ProviderSelection{}, err
-		}
+func readProviderSelection(row scanRow) (plugin.ProviderSelection, error) {
+	var record plugin.SelectionRecord
+	var choice *plugin.BindingChoice
+	if err := row.Scan(&record.Role, &record.Revision, providerChoice.Into(&choice)); err != nil {
+		return plugin.ProviderSelection{}, err
+	}
+	if choice != nil {
+		record.Choice = *choice
 	}
 	return plugin.NewProviderSelection(record)
 }
@@ -69,17 +58,13 @@ func (s *providerSelectionStore) Save(ctx context.Context, selection plugin.Prov
 		return err
 	}
 	record := selection.Snapshot()
-	var selected sql.NullString
+	var choice *plugin.BindingChoice
 	if record.Selected() {
-		data, err := encodeStoredJSON(record.Choice)
-		if err != nil {
-			return err
-		}
-		selected = sql.NullString{String: string(data), Valid: true}
+		choice = &record.Choice
 	}
 	return s.db.write(ctx, func(ctx context.Context) error {
 		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_provider_selections(role,revision,choice) VALUES(?,?,?)
-  ON CONFLICT(role) DO UPDATE SET revision=excluded.revision,choice=excluded.choice`, record.Role, record.Revision, selected)
+  ON CONFLICT(role) DO UPDATE SET revision=excluded.revision,choice=excluded.choice`, record.Role, record.Revision, providerChoice.Of(choice))
 		return err
 	})
 }

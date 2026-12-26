@@ -44,8 +44,8 @@ func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
 		t.Fatalf("selector: %+v", component)
 	}
 	files := r.installAndInspect(filepath.Join(firstPartyPackages, "file-renderers"), fixtureCommandKey("install-files"))
-	if len(files.Details.Diagnostics) != 0 || len(files.Details.Components) != 3 || len(installed.Details.Diagnostics) != 0 {
-		t.Fatalf("renderer admission: tools=%v files=%v", installed.Details.Diagnostics, files.Details.Diagnostics)
+	if len(files.Details.Components) != 3 {
+		t.Fatalf("file renderers: %+v", files.Details.Components)
 	}
 	for _, entry := range files.Details.Components {
 		if entry.Scope != extension.ComponentScopeFile || entry.Placement != extension.ComponentPlacementFileRenderer || entry.Selector == nil || entry.Selector.Kind != extension.RendererFileExtension {
@@ -195,7 +195,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	release := r.pluginInstallation(installed.ID).Details
-	if len(release.Diagnostics) != 0 || len(release.Components) != 1 {
+	if len(release.Components) != 1 {
 		t.Fatalf("GenUI admission: %+v", release)
 	}
 	component := release.Components[0]

@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
+
+var itemPayload = sqljson.New[transcriptItemPayload]("payload")
 
 type transcriptItemPayload struct {
 	Decision               transcript.DecisionStamp   `json:"decision,omitzero"`
@@ -21,12 +24,12 @@ type transcriptItemPayload struct {
 	Kind                   transcript.ItemKind        `json:"kind"`
 	InputOrigin            transcript.UserInputOrigin `json:"inputOrigin,omitempty"`
 	Phase                  transcript.MessagePhase    `json:"phase,omitempty"`
-	Content                transcriptjson.Message     `json:"content,omitempty"`
+	Content                []transcript.ContentBlock  `json:"content,omitempty"`
 	Text                   string                     `json:"text,omitempty"`
 	Redacted               bool                       `json:"redacted,omitzero"`
 	Question               *questionPayload           `json:"question,omitzero"`
 	Tool                   *toolInvocationPayload     `json:"tool,omitzero"`
-	Approval               *transcriptjson.Approval   `json:"approval,omitzero"`
+	Approval               *approval.Resolution       `json:"approval,omitzero"`
 	Failure                *toolFailurePayload        `json:"failure,omitzero"`
 	AcknowledgedAt         *int64                     `json:"acknowledgedAt,omitzero"`
 	Summary                string                     `json:"summary,omitempty"`
@@ -53,14 +56,14 @@ type toolFailurePayload struct {
 	Detail string           `json:"detail,omitempty"`
 }
 
-func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
+func newTranscriptItemPayload(item transcript.Item) (transcriptItemPayload, error) {
 	payload := transcriptItemPayload{Decision: item.Decision(), Status: item.Status(), Kind: item.Kind()}
 	switch variant := item.Body().(type) {
 	case transcript.UserMessageBody:
 		payload.InputOrigin = variant.Origin
-		payload.Content = transcriptjson.CaptureMessage(variant.Content)
+		payload.Content = variant.Content
 	case transcript.AgentMessageBody:
-		payload.Phase, payload.Content = variant.Phase, transcriptjson.CaptureMessage(variant.Content)
+		payload.Phase, payload.Content = variant.Phase, variant.Content
 	case transcript.ReasoningBody:
 		payload.Text, payload.Redacted = variant.Text, variant.Redacted
 	case transcript.QuestionBody:
@@ -68,21 +71,15 @@ func encodeTranscriptItem(item transcript.Item) ([]byte, error) {
 	case transcript.CompactionBody:
 		payload.Summary, payload.DroppedMessages = variant.Summary, variant.DroppedMessages
 	case transcript.ToolCallBody:
-		if err := encodeToolCall(&payload, variant); err != nil {
-			return nil, err
-		}
+		payload.recordToolCall(variant)
 	default:
-		return nil, fmt.Errorf("unknown item kind %q", item.Kind())
+		return transcriptItemPayload{}, fmt.Errorf("unknown item kind %q", item.Kind())
 	}
-	return encodeStoredJSON(payload)
+	return payload, nil
 }
 
-func encodeToolCall(payload *transcriptItemPayload, call transcript.ToolCallBody) error {
-	invocation := encodeToolInvocationPayload(call.Invocation)
-	payload.Tool = &invocation
-	if call.Approval != nil {
-		payload.Approval = new(transcriptjson.CaptureApproval(*call.Approval))
-	}
+func (payload *transcriptItemPayload) recordToolCall(call transcript.ToolCallBody) {
+	payload.Tool, payload.Approval = new(newToolInvocationPayload(call.Invocation)), call.Approval
 	if !call.FinishedAt.IsZero() {
 		payload.FinishedAt = new(call.FinishedAt.UnixNano())
 	}
@@ -95,23 +92,18 @@ func encodeToolCall(payload *transcriptItemPayload, call transcript.ToolCallBody
 	if !call.AcknowledgedAt.IsZero() {
 		payload.AcknowledgedAt = new(call.AcknowledgedAt.UnixNano())
 	}
-	return nil
 }
 
-func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
-	var payload transcriptItemPayload
-	if err := decodeStoredJSON(data, &payload); err != nil {
-		return transcript.ItemSnapshot{}, err
-	}
+func (payload transcriptItemPayload) snapshot() (transcript.ItemSnapshot, error) {
 	if !payload.Status.Valid() {
 		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item status %q", payload.Status)
 	}
 	snapshot := transcript.ItemSnapshot{Decision: payload.Decision, Status: payload.Status}
 	switch payload.Kind {
 	case transcript.UserMessage:
-		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: payload.Content.Blocks()}
+		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: payload.Content}
 	case transcript.AgentMessage:
-		snapshot.Body = transcript.AgentMessageBody{Phase: payload.Phase, Content: payload.Content.Blocks()}
+		snapshot.Body = transcript.AgentMessageBody{Phase: payload.Phase, Content: payload.Content}
 	case transcript.Reasoning:
 		snapshot.Body = transcript.ReasoningBody{Text: payload.Text, Redacted: payload.Redacted}
 	case transcript.QuestionItem:
@@ -122,7 +114,7 @@ func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
 	case transcript.Compaction:
 		snapshot.Body = transcript.CompactionBody{Summary: payload.Summary, DroppedMessages: payload.DroppedMessages}
 	case transcript.ToolCall:
-		call, err := decodeToolCall(payload)
+		call, err := payload.toolCall()
 		if err != nil {
 			return transcript.ItemSnapshot{}, err
 		}
@@ -133,22 +125,15 @@ func decodeTranscriptItem(data []byte) (transcript.ItemSnapshot, error) {
 	return snapshot, nil
 }
 
-func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, error) {
+func (payload transcriptItemPayload) toolCall() (transcript.ToolCallBody, error) {
 	if payload.Tool == nil {
 		return transcript.ToolCallBody{}, errors.New("tool call item has no invocation")
 	}
-	invocation, err := decodeToolInvocationPayload(*payload.Tool)
+	invocation, err := payload.Tool.invocation()
 	if err != nil {
 		return transcript.ToolCallBody{}, err
 	}
-	call := transcript.ToolCallBody{Invocation: invocation}
-	if payload.Approval != nil {
-		resolution, err := payload.Approval.Resolution()
-		if err != nil {
-			return transcript.ToolCallBody{}, fmt.Errorf("tool approval: %w", err)
-		}
-		call.Approval = &resolution
-	}
+	call := transcript.ToolCallBody{Invocation: invocation, Approval: payload.Approval}
 	if payload.FinishedAt != nil {
 		call.FinishedAt = time.Unix(0, *payload.FinishedAt).UTC()
 	}
@@ -164,7 +149,7 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 	return call, nil
 }
 
-func encodeToolInvocationPayload(invocation transcript.ToolInvocation) toolInvocationPayload {
+func newToolInvocationPayload(invocation transcript.ToolInvocation) toolInvocationPayload {
 	payload := toolInvocationPayload{Identity: invocation.Tool, Name: invocation.Name, Title: invocation.Title}
 	if rejected, ok := invocation.Input.Rejected(); ok {
 		payload.ArgumentsText = rejected
@@ -177,7 +162,7 @@ func encodeToolInvocationPayload(invocation transcript.ToolInvocation) toolInvoc
 	return payload
 }
 
-func decodeToolInvocationPayload(payload toolInvocationPayload) (transcript.ToolInvocation, error) {
+func (payload toolInvocationPayload) invocation() (transcript.ToolInvocation, error) {
 	invocation := transcript.ToolInvocation{Tool: payload.Identity, Name: payload.Name, Title: payload.Title}
 	switch {
 	case payload.Arguments != nil && payload.ArgumentsText == "":

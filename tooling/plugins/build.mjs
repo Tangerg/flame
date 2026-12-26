@@ -268,13 +268,12 @@ export async function buildPlugin(options) {
   const archive = await archivePath(plan, options);
   if (archiveURL && !archive)
     throw new Error("a catalog entry requires --archives");
-  const packageArgs = [
-    "--source",
-    output,
-    ...(isNative(plan) ? ["--os", os, "--arch", arch] : []),
-    ...(archive ? ["--archive", archive] : []),
-    ...(archiveURL ? ["--archive-url", archiveURL] : []),
-  ];
+  const packageArgs = Object.entries({
+    source: output,
+    ...(isNative(plan) ? { os, arch } : {}),
+    archive,
+    "archive-url": archiveURL,
+  }).flatMap(([name, value]) => (value ? [`--${name}`, value] : []));
   await mkdir(output);
   try {
     await cp(join(source, "package"), output, { recursive: true });

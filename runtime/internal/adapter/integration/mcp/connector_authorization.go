@@ -19,7 +19,7 @@ func (c *Connector) AdmitProbe(ctx context.Context) (identity.InstallationID, fu
 	if err != nil {
 		return identity.InstallationID{}, nil, err
 	}
-	return u.source.InstallationID, u.lease.Close, nil
+	return u.source.Installation, u.lease.Close, nil
 }
 
 func (c *Connector) StartAuthorization(ctx context.Context, server mcpserver.Server, id mcpapp.AuthorizationAttemptID, submission operation.WorkflowSubmission) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {

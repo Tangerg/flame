@@ -63,8 +63,8 @@ func (d PointDescriptor) validate() error {
 	if d.Protocol != Protocol || !frame.ValidName(d.Reference) || !frame.ValidName(d.Scope) {
 		return errors.New("point: current protocol, reference and scope are required")
 	}
-	if d.Composition != Collection && d.Composition != Selection && d.Composition != Decoration {
-		return errors.New("point: unknown composition")
+	if err := d.Composition.Validate(); err != nil {
+		return err
 	}
 	if d.Ordering != CanonicalKeys && d.Ordering != ExplicitList || d.Composition != Collection && d.Ordering != ExplicitList {
 		return errors.New("point: selection and decoration require explicit composition")
@@ -103,6 +103,21 @@ func AdmitPoint(descriptor PointDescriptor) (*Point, error) {
 
 func (c *Point) Definition() PointDescriptor { return c.descriptor.clone() }
 func (c *Point) Identity() framevalue.JSON   { return c.identity }
+
+// MarshalJSON writes the descriptor, from which UnmarshalJSON admits the same
+// contract again.
+func (c *Point) MarshalJSON() ([]byte, error) { return c.identity.MarshalJSON() }
+
+func (c *Point) UnmarshalJSON(data []byte) error {
+	parsed, err := ParsePoint(data)
+	if err != nil {
+		return err
+	}
+	*c = *parsed
+	return nil
+}
+
+func (Point) JSONSchemaModel() any { return PointDescriptor{} }
 
 func (c *Point) ValidateValue(value framevalue.JSON) error {
 	if err := value.Validate(); err != nil {

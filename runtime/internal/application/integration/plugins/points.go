@@ -48,7 +48,7 @@ func (b *Bindings) ResolvePoint(ctx context.Context, owner plugin.Dependency, id
 		}
 		return []PointBinding{}, nil
 	}
-	providers := pointProviders(snapshots, contract.Identity())
+	providers := pointProviders(snapshots, contract)
 	if err := activatePointProviders(ctx, b.host, providers); err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func declaredPoint(snapshots []plugin.Snapshot, owner plugin.Dependency, id plug
 		}
 		for _, point := range snapshot.Selected.Declaration().Points {
 			if point.ID == id {
-				return plugincontract.ParsePoint(point.Contract.Bytes())
+				return point.Contract, nil
 			}
 		}
 		return nil, plugin.ErrInvalid
@@ -130,13 +130,13 @@ func capturePointComposition(ctx context.Context, host framehost.Host, contract 
 	return result, plan, nil
 }
 
-func pointProviders(snapshots []plugin.Snapshot, contract framevalue.JSON) []frame.UnitRef {
+func pointProviders(snapshots []plugin.Snapshot, contract *plugincontract.Point) []frame.UnitRef {
 	var providers []frame.UnitRef
 	for _, s := range snapshots {
 		if !s.Installation.Enabled() {
 			continue
 		}
-		if slices.ContainsFunc(s.Selected.Declaration().PointValues, func(v plugin.PointValue) bool { return v.Contract == contract }) {
+		if slices.ContainsFunc(s.Selected.Declaration().PointValues, func(v plugin.PointValue) bool { return v.Contract.Identity() == contract.Identity() }) {
 			providers = append(providers, frame.UnitRef{InstallationID: s.Installation.ID().Host(), Release: s.Selected.Digest(), UnitID: PointValuesUnit})
 		}
 	}

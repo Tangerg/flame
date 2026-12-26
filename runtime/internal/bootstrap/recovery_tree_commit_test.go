@@ -58,7 +58,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 	})
 	const refusal = "refuse the second tree"
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_second_tree
-		BEFORE UPDATE OF outcome ON runs
+		BEFORE UPDATE OF ending ON runs
 		WHEN NEW.outcome <> '' AND EXISTS (SELECT 1 FROM runs WHERE outcome <> '')
 		BEGIN SELECT RAISE(ABORT, '`+refusal+`'); END`)
 	if err := host.application.recoverUncertainExecutions(ctx); err == nil || !strings.Contains(err.Error(), refusal) {

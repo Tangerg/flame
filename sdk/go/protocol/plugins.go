@@ -264,29 +264,24 @@ type ReleaseSummary struct {
 
 type Release struct {
 	ReleaseID
-	Summary ReleaseSummary `json:"summary"`
+	Summary   ReleaseSummary   `json:"summary"`
+	Omissions ReleaseOmissions `json:"omissions"`
 	ReleaseDeclarations
 }
 
-//flame:enum
-type AssetPurpose string
+// ReleaseOmissions are the parts of a package that Flame leaves out: members of
+// plugin.json that it does not know, and invalid Skills.
+type ReleaseOmissions struct {
+	Fields []string       `json:"fields"`
+	Skills []OmittedSkill `json:"skills"`
+}
 
-const (
-	AssetModule AssetPurpose = "module"
-	AssetLocale AssetPurpose = "locale"
-)
-
-type Asset struct {
-	Path        string       `json:"path"`
-	Purpose     AssetPurpose `json:"purpose"`
-	ComponentID string       `json:"componentId,omitempty"`
-	Bytes       string       `json:"bytes"`
-	MediaType   string       `json:"mediaType"`
-	SHA256      string       `json:"sha256"`
+type OmittedSkill struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
 }
 
 type ReleaseDeclarations struct {
-	Assets        []Asset                 `json:"assets"`
 	Contributions []PluginContribution    `json:"contributions"`
 	Points        []PluginPoint           `json:"points"`
 	Values        []PluginPointValue      `json:"values"`
@@ -297,7 +292,6 @@ type ReleaseDeclarations struct {
 	Themes        []PluginTheme           `json:"themes"`
 	Locales       []PluginLocale          `json:"locales"`
 	Skills        []PluginSkill           `json:"skills"`
-	Diagnostics   []PluginDiagnostic      `json:"diagnostics"`
 }
 
 type PluginRendererSelector struct {
@@ -373,36 +367,6 @@ type PluginSkill struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
-
-type PluginDiagnostic struct {
-	Kind        PluginComponentType  `json:"kind"`
-	ComponentID string               `json:"componentId,omitempty"`
-	Code        PluginDiagnosticCode `json:"code"`
-}
-
-//flame:enum
-type PluginDiagnosticCode string
-
-const (
-	PluginDiagnosticUnknownField            PluginDiagnosticCode = "unknownField"
-	PluginDiagnosticInvalidDeclaration      PluginDiagnosticCode = "invalidDeclaration"
-	PluginDiagnosticUnsupportedContribution PluginDiagnosticCode = "unsupportedContribution"
-	PluginDiagnosticComponentLimit          PluginDiagnosticCode = "componentLimit"
-	PluginDiagnosticInvalidDependencies     PluginDiagnosticCode = "invalidDependencies"
-	PluginDiagnosticUnavailableComponent    PluginDiagnosticCode = "unavailableComponent"
-)
-
-//flame:enum
-type PluginComponentType string
-
-const (
-	PluginComponentManifestField  PluginComponentType = "manifestField"
-	PluginComponentFlameExtension PluginComponentType = "flameExtension"
-	PluginComponentExtensionField PluginComponentType = "extensionField"
-	PluginComponentContribution   PluginComponentType = "contribution"
-	PluginComponentSkills         PluginComponentType = "skills"
-	PluginComponentSkill          PluginComponentType = "skill"
-)
 
 type InstallPluginRequest struct {
 	Source   PackageSource `json:"source"`

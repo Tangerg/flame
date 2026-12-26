@@ -33,7 +33,7 @@ func (w *watcher) observe(ctx context.Context) {
 }
 
 func (w *watcher) follow(ctx context.Context) {
-	configuration, err := w.store.configuration(ctx)
+	configuration, err := configurations.Read(ctx, w.store.db)
 	reached := func(phase filewatch.Phase, err error) {
 		w.report(ctx, func(status *filewatch.Status) {
 			status.Revision, status.Phase, status.Error = configuration.Revision(), phase, ""

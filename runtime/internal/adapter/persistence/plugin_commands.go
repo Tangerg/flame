@@ -8,35 +8,13 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
+// commandRecord is empty when only the identity of a command is retained.
+var commandRecord = sqljson.New[plugin.CommandRecord]("record").OrNull()
+
 type pluginCommandStore struct{ db *database }
-
-type storedPluginCommand struct {
-	Method         string                  `json:"method"`
-	Input          framevalue.JSON         `json:"input"`
-	Installation   identity.InstallationID `json:"installation"`
-	Release        framevalue.Digest       `json:"release"`
-	Contribution   plugin.ContributionID   `json:"contribution"`
-	Contract       string                  `json:"contract"`
-	ContractDigest framevalue.Digest       `json:"contractDigest"`
-	Invocation     framecall.Invocation    `json:"invocation"`
-}
-
-func (s storedPluginCommand) restore(id string, phase plugin.CommandPhase) (*plugin.Command, error) {
-	return plugin.RestoreCommand(plugin.CommandRecord{
-		ID: id, Method: s.Method, Input: s.Input,
-		Source: plugin.ContributionSource{
-			Installation: s.Installation, Release: s.Release, Contribution: s.Contribution,
-			Contract: s.Contract, ContractDigest: s.ContractDigest,
-		},
-		Invocation: s.Invocation, Phase: phase,
-	})
-}
 
 func (s *pluginCommandStore) Get(ctx context.Context, id string) (*plugin.Command, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (*plugin.Command, bool, error) {
@@ -45,58 +23,44 @@ func (s *pluginCommandStore) Get(ctx context.Context, id string) (*plugin.Comman
 }
 
 func (db *database) readPluginCommand(ctx context.Context, id string) (*plugin.Command, bool, error) {
+	var record *plugin.CommandRecord
 	var phase plugin.CommandPhase
-	var record []byte
-	err := db.connection(ctx).QueryRowContext(ctx, `SELECT phase,record FROM plugin_commands WHERE id=?`, id).Scan(&phase, &record)
+	err := db.connection(ctx).QueryRowContext(ctx, `SELECT record,phase FROM plugin_commands WHERE id=?`, id).Scan(commandRecord.Into(&record), &phase)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
-	if phase == plugin.CommandRetired {
+	if record == nil {
 		command, err := plugin.NewRetirement(id)
 		return command, err == nil, err
 	}
-	var stored storedPluginCommand
-	if err := decodeStoredJSON(record, &stored); err != nil {
-		return nil, false, err
-	}
-	command, err := stored.restore(id, phase)
+	record.Phase = phase
+	command, err := plugin.RestoreCommand(*record)
 	return command, err == nil, err
 }
 
 func (s *pluginCommandStore) Add(ctx context.Context, command *plugin.Command) error {
 	record := command.Snapshot()
 	now := time.Now().UnixMilli()
-	var stored, retiredAt any
+	stored, retiredAt := &record, sql.NullInt64{}
 	if command.Retired() {
-		retiredAt = now
-	} else {
-		encoded, err := encodeStoredJSON(storedPluginCommand{
-			Method: record.Method, Input: record.Input,
-			Installation: record.Source.Installation, Release: record.Source.Release, Contribution: record.Source.Contribution,
-			Contract: record.Source.Contract, ContractDigest: record.Source.ContractDigest,
-			Invocation: record.Invocation,
-		})
-		if err != nil {
-			return err
-		}
-		stored = string(encoded)
+		stored, retiredAt = nil, sql.NullInt64{Int64: now, Valid: true}
 	}
 	return s.db.write(ctx, func(ctx context.Context) error {
 		db := s.db.connection(ctx)
-		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_commands(id,phase,record,retired_at) VALUES(?,?,?,?)`, record.ID, record.Phase, stored, retiredAt); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_commands(id,phase,record,retired_at) VALUES(?,?,?,?)`, record.ID(), record.Phase, commandRecord.Of(stored), retiredAt); err != nil {
 			return err
 		}
 		// Only a public command reserves its caller's key. An internal one may
 		// take part in the transaction of another command.
 		origin := operation.OriginatingCommand(ctx)
-		if origin.PluginID != record.ID || origin.PluginKey == "" {
+		if origin.PluginID != record.ID() || origin.PluginKey == "" {
 			return nil
 		}
 		result, err := db.ExecContext(ctx, `INSERT INTO idempotency_records(key,kind,method,request_id,decided_at,plugin_id,fingerprint)
-			VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING`, origin.PluginKey, idempotencyPlugin, origin.Method, origin.RequestID, now, record.ID, origin.Fingerprint)
+			VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING`, origin.PluginKey, idempotencyPlugin, origin.Method, origin.RequestID, now, record.ID(), origin.Fingerprint)
 		if err != nil {
 			return err
 		}
@@ -110,7 +74,7 @@ func (s *pluginCommandStore) Add(ctx context.Context, command *plugin.Command) e
 func (s *pluginCommandStore) Save(ctx context.Context, command *plugin.Command) error {
 	record := command.Snapshot()
 	return s.db.write(ctx, func(ctx context.Context) error {
-		_, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_commands SET phase=? WHERE id=?`, record.Phase, record.ID)
+		_, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_commands SET phase=? WHERE id=?`, record.Phase, record.ID())
 		return err
 	})
 }

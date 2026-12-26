@@ -28,7 +28,7 @@ func newUnit(store *store) (backend.Unit, error) {
 			watcher := newWatcher(store, setup, setup.Source(contribution, contracts.Capability))
 			configure, configureErr := contracts.Configure.ImplementInvocation(watcher.configure)
 			get, getErr := contracts.Get.ImplementQuery(func(ctx context.Context, _ struct{}) (filewatch.Snapshot, error) {
-				configuration, err := store.configuration(ctx)
+				configuration, err := configurations.Read(ctx, store.db)
 				return configuration.Snapshot(), pluginsdk.Refuse(err, classify)
 			})
 			events, eventsErr := contracts.Events.ImplementQuery(func(ctx context.Context, _ struct{}) ([]filewatch.Header, error) {

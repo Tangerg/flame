@@ -10,13 +10,11 @@
     "fr": "Affiche Flame en espagnol.",
     "de": "Zeigt Flame auf Spanisch an."
   },
-  "contributes": {
-    "locales": [
-      {
-        "tag": "es",
-        "title": "Español",
-        "entry": "io.github.tangerg.flame/messages.json"
-      }
-    ]
-  }
+  "locales": [
+    {
+      "tag": "es",
+      "title": "Español",
+      "entry": "io.github.tangerg.flame/messages.json"
+    }
+  ]
 }

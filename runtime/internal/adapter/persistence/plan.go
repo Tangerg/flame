@@ -13,8 +13,29 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
+
+type storedPlan struct {
+	Author plugin.BindingChoice `json:"author"`
+	Steps  []planworkflow.Step  `json:"steps"`
+}
+
+// A Plan is kept under the digest of its text, once for all that name it.
+var planContent = sqljson.New[storedPlan]("content")
+
+// A history names no Plan where it was cleared.
+func restorePlan(stored *storedPlan) (plan.Document, error) {
+	if stored == nil {
+		return plan.Document{}, nil
+	}
+	document := plan.Document{Author: stored.Author, Steps: plan.StepsOf(planworkflow.Proposal{Steps: stored.Steps})}
+	if err := document.Validate(); err != nil {
+		return plan.Document{}, fmt.Errorf("sqlite: validate Plan: %w", err)
+	}
+	return document, nil
+}
 
 type PlanStore struct{ db *database }
 
@@ -40,11 +61,11 @@ func (p *PlanStore) Version(ctx context.Context, sessionID identity.SessionID, r
 			return plan.Current{}, err
 		}
 		var (
-			stored    planDocumentRow
+			stored    *storedPlan
 			revision  uint64
 			updatedNs int64
 		)
-		query := `SELECT p.document,doc.content,p.revision,p.updated_at FROM plan_revisions p
+		query := `SELECT doc.content,p.revision,p.updated_at FROM plan_revisions p
            JOIN sessions s ON s.id=p.session_id AND s.history_id=p.history_id
            LEFT JOIN plan_documents doc ON doc.digest=p.document WHERE p.session_id=?`
 		args := []any{sessionID}
@@ -53,14 +74,14 @@ func (p *PlanStore) Version(ctx context.Context, sessionID identity.SessionID, r
 			args = append(args, requested)
 		}
 		query += " ORDER BY p.revision DESC LIMIT 1"
-		err := p.db.connection(ctx).QueryRowContext(ctx, query, args...).Scan(&stored.digest, &stored.content, &revision, &updatedNs)
+		err := p.db.connection(ctx).QueryRowContext(ctx, query, args...).Scan(planContent.OrNull().Into(&stored), &revision, &updatedNs)
 		if errors.Is(err, sql.ErrNoRows) {
 			return plan.Current{}, nil
 		}
 		if err != nil {
 			return plan.Current{}, fmt.Errorf("sqlite: read Plan: %w", err)
 		}
-		document, err := stored.decode()
+		document, err := restorePlan(stored)
 		if err != nil {
 			return plan.Current{}, err
 		}
@@ -74,32 +95,6 @@ func (p *PlanStore) Version(ctx context.Context, sessionID identity.SessionID, r
 		}
 		return current, nil
 	})
-}
-
-// planDocumentRow is NULL where the history holds no Plan.
-type planDocumentRow struct{ digest, content sql.NullString }
-
-type planDocumentContent struct {
-	Author plugin.BindingChoice `json:"author"`
-	Steps  []planworkflow.Step  `json:"steps"`
-}
-
-func (r planDocumentRow) decode() (plan.Document, error) {
-	if !r.digest.Valid {
-		return plan.Document{}, nil
-	}
-	if framevalue.Hash([]byte(r.content.String)).String() != r.digest.String {
-		return plan.Document{}, errors.New("sqlite: immutable Plan document digest mismatch")
-	}
-	var content planDocumentContent
-	if err := decodeStoredJSON([]byte(r.content.String), &content); err != nil {
-		return plan.Document{}, fmt.Errorf("sqlite: decode Plan: %w", err)
-	}
-	document := plan.Document{Author: content.Author, Steps: plan.StepsOf(planworkflow.Proposal{Steps: content.Steps})}
-	if err := document.Validate(); err != nil {
-		return plan.Document{}, fmt.Errorf("sqlite: validate Plan: %w", err)
-	}
-	return document, nil
 }
 
 func (p *PlanStore) Save(ctx context.Context, sessionID identity.SessionID, change plan.Replacement) error {
@@ -138,12 +133,13 @@ func (p *PlanStore) storeDocument(ctx context.Context, document plan.Document) (
 	if !document.Authored() {
 		return sql.NullString{}, nil
 	}
-	content, err := encodeStoredJSON(planDocumentContent{Author: document.Author, Steps: plan.ProposalOf(document.Steps).Steps})
+	content := storedPlan{Author: document.Author, Steps: plan.ProposalOf(document.Steps).Steps}
+	encoded, err := framevalue.EncodeJSON(content)
 	if err != nil {
 		return sql.NullString{}, fmt.Errorf("sqlite: encode Plan: %w", err)
 	}
-	digest := framevalue.Hash(content).String()
-	if _, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO plan_documents(digest, content) VALUES (?, ?) ON CONFLICT(digest) DO NOTHING`, digest, string(content)); err != nil {
+	digest := encoded.Digest().String()
+	if _, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO plan_documents(digest, content) VALUES (?, ?) ON CONFLICT(digest) DO NOTHING`, digest, planContent.Of(content)); err != nil {
 		return sql.NullString{}, fmt.Errorf("sqlite: store immutable Plan: %w", err)
 	}
 	return sql.NullString{String: digest, Valid: true}, nil
@@ -182,17 +178,17 @@ func (p *PlanStore) Boundary(ctx context.Context, runID identity.RunID) (plan.Do
 		if err := validateResource("read Plan boundary", runID); err != nil {
 			return plan.Document{}, false, err
 		}
-		var stored planDocumentRow
-		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT b.document, doc.content
+		var stored *storedPlan
+		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT doc.content
 			FROM plan_boundaries b LEFT JOIN plan_documents doc ON doc.digest = b.document WHERE b.run_id = ?`,
-			runID).Scan(&stored.digest, &stored.content)
+			runID).Scan(planContent.OrNull().Into(&stored))
 		if errors.Is(err, sql.ErrNoRows) {
 			return plan.Document{}, false, nil
 		}
 		if err != nil {
 			return plan.Document{}, false, fmt.Errorf("sqlite: read Plan boundary for Run %q: %w", runID, err)
 		}
-		document, err := stored.decode()
+		document, err := restorePlan(stored)
 		return document, err == nil, err
 	})
 }
@@ -202,7 +198,7 @@ func (p *PlanStore) ListBoundaries(ctx context.Context, sessionID identity.Sessi
 		if err := validateResource("read Plan boundaries", sessionID); err != nil {
 			return nil, err
 		}
-		rows, err := p.db.connection(ctx).QueryContext(ctx, `SELECT b.run_id, b.document, doc.content
+		rows, err := p.db.connection(ctx).QueryContext(ctx, `SELECT b.run_id, doc.content
 			FROM plan_boundaries b JOIN runs r ON r.run_id = b.run_id
 			LEFT JOIN plan_documents doc ON doc.digest = b.document
 			WHERE r.session_id = ? ORDER BY b.run_id`, sessionID)
@@ -213,11 +209,11 @@ func (p *PlanStore) ListBoundaries(ctx context.Context, sessionID identity.Sessi
 		var boundaries []sessions.RunPlanBoundary
 		for rows.Next() {
 			var id identity.RunID
-			var stored planDocumentRow
-			if err := rows.Scan(&id, &stored.digest, &stored.content); err != nil {
+			var stored *storedPlan
+			if err := rows.Scan(&id, planContent.OrNull().Into(&stored)); err != nil {
 				return nil, fmt.Errorf("sqlite: scan Plan boundary: %w", err)
 			}
-			document, err := stored.decode()
+			document, err := restorePlan(stored)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: read Plan boundary for Run %q: %w", id, err)
 			}

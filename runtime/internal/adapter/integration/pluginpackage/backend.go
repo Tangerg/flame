@@ -29,14 +29,18 @@ func (r *Releases) Realize(ctx context.Context, release plugin.Release) (plugins
 	if !intact {
 		return plugins.RealizationUnavailable, nil
 	}
-	if backend, serves := release.Backend(); serves && !r.hosts(backend, release.Isolated()) {
+	if !r.hosts(release) {
 		return plugins.RealizationUnsupported, nil
 	}
 	return plugins.RealizationAvailable, nil
 }
 
-func (r *Releases) hosts(backend plugin.Backend, isolated bool) bool {
-	if !backend.RunsOn(plugin.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}) || isolated && !sandbox.Available() {
+func (r *Releases) hosts(release plugin.Release) bool {
+	backend, serves := release.Backend()
+	if !serves {
+		return true
+	}
+	if !release.RunsOn(plugin.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}) || release.Isolated() && !sandbox.Available() {
 		return false
 	}
 	if backend.Runtime == plugin.Node {

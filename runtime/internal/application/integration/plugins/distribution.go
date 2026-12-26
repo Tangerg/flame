@@ -40,7 +40,7 @@ func (d Distribution) reconcile(ctx context.Context, framework *FrameworkDefinit
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if !errors.Is(err, plugin.ErrDistributionReview) && !errors.Is(err, plugin.ErrGrantRequired) && !errors.Is(err, plugin.ErrInvalid) && !errors.Is(err, plugin.ErrUnavailable) && !errors.Is(err, plugin.ErrUntrusted) {
+			if !errors.Is(err, plugin.ErrDistributionReview) && !errors.Is(err, plugin.ErrInvalid) && !errors.Is(err, plugin.ErrUnavailable) && !errors.Is(err, plugin.ErrUntrusted) {
 				return err
 			}
 			slog.WarnContext(ctx, "distribution update requires review", telemetry.InstallationID(before.Installation.ID()), telemetry.Error(err))
@@ -137,8 +137,11 @@ func (c *Coordinator) SetManagement(ctx context.Context, target InstallationTarg
 		return c.unchanged(ctx, before, reply)
 	}
 	if mode == plugin.Distribution {
-		if _, found := c.sources.DistributionTarget(before.Installation.DistributionEntry()); !found || before.Staged != nil {
-			return plugin.ErrUntrusted
+		if _, found := c.sources.DistributionTarget(before.Installation.DistributionEntry()); !found {
+			return plugin.Refuse(errors.New("this version of Flame does not come with the plugin"))
+		}
+		if before.Staged != nil {
+			return plugin.Refuse(errors.New("another release of the plugin waits to be accepted"))
 		}
 	}
 	accept, err := c.prepareReceipt(ctx, before.Installation, before.Selected, reply)

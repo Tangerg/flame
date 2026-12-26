@@ -3,8 +3,8 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
+	"fmt"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 
@@ -15,63 +15,42 @@ import (
 func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, sessionID identity.SessionID, rootID string) (runs.ExecutionTreeHead, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionTreeHead, bool, error) {
 		head := runs.ExecutionTreeHead{SessionID: sessionID, RootID: rootID}
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT writer, sequence, commit_id FROM execution_trees WHERE session_id = ? AND root_id = ?`, sessionID, rootID).Scan(&head.Writer, &head.Sequence, &head.CommitID)
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT entry.epoch, entry.position, entry.commit_id
+			FROM execution_trees tree JOIN execution_log entry USING(root_id)
+			WHERE tree.session_id = ? AND tree.root_id = ? ORDER BY entry.position DESC LIMIT 1`, sessionID, rootID).
+			Scan(&head.Epoch, &head.Position, &head.CommitID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return runs.ExecutionTreeHead{}, false, nil
 		}
 		if err != nil {
-			return runs.ExecutionTreeHead{}, false, err
+			return runs.ExecutionTreeHead{}, false, fmt.Errorf("sqlite: read execution head: %w", err)
 		}
 		return head, true, nil
 	})
 }
 
 func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head runs.ExecutionTreeHead, after scoperun.LSN) (runs.ExecutionEntries, error) {
-	if uint64(after) >= head.Sequence {
+	if after >= head.Position {
 		return nil, nil
 	}
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionEntries, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT c.commit_id, c.batch
-            FROM execution_tree_commits c JOIN execution_trees t USING(root_id)
-            WHERE t.session_id = ? AND c.root_id = ? AND c.sequence > ? AND c.sequence <= ?
-            ORDER BY c.sequence`, head.SessionID, head.RootID, after, head.Sequence)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
 		var entries runs.ExecutionEntries
 		var commit string
-		position := after
-		for rows.Next() {
-			var data sql.RawBytes
-			if err := rows.Scan(&commit, &data); err != nil {
-				return nil, err
+		err := s.db.eachRow(ctx, `SELECT entry.position, entry.epoch, entry.kind, entry.body, entry.commit_id
+			FROM execution_trees tree JOIN execution_log entry USING(root_id)
+			WHERE tree.session_id = ? AND tree.root_id = ? AND entry.position > ? AND entry.position <= ?
+			ORDER BY entry.position`, []any{head.SessionID, head.RootID, after, head.Position}, func(row scanRow) error {
+			var entry scoperun.EncodedEntry
+			if err := row.Scan(&entry.LSN, &entry.Epoch, &entry.Kind, (*[]byte)(&entry.Body), &commit); err != nil {
+				return err
 			}
-			if scoperun.ComputeDigest(data).String() != commit {
-				return nil, errors.New("sqlite: stored execution batch differs from its commit")
-			}
-			var batch runs.StoredExecutionBatch
-			if err := json.Unmarshal(data, &batch, json.RejectUnknownMembers(true)); err != nil {
-				return nil, err
-			}
-			if batch.Root.String() != head.RootID {
-				return nil, scoperun.ErrInvalidLog
-			}
-			for _, entry := range batch.Entries {
-				if entry.LSN <= after {
-					continue
-				}
-				if entry.LSN != position+1 {
-					return nil, scoperun.ErrInvalidLog
-				}
-				entries = append(entries, entry)
-				position = entry.LSN
-			}
+			entries = append(entries, entry)
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: read execution log: %w", err)
 		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		if uint64(position) != head.Sequence || commit != head.CommitID {
+		if scoperun.LSN(len(entries)) != head.Position-after || commit != head.CommitID {
 			return nil, scoperun.ErrInvalidLog
 		}
 		return entries, nil
@@ -85,24 +64,22 @@ func (s *ExecutorCheckpointStore) SaveExecutionTree(ctx context.Context, update 
 		if err != nil {
 			return err
 		}
-		db := s.db.connection(ctx)
-		var recorded bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM execution_tree_commits WHERE root_id = ? AND commit_id = ?)`, next.RootID, next.CommitID).Scan(&recorded); err != nil {
-			return err
-		}
-		replayed, err := update.Admit(current, recorded)
+		replayed, err := update.Admit(current)
 		if err != nil || replayed {
 			return err
 		}
+		db := s.db.connection(ctx)
 		if !found {
-			_, err = db.ExecContext(ctx, `INSERT INTO execution_trees(root_id,session_id,writer,sequence,commit_id) VALUES(?,?,?,?,?)`, next.RootID, next.SessionID, next.Writer, next.Sequence, next.CommitID)
-		} else {
-			_, err = db.ExecContext(ctx, `UPDATE execution_trees SET writer=?, sequence=?, commit_id=? WHERE root_id=? AND session_id=?`, next.Writer, next.Sequence, next.CommitID, next.RootID, next.SessionID)
+			if _, err := db.ExecContext(ctx, `INSERT INTO execution_trees(root_id, session_id) VALUES(?, ?)`, next.RootID, next.SessionID); err != nil {
+				return fmt.Errorf("sqlite: open execution log: %w", err)
+			}
 		}
-		if err != nil {
-			return err
+		for _, entry := range update.Entries() {
+			if _, err := db.ExecContext(ctx, `INSERT INTO execution_log(root_id, position, epoch, kind, body, commit_id) VALUES(?, ?, ?, ?, ?, ?)`,
+				next.RootID, entry.LSN, entry.Epoch, entry.Kind, string(entry.Body), next.CommitID); err != nil {
+				return fmt.Errorf("sqlite: extend execution log: %w", err)
+			}
 		}
-		_, err = db.ExecContext(ctx, `INSERT INTO execution_tree_commits(root_id,sequence,commit_id,batch) VALUES(?,?,?,CAST(? AS BLOB))`, next.RootID, next.Sequence, next.CommitID, update.EncodedBatch())
-		return err
+		return nil
 	})
 }

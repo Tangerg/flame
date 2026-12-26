@@ -143,7 +143,7 @@ async function startupCopy(repository, english) {
     const declaration = JSON.parse(
       await readFile(join(root, reference), "utf8"),
     );
-    for (const locale of declaration.contributes?.locales ?? []) {
+    for (const locale of declaration.locales ?? []) {
       if (Object.hasOwn(catalogs, locale.tag))
         throw new Error(`duplicate startup diagnostic locale: ${locale.tag}`);
       catalogs[locale.tag] = select(

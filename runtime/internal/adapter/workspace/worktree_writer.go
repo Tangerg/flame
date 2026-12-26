@@ -213,7 +213,7 @@ func (p taskWritePlan) decode() (taskWrite, error) {
 }
 
 func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encode func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
-	command, err := process.Resolve(gitExecutable)
+	command, err := process.Resolve(ctx, gitExecutable)
 	if err != nil {
 		return err
 	}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.6db8a2dc69e7e8738b98b88ba2719de8ff59d7e86587e47f2319ea87267831b6",
+  "protocolVersion": "flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -804,44 +804,6 @@
         "updatedAt"
       ]
     },
-    "Asset": {
-      "type": "object",
-      "properties": {
-        "bytes": {
-          "type": "string"
-        },
-        "componentId": {
-          "type": "string"
-        },
-        "mediaType": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        },
-        "purpose": {
-          "$ref": "#/$defs/AssetPurpose"
-        },
-        "sha256": {
-          "type": "string"
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "bytes",
-        "mediaType",
-        "path",
-        "purpose",
-        "sha256"
-      ]
-    },
-    "AssetPurpose": {
-      "type": "string",
-      "enum": [
-        "module",
-        "locale"
-      ]
-    },
     "BackendState": {
       "type": "string",
       "enum": [
@@ -1633,7 +1595,7 @@
       "type": "object",
       "properties": {
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/CitationSourceKind"
         },
         "value": {
           "type": "string"
@@ -1643,6 +1605,13 @@
       "required": [
         "kind",
         "value"
+      ]
+    },
+    "CitationSourceKind": {
+      "type": "string",
+      "enum": [
+        "uri",
+        "reference"
       ]
     },
     "CommandBody": {
@@ -7847,6 +7816,22 @@
         "currency"
       ]
     },
+    "OmittedSkill": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "name",
+        "reason"
+      ]
+    },
     "OpenRealmRequest": {
       "type": "object",
       "properties": {
@@ -8924,17 +8909,6 @@
         "title"
       ]
     },
-    "PluginComponentType": {
-      "type": "string",
-      "enum": [
-        "manifestField",
-        "flameExtension",
-        "extensionField",
-        "contribution",
-        "skills",
-        "skill"
-      ]
-    },
     "PluginContribution": {
       "type": "object",
       "properties": {
@@ -8983,36 +8957,6 @@
         "roles",
         "scope",
         "source"
-      ]
-    },
-    "PluginDiagnostic": {
-      "type": "object",
-      "properties": {
-        "code": {
-          "$ref": "#/$defs/PluginDiagnosticCode"
-        },
-        "componentId": {
-          "type": "string"
-        },
-        "kind": {
-          "$ref": "#/$defs/PluginComponentType"
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "code",
-        "kind"
-      ]
-    },
-    "PluginDiagnosticCode": {
-      "type": "string",
-      "enum": [
-        "unknownField",
-        "invalidDeclaration",
-        "unsupportedContribution",
-        "componentLimit",
-        "invalidDependencies",
-        "unavailableComponent"
       ]
     },
     "PluginFailure": {
@@ -11137,12 +11081,6 @@
     "Release": {
       "type": "object",
       "properties": {
-        "assets": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Asset"
-          }
-        },
         "backend": {
           "$ref": "#/$defs/PluginBackend"
         },
@@ -11156,12 +11094,6 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/PluginContribution"
-          }
-        },
-        "diagnostics": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginDiagnostic"
           }
         },
         "inputs": {
@@ -11179,6 +11111,9 @@
           "items": {
             "$ref": "#/$defs/PluginLocale"
           }
+        },
+        "omissions": {
+          "$ref": "#/$defs/ReleaseOmissions"
         },
         "points": {
           "type": "array",
@@ -11220,13 +11155,12 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "assets",
         "components",
         "contributions",
-        "diagnostics",
         "inputs",
         "installationId",
         "locales",
+        "omissions",
         "points",
         "release",
         "skills",
@@ -11252,6 +11186,28 @@
       "required": [
         "installationId",
         "release"
+      ]
+    },
+    "ReleaseOmissions": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OmittedSkill"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "fields",
+        "skills"
       ]
     },
     "ReleaseShellRequest": {

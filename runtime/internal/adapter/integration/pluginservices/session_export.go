@@ -33,7 +33,7 @@ func (c *CommandCalls) RenderSessionMarkdown(ctx context.Context, sessionID iden
 	if err := identified.Validate(); err != nil {
 		return "", err
 	}
-	location, borrowed, err := c.requiredSession(ctx, contract)
+	source, borrowed, err := c.requiredSession(ctx, contract)
 	if err != nil {
 		return "", err
 	}
@@ -57,7 +57,7 @@ func (c *CommandCalls) RenderSessionMarkdown(ctx context.Context, sessionID iden
 	}
 	var body bytes.Buffer
 	var reported pluginsdk.DocumentIdentity
-	err = borrowed.Query(ctx, location.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+	err = borrowed.Query(ctx, source.Contribution.String(), func(ctx context.Context, service frame.Service) error {
 		var err error
 		reported, err = render.Query(ctx, service, identified, func(_ context.Context, chunk string) error {
 			if err := pluginsdk.ValidateRenderedChunk(body.Len(), len(chunk)); err != nil {

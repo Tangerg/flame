@@ -71,7 +71,7 @@ func (s *Handler) ReadPluginAsset(ctx context.Context, in protocol.PluginAssetRe
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.Content{Ref: ref, Purpose: protocol.ContentPurpose(asset.Purpose), SHA256: claim.Digest, Bytes: strconv.FormatInt(asset.Bytes, 10), MediaType: assetMediaType(asset.Path), Name: path.Base(asset.Path)}, nil
+	return &protocol.Content{Ref: ref, Purpose: protocol.ContentModule, SHA256: claim.Digest, Bytes: strconv.FormatInt(asset.Bytes, 10), MediaType: assetMediaType(asset.Path), Name: path.Base(asset.Path)}, nil
 }
 
 func (s *Handler) readAssetContent(ctx context.Context, ref string) (operation.StagedContent, error) {
@@ -97,7 +97,7 @@ func (s *Handler) readAssetContent(ctx context.Context, ref string) (operation.S
 	if err != nil {
 		return empty, err
 	}
-	return operation.StagedContent{Ref: ref, Purpose: asset.Purpose, SHA256: claim.Digest, Name: path.Base(asset.Path), MediaType: assetMediaType(asset.Path), Data: data}, nil
+	return operation.StagedContent{Ref: ref, Purpose: string(protocol.ContentModule), SHA256: claim.Digest, Name: path.Base(asset.Path), MediaType: assetMediaType(asset.Path), Data: data}, nil
 }
 
 func (s *Handler) ReadPluginLocale(ctx context.Context, in protocol.ReadPluginLocaleRequest) (*protocol.PluginLocaleCatalog, error) {

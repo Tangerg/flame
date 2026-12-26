@@ -244,11 +244,10 @@ func (c *connector) updateFollowSnapshot(ctx context.Context, scope string, chan
 			return err
 		}
 		snapshot.Version++
-		encoded, err := encodeReviewSnapshot(snapshot)
-		if err != nil {
+		if err := snapshot.checkCapacity(); err != nil {
 			return err
 		}
-		return c.store.saveReviewSnapshot(ctx, scope, encoded)
+		return c.store.saveReviewSnapshot(ctx, scope, snapshot)
 	})
 	return snapshot, changed, err
 }

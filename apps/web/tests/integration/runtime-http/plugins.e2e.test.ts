@@ -527,7 +527,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       const installed = await fixture.getInstallation(target.id);
       expect(installed.selected.digest).toBe(target.selected.digest);
       expect(installed.enabled).toBe(false);
-      expect(installed.release.diagnostics).toEqual([]);
       expect(installed.release.themes).toHaveLength(1);
       expect(installed.release.skills).toHaveLength(1);
       const enabled = await fixture.client.plugins.setEnabled({

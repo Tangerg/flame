@@ -67,7 +67,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "set_plan"
       },
       "entry": "io.github.tangerg.flame/components/component.js",

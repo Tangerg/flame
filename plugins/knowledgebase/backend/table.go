@@ -12,9 +12,9 @@ func (l *library) readTable(ctx context.Context, input wire.TableInput) (wire.Ta
 	if err != nil {
 		return wire.TableRead{}, err
 	}
-	table, err := knowledge.ReadTable(source.Text, input.TableSelection)
+	table, err := knowledge.ReadTable(source.Content().Text, input.TableSelection)
 	if err != nil {
 		return wire.TableRead{}, err
 	}
-	return wire.TableRead{Document: source.Header, Table: table}, nil
+	return wire.TableRead{Document: source.Header(), Table: table}, nil
 }

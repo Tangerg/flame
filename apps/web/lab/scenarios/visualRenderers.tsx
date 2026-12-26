@@ -56,7 +56,7 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
     setup(ctx) {
       for (const renderer of renderers) {
         const entry = renderer.declaration;
-        if (!entry.selector || entry.selector.type === "fileExtension") continue;
+        if (!entry.selector || entry.selector.kind === "fileExtension") continue;
         const lifetime = ctx.contributions.child(renderer.key);
         const sources = visualComponentProps(runtimeClient(), lifetime, entry.id);
         const declared = entry.selector;
@@ -68,7 +68,7 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
             })
           : renderer.component;
         if (entry.placement === "assistantBlockRenderer") {
-          if (declared.type !== "markdownFence" || !declared.name)
+          if (declared.kind !== "markdownFence" || !declared.name)
             throw new Error("The assistant block fixture requires a fence name");
           lifetime.add(
             ASSISTANT_BLOCK_RENDERER,
@@ -87,7 +87,7 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
         const selector =
           "shape" in declared
             ? { kind: "resultShape" as const, shape: declared.shape as ResultShape }
-            : { kind: declared.type as "builtInTool" | "pluginTool", name: declared.name };
+            : { kind: declared.kind as "builtInTool" | "pluginTool", name: declared.name };
         const Result = ({
           toolResult,
           fallback,

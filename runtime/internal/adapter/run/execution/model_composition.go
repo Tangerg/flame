@@ -6,40 +6,63 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 
 type interactionCallComposition interface {
-	Resolve(context.Context) ([]plugins.ContributionBinding, error)
-	ResolveInput(context.Context) ([]plugins.ContributionBinding, error)
-	ResolveToolProposals(context.Context) ([]plugins.ContributionBinding, error)
-	Reach(context.Context, []plugins.ContributionBinding) error
+	Resolve(context.Context) ([]plugin.ContributionSource, error)
+	ResolveInput(context.Context) ([]plugin.ContributionSource, error)
+	ResolveToolProposals(context.Context) ([]plugin.ContributionSource, error)
+	Reach(context.Context, []plugin.ContributionSource) error
 	Pending([]plugin.Dependency) error
-	Bind(chat.Model, chat.Streamer, []plugins.ContributionBinding) (chat.Model, chat.Streamer)
-	PrepareInput(context.Context, []plugins.ContributionBinding, flamemodel.Selection, *chat.Request) (*chat.Request, error)
-	PrepareToolProposal(context.Context, []plugins.ContributionBinding, chat.ToolCall) (chat.ToolCall, error)
+	Bind(chat.Model, chat.Streamer, []plugin.ContributionSource) (chat.Model, chat.Streamer)
+	PrepareInput(context.Context, []plugin.ContributionSource, flamemodel.Selection, *chat.Request) (*chat.Request, error)
+	PrepareToolProposal(context.Context, []plugin.ContributionSource, chat.ToolCall) (chat.ToolCall, error)
 	HeldDependencies() []plugin.Dependency
 }
 
 // interactionComposition is what the model calls and the proposed Tool calls of
 // one execution pass through.
 type interactionComposition struct {
-	observers []plugins.ContributionBinding
-	inputs    []plugins.ContributionBinding
-	proposals []plugins.ContributionBinding
+	Observers []plugin.ContributionSource `json:"modelObservers"`
+	Inputs    []plugin.ContributionSource `json:"modelInputs"`
+	Proposals []plugin.ContributionSource `json:"toolProposals"`
 }
 
-func (c interactionComposition) bindings() []plugins.ContributionBinding {
-	return slices.Concat(c.observers, c.inputs, c.proposals)
+func (c interactionComposition) sources() []plugin.ContributionSource {
+	return slices.Concat(c.Observers, c.Inputs, c.Proposals)
+}
+
+func (c interactionComposition) validate() error {
+	return errors.Join(
+		validateLayers("model observer", c.Observers, pluginsdk.ModelObserverContract),
+		validateLayers("model input", c.Inputs, pluginsdk.ModelInputContract),
+		validateLayers("Tool proposal", c.Proposals, pluginsdk.ToolProposalContract),
+	)
+}
+
+func validateLayers(name string, sources []plugin.ContributionSource, contract func() (*plugincontract.Capability, error)) error {
+	capability, err := contract()
+	if err != nil {
+		return err
+	}
+	for index, source := range sources {
+		if err := source.Validate(); err != nil {
+			return fmt.Errorf("execution: %s: %w", name, err)
+		}
+		if source.ContractDigest != capability.Identity().Digest() {
+			return fmt.Errorf("execution: %s %s has another contract", name, source.Contribution)
+		}
+		if slices.Contains(sources[:index], source) {
+			return fmt.Errorf("execution: %s %s is repeated", name, source.Contribution)
+		}
+	}
+	return nil
 }
 
 // reachComposition returns the composition of a new execution, or the one that
@@ -49,7 +72,7 @@ func (i *InteractionExecutor) reachComposition(ctx context.Context, checkpoint *
 	if err != nil {
 		return interactionComposition{}, err
 	}
-	return composition, i.config.CallComposition.Reach(ctx, composition.bindings())
+	return composition, i.config.CallComposition.Reach(ctx, composition.sources())
 }
 
 func (i *InteractionExecutor) selectedComposition(ctx context.Context, checkpoint *interactionCheckpointState) (interactionComposition, error) {
@@ -65,93 +88,5 @@ func (i *InteractionExecutor) selectedComposition(ctx context.Context, checkpoin
 		return interactionComposition{}, err
 	}
 	proposals, err := i.config.CallComposition.ResolveToolProposals(ctx)
-	return interactionComposition{observers: observers, inputs: inputs, proposals: proposals}, err
-}
-
-// An absent list is not an empty one: the checkpoint cannot prove which
-// contributions it observed.
-type interactionCompositionWire struct {
-	ModelObservers *[]contributionBindingWire `json:"modelObservers"`
-	ModelInputs    *[]contributionBindingWire `json:"modelInputs"`
-	ToolProposals  *[]contributionBindingWire `json:"toolProposals"`
-}
-
-func (c interactionComposition) wire() interactionCompositionWire {
-	return interactionCompositionWire{
-		ModelObservers: new(contributionBindingsWire(c.observers)),
-		ModelInputs:    new(contributionBindingsWire(c.inputs)),
-		ToolProposals:  new(contributionBindingsWire(c.proposals)),
-	}
-}
-
-func (w interactionCompositionWire) restore() (interactionComposition, error) {
-	observers, err := decodeFrozenBindings("model observer", w.ModelObservers, pluginsdk.ModelObserverContract)
-	if err != nil {
-		return interactionComposition{}, err
-	}
-	inputs, err := decodeFrozenBindings("model input", w.ModelInputs, pluginsdk.ModelInputContract)
-	if err != nil {
-		return interactionComposition{}, err
-	}
-	proposals, err := decodeFrozenBindings("Tool proposal", w.ToolProposals, pluginsdk.ToolProposalContract)
-	return interactionComposition{observers: observers, inputs: inputs, proposals: proposals}, err
-}
-
-func decodeFrozenBindings(name string, frozen *[]contributionBindingWire, contract func() (*plugincontract.Capability, error)) ([]plugins.ContributionBinding, error) {
-	if frozen == nil {
-		return nil, fmt.Errorf("execution: checkpoint %s bindings are required", name)
-	}
-	capability, err := contract()
-	if err != nil {
-		return nil, err
-	}
-	return decodeContributionBindings(*frozen, capability.Identity())
-}
-
-type contributionBindingWire struct {
-	Installation   flameidentity.InstallationID `json:"installation"`
-	Digest         framevalue.Digest            `json:"digest"`
-	Contribution   plugin.ContributionID        `json:"contribution"`
-	ContractDigest framevalue.Digest            `json:"contractDigest"`
-}
-
-func frozenContribution(binding plugins.ContributionBinding) contributionBindingWire {
-	return contributionBindingWire{
-		Installation: binding.InstallationID, Digest: binding.Digest,
-		Contribution: binding.ContributionID, ContractDigest: binding.Contract.Digest(),
-	}
-}
-
-func contributionBindingsWire(bindings []plugins.ContributionBinding) []contributionBindingWire {
-	values := make([]contributionBindingWire, len(bindings))
-	for index, binding := range bindings {
-		values[index] = frozenContribution(binding)
-	}
-	return values
-}
-
-func (w contributionBindingWire) binding(contract framevalue.JSON) (plugins.ContributionBinding, error) {
-	if w.ContractDigest != contract.Digest() {
-		return plugins.ContributionBinding{}, errors.New("execution: model contribution contract changed")
-	}
-	binding := plugins.ContributionBinding{InstallationID: w.Installation, Digest: w.Digest, ContributionID: w.Contribution, Contract: contract}
-	return binding, errors.Join(binding.Dependency().Validate(), w.Contribution.Validate())
-}
-
-func decodeContributionBindings(values []contributionBindingWire, contract framevalue.JSON) ([]plugins.ContributionBinding, error) {
-	bindings := make([]plugins.ContributionBinding, len(values))
-	seen := make(map[extension.ContributionSource]bool, len(values))
-	for index, value := range values {
-		binding, err := value.binding(contract)
-		if err != nil {
-			return nil, err
-		}
-		member := binding.ContributionSource()
-		if seen[member] {
-			return nil, errors.New("execution: duplicate model contribution binding")
-		}
-		seen[member] = true
-		bindings[index] = binding
-	}
-	return bindings, nil
+	return interactionComposition{Observers: observers, Inputs: inputs, Proposals: proposals}, err
 }

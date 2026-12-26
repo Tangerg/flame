@@ -2,20 +2,16 @@ package persistence
 
 import (
 	"context"
-	json "encoding/json/v2"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 )
 
 func (m *MCPServerStore) RecordAuthorizationFinish(ctx context.Context, finish mcpapp.AuthorizationFinish) error {
-	invocation, err := json.Marshal(finish.Invocation)
-	if err != nil {
-		return err
-	}
 	return m.db.independent(ctx, func(tx context.Context) error {
 		_, err := m.db.connection(tx).ExecContext(tx, `INSERT INTO pending_mcp_authorization_finishes(attempt,outcome,invocation) VALUES(?,?,?)`,
-			finish.ID.String(), finish.Outcome, string(invocation))
+			finish.ID.String(), finish.Outcome, storedInvocation.Of(finish.Invocation))
 		return err
 	})
 }
@@ -31,20 +27,18 @@ func (m *MCPServerStore) PendingAuthorizationFinishes(ctx context.Context) ([]mc
 		defer rows.Close()
 		var finishes []mcpapp.PendingAuthorizationFinish
 		for rows.Next() {
-			var id, invocation, connector, name, epoch string
+			var id, name string
 			var pending mcpapp.PendingAuthorizationFinish
-			if err := rows.Scan(&id, &pending.Outcome, &invocation, &connector, &name, &epoch); err != nil {
+			if err := rows.Scan(&id, &pending.Outcome, storedInvocation.Into(&pending.Invocation),
+				authorizingConnector.Into(&pending.Route.Connector), &name, &pending.Route.Epoch); err != nil {
 				return nil, err
 			}
 			pending.ID, err = mcpapp.ParseAuthorizationAttemptID(id)
 			if err != nil {
 				return nil, err
 			}
-			pending.Route, err = decodeAuthorizationRoute(connector, name, epoch)
+			pending.Route.Name, err = mcpserver.ParseName(name)
 			if err != nil {
-				return nil, err
-			}
-			if err := json.Unmarshal([]byte(invocation), &pending.Invocation, json.RejectUnknownMembers(true)); err != nil {
 				return nil, err
 			}
 			finishes = append(finishes, pending)

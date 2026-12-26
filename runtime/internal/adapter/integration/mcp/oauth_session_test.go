@@ -101,13 +101,12 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	if err := <-remaining; err != nil {
 		t.Fatalf("the other probe lost the shared refresh: %v", err)
 	}
-	payload, _, found, err := store.LoadOAuthSession(t.Context(), target)
+	saved, _, found, err := store.LoadOAuthSession(t.Context(), target)
 	if err != nil || !found || refreshes.Load() != 1 {
 		t.Fatalf("refresh lost its grant: found=%t refreshes=%d err=%v", found, refreshes.Load(), err)
 	}
-	_, saved, err := decodeOAuthSession(payload)
-	if err != nil || saved.RefreshToken != rotatedRefresh {
-		t.Fatalf("rotation was not persisted: %v", err)
+	if saved.Token.Refresh != rotatedRefresh {
+		t.Fatal("rotation was not persisted")
 	}
 }
 
@@ -140,13 +139,12 @@ func TestResourceRefusalPreservesOAuthGrant(t *testing.T) {
 			if errors.Is(err, mcpserver.ErrAuthorizationRequired) != (test.status == http.StatusUnauthorized) {
 				t.Fatalf("challenge classification: %v", err)
 			}
-			payload, _, found, err := store.LoadOAuthSession(t.Context(), target)
+			saved, _, found, err := store.LoadOAuthSession(t.Context(), target)
 			if err != nil || !found || authenticated.Load() == 0 {
 				t.Fatalf("resource refusal lost the stored grant: found=%t authenticated=%d err=%v", found, authenticated.Load(), err)
 			}
-			_, saved, err := decodeOAuthSession(payload)
-			if err != nil || saved.RefreshToken != token.RefreshToken {
-				t.Fatalf("resource refusal changed the refresh token: %v", err)
+			if saved.Token.Refresh != token.RefreshToken {
+				t.Fatal("resource refusal changed the refresh token")
 			}
 		})
 	}
@@ -188,13 +186,12 @@ func TestRefreshGatewayFailurePreservesOAuthGrant(t *testing.T) {
 	if err != nil || updated.RefreshToken != replacementRefresh || requests.Load() != 2 {
 		t.Fatalf("original grant could not refresh after recovery: requests=%d err=%v", requests.Load(), err)
 	}
-	payload, _, found, err := store.LoadOAuthSession(t.Context(), target)
+	saved, _, found, err := store.LoadOAuthSession(t.Context(), target)
 	if err != nil || !found {
 		t.Fatalf("refreshed grant was not saved: %t, %v", found, err)
 	}
-	_, saved, err := decodeOAuthSession(payload)
-	if err != nil || saved.RefreshToken != replacementRefresh {
-		t.Fatalf("rotation was not persisted: %v", err)
+	if saved.Token.Refresh != replacementRefresh {
+		t.Fatal("rotation was not persisted")
 	}
 }
 
@@ -223,8 +220,8 @@ func TestTokenIssuerRejectionRetiresOAuthGrant(t *testing.T) {
 func TestExpiredGrantWithoutRefreshRequiresSignIn(t *testing.T) {
 	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("expired"), URL: "https://mcp.example/api"}
 	expired := &oauth2.Token{AccessToken: "expired-access", Expiry: time.Unix(1, 0)}
-	cfg, payload := oauthSessionFixture(t, expired)
-	store := &memoryOAuthStore{target: target.Fingerprint(), payload: payload, binding: "expired-grant"}
+	cfg := oauthConfigFixture()
+	store := &memoryOAuthStore{target: target.Fingerprint(), session: new(newStoredSession(cfg, expired)), binding: "expired-grant"}
 	session := oauthSession{store: store, server: target.Name, binding: store.binding}
 	source := session.tokenSource(t.Context(), cfg, expired)
 
@@ -238,14 +235,10 @@ func TestExpiredGrantWithoutRefreshRequiresSignIn(t *testing.T) {
 
 func restoredSessionFixture(t *testing.T, target mcpserver.OAuthTarget, tokenURL string, token *oauth2.Token) (auth.OAuthHandler, *memoryOAuthStore) {
 	t.Helper()
-	cfg, _ := oauthSessionFixture(t, token)
+	cfg := oauthConfigFixture()
 	cfg.Endpoint.TokenURL = tokenURL
 	cfg.Endpoint.AuthStyle = oauth2.AuthStyleInParams
-	payload, err := encodeOAuthSession(cfg, token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := &memoryOAuthStore{target: target.Fingerprint(), payload: payload, binding: "grant-fixture"}
+	store := &memoryOAuthStore{target: target.Fingerprint(), session: new(newStoredSession(cfg, token)), binding: "grant-fixture"}
 	handler, err := restoreOAuthHandler(t.Context(), t.Context(), store, target)
 	if err != nil {
 		t.Fatal(err)

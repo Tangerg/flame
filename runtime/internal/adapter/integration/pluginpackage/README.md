@@ -10,6 +10,11 @@ from the normalized Flame contract digest. A logical reference can therefore
 have distinct installed revisions. A binding always resolves to the exact
 contract its consumer accepted.
 
+`readContents` reads `plugin.json`, the declaration and every file they name. An
+error in them refuses the package. What the package standard has a client leave
+out is kept in the release's `Omissions`. A file that the host fails to read is a
+failure of the host and says nothing about the package.
+
 [`BuildRelease`](author.go) includes the compiled module graph and executable
 artifacts. A directory and its ZIP have the same release identity. Use
 [`pluginpack`](../../../../cmd/pluginpack) with a new archive path outside

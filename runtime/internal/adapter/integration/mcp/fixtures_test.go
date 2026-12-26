@@ -16,22 +16,22 @@ import (
 type memoryOAuthStore struct {
 	mu      sync.Mutex
 	target  framevalue.Digest
-	payload []byte
+	session *mcpserver.OAuthSession
 	binding string
 	removed int
 	saveErr error
 }
 
-func (m *memoryOAuthStore) LoadOAuthSession(_ context.Context, target mcpserver.OAuthTarget) ([]byte, string, bool, error) {
+func (m *memoryOAuthStore) LoadOAuthSession(_ context.Context, target mcpserver.OAuthTarget) (mcpserver.OAuthSession, string, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.target != target.Fingerprint() || len(m.payload) == 0 {
-		return nil, "", false, nil
+	if m.target != target.Fingerprint() || m.session == nil {
+		return mcpserver.OAuthSession{}, "", false, nil
 	}
-	return append([]byte(nil), m.payload...), m.binding, true, nil
+	return *m.session, m.binding, true, nil
 }
 
-func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.Name, binding string, payload []byte) error {
+func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.Name, binding string, session mcpserver.OAuthSession) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -43,7 +43,7 @@ func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.
 	if binding != m.binding {
 		return mcpserver.ErrOAuthSessionSuperseded
 	}
-	m.payload = append([]byte(nil), payload...)
+	m.session = &session
 	return nil
 }
 
@@ -53,14 +53,13 @@ func (m *memoryOAuthStore) RemoveOAuthSession(_ context.Context, _ mcpserver.Nam
 	if binding != m.binding {
 		return mcpserver.ErrOAuthSessionSuperseded
 	}
-	m.payload = nil
+	m.session = nil
 	m.removed++
 	return nil
 }
 
-func oauthSessionFixture(t *testing.T, token *oauth2.Token) (*oauth2.Config, []byte) {
-	t.Helper()
-	cfg := &oauth2.Config{
+func oauthConfigFixture() *oauth2.Config {
+	return &oauth2.Config{
 		ClientID: "client-id",
 		Endpoint: oauth2.Endpoint{
 			AuthURL:  "https://auth.example/authorize",
@@ -69,11 +68,6 @@ func oauthSessionFixture(t *testing.T, token *oauth2.Token) (*oauth2.Config, []b
 		RedirectURL: "http://127.0.0.1:3000/callback",
 		Scopes:      []string{"tools.read"},
 	}
-	payload, err := encodeOAuthSession(cfg, token)
-	if err != nil {
-		t.Fatalf("encodeOAuthSession: %v", err)
-	}
-	return cfg, payload
 }
 
 func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionStore {

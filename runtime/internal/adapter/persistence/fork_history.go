@@ -9,8 +9,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+var stagedFork = sqljson.New[forkHistory]("history")
 
 type forkHistory struct {
 	Origin         sessions.ForkOrigin
@@ -21,12 +24,12 @@ type forkHistory struct {
 	Items          []storedTranscriptRow
 	ToolResults    []transcript.ToolResultBlob
 	PlanBoundaries []sessions.RunPlanBoundary
-	InitialPlan    *plan.Snapshot
+	InitialPlan    *plan.Snapshot `json:",omitzero"`
 }
 
 type forkRun struct {
 	Run   runRow
-	Usage string
+	Usage runUsageRow
 }
 
 type forkChild struct {
@@ -41,7 +44,7 @@ type forkChild struct {
 	Revision  uint64
 }
 
-func encodeForkHistory(fork sessions.ForkPlan) ([]byte, error) {
+func newForkHistory(fork sessions.ForkPlan) (forkHistory, error) {
 	history := fork.History()
 	child := history.Session.Snapshot()
 	staged := forkHistory{Origin: fork.Origin(), Inputs: history.Inputs,
@@ -53,27 +56,23 @@ func encodeForkHistory(fork sessions.ForkPlan) ([]byte, error) {
 		Messages: history.Messages, ToolResults: history.ToolResults, PlanBoundaries: fork.PlanBoundaries(),
 	}
 	for _, value := range history.Runs {
-		stored, err := encodeTerminalRun(value.Run)
+		stored, err := newTerminalRunRow(value.Run)
 		if err != nil {
-			return nil, err
+			return forkHistory{}, err
 		}
-		usage, err := encodeRunUsage(value.Usage)
-		if err != nil {
-			return nil, err
-		}
-		staged.Runs = append(staged.Runs, forkRun{Run: stored, Usage: usage})
+		staged.Runs = append(staged.Runs, forkRun{Run: stored, Usage: newRunUsageRow(value.Usage)})
 	}
 	for _, item := range history.Items {
-		stored, err := encodeStoredTranscriptRow(item)
+		stored, err := newStoredTranscriptRow(item)
 		if err != nil {
-			return nil, err
+			return forkHistory{}, err
 		}
 		staged.Items = append(staged.Items, stored)
 	}
 	if replacement := fork.PlanReplacement(); replacement != nil {
 		staged.InitialPlan = new(replacement.State().Snapshot())
 	}
-	return encodeStoredJSON(staged)
+	return staged, nil
 }
 
 func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnapshot, *plan.Replacement, error) {
@@ -95,7 +94,7 @@ func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnaps
 		if err != nil {
 			return sessions.HistorySnapshot{}, nil, err
 		}
-		usage, err := decodeRunUsage(stored.Usage)
+		usage, err := stored.Usage.usage()
 		if err != nil {
 			return sessions.HistorySnapshot{}, nil, err
 		}

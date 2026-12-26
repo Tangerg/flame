@@ -2,7 +2,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
 
 const declarations = import.meta.glob<{
-  contributes: { locales: { tag: string; title: string; entry: string }[] };
+  locales: { tag: string; title: string; entry: string }[];
 }>("../../../../plugins/locale-*/package/io.github.tangerg.flame/declaration.json", {
   eager: true,
   import: "default",
@@ -22,7 +22,7 @@ export const visualLocalePackages = definePlugin<{}, {}>({
       },
     );
     const sources = Object.entries(declarations).flatMap(([path, declaration]) =>
-      declaration.contributes.locales.map((locale) => ({
+      declaration.locales.map((locale) => ({
         key: path,
         tag: locale.tag,
         title: locale.title,

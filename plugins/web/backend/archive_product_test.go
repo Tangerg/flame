@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -87,12 +88,43 @@ func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 	if _, err := browse(ctx, query); err == nil {
 		t.Fatal("served a page after the archive changed under its content ID")
 	}
-	if _, err := store.capture(t.Context(), content); !errors.Is(err, errStoredSnapshot) {
-		t.Fatalf("capture over a damaged row: %v", err)
+	if _, err := store.capture(t.Context(), content); err != nil {
+		t.Fatal(err)
+	}
+	if repaired, err := browse(ctx, query); err != nil || repaired.Content != page.Content {
+		t.Fatalf("the page after it was fetched again: %+v, %v", repaired, err)
 	}
 	change("DELETE FROM snapshots WHERE id=?")
 	_, err = browse(ctx, query)
 	if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "snapshot_not_found" {
 		t.Fatalf("browse after eviction: %v", err)
+	}
+}
+
+func TestAPageFetchedAgainIsTheLastToBeEvicted(t *testing.T) {
+	store, err := openStore(t.Context(), filepath.Join(t.TempDir(), "pages.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.db.Close()
+	fetch := func(name string) string {
+		t.Helper()
+		document, err := store.capture(t.Context(), capture.Content{URL: "https://example.org/" + name, Format: web.FormatText, Text: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return document.ID()
+	}
+	again, once := fetch("again"), fetch("once")
+	for page := range capture.MaxDocuments - 2 {
+		fetch(strconv.Itoa(page))
+	}
+	fetch("again")
+	fetch("one more")
+	if _, err := store.read(t.Context(), again); err != nil {
+		t.Fatalf("the page that was fetched again: %v", err)
+	}
+	if _, err := store.read(t.Context(), once); !errors.Is(err, capture.ErrNotFound) {
+		t.Fatalf("the oldest page of a full archive: %v", err)
 	}
 }

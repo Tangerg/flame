@@ -51,11 +51,7 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 		}
 	}
 	for _, aborted := range tree.AbortedChildren {
-		record, err := childRunStartReservationRecord(aborted)
-		if err != nil {
-			return err
-		}
-		if _, err := e.childRunStarts.Conclude(ctx, record, runs.ChildRunStartAborted); err != nil {
+		if _, err := e.childRunStarts.Conclude(ctx, aborted, runs.ChildRunStartAborted); err != nil {
 			return err
 		}
 	}
@@ -87,11 +83,7 @@ func (e *Effects) reconcileExecutionTree(readCtx context.Context, tree runs.Exec
 		}
 	}
 	for _, aborted := range tree.AbortedChildren {
-		record, recordErr := childRunStartReservationRecord(aborted)
-		if recordErr != nil {
-			return errors.Join(err, recordErr)
-		}
-		confirmed, lookupErr := e.childRunStarts.Concluded(readCtx, record, runs.ChildRunStartAborted)
+		confirmed, lookupErr := e.childRunStarts.Concluded(readCtx, aborted, runs.ChildRunStartAborted)
 		if lookupErr != nil || !confirmed {
 			return errors.Join(err, lookupErr)
 		}

@@ -77,7 +77,7 @@ func (d *FrameworkDefinitions) installationConfig(installation plugin.Installati
 	if err != nil {
 		return framehost.InstallationConfig{}, err
 	}
-	configuration, err := EncodeFrameworkConfiguration(installation.Snapshot())
+	configuration, err := EncodeFrameworkConfiguration(installation)
 	if err != nil {
 		return framehost.InstallationConfig{}, err
 	}

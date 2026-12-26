@@ -12,7 +12,7 @@ const (
 	CategoryTask   ToolCategory = "task"
 )
 
-func (ToolCategory) Values() []string {
+func (ToolCategory) JSONSchemaEnum() []string {
 	return []string{string(CategoryShell), string(CategoryEdit), string(CategoryRead), string(CategorySearch), string(CategoryTask)}
 }
 

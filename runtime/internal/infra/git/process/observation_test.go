@@ -12,7 +12,7 @@ func TestObservationCannotRunWorkspaceGitHelpers(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX fixture")
 	}
-	backend, err := Resolve("git")
+	backend, err := Resolve(t.Context(), "git")
 	if err != nil || backend.Path() == "" {
 		t.Fatalf("resolve Git fixture: %v", err)
 	}

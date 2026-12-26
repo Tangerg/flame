@@ -82,8 +82,7 @@ Import and reindex check the revision before embedding, and the index and its
 receipt commit together. A stale revision fails before model work, and a failed
 or interrupted import changes nothing. `embedding_failed` says that the model
 refused or did not answer. The receipt of a finished import answers
-without embedding again. Preserve incompatible development stores separately and
-reimport into a fresh one.
+without embedding again.
 
 ## Development
 

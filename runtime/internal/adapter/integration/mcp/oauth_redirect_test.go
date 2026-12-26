@@ -21,13 +21,9 @@ func TestRestoredRefreshDoesNotForwardTokenBody(t *testing.T) {
 	}))
 	defer issuer.Close()
 	token := &oauth2.Token{AccessToken: "expired", RefreshToken: "test-only", Expiry: time.Unix(1, 0)}
-	cfg, _ := oauthSessionFixture(t, token)
+	cfg := oauthConfigFixture()
 	cfg.Endpoint.TokenURL = issuer.URL
-	raw, err := encodeOAuthSession(cfg, token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := &memoryOAuthStore{target: target.Fingerprint(), payload: raw}
+	store := &memoryOAuthStore{target: target.Fingerprint(), session: new(newStoredSession(cfg, token))}
 	h, err := restoreOAuthHandler(t.Context(), t.Context(), store, target)
 	if err != nil {
 		t.Fatal(err)

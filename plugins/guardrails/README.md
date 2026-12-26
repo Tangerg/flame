@@ -21,9 +21,9 @@ the policy with `flame.guardrails/replace-policy.v1` and a command identity:
 The initial empty list allows requests. Each phrase is a case-sensitive UTF-8
 substring, up to 512 bytes; at most 32 distinct, nonblank phrases are admitted.
 Replacing with `[]` explicitly clears the policy. Inspection returns only revision
-and phrase count. Refusals contain a stable category and no matching value. Policy
-values enter through ordinary typed mutations and follow Runtime's original-input
-command retention as well as this backend's private policy and receipt storage.
+and phrase count. Refusals contain a stable category and no matching value. The
+phrases stand only in this backend's private policy. The records of the commands
+that set them keep a digest.
 
 JSON string decoding covers message/context text, Tool definitions and schemas,
 request options and metadata, including escaped strings and object member names.
@@ -32,12 +32,12 @@ or interpret application-encoded strings or numeric values as text. Its guarante
 is exact protected phrases in the decoded Scope JSON strings. Rejection preserves
 the captured model, Tool contracts, output envelope and authored conversation.
 
-Policy replacement and its original-input receipt commit atomically at the
-inspected revision. Reused identities replay the original summary; changed inputs
-conflict. Missing policy rows or phrase lists, corrupt snapshots and unavailable
-contributors refuse rather than silently supplying an empty policy. Each new
-input query uses the current policy; prior provider exchanges and authored history
-retain their existing core owners. Runtime owns ordering, final request admission,
+Policy replacement and its receipt commit atomically at the inspected revision.
+Reused identities replay the original summary; changed inputs conflict. A stored
+policy that cannot be read and an unavailable contributor refuse the request
+rather than silently supplying an empty policy. Each new input query uses the
+current policy; prior provider exchanges and authored history retain their
+existing core owners. Runtime owns ordering, final request admission,
 execution failure and accounting.
 
 Regenerate the management and input contracts with:

@@ -244,13 +244,7 @@ func readPlugin(directory string) (extensions.Plugin, bool, error) {
 	if err != nil {
 		return extensions.Plugin{}, false, fmt.Errorf("decode plugin manifest %q: %w", path, err)
 	}
-	var namespaces map[string]jsontext.Value
-	if len(manifest.Extensions) != 0 {
-		if err := json.Unmarshal(manifest.Extensions, &namespaces); err != nil || namespaces == nil {
-			return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q extensions must be an object", path)
-		}
-	}
-	raw, found := namespaces[commandNamespace]
+	raw, found := manifest.Extensions[commandNamespace]
 	if !found {
 		return extensions.Plugin{}, false, nil
 	}

@@ -25,7 +25,7 @@
       "title": "Markdown",
       "scope": "file",
       "placement": "fileRenderer",
-      "selector": { "type": "fileExtension", "name": "md" },
+      "selector": { "kind": "fileExtension", "name": "md" },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Markdown"
     },
@@ -34,7 +34,7 @@
       "title": "Markdown",
       "scope": "file",
       "placement": "fileRenderer",
-      "selector": { "type": "fileExtension", "name": "markdown" },
+      "selector": { "kind": "fileExtension", "name": "markdown" },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Markdown"
     },
@@ -52,7 +52,7 @@
       },
       "scope": "file",
       "placement": "fileRenderer",
-      "selector": { "type": "fileExtension", "name": "mdx" },
+      "selector": { "kind": "fileExtension", "name": "mdx" },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "Markdown"
     }

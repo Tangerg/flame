@@ -124,7 +124,7 @@ func (i *InteractionExecutor) assembleInteraction(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	model, streamer = i.config.CallComposition.Bind(model, streamer, composition.observers)
+	model, streamer = i.config.CallComposition.Bind(model, streamer, composition.Observers)
 	observed, err := newObservedInteractionModel(model, streamer, session)
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction model: %w", err)
@@ -181,21 +181,21 @@ func (i *InteractionExecutor) interactionConfiguration(
 	depth uint32,
 ) ([]byte, error) {
 	configuration, err := scoperun.EncodePayload(struct {
-		Provider        string                     `json:"provider"`
-		Model           string                     `json:"model"`
-		Streaming       bool                       `json:"streaming"`
-		Group           domaintool.Group           `json:"group"`
-		ToolAuthority   string                     `json:"toolAuthority,omitempty"`
-		Depth           uint32                     `json:"depth"`
-		DelegateOptions corechat.Options           `json:"delegateOptions"`
-		Instructions    string                     `json:"instructions"`
-		Composition     interactionCompositionWire `json:"composition"`
+		Provider        string                 `json:"provider"`
+		Model           string                 `json:"model"`
+		Streaming       bool                   `json:"streaming"`
+		Group           domaintool.Group       `json:"group"`
+		ToolAuthority   string                 `json:"toolAuthority,omitempty"`
+		Depth           uint32                 `json:"depth"`
+		DelegateOptions corechat.Options       `json:"delegateOptions"`
+		Instructions    string                 `json:"instructions"`
+		Composition     interactionComposition `json:"composition"`
 	}{
 		Provider: session.start.ModelSelection.Provider(), Model: session.start.ModelSelection.Model(),
 		Streaming: i.config.StreamModelResponses,
 		Group:     group, ToolAuthority: toolAuthority, Depth: depth,
 		Instructions: session.start.Instructions, DelegateOptions: delegatedExecutionOptions(session.start),
-		Composition: session.composition.wire(),
+		Composition: session.composition,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction configuration identity: %w", err)

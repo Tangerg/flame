@@ -3,158 +3,91 @@ package pluginpackage
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
-	"path"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 
-	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func parse(ctx context.Context, root packageFiles, neutral distribution.Release, hasQuery func(string) bool) (plugin.Release, error) {
-	declaration, err := readDeclaration(ctx, root, hasQuery)
-	if err != nil {
-		return plugin.Release{}, err
-	}
+const (
+	maxPackageBytes  int64 = 128 << 20
+	maxManifestBytes int64 = 4 << 20
+)
 
-	// Only assets reachable through an admitted component or locale are public.
-	// The release inventory owns the size and digest, including shared modules.
-	add := func(name, purpose, component string) error {
-		file, ok := neutral.Manifest.Artifact(name)
-		if !ok || file.Executable {
-			return fmt.Errorf("%w: invalid asset %q", plugin.ErrInvalid, name)
-		}
-		declaration.Assets = append(declaration.Assets, plugin.Asset{Path: name, Purpose: purpose, ComponentID: component, Bytes: file.Size, Digest: file.Digest})
-		return nil
-	}
-	for _, component := range declaration.Components {
-		id := component.ID.String()
-		if err := add(component.Entry, "module", id); err != nil {
-			return plugin.Release{}, err
-		}
-		for _, local := range component.Module.Local {
-			if err := add(path.Join(path.Dir(component.Entry), local), "module", id); err != nil {
-				return plugin.Release{}, err
-			}
-		}
-	}
-	for _, locale := range declaration.Locales {
-		if err := add(locale.Entry, "locale", ""); err != nil {
-			return plugin.Release{}, err
-		}
-	}
-	unit, _ := neutral.Manifest.Unit(backend.UnitID)
-	for _, variant := range unit.Variants {
-		declaration.Backend.Targets = append(declaration.Backend.Targets, plugin.Target{OS: variant.OS, Arch: variant.Arch})
-	}
-	return plugin.NewRelease(neutral.Digest, declaration)
+// authored is what the author of a package wrote about it.
+type authored struct {
+	manifest    packagefile.Manifest
+	declaration wireDeclaration
 }
 
-func readDeclaration(ctx context.Context, root packageFiles, hasQuery func(string) bool) (plugin.Declaration, error) {
-	builder, err := parseMetadata(ctx, root, hasQuery)
+// readAuthored finds no declaration in a package that does not extend Flame. It
+// can still have Skills.
+func readAuthored(ctx context.Context, files packageFiles) (authored, error) {
+	body, err := files.read(ctx, packagefile.ManifestName, maxManifestBytes)
 	if err != nil {
-		return plugin.Declaration{}, err
-	}
-	declaration, err := builder.Declaration()
-	if err != nil {
-		return plugin.Declaration{}, err
-	}
-	for i, component := range declaration.Components {
-		module, err := loadComponentModule(ctx, root, component)
-		if err != nil {
-			return plugin.Declaration{}, err
-		}
-		declaration.Components[i].Module = module
-	}
-	return declaration, nil
-}
-
-// ReadLabel reads only what a package calls itself.
-func ReadLabel(ctx context.Context, directory string) (label plugin.Label, err error) {
-	root, err := os.OpenRoot(directory)
-	if err != nil {
-		return plugin.Label{}, err
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	files := authoredFiles(root)
-	manifest, release, err := readManifest(ctx, files)
-	if err != nil {
-		return plugin.Label{}, err
-	}
-	loadDeclaration(ctx, manifest, release, declarationResources{root: files})
-	return release.Label(), nil
-}
-
-func readManifest(ctx context.Context, root packageFiles) (packagefile.Manifest, *plugin.Builder, error) {
-	body, err := read(ctx, root, packagefile.ManifestName, maxManifestBytes)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errResourceLimit) {
-			return packagefile.Manifest{}, nil, fmt.Errorf("%w: manifest: %w", plugin.ErrInvalid, err)
-		}
-		return packagefile.Manifest{}, nil, fmt.Errorf("pluginpackage: read manifest: %w", err)
+		return authored{}, err
 	}
 	manifest, err := packagefile.ParseManifest(body)
 	if err != nil {
-		return packagefile.Manifest{}, nil, fmt.Errorf("%w: %w", plugin.ErrInvalid, err)
+		return authored{}, err
 	}
-	release, err := plugin.NewBuilder(manifest.Name, manifest.Version)
-	if err == nil {
-		err = release.AdmitLabel(plugin.Label{Description: manifest.Description})
+	extension, extends := manifest.Extensions[plugin.Namespace]
+	if !extends {
+		return authored{manifest: manifest}, nil
 	}
+	declaration, err := readDeclaration(ctx, files, extension)
 	if err != nil {
-		return packagefile.Manifest{}, nil, fmt.Errorf("manifest: %w", err)
+		return authored{}, err
 	}
-	return manifest, release, nil
+	return authored{manifest: manifest, declaration: declaration}, nil
 }
 
-func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string) bool) (*plugin.Builder, error) {
-	manifest, release, err := readManifest(ctx, root)
+func readDeclaration(ctx context.Context, files packageFiles, extension jsontext.Value) (wireDeclaration, error) {
+	var named struct {
+		Declaration string `json:"declaration"`
+	}
+	if err := framevalue.DecodeValue(extension, &named, packagefile.ManifestName+" extension "+plugin.Namespace); err != nil {
+		return wireDeclaration{}, err
+	}
+	body, err := files.readDeclared(ctx, named.Declaration)
 	if err != nil {
-		return nil, err
+		return wireDeclaration{}, err
 	}
-	for _, field := range manifest.UnknownFields {
-		release.Report(plugin.Diagnostic{Component: plugin.Component{Kind: plugin.ComponentManifestField, Name: field}, Code: plugin.DiagnosticUnknownField})
+	// Another version can differ in everything but this member.
+	var version struct {
+		Protocol string `json:"protocol"`
 	}
-	if err := parseExtensions(manifest, release, ctx, root, hasQuery); err != nil {
-		return nil, err
+	if err := json.Unmarshal(body, &version); err != nil {
+		return wireDeclaration{}, fmt.Errorf("%s: %w", named.Declaration, err)
 	}
-	if err := frame.ContextError(ctx); err != nil {
-		return nil, err
+	if version.Protocol != plugincontract.Protocol {
+		return wireDeclaration{}, fmt.Errorf("the package was made for another version of Flame: %s has the protocol %q, not %q", named.Declaration, version.Protocol, plugincontract.Protocol)
 	}
-	if err = parseSkills(ctx, root, release); err != nil {
-		return nil, err
-	}
-	if err := frame.ContextError(ctx); err != nil {
-		return nil, err
-	}
-	return release, nil
+	var declaration wireDeclaration
+	return declaration, framevalue.DecodeValue(body, &declaration, named.Declaration)
 }
 
-func admitBackend(raw jsontext.Value, release *plugin.Builder, root packageFiles) error {
-	var declared wireBackend
-	if err := framevalue.DecodeValue(raw, &declared, "plugin declaration"); err != nil {
-		return fmt.Errorf("%w: backend: %w", plugin.ErrInvalid, err)
+func (a authored) label() plugin.Label {
+	return plugin.Label{
+		Title: a.declaration.Title, Description: a.manifest.Description,
+		LocalizedTitles: a.declaration.LocalizedTitles, LocalizedDescriptions: a.declaration.LocalizedDescriptions,
 	}
-	if err := release.AdmitBackend(plugin.Backend{Runtime: declared.Runtime, Entry: declared.Entry, Args: declared.Args, OnDemand: declared.OnDemand}); err != nil {
-		return fmt.Errorf("%w: backend: %w", plugin.ErrInvalid, err)
-	}
-	file, err := root.openRegular(declared.Entry, maxPackageBytes)
-	if err != nil {
-		return fmt.Errorf("%w: open backend entry: %w", plugin.ErrInvalid, packageInputError(err))
-	}
-	return file.Close()
 }
 
-// Authoring reads a mutable source tree through the checked OS file opener.
-// Distribution has already captured and verified every file in an imported tree.
+// packageFiles are the files of an author's tree, which can change while it is
+// read, or of an imported package, which Frame has captured and verified.
 type packageFiles struct {
 	fs.FS
 	openRegular func(string, int64) (fs.File, error)
@@ -181,4 +114,52 @@ func capturedFiles(files fs.FS) packageFiles {
 		}
 		return files.Open(name)
 	}}
+}
+
+// errUnreadable is a failure of the host, not of the package.
+var errUnreadable = errors.New("pluginpackage: a file of the package cannot be read")
+
+func (f packageFiles) open(ctx context.Context, name string, limit int64) (fs.File, error) {
+	if err := frame.ContextError(ctx); err != nil {
+		return nil, err
+	}
+	file, err := f.openRegular(name, limit)
+	switch {
+	case err == nil:
+		return file, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, fmt.Errorf("file %q: %w", name, fs.ErrNotExist)
+	case errors.Is(err, filesystem.ErrNotRegular), errors.Is(err, filesystem.ErrFileTooLarge):
+		return nil, fmt.Errorf("file %q: %w", name, err)
+	default:
+		return nil, fmt.Errorf("%w: %w", errUnreadable, err)
+	}
+}
+
+func (f packageFiles) read(ctx context.Context, name string, limit int64) (_ []byte, err error) {
+	file, err := f.open(ctx, name, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
+	reader, err := capture.NewReader(ctx, file)
+	if err != nil {
+		return nil, err
+	}
+	body, err := io.ReadAll(io.LimitReader(reader, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errUnreadable, err)
+	}
+	if size := int64(len(body)); size > limit {
+		return nil, fmt.Errorf("file %q: %w", name, filesystem.FileSizeLimitError{Size: size, Limit: limit})
+	}
+	return body, nil
+}
+
+// readDeclared reads a document that the declaration names.
+func (f packageFiles) readDeclared(ctx context.Context, name string) ([]byte, error) {
+	if !plugin.ValidResourcePath(name) || !strings.HasPrefix(name, plugin.Namespace+"/") {
+		return nil, fmt.Errorf("%q is no path beneath %s", name, plugin.Namespace)
+	}
+	return f.read(ctx, name, maxManifestBytes)
 }

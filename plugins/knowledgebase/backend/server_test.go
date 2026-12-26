@@ -183,7 +183,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 			t.Fatal(err)
 		}
 		defer db.Close()
-		if _, err := db.ExecContext(ctx, `UPDATE documents SET vectors='[]' WHERE id='private'`); err != nil {
+		if _, err := db.ExecContext(ctx, `UPDATE documents SET vectors=zeroblob(4) WHERE id='private'`); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := contracts.Search.Query(owner, knowledgebase, query); err != nil {

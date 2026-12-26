@@ -149,8 +149,8 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	for _, item := range []protocol.PluginInstallation{
 		memory, scheduling, reports, installed["flame.mcp"], installed["flame.hooks"], installed["flame.skills"],
 	} {
-		if len(releases[item.ID].TerminalViews) != 1 || len(releases[item.ID].Diagnostics) != 0 {
-			t.Fatalf("%s terminal views = %+v, diagnostics = %+v", item.Selected.Name, releases[item.ID].TerminalViews, releases[item.ID].Diagnostics)
+		if len(releases[item.ID].TerminalViews) != 1 {
+			t.Fatalf("%s terminal views = %+v", item.Selected.Name, releases[item.ID].TerminalViews)
 		}
 	}
 	for _, item := range []protocol.PluginInstallation{memory, diagnostics, usage} {
@@ -167,7 +167,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		"flame.turn-navigation":     extension.ComponentPlacementTranscriptRail,
 	} {
 		item := installed[name]
-		if item.ID == "" || len(releases[item.ID].Diagnostics) != 0 ||
+		if item.ID == "" ||
 			!slices.ContainsFunc(releases[item.ID].Components, func(component protocol.PluginClientComponent) bool {
 				return component.Placement == placement
 			}) {

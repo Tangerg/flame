@@ -108,7 +108,7 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("pending questions = %+v, %v", pending, err)
 	}
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER question_receipt_crash BEFORE INSERT ON execution_tree_commits
+	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER question_receipt_crash BEFORE INSERT ON execution_log
 		WHEN %s = %d BEGIN SELECT test_question_receipt_crash(); END`, committedAnswerCount, want))
 	request := decision(pending.Data[0], protocol.DecisionAnswer)
 	request.Answers = nil

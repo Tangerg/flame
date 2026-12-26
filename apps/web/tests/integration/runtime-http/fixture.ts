@@ -362,7 +362,6 @@ export function useRuntimeFixture(
         const name = `flame.${feature}`;
         const installation = await packageNamed(name);
         if (!installation?.enabled) throw new Error(`the distribution did not enable ${name}`);
-        expect(installation.release.diagnostics).toEqual([]);
         initialManagedInstallations.set(feature, installation);
       }
     }

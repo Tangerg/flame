@@ -166,21 +166,23 @@ const (
 	crashAtRollback           acceptedCrashPoint = "rollback"
 )
 
-const committedAnswerCount = `(SELECT count(*) FROM execution_tree_commits c, json_each(CAST(c.batch AS TEXT), '$.entries') e
-	WHERE c.root_id=NEW.root_id AND json_extract(e.value, '$.kind') = 'signal_admitted' AND json_extract(e.value, '$.body.signal.wait') IS NOT NULL)`
+// earlierEntries are the entries of a tree that were committed before the one
+// that a trigger sees.
+const earlierEntries = `execution_log entry WHERE entry.root_id = NEW.root_id AND entry.commit_id <> NEW.commit_id`
+
+const committedAnswerCount = `(SELECT count(*) FROM ` + earlierEntries + ` AND entry.kind = 'signal_admitted' AND entry.body ->> '$.signal.wait' IS NOT NULL)`
 
 // treePredicate selects the execution-tree write that triggers the crash; an
 // empty predicate leaves the tree untouched.
 func (phase acceptedCrashPoint) treePredicate() string {
-	const resumeCommitted = `EXISTS (SELECT 1 FROM execution_tree_commits c, json_each(CAST(c.batch AS TEXT), '$.entries') e
-		WHERE c.root_id=NEW.root_id AND json_extract(e.value, '$.kind') = 'control_requested' AND json_extract(e.value, '$.body.kind') = 'resume')`
+	const resumeCommitted = `EXISTS (SELECT 1 FROM ` + earlierEntries + ` AND entry.kind = 'control_requested' AND entry.body ->> '$.kind' = 'resume')`
 	switch phase {
 	case crashAtRelease:
 		return committedAnswerCount + ` > 0`
 	case crashAfterResumeCommitted:
 		return resumeCommitted
 	case crashAtToolSettlement:
-		return resumeCommitted + ` AND json_extract(CAST(NEW.batch AS TEXT), '$.entries[#-1].kind') = 'effect_settled'`
+		return resumeCommitted + ` AND NEW.kind = 'effect_settled'`
 	default:
 		return ""
 	}
@@ -440,7 +442,7 @@ func installAcceptedTreeCrashTrigger(t *testing.T, home, predicate string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.ExecContext(t.Context(), `CREATE TRIGGER accepted_release_crash BEFORE INSERT ON execution_tree_commits WHEN `+predicate+` BEGIN SELECT test_accepted_release_crash(); END`)
+	_, err = db.ExecContext(t.Context(), `CREATE TRIGGER accepted_release_crash BEFORE INSERT ON execution_log WHEN `+predicate+` BEGIN SELECT test_accepted_release_crash(); END`)
 	if err := errors.Join(err, db.Close()); err != nil {
 		t.Fatal(err)
 	}

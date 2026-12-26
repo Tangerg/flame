@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.6db8a2dc69e7e8738b98b88ba2719de8ff59d7e86587e47f2319ea87267831b6` · 135 methods
+Protocol `flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45` · 135 methods
 
 ## Methods
 
@@ -109,15 +109,15 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `plugins.retention` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `plugins.contract` | query | unary | none | none | — | `plugins` | `source_changed`, `contract_invalid`, `capability_unavailable` |
 | `plugins.release` | query | unary | none | none | — | `plugins` | `release_unavailable`, `capability_unavailable` |
-| `plugins.catalog` | query | unary | none | cursor | — | `plugins` | `catalog_unavailable`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `plugins.catalog` | query | unary | none | cursor | — | `plugins` | `catalog_unavailable`, `source_untrusted`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `plugins.list` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `plugins.install` | command | unary | ownerRuntime | none | — | `plugins` | `package_invalid`, `source_untrusted`, `isolation_unavailable`, `content_gone`, `capability_unavailable` |
-| `plugins.stage` | command | unary | ownerRuntime | none | — | `plugins` | `package_invalid`, `source_untrusted`, `plugin_in_use`, `not_found`, `capability_unavailable`, `version_conflict` |
-| `plugins.select` | command | unary | ownerRuntime | none | — | `plugins` | `release_unavailable`, `dependency_missing`, `contract_invalid`, `grant_required`, `not_found`, `capability_unavailable`, `version_conflict` |
+| `plugins.install` | command | unary | ownerRuntime | none | — | `plugins` | `package_invalid`, `source_untrusted`, `catalog_unavailable`, `isolation_unavailable`, `content_gone`, `capability_unavailable` |
+| `plugins.stage` | command | unary | ownerRuntime | none | — | `plugins` | `package_invalid`, `source_untrusted`, `catalog_unavailable`, `plugin_in_use`, `content_gone`, `not_found`, `capability_unavailable`, `version_conflict` |
+| `plugins.select` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `dependency_missing`, `release_unavailable`, `plugin_in_use`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.setManagement` | command | unary | ownerRuntime | none | — | `plugins` | `source_untrusted`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.track` | command | unary | ownerRuntime | none | — | `plugins` | `source_untrusted`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
-| `plugins.configure` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `secret_invalid`, `plugin_in_use`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
-| `plugins.setEnabled` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `dependency_missing`, `grant_required`, `release_unavailable`, `not_found`, `capability_unavailable`, `version_conflict` |
+| `plugins.configure` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `secret_invalid`, `dependency_missing`, `release_unavailable`, `plugin_in_use`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
+| `plugins.setEnabled` | command | unary | ownerRuntime | none | — | `plugins` | `config_invalid`, `dependency_missing`, `release_unavailable`, `plugin_in_use`, `source_changed`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `plugins.uninstall` | command | unary | ownerRuntime | none | — | `plugins` | `plugin_in_use`, `dependency_in_use`, `not_found`, `capability_unavailable`, `version_conflict` |
 | `backends.list` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `backends.restart` | command | unary | ownerRuntime | none | — | `plugins` | `not_found`, `capability_unavailable` |
@@ -197,7 +197,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `goal_exists` | -32010 | `refresh` | method |
 | `goal_locked` | -32010 | `review` | method |
 | `goal_stale` | -32010 | `refresh` | method |
-| `grant_required` | -32010 | `reauthorize` | method |
 | `history_changed` | -32005 | `refresh` | method |
 | `hooks_invalid` | -32010 | `fix` | method |
 | `identity_conflict` | -32010 | `review` | method |

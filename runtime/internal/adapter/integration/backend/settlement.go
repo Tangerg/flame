@@ -103,7 +103,7 @@ func (l *Lease) Command(ctx context.Context, contribution plugin.ContributionID,
 			return plugins.CommandEnd{Output: output}, err
 		},
 		func(ctx context.Context, lease *Lease) (plugins.CommandEnd, error) {
-			end, err := lease.End(ctx, method.Name(), input)
+			end, err := lease.End(ctx, method.Name(), input.Digest())
 			return end.Under(method), err
 		}, scoped...)
 	switch {
@@ -151,7 +151,7 @@ func Stated(err error) bool {
 
 // End reads how the command of ctx's invocation ended. It fails while the
 // backend cannot tell, such as when it still works on the command itself.
-func (l *Lease) End(ctx context.Context, method string, input framevalue.JSON) (plugins.CommandEnd, error) {
+func (l *Lease) End(ctx context.Context, method string, input framevalue.Digest) (plugins.CommandEnd, error) {
 	caller, found := framecall.InvocationFrom(ctx)
 	if !found {
 		return plugins.CommandEnd{}, errInvocationRequired
@@ -163,7 +163,7 @@ func (l *Lease) End(ctx context.Context, method string, input framevalue.JSON) (
 	var receipt pluginsdk.Receipt
 	err = l.read(ctx, sdkbackend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
 		var err error
-		receipt, err = get.Query(ctx, receipts, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(caller.ID), Method: method, InputDigest: input.Digest()})
+		receipt, err = get.Query(ctx, receipts, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(caller.ID), Method: method, InputDigest: input})
 		return err
 	})
 	if err != nil {
@@ -180,7 +180,7 @@ func End[P, R any](ctx context.Context, lease *Lease, method frame.TypedMethod[P
 	if err != nil {
 		return value, err
 	}
-	end, err := lease.End(ctx, method.Method().Name(), admitted)
+	end, err := lease.End(ctx, method.Method().Name(), admitted.Digest())
 	if err != nil {
 		return value, errors.Join(plugin.ErrCommandUnconfirmed, err)
 	}

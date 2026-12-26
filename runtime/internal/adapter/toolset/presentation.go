@@ -150,7 +150,7 @@ func patchResultContract() resultProjectionContract {
 
 func patchResultEnums() map[reflect.Type][]string {
 	return map[reflect.Type][]string{
-		reflect.TypeFor[builtincontract.ChangeStatus](): builtincontract.ChangeStatus("").Values(),
+		reflect.TypeFor[builtincontract.ChangeStatus](): builtincontract.ChangeStatus("").JSONSchemaEnum(),
 	}
 }
 
@@ -160,8 +160,8 @@ func scriptResultContract() resultProjectionContract {
 		resultType: reflect.TypeFor[builtincontract.ScriptResult](),
 		enums: func() map[reflect.Type][]string {
 			return map[reflect.Type][]string{
-				reflect.TypeFor[builtincontract.ScriptStatus]():     builtincontract.ScriptStatus("").Values(),
-				reflect.TypeFor[builtincontract.ScriptCallStatus](): builtincontract.ScriptCallStatus("").Values(),
+				reflect.TypeFor[builtincontract.ScriptStatus]():     builtincontract.ScriptStatus("").JSONSchemaEnum(),
+				reflect.TypeFor[builtincontract.ScriptCallStatus](): builtincontract.ScriptCallStatus("").JSONSchemaEnum(),
 			}
 		},
 	}

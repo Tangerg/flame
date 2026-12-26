@@ -40,14 +40,6 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 		return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
 	}
 	lineage := admitted.Lineage()
-	capabilities, err := encodeRunCapabilities(admitted.Capabilities())
-	if err != nil {
-		return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
-	}
-	generation, err := encodeStoredJSON(admitted.Generation())
-	if err != nil {
-		return fmt.Errorf("sqlite: encode run generation: %w", err)
-	}
 	now := admitted.CreatedAt().UnixNano()
 	return r.db.write(ctx, func(ctx context.Context) error {
 		// New root work follows the committed project binding. Continuations
@@ -89,7 +81,7 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 			admitted.ID(), admitted.SessionID(), lineage.SpawnedByItemID(), lineage.ParentRunID(), lineage.RootRunID(),
 			admitted.ActiveSegmentID(), admitted.ModelSelection().Provider(), admitted.ModelSelection().Model(),
 			admitted.ModelSelection().ReasoningEffort(), admitted.GoalIncarnationID().String(),
-			capabilities, admitted.MaxModelCalls(), string(generation), nil, now, now)
+			runCapabilities.Of(admitted.Capabilities()), admitted.MaxModelCalls(), runGeneration.Of(admitted.Generation()), nil, now, now)
 		switch {
 		case isPrimaryKeyViolation(err):
 			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, draft.RunID)
@@ -390,16 +382,12 @@ func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runC
 	if !finished {
 		return fmt.Errorf("sqlite: %s Run %q has no ending", terminalizeOperation, value.ID())
 	}
-	outcome, encodedEnding, err := encodeRunEnding(ending)
-	if err != nil {
-		return fmt.Errorf("sqlite: %s run %q: %w", terminalizeOperation, value.ID(), err)
-	}
 	commitSegmentID, commitID := marker.databaseValues()
 	query := `UPDATE runs SET
 		   active_segment_id = '', commit_segment_id = ?, commit_id = ?,
-		   outcome = ?, ending = ?, active_duration_ns = ?, message_mark = ?, finished_at = ?, updated_at = ?
+		   ending = ?, active_duration_ns = ?, message_mark = ?, finished_at = ?, updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND ` + fence
-	args := []any{commitSegmentID, commitID, outcome, encodedEnding, value.ActiveDuration(), messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
+	args := []any{commitSegmentID, commitID, runEnding.Of(new(newRunEndingRow(ending))), value.ActiveDuration(), messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
 	args = append(args, fenceArgs...)
 	return r.db.write(ctx, func(ctx context.Context) error {
 		res, err := r.db.connection(ctx).ExecContext(ctx, query, args...)
@@ -430,11 +418,7 @@ func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runC
 // An upsert would silently re-parent an existing Run, so an import that would do
 // so is refused.
 func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error {
-	row, err := encodeTerminalRun(value.Run)
-	if err != nil {
-		return err
-	}
-	usage, err := encodeRunUsage(value.Usage)
+	row, err := newTerminalRunRow(value.Run)
 	if err != nil {
 		return err
 	}
@@ -446,14 +430,14 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 		}
 		_, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
 		   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
-		   outcome, provider, model, reasoning_effort, goal_incarnation_id,
+		   provider, model, reasoning_effort, goal_incarnation_id,
 		   ending, active_duration_ns, imported_usage,
 		   capabilities, max_model_calls,generation, message_mark, created_at, finished_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
-			row.Outcome, row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
-			row.Ending, row.ActiveDurationNS, usage,
-			row.Capabilities, row.MaxModelCalls, row.Generation, row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
+			row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
+			runEnding.Of(row.Ending), row.ActiveDurationNS, importedUsage.Of(new(newRunUsageRow(value.Usage))),
+			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
 		if isPrimaryKeyViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, row.ID)
 		}

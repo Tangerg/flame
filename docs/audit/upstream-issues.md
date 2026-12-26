@@ -51,7 +51,15 @@ backend takes 1.2 s. The runner also launches one process at a time. The first
 message after a start of Runtime needs the model providers and the hooks, and
 reaches the model after 1.2 to 1.4 s. Later messages take 55 to 80 ms.
 
-Remove this entry when the runner reuses one verified copy per digest.
+The copy disappears as soon as its process ends, also while macOS still checks it.
+`syspolicyd` of macOS 27.2 then crashes with a null pointer in
+`SecStaticCodeCheckValidityWithErrors`. launchd waits longer after each crash
+before it starts the daemon again, and until then no program on the machine can
+start. Runtime was closed 0, 40 and 80 ms after it had begun to start a Node backend.
+Both runs crashed the daemon, which stayed away for 19 minutes each time.
+
+Remove this entry when the runner reuses one verified copy per digest and leaves
+it in place when a process ends.
 
 ## Frame outcome of a failed query
 
@@ -65,6 +73,20 @@ drops the claim and says that the provider could not answer.
 
 Remove it when a failed query no longer matches `ErrOutcomeUnknown`. Check a
 provider query that returns a plain error and one whose process exits first.
+
+## Frame end of a connection in TypeScript
+
+`serve` of `@frame/sdk` 0.32.1 returns when the Host closes the connection and the
+backend reads the end of its input. When the backend learns of it by writing to
+the Host, `serve` rejects with the `EPIPE` of that write. A Host that gives up a
+start closes the connection without a close request, so either can come first.
+
+[`Backend.serve`](../../sdk/typescript/backend/src/backend.ts) takes both for the
+end of the connection. Without that, a normal shutdown writes a failure to the
+plugin log now and then.
+
+Remove `endedByHost` when `serve` returns in both cases. To check, close both ends
+of the connection before the backend has answered `hello`.
 
 ## Frame end of a busy instance
 

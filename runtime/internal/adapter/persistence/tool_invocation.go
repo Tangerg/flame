@@ -108,10 +108,6 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 			return fmt.Errorf("sqlite: Tool invocation times: %w", err)
 		}
 		publication := invocation.Publication
-		encoded, err := encodeStoredJSON(publication.ModelResult)
-		if err != nil {
-			return fmt.Errorf("sqlite: encode exact Tool result: %w", err)
-		}
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
 		UPDATE tool_invocations
 		   SET state = ?, finished_at = ?, result_digest = ?, model_result = ?, source_message_seq = `+answeredMessageSQL+`
@@ -120,7 +116,7 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 		   AND tool_invocations.segment_id = runs.active_segment_id
 		   AND tool_invocations.call_id = ? AND tool_invocations.source_call_id = ? AND tool_invocations.effect = ?
 		   AND tool_invocations.item_id = ? AND tool_invocations.state = ? AND tool_invocations.started_at = ?`,
-			string(invocation.State), invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), string(encoded),
+			string(invocation.State), invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), modelResult.Of(publication.ModelResult),
 			sessionID, runID, string(rundomain.Running), invocation.SegmentID,
 			invocation.CallID, invocation.SourceCallID, invocation.Effect,
 			invocation.ItemID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano())
@@ -150,17 +146,13 @@ func (t *ToolInvocationStore) refuse(ctx context.Context, sessionID identity.Ses
 			return fmt.Errorf("sqlite: Tool invocation times: %w", err)
 		}
 		publication := invocation.Publication
-		encoded, err := encodeStoredJSON(publication.ModelResult)
-		if err != nil {
-			return fmt.Errorf("sqlite: encode exact Tool result: %w", err)
-		}
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
 		INSERT INTO tool_invocations(call_id, source_call_id, effect, item_id, session_id, run_id, segment_id, state, started_at, finished_at,
 			result_digest, model_result, source_message_seq)
 		SELECT ?, ?, ?, ?, runs.session_id, runs.run_id, runs.active_segment_id, ?, NULL, ?, ?, ?, `+answeredMessageSQL+`
 		  FROM runs WHERE `+owningRunSQL,
 			invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, string(invocation.State),
-			invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), string(encoded),
+			invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), modelResult.Of(publication.ModelResult),
 			sessionID, runID, string(rundomain.Running), invocation.SegmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: refuse Tool invocation %q: %w", invocation.CallID, err)

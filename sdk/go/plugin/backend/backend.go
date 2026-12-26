@@ -15,19 +15,19 @@ import (
 )
 
 func Main(serve func(ctx context.Context, dataDirectory string) error) {
+	data := os.Getenv(process.DataVariable)
 	// The backends of all plugins write to one log.
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)).With("plugin", os.Getenv(process.NameVariable)))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, serve)
+	err := run(ctx, data, serve)
 	stop()
 	if err != nil {
-		slog.Error("the backend stopped", "error", err)
+		slog.Error("the backend stopped", "data", data, "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, serve func(context.Context, string) error) (err error) {
-	data := os.Getenv(process.DataVariable)
+func run(ctx context.Context, data string, serve func(context.Context, string) error) (err error) {
 	if !filepath.IsAbs(data) {
 		return fmt.Errorf("backend: %s must be absolute", process.DataVariable)
 	}

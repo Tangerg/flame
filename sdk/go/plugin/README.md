@@ -13,7 +13,7 @@ business implementation.
 | `backend`        | `github.com/Tangerg/flame/sdk/go/plugin/backend`  | The backend unit, its setup and its process entry             |
 | `plugincontract` | `github.com/Tangerg/flame/sdk/go/plugin/contract` | Flame capability composition, scope and value points          |
 | `researchartifact` | `github.com/Tangerg/flame/sdk/go/plugin/researchartifact` | Read an accessible Project document revision or retained PDF extraction |
-| `pluginsqlite`   | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`   | [Private SQLite command receipts](sqlite/README.md)           |
+| `pluginsqlite`   | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`   | [Commands, receipts and state in a private database](sqlite/README.md) |
 | `frame`          | `github.com/Tangerg/frame/sdk/go`                 | Typed methods, capabilities, implementations and lifetimes    |
 | `framecall`      | `github.com/Tangerg/frame/sdk/go/call`            | Invocation, origin, target and identity-conflict values       |
 | `extension`      | `github.com/Tangerg/flame/sdk/go/extension`       | Flame invocation origins and call/installation scope policy   |
@@ -289,8 +289,8 @@ A model adapter contribution declares `modelProviders` as a path beneath
 `io.github.tangerg.flame/` containing its JSON array of supported provider IDs.
 Installation advertises a selection role per provider. A credential-bearing
 operation requires an explicit selection for that provider. `modelprovider`
-captures one immutable client per open receipt; reopening after a restart builds
-a fresh handle from that receipt and never rereads credentials.
+captures one immutable client per opening; reopening after a restart builds a
+fresh handle from what was captured and never rereads credentials.
 
 Profiles and chat handles carry Scope catalog models with explicit pricing
 rates. Embedding calls use Scope's typed request and response. A response

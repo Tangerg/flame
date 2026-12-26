@@ -2,14 +2,12 @@ package segment
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -21,12 +19,8 @@ func (e *Effects) ReserveChildRunStart(
 	ctx context.Context,
 	reservation runs.ChildRunStartReservation,
 ) error {
-	record, err := childRunStartReservationRecord(reservation)
-	if err != nil {
-		return err
-	}
 	return e.tx(ctx, func(ctx context.Context) error {
-		if err := e.childRunStarts.Reserve(ctx, record); err != nil {
+		if err := e.childRunStarts.Reserve(ctx, reservation); err != nil {
 			return fmt.Errorf("segment: reserve child Run start: %w", err)
 		}
 		return nil
@@ -35,11 +29,7 @@ func (e *Effects) ReserveChildRunStart(
 
 func (e *Effects) applyStartedChildRun(ctx context.Context, started runs.StartedChildRun) error {
 	opening := started.Opening()
-	record, err := childRunStartReservationRecord(started.Reservation())
-	if err != nil {
-		return err
-	}
-	changed, err := e.childRunStarts.Conclude(ctx, record, runs.ChildRunStarted)
+	changed, err := e.childRunStarts.Conclude(ctx, started.Reservation(), runs.ChildRunStarted)
 	if err != nil {
 		return fmt.Errorf("segment: conclude started child Run reservation: %w", err)
 	}
@@ -57,52 +47,12 @@ func (e *Effects) AbortChildRunStart(
 	ctx context.Context,
 	reservation runs.ChildRunStartReservation,
 ) error {
-	record, err := childRunStartReservationRecord(reservation)
-	if err != nil {
-		return err
-	}
 	return e.tx(ctx, func(ctx context.Context) error {
-		if _, err := e.childRunStarts.Conclude(
-			ctx, record, runs.ChildRunStartAborted,
-		); err != nil {
+		if _, err := e.childRunStarts.Conclude(ctx, reservation, runs.ChildRunStartAborted); err != nil {
 			return fmt.Errorf("segment: abort child Run start: %w", err)
 		}
 		return nil
 	})
-}
-
-func childRunStartReservationRecord(
-	reservation runs.ChildRunStartReservation,
-) (persistence.ChildRunStartReservationRecord, error) {
-	if err := reservation.Validate(); err != nil {
-		return persistence.ChildRunStartReservationRecord{}, fmt.Errorf("segment: invalid child Run start reservation: %w", err)
-	}
-	payload, err := json.Marshal(childRunStartReservationPayload{
-		ExecutorID:      reservation.ExecutorID,
-		ParentMemberID:  reservation.Member.ParentID,
-		SpawnCallID:     reservation.Member.SpawnCallID,
-		ParentRunID:     reservation.Binding.ParentRunID,
-		SegmentID:       reservation.SegmentID,
-		SpawnedByItemID: reservation.SpawnedByItemID,
-		RootRunID:       reservation.RootRunID,
-	})
-	if err != nil {
-		return persistence.ChildRunStartReservationRecord{}, fmt.Errorf("segment: encode child Run start reservation: %w", err)
-	}
-	return persistence.ChildRunStartReservationRecord{
-		MemberID: reservation.Member.MemberID, RunID: reservation.Binding.RunID, SessionID: reservation.SessionID,
-		Payload: payload, CreatedAt: reservation.ReservedAt.UTC(),
-	}, nil
-}
-
-type childRunStartReservationPayload struct {
-	ExecutorID      string             `json:"executorId"`
-	ParentMemberID  string             `json:"parentMemberId"`
-	SpawnCallID     string             `json:"spawnCallId"`
-	ParentRunID     identity.RunID     `json:"parentRunId"`
-	SegmentID       identity.SegmentID `json:"segmentId"`
-	SpawnedByItemID identity.ItemID    `json:"spawnedByItemId"`
-	RootRunID       identity.RunID     `json:"rootRunId"`
 }
 
 func (e *Effects) CommitOpening(ctx context.Context, opening runs.OpeningCommit) error {

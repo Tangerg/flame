@@ -23,9 +23,9 @@ import (
 )
 
 type ExecutorMember struct {
-	MemberID    string
-	ParentID    string
-	SpawnCallID string
+	MemberID    string `json:"memberId"`
+	ParentID    string `json:"parentId,omitempty"`
+	SpawnCallID string `json:"spawnCallId,omitempty"`
 }
 
 func (e ExecutorMember) Child() bool { return e.ParentID != "" }

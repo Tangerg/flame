@@ -9,58 +9,26 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
-// Interrupt types are stored by canonical name, not ordinal, so inserting a type
-// cannot re-label stored rows.
-type runCapabilitiesRow struct {
-	ChildRuns      bool                      `json:"childRuns,omitzero"`
-	InterruptTypes []rundomain.InterruptType `json:"interruptTypes,omitempty"`
-}
+var (
+	runCapabilities = sqljson.New[rundomain.Capabilities]("capabilities")
+	runGeneration   = sqljson.New[rundomain.Generation]("generation")
+	runEnding       = sqljson.New[runEndingRow]("ending").OrNull()
+	retiredEnding   = sqljson.New[runEndingRow]("retired_ending").OrNull()
+)
 
-func encodeRunCapabilities(capabilities rundomain.Capabilities) (string, error) {
-	if err := capabilities.Validate(); err != nil {
-		return "", fmt.Errorf("encode run capabilities: %w", err)
-	}
-	if capabilities.IsEmpty() {
-		return "", nil
-	}
-	row := runCapabilitiesRow{ChildRuns: capabilities.ChildRuns}
-	row.InterruptTypes = append(row.InterruptTypes, capabilities.InterruptTypes...)
-	encoded, err := encodeStoredJSON(row)
-	if err != nil {
-		return "", fmt.Errorf("encode run capabilities: %w", err)
-	}
-	return string(encoded), nil
-}
-
-func decodeRunCapabilities(encoded string) (rundomain.Capabilities, error) {
-	if encoded == "" {
-		return rundomain.Capabilities{}, nil
-	}
-	var row runCapabilitiesRow
-	if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
-		return rundomain.Capabilities{}, fmt.Errorf("decode run capabilities: %w", err)
-	}
-	capabilities := rundomain.Capabilities{ChildRuns: row.ChildRuns}
-	for _, kind := range row.InterruptTypes {
-		if !kind.Valid() {
-			// A stored kind this build cannot raise would let the Run park on
-			// something nothing answers. Refusing the row is the honest outcome.
-			return rundomain.Capabilities{}, fmt.Errorf("decode run capabilities: unknown interrupt kind %q", kind)
-		}
-		capabilities.InterruptTypes = append(capabilities.InterruptTypes, kind)
-	}
-	if err := capabilities.Validate(); err != nil {
-		return rundomain.Capabilities{}, fmt.Errorf("decode run capabilities: %w", err)
-	}
-	if capabilities.IsEmpty() {
-		return rundomain.Capabilities{}, errors.New("decode run capabilities: empty capabilities must use the absent value")
-	}
-	return capabilities, nil
+// runEndingRow is the only record of how a Run ended. The outcome says which
+// evidence comes with it, and is a column only to be selected by.
+type runEndingRow struct {
+	Outcome runoutcome.Kind     `json:"outcome"`
+	Detail  string              `json:"detail,omitempty"`
+	Failure *runProblemRow      `json:"failure,omitzero"`
+	Loss    *runLossEvidenceRow `json:"loss,omitzero"`
 }
 
 type runProblemRow struct {
@@ -69,71 +37,38 @@ type runProblemRow struct {
 	RetryAfterSeconds int                   `json:"retryAfterSeconds,omitzero"`
 }
 
-type runEndingDetailRow struct {
-	Detail string `json:"detail,omitempty"`
-}
-
-type runFailureRow struct {
-	Failure *runProblemRow `json:"failure"`
-}
-
-type runLossRow struct {
-	Loss *runLossEvidenceRow `json:"loss"`
-}
-
 type runLossEvidenceRow struct {
 	Reason rundomain.LossReason `json:"reason"`
 	Detail string               `json:"detail,omitempty"`
 }
 
-func encodeRunEnding(ending rundomain.Ending) (outcome, encoded string, err error) {
-	var row any
+func newRunEndingRow(ending rundomain.Ending) runEndingRow {
+	row := runEndingRow{Outcome: ending.Outcome()}
 	switch ending := ending.(type) {
-	case rundomain.Completed, rundomain.TimedOut:
-		return string(ending.Outcome()), "", nil
 	case rundomain.Canceled:
-		row = runEndingDetailRow{Detail: ending.Detail}
+		row.Detail = ending.Detail
 	case rundomain.Failed:
-		row = runFailureRow{Failure: &runProblemRow{
+		row.Failure = &runProblemRow{
 			Kind: ending.Failure.Kind, Detail: ending.Failure.Detail,
 			RetryAfterSeconds: ending.Failure.RetryAfterSeconds(),
-		}}
+		}
 	case rundomain.Lost:
-		row = runLossRow{Loss: &runLossEvidenceRow{Reason: ending.Loss.Reason, Detail: ending.Loss.Detail}}
-	default:
-		return "", "", fmt.Errorf("encode run ending: unknown ending %T", ending)
+		row.Loss = &runLossEvidenceRow{Reason: ending.Loss.Reason, Detail: ending.Loss.Detail}
 	}
-	data, err := encodeStoredJSON(row)
-	if err != nil {
-		return "", "", fmt.Errorf("encode run ending: %w", err)
-	}
-	return string(ending.Outcome()), string(data), nil
+	return row
 }
 
-func decodeRunEnding(outcome runoutcome.Kind, encoded string) (rundomain.Ending, error) {
-	switch outcome {
-	case runoutcome.Completed, runoutcome.TimedOut:
-		if encoded != "" {
-			return nil, fmt.Errorf("a %s Run stores ending facts", outcome)
-		}
-		if outcome == runoutcome.TimedOut {
-			return rundomain.TimedOut{}, nil
-		}
-		return rundomain.Completed{}, nil
+func (row runEndingRow) ending() (rundomain.Ending, error) {
+	evidence := runEndingRow{Outcome: row.Outcome}
+	var ending rundomain.Ending
+	switch row.Outcome {
+	case runoutcome.Completed:
+		ending = rundomain.Completed{}
+	case runoutcome.TimedOut:
+		ending = rundomain.TimedOut{}
 	case runoutcome.Canceled:
-		var row *runEndingDetailRow
-		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
-			return nil, err
-		}
-		if row == nil {
-			return nil, errors.New("Run ending detail must be an object")
-		}
-		return rundomain.Canceled{Detail: row.Detail}, nil
+		evidence.Detail, ending = row.Detail, rundomain.Canceled{Detail: row.Detail}
 	case runoutcome.Failed:
-		var row runFailureRow
-		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
-			return nil, err
-		}
 		if row.Failure == nil {
 			return nil, errors.New("a failed Run stores no failure")
 		}
@@ -141,19 +76,19 @@ func decodeRunEnding(outcome runoutcome.Kind, encoded string) (rundomain.Ending,
 		if err != nil {
 			return nil, err
 		}
-		return rundomain.Failed{Failure: failure}, nil
+		evidence.Failure, ending = row.Failure, rundomain.Failed{Failure: failure}
 	case runoutcome.Lost:
-		var row runLossRow
-		if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
-			return nil, err
-		}
 		if row.Loss == nil {
 			return nil, errors.New("a lost Run stores no loss")
 		}
-		return rundomain.Lost{Loss: rundomain.Loss{Reason: row.Loss.Reason, Detail: row.Loss.Detail}}, nil
+		evidence.Loss, ending = row.Loss, rundomain.Lost{Loss: rundomain.Loss{Reason: row.Loss.Reason, Detail: row.Loss.Detail}}
 	default:
-		return nil, fmt.Errorf("unknown outcome %q", outcome)
+		return nil, fmt.Errorf("unknown outcome %q", row.Outcome)
 	}
+	if row != evidence {
+		return nil, fmt.Errorf("a %s Run stores the evidence of another outcome", row.Outcome)
+	}
+	return ending, nil
 }
 
 // Boot recovery is the one reader that may see a Waiting Run without its pending
@@ -178,14 +113,14 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 	columns := []any{
 		&r.ID, &r.SessionID,
 		&r.SpawnedByItemID, &r.ParentRunID, &r.RootRunID,
-		&r.ActiveSegmentID, &r.Outcome,
-		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, &r.Ending,
+		&r.ActiveSegmentID,
+		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, runEnding.Into(&r.Ending),
 		&r.ActiveDurationNS,
-		&r.Capabilities, &r.MaxModelCalls, &r.Generation,
+		runCapabilities.Into(&r.Capabilities), &r.MaxModelCalls, runGeneration.Into(&r.Generation),
 		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
 	}
 	if err := row.Scan(append(columns, extra...)...); err != nil {
-		return rundomain.Run{}, fmt.Errorf("scan run row: %w", err)
+		return rundomain.Run{}, fmt.Errorf("read run %q: %w", r.ID, err)
 	}
 	snapshot, err := r.snapshot()
 	if err != nil {
@@ -209,16 +144,15 @@ type runRow struct {
 	ParentRunID       identity.RunID
 	RootRunID         identity.RunID
 	ActiveSegmentID   identity.SegmentID
-	Outcome           string
 	Provider          string
 	Model             string
 	ReasoningEffort   string
 	GoalIncarnationID string
-	Ending            string
+	Ending            *runEndingRow `json:",omitzero"`
 	ActiveDurationNS  int64
-	Capabilities      string
+	Capabilities      rundomain.Capabilities
 	MaxModelCalls     int64
-	Generation        string
+	Generation        rundomain.Generation
 	MessageMark       sql.NullInt64
 	CreatedAt         int64
 	FinishedAt        int64
@@ -226,31 +160,19 @@ type runRow struct {
 	HasPending        bool
 }
 
-func encodeTerminalRun(value rundomain.Run) (runRow, error) {
+func newTerminalRunRow(value rundomain.Run) (runRow, error) {
 	ending, finished := value.Ending()
 	if !finished {
 		return runRow{}, fmt.Errorf("sqlite: restore run %q: state is %s, want terminal", value.ID(), value.State())
 	}
-	outcome, encodedEnding, err := encodeRunEnding(ending)
-	if err != nil {
-		return runRow{}, err
-	}
-	capabilities, err := encodeRunCapabilities(value.Capabilities())
-	if err != nil {
-		return runRow{}, err
-	}
-	generation, err := encodeStoredJSON(value.Generation())
-	if err != nil {
-		return runRow{}, err
-	}
 	lineage, selection := value.Lineage(), value.ModelSelection()
 	return runRow{
 		ID: value.ID(), SessionID: value.SessionID(), SpawnedByItemID: lineage.SpawnedByItemID(),
-		ParentRunID: lineage.ParentRunID(), RootRunID: lineage.RootRunID(), Outcome: outcome,
+		ParentRunID: lineage.ParentRunID(), RootRunID: lineage.RootRunID(),
 		Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort(),
-		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: encodedEnding,
-		ActiveDurationNS: int64(value.ActiveDuration()), Capabilities: capabilities,
-		MaxModelCalls: value.MaxModelCalls(), Generation: string(generation),
+		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: new(newRunEndingRow(ending)),
+		ActiveDurationNS: int64(value.ActiveDuration()), Capabilities: value.Capabilities(),
+		MaxModelCalls: value.MaxModelCalls(), Generation: value.Generation(),
 		MessageMark: messageMarkValue(value.MessageMark()),
 		CreatedAt:   value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
 	}, nil
@@ -258,14 +180,6 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 
 func (r runRow) snapshot() (rundomain.Snapshot, error) {
 	lineage, err := rundomain.NewLineage(r.SpawnedByItemID, r.ParentRunID, r.RootRunID)
-	if err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("run %q: %w", r.ID, err)
-	}
-	var generation rundomain.Generation
-	if err := decodeStoredJSON([]byte(r.Generation), &generation); err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("decode run %q generation: %w", r.ID, err)
-	}
-	capabilities, err := decodeRunCapabilities(r.Capabilities)
 	if err != nil {
 		return rundomain.Snapshot{}, fmt.Errorf("run %q: %w", r.ID, err)
 	}
@@ -284,18 +198,18 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 	return rundomain.Snapshot{
 		SessionID: r.SessionID, ID: r.ID, Lineage: lineage, ModelSelection: selection,
 		GoalIncarnationID: goalIncarnationID, Lifecycle: lifecycle,
-		ActiveDuration: time.Duration(r.ActiveDurationNS), Capabilities: capabilities,
-		MaxModelCalls: r.MaxModelCalls, Generation: generation,
+		ActiveDuration: time.Duration(r.ActiveDurationNS), Capabilities: r.Capabilities,
+		MaxModelCalls: r.MaxModelCalls, Generation: r.Generation,
 		CreatedAt: time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
 	}, nil
 }
 
 func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
-	if r.Outcome != "" {
+	if r.Ending != nil {
 		if !r.ActiveSegmentID.IsZero() {
 			return nil, errors.New("a terminal Run stores an active Segment")
 		}
-		ending, err := decodeRunEnding(runoutcome.Kind(r.Outcome), r.Ending)
+		ending, err := r.Ending.ending()
 		if err != nil {
 			return nil, fmt.Errorf("decode ending: %w", err)
 		}
@@ -304,7 +218,7 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 			FinishedAt: time.Unix(0, r.FinishedAt).UTC(), MessageMark: decodeMessageMark(r.MessageMark),
 		}, nil
 	}
-	if r.Ending != "" || r.FinishedAt != 0 || r.MessageMark.Valid {
+	if r.FinishedAt != 0 || r.MessageMark.Valid {
 		return nil, errors.New("an open Run stores terminal facts")
 	}
 	if !r.ActiveSegmentID.IsZero() {

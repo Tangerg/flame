@@ -26,7 +26,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "shell"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -47,7 +47,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "read_shell_output"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -68,7 +68,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "list_skills"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -89,7 +89,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "load_skill"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -110,7 +110,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "read_skill_resource"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -131,7 +131,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "propose_skill"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -152,7 +152,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "ask_user"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -173,7 +173,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "read_tool_result"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -194,7 +194,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "run_script"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -215,7 +215,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "builtInTool",
+        "kind": "builtInTool",
         "name": "search_tools"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
@@ -236,7 +236,7 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "resultShape",
+        "kind": "resultShape",
         "shape": "command"
       },
       "entry": "io.github.tangerg.flame/components/component.js",

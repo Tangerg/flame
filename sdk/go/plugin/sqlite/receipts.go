@@ -13,12 +13,14 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, business_input_json TEXT NOT NULL CHECK(json_valid(business_input_json)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)))`
+// The input can be large or hold a secret, and a repeated command is recognized
+// by its digest alone.
+const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, input_digest TEXT NOT NULL, reply TEXT CHECK(reply IS NULL OR json_valid(reply)))`
 
 // storedCommand is one admitted command. A nil reply means it has no end.
 type storedCommand struct {
 	method string
-	input  string
+	input  framevalue.Digest
 	reply  *string
 }
 
@@ -27,7 +29,7 @@ type rowReader interface {
 }
 
 func readCommand(ctx context.Context, rows rowReader, id string) (stored storedCommand, admitted bool, err error) {
-	err = rows.QueryRowContext(ctx, `SELECT method,business_input_json,reply FROM commands WHERE id=?`, id).
+	err = rows.QueryRowContext(ctx, `SELECT method,input_digest,reply FROM commands WHERE id=?`, id).
 		Scan(&stored.method, &stored.input, &stored.reply)
 	if errors.Is(err, sql.ErrNoRows) {
 		return storedCommand{}, false, nil
@@ -58,11 +60,7 @@ func (s ReceiptStore) Read(ctx context.Context, request pluginsdk.ReceiptRequest
 	if err != nil || !admitted {
 		return nil, false, err
 	}
-	original, err := framevalue.ParseJSON([]byte(stored.input))
-	if err != nil {
-		return nil, false, err
-	}
-	if stored.method != request.Method || original.Digest() != request.InputDigest {
+	if stored.method != request.Method || stored.input != request.InputDigest {
 		return nil, false, nil
 	}
 	if stored.reply == nil {
@@ -77,8 +75,8 @@ func (s ReceiptStore) Refuse(ctx context.Context, command frame.Invocation, refu
 		return err
 	}
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO commands(id,method,business_input_json,reply) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING`,
-			command.CommandID(), command.Member(), command.Input().String(), reply.JSON().String())
+		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO commands(id,method,input_digest,reply) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+			command.CommandID(), command.Member(), command.Input().Digest(), reply.JSON().String())
 		return err
 	})
 }

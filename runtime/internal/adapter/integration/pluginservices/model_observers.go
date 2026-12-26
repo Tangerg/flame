@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
@@ -16,7 +17,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (o *CallComposition) Resolve(ctx context.Context) ([]plugins.ContributionBinding, error) {
+func (o *CallComposition) Resolve(ctx context.Context) ([]plugin.ContributionSource, error) {
 	contract, err := pluginsdk.ModelObserverContract()
 	if err != nil {
 		return nil, err
@@ -24,9 +25,9 @@ func (o *CallComposition) Resolve(ctx context.Context) ([]plugins.ContributionBi
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
 }
 
-func (o *CallComposition) Bind(model chat.Model, streamer chat.Streamer, bindings []plugins.ContributionBinding) (chat.Model, chat.Streamer) {
-	for index := len(bindings) - 1; index >= 0; index-- {
-		layer := &observedModel{owner: o, binding: bindings[index], next: model, nextStream: streamer}
+func (o *CallComposition) Bind(model chat.Model, streamer chat.Streamer, sources []plugin.ContributionSource) (chat.Model, chat.Streamer) {
+	for index := len(sources) - 1; index >= 0; index-- {
+		layer := &observedModel{owner: o, source: sources[index], next: model, nextStream: streamer}
 		model = layer
 		if streamer != nil {
 			streaming := &streamedObservedModel{observedModel: layer}
@@ -38,7 +39,7 @@ func (o *CallComposition) Bind(model chat.Model, streamer chat.Streamer, binding
 
 type observedModel struct {
 	owner      *CallComposition
-	binding    plugins.ContributionBinding
+	source     plugin.ContributionSource
 	next       chat.Model
 	nextStream chat.Streamer
 }
@@ -53,7 +54,7 @@ func (o *observedModel) prepare(ctx context.Context, request *chat.Request) (*ba
 	if !found {
 		return nil, framecall.Invocation{}, errInvocationRequired
 	}
-	borrowed, err := borrowContribution(ctx, o.owner.calls.backends, o.binding)
+	borrowed, err := borrowContribution(ctx, o.owner.calls.backends, o.source)
 	if err != nil {
 		return nil, framecall.Invocation{}, err
 	}
@@ -65,7 +66,7 @@ func (o *observedModel) Call(ctx context.Context, request *chat.Request) (_ *cha
 	if err != nil {
 		return nil, notExecuted(err)
 	}
-	ctx, err = enterContributionPhase(ctx, o.binding)
+	ctx, err = enterContributionPhase(ctx, o.source)
 	if err != nil {
 		return nil, notExecuted(err)
 	}
@@ -98,7 +99,7 @@ func (o *observedModel) Call(ctx context.Context, request *chat.Request) (_ *cha
 	if err != nil {
 		return nil, notExecuted(err)
 	}
-	observerErr := borrowed.Call(ctx, o.binding.ContributionID.String(), func(ctx context.Context, service frame.Service) error {
+	observerErr := borrowed.Call(ctx, o.source.Contribution.String(), func(ctx context.Context, service frame.Service) error {
 		_, err := method.Command(ctx, service, admission.id, *frozen)
 		return err
 	}, next)
@@ -113,7 +114,7 @@ func (o *streamedObservedModel) Stream(ctx context.Context, request *chat.Reques
 			yield(nil, notExecuted(err))
 			return
 		}
-		calling, err := enterContributionPhase(ctx, o.binding)
+		calling, err := enterContributionPhase(ctx, o.source)
 		if err != nil {
 			yield(nil, notExecuted(err))
 			return
@@ -142,7 +143,7 @@ func (o *streamedObservedModel) Stream(ctx context.Context, request *chat.Reques
 			sender.fail(notExecuted(err))
 			return
 		}
-		observerErr := admission.forward(calling, borrowed, o.binding.ContributionID.String(), observed, next, sender)
+		observerErr := admission.forward(calling, borrowed, o.source.Contribution.String(), observed, next, sender)
 		if !sender.stopped {
 			_, err := admission.outcome(observerErr)
 			sender.fail(err)

@@ -16,7 +16,7 @@ var errInterrupted = fmt.Errorf("managed plugin: the command was interrupted: %w
 // repeated answers a command that was admitted before.
 func repeated[R any](stored storedCommand, command frame.Invocation) (R, error) {
 	var zero R
-	if stored.method != command.Member() || stored.input != command.Input().String() {
+	if stored.method != command.Member() || stored.input != command.Input().Digest() {
 		return zero, pluginsdk.Refuse(frame.ErrConflict, nil)
 	}
 	if stored.reply == nil {
@@ -47,7 +47,7 @@ func admit[R any](ctx context.Context, db framesqlite.Database, command frame.In
 				return err
 			}
 		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO commands(id,method,business_input_json,reply) VALUES(?,?,?,NULL)`, command.CommandID(), command.Member(), command.Input().String())
+		_, err = connection.ExecContext(ctx, `INSERT INTO commands(id,method,input_digest,reply) VALUES(?,?,?,NULL)`, command.CommandID(), command.Member(), command.Input().Digest())
 		return err
 	})
 	return earlier, err

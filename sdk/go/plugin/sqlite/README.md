@@ -1,11 +1,12 @@
-# Private SQLite command receipts
+# A plugin's private database
 
 This package keeps a plugin's commands and their ends in the plugin's own
 database, next to the data that they change. Frame's `sqlite.Database` owns the
 connections, transactions, commit acknowledgement and recovery fence.
 
-`CommandsSchema` is one table. A row holds the method and the exact input of a
-command from its admission on, and the encoded reply from its end on. A row
+`CommandsSchema` is one table. A row holds the method of a command and the digest
+of its input from its admission on, and the encoded reply from its end on. The
+input itself is not kept, because it can be large or hold a secret. A row
 without a reply belongs to a command that was interrupted, and nobody can say
 whether it took effect. Open the database with this schema and return
 `Receipts(db)` as `Prepared.Receipts` of the backend.
@@ -58,13 +59,20 @@ A database that keeps Sessions, Runs or other Runtime identities includes
 update of the plugin keeps the command scope of its installation, so the new
 release continues what an earlier one accepted.
 
-Frame refuses a private format that no longer matches. Use a fresh data
-directory during development.
+## Stored values
 
-## Single-value state
+[`sqljson`](../../sqljson/column.go) keeps a Go value as one JSON document in a
+column. The shape of the document is part of the table's definition. A database
+whose tables have another definition is refused when the backend opens it, and
+`plugins.log` names the data directory and the reason. Use a fresh one during
+development.
 
-A plugin whose private state is one revisioned value, such as a policy, declares
-`SnapshotSchema(table)` and opens it with `OpenSnapshot(ctx, db, table, initial)`.
-The initial value is written as a parameter only when the row is absent. `Read`
-decodes strictly and reports `ErrStoredSnapshot`; `Replace` plans the update as a
-command's durable effect. The domain value keeps its revision and validation.
+A plugin whose state is one value, such as a policy, keeps it in a `State`.
+`NewState(table, initial, restore)` names the table, the value before the first
+change and the constructor that checks a stored one. `Schema()` declares the
+table. `Read` returns the value. `Update` ends a command with the next one, and
+nothing else changes it.
+
+`Vector` stores an embedding. Take the identity of a row and the columns that a
+query searches from the document with generated columns, so that they cannot
+disagree with it.

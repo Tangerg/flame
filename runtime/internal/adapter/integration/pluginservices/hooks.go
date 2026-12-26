@@ -6,7 +6,6 @@ import (
 
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -27,30 +26,30 @@ func (c *CommandCalls) HookProvider(ctx context.Context) (adapterhooks.Provider,
 	if err != nil || resolved.Availability != plugin.Available {
 		return nil, false, err
 	}
-	return &chosenHooks{calls: c, binding: resolved.Binding, captureID: uuid.NewString()}, true, nil
+	return &chosenHooks{calls: c, source: resolved.Source, captureID: uuid.NewString()}, true, nil
 }
 
 // chosenHooks keeps the release that a person chose when the event began, so the
 // provider that finds the rules also evaluates them.
 type chosenHooks struct {
 	calls     *CommandCalls
-	binding   plugins.ContributionBinding
+	source    plugin.ContributionSource
 	captureID string
 }
 
-func (h *chosenHooks) Choice() plugin.BindingChoice { return h.binding.Choice() }
+func (h *chosenHooks) Choice() plugin.BindingChoice { return h.source.Choice() }
 
 func (h *chosenHooks) Discover(ctx context.Context, input hookprovider.Discovery) (_ []hook.Hook, returned error) {
 	method, err := hookprovider.DiscoverMethod()
 	if err != nil {
 		return nil, err
 	}
-	lease, err := borrowContribution(ctx, h.calls.backends, h.binding)
+	lease, err := borrowContribution(ctx, h.calls.backends, h.source)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { returned = errors.Join(returned, lease.Close()) }()
-	rules, err := query(ctx, h.binding, lease, method, input)
+	rules, err := query(ctx, h.source, lease, method, input)
 	if refusal, ok := frame.RefusalOf(err); ok && refusal.Code == hookprovider.InvalidConfigurationCode {
 		return nil, &hooks.ConfigurationError{Reason: refusal.Message}
 	}
@@ -71,7 +70,7 @@ func (h *chosenHooks) Evaluate(ctx context.Context, request hookprovider.Evaluat
 		}
 	}
 	calling = operation.Bind(calling, "hooks.evaluate", operation.Identity(calling)+":"+string(request.Input.Event))
-	advice, err := invokeResolvedCommand(calling, h.calls, method, request, boundTo(h.binding))
+	advice, err := invokeResolvedCommand(calling, h.calls, method, request, boundTo(h.source))
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}

@@ -25,8 +25,11 @@ func (s Snapshot) CheckManagement(mode Management) error {
 	case Manual:
 		return nil
 	case Distribution:
-		if s.Installation.DistributionEntry() != s.Selected.Name() || s.FollowCatalog != "" {
+		if s.Installation.DistributionEntry() != s.Selected.Name() {
 			return ErrUntrusted
+		}
+		if s.FollowCatalog != "" {
+			return Refuse(errors.New("the plugin follows a catalog"))
 		}
 		return nil
 	default:
@@ -86,7 +89,7 @@ func (s Snapshot) Upgrade(target PackageSource, candidate Release) (Installation
 }
 
 func (r Release) withinAuthority(previous Release) bool {
-	if len(r.declaration.Diagnostics) != 0 || len(r.declaration.Contributions) != len(previous.declaration.Contributions) {
+	if len(r.declaration.Contributions) != len(previous.declaration.Contributions) {
 		return false
 	}
 	backend, serves := r.Backend()
@@ -114,13 +117,15 @@ func (r Release) withinAuthority(previous Release) bool {
 		}
 	}
 	for _, point := range r.declaration.Points {
-		if !slices.Contains(previous.declaration.Points, point) {
+		if !slices.ContainsFunc(previous.declaration.Points, func(old Point) bool {
+			return old.ID == point.ID && old.Contract.Identity() == point.Contract.Identity()
+		}) {
 			return false
 		}
 	}
 	for _, value := range r.declaration.PointValues {
 		if !slices.ContainsFunc(previous.declaration.PointValues, func(old PointValue) bool {
-			return old.ID == value.ID && old.Contract == value.Contract
+			return old.ID == value.ID && old.Contract.Identity() == value.Contract.Identity()
 		}) {
 			return false
 		}
@@ -132,11 +137,11 @@ func (r Release) withinAuthority(previous Release) bool {
 	}
 	for _, current := range r.declaration.Contributions {
 		old, found := previous.Contribution(current.ID)
-		if !found || current.Contract != old.Contract || !slices.Equal(current.ModelProviders, old.ModelProviders) || current.Background && !old.Background {
+		if !found || current.Contract.Identity() != old.Contract.Identity() || !slices.Equal(current.ModelProviders, old.ModelProviders) || current.Background && !old.Background {
 			return false
 		}
 		for _, requirement := range current.Requires {
-			if !slices.Contains(old.Requires, requirement) {
+			if !slices.ContainsFunc(old.Requires, requirement.same) {
 				return false
 			}
 		}

@@ -3,31 +3,29 @@ package main
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"strings"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
-const projectReviewLinksSchema = `CREATE TABLE IF NOT EXISTS project_review_links (
+var (
+	storedLinks              = sqljson.New[[]wire.ReviewWorkInput]("links")
+	projectReviewLinksSchema = `CREATE TABLE IF NOT EXISTS project_review_links (
 	project_id TEXT PRIMARY KEY,
 	revision INTEGER NOT NULL CHECK(revision > 0),
-	links TEXT NOT NULL CHECK(json_valid(links))
+	` + storedLinks.Definition() + `
 )`
+)
 
 func (s *store) reviewLinks(ctx context.Context, project identity.ProjectID) (wire.ProjectReviewLinks, error) {
 	result := wire.ProjectReviewLinks{Links: []wire.ReviewWorkInput{}}
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		var links string
-		err := reader.QueryRowContext(ctx, `SELECT revision, links FROM project_review_links WHERE project_id=?`, project).Scan(&result.Revision, &links)
-		if err != nil {
-			return err
-		}
-		return json.Unmarshal([]byte(links), &result.Links, json.RejectUnknownMembers(true))
+		return reader.QueryRowContext(ctx, `SELECT revision, links FROM project_review_links WHERE project_id=?`, project).Scan(&result.Revision, storedLinks.Into(&result.Links))
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
@@ -118,15 +116,10 @@ func (s *store) prepareReviewLinks(ctx context.Context, input wire.ProjectReview
 		seen[link] = true
 		links = append(links, link)
 	}
-	raw, err := json.Marshal(links)
-	if err != nil {
-		return empty, err
-	}
 	result := wire.ProjectReviewLinks{Revision: current.Revision + 1, Links: links}
 	return pluginstorage.NewCommandPlan(result, func(ctx context.Context) error {
-		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO project_review_links(project_id,revision,links)
-			VALUES(?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,links=excluded.links`,
-			project, result.Revision, string(raw))
+		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT OR REPLACE INTO project_review_links(project_id,revision,links) VALUES(?,?,?)`,
+			project, result.Revision, storedLinks.Of(links))
 		return err
 	})
 }

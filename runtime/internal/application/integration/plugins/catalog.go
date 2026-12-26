@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -29,7 +28,7 @@ type Catalogs interface {
 func (c *Coordinator) Catalog(ctx context.Context, id, search string) ([]CatalogEntry, error) {
 	entries, err := c.sources.Entries(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", plugin.ErrCatalog, err)
+		return nil, err
 	}
 	query := strings.ToLower(strings.TrimSpace(search))
 	var matches []CatalogEntry

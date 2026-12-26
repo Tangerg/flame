@@ -65,7 +65,7 @@ func registerPlugins(r *Registry) {
 	r.query(MethodMeta{Name: PluginsContract, GoName: "GetPluginContract", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).GetPluginContract)
 	r.query(MethodMeta{Name: PluginsRelease, GoName: "GetPluginRelease", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrReleaseUnavailable}}, (*Handler).GetPluginRelease)
 
-	r.query(MethodMeta{Name: PluginsCatalog, GoName: "ListPluginCatalog", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable}}, (*Handler).ListPluginCatalog)
+	r.query(MethodMeta{Name: PluginsCatalog, GoName: "ListPluginCatalog", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable, protocol.ErrSourceUntrusted}}, (*Handler).ListPluginCatalog)
 	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListPlugins)
 	installation := reflect.TypeFor[*protocol.PluginInstallation]()
 	meta := func(name Name, goName string, result reflect.Type, failures ...protocol.ProblemKind) MethodMeta {
@@ -74,13 +74,13 @@ func registerPlugins(r *Registry) {
 		}
 		return MethodMeta{Name: name, GoName: goName, Result: result, CapabilityRules: requires(protocol.FeaturePlugins), Errors: failures}
 	}
-	r.command(meta(PluginsInstall, "InstallPlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrIsolationUnavailable, protocol.ErrContentGone), atomicReplay((*Handler).commitPluginInstall))
-	r.command(meta(PluginsStage, "StagePlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrPluginInUse), atomicReplay((*Handler).commitPluginStage))
-	r.command(meta(PluginsSelect, "SelectPlugin", installation, protocol.ErrReleaseUnavailable, protocol.ErrDependencyMissing, protocol.ErrContractInvalid, protocol.ErrGrantRequired), atomicReplay((*Handler).commitPluginSelection))
+	r.command(meta(PluginsInstall, "InstallPlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrCatalogUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrContentGone), atomicReplay((*Handler).commitPluginInstall))
+	r.command(meta(PluginsStage, "StagePlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrCatalogUnavailable, protocol.ErrPluginInUse, protocol.ErrContentGone), atomicReplay((*Handler).commitPluginStage))
+	r.command(meta(PluginsSelect, "SelectPlugin", installation, protocol.ErrConfigInvalid, protocol.ErrDependencyMissing, protocol.ErrReleaseUnavailable, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginSelection))
 	r.command(meta(PluginsSetManagement, "SetPluginManagement", installation, protocol.ErrSourceUntrusted, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginManagement))
 	r.command(meta(PluginsSetReleaseTracking, "SetPluginReleaseTracking", installation, protocol.ErrSourceUntrusted, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginReleaseTracking))
-	r.command(meta(PluginsConfigure, "ConfigurePlugin", installation, protocol.ErrConfigInvalid, protocol.ErrSecretInvalid, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginConfiguration))
-	r.command(meta(PluginsSetEnablement, "SetPluginEnablement", installation, protocol.ErrConfigInvalid, protocol.ErrDependencyMissing, protocol.ErrGrantRequired, protocol.ErrReleaseUnavailable), atomicReplay((*Handler).commitPluginEnablement))
+	r.command(meta(PluginsConfigure, "ConfigurePlugin", installation, protocol.ErrConfigInvalid, protocol.ErrSecretInvalid, protocol.ErrDependencyMissing, protocol.ErrReleaseUnavailable, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginConfiguration))
+	r.command(meta(PluginsSetEnablement, "SetPluginEnablement", installation, protocol.ErrConfigInvalid, protocol.ErrDependencyMissing, protocol.ErrReleaseUnavailable, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginEnablement))
 	r.command(meta(PluginsUninstall, "UninstallPlugin", reflect.TypeFor[*protocol.Removed](), protocol.ErrPluginInUse, protocol.ErrDependencyInUse), atomicReplay((*Handler).commitPluginUninstall))
 }
 

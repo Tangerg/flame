@@ -91,7 +91,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	}
 	store, admission, installations, err := openFrameworkDatabase(ctx, dataDirectory.DatabasePath())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("persistence: open %s: %w", dataDirectory.DatabasePath(), err)
 	}
 	db := installations.db
 	receipts, err := openIdempotencyStore(ctx, db)

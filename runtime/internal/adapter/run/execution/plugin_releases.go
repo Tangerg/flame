@@ -34,11 +34,11 @@ func (i *InteractionExecutor) heldReleases(ctx context.Context, id frame.Install
 // pluginReleases are the releases that the execution was given.
 func (i *interactionSession) pluginReleases() []plugin.Dependency {
 	var releases []plugin.Dependency
-	for _, binding := range i.composition.bindings() {
-		releases = append(releases, binding.Dependency())
+	for _, source := range i.composition.sources() {
+		releases = append(releases, source.Dependency())
 	}
 	if provider, found := i.selectedChat.Capture(); found {
-		releases = append(releases, provider.Binding.Dependency())
+		releases = append(releases, provider.Source.Dependency())
 	}
 	i.state.mu.Lock()
 	deployments := i.state.deployments
