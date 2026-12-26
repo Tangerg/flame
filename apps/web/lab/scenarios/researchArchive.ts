@@ -393,6 +393,7 @@ export class VisualResearch {
       case METHODS.search:
         return this.#search(input as Input<"search">);
       case METHODS.claims:
+        if ((input as Input<"claims">).project !== PROJECT) return [];
         return this.#heads().map(({ id, revision }) => {
           const { state, statement } = this.#claim(id, revision);
           return { id, revision, state, statement };
@@ -402,6 +403,7 @@ export class VisualResearch {
         return this.#claim(id, revision);
       }
       case METHODS.works:
+        if ((input as Input<"works">).project !== PROJECT) return [];
         return this.#works.map(({ id, revision }) => ({
           id,
           revision,

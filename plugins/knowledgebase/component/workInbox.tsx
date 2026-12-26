@@ -1,41 +1,37 @@
-import { useCallback, useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   failureText,
   problemText,
+  SnapshotStatus,
+  useRuntimeSnapshot,
+  useSessionOpener,
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import { asSessionId } from "@flame/runtime-client";
 import type { Outcome, Request } from "@flame/runtime-client/wire";
 import {
-  Disclosure,
+  bequeathFocus,
+  Button,
+  Facts,
+  formatDuration,
+  formatMoment,
   Metadata,
-  Panel,
+  Notice,
+  PanelHeader,
   PanelSection,
-  PanelTitle,
+  RecordActions,
   RecordBody,
   RecordButton,
+  RecordExcerpt,
   RecordGroup,
+  RecordMeta,
+  RecordPanel,
   RecordSummary,
-  SkeletonList,
-  SkeletonText,
 } from "@flame/ui";
-import {
-  projectTopics,
-  researchTopics,
-  runTopics,
-  useInboxRead,
-} from "./inboxRead";
-import { useOperations } from "./operations";
-import {
-  InboxSessionLink,
-  ResearchNoticeRows,
-  researchNotices,
-} from "./researchInbox";
+import { ResearchInbox } from "./researchInbox";
 import { readWorkInboxRuns, runAttention } from "./workInboxRuns";
-import { addressText } from "./address";
 
-type InboxProps = { context: WorkbenchContext; t: Translate };
+type InboxProps = { context: WorkbenchContext; locale: string; t: Translate };
 
 function requestLabel(request: Request, t: Translate) {
   switch (request.kind) {
@@ -55,226 +51,257 @@ function requestLabel(request: Request, t: Translate) {
 function outcomeDetail(t: Translate, outcome?: Outcome) {
   switch (outcome?.kind) {
     case "failed":
-      return problemText(outcome.problem, t);
-    case "canceled":
+      return (
+        outcome.problem.plugin?.message ||
+        outcome.problem.message ||
+        problemText(outcome.problem, t)
+      );
     case "lost":
+      return t(`common.loss.${outcome.lossReason}`);
+    case "canceled":
       return outcome.detail;
   }
 }
 
-export function WorkspaceInbox({ context, t }: InboxProps) {
-  const [selected, select] = useState("");
-  useEffect(() => context.views?.subscribeTarget(select), [context.views]);
-
-  const readRuns = useCallback(
-    (signal: AbortSignal) => readWorkInboxRuns(context.runtime, signal),
-    [context.runtime],
-  );
-  const readProjects = useCallback(
-    (signal: AbortSignal) =>
-      context.runtime.projects
-        .list({ archived: false }, signal)
-        .autoPagingToArray(),
-    [context.runtime],
-  );
-  const runs = useInboxRead(context, runTopics, readRuns);
-  const projects = useInboxRead(context, projectTopics, readProjects);
-  const hasRuns = Boolean(
-    runs.value?.requests.length || runs.value?.issues.length,
-  );
-  const failed = runs.error === undefined ? runs.value?.failures : [runs.error];
-  const failures = [
-    ...new Set(failed?.map((failure) => failureText(failure, t))),
-  ];
-
-  return (
-    <Panel
-      label={t("workInboxTitle")}
-      header={<PanelTitle>{t("workInboxTitle")}</PanelTitle>}
-    >
-      <PanelSection title={t("inboxRuns")}>
-        {selected && (
-          <RunReview key={selected} runId={selected} context={context} t={t} />
-        )}
-        {failures.length > 0 && (
-          <>
-            <Metadata role="status">{t("inboxCheckIncomplete")}</Metadata>
-            <Disclosure>
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {t("inboxErrorDetails")}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>
-                  {failures.map((failure) => (
-                    <Metadata key={failure}>{failure}</Metadata>
-                  ))}
-                </Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
-          </>
-        )}
-        <RecordGroup variant="list" hidden={!hasRuns}>
-          {runs.value?.requests.map(
-            ({ sessionId, title, childRunId, request }) => (
-              <InboxSessionLink
-                key={request.id}
-                context={context}
-                sessionId={sessionId}
-                label={requestLabel(request, t)}
-                description={title}
-                request={{ itemId: request.itemId, childRunId }}
-                t={t}
-              />
-            ),
-          )}
-          {runs.value?.issues.map(({ run, state, title }) => (
-            <RecordButton
-              key={run.id}
-              disabled={!context.views}
-              aria-current={selected === run.id || undefined}
-              onClick={({ currentTarget }) =>
-                context.views?.open(
-                  context.component.componentId,
-                  run.id,
-                  currentTarget,
-                )
-              }
-            >
-              <RecordSummary
-                title={<bdi>{title || run.id}</bdi>}
-                description={`${t(state)} · ${run.model.provider} · ${run.model.model}`}
-              />
-            </RecordButton>
-          ))}
-        </RecordGroup>
-        {!failures.length && !hasRuns && (
-          <Metadata>{t(runs.value ? "inboxEmpty" : "inboxChecking")}</Metadata>
-        )}
-      </PanelSection>
-      <PanelSection title={t("inboxProjects")}>
-        {projects.error !== undefined && (
-          <Metadata role="alert">{failureText(projects.error, t)}</Metadata>
-        )}
-        {projects.value?.map((project) => (
-          <Disclosure key={project.id}>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                {project.name}
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                <ProjectReview context={context} project={project.id} t={t} />
-              </Disclosure.Body>
-            </Disclosure.Content>
-          </Disclosure>
-        ))}
-        {projects.error === undefined &&
-          !projects.value?.length &&
-          (projects.value ? (
-            <Metadata>{t("inboxNoProjects")}</Metadata>
-          ) : (
-            <SkeletonList label={t("common.loading")} />
-          ))}
-      </PanelSection>
-    </Panel>
-  );
+function issueDescription(t: Translate, outcome: Outcome) {
+  const text = outcomeDetail(t, outcome);
+  return text && <RecordExcerpt>{text}</RecordExcerpt>;
 }
 
-function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
-  const read = useCallback(
-    async (signal: AbortSignal) => {
-      const page = await context.runtime.runs.list(
-        { rootRunId: runId },
-        signal,
-      );
-      const run = page.items.find((value) => value.id === runId);
-      if (!run) throw new Error("selected run is no longer present");
-      const session = await context.runtime.sessions.get(
-        asSessionId(run.sessionId),
-        signal,
-      );
-      return { run, session };
-    },
-    [context.runtime, runId],
-  );
-  const { value, error } = useInboxRead(context, runTopics, read);
-  if (error !== undefined)
-    return <Metadata role="alert">{failureText(error, t)}</Metadata>;
-  if (!value) return <SkeletonText label={t("common.loading")} />;
-  const { run, session } = value;
-  const state = runAttention(run.status, run.outcome?.kind);
-  const problem = outcomeDetail(t, run.outcome);
-  return (
-    <RecordGroup>
-      <RecordBody>
-        {session.card.session.title || session.card.session.id} · {run.id}
-      </RecordBody>
-      {state && <Metadata>{t(state)}</Metadata>}
-      {problem && <RecordBody>{problem}</RecordBody>}
-      <InboxSessionLink
-        context={context}
-        sessionId={run.sessionId}
-        label={t("inboxOpenSession")}
-        t={t}
-      />
-    </RecordGroup>
-  );
-}
-
-function ProjectReview({
+function PendingRequest({
   context,
-  project,
   t,
-}: InboxProps & { project: string }) {
-  const operations = useOperations(context);
-  const read = useCallback(
-    async (signal: AbortSignal) => {
-      const [claims, materials, background, revisions] = await Promise.all([
-        operations.ask("claims", { project }, signal),
-        operations.ask("materials", { project }, signal),
-        context.runtime.projects.background({ projectId: project }, signal),
-        operations.ask("works", { project }, signal),
-      ]);
-      const work = await Promise.all(
-        revisions.map(({ id, revision }) =>
-          operations.ask("work", { project, id, revision }, signal),
-        ),
-      );
-      return { claims, materials, background, work };
-    },
-    [context.runtime, operations, project],
-  );
-  const { value, error } = useInboxRead(context, researchTopics, read);
-  if (error !== undefined)
-    return <Metadata role="alert">{failureText(error, t)}</Metadata>;
-  if (!value) return <SkeletonText label={t("common.loading")} />;
-  const notices = researchNotices(project, value.claims, value.materials, t);
-  for (const work of value.work) {
-    if (!work.title) continue;
-    notices.push({
-      title: work.title,
-      status: t(
-        work.state === "current" ? "inboxWorkAccepted" : "inboxWorkRecheck",
-      ),
-      target: addressText({
-        projectId: project,
-        opened: { part: "works", id: work.id },
-      }),
-    });
-  }
+  locale,
+  request,
+  title,
+}: InboxProps & { request: Request; title?: string }) {
+  const { open, opening, failure } = useSessionOpener(context, t);
+  const { sessionId, runId, rootRunId, itemId, createdAt } = request;
   return (
     <>
-      {value.background.policy.paused && (
-        <Metadata>{t("inboxPaused")}</Metadata>
+      <RecordButton
+        ref={bequeathFocus}
+        disabled={!open || opening}
+        onClick={() =>
+          open?.(sessionId, {
+            request: { itemId, childRunId: runId === rootRunId ? null : runId },
+          })
+        }
+      >
+        <RecordSummary
+          title={<bdi>{requestLabel(request, t)}</bdi>}
+          time={
+            <time dateTime={createdAt}>{formatMoment(locale, createdAt)}</time>
+          }
+          description={
+            <bdi>
+              {title === undefined
+                ? sessionId
+                : title || t("common.untitledSession")}
+            </bdi>
+          }
+        />
+      </RecordButton>
+      {failure && <Notice status="warning">{failure.text}</Notice>}
+    </>
+  );
+}
+
+export function WorkspaceInbox(props: InboxProps) {
+  const { context, locale, t } = props;
+  const { views } = context;
+  const [selected, select] = useState<{
+    id: string;
+    row?: HTMLElement;
+    title?: string;
+  }>();
+  useLayoutEffect(
+    () =>
+      views?.subscribeTarget((id) =>
+        select((current) =>
+          current?.id === id ? current : id ? { id } : undefined,
+        ),
+      ),
+    [views],
+  );
+
+  const runs = useRuntimeSnapshot(
+    context,
+    [{ name: "sessions" }, { name: "runs" }, { name: "requests" }],
+    (signal) => readWorkInboxRuns(context.runtime, signal),
+  );
+  const { requests = [], issues = [], failures = [] } = runs.value ?? {};
+  const listed = issues.find(({ id }) => id === selected?.id);
+  const complete = runs.value && !failures.length && runs.error === undefined;
+  const title = t("workInboxTitle");
+
+  return (
+    <RecordPanel
+      label={title}
+      header={<PanelHeader title={title} />}
+      opened={
+        selected && {
+          id: selected.id,
+          row: selected.row,
+          title: listed
+            ? listed.title || t("common.untitledSession")
+            : selected.title || selected.id,
+          backLabel: t("back"),
+          onBack: () => {
+            select(undefined);
+            views?.replaceTarget?.(null);
+          },
+          children: (
+            <RunReview
+              {...props}
+              runId={selected.id}
+              gone={Boolean(complete && !listed)}
+            />
+          ),
+        }
+      }
+    >
+      <SnapshotStatus
+        snapshot={runs}
+        failed={t("inboxCheckIncomplete")}
+        t={t}
+      />
+      {failures.length > 0 && (
+        <Notice
+          status="warning"
+          title={t("inboxCheckIncomplete")}
+          action={{
+            label: t("common.retry"),
+            onClick: runs.reload,
+            isPending: runs.loading,
+          }}
+        >
+          {[
+            ...new Set(failures.map((failure) => failureText(failure, t))),
+          ].join(" ")}
+        </Notice>
       )}
-      <ResearchNoticeRows context={context} notices={notices} />
-      {!value.background.policy.paused && !notices.length && (
-        <Metadata>{t("inboxEmpty")}</Metadata>
+      {requests.length > 0 && (
+        <PanelSection title={t("inboxRequests")}>
+          <RecordGroup variant="list">
+            {requests.map(({ request, title }) => (
+              <PendingRequest
+                key={request.id}
+                {...props}
+                request={request}
+                title={title}
+              />
+            ))}
+          </RecordGroup>
+        </PanelSection>
+      )}
+      {issues.length > 0 && (
+        <PanelSection title={t("inboxRuns")}>
+          <RecordGroup variant="list">
+            {issues.map(({ id, state, title, at, outcome }) => (
+              <RecordButton
+                key={id}
+                ref={bequeathFocus}
+                onClick={({ currentTarget }) => {
+                  select({ id, row: currentTarget, title });
+                  views?.replaceTarget?.(id);
+                }}
+              >
+                <RecordSummary
+                  title={<bdi>{title || t("common.untitledSession")}</bdi>}
+                  status={
+                    <RecordMeta
+                      tone={outcome.kind === "lost" ? "warning" : "danger"}
+                    >
+                      {t(state)}
+                    </RecordMeta>
+                  }
+                  time={<time dateTime={at}>{formatMoment(locale, at)}</time>}
+                  description={issueDescription(t, outcome)}
+                />
+              </RecordButton>
+            ))}
+          </RecordGroup>
+        </PanelSection>
+      )}
+      {complete && !requests.length && !issues.length && (
+        <Metadata>{t("inboxRunsEmpty")}</Metadata>
+      )}
+      <ResearchInbox {...props} />
+    </RecordPanel>
+  );
+}
+
+function RunReview({
+  context,
+  t,
+  locale,
+  runId,
+  gone,
+}: InboxProps & { runId: string; gone: boolean }) {
+  const reading = useRuntimeSnapshot(context, [], async (signal) => {
+    const page = await context.runtime.runs.list({ rootRunId: runId }, signal);
+    return page.items.find(({ id }) => id === runId) ?? null;
+  });
+  const { open, opening, failure } = useSessionOpener(context, t);
+  const run = reading.value;
+  const state = runAttention(run?.outcome);
+  const problem = outcomeDetail(t, run?.outcome);
+  return (
+    <>
+      <SnapshotStatus snapshot={reading} failed={t("inboxRunUnread")} t={t} />
+      {(gone || run === null) && (
+        <Notice status="warning">{t("inboxRunGone")}</Notice>
+      )}
+      {run && (
+        <>
+          {!gone && open && (
+            <RecordActions>
+              <Button
+                size="sm"
+                variant="tertiary"
+                isPending={opening}
+                onClick={() => open(run.sessionId, { refreshHistory: true })}
+              >
+                {t("common.openSession")}
+              </Button>
+            </RecordActions>
+          )}
+          {failure && <Notice status="warning">{failure.text}</Notice>}
+          <RecordGroup>
+            {state && (
+              <RecordMeta
+                tone={run.outcome?.kind === "lost" ? "warning" : "danger"}
+              >
+                {t(state)}
+              </RecordMeta>
+            )}
+            {problem && <RecordBody>{problem}</RecordBody>}
+            {run.outcome?.kind === "lost" && run.outcome.detail && (
+              <RecordBody>{run.outcome.detail}</RecordBody>
+            )}
+          </RecordGroup>
+          <Facts
+            layout="rows"
+            values={[
+              [
+                t("inboxStarted"),
+                formatMoment(locale, run.createdAt, "second"),
+              ],
+              [
+                t("inboxFinished"),
+                run.finishedAt &&
+                  formatMoment(locale, run.finishedAt, "second"),
+              ],
+              [t("inboxActive"), formatDuration(locale, Number(run.activeMs))],
+              [
+                t("inboxModel"),
+                [run.model.provider, run.model.model].join(" · "),
+              ],
+              [t("inboxRunId"), run.id],
+            ]}
+          />
+        </>
       )}
     </>
   );

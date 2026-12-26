@@ -89,6 +89,7 @@ import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
+import { visualWorkInbox } from "./workInboxSnapshot";
 import { VisualResearch, type VisualResearchState } from "./researchArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
 import { visualCheckout, VisualWorktrees } from "./worktreeSnapshot";
@@ -425,6 +426,7 @@ export function createVisualRuntimeTransport(
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
     nativeSessions?: VisualNativeSessionState;
+    workInbox?: boolean;
     research?: VisualResearchState;
     background?: VisualBackgroundState;
   } = {},
@@ -495,6 +497,7 @@ export function createVisualRuntimeTransport(
   const nativeSessions = new VisualNativeSessions(configuration.nativeSessions, () =>
     publish("contribution", VISUAL_NATIVE_SESSIONS_BINDING),
   );
+  const inbox = configuration.workInbox ? visualWorkInbox(snapshot) : undefined;
   const research = new VisualResearch(configuration.research, () =>
     publish("contribution", VISUAL_RESEARCH_BINDING),
   );
@@ -541,6 +544,11 @@ export function createVisualRuntimeTransport(
       if (!backend) throw new Error(`Visual plugin has no response for "${call.operation}"`);
       return { output: await backend.call(call) };
     }
+    if (inbox && request.method === "runs.list") {
+      const { rootRunId } = request.params as ListRunsRequest;
+      if (!rootRunId) throw new Error("The inbox records only individual run reads");
+      return { items: inbox.runs.filter((run) => run.id === rootRunId) };
+    }
     if (fileWatch && request.method === "runs.list") {
       const { sessionId } = request.params as ListRunsRequest;
       if (sessionId === "session-deleted")
@@ -561,7 +569,9 @@ export function createVisualRuntimeTransport(
         plugins,
         skills,
         sessionCatalog:
-          configuration.sessionCatalog ?? (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
+          configuration.sessionCatalog ??
+          inbox?.sessions ??
+          (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
         worktrees,
         readDiff,
       },

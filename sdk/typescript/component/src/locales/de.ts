@@ -34,6 +34,20 @@ export const de: Record<string, string> = {
   "common.openSession": "Sitzung öffnen",
   "common.sessionMissing": "Diese Sitzung ist nicht mehr verfügbar.",
   "common.untitledSession": "Neue Sitzung",
+  "common.loss.restart":
+    "Die Runtime wurde beendet, während dieser Lauf aktiv war, daher wurde sein Ergebnis nicht gespeichert.",
+  "common.loss.isolatedWorkspace":
+    "Der isolierte Arbeitsbereich dieses Laufs übersteht keinen Neustart.",
+  "common.loss.workspaceUnavailable":
+    "Der Arbeitsbereich dieses Laufs ist nicht mehr verfügbar.",
+  "common.loss.otherBuild":
+    "Dieser Lauf wartete in einem Zustand, den eine andere Runtime-Version geschrieben hat.",
+  "common.loss.waitingStateUnavailable":
+    "Der Wartezustand dieses Laufs konnte nicht wiederhergestellt werden.",
+  "common.loss.configurationChanged":
+    "Die Konfiguration dieses Laufs hat sich geändert, während er wartete.",
+  "common.loss.unresolvedEffects": "Das Ergebnis einer Aktion ist unbekannt.",
+  "common.loss.unresolvedModelCall": "Die Modellantwort ist unbestätigt.",
   "common.image.view": "Bild anzeigen",
   "common.image.close": "Bildvorschau schließen",
   "common.image.fit": "Bild einpassen",

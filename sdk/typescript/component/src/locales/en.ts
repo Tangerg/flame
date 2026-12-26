@@ -33,6 +33,20 @@ export const en: Record<string, string> = {
   "common.openSession": "Open session",
   "common.sessionMissing": "This session is no longer available.",
   "common.untitledSession": "New session",
+  "common.loss.restart":
+    "The Runtime stopped while this run was active, so its result wasn’t saved.",
+  "common.loss.isolatedWorkspace":
+    "This run’s isolated workspace doesn’t survive a restart.",
+  "common.loss.workspaceUnavailable":
+    "This run’s workspace is no longer available.",
+  "common.loss.otherBuild": "This request can’t resume after a version change.",
+  "common.loss.waitingStateUnavailable":
+    "The pending request couldn’t be restored.",
+  "common.loss.configurationChanged":
+    "This run’s configuration changed while it was waiting.",
+  "common.loss.unresolvedEffects": "The result of an action is unknown.",
+  "common.loss.unresolvedModelCall":
+    "We couldn’t confirm whether the model finished responding.",
   "common.image.view": "View image",
   "common.image.close": "Close image preview",
   "common.image.fit": "Fit image",

@@ -28,7 +28,7 @@ function outcomeProblems(outcome: Outcome | undefined, t: Translate) {
     case "canceled":
       return [outcome.detail];
     case "lost":
-      return [t(`loss.${outcome.lossReason}`), outcome.detail];
+      return [t(`common.loss.${outcome.lossReason}`), outcome.detail];
     default:
       return [];
   }

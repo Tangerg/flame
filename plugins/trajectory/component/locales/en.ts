@@ -54,18 +54,6 @@ export const en: Record<string, string> = {
   "state.canceled": "Canceled",
   "state.lost": "Lost",
   "state.unknown": "Outcome unknown",
-  "loss.restart":
-    "The Runtime stopped while this run was active, so its result wasn’t saved.",
-  "loss.isolatedWorkspace":
-    "This run’s isolated workspace doesn’t survive a restart.",
-  "loss.workspaceUnavailable": "This run’s workspace is no longer available.",
-  "loss.otherBuild": "This request can’t resume after a version change.",
-  "loss.waitingStateUnavailable": "The pending request couldn’t be restored.",
-  "loss.configurationChanged":
-    "This run’s configuration changed while it was waiting.",
-  "loss.unresolvedEffects": "The result of an action is unknown.",
-  "loss.unresolvedModelCall":
-    "We couldn’t confirm whether the model finished responding.",
   "image.alt": "Recorded {{mime}} image",
   "fact.settlement": "Marked unknown",
   "fact.active": "Time at work",

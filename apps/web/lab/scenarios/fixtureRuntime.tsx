@@ -305,6 +305,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualNativeSessionState(requested) ? requested : undefined;
     };
 
+    const inbox = workspaceState === "dock-work-inbox";
+    const emptyInbox = inbox && query.get("inbox") === "empty";
+
     const requestedResearch = () => {
       const requested = query.get("research");
       return isVisualResearchState(requested) ? requested : undefined;
@@ -333,7 +336,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         scheduleCommand: requestedScheduleCommand(),
         pullRequests: requestedPullRequests(),
         nativeSessions: requestedNativeSessions(),
-        research: requestedResearch(),
+        workInbox: inbox && !emptyInbox,
+        research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
         modelFacts:
           workspaceState === "dock-schedules-models"
@@ -435,7 +439,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           import("./VisualWorkspaceFixture"),
           import("./installVisualWorkspaceFixture"),
         ]);
-        const agentState = query.get("agent-state");
+        const agentState = query.get("agent-state") ?? (inbox && !emptyInbox ? "question" : null);
         const runtimeInput = visualWorkspaceRuntime(
           workspaceState,
           isVisualAgentState(agentState) ? agentState : undefined,

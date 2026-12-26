@@ -58,9 +58,15 @@ for typed requests. A shared text import can use the following input.
    a new acceptance. Use the `review-research-evidence` Skill to reuse a
    reviewed method and inspect competing evidence.
 
-**Work inbox** shows pending decisions and execution issues across Sessions.
-A partial scan retains earlier results and reports incomplete coverage.
-Open the original Session or child transcript to respond.
+**Work inbox** shows open requests and the latest failed, timed-out or lost
+root Run of each idle Session. Starting new work takes the previous issue
+out of the inbox. Open a request to answer in its Session or child transcript.
+Open a Run to see its timing, model and failure details. A partial read keeps
+the entries already found and offers a retry.
+
+Each project shows how many conclusions, PDF pages and deliverables need
+review. Open a project to inspect those items. Accepted deliverables that are
+still current stay in **Project research**.
 
 ## Retrieval and recovery
 

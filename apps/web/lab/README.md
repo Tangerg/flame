@@ -18,6 +18,10 @@ captured link:
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
+  question, failed runs and project reviews. Open a run and return with Escape.
+  Follow a review into the project and back. Use `&target=run-export` for a direct
+  link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the
@@ -75,8 +79,8 @@ captured link:
   The source index still identifies A and the comparison follows the selection.
   Reset to B and verify the same results after reflow. Try `&stream` and a
   narrow viewport with enlarged text. In `teams` inspect the grouped
-  rows. Blue covers 12 hours from indices 0 and 2, Red covers 6 from index
-  1. Change the day count and submit one team. Only the selected team name
+  rows. Blue covers 12 hours from indices 0 and 2, Red covers 6 from index 1.
+  Change the day count and submit one team. Only the selected team name
   and updated hours should be sent.
 - In `samples`, check both endpoints at 18 and a zero at the center. Increase
   the scale to 3 and check the peak, delta and table at 27, +18 and 27.
@@ -225,10 +229,10 @@ release. Stop its workers and remove the disposable profile and app afterward.
 
 ## Design comparisons
 
-| Inspect | Lab example | Production owner |
-| --- | --- | --- |
-| Separate selection from commands | Foundation `select` and `dropdown` | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx) |
-| Read or open a record | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx) |
-| Confirm changes and return focus | Foundation `modal` | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
-| Handle waiting input and streaming changes | Agent `question` and `long-content` fixtures | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx) |
-| Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports` | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md) |
+| Inspect                                          | Lab example                                          | Production owner                                                                                                                                |
+| ------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Separate selection from commands                 | Foundation `select` and `dropdown`                   | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                     |
+| Read or open a record                            | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                              |
+| Confirm changes and return focus                 | Foundation `modal`                                   | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
+| Handle waiting input and streaming changes       | Agent `question` and `long-content` fixtures         | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx)                                                                        |
+| Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports`     | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                         |

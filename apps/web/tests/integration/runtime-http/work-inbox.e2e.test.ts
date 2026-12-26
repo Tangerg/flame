@@ -3,11 +3,11 @@ import { expect, it } from "vitest";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
-import { awaitRun, within } from "./observation";
+import { answerText, awaitRun, waitingSet, within } from "./observation";
 
 const fixture = useRuntimeFixture("work-inbox", { packages: ["providers"] });
 
-it("reports older failed runs by session title and distinguishes an incomplete scan", async () => {
+it("keeps pending questions and the latest failure per session across inbox pages", async () => {
   const runtime = fixture.client;
   const signal = new AbortController().signal;
   await expect(readWorkInboxRuns(runtime, signal)).resolves.toEqual({
@@ -29,14 +29,17 @@ it("reports older failed runs by session title and distinguishes an incomplete s
   await awaitRun(fixture.client, failed);
   fixture.providerGate = undefined;
 
-  const newer = await runtime.sessions.create({ workspaceId: fixture.workspaceId });
+  const newer = await runtime.sessions.create({
+    title: "Release review",
+    workspaceId: fixture.workspaceId,
+  });
   const sessionId = asSessionId(newer.card.session.id);
   const opening = await runtime.runs.start({
     target: await fixture.startTarget(sessionId),
     input: [{ kind: "text", text: "Reply briefly." }],
   });
   await awaitRun(fixture.client, opening);
-  // Fork the committed turn to fill both catalogs with distinct Sessions and Runs.
+  // Keep the failed session off the first page.
   const fromRunId = asRunId(opening.runId);
   for (let index = 1; index < 100; index += 1) {
     const review = await runtime.history.preview({
@@ -52,20 +55,13 @@ it("reports older failed runs by session title and distinguishes an incomplete s
     await runtime.history.fork(review);
   }
 
-  const first = await runtime.runs.list({ status: ["finished"] }, signal);
-  expect(first.items).toHaveLength(50);
-  expect(first.next).toBeTruthy();
-  expect(first.items.every((run) => run.outcome?.kind === "completed")).toBe(true);
-  const sessionPage = await runtime.sessions.list({}, signal);
-  expect(sessionPage.next).toBeTruthy();
-  expect(sessionPage.items.some(({ session: { id } }) => id === session.card.session.id)).toBe(
-    false,
-  );
   await expect(readWorkInboxRuns(runtime, signal)).resolves.toMatchObject({
     requests: [],
     issues: [
       {
-        run: { id: failed.runId, outcome: { kind: "failed" } },
+        id: failed.runId,
+        outcome: { kind: "failed" },
+        at: expect.any(String),
         state: "inboxFailed",
         title,
       },
@@ -73,20 +69,51 @@ it("reports older failed runs by session title and distinguishes an incomplete s
     failures: [],
   });
 
+  const waiting = await runtime.runs.start({
+    target: await fixture.startTarget(sessionId),
+    input: [{ kind: "text", text: "E2E_HITL ask before continuing." }],
+  });
+  const set = await waitingSet(runtime, waiting);
+  const question = { title: "Release review", request: set.requests[0] };
+  await expect(readWorkInboxRuns(runtime, signal)).resolves.toMatchObject({
+    requests: [question],
+    issues: [{ id: failed.runId }],
+    failures: [],
+  });
+
+  const sessionPage = await runtime.sessions.list({}, signal);
+  expect(sessionPage.next).toBeTruthy();
+  expect(sessionPage.items.some(({ session: { id } }) => id === session.card.session.id)).toBe(
+    false,
+  );
   const disconnectedPage = fixture.createRuntimeClient(async (input, init) => {
     const request = JSON.parse(String(init?.body)) as {
       method: string;
       params: { cursor?: string };
     };
-    if (request.method === "runs.list" && request.params.cursor === first.next)
-      throw new Error("connection interrupted on the next run page");
+    if (request.method === "sessions.list" && request.params.cursor === sessionPage.next)
+      throw new Error("connection interrupted on the next session page");
     return fetch(input, init);
   });
   try {
     const partial = await readWorkInboxRuns(disconnectedPage, signal);
+    expect(partial.requests).toMatchObject([question]);
     expect(partial.issues).toEqual([]);
     expect(partial.failures).toHaveLength(1);
   } finally {
     await disconnectedPage.close();
   }
+
+  await runtime.runs.respond(answerText(set, "Yes"));
+  await awaitRun(runtime, waiting);
+  const retry = await runtime.runs.start({
+    target: await fixture.startTarget(asSessionId(session.card.session.id)),
+    input: [{ kind: "text", text: "Retry the earlier task." }],
+  });
+  await awaitRun(runtime, retry);
+  await expect(readWorkInboxRuns(runtime, signal)).resolves.toEqual({
+    requests: [],
+    issues: [],
+    failures: [],
+  });
 }, 60_000);

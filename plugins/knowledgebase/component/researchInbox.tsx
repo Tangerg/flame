@@ -1,27 +1,34 @@
+import { Fragment } from "react";
 import {
-  useSessionOpener,
-  type WorkbenchContext,
-  type ComponentSessionOpenOptions,
+  contributionTopic,
+  SnapshotStatus,
+  useRuntimeSnapshot,
   type Translate,
+  type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
-  Button,
+  bequeathFocus,
+  Disclosure,
+  ListRow,
+  Metadata,
   Notice,
+  PanelSection,
   RecordButton,
+  RecordExcerpt,
   RecordGroup,
+  RecordMeta,
   RecordSummary,
 } from "@flame/ui";
 import { addressText, RESEARCH_VIEW } from "./address";
-import type { Claim, Material } from "./operations";
+import { useOperations } from "./operations";
+import { refusalText } from "./refusals";
+import { readLists, type Lists } from "./useLists";
 
-type ResearchNotice = { target: string; title: string; status?: string };
-
-export function researchNotices(
+function researchNotices(
   projectId: string,
-  claims: readonly Claim[],
-  materials: readonly Material[],
+  { claims, materials, works }: Lists,
   t: Translate,
-): ResearchNotice[] {
+) {
   return [
     ...claims
       .filter(({ state }) => state !== "current")
@@ -40,68 +47,167 @@ export function researchNotices(
         status: t("inboxGap", { page }),
       })),
     ),
+    ...works
+      .filter(({ state }) => state === "recheck")
+      .map(({ id, title }) => ({
+        target: addressText({ projectId, opened: { part: "works", id } }),
+        title: title || t("work.withheld"),
+        status: title ? t("inboxWorkRecheck") : t("work.withheld.why"),
+      })),
   ];
 }
 
-export function ResearchNoticeRows({
+export function ResearchInbox({
   context,
-  notices,
-}: {
-  context: WorkbenchContext;
-  notices: ResearchNotice[];
-}) {
-  return (
-    <RecordGroup variant="list" hidden={!notices.length}>
-      {notices.map(({ target, title, status }) => (
-        <RecordButton
-          key={target}
-          disabled={!context.views}
-          onClick={(event) =>
-            context.views?.open(RESEARCH_VIEW, target, event.currentTarget)
-          }
-        >
-          <RecordSummary title={title} description={status} />
-        </RecordButton>
-      ))}
-    </RecordGroup>
-  );
-}
-
-export function InboxSessionLink({
-  context,
-  sessionId,
-  label,
-  description,
-  request,
+  locale,
   t,
 }: {
   context: WorkbenchContext;
-  sessionId: string;
-  label: string;
-  description?: string;
-  request?: ComponentSessionOpenOptions["request"];
+  locale: string;
   t: Translate;
 }) {
-  const session = useSessionOpener(context, t);
-  const open = () =>
-    session.open?.(sessionId, request ? { request } : { refreshHistory: true });
+  const operations = useOperations(context);
+  const research = useRuntimeSnapshot(
+    context,
+    [{ name: "projects" }, contributionTopic(context)],
+    async (signal) => {
+      const projects = await context.runtime.projects
+        .list({ archived: false }, signal)
+        .autoPagingToArray();
+      const rows = [];
+      for (const { id, name } of projects) {
+        try {
+          const lists = await readLists(operations, id, locale, signal);
+          rows.push({
+            id,
+            name,
+            notices: researchNotices(id, lists, t),
+            unread: lists.unread,
+          });
+        } catch (error) {
+          signal.throwIfAborted();
+          rows.push({ id, name, notices: [], unread: [error] });
+        }
+      }
+      return rows;
+    },
+    locale,
+  );
+  const projects = research.value ?? [];
+  const background = useRuntimeSnapshot(
+    context,
+    projects.length ? [{ name: "background" }] : [],
+    async (signal) => {
+      const paused = new Set<string>();
+      for (const { id } of projects) {
+        const { policy } = await context.runtime.projects.background(
+          { projectId: id, limit: 1 },
+          signal,
+        );
+        if (policy.paused) paused.add(id);
+      }
+      return paused;
+    },
+    JSON.stringify(projects.map(({ id }) => id)),
+  );
   return (
-    <>
-      {description ? (
-        <RecordButton disabled={!session.open} onClick={open}>
-          <RecordSummary
-            title={<bdi>{label}</bdi>}
-            description={<bdi>{description}</bdi>}
-          />
-        </RecordButton>
-      ) : (
-        <Button disabled={!session.open} onClick={open} variant="ghost">
-          {label}
-        </Button>
+    <PanelSection title={t("inboxProjects")}>
+      <SnapshotStatus
+        snapshot={research}
+        failed={t("inboxCheckIncomplete")}
+        explain={refusalText}
+        t={t}
+      />
+      {background.error !== undefined && (
+        <SnapshotStatus
+          snapshot={background}
+          failed={t("inboxCheckIncomplete")}
+          t={t}
+        />
       )}
-      {session.failure && (
-        <Notice status="warning">{session.failure.text}</Notice>
+      {research.value?.length === 0 && (
+        <Metadata>{t("inboxNoProjects")}</Metadata>
       )}
-    </>
+      <RecordGroup variant="list" hidden={!projects.length}>
+        {projects.map(({ id, name, notices, unread }) => {
+          const paused = background.value?.has(id);
+          const summary = (
+            <RecordSummary
+              title={<bdi>{name}</bdi>}
+              status={
+                <RecordMeta>
+                  {notices.length > 0 && (
+                    <RecordMeta tone="warning">
+                      {t("inboxReview", { count: notices.length })}
+                    </RecordMeta>
+                  )}
+                  {paused && (
+                    <RecordMeta tone="warning">{t("inboxPaused")}</RecordMeta>
+                  )}
+                  {!notices.length &&
+                    !unread.length &&
+                    !paused &&
+                    t("inboxClear")}
+                </RecordMeta>
+              }
+            />
+          );
+          return (
+            <Fragment key={id}>
+              {notices.length ? (
+                <ListRow>
+                  <Disclosure summary={summary}>
+                    <RecordGroup variant="list">
+                      {notices.map(({ target, title, status }) => (
+                        <RecordButton
+                          key={target}
+                          ref={bequeathFocus}
+                          disabled={!context.views}
+                          onClick={({ currentTarget }) =>
+                            context.views?.open(
+                              RESEARCH_VIEW,
+                              target,
+                              currentTarget,
+                            )
+                          }
+                        >
+                          <RecordSummary
+                            title={<RecordExcerpt>{title}</RecordExcerpt>}
+                            description={status}
+                          />
+                        </RecordButton>
+                      ))}
+                    </RecordGroup>
+                  </Disclosure>
+                </ListRow>
+              ) : (
+                <RecordButton
+                  ref={bequeathFocus}
+                  disabled={!context.views}
+                  onClick={({ currentTarget }) =>
+                    context.views?.open(RESEARCH_VIEW, id, currentTarget)
+                  }
+                >
+                  {summary}
+                </RecordButton>
+              )}
+              {unread.length > 0 && (
+                <Notice
+                  status="warning"
+                  title={t("inboxCheckIncomplete")}
+                  action={{
+                    label: t("common.retry"),
+                    onClick: research.reload,
+                    isPending: research.loading,
+                  }}
+                >
+                  {refusalText(unread[0], t)}
+                </Notice>
+              )}
+            </Fragment>
+          );
+        })}
+      </RecordGroup>
+    </PanelSection>
   );
 }
