@@ -252,8 +252,8 @@ ways:
 The command stays `unconfirmed` while the installation cannot answer, for
 example while it is disabled. It never prevents an update or removal of the
 plugin. A recorded end stays final. A later read can report
-`result_unavailable` when the provider no longer holds the matching body. A
-different installed server cannot look up or retire a delegated key. The host
+`result_unavailable` when the provider no longer holds the matching body.
+Another plugin cannot look up or retire a delegated key. The host
 can recover a departed component's decision without its result, diagnostics or
 private references.
 Check `body.state` before consuming `decision`. A redacted or expired body
@@ -463,8 +463,7 @@ Pass `previews: false` to omit them.
 Mutable catalog cursors retain the first page's ordered range of IDs. Each
 continuation rechecks membership, visibility and current values. Follow
 `next` even on an empty page. IDs sort in ascending order unless the
-catalog has its own ordering. The MCP connector orders servers by origin
-and identity. Guidance files follow the admitted cascade. A trajectory
+catalog has its own ordering. Guidance files follow the admitted cascade. A trajectory
 cursor keeps the original evidence snapshot for its history.
 
 `runtime.watch` invalidates catalog topics separately. Subscribe before
@@ -478,14 +477,14 @@ does not imply another change. `plugins` concerns installations, `bindings`
 concerns candidate and selection changes, and each domain publishes its own
 catalog changes. A contribution subscription stays bound to its captured
 installation, release and contribution. Runtime rechecks that endpoint
-on an affected server or installation change even without a component.
-Unrelated component events do not revoke it. A server that connects or ends
-invalidates `mcp`.
+when the installation changes, even without a component.
+Unrelated component events do not revoke it. `mcp` concerns the servers that the
+user connected, and `backends` the programs of enabled plugins.
 A backend that stops being reachable, or becomes reachable after it turned a
 call away, also invalidates the catalogs that resolve one of its roles, such
 as `models`. Whatever changes `tools.list` invalidates `tools`: the Tools that
-a server publishes, turning a Tool on or off, and the workflow or skill sources
-that supply built-in tools.
+a plugin or an MCP server offers, turning a Tool on or off, and the workflow or
+skill sources that supply built-in tools.
 Listing the tools queries skill discovery without recording a Run capture. Changes to approval
 rules and the authority those rules describe invalidate `policy`. A feedback
 role change leaves the Item evidence digest,
@@ -567,20 +566,25 @@ automatically. While a rollback is `restoring`, the session takes no other
 work. It always ends as `committed` or `failed`.
 
 `history.export` freezes an idle session and returns a content reference.
-The `archive` format (`flame.session`, revision `flame.archive.4`) contains
-the complete continuation graph. It retains item-specific fields, proposals,
-citations and usage evidence needed by the original owners. A Plan keeps its
+The `archive` format (`flame.session`) contains the complete continuation
+graph. It retains item-specific fields, proposals, citations and usage evidence
+needed by the original owners. A Plan keeps its
 recorded author, which the destination need not have installed. Portable model
 messages omit private reasoning text without changing the local conversation,
 message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
-Run `steps` and `activeMs` carry execution measurements. An Item can carry its closed
-question `fields`, Plan `proposal`, block-indexed `citations` or compaction
+Run `activeMs` and `contextTokens` carry execution measurements. An Item can carry its
+closed question `fields`, Plan `proposal`, block-indexed `citations` or compaction
 `droppedMessages`. Omitted optional evidence adds no new activity or links. The selected
 [Trajectory renderer](../plugins/trajectory/README.md) uses that graph for
 Markdown. The `trajectory` format is evidence for inspection only. It admits
 up to 100,000 source records and 64 MiB of stored input. Oversize exports
 produce no partial document.
+
+The `revision` of both documents is the Protocol version of the Runtime that
+wrote them. An archive is readable when it satisfies the current contract. One
+that does not is `archive_revision` when another version wrote it, otherwise
+`archive_invalid`.
 
 Stage archive bytes as `restore` content. `history.previewRestore` verifies
 the digest, archive, destination workspace and identity constraints.

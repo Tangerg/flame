@@ -68,7 +68,7 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	d := bindDeliverables(r, poMCPActivate(r, filepath.Join(firstPartyPackages, "deliverables")))
-	waitCallContributorState(t, r, d.deliverablesID, protocol.MCPServerReady)
+	r.awaitBackend(d.deliverablesID, protocol.BackendRunning)
 	content := `{"title":"Runtime deliverable","blocks":[{"type":"paragraph","runs":[{"text":"Retained original content"}]}]}`
 	input := map[string]any{"title": "Runtime deliverable", "format": "docx", "contentJSON": content, "provenance": map[string]any{"sources": []any{}, "assumptions": []any{}, "units": "", "reproduction": "Isolated public Runtime fixture"}}
 	var first nativeRevision
@@ -174,7 +174,7 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		t.Fatal("download did not preserve the exact native revision")
 	}
 	d.runtime = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, d.runtime, d.deliverablesID, protocol.MCPServerReady)
+	d.runtime.awaitBackend(d.deliverablesID, protocol.BackendRunning)
 	if d.nativeCall("create", input, fixtureCommandKey("original-deliverable"), nil) != created {
 		t.Fatal("original creation receipt changed")
 	}

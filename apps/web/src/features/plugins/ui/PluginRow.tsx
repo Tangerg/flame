@@ -14,15 +14,17 @@ import {
   Switch,
 } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
+import type { BackendState } from "@flame/runtime-client/wire";
 import type { PluginError } from "@/extensions/errors";
 import type { PackageOperations } from "@/features/plugins/adapters/packages";
 import {
   DISTRIBUTION,
+  restartBackend,
   setPluginEnabled,
   stageRelease,
 } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
-import { useLocale, useT } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { CommandNotice } from "./CommandNotice";
 import { PluginDetails } from "./PluginDetails";
@@ -58,24 +60,35 @@ function waitingUpdate({ installation }: ListedPlugin) {
   return { choice: { catalogId: DISTRIBUTION, entryId, sha256: distributionDigest } };
 }
 
-function PluginProblems({ plugin }: { plugin: ListedPlugin }) {
+function PluginProblem({
+  plugin,
+  backend,
+  onRestart,
+}: {
+  plugin: ListedPlugin;
+  backend: BackendState | undefined;
+  onRestart: (() => void) | undefined;
+}) {
   const t = useT();
-  const locale = useLocale();
-  const { realization, unavailableBackends } = plugin.installation;
+  const { realization } = plugin.installation;
   if (realization === "unavailable")
     return <Notice status="danger">{t("plugins.problem.files")}</Notice>;
-  if (!unavailableBackends.length) return null;
+  if (realization === "unsupported")
+    return <Notice status="danger">{t("plugins.problem.unsupported")}</Notice>;
+  if (backend !== "failed") return null;
   return (
-    <Notice status="danger">
-      {t("plugins.problem.program", {
-        name: new Intl.ListFormat(locale).format(unavailableBackends),
-      })}
+    <Notice
+      status="danger"
+      action={onRestart && { label: t("plugins.restart"), onClick: onRestart }}
+    >
+      {t("plugins.problem.stopped")}
     </Notice>
   );
 }
 
 export function PluginRow({
   plugin,
+  backend,
   operations,
   command,
   errors,
@@ -89,6 +102,8 @@ export function PluginRow({
   onTask,
 }: {
   plugin: ListedPlugin;
+  /** How its program is doing, if it has one and is enabled. */
+  backend: BackendState | undefined;
   operations: PackageOperations;
   command: CommandState | undefined;
   /** What went wrong in its views. */
@@ -112,7 +127,8 @@ export function PluginRow({
   const held = isHeld(command) || operations.signal.aborted;
   const update = waitingUpdate(plugin);
   const actions = t("plugins.actions", { name });
-  const configurable = release.inputs.length + release.servers.length + release.skills.length > 0;
+  const configurable = release.inputs.length + release.skills.length > 0;
+  const restart = () => void restartBackend(operations, installation);
   const setEnabled = (next: boolean) => {
     if (next && missingSettings(installation).length) return onTask("enable", toggle.current!);
     return setPluginEnabled(operations, installation, next);
@@ -191,6 +207,11 @@ export function PluginRow({
                       {t("plugins.configure")}
                     </Dropdown.Item>
                   )}
+                  {(backend === "running" || backend === "failed") && (
+                    <Dropdown.Item disabled={held} onAfterClose={restart}>
+                      {t("plugins.restart")}
+                    </Dropdown.Item>
+                  )}
                   <Dropdown.Item
                     disabled={held}
                     onAfterClose={() => onTask("replace", menu.current!)}
@@ -228,7 +249,7 @@ export function PluginRow({
             {t("plugins.installed.next")}
           </Notice>
         )}
-        <PluginProblems plugin={plugin} />
+        <PluginProblem plugin={plugin} backend={backend} onRestart={held ? undefined : restart} />
         <Disclosure.Content>
           <Disclosure.Body>
             <PluginDetails plugin={plugin} operations={operations} errors={errors} isHeld={held} />

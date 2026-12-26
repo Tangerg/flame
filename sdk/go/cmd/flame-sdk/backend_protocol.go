@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/contractgen"
@@ -24,11 +25,12 @@ type backendProtocolConstants struct {
 	ContractProtocol string `json:"contractProtocol"`
 	PortableProtocol string `json:"portableProtocol"`
 	NodeTarget       string `json:"nodeTarget"`
-	UnitPrefix       string `json:"unitPrefix"`
+	UnitID           string `json:"unitId"`
 	HostImport       string `json:"hostImport"`
 	ReceiptsExport   string `json:"receiptsExport"`
 	ToolsExport      string `json:"toolsExport"`
 	FailedCode       string `json:"failedCode"`
+	NameVariable     string `json:"nameVariable"`
 }
 
 func runBackendProtocol(args []string) error {
@@ -64,11 +66,12 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		ContractProtocol: plugincontract.Protocol,
 		PortableProtocol: frame.CapabilityProtocol,
 		NodeTarget:       "node" + strings.Split(node.Version, ".")[0],
-		UnitPrefix:       string(backend.UnitID("")),
+		UnitID:           string(backend.UnitID),
 		HostImport:       backend.HostImport,
 		ReceiptsExport:   backend.ReceiptsExport,
 		ToolsExport:      backend.ToolsExport,
 		FailedCode:       plugin.FailedCode,
+		NameVariable:     process.NameVariable,
 	}
 	imports, importErr := backend.FixedImports()
 	exports, exportErr := backend.FixedExports()

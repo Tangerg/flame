@@ -44,7 +44,7 @@ func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
 			}
 			write(f.cfg.skillsUserDir, personal)
 			installed := poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
-			waitCallContributorState(t, f.poMCPRuntime, installed.ID, protocol.MCPServerReady)
+			f.awaitBackend(installed.ID, protocol.BackendRunning)
 			run := f.start()
 			awaitBoundary(t, run.events, "the question")
 			question := f.pendingRequest(run.id, protocol.RequestQuestion)

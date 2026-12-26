@@ -27,7 +27,7 @@ type interactionCheckpointPayloadWire struct {
 	Composition     interactionCompositionWire                         `json:"composition"`
 	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
 	Options         *corechat.Options                                  `json:"options"`
-	ToolCalls       []toolCallCaptureWire                              `json:"toolCalls,omitempty"`
+	ToolCalls       []recoverableToolCallWire                          `json:"toolCalls,omitempty"`
 	Handoff         *interactionHandoffWire                            `json:"handoff"`
 	Instructions    string                                             `json:"instructions"`
 	Contexts        map[scoperun.ProcessID]interactionModelContextWire `json:"contexts,omitempty"`

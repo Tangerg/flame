@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -79,13 +80,15 @@ func registerToolValues(s *Shapes) {
 		{Field: "name", Kind: ConstraintPattern, Value: tool.ModelNamePattern()},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ToolSwitch](), Rules: []ConditionalRule{
-		{AllowedValues: []AllowedValueSet{{Field: "tool.origin", Values: []string{string(protocol.ToolMCP)}}}},
+		{AllowedValues: []AllowedValueSet{{Field: "tool.origin", Values: []string{string(protocol.ToolPlugin), string(protocol.ToolMCP)}}}},
 	}})
 	s.union(UnionSpec{Discriminator: "origin", GoType: typeOf[protocol.ToolID](), Variants: []VariantSpec{
-		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "version", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
-		{Tag: string(protocol.ToolMCP), Required: []string{"name", "version", "fingerprint", "serverId"}},
+		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
+		{Tag: string(protocol.ToolPlugin), Required: []string{"installationId", "name", "fingerprint"}},
+		{Tag: string(protocol.ToolMCP), Required: []string{"server", "name", "fingerprint"}},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ToolID](), Constraints: []FieldConstraint{
-		{Field: "name", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "serverId", Kind: ConstraintNonEmpty}, {Field: "fingerprint", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
+		{Field: "installationId", Kind: ConstraintPattern, Value: identity.InstallationIDPattern()}, mcpServerName("server"),
+		{Field: "name", Kind: ConstraintNonEmpty}, {Field: "fingerprint", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
 	}})
 }

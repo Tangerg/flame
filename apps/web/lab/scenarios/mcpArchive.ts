@@ -17,7 +17,6 @@ import type {
   TestMCPServerRequest,
   UpdateMCPServerRequest,
 } from "@flame/runtime-client/wire";
-import { VISUAL_MEMORY_BINDING, VISUAL_SCHEDULES_BINDING } from "./componentSnapshots";
 import type { RecordedTool, VisualTools } from "./toolArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
@@ -38,9 +37,6 @@ const PROGRAMS: readonly Executable[] = [
 ];
 
 const server = (name: string, connection: MCPConnection, about: Partial<MCPServer>): MCPServer => ({
-  id: `user:${name}`,
-  origin: "user",
-  editable: true,
   enabled: true,
   name,
   description: "",
@@ -49,17 +45,6 @@ const server = (name: string, connection: MCPConnection, about: Partial<MCPServe
   connection,
   state: "disconnected",
   ...about,
-});
-
-const installed = (
-  name: string,
-  { installationId, release }: typeof VISUAL_MEMORY_BINDING,
-): MCPServer => ({
-  ...server(name, { transport: "stdio", executable: PROGRAMS[0]! }, { state: "ready" }),
-  id: `installation:${installationId}:${name}`,
-  origin: "installation",
-  editable: false,
-  release: { installationId, release },
 });
 
 const SIGN_IN_REQUIRED = {
@@ -101,26 +86,8 @@ const DIRECTORY: readonly MCPServer[] = [
     { transport: "stdio", executable: PROGRAMS[1]! },
     { enabled: false, state: "disabled" },
   ),
-  installed("memory", VISUAL_MEMORY_BINDING),
-  installed("schedules", VISUAL_SCHEDULES_BINDING),
 ];
 
-const MEMORY_TOOLS: readonly RecordedTool[] = [
-  {
-    name: "add",
-    title: "Remember",
-    description: "Save a fact that later conversations need.",
-  },
-  { name: "list", title: "List memories", description: "Read what is remembered." },
-  { name: "delete", title: "Forget", description: "Delete one memory." },
-];
-const SCHEDULE_TOOLS: readonly RecordedTool[] = [
-  {
-    name: "create",
-    title: "Create schedule",
-    description: "Start a run at a set time, once or again and again.",
-  },
-];
 const LINEAR_TOOLS: readonly RecordedTool[] = [
   {
     name: "create_issue",
@@ -138,12 +105,6 @@ const LINEAR_TOOLS: readonly RecordedTool[] = [
   { name: "search_documentation" },
   { name: "update_issue", title: "Update issue", description: "Change an issue’s fields." },
 ];
-
-const TOOLS: Readonly<Record<string, readonly RecordedTool[]>> = {
-  linear: LINEAR_TOOLS,
-  memory: MEMORY_TOOLS,
-  schedules: SCHEDULE_TOOLS,
-};
 
 /** How many tools a server that nobody described turns out to offer. */
 const NEW_TOOLS = 4;
@@ -225,16 +186,16 @@ export class VisualMcp {
     return { items: [...PROGRAMS] };
   }
 
-  async test({ draft, serverId }: TestMCPServerRequest): Promise<MCPStatus> {
+  async test({ draft, server }: TestMCPServerRequest): Promise<MCPStatus> {
     await new Promise((resolve) => setTimeout(resolve, 600));
-    const connection = draft?.connection ?? this.#find(serverId!).connection;
+    const connection = draft?.connection ?? this.#find(server!).connection;
     if (!this.#reaches(connection)) return UNREACHABLE;
-    return { state: "ready", toolCount: this.tools.offered(serverId ?? "") || NEW_TOOLS };
+    return { state: "ready", toolCount: this.tools.offered(server ?? "") || NEW_TOOLS };
   }
 
   create({ name, description = "", enabled, handshakeMs, connection }: MCPServerDraft): MCPServer {
     return this.#command(() => {
-      if (this.#servers.some((other) => other.origin === "user" && other.name === name))
+      if (this.#servers.some((other) => other.name === name))
         return refuse("server_exists", "A server with that name is already configured.");
       const created = server(name, connected(connection), { description, enabled, handshakeMs });
       this.#servers = [...this.#servers, created];
@@ -242,38 +203,39 @@ export class VisualMcp {
     });
   }
 
-  update({ serverId, version, connection, ...change }: UpdateMCPServerRequest): MCPServer {
+  update({ server: name, version, connection, ...change }: UpdateMCPServerRequest): MCPServer {
     return this.#command(() => {
-      const current = this.#exact(serverId, version);
+      const current = this.#exact({ server: name, version });
       const next = this.#replace(current, {
         ...change,
         ...(connection && { connection: connected(connection, current.connection) }),
         version: this.#following(current),
       });
       if (!next.enabled) {
-        this.tools.withdraw(serverId);
+        this.tools.withdraw(name);
         return this.#replace(next, { state: "disabled", toolCount: undefined });
       }
       return connection || !current.enabled ? this.#connect(next) : next;
     });
   }
 
-  delete({ serverId, version }: MCPServerTarget): Removed {
+  delete(target: MCPServerTarget): Removed {
     return this.#command(() => {
-      const current = this.#exact(serverId, version);
+      const current = this.#exact(target);
       this.#servers = this.#servers.filter((other) => other !== current);
-      this.tools.withdraw(serverId);
-      return { id: serverId, removedAt: new Date().toISOString() };
+      this.tools.withdraw(current.name);
+      return { id: current.name, removedAt: new Date().toISOString() };
     });
   }
 
-  reconnect({ serverId, version }: MCPServerTarget): MCPServer {
-    return this.#command(() => this.#connect(this.#exact(serverId, version)));
+  reconnect(target: MCPServerTarget): MCPServer {
+    return this.#command(() => this.#connect(this.#exact(target)));
   }
 
-  authorize({ serverId, version }: MCPServerTarget): MCPAuthorization {
+  authorize(target: MCPServerTarget): MCPAuthorization {
     return this.#command((mishap) => {
-      const current = this.#exact(serverId, version);
+      const current = this.#exact(target);
+      const { name } = current;
       const now = Date.now();
       const attempt: MCPAuthorization = {
         id: `mcpauth_${crypto
@@ -281,7 +243,7 @@ export class VisualMcp {
           .replace(/[^a-f2-7]/gu, "")
           .toUpperCase()
           .padEnd(26, "A")}`,
-        serverId,
+        server: name,
         state: "pending",
         version: "1",
         createdAt: new Date(now).toISOString(),
@@ -305,11 +267,11 @@ export class VisualMcp {
       later(6_000, () => {
         const finishedAt = new Date().toISOString();
         if (mishap === "denied") {
-          this.#replace(this.#find(serverId), UNREACHABLE);
+          this.#replace(this.#find(name), UNREACHABLE);
           advance({ state: "denied", finishedAt });
         } else {
           advance({ state: "connected", finishedAt });
-          this.#connect(this.#find(serverId));
+          this.#connect(this.#find(name));
         }
       });
       return attempt;
@@ -346,7 +308,7 @@ export class VisualMcp {
     const { problem: _, toolCount: __, ...kept } = current;
     const connecting = this.#swap(current, { ...kept, state: "connecting" });
     later(900, () => {
-      const found = this.#servers.find(({ id }) => id === current.id);
+      const found = this.#servers.find(({ name }) => name === current.name);
       if (found?.state !== "connecting") return;
       this.#swap(
         found,
@@ -358,20 +320,22 @@ export class VisualMcp {
   }
 
   #ready(server: MCPServer): MCPServer {
-    const tools = TOOLS[server.name] ?? namedTools(this.#state === "many" ? 60 : NEW_TOOLS);
-    if (!this.tools.offered(server.id)) this.tools.offer(server, tools);
+    const { name } = server;
+    const tools =
+      name === "linear" ? LINEAR_TOOLS : namedTools(this.#state === "many" ? 60 : NEW_TOOLS);
+    if (!this.tools.offered(name)) this.tools.offer(name, tools);
     return { ...server, state: "ready", toolCount: tools.length };
   }
 
-  #find(serverId: string): MCPServer {
+  #find(name: string): MCPServer {
     return (
-      this.#servers.find(({ id }) => id === serverId) ??
+      this.#servers.find((server) => server.name === name) ??
       refuse("not_found", "The server is not configured.")
     );
   }
 
-  #exact(serverId: string, version: string): MCPServer {
-    const found = this.#find(serverId);
+  #exact({ server, version }: MCPServerTarget): MCPServer {
+    const found = this.#find(server);
     if (found.version !== version)
       refuse("version_conflict", "The server changed since it was read.");
     return found;
@@ -386,7 +350,7 @@ export class VisualMcp {
   }
 
   #swap(current: MCPServer, next: MCPServer): MCPServer {
-    this.#servers = this.#servers.map((other) => (other.id === current.id ? next : other));
+    this.#servers = this.#servers.map((other) => (other.name === current.name ? next : other));
     return next;
   }
 }

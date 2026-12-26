@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -33,7 +32,6 @@ type Contribution struct {
 	ModelProviders []string
 	Background     bool
 	ID             ContributionID
-	Server         mcpserver.ServerName
 	Contract       framevalue.JSON
 	Requires       []Requirement
 }
@@ -84,17 +82,14 @@ func (b *Builder) AdmitContribution(value Contribution) error {
 	if slices.ContainsFunc(b.declaration.PointValues, func(current PointValue) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate contribution %q", value.ID)
 	}
-	server, found := b.release().Server(value.Server)
-	if !found {
-		return refuse(DiagnosticInvalidDependencies, "contribution %q requires a declared server", value.ID)
+	if b.declaration.Backend == nil {
+		return refuse(DiagnosticInvalidDependencies, "contribution %q has no backend that serves it", value.ID)
 	}
-	if server.OnDemand && value.Background {
-		return refuse(DiagnosticInvalidDeclaration, "on-demand server %q contributes background work", server.Name)
+	if b.declaration.Backend.OnDemand && value.Background {
+		return refuse(DiagnosticInvalidDeclaration, "contribution %q is background work of an on-demand backend", value.ID)
 	}
-	if value.Background && slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool {
-		return current.Background && current.Server == value.Server
-	}) {
-		return refuse(DiagnosticInvalidDeclaration, "server %q already has a background contribution", server.Name)
+	if value.Background && slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool { return current.Background }) {
+		return refuse(DiagnosticInvalidDeclaration, "contribution %q is not the only background work", value.ID)
 	}
 	b.declaration.Contributions = append(b.declaration.Contributions, value)
 	return nil

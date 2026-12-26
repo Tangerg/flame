@@ -26,7 +26,7 @@ func configureIntegrationRuntime(t *testing.T) {
 
 func openIntegrationRuntime(t *testing.T, workspace string) *Connection {
 	t.Helper()
-	return connectTestRuntime(t, runtimefixture.StartService(t, workspace, os.Environ()))
+	return connectTestRuntime(t, runtimefixture.StartService(t, workspace, os.Environ()).RemoteConfig)
 }
 
 func connectTestRuntime(t *testing.T, remote runtimeclient.RemoteConfig) *Connection {

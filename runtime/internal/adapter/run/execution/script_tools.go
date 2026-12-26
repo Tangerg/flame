@@ -49,9 +49,9 @@ func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, member r
 
 func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInteractionTool {
 	readOnly := make(map[string]*observedInteractionTool)
-	for ref, candidate := range o.scriptCatalog {
+	for identity, candidate := range o.scriptCatalog {
 		definition := candidate.Definition()
-		if ref != o.ref && definition.Effect == toolcontract.EffectSafe {
+		if identity != o.identity && definition.Effect == toolcontract.EffectSafe {
 			readOnly[definition.Name] = candidate
 		}
 	}
@@ -70,10 +70,7 @@ func (o *observedInteractionTool) scriptRequiresApproval(ctx context.Context, ar
 		if !found {
 			return false, fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
 		}
-		asks, err := o.authorizer.AsksForTool(ctx, ToolApprovalScope{
-			SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
-			Tool: target.ref, SourceFingerprint: target.sourceFingerprint,
-		})
+		asks, err := o.authorizer.AsksForTool(ctx, o.start.SessionID, target.identity)
 		if err != nil {
 			return false, err
 		}
@@ -90,7 +87,6 @@ func (s scriptTools) Descriptions() []codemode.Tool {
 		tools = append(tools, codemode.Tool{
 			Name: definition.Name, Description: definition.Description,
 			InputSchema: jsontext.Value(definition.InputSchema.JSON()), OutputSchema: jsontext.Value(definition.OutputSchema.JSON()),
-			Source: target.ref.String(),
 		})
 	}
 	return tools

@@ -19,18 +19,14 @@
     "fr": "Lance l’agent quand les fichiers choisis changent.",
     "de": "Startet den Agenten, wenn sich ausgewählte Dateien ändern."
   },
-  "managedBackends": [
-    {
-      "id": "filewatch",
-      "runtime": "native",
-      "entry": "bin/filewatch"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/filewatch"
+  },
   "contributions": [
     {
       "id": "filewatch-operations",
       "background": true,
-      "server": "filewatch",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

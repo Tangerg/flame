@@ -42,6 +42,8 @@ export type WireTypeName =
   | "ArchiveSession"
   | "Asset"
   | "AssetPurpose"
+  | "BackendState"
+  | "BackendStatus"
   | "Background"
   | "BackgroundPolicy"
   | "BackgroundRun"
@@ -232,7 +234,6 @@ export type WireTypeName =
   | "MCPAuthorizationState"
   | "MCPConnection"
   | "MCPConnectionWrite"
-  | "MCPOrigin"
   | "MCPServer"
   | "MCPServerDraft"
   | "MCPServerState"
@@ -264,6 +265,7 @@ export type WireTypeName =
   | "PackageSource"
   | "PackageSourceKind"
   | "PageContinuation"
+  | "PageOfBackendStatus"
   | "PageOfBackgroundRun"
   | "PageOfCatalogEntry"
   | "PageOfComposition"
@@ -303,6 +305,7 @@ export type WireTypeName =
   | "PlanStatus"
   | "PlanStep"
   | "PluginAssetRequest"
+  | "PluginBackend"
   | "PluginBackendRuntime"
   | "PluginBrowserAcquiredUse"
   | "PluginBrowserCommandID"
@@ -336,7 +339,6 @@ export type WireTypeName =
   | "PluginRendererSelector"
   | "PluginReply"
   | "PluginRequirement"
-  | "PluginServerDeclaration"
   | "PluginSkill"
   | "PluginStart"
   | "PluginStreamEvent"
@@ -408,6 +410,7 @@ export type WireTypeName =
   | "ResolvedRequest"
   | "RespondRunRequest"
   | "Responded"
+  | "RestartBackendRequest"
   | "RestoreMode"
   | "RestorePreview"
   | "Restored"
@@ -694,7 +697,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.ArchiveItem)),
     messages: array(ref(() => CHECKS.ModelMessage)),
     plan: ref(() => CHECKS.Plan),
-    revision: allOf([text(), pattern("^flame\\.archive\\.6$")]),
+    revision: allOf([text(), minLength(1)]),
     runs: array(ref(() => CHECKS.ArchiveRun)),
     session: ref(() => CHECKS.ArchiveSession),
     toolResults: array(ref(() => CHECKS.ArchiveResult)),
@@ -779,6 +782,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sha256: text(),
   }, ["bytes", "mediaType", "path", "purpose", "sha256"]),
   AssetPurpose: enumOf(["module", "locale"]),
+  BackendState: enumOf(["idle", "starting", "running", "failed"]),
+  BackendStatus: object({
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    state: ref(() => CHECKS.BackendState),
+  }, ["installationId", "state"]),
   Background: object({
     active: integer(),
     admittedToday: integer(),
@@ -1265,11 +1273,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       inputs: record(ref(() => CHECKS.SecretEdit)),
       installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
       release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-      servers: record(flag()),
       skills: record(flag()),
       version: allOf([text(), minLength(1)]),
     }, ["installationId", "release", "version"]),
-    anyOf([fields({}, ["inputs"]), fields({}, ["servers"]), fields({}, ["skills"])]),
+    anyOf([fields({}, ["inputs"]), fields({}, ["skills"])]),
   ]),
   Confirmation: object({
     preview: ref(() => CHECKS.Preview),
@@ -1442,7 +1449,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     enabled: flag(),
     id: allOf([text(), minLength(1)]),
     label: allOf([text(), minLength(1)]),
-    source: ref(() => CHECKS.ReleaseID),
     version: allOf([text(), minLength(1)]),
   }, ["enabled", "id", "label", "version"]),
   ExportFormat: enumOf(["archive", "trajectory", "markdown"]),
@@ -2334,8 +2340,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ListMCPServersRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    origin: ref(() => CHECKS.MCPOrigin),
-    serverId: allOf([text(), minLength(1)]),
+    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
   }, []),
   ListManagedSkillsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
@@ -2522,10 +2527,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       finishedAt: text(),
       id: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
       problem: ref(() => CHECKS.FailureData),
-      serverId: allOf([text(), minLength(1)]),
+      server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
       state: ref(() => CHECKS.MCPAuthorizationState),
       version: allOf([text(), minLength(1)]),
-    }, ["createdAt", "expiresAt", "id", "serverId", "state", "version"]),
+    }, ["createdAt", "expiresAt", "id", "server", "state", "version"]),
     ifThen(
       fields({
         state: literal("pending"),
@@ -2629,71 +2634,18 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["args", "executable", "transport"]),
     ]),
   ]),
-  MCPOrigin: enumOf(["user", "installation"]),
-  MCPServer: allOf([
-    object({
-      connection: ref(() => CHECKS.MCPConnection),
-      currentAttemptId: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
-      description: text(),
-      editable: flag(),
-      enabled: flag(),
-      handshakeMs: allOf([integer(), minimum("0"), maximum("9223372036854")]),
-      id: allOf([text(), minLength(1)]),
-      name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-      origin: ref(() => CHECKS.MCPOrigin),
-      problem: ref(() => CHECKS.FailureData),
-      release: ref(() => CHECKS.ReleaseID),
-      state: ref(() => CHECKS.MCPServerState),
-      toolCount: allOf([integer(), minimum("0"), maximum("2048")]),
-      version: allOf([text(), minLength(1)]),
-    }, ["connection", "description", "editable", "enabled", "handshakeMs", "id", "name", "origin", "state", "version"]),
-    ifThen(
-      fields({
-        state: literal("ready"),
-      }, ["state"]),
-      fields({}, ["toolCount"]),
-    ),
-    ifThen(
-      fields({}, ["toolCount"]),
-      fields({
-        state: enumOf(["ready"]),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        state: literal("authorizationRequired"),
-      }, ["state"]),
-      fields({}, ["problem"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("failed"),
-      }, ["state"]),
-      fields({}, ["problem"]),
-    ),
-    ifThen(
-      fields({}, ["problem"]),
-      fields({
-        state: enumOf(["authorizationRequired", "failed"]),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        origin: literal("user"),
-      }, ["origin"]),
-      fields({
-        release: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        origin: literal("installation"),
-      }, ["origin"]),
-      fields({
-        currentAttemptId: absent(),
-      }, ["release"]),
-    ),
-  ]),
+  MCPServer: object({
+    connection: ref(() => CHECKS.MCPConnection),
+    currentAttemptId: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
+    description: text(),
+    enabled: flag(),
+    handshakeMs: allOf([integer(), minimum("0"), maximum("9223372036854")]),
+    name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+    problem: ref(() => CHECKS.FailureData),
+    state: ref(() => CHECKS.MCPServerState),
+    toolCount: allOf([integer(), minimum("0"), maximum("2048")]),
+    version: allOf([text(), minLength(1)]),
+  }, ["connection", "description", "enabled", "handshakeMs", "name", "state", "version"]),
   MCPServerDraft: object({
     connection: ref(() => CHECKS.MCPConnectionWrite),
     description: text(),
@@ -2703,9 +2655,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["connection", "enabled", "handshakeMs", "name"]),
   MCPServerState: enumOf(["disabled", "disconnected", "connecting", "authorizationRequired", "ready", "failed"]),
   MCPServerTarget: object({
-    serverId: allOf([text(), minLength(1)]),
+    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
     version: allOf([text(), minLength(1)]),
-  }, ["serverId", "version"]),
+  }, ["server", "version"]),
   MCPStatus: allOf([
     object({
       problem: ref(() => CHECKS.FailureData),
@@ -3024,6 +2976,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PageContinuation: object({
     next: allOf([text(), maxLength(65536)]),
   }, []),
+  PageOfBackendStatus: object({
+    items: array(ref(() => CHECKS.BackendStatus)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfBackgroundRun: object({
     items: array(ref(() => CHECKS.BackgroundRun)),
     next: allOf([text(), maxLength(65536)]),
@@ -3181,6 +3137,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     path: text(),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["componentId", "installationId", "path", "release"]),
+  PluginBackend: object({
+    args: array(text()),
+    entry: text(),
+    onDemand: flag(),
+    runtime: ref(() => CHECKS.PluginBackendRuntime),
+  }, ["args", "entry", "onDemand", "runtime"]),
   PluginBackendRuntime: enumOf(["native", "node"]),
   PluginBrowserAcquiredUse: object({
     id: text(),
@@ -3238,9 +3200,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     requirements: array(ref(() => CHECKS.PluginRequirement)),
     roles: array(text()),
     scope: text(),
-    serverId: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
     source: ref(() => CHECKS.Source),
-  }, ["background", "composition", "id", "operations", "requirements", "roles", "scope", "serverId", "source"]),
+  }, ["background", "composition", "id", "operations", "requirements", "roles", "scope", "source"]),
   PluginDiagnostic: object({
     code: ref(() => CHECKS.PluginDiagnosticCode),
     componentId: text(),
@@ -3261,9 +3222,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     localizedTitles: record(text()),
     required: flag(),
     secret: flag(),
-    serverId: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
     title: allOf([text(), minLength(1)]),
-  }, ["description", "id", "key", "localizedDescriptions", "localizedTitles", "required", "secret", "serverId", "title"]),
+  }, ["description", "id", "key", "localizedDescriptions", "localizedTitles", "required", "secret", "title"]),
   PluginInputState: allOf([
     object({
       state: ref(() => CHECKS.PluginInputStateType),
@@ -3285,7 +3245,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   PluginInputStateType: enumOf(["unset", "configured", "value"]),
   PluginInstallation: object({
-    disabledServers: array(text()),
     disabledSkills: array(text()),
     distributionDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     enabled: flag(),
@@ -3298,9 +3257,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     selected: ref(() => CHECKS.ReleaseSummary),
     source: ref(() => CHECKS.PackageSource),
     staged: ref(() => CHECKS.ReleaseSummary),
-    unavailableBackends: array(text()),
     version: text(),
-  }, ["disabledServers", "disabledSkills", "enabled", "id", "inputs", "management", "presentation", "realization", "selected", "source", "unavailableBackends", "version"]),
+  }, ["disabledSkills", "enabled", "id", "inputs", "management", "presentation", "realization", "selected", "source", "version"]),
   PluginLabel: object({
     description: text(),
     localizedDescriptions: record(text()),
@@ -3354,37 +3312,32 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     value: anything(),
   }, ["contract", "id", "source", "value"]),
   PluginPresentation: enumOf(["admitted", "withheld"]),
-  PluginRealization: enumOf(["available", "unavailable"]),
+  PluginRealization: enumOf(["available", "unavailable", "unsupported"]),
   PluginRendererSelector: allOf([
     object({
       kind: ref(() => CHECKS.RendererSelectorKind),
       name: allOf([text(), minLength(1), maxLength(256)]),
-      serverId: allOf([text(), minLength(1)]),
       shape: ref(() => CHECKS.ResultShape),
     }, []),
     oneOf([
       fields({
         kind: literal("builtInTool"),
-        serverId: absent(),
         shape: absent(),
       }, ["kind", "name"]),
       fields({
-        kind: literal("mcpTool"),
+        kind: literal("pluginTool"),
         shape: absent(),
-      }, ["kind", "name", "serverId"]),
+      }, ["kind", "name"]),
       fields({
         kind: literal("resultShape"),
         name: absent(),
-        serverId: absent(),
       }, ["kind", "shape"]),
       fields({
         kind: literal("fileExtension"),
-        serverId: absent(),
         shape: absent(),
       }, ["kind", "name"]),
       fields({
         kind: literal("markdownFence"),
-        serverId: absent(),
         shape: absent(),
       }, ["kind", "name"]),
     ]),
@@ -3426,18 +3379,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     optional: flag(),
   }, ["contract", "id", "optional"]),
-  PluginServerDeclaration: object({
-    args: array(text()),
-    entry: text(),
-    id: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-    onDemand: flag(),
-    runtime: ref(() => CHECKS.PluginBackendRuntime),
-  }, ["args", "entry", "id", "onDemand", "runtime"]),
   PluginSkill: object({
     description: text(),
-    id: text(),
     name: text(),
-  }, ["description", "id", "name"]),
+  }, ["description", "name"]),
   PluginStart: allOf([
     object({
       operation: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -3716,14 +3661,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Proposal: object({
     arguments: anything(),
     digest: text(),
-    effects: array(text()),
     risk: ref(() => CHECKS.Risk),
-    schema: anything(),
-    target: ref(() => CHECKS.Ref),
     targetLabel: text(),
     title: text(),
     tool: ref(() => CHECKS.ToolID),
-  }, ["arguments", "digest", "effects", "risk", "schema", "target", "targetLabel", "tool"]),
+  }, ["arguments", "digest", "risk", "targetLabel", "tool"]),
   ProposalStatus: enumOf(["open", "approved", "rejected"]),
   Provider: object({
     baseUrl: text(),
@@ -3873,6 +3815,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["id", "type"]),
   Release: object({
     assets: array(ref(() => CHECKS.Asset)),
+    backend: ref(() => CHECKS.PluginBackend),
     components: array(ref(() => CHECKS.PluginClientComponent)),
     contributions: array(ref(() => CHECKS.PluginContribution)),
     diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
@@ -3881,27 +3824,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     locales: array(ref(() => CHECKS.PluginLocale)),
     points: array(ref(() => CHECKS.PluginPoint)),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    servers: array(ref(() => CHECKS.PluginServerDeclaration)),
     skills: array(ref(() => CHECKS.PluginSkill)),
     summary: ref(() => CHECKS.ReleaseSummary),
     terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
     themes: array(ref(() => CHECKS.PluginTheme)),
     values: array(ref(() => CHECKS.PluginPointValue)),
-  }, ["assets", "components", "contributions", "diagnostics", "inputs", "installationId", "locales", "points", "release", "servers", "skills", "summary", "terminalViews", "themes", "values"]),
+  }, ["assets", "components", "contributions", "diagnostics", "inputs", "installationId", "locales", "points", "release", "skills", "summary", "terminalViews", "themes", "values"]),
   ReleaseDeclarations: object({
     assets: array(ref(() => CHECKS.Asset)),
+    backend: ref(() => CHECKS.PluginBackend),
     components: array(ref(() => CHECKS.PluginClientComponent)),
     contributions: array(ref(() => CHECKS.PluginContribution)),
     diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
     inputs: array(ref(() => CHECKS.PluginInput)),
     locales: array(ref(() => CHECKS.PluginLocale)),
     points: array(ref(() => CHECKS.PluginPoint)),
-    servers: array(ref(() => CHECKS.PluginServerDeclaration)),
     skills: array(ref(() => CHECKS.PluginSkill)),
     terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
     themes: array(ref(() => CHECKS.PluginTheme)),
     values: array(ref(() => CHECKS.PluginPointValue)),
-  }, ["assets", "components", "contributions", "diagnostics", "inputs", "locales", "points", "servers", "skills", "terminalViews", "themes", "values"]),
+  }, ["assets", "components", "contributions", "diagnostics", "inputs", "locales", "points", "skills", "terminalViews", "themes", "values"]),
   ReleaseID: object({
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
@@ -3933,7 +3875,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: text(),
     removedAt: text(),
   }, ["id", "removedAt"]),
-  RendererSelectorKind: enumOf(["builtInTool", "mcpTool", "resultShape", "fileExtension", "markdownFence"]),
+  RendererSelectorKind: enumOf(["builtInTool", "pluginTool", "resultShape", "fileExtension", "markdownFence"]),
   Request: allOf([
     object({
       answer: ref(() => CHECKS.Action),
@@ -4112,6 +4054,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     resolutions: array(ref(() => CHECKS.ResolvedRequest)),
     rootRunId: text(),
   }, ["resolutions", "rootRunId"]),
+  RestartBackendRequest: object({
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+  }, ["installationId"]),
   RestoreMode: enumOf(["create", "replace"]),
   RestorePreview: object({
     blockedBy: array(text()),
@@ -4200,8 +4145,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Risk: object({
     level: ref(() => CHECKS.RiskLevel),
     reasons: array(text()),
-    reversible: flag(),
-  }, ["level", "reasons", "reversible"]),
+  }, ["level", "reasons"]),
   RiskLevel: enumOf(["low", "medium", "high", "critical"]),
   Role: object({
     availability: ref(() => CHECKS.BindingAvailability),
@@ -4460,7 +4404,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     error: text(),
     omittedBytes: integer(),
     result: anything(),
-    source: text(),
     status: ref(() => CHECKS.ScriptCallStatus),
     tool: text(),
   }, ["status", "tool"]),
@@ -4983,18 +4926,18 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TestMCPServerRequest: allOf([
     object({
       draft: ref(() => CHECKS.MCPServerDraft),
-      serverId: allOf([text(), minLength(1)]),
+      server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
       version: allOf([text(), minLength(1)]),
     }, []),
-    anyOf([fields({}, ["serverId"]), fields({}, ["draft"])]),
+    anyOf([fields({}, ["server"]), fields({}, ["draft"])]),
     ifThen(
-      fields({}, ["serverId"]),
+      fields({}, ["server"]),
       fields({}, ["version"]),
     ),
     ifThen(
       fields({}, ["draft"]),
       fields({
-        serverId: absent(),
+        server: absent(),
         version: absent(),
       }, []),
     ),
@@ -5034,23 +4977,29 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ToolID: allOf([
     object({
       fingerprint: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+      installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
       name: allOf([text(), minLength(1)]),
       origin: ref(() => CHECKS.ToolOrigin),
-      serverId: allOf([text(), minLength(1)]),
-      version: allOf([text(), minLength(1)]),
+      server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
     }, []),
     oneOf([
       fields({
+        installationId: absent(),
         name: enumOf(["apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"]),
         origin: literal("builtin"),
-        serverId: absent(),
-      }, ["fingerprint", "name", "origin", "version"]),
+        server: absent(),
+      }, ["fingerprint", "name", "origin"]),
       fields({
+        origin: literal("plugin"),
+        server: absent(),
+      }, ["fingerprint", "installationId", "name", "origin"]),
+      fields({
+        installationId: absent(),
         origin: literal("mcp"),
-      }, ["fingerprint", "name", "origin", "serverId", "version"]),
+      }, ["fingerprint", "name", "origin", "server"]),
     ]),
   ]),
-  ToolOrigin: enumOf(["builtin", "mcp"]),
+  ToolOrigin: enumOf(["builtin", "plugin", "mcp"]),
   ToolSafety: enumOf(["read", "edit", "exec", "network", "external"]),
   ToolSwitch: allOf([
     object({
@@ -5059,7 +5008,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     }, ["enabled", "tool"]),
     fields({
       tool: fields({
-        origin: enumOf(["mcp"]),
+        origin: enumOf(["plugin", "mcp"]),
       }, []),
     }, []),
   ]),
@@ -5072,7 +5021,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     watchId: text(),
     workspaceId: text(),
   }, ["name"]),
-  TopicName: enumOf(["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"]),
+  TopicName: enumOf(["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "backends", "components", "bindings", "contribution"]),
   Trace: object({
     annotations: array(ref(() => CHECKS.Annotation)),
     callId: text(),
@@ -5091,11 +5040,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     blobs: array(ref(() => CHECKS.ArchiveBlob)),
     calls: array(ref(() => CHECKS.ModelCall)),
     entries: array(ref(() => CHECKS.Trace)),
-    format: text(),
+    format: allOf([text(), pattern("^flame\\.trajectory$")]),
     historyId: text(),
     items: array(ref(() => CHECKS.Item)),
     observedAt: text(),
-    revision: allOf([text(), pattern("^flame\\.trajectory\\.6$")]),
+    revision: allOf([text(), minLength(1)]),
     runs: array(ref(() => CHECKS.Run)),
     sessionId: text(),
   }, ["blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
@@ -5131,9 +5080,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       description: text(),
       enabled: flag(),
       handshakeMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
-      serverId: allOf([text(), minLength(1)]),
+      server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
       version: allOf([text(), minLength(1)]),
-    }, ["serverId", "version"]),
+    }, ["server", "version"]),
     anyOf([fields({}, ["description"]), fields({}, ["enabled"]), fields({}, ["connection"]), fields({}, ["handshakeMs"])]),
   ]),
   UpdateProjectRequest: allOf([
@@ -5408,6 +5357,8 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "plugins.configure": ref(() => CHECKS.ConfigurePluginRequest),
   "plugins.setEnabled": ref(() => CHECKS.SetPluginEnablementRequest),
   "plugins.uninstall": ref(() => CHECKS.UninstallPluginRequest),
+  "backends.list": ref(() => CHECKS.PageQuery),
+  "backends.restart": ref(() => CHECKS.RestartBackendRequest),
   "hooks.list": ref(() => CHECKS.WorkspaceRequest),
   "hooks.setTrust": ref(() => CHECKS.SetHookTrustRequest),
   "rules.put": ref(() => CHECKS.PutRuleRequest),
@@ -5551,6 +5502,8 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "plugins.configure": ref(() => CHECKS.PluginInstallation),
   "plugins.setEnabled": ref(() => CHECKS.PluginInstallation),
   "plugins.uninstall": ref(() => CHECKS.Removed),
+  "backends.list": ref(() => CHECKS.PageOfBackendStatus),
+  "backends.restart": ref(() => CHECKS.BackendStatus),
   "hooks.list": ref(() => CHECKS.Hooks),
   "hooks.setTrust": ref(() => CHECKS.Hooks),
   "rules.put": ref(() => CHECKS.Rule),

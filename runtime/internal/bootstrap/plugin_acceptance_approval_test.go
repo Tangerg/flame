@@ -25,7 +25,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		executions.Add(1)
 		return value
 	})
-	reviews := backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	reviews := backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}}
 	var connections atomic.Int32
@@ -69,12 +69,11 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	fixture := poMCPOpen(t, cfg)
 
-	source := poMCPPackage(t, echoPackage(t, relayBackend("reviews", address)))
+	source := poMCPPackage(t, backendPackage(t, relayBackend(address)))
 	authorPluginPackage(t, source)
 	installed := fixture.installAndInspect(source, fixtureCommandKey("install"))
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable"))
-	serverID := installedServerKey(installed.ID, "reviews")
-	listedTool := fixture.awaitTool(serverID, "record")
+	listedTool := fixture.awaitTool(installed.ID, "record")
 	modelName.Store(listedTool.Name)
 
 	ctx := t.Context()
@@ -155,11 +154,11 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if connections.Load() != before {
 		t.Fatal("release switch launched disabled code")
 	}
-	if tools := fixture.toolsFrom(serverID); len(tools) != 0 {
+	if tools := fixture.toolsFrom(installed.ID); len(tools) != 0 {
 		t.Fatalf("release switch left the old release's tools live: %+v", tools)
 	}
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable-second"))
-	if tool := fixture.awaitTool(serverID, "record"); tool.Name != listedTool.Name || tool.Identity == listedTool.Identity {
+	if tool := fixture.awaitTool(installed.ID, "record"); tool.Name != listedTool.Name || tool.Identity == listedTool.Identity {
 		t.Fatalf("release switch changed the model-visible name or kept the old identity: %+v, first %+v", tool, listedTool)
 	}
 	if connections.Load() == before {

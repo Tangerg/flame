@@ -41,17 +41,15 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *p
 	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
-	const name = "subtree-original-source"
-	pkg := poMCPPackage(t, echoPackage(t, relayBackend(name, address)))
+	pkg := poMCPPackage(t, backendPackage(t, relayBackend(address)))
 	authorPluginPackage(t, pkg)
 	installed := poMCPActivate(r, pkg)
-	server := installedServerKey(installed.ID, name)
-	r.awaitTool(server, acceptedCrashMCPTool)
+	r.awaitTool(installed.ID, acceptedCrashMCPTool)
 	return host, api, stores
 }
 
 func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing.T) {
-	upstream := newReplacedBackend(t, "subtree-original-source", "replacement_subtree_probe")
+	upstream := newReplacedBackend(t, "replacement_subtree_probe")
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	runnerDir := disttest.TempDirectory(t)
@@ -103,10 +101,10 @@ type replacedBackend struct {
 	replaced atomic.Bool
 }
 
-func newReplacedBackend(t *testing.T, name, replacement string) *replacedBackend {
+func newReplacedBackend(t *testing.T, replacement string) *replacedBackend {
 	t.Helper()
 	fixture := new(replacedBackend)
-	original, restored := echoUnit(t, name, acceptedCrashMCPTool), echoUnit(t, name, replacement)
+	original, restored := echoUnit(t, acceptedCrashMCPTool), echoUnit(t, replacement)
 	fixture.address = listenTestBackend(t, func(ctx context.Context, connection net.Conn) {
 		unit := original
 		if fixture.replaced.Load() {

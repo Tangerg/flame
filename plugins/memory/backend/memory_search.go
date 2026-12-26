@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/scope/jsonschema"
 )
 
-const searchMemoriesTool = "search"
+const searchMemoriesTool = "memory_search"
 
 const (
 	defaultSearchLimit = 8

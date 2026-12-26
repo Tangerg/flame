@@ -27,7 +27,7 @@ func TestClosedOAuthAttemptCannotAuthorizeAReusedConnection(t *testing.T) {
 	}))
 	t.Cleanup(resource.Close)
 	endpoint := resource.URL + resourcePath
-	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), URL: endpoint}
+	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("remote"), URL: endpoint}
 	attempt, finish := context.WithCancel(t.Context())
 	defer finish()
 	flow, err := newOAuthFlow(attempt)

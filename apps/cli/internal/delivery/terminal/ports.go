@@ -140,6 +140,8 @@ type Skills interface {
 type Plugins interface {
 	QueryJSON(context.Context, string, jsontext.Value) (jsontext.Value, error)
 	pluginview.Catalog
+	ListBackends(context.Context) ([]protocol.BackendStatus, error)
+	RestartBackend(context.Context, protocol.RestartBackendRequest) (*protocol.BackendStatus, error)
 	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
 	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.PluginOutput, error)
 }
@@ -151,6 +153,7 @@ type Tools interface {
 	ListRules(ctx context.Context, sessionID string) ([]protocol.Rule, error)
 	Servers(context.Context) ([]protocol.MCPServer, error)
 	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
+	ListBackends(context.Context) ([]protocol.BackendStatus, error)
 }
 
 type AuthoringContext interface {

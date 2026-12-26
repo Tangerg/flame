@@ -80,22 +80,17 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 		return plugin.ErrInUse
 	}
 	changes := presenceChanges(before.Selected)
+	if _, changes.backend = before.Selected.Backend(); changes.backend {
+		changes.add(invalidation.Approvals)
+	}
 	var released []framevalue.Digest
 	intent := InstallationIntent{ExpectedVersion: target.Version, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.Before == nil || change.After != nil || change.Before.ID != id.Host() {
 			return plugin.ErrStale
 		}
 		return reply(tx, func(tx context.Context) (struct{}, error) {
-			if err := c.bindings.checkRemoval(tx, before); err != nil {
-				return struct{}{}, err
-			}
-			release, err := c.catalog.Get(tx, change.Before.Release)
-			if err != nil {
-				return struct{}{}, err
-			}
-			changes.servers, err = release.InstallationServerIDs(id)
 			released = removed
-			return struct{}{}, err
+			return struct{}{}, c.bindings.checkRemoval(tx, before)
 		})
 	}}
 	commitErr := c.framework.host.Uninstall(ctx, id.Host(), intent)
@@ -104,9 +99,6 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 			return errors.Join(plugin.ErrNotFound, commitErr)
 		}
 		return FrameworkError(commitErr)
-	}
-	if len(changes.servers) != 0 {
-		changes.add(invalidation.Approvals)
 	}
 	c.realizeInstallationChange(ctx, id, changes, commitErr, released...)
 	return nil

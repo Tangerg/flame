@@ -29,13 +29,8 @@ func registerModelCallConditions(s *Shapes) {
 }
 
 func registerArchiveValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Archive](), Constraints: []FieldConstraint{
-		{Field: "format", Kind: ConstraintPattern, Value: "^" + regexp.QuoteMeta(protocol.ArchiveFormat) + "$"},
-		{Field: "revision", Kind: ConstraintPattern, Value: "^" + regexp.QuoteMeta(protocol.ArchiveRevision) + "$"},
-	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Trajectory](), Constraints: []FieldConstraint{
-		{Field: "revision", Kind: ConstraintPattern, Value: "^" + regexp.QuoteMeta(protocol.TrajectoryRevision) + "$"},
-	}})
+	exportedDocument[protocol.Archive](s, protocol.ArchiveFormat)
+	exportedDocument[protocol.Trajectory](s, protocol.TrajectoryFormat)
 	nonEmpty[protocol.ArchiveSession](s, "id")
 	nonEmpty[protocol.ArchiveItem](s, "id", "runId", "ordinal", "revision")
 	nonEmpty[protocol.ArchiveRun](s, "id", "rootRunId")
@@ -44,6 +39,13 @@ func registerArchiveValues(s *Shapes) {
 	nonEmpty[protocol.ArchiveBlob](s, "sha256", "bytes", "mediaType")
 	nonEmpty[protocol.PreviewRestoreRequest](s, "ref", "sha256", "workspaceId")
 	nonEmpty[protocol.ExportHistoryRequest](s, "sessionId", "historyId")
+}
+
+func exportedDocument[T any](s *Shapes, format string) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[T](), Constraints: []FieldConstraint{
+		{Field: "format", Kind: ConstraintPattern, Value: "^" + regexp.QuoteMeta(format) + "$"},
+		{Field: "revision", Kind: ConstraintNonEmpty},
+	}})
 }
 
 func registerModelCallValues(s *Shapes) {

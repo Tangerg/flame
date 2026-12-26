@@ -57,7 +57,6 @@ func newUnit(store *store) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "modelrouter",
 		Contributions: map[string]*plugincontract.Capability{policyContribution: contracts.Capability, selectionContribution: selectionContract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

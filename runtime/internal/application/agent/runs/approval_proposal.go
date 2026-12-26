@@ -22,7 +22,7 @@ var ErrEditForbidden = errors.New("runs: approval edit outside the proposed argu
 func (a ApprovalPrompt) EditablePaths(initial tool.Arguments) []string {
 	paths := []string{}
 	for path, node := range argumentNodes(initial) {
-		if node.editable(a.Tool, path) {
+		if node.editable(a.Tool.Ref, path) {
 			paths = append(paths, path)
 		}
 	}
@@ -79,7 +79,7 @@ func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
 	}
 	for path, node := range before {
 		next, ok := after[path]
-		if !ok || node.kind != next.kind || (node.value != next.value && !node.editable(a.Tool, path)) {
+		if !ok || node.kind != next.kind || (node.value != next.value && !node.editable(a.Tool.Ref, path)) {
 			return ErrEditForbidden
 		}
 	}
@@ -87,8 +87,8 @@ func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
 }
 
 func (a ApprovalPrompt) Risk(arguments tool.Arguments) approval.PromptCause {
-	if a.Tool.MatchField() == tool.MatchCommand {
-		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool, RequireApproval: true, FileMutation: tool.FileMutationNone, Arguments: arguments}).Plan().PromptCause()
+	if a.Tool.Ref.MatchField() == tool.MatchCommand {
+		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool.Ref, RequireApproval: true, FileMutation: tool.FileMutationNone, Arguments: arguments}).Plan().PromptCause()
 	}
 	return a.Cause
 }

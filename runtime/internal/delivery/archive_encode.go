@@ -31,7 +31,7 @@ type archivedInvocation struct {
 
 func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeChildren bool) (*protocol.Archive, error) {
 	session := snapshot.Info.Session
-	art := &protocol.Archive{Format: protocol.ArchiveFormat, Revision: protocol.ArchiveRevision, ExportedAt: time.Now().UTC(), Session: protocol.ArchiveSession{
+	art := &protocol.Archive{Format: protocol.ArchiveFormat, Revision: protocol.Version, ExportedAt: time.Now().UTC(), Session: protocol.ArchiveSession{
 		ID: session.ID().String(), Title: session.Title(), CreatedAt: session.CreatedAt(), UpdatedAt: session.UpdatedAt(), Isolated: session.Isolated(), Favorite: snapshot.Info.Preferences.Favorite, WorkspaceLabel: filepath.Base(session.Workspace().Path()), Model: presentDefaults(session.Defaults()).Model,
 	}}
 	if current, authored := snapshot.Info.Plan.Authored(); authored {

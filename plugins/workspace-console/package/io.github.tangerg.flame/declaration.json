@@ -19,13 +19,10 @@
     "fr": "Ouvre un terminal et un navigateur à côté de la conversation.",
     "de": "Öffnet ein Terminal und einen Browser neben der Unterhaltung."
   },
-  "managedBackends": [
-    {
-      "id": "workspace_console",
-      "runtime": "native",
-      "entry": "bin/workspace_console"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/workspace_console"
+  },
   "inputs": [
     {
       "id": "chrome",
@@ -40,7 +37,6 @@
         "fr": "Le chemin complet de Chrome ou de Chromium. S’il est vide, le navigateur installé est utilisé.",
         "de": "Der vollständige Pfad von Chrome oder Chromium. Bleibt er leer, wird der installierte Browser verwendet."
       },
-      "server": "workspace_console",
       "key": "FLAME_WORKSPACE_CONSOLE_CHROME",
       "secret": false,
       "required": false
@@ -49,7 +45,6 @@
   "contributions": [
     {
       "id": "console",
-      "server": "workspace_console",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

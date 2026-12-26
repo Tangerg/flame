@@ -28,9 +28,8 @@ func catalogPage[T any](ctx context.Context, s *Handler, rows []T, method Name, 
 		for i, row := range rows {
 			keys[i] = key(row)
 		}
-		// The connector orders server identities by origin and guidance
-		// has a precedence order. Other catalogs use their public IDs.
-		if method != MCPServersList && method != guidanceList {
+		// Guidance has a precedence order. Other catalogs use their public IDs.
+		if method != guidanceList {
 			slices.Sort(keys)
 		}
 		return keys, nil

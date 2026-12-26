@@ -3,44 +3,21 @@ package mcp
 import (
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func ServerLabel(server protocol.MCPServer) string {
-	if server.Release != nil {
-		return server.Release.InstallationID + "/" + server.Name
-	}
-	return server.Name
-}
-
-// Resolve accepts an exact ID or label, or a name only one server uses.
-func Resolve(servers []protocol.MCPServer, label string) (protocol.MCPServer, error) {
-	var named []protocol.MCPServer
-	for _, server := range servers {
-		if server.ID == label || ServerLabel(server) == label {
-			return server, nil
-		}
-		if server.Name == label {
-			named = append(named, server)
-		}
-	}
-	switch len(named) {
-	case 0:
+func Named(servers []protocol.MCPServer, name string) (protocol.MCPServer, error) {
+	index := slices.IndexFunc(servers, func(server protocol.MCPServer) bool { return server.Name == name })
+	if index < 0 {
 		return protocol.MCPServer{}, errors.New("there is no such MCP server")
-	case 1:
-		return named[0], nil
 	}
-	labels := make([]string, len(named))
-	for i, server := range named {
-		labels[i] = ServerLabel(server)
-	}
-	return protocol.MCPServer{}, fmt.Errorf("%d MCP servers have this name, use one of %s", len(named), strings.Join(labels, ", "))
+	return servers[index], nil
 }
 
 func Target(server protocol.MCPServer) protocol.MCPServerTarget {
-	return protocol.MCPServerTarget{ServerID: server.ID, Version: server.Version}
+	return protocol.MCPServerTarget{Server: server.Name, Version: server.Version}
 }
 
 // Server is retained although the query is keyed by ID so adapters can reject a
@@ -56,7 +33,7 @@ func (a AuthorizationReference) Validate() error {
 		problems = append(problems, err)
 	}
 	if a.Server == "" {
-		problems = append(problems, errors.New("missing server identity"))
+		problems = append(problems, errors.New("missing server name"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("MCP authorization reference: %w", err)

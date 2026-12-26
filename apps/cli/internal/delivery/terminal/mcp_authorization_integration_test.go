@@ -35,15 +35,6 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	servers, err := connection.Servers(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	configured, err := mcp.Resolve(servers, name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := configured.ID
 	references := make(chan mcp.AuthorizationReference, 2)
 	service := &lostMCPAuthorizationReply{Connection: connection, references: references}
 	config := sessionNavigationConfig(service, session)
@@ -64,7 +55,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 			t.Fatal(err)
 		}
 		return slices.ContainsFunc(servers, func(entry protocol.MCPServer) bool {
-			return entry.ID == server && entry.State == protocol.MCPServerReady
+			return entry.Name == name && entry.State == protocol.MCPServerReady
 		})
 	})
 	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl}) {
@@ -117,7 +108,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	host.Shows(t, "Ask flame")
 	command(start)
 	next := readReference()
-	if next == initial || next.Server != server {
+	if next == initial || next.Server != name {
 		t.Fatalf("settled command did not release the server for a new authorization: %+v", next)
 	}
 	host.Shows(t, "connected")

@@ -1,7 +1,8 @@
 # Reviews example
 
-This plugin exposes one review through a React board, the `list_reviews`,
-`update_review` and `analyze_review` model Tools, a `review` Skill and typed installed calls.
+This plugin exposes one review through a React board, the `reviews_list_reviews`,
+`reviews_update_review` and `reviews_analyze_review` model Tools, a `review` Skill
+and typed installed calls.
 They all read or update the [same backend](backend/cmd/reviews). It keeps the
 review and its command receipts in one private database. Runtime owns approval,
 Run history and dispatch. Read the backend for current status.
@@ -43,7 +44,7 @@ The typed operation uses `expectedRevision`. Read again after the change.
    from `backend` to regenerate the package descriptors, references and
    TypeScript bindings for both packages.
 2. Implement the method in the backend. The [declaration](package/io.github.tangerg.flame/declaration.json)
-   binds `review-operations` to that server and the `Board` export.
+   binds `review-operations` to its contract and the `Board` export.
 3. In the [board](component/component.tsx), bind the generated `CAPABILITY_JSON`
    unchanged. Re-encoding exact numbers can change contract identity.
    Rebuild and install the affected packages together.

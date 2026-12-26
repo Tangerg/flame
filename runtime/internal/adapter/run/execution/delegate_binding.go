@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/scope/agent/interaction"
@@ -29,7 +30,6 @@ type managedDelegateCall struct {
 	mu sync.Mutex
 
 	identity           delegateCallIdentity
-	source             tool.Ref
 	target             scoperun.ProgramRef
 	call               corechat.ToolCall
 	arguments          tool.Arguments
@@ -65,11 +65,10 @@ func (s *interactionState) projectedDelegate(processID scoperun.ProcessID) bool 
 // The child Run owns what it changed, so the call that started it has no effect
 // of its own.
 func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
-	name, _ := m.source.BuiltIn()
 	return runs.ToolCallStarted{
 		CallID: m.callID.String(), ModelCallSequence: m.modelCallSequence,
 		ToolCallIndex: m.toolCallIndex, SourceCallID: m.call.ID,
-		ToolName: m.call.Name, Title: name.Title(), Source: m.source,
+		Tool: delegateTool, ToolName: m.call.Name, Title: builtincontract.DelegateTask.Title(),
 		Input: transcript.AdmittedInput(m.arguments), Effect: toolcontract.EffectSafe,
 	}
 }
@@ -177,7 +176,6 @@ func (i *interactionSession) registerDelegateCalls(
 			return err
 		}
 		managedCall := &managedDelegateCall{
-			source:   deployments.delegateSource,
 			identity: identity, target: target.Ref(),
 			call: call, arguments: arguments,
 			modelCallSequence: invocation.sequence, toolCallIndex: uint32(index),

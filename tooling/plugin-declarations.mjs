@@ -1,6 +1,11 @@
-import { glob, readFile, writeFile } from "node:fs/promises";
+import { glob, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { pluginManifestName, readPackageManifest } from "./plugins/build.mjs";
+import {
+  pluginManifestName,
+  readDeclaration,
+  readPackageManifest,
+  writeDeclaration,
+} from "./plugins/build.mjs";
 
 export async function projectDeclarationProtocols(repository) {
   const projection = join(
@@ -22,25 +27,10 @@ export async function projectDeclarationProtocols(repository) {
         dirname(join(cwd, manifest)),
       );
       if (!declarationPath) continue;
-      // Point values may carry exact numbers JavaScript would round.
-      const declaration = JSON.parse(
-        await readFile(declarationPath, "utf8"),
-        (_, value, context) =>
-          typeof value === "number" ? JSON.rawJSON(context.source) : value,
-      );
-      if (
-        declaration === null ||
-        typeof declaration !== "object" ||
-        Array.isArray(declaration) ||
-        JSON.isRawJSON(declaration)
-      )
-        throw new Error(`Expected a JSON object in ${declarationPath}`);
+      const declaration = await readDeclaration(declarationPath);
       if (declaration.protocol === protocol) continue;
       declaration.protocol = protocol;
-      await writeFile(
-        declarationPath,
-        JSON.stringify(declaration, null, 2) + "\n",
-      );
+      await writeDeclaration(declarationPath, declaration);
     }
   }
 }

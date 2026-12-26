@@ -25,8 +25,7 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	cfg.approvalMode = approval.ModeSafe
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	server := installedServerKey(installed.ID, "memory")
-	r.awaitTool(server, "search")
+	r.awaitTool(installed.ID, "memory_search")
 
 	ctx := acceptedCrashContext(t)
 	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{

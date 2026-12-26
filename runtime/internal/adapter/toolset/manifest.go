@@ -126,21 +126,22 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 		engine = m.script.Engine.ContributionSource()
 		releases = append(releases, m.script.Engine.Dependency())
 	}
-	instrument := func(tools []toolcontract.Tool) []toolcontract.Tool {
-		instrumented := make([]toolcontract.Tool, len(tools))
+	for _, tools := range [2][]toolcontract.Tool{m.visible, m.deferred} {
 		for index, executable := range tools {
-			if release, installed := InstallationDependency(executable); installed {
+			identity, err := Identify(executable)
+			if err != nil {
+				return Manifest{}, err
+			}
+			if release, installed := plugin.ToolRelease(identity); installed {
 				releases = append(releases, release)
 			}
-			instrumented[index] = toolcontract.Wrap(executable, telemetry.Call)
+			tools[index] = toolcontract.Wrap(executable, telemetry.Call)
 		}
-		return instrumented
 	}
-	visible, deferred := instrument(m.visible), instrument(m.deferred)
 	return Manifest{
 		Plugins:      plugin.CompactDependencies(releases),
-		Visible:      visible,
-		Deferred:     deferred,
+		Visible:      m.visible,
+		Deferred:     m.deferred,
 		skills:       m.skills,
 		scriptEngine: engine,
 		workflows:    m.workflows,
@@ -161,18 +162,18 @@ func (m *manifestBuilder) builtIn(executable toolcontract.Tool) toolcontract.Too
 	return builtInTool{Tool: executable, ref: ref}
 }
 
-type namedRemoteTool struct {
+type namedTool struct {
 	toolcontract.Tool
 	name string
 }
 
-func (t namedRemoteTool) Definition() toolcontract.Definition {
+func (t namedTool) Definition() toolcontract.Definition {
 	definition := t.Tool.Definition()
 	definition.Name = t.name
 	return definition
 }
 
-func (t namedRemoteTool) Unwrap() toolcontract.Tool { return t.Tool }
+func (t namedTool) Unwrap() toolcontract.Tool { return t.Tool }
 
 func (m *manifestBuilder) bindModelNames() error {
 	if m.err != nil {
@@ -181,28 +182,28 @@ func (m *manifestBuilder) bindModelNames() error {
 	var refs []tool.Ref
 	for _, set := range [][]toolcontract.Tool{m.visible, m.deferred} {
 		for _, executable := range set {
-			ref, err := Identify(executable)
+			identity, err := Identify(executable)
 			if err != nil {
 				return err
 			}
-			refs = append(refs, ref)
+			refs = append(refs, identity.Ref)
 		}
 	}
 	names := tool.Names(refs)
 	assigned := make(map[string]tool.Ref)
 	for _, set := range [][]toolcontract.Tool{m.visible, m.deferred} {
 		for index, executable := range set {
-			ref, err := Identify(executable)
+			identity, err := Identify(executable)
 			if err != nil {
 				return err
 			}
-			name := names[ref]
+			name := names[identity.Ref]
 			if other, found := assigned[name]; found {
-				return fmt.Errorf("toolset: duplicate published name %q for %s and %s", name, other, ref)
+				return fmt.Errorf("toolset: duplicate published name %q for %s and %s", name, other, identity.Ref)
 			}
-			assigned[name] = ref
+			assigned[name] = identity.Ref
 			if name != executable.Definition().Name {
-				set[index] = namedRemoteTool{Tool: executable, name: name}
+				set[index] = namedTool{Tool: executable, name: name}
 			}
 		}
 	}

@@ -88,7 +88,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	}
 	installed := map[string]protocol.PluginInstallation{}
 	releases := map[string]protocol.Release{}
-	backends := map[backendKey]protocol.MCPServerState{}
+	backends := map[string]protocol.BackendState{}
 	for _, item := range initial {
 		name := item.Selected.Name
 		installed[name] = item
@@ -109,17 +109,15 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		if item.Enabled != enabled || item.Presentation != presentation {
 			t.Fatalf("%s enabled = %t, presentation = %s; want %t, %s", name, item.Enabled, item.Presentation, enabled, presentation)
 		}
-		status := protocol.MCPServerReady
+		if !enabled || release.Backend == nil {
+			continue
+		}
 		switch name {
 		case "flame.feedback", "flame.goals", "flame.guardrails", "flame.hooks",
 			"flame.modelrouter", "flame.plans", "flame.trajectory":
-			status = protocol.MCPServerDisconnected
-		}
-		if !enabled {
-			status = protocol.MCPServerDisabled
-		}
-		for _, server := range release.Servers {
-			backends[backendKey{item.ID, server.ID}] = status
+			backends[item.ID] = protocol.BackendIdle
+		default:
+			backends[item.ID] = protocol.BackendRunning
 		}
 	}
 	gallery := installed["flame.icon-gallery"]
@@ -192,11 +190,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil || !strings.Contains(string(body), session.Title) {
 		t.Fatalf("first on-demand Markdown export: %+v, %v", export, err)
 	}
-	for id := range backends {
-		if id.installation == installed["flame.trajectory"].ID {
-			backends[id] = protocol.MCPServerReady
-		}
-	}
+	backends[installed["flame.trajectory"].ID] = protocol.BackendRunning
 	waitForDefaultBackends(t, current, backends)
 	checkUsageReportsList(t, current, releases[reports.ID])
 	contract, err := plugincontract.ParseCapability([]byte(firstparty.SchedulesCapabilityJSON))
@@ -312,15 +306,13 @@ func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports 
 	}
 }
 
-type backendKey struct{ installation, name string }
-
-func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expected map[backendKey]protocol.MCPServerState) {
+func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expected map[string]protocol.BackendState) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	// Subscribe before the first snapshot so a backend settling during the read still wakes the test.
+	// Subscribe before the first read so a backend settling during it still wakes the test.
 	_, changes, err := current.WatchRuntime(ctx, protocol.WatchRuntimeRequest{
-		Topics: []protocol.Topic{{Name: protocol.TopicMCP}},
+		Topics: []protocol.Topic{{Name: protocol.TopicBackends}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -328,44 +320,30 @@ func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expecte
 	next, stop := iter.Pull2(changes)
 	defer stop()
 	for {
-		missing := maps.Clone(expected)
-		var waiting []backendKey
-		var query protocol.ListMCPServersRequest
+		backends := map[string]protocol.BackendState{}
+		var query protocol.PageQuery
 		for {
-			servers, err := current.ListMCPServers(ctx, query)
+			page, err := current.ListBackends(ctx, query)
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, server := range servers.Data {
-				if server.Release == nil {
-					t.Fatalf("unexpected user-owned backend %q", server.ID)
+			for _, backend := range page.Data {
+				want, found := expected[backend.InstallationID]
+				if !found || backend.State == protocol.BackendFailed || want == protocol.BackendIdle && backend.State != want {
+					t.Fatalf("default backend %+v, want state %q", backend, want)
 				}
-				key := backendKey{server.Release.InstallationID, server.Name}
-				want, found := missing[key]
-				if !found {
-					t.Fatalf("unexpected or duplicate default backend %v", server.ID)
-				}
-				delete(missing, key)
-				if server.State == protocol.MCPServerFailed || server.State == protocol.MCPServerAuthorizationRequired {
-					t.Fatalf("default backend %v failed: %+v", server.ID, server.Problem)
-				}
-				if want == protocol.MCPServerDisconnected && server.State != want {
-					t.Fatalf("default backend %v activated before use: %s", server.ID, server.State)
-				}
-				if server.State != want {
-					waiting = append(waiting, key)
-				}
+				backends[backend.InstallationID] = backend.State
 			}
-			if servers.NextCursor == "" {
+			if page.NextCursor == "" {
 				break
 			}
-			query.Cursor = servers.NextCursor
+			query.Cursor = page.NextCursor
 		}
-		if len(waiting) == 0 && len(missing) == 0 {
+		if maps.Equal(backends, expected) {
 			return
 		}
 		if _, cause, ok := next(); cause != nil || !ok {
-			t.Fatalf("default backend subscription ended: waiting for %v, missing %v: %v", waiting, missing, errors.Join(cause, context.Cause(ctx)))
+			t.Fatalf("default backends are %v, want %v: %v", backends, expected, errors.Join(cause, context.Cause(ctx)))
 		}
 	}
 }

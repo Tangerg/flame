@@ -70,9 +70,10 @@ interface SettingsState extends Snapshot {
   commands: ReadonlyMap<string, ActiveCommand>;
   probing: ReadonlyMap<string, AbortController>;
 }
-const ADD = "add";
+// What a draft, a command or its feedback is about.
+export const ADD = "add";
 export const IMPORT = "import";
-export const editorKey = (server?: string) => (server ? server : ADD);
+export const serverKey = (name: string) => `server:${name}`;
 const initial = (): SettingsState => ({
   servers: { phase: "loading" },
   launch: { phase: "loading" },
@@ -161,9 +162,9 @@ export class MCPSettings {
             const id = server.currentAttemptId;
             if (
               id &&
-              id !== this.#snapshot.authorizations.get(server.id)?.attemptId
+              id !== this.#snapshot.authorizations.get(server.name)?.attemptId
             ) {
-              this.#observeAttempt(context, server.id, id, false, signal);
+              this.#observeAttempt(context, server.name, id, false, signal);
             }
           }
         }
@@ -192,7 +193,7 @@ export class MCPSettings {
   #rebaseDrafts(servers: readonly MCPServer[]) {
     const drafts = new Map(this.#snapshot.drafts);
     for (const [key, draft] of drafts) {
-      const latest = servers.find(({ id }) => id === draft.original?.id);
+      const latest = servers.find(({ name }) => name === draft.original?.name);
       if (latest && latest.version !== draft.original?.version)
         drafts.set(key, draft.onto(latest));
     }
@@ -218,7 +219,7 @@ export class MCPSettings {
   save(context: SettingsContext, draft: MCPServerEdit) {
     this.#assert(context);
     if (!draft.isValid) throw new Error("invalid MCP server draft");
-    const key = editorKey(draft.original?.id);
+    const key = draft.original ? serverKey(draft.original.name) : ADD;
     const accept = (_: SettingsContext, server: unknown) => {
       this.#removeDraft(key);
       this.#adoptServer(server as MCPServer, draft.original?.version);
@@ -262,7 +263,7 @@ export class MCPSettings {
     this.#snapshot = { ...this.#snapshot, drafts };
   }
   remove(context: SettingsContext, target: MCPServerTarget) {
-    const key = target.serverId;
+    const key = serverKey(target.server);
     return this.#start(
       context,
       key,
@@ -274,7 +275,8 @@ export class MCPSettings {
             this.#removeDraft(key);
             this.#updateServers((servers) =>
               servers.filter(
-                ({ id, version }) => id !== key || version !== target.version,
+                ({ name, version }) =>
+                  name !== target.server || version !== target.version,
               ),
             );
           },
@@ -286,9 +288,11 @@ export class MCPSettings {
   // was sent for, because a read may have seen more by the time it arrives.
   #adoptServer(server: MCPServer, from?: string) {
     this.#updateServers((servers) =>
-      servers.some(({ id }) => id === server.id)
+      servers.some(({ name }) => name === server.name)
         ? servers.map((other) =>
-            other.id === server.id && other.version === from ? server : other,
+            other.name === server.name && other.version === from
+              ? server
+              : other,
           )
         : [...servers, server],
     );
@@ -311,21 +315,21 @@ export class MCPSettings {
     ) => MutationPromise<unknown>,
     accept: (context: SettingsContext, value: unknown, from: string) => void,
   ) {
-    const { serverId } = target;
-    while (this.#snapshot.commands.get(serverId)?.phase === "running") {
+    const key = serverKey(target.server);
+    while (this.#snapshot.commands.get(key)?.phase === "running") {
       await this.#nextChange(context.signal);
       if (context.signal.aborted) return false;
     }
     const latest = this.#snapshot.servers.data?.find(
-      ({ id }) => id === serverId,
+      ({ name }) => name === target.server,
     );
     const current = latest ? directoryTarget(latest) : target;
     return this.#start(
       context,
-      serverId,
+      key,
       new CommandBatch([
         {
-          resource: serverId,
+          resource: key,
           execute: (context) => execute(context, current),
           accept: (context, value) => accept(context, value, current.version),
         },
@@ -370,13 +374,7 @@ export class MCPSettings {
       ({ runtime, signal }, target) => runtime.mcp.authorize(target, signal),
       (context, value) => {
         const { id } = value as MCPAuthorization;
-        this.#observeAttempt(
-          context,
-          target.serverId,
-          id,
-          true,
-          context.signal,
-        );
+        this.#observeAttempt(context, target.server, id, true, context.signal);
       },
     );
   }
@@ -471,7 +469,7 @@ export class MCPSettings {
   }
   /** Its last command got no answer, which holds back the next one. */
   unanswered(server: string): boolean {
-    return this.#snapshot.commands.get(server)?.phase === "unknown";
+    return this.#snapshot.commands.get(serverKey(server))?.phase === "unknown";
   }
   busy(resource: string): boolean {
     return [...this.#snapshot.commands].some(
@@ -551,10 +549,9 @@ export class MCPSettings {
     signal: AbortSignal,
   ) {
     const { attemptId, server } = authorization;
-    const key = server;
     this.#read<MCPAuthDetail>(
       context,
-      `authorization:${key}`,
+      `authorization:${server}`,
       signal,
       authorization.read,
       async (signal) => {
@@ -562,28 +559,28 @@ export class MCPSettings {
           { attemptId },
           signal,
         );
-        if (
-          detail.attempt.id !== attemptId ||
-          detail.attempt.serverId !== server
-        )
+        if (detail.attempt.id !== attemptId || detail.attempt.server !== server)
           throw new Error(
             "MCP authorization status belongs to another attempt",
           );
         return detail;
       },
       (read) => {
-        if (this.#snapshot.authorizations.get(key)?.attemptId !== attemptId)
+        if (this.#snapshot.authorizations.get(server)?.attemptId !== attemptId)
           return;
         const authorizations = new Map(this.#snapshot.authorizations);
         if (
           read.phase === "failed" &&
           isErrorType(read.error, "auth_expired")
         ) {
-          authorizations.delete(key);
-          this.#feedback(key, { kind: "error", error: read.error });
+          authorizations.delete(server);
+          this.#feedback(serverKey(server), {
+            kind: "error",
+            error: read.error,
+          });
         } else {
           const isUnderWay = read.data && !read.data.attempt.finishedAt;
-          authorizations.set(key, {
+          authorizations.set(server, {
             ...authorization,
             read,
             isWatched: authorization.isWatched || isUnderWay === true,

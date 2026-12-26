@@ -19,9 +19,10 @@
     "fr": "Permet à l’agent de répondre avec des graphiques, des formulaires et d’autres éléments interactifs.",
     "de": "Lässt den Agenten mit Diagrammen, Formularen und anderen bedienbaren Elementen antworten."
   },
-  "managedBackends": [
-    { "id": "genui", "runtime": "node", "entry": "backend/start.mjs" }
-  ],
+  "backend": {
+    "runtime": "node",
+    "entry": "backend/start.mjs"
+  },
   "components": [
     {
       "id": "express",

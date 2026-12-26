@@ -113,11 +113,11 @@ func (item DistributionPackage) prepare(ctx context.Context, packages packages, 
 	if err != nil {
 		return distributionChange{}, err
 	}
-	realization, err := packages.Realize(ctx, next, release)
+	realization, err := packages.Realize(ctx, release)
 	if err != nil {
 		return distributionChange{}, err
 	}
-	if realization.Release != ReleaseAvailable || len(realization.UnavailableBackends) != 0 {
+	if realization != RealizationAvailable {
 		return distributionChange{}, plugin.ErrUnavailable
 	}
 	return distributionChange{before: before, next: next, candidate: candidate}, nil

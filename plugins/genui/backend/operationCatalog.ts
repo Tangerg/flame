@@ -51,10 +51,6 @@ export class OperationCatalog {
           installation.realization !== "available"
         )
           continue;
-        const unavailable = new Set([
-          ...installation.disabledServers,
-          ...installation.unavailableBackends,
-        ]);
         const release = (await runtime["plugins.release"]!(
           {
             installationId: installation.id,
@@ -63,7 +59,6 @@ export class OperationCatalog {
           options,
         )) as Release;
         for (const contribution of release.contributions) {
-          if (unavailable.has(contribution.serverId)) continue;
           // Only a user action in the session component can invoke a professional method.
           const operations = contribution.operations.filter(
             (op) => op.audience === "professional",

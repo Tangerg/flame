@@ -7,13 +7,17 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -35,8 +39,11 @@ type BuildConfig struct {
 	GoalReader        builtin.GoalReader
 	GoalReporter      builtin.GoalOutcomeReporter
 
-	DisabledTools       func(context.Context) (map[tool.Ref]bool, error)
-	RestoreInstalledMCP func(context.Context, []tool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
+	DisabledTools func(context.Context) (map[tool.Ref]bool, error)
+	// ReleaseTools and ServerTools list what a source offers while it still is
+	// that release or that connection.
+	ReleaseTools func(context.Context, plugin.Dependency) ([]backend.Tool, error)
+	ServerTools  func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
 
 	SandboxShell         bool
 	SandboxReadOnlyPaths []string
@@ -121,20 +128,21 @@ func Build(config BuildConfig) (_ Built, err error) {
 		InPlanMode: func(ctx context.Context) (bool, error) {
 			return config.PlanMode.InPlanMode(ctx, executionctx.SessionID(ctx))
 		},
-		ProposalAvailable:   config.ProposalAvailable,
-		EnterPlan:           planFamily.Enter,
-		ExitPlan:            planFamily.Exit,
-		UnplannedExit:       planFamily.UnplannedExit,
-		Plan:                planFamily.Set,
-		ToolResult:          toolResultTool,
-		ResolveScript:       config.ResolveScript,
-		GoalGet:             goalGetTool,
-		GoalReport:          goalReportTool,
-		ProposeSkill:        proposeSkillTool,
-		CodeIntel:           config.CodeIntelligence,
-		ReadTracker:         tracker,
-		DisabledTools:       config.DisabledTools,
-		RestoreInstalledMCP: config.RestoreInstalledMCP,
+		ProposalAvailable: config.ProposalAvailable,
+		EnterPlan:         planFamily.Enter,
+		ExitPlan:          planFamily.Exit,
+		UnplannedExit:     planFamily.UnplannedExit,
+		Plan:              planFamily.Set,
+		ToolResult:        toolResultTool,
+		ResolveScript:     config.ResolveScript,
+		GoalGet:           goalGetTool,
+		GoalReport:        goalReportTool,
+		ProposeSkill:      proposeSkillTool,
+		CodeIntel:         config.CodeIntelligence,
+		ReadTracker:       tracker,
+		DisabledTools:     config.DisabledTools,
+		ReleaseTools:      config.ReleaseTools,
+		ServerTools:       config.ServerTools,
 
 		CodingWorkspaceTools: config.CodingWorkspaceTools,
 	})

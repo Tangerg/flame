@@ -28,7 +28,6 @@ func run(ctx context.Context, _ string) error {
 		return err
 	}
 	return backend.Serve(ctx, backend.Unit{
-		Name: "trajectory",
 		Contributions: map[string]*plugincontract.Capability{
 			compactionContribution: compaction, markdownContribution: markdown, titleContribution: title,
 		},
@@ -55,4 +54,4 @@ func run(ctx context.Context, _ string) error {
 	})
 }
 
-func main() { backend.Main("trajectory", run) }
+func main() { backend.Main(run) }

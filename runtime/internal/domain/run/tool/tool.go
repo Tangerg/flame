@@ -9,7 +9,12 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var errInvalidDefinition = errors.New("tool: invalid definition")
+var (
+	// ErrWithdrawn is a Tool that its source no longer offers as it did before.
+	ErrWithdrawn = errors.New("tool: withdrawn by its source")
+
+	errInvalidDefinition = errors.New("tool: invalid definition")
+)
 
 type Group string
 
@@ -24,9 +29,8 @@ func (g Group) Valid() bool { return g == GroupRoot || g == GroupDelegated }
 // which a model calls it.
 type Tool struct {
 	toolcontract.Definition
-	Reference Ref
-	Authority framevalue.Digest
-	Enabled   bool
+	Identity Identity
+	Enabled  bool
 }
 
 func SameDefinition(original, current toolcontract.Definition) bool {
@@ -36,14 +40,35 @@ func SameDefinition(original, current toolcontract.Definition) bool {
 }
 
 func (t Tool) Validate() error {
-	if err := t.Reference.ValidateFingerprint(t.Authority); err != nil {
+	if err := t.Identity.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", errInvalidDefinition, err)
 	}
-	if err := t.Definition.Validate(); err != nil {
+	return ValidateDefinition(t.Definition)
+}
+
+const (
+	// MaxPerSource bounds how many Tools one plugin or MCP server offers.
+	MaxPerSource = 2_048
+
+	maxDescriptionBytes = 64 << 10
+)
+
+func ValidateCount(offered int) error {
+	if offered > MaxPerSource {
+		return fmt.Errorf("tool: a source offers more than %d Tools", MaxPerSource)
+	}
+	return nil
+}
+
+func ValidateDefinition(definition toolcontract.Definition) error {
+	if err := definition.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", errInvalidDefinition, err)
 	}
-	if !utf8.ValidString(t.Description) {
-		return fmt.Errorf("%w: Tool %q description is not valid UTF-8", errInvalidDefinition, t.Name)
+	if !utf8.ValidString(definition.Description) {
+		return fmt.Errorf("%w: the description of %q is not valid UTF-8", errInvalidDefinition, definition.Name)
+	}
+	if size := len(definition.Description); size > maxDescriptionBytes {
+		return fmt.Errorf("%w: the description of %q uses %d bytes, maximum %d", errInvalidDefinition, definition.Name, size, maxDescriptionBytes)
 	}
 	return nil
 }

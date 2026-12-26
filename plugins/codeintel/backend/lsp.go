@@ -125,7 +125,7 @@ type lspRunner struct {
 
 func newQuery(ci *analyzer.Analyzer) (pluginsdk.Tool, error) {
 	runner := &lspRunner{analyzer: ci}
-	return pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: "lsp", Title: "Look up code symbols and diagnostics", Description: lspDescription}, runner.query)
+	return pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: "codeintel_lsp", Title: "Look up code symbols and diagnostics", Description: lspDescription}, runner.query)
 }
 
 func (l *lspRunner) query(ctx context.Context, in lspInput) (string, error) {

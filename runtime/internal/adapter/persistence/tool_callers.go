@@ -3,57 +3,53 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-func (t *ToolInvocationStore) retainCaller(ctx context.Context, caller plugin.ToolCaller) error {
+// A plugin may still carry out what a Tool call asked for when the Session of
+// the call is gone, so the caller belongs to no Session.
+const pluginToolCallersSchema = `CREATE TABLE IF NOT EXISTS plugin_tool_callers (
+	invocation TEXT NOT NULL CHECK (json_valid(invocation)),
+	call_id TEXT GENERATED ALWAYS AS (json_extract(invocation, '$.id')) STORED NOT NULL UNIQUE
+)`
+
+func (t *ToolInvocationStore) retainCaller(ctx context.Context, caller framecall.Invocation) error {
+	encoded, err := encodeStoredJSON(caller)
+	if err != nil {
+		return err
+	}
 	return t.db.write(ctx, func(ctx context.Context) error {
-		if err := caller.Validate(); err != nil {
+		if _, err := t.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_tool_callers(invocation) VALUES(?) ON CONFLICT(call_id) DO NOTHING`, string(encoded)); err != nil {
 			return err
 		}
-		value := caller.Snapshot()
-		encoded, err := json.Marshal(value)
+		retained, _, err := t.ToolCaller(ctx, caller.ID)
 		if err != nil {
 			return err
 		}
-		_, err = t.db.connection(ctx).ExecContext(ctx, `INSERT INTO installed_tool_callers(call_id,caller_json) VALUES(?,?) ON CONFLICT(call_id) DO NOTHING`, value.Invocation.ID, string(encoded))
-		if err != nil {
-			return err
-		}
-		retained, found, err := t.ToolCaller(ctx, value.Invocation.ID)
-		if err != nil {
-			return err
-		}
-		if !found || retained.Snapshot() != value {
+		if retained != caller {
 			return plugin.ErrCommandConflict
 		}
 		return nil
 	})
 }
 
-func (t *ToolInvocationStore) ToolCaller(ctx context.Context, id string) (plugin.ToolCaller, bool, error) {
-	return scopedPair(ctx, t.db.read, func(ctx context.Context) (plugin.ToolCaller, bool, error) {
-		var encoded string
-		err := t.db.connection(ctx).QueryRowContext(ctx, `SELECT caller_json FROM installed_tool_callers WHERE call_id=?`, id).Scan(&encoded)
+func (t *ToolInvocationStore) ToolCaller(ctx context.Context, callID string) (framecall.Invocation, bool, error) {
+	return scopedPair(ctx, t.db.read, func(ctx context.Context) (framecall.Invocation, bool, error) {
+		var encoded []byte
+		err := t.db.connection(ctx).QueryRowContext(ctx, `SELECT invocation FROM plugin_tool_callers WHERE call_id=?`, callID).Scan(&encoded)
 		if errors.Is(err, sql.ErrNoRows) {
-			return plugin.ToolCaller{}, false, nil
+			return framecall.Invocation{}, false, nil
 		}
 		if err != nil {
-			return plugin.ToolCaller{}, false, err
+			return framecall.Invocation{}, false, err
 		}
-		var value plugin.ToolCallerSnapshot
-		if err := json.Unmarshal([]byte(encoded), &value, json.RejectUnknownMembers(true)); err != nil {
-			return plugin.ToolCaller{}, false, err
-		}
-		caller, err := plugin.NewToolCaller(value)
-		if err != nil {
-			return plugin.ToolCaller{}, false, err
-		}
-		if value.Invocation.ID != id {
-			return plugin.ToolCaller{}, false, plugin.ErrCommandConflict
+		var caller framecall.Invocation
+		if err := decodeStoredJSON(encoded, &caller); err != nil {
+			return framecall.Invocation{}, false, err
 		}
 		return caller, true, nil
 	})

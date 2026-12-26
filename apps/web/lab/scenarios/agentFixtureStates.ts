@@ -7,6 +7,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "answer-opening", title: { en: "Answer opening", "zh-CN": "开始回答" } },
   { id: "steer", title: { en: "Steer", "zh-CN": "追加指令" } },
   { id: "waiting", title: { en: "Waiting", "zh-CN": "等待批准" } },
+  { id: "waiting-plugin", title: { en: "Waiting · plugin", "zh-CN": "等待批准 · 插件" } },
   { id: "question", title: { en: "Question", "zh-CN": "提问" } },
   { id: "plan-review", title: { en: "Plan review", "zh-CN": "计划审阅" } },
   { id: "terminal", title: { en: "Terminal", "zh-CN": "已结束" } },

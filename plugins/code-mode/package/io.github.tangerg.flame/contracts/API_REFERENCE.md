@@ -1,6 +1,6 @@
 # `flame.code-mode.v1`
 
-Contract digest: `a4a2b951d33cfc301aba55acc0d7963d08ca5bafef1f78d39361b16bfa534021`
+Contract digest: `136aa8884772d14e57b68a0c57af7da1d1ceb0fa85282e9ccf482610a00e9e00`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

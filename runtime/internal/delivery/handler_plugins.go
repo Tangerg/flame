@@ -110,11 +110,7 @@ func (s *Handler) ListPlugins(ctx context.Context, in protocol.ListPluginsReques
 		if in.InstallationID != "" && inspection.View.ID.String() != in.InstallationID || in.Enabled != nil && inspection.View.Enabled != *in.Enabled {
 			continue
 		}
-		value, err := presentInstallation(inspection)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, *value)
+		result = append(result, *presentInstallation(inspection))
 	}
 	return catalogPage(ctx, s, result, PluginsList, in.PageQuery, []any{in.InstallationID, in.Enabled}, func(v protocol.PluginInstallation) string { return v.ID })
 }
@@ -143,11 +139,7 @@ func (s *Handler) packageInput(ctx context.Context, in protocol.PackageSource) (
 
 func (o atomicOutcome) installation() operation.Reply[plugins.Inspection] {
 	return atomicReply(o.complete, func(inspection plugins.Inspection) ([]byte, error) {
-		value, err := presentInstallation(inspection)
-		if err != nil {
-			return nil, err
-		}
-		return encodeAtomicResult(o.method, value)
+		return encodeAtomicResult(o.method, presentInstallation(inspection))
 	})
 }
 

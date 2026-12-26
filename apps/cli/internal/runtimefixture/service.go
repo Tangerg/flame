@@ -18,9 +18,15 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 )
 
+// Service is one running Runtime: how a client reaches it and where it keeps its data.
+type Service struct {
+	runtimeclient.RemoteConfig
+	Data localruntime.DataDirectory
+}
+
 // StartService runs the packaged executable on a kernel-assigned loopback port.
 // Its data, user configuration and lifetime belong to this test.
-func StartService(t *testing.T, workspace string, environment []string, executables ...string) runtimeclient.RemoteConfig {
+func StartService(t *testing.T, workspace string, environment []string, executables ...string) Service {
 	t.Helper()
 	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
@@ -93,11 +99,11 @@ func StartService(t *testing.T, workspace string, environment []string, executab
 		if err != nil {
 			t.Fatal(err)
 		}
-		return runtimeclient.RemoteConfig{Endpoint: endpoint, Token: token.Value()}
+		return Service{RemoteConfig: runtimeclient.RemoteConfig{Endpoint: endpoint, Token: token.Value()}, Data: directory}
 	case <-done:
 		t.Fatalf("Runtime exited before listening: %v\n%s", result, &diagnostics)
 	case <-time.After(30 * time.Second):
 		t.Fatal("Runtime did not publish its listening address")
 	}
-	return runtimeclient.RemoteConfig{}
+	return Service{}
 }

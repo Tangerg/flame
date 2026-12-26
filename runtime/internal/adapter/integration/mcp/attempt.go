@@ -25,7 +25,7 @@ const (
 	keepMatchingConnection
 )
 
-type launchSource func(context.Context, mcpserver.ID) (*launch, error)
+type launchSource func(context.Context, mcpserver.Name) (*launch, error)
 
 type launch struct {
 	server mcpserver.Server
@@ -34,7 +34,7 @@ type launch struct {
 
 type connectionPlan struct {
 	authorization mcpapp.AuthorizationGrant
-	id            mcpserver.ID
+	name          mcpserver.Name
 	accepts       func(mcpserver.Server) bool
 	launch        func(*connections, *attempt, *launch) error
 	superseded    error
@@ -59,7 +59,7 @@ type attempt struct {
 func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server, resolve launchSource, policy connectionPolicy) (*attempt, error) {
 	target = target.Clone()
 	plan := connectionPlan{
-		id: target.ID(), accepts: target.SameConnection,
+		name: target.Name, accepts: target.SameConnection,
 		launch: (*connections).configure, superseded: errSourceWithdrawn,
 	}
 	return c.begin(ctx, plan, resolve, func(current *server) bool {
@@ -70,12 +70,12 @@ func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server,
 	})
 }
 
-func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, grant mcpapp.AuthorizationGrant, resolve launchSource) (*attempt, error) {
+func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.Name, grant mcpapp.AuthorizationGrant, resolve launchSource) (*attempt, error) {
 	if grant.Recipient.IsZero() {
 		return nil, errors.New("mcp: authorization requires an admitted recipient")
 	}
 	return c.begin(ctx, connectionPlan{
-		id: name, authorization: grant,
+		name: name, authorization: grant,
 		accepts: func(server mcpserver.Server) bool {
 			target, eligible := server.OAuthTarget()
 			return eligible && target.Fingerprint() == grant.Recipient
@@ -87,7 +87,7 @@ func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, gra
 }
 
 func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve launchSource, choose func(*server) bool) (*attempt, error) {
-	name := plan.id
+	name := plan.name
 	if ctx == nil || resolve == nil {
 		return nil, errors.New("mcp: attempt context and configuration source are required")
 	}
@@ -107,7 +107,7 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 		return nil, nil
 	}
 	if target == nil {
-		target = &server{id: name}
+		target = &server{name: name}
 		c.servers = append(c.servers, target)
 	}
 	if target.attempt != nil {
@@ -155,7 +155,7 @@ func (a *attempt) run() {
 	defer a.cancel()
 	a.err = a.execute()
 	if a.err != nil && !errors.Is(a.err, context.Canceled) {
-		slog.ErrorContext(a.ctx, "mcp: connection attempt failed", telemetry.MCPServer(a.target.id.String()), telemetry.Error(a.err))
+		slog.ErrorContext(a.ctx, "mcp: connection attempt failed", telemetry.MCPServer(a.target.name.String()), telemetry.Error(a.err))
 	}
 	c := a.owner
 	c.mu.Lock()
@@ -210,7 +210,7 @@ func (a *attempt) connect() (err error) {
 		return errors.Join(closeErr, err)
 	}
 	defer func() { err = errors.Join(closeErr, err) }()
-	if prepared.server.ID() != a.target.id {
+	if prepared.server.Name != a.target.name {
 		return errors.New("mcp: connection configuration source changed identity")
 	}
 	if !a.plan.accepts(prepared.server) {
@@ -220,7 +220,7 @@ func (a *attempt) connect() (err error) {
 }
 
 func (c *connections) currentAttempt(attempt *attempt) bool {
-	return c.find(attempt.target.id) == attempt.target && attempt.target.attempt == attempt
+	return c.find(attempt.target.name) == attempt.target && attempt.target.attempt == attempt
 }
 
 func (c *connections) failAttempt(attempt *attempt, cause error, step mcpserver.ConnectionFailure) {
@@ -236,6 +236,6 @@ func (c *connections) rejectAttemptLocked(attempt *attempt, cause error, step mc
 	target.attempt = nil
 	if target.session == nil {
 		target.fail(cause, step)
-		c.publishToolsLocked(target.id)
+		c.publishToolsLocked(target.name)
 	}
 }

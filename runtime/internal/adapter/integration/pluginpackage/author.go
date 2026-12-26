@@ -144,7 +144,7 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 		}
 		switch unit.Profile {
 		case frame.LocalProcess:
-			variants, err := processVariants(declaration, unit.ID, target)
+			variants, err := processVariants(*declaration.Backend, target)
 			if err != nil {
 				return manifest, err
 			}
@@ -173,21 +173,12 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 	return manifest, nil
 }
 
-func processVariants(declaration plugin.Declaration, unitID frame.UnitID, target plugin.Target) ([]distribution.Variant, error) {
-	name, err := plugins.BackendServer(unitID)
-	if err != nil {
-		return nil, err
-	}
-	index := slices.IndexFunc(declaration.Servers, func(server plugin.Server) bool { return server.Name == name })
-	if index < 0 {
-		return nil, plugin.ErrInvalid
-	}
-	server := declaration.Servers[index]
-	if server.Runtime == plugin.Native {
+func processVariants(backend plugin.Backend, target plugin.Target) ([]distribution.Variant, error) {
+	if backend.Runtime == plugin.Native {
 		if !supportsNative(target) {
 			return nil, fmt.Errorf("%w: native package target is required", plugin.ErrInvalid)
 		}
-		return []distribution.Variant{{OS: target.OS, Arch: target.Arch, Path: server.Entry}}, nil
+		return []distribution.Variant{{OS: target.OS, Arch: target.Arch, Path: backend.Entry}}, nil
 	}
 	targets, err := localruntime.NodeTargets()
 	if err != nil {
@@ -200,8 +191,8 @@ func processVariants(declaration plugin.Declaration, unitID frame.UnitID, target
 			return nil, fmt.Errorf("node %s/%s executable: %w", selected.OS, selected.Arch, err)
 		}
 		variants = append(variants, distribution.Variant{
-			OS: selected.OS, Arch: selected.Arch, Path: server.Entry,
-			Runtime: &distribution.RuntimeReference{Name: string(server.Runtime), Version: selected.Version, Digest: executable},
+			OS: selected.OS, Arch: selected.Arch, Path: backend.Entry,
+			Runtime: &distribution.RuntimeReference{Name: string(backend.Runtime), Version: selected.Version, Digest: executable},
 		})
 	}
 	return variants, nil

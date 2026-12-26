@@ -80,7 +80,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	unit := backend.Unit{Name: contributionID, Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+	unit := backend.Unit{Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 		implementations, receipts, err := implement(selected, trace, setup)
 		if err != nil || !declared {
 			return backend.Prepared{}, err

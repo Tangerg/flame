@@ -58,7 +58,6 @@ func newUnit(store *store) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "guardrails",
 		Contributions: map[string]*plugincontract.Capability{policyContribution: contracts.Capability, inputContribution: inputContract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

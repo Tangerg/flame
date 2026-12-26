@@ -19,14 +19,6 @@ const (
 )
 
 //flame:enum
-type MCPOrigin string
-
-const (
-	MCPOriginUser         MCPOrigin = "user"
-	MCPOriginInstallation MCPOrigin = "installation"
-)
-
-//flame:enum
 type MCPServerState string
 
 const (
@@ -60,11 +52,10 @@ const (
 )
 
 type Executable struct {
-	ID      string     `json:"id"`
-	Version string     `json:"version"`
-	Label   string     `json:"label"`
-	Source  *ReleaseID `json:"source,omitzero"`
-	Enabled bool       `json:"enabled"`
+	ID      string `json:"id"`
+	Version string `json:"version"`
+	Label   string `json:"label"`
+	Enabled bool   `json:"enabled"`
 }
 type WriteRef struct {
 	ID      string `json:"id"`
@@ -98,14 +89,11 @@ type MCPStatus struct {
 	Problem   *FailureData   `json:"problem,omitzero"`
 }
 
+// MCPServer is a server that the user connected. Its name identifies it.
 type MCPServer struct {
 	MCPStatus
-	ID          string        `json:"id"`
-	Version     string        `json:"version"`
 	Name        string        `json:"name"`
-	Origin      MCPOrigin     `json:"origin"`
-	Release     *ReleaseID    `json:"release,omitzero"`
-	Editable    bool          `json:"editable"`
+	Version     string        `json:"version"`
 	Description string        `json:"description"`
 	Enabled     bool          `json:"enabled"`
 	Connection  MCPConnection `json:"connection"`
@@ -121,13 +109,12 @@ type MCPServerDraft struct {
 	HandshakeMS duration.PositiveMilliseconds `json:"handshakeMs"`
 }
 type MCPServerTarget struct {
-	ServerID string `json:"serverId"`
-	Version  string `json:"version"`
+	Server  string `json:"server"`
+	Version string `json:"version"`
 }
 type ListMCPServersRequest struct {
 	PageQuery
-	ServerID string    `json:"serverId,omitempty"`
-	Origin   MCPOrigin `json:"origin,omitzero"`
+	Server string `json:"server,omitempty"`
 }
 type UpdateMCPServerRequest struct {
 	MCPServerTarget
@@ -137,13 +124,13 @@ type UpdateMCPServerRequest struct {
 	HandshakeMS *duration.PositiveMilliseconds `json:"handshakeMs,omitzero"`
 }
 type TestMCPServerRequest struct {
-	ServerID string          `json:"serverId,omitempty"`
-	Version  string          `json:"version,omitempty"`
-	Draft    *MCPServerDraft `json:"draft,omitzero"`
+	Server  string          `json:"server,omitempty"`
+	Version string          `json:"version,omitempty"`
+	Draft   *MCPServerDraft `json:"draft,omitzero"`
 }
 type MCPAuthorization struct {
 	ID         string                `json:"id"`
-	ServerID   string                `json:"serverId"`
+	Server     string                `json:"server"`
 	Version    string                `json:"version"`
 	State      MCPAuthorizationState `json:"state"`
 	CreatedAt  time.Time             `json:"createdAt"`

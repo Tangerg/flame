@@ -44,7 +44,7 @@ func TestPluginLogSaysWhyAPluginDidNotStart(t *testing.T) {
 		t.Fatalf("a plugin with a damaged database answered %v", err)
 	}
 	log, err := os.ReadFile(filepath.Join(config.DataDirectory, "plugins.log"))
-	if err != nil || !strings.Contains(string(log), "backend=skills") || !strings.Contains(string(log), "file is not a database") {
+	if err != nil || !strings.Contains(string(log), "plugin=flame.skills") || !strings.Contains(string(log), "file is not a database") {
 		t.Fatalf("the plugin log has no reason: %s, %v", log, err)
 	}
 }

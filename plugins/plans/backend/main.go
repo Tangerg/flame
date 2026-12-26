@@ -73,7 +73,6 @@ func run(ctx context.Context, _ string) error {
 		return err
 	}
 	return backend.Serve(ctx, backend.Unit{
-		Name:          "plans",
 		Contributions: map[string]*plugincontract.Capability{planContribution: contract, compactionContribution: compaction},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{
@@ -84,4 +83,4 @@ func run(ctx context.Context, _ string) error {
 	})
 }
 
-func main() { backend.Main("plan workflow", run) }
+func main() { backend.Main(run) }

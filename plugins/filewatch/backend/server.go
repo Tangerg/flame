@@ -23,7 +23,6 @@ func newUnit(store *store) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "filewatch",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			watcher := newWatcher(store, setup, setup.Source(contribution, contracts.Capability))

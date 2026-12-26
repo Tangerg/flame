@@ -19,17 +19,13 @@
     "fr": "Exécute des scripts dans un dossier à part, sans accès au réseau.",
     "de": "Führt Skripte in einem eigenen Ordner ohne Netzwerkzugriff aus."
   },
-  "managedBackends": [
-    {
-      "id": "sandbox",
-      "runtime": "native",
-      "entry": "bin/sandbox"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/sandbox"
+  },
   "contributions": [
     {
       "id": "sandbox-operations",
-      "server": "sandbox",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

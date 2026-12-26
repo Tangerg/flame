@@ -30,13 +30,13 @@ func (i AuthorizationIntent) Validate() error {
 	if err := extension.ValidateInvocation(i.Invocation); err != nil {
 		return err
 	}
-	if i.Invocation.Target != (framecall.Target{Scope: extension.ScopeInstallation, Reference: i.Connector.Installation.String()}) {
+	if i.Invocation.Target != plugin.InstallationTarget(i.Connector.Installation) {
 		return errors.New("mcp: authorization invocation target differs from its connector")
 	}
 	if i.Owner == "" || i.Start.Grant == "" || i.Start.Epoch == "" || i.Recipient.IsZero() {
 		return errors.New("mcp: authorization start requires its grant, connection epoch and recipient")
 	}
-	if _, err := mcpserver.ParseServerName(i.Start.Name); err != nil {
+	if _, err := mcpserver.ParseName(i.Start.Name); err != nil {
 		return err
 	}
 	_, err := ParseAuthorizationAttemptID(i.Start.AttemptID)
@@ -62,7 +62,7 @@ type AuthorizationTransport struct {
 
 type AuthorizationRoute struct {
 	Connector plugin.BindingChoice
-	Name      mcpserver.ServerName
+	Name      mcpserver.Name
 	Epoch     string
 }
 

@@ -38,6 +38,23 @@ func (r *Connection) ListPlugins(ctx context.Context) ([]protocol.PluginInstalla
 	}, func(v protocol.PluginInstallation) string { return v.ID })
 }
 
+func (r *Connection) ListBackends(ctx context.Context) ([]protocol.BackendStatus, error) {
+	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.BackendStatus], error) {
+		return r.client.ListBackends(ctx, q)
+	}, func(v protocol.BackendStatus) string { return v.InstallationID })
+}
+
+func (r *Connection) RestartBackend(ctx context.Context, request protocol.RestartBackendRequest) (*protocol.BackendStatus, error) {
+	value, err := r.submit(ctx, "backends.restart", request, r.client.RestartBackend)
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	if value == nil || value.InstallationID != request.InstallationID {
+		return nil, runtimeContractViolation("restart backend answered for another plugin")
+	}
+	return value, nil
+}
+
 func (r *Connection) ListPluginCatalog(ctx context.Context, catalogID, search string) ([]protocol.CatalogEntry, error) {
 	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.CatalogEntry], error) {
 		return r.client.ListPluginCatalog(ctx, protocol.ListPluginCatalogRequest{PageQuery: q, CatalogID: catalogID, Search: search})

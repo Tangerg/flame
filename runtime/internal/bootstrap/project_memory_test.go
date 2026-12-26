@@ -44,8 +44,7 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	defer r.close()
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	server := installedServerKey(installed.ID, "memory")
-	r.awaitTool(server, "search")
+	r.awaitTool(installed.ID, "memory_search")
 
 	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, fixtureCommandKey("payments")).(*protocol.Project)
 	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, fixtureCommandKey("compliance")).(*protocol.Project)
@@ -124,7 +123,7 @@ func (s *projectMemoryScript) Call(_ context.Context, request *chat.Request) (*c
 			system = message.Text()
 		}
 		if message.Role == chat.RoleUser && task == "" {
-			task, recalled, _ = strings.Cut(message.Text(), `<flame-context source="memory">`)
+			task, recalled, _ = strings.Cut(message.Text(), `<flame-context source="flame.memory">`)
 			task = strings.TrimSpace(task)
 		}
 	}

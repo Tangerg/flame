@@ -7,7 +7,6 @@
       "tool": {
         "origin": "builtin",
         "name": "shell",
-        "version": "builtin/1",
         "fingerprint": "cb7a272dd1396eaffe4d97a9113a849d1dd11c73f83d8db850df69cdc4ea4c66"
       },
       "subject": {

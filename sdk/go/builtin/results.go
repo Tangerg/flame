@@ -88,11 +88,9 @@ func (ScriptStatus) Values() []string {
 	}
 }
 
-// ScriptCall records one Tool call a script requested. Source is the canonical
-// Tool reference and is empty when the script named no callable Tool.
+// ScriptCall records one Tool call a script requested.
 type ScriptCall struct {
 	Tool      string           `json:"tool"`
-	Source    string           `json:"source,omitempty"`
 	Arguments map[string]any   `json:"arguments,omitzero"`
 	Status    ScriptCallStatus `json:"status"`
 	Error     string           `json:"error,omitempty"`

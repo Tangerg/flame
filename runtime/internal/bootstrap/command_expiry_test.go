@@ -15,9 +15,9 @@ func TestRejectedArchiveExpiresWithoutAnotherUpload(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	ctx := t.Context()
-	const archive = `{"format":"flame.session","revision":"flame.archive.1","exportedAt":"2026-01-01T00:00:00Z",
+	const archive = `{"format":"flame.session","revision":"flame.rpc.0","exportedAt":"2026-01-01T00:00:00Z",
 	"session":{"id":"ses_archived","title":"Original","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z","isolated":false,"favorite":false},
-	"runs":[],"items":[],"messages":[],"toolResults":[],"inputs":[],"blobs":[]}`
+	"runs":[],"items":[],"messages":[],"toolResults":[]}`
 	stage := func(key string, data string) protocol.Content {
 		t.Helper()
 		upload := protocol.Upload{Scope: r.Endpoint().Scope(ctx), Key: key, Purpose: protocol.ContentRestore, MediaType: "application/json", Data: []byte(data)}

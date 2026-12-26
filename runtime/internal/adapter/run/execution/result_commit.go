@@ -7,53 +7,58 @@ import (
 	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type toolCallCapture struct {
-	Receipt   *toolReceiptEvidence
+	// Receipt is the Effect whose outcome the source of the Tool keeps.
+	Receipt   *scoperun.EffectID
 	MemberID  string
 	ProcessID scoperun.ProcessID
 	Start     runs.ToolCallStarted
 }
 
-type toolCallCaptureWire struct {
-	Receipt           *toolReceiptEvidence `json:"receipt"`
-	ProcessID         scoperun.ProcessID   `json:"processId"`
-	CallID            string               `json:"callId"`
-	ModelCallSequence uint64               `json:"modelCallSequence"`
-	ToolCallIndex     uint32               `json:"toolCallIndex"`
-	SourceCallID      string               `json:"sourceCallId"`
-	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
-	Source            tool.Ref             `json:"source,omitzero"`
-	ToolName          string               `json:"toolName"`
-	Title             string               `json:"title,omitempty"`
-	Arguments         tool.Arguments       `json:"arguments"`
-	Effect            toolcontract.Effect  `json:"effect"`
+// recoverableToolCallWire is a call that a later Runtime can ask the source of
+// its Tool about.
+type recoverableToolCallWire struct {
+	Receipt           scoperun.EffectID   `json:"receipt"`
+	CallID            string              `json:"callId"`
+	ModelCallSequence uint64              `json:"modelCallSequence"`
+	ToolCallIndex     uint32              `json:"toolCallIndex"`
+	SourceCallID      string              `json:"sourceCallId"`
+	Tool              tool.Identity       `json:"tool"`
+	ToolName          string              `json:"toolName"`
+	Title             string              `json:"title,omitempty"`
+	Arguments         tool.Arguments      `json:"arguments"`
+	Effect            toolcontract.Effect `json:"effect"`
 }
 
-func (t toolCallCapture) wire() toolCallCaptureWire {
-	start := t.Start
-	return toolCallCaptureWire{
-		Receipt: t.Receipt, ProcessID: t.ProcessID,
-		CallID: start.CallID, ModelCallSequence: start.ModelCallSequence, ToolCallIndex: start.ToolCallIndex,
-		SourceCallID: start.SourceCallID, Source: start.Source, SourceFingerprint: start.SourceFingerprint, ToolName: start.ToolName, Title: start.Title,
-		Arguments: start.Input.Arguments(), Effect: start.Effect,
+func (t toolCallCapture) recoverable() (recoverableToolCallWire, bool) {
+	if t.Receipt == nil {
+		return recoverableToolCallWire{}, false
 	}
+	start := t.Start
+	return recoverableToolCallWire{
+		Receipt: *t.Receipt,
+		CallID:  start.CallID, ModelCallSequence: start.ModelCallSequence, ToolCallIndex: start.ToolCallIndex,
+		SourceCallID: start.SourceCallID, Tool: start.Tool, ToolName: start.ToolName, Title: start.Title,
+		Arguments: start.Input.Arguments(), Effect: start.Effect,
+	}, true
 }
 
-func (w toolCallCaptureWire) capture(member scoperun.ProcessID) toolCallCapture {
+func (w recoverableToolCallWire) capture(member scoperun.ProcessID) toolCallCapture {
 	return toolCallCapture{
-		Receipt: w.Receipt, MemberID: member.String(), ProcessID: w.ProcessID,
+		Receipt: &w.Receipt, MemberID: member.String(), ProcessID: w.Receipt.Process,
 		Start: runs.ToolCallStarted{
 			CallID: w.CallID, ModelCallSequence: w.ModelCallSequence, ToolCallIndex: w.ToolCallIndex,
-			SourceCallID: w.SourceCallID, Source: w.Source, SourceFingerprint: w.SourceFingerprint, ToolName: w.ToolName, Title: w.Title,
+			SourceCallID: w.SourceCallID, Tool: w.Tool, ToolName: w.ToolName, Title: w.Title,
 			Input: transcript.AdmittedInput(w.Arguments), Effect: w.Effect,
 		},
 	}
@@ -64,35 +69,17 @@ type toolCallMetadata struct {
 	presentation *runs.ToolPresentation
 }
 
-type toolReceiptEvidence struct {
-	EffectID  scoperun.EffectID `json:"effectId"`
-	Release   framevalue.Digest `json:"release"`
-	Authority framevalue.Digest `json:"authority"`
-}
-
-func (r toolReceiptEvidence) validate(processID scoperun.ProcessID, source tool.Ref) error {
-	if !r.EffectID.Valid() || r.EffectID.Process != processID {
-		return errors.New("execution: Tool receipt Effect differs from its call")
-	}
-	server, _, found := source.MCP()
-	_, installed := server.Origin().Installation()
-	if !found || !installed {
-		return errors.New("execution: invalid Tool receipt evidence")
-	}
-	if err := r.Release.Validate(); err != nil {
-		return err
-	}
-	return r.Authority.Validate()
-}
-
 func (t toolCallCapture) validate() error {
 	if err := runs.ValidateMember(t.MemberID); err != nil {
 		return err
 	}
-	if t.Start.Source != (tool.Ref{}) && !t.Start.Source.MatchesPublishedName(t.Start.ToolName) {
+	if err := t.Start.Tool.Validate(); err != nil {
+		return fmt.Errorf("execution: captured Tool: %w", err)
+	}
+	if !t.Start.Tool.Ref.CalledAs(t.Start.ToolName) {
 		return errors.New("execution: captured tool name changed")
 	}
-	if !t.ProcessID.Valid() || t.Start.ModelCallSequence == 0 || t.Start.SourceCallID == "" || t.Start.ToolName == "" {
+	if !t.ProcessID.Valid() || t.Start.ModelCallSequence == 0 || t.Start.SourceCallID == "" {
 		return errors.New("execution: invalid Tool metadata attribution")
 	}
 	identity, err := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex, t.Start.SourceCallID, t.Start.ToolName)
@@ -100,8 +87,8 @@ func (t toolCallCapture) validate() error {
 		return errors.New("execution: Tool metadata logical identity changed")
 	}
 	if t.Receipt != nil {
-		if err := t.Receipt.validate(t.ProcessID, t.Start.Source); err != nil {
-			return err
+		if _, installed := plugin.ToolRelease(t.Start.Tool); !installed || !t.Receipt.Valid() || t.Receipt.Process != t.ProcessID {
+			return errors.New("execution: a Tool receipt requires the Effect of a call to a plugin")
 		}
 	}
 	if !t.Start.Effect.Valid() {
@@ -215,16 +202,14 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 	if member.Child() {
 		group = tool.GroupDelegated
 	}
-	for ref, observed := range deployments.toolGroups[group].observed {
+	for offered, observed := range deployments.toolGroups[group].observed {
 		if definition := observed.Definition(); definition.Name == proposed.Name {
-			start.Source, start.SourceFingerprint, start.Title = ref, observed.sourceFingerprint, definition.Title
-			start.Effect = observed.contract.Effect()
+			start.Tool, start.Title, start.Effect = offered, definition.Title, observed.contract.Effect()
 			break
 		}
 	}
-	if len(deployments.delegatesByParent) > 0 && proposed.Name == deployments.delegateSource.ModelName() {
-		name, _ := deployments.delegateSource.BuiltIn()
-		start.Source, start.Title, start.Effect = deployments.delegateSource, name.Title(), toolcontract.EffectSafe
+	if len(deployments.delegates) > 0 && proposed.Name == delegateToolName {
+		start.Tool, start.Title, start.Effect = delegateTool, builtincontract.DelegateTask.Title(), toolcontract.EffectSafe
 	}
 	return start, nil, nil
 }
@@ -274,13 +259,13 @@ func (i *interactionSession) retireToolReceiptPrefix(memberID string) {
 	}
 }
 
-func decodeRecoverableToolCalls(values []toolCallCaptureWire, processes handoffProgress) (map[string]toolCallCapture, error) {
+func decodeRecoverableToolCalls(values []recoverableToolCallWire, processes handoffProgress) (map[string]toolCallCapture, error) {
 	recoverable := make(map[string]toolCallCapture, len(values))
 	previous := ""
 	for _, encoded := range values {
-		member, found := processes.member(encoded.ProcessID)
-		if !found || encoded.CallID <= previous || encoded.Receipt == nil {
-			return nil, errors.New("execution: noncanonical, foreign or unrecoverable Tool call")
+		member, found := processes.member(encoded.Receipt.Process)
+		if !found || encoded.CallID <= previous {
+			return nil, errors.New("execution: noncanonical or foreign Tool call")
 		}
 		capture := encoded.capture(member)
 		if err := capture.validate(); err != nil {

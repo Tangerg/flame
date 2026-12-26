@@ -27,7 +27,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		}
 		directory := poMCPPackage(t, map[string]string{
 			"plugin.json": `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"isolation-probe","version":"` + version + `","extensions":{"io.github.tangerg.flame":{"declaration":"io.github.tangerg.flame/declaration.json"}}}`,
-			"io.github.tangerg.flame/declaration.json": `{"protocol":"io.github.tangerg.flame/plugin/2",` + profile + `"managedBackends":[{"id":"inspect","runtime":"native","entry":"` + fixturePluginEntry + `","args":["isolation","--fixture"]}],"contributions":[{"id":"` + backendfixture.IsolationExport + `","server":"inspect","contract":"io.github.tangerg.flame/inspect.json"}]}`,
+			"io.github.tangerg.flame/declaration.json": `{"protocol":"io.github.tangerg.flame/plugin/2",` + profile + `"backend":{"runtime":"native","entry":"` + fixturePluginEntry + `","args":["isolation","--fixture"]},"contributions":[{"id":"` + backendfixture.IsolationExport + `","contract":"io.github.tangerg.flame/inspect.json"}]}`,
 			"io.github.tangerg.flame/inspect.json":     contract.Identity().String(),
 			"input.txt":                                "fixture",
 		})
@@ -48,7 +48,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	if !installation.Selected.Isolated || installation.Selected.Digest != receipt.Selected.Digest {
 		t.Fatalf("reopened release lost its isolation: %+v", installation.Selected)
 	}
-	requireDisconnectedBackend(t, r, receipt.ID)
+	r.requireIdleBackend(receipt.ID)
 	outside := filepath.Join(t.TempDir(), "sentinel")
 	if err := os.WriteFile(outside, []byte("outside"), 0600); err != nil {
 		t.Fatal(err)
@@ -61,9 +61,8 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	makeRequest := installedCapabilityRequests(t, installation, backendfixture.IsolationExport)
 	request := makeRequest(methods.Inspect.Method().Name(), backendfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
 	if goruntime.GOOS != "darwin" {
-		unavailable := installation.UnavailableBackends
-		if len(unavailable) != 1 || unavailable[0] != "inspect" {
-			t.Fatalf("catalog lost the unavailable backend: %v", unavailable)
+		if installation.Realization != protocol.PluginRealizationUnsupported {
+			t.Fatalf("a plugin that this system cannot isolate is %s", installation.Realization)
 		}
 		r.mustFail(delivery.PluginsCall, request, "", protocol.ErrPluginUnavailable)
 		return

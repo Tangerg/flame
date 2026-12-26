@@ -1,7 +1,7 @@
 import { canonicalJSON, parseJSON, type ToolResult } from "@flame/backend-sdk";
 import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
-import { REVISION_TOOLS } from "../contracts/methods";
+import { REVISION_OPERATIONS } from "../contracts/methods";
 import {
   schemas,
   type Assessment,
@@ -171,7 +171,7 @@ const stagedEdits = Object.entries(STAGED_OPERATIONS)
 // import and copy.
 export const modelTools = {
   catalog: {
-    name: "read_catalog",
+    name: "deliverables_read_catalog",
     title: "Look up document formats",
     description: [
       "Look up document formats, input schemas and examples before creating or editing a file.",
@@ -195,7 +195,7 @@ export const modelTools = {
     }),
   },
   list: {
-    name: "list",
+    name: "deliverables_list",
     title: "List documents",
     description: [
       "List documents, spreadsheets, slide decks and PDFs, newest first.",
@@ -205,7 +205,7 @@ export const modelTools = {
     input: schemas.page.extend({ before, limit }),
   },
   read: {
-    name: "read",
+    name: "deliverables_read",
     title: "Read a document",
     description: [
       "Read a document, spreadsheet, presentation or PDF and inspect its content, checks and sources.",
@@ -215,7 +215,7 @@ export const modelTools = {
     input: revisionView,
   },
   slides: {
-    name: "read_slides",
+    name: "deliverables_read_slides",
     title: "Read presentation slides",
     description: [
       "Read presentation slides, elements and text with their IDs in a PPTX file.",
@@ -225,7 +225,7 @@ export const modelTools = {
     input: revisionView,
   },
   sheets: {
-    name: "read_sheets",
+    name: "deliverables_read_sheets",
     title: "Read workbook sheets",
     description: [
       "Read workbook sheets, spreadsheet cells and formulas in an XLSX file.",
@@ -235,7 +235,7 @@ export const modelTools = {
     input: revisionView,
   },
   blocks: {
-    name: "read_blocks",
+    name: "deliverables_read_blocks",
     title: "Read document blocks",
     description: [
       "Read paragraphs and tables in a DOCX file with their block and text run IDs.",
@@ -245,7 +245,7 @@ export const modelTools = {
     input: revisionView,
   },
   assessment: {
-    name: "read_assessment",
+    name: "deliverables_read_assessment",
     title: "Read a render or review report",
     description: [
       "Inspect the rendering results or visual review for a document revision.",
@@ -264,7 +264,7 @@ export const modelTools = {
     }),
   },
   history: {
-    name: "list_revisions",
+    name: "deliverables_list_revisions",
     title: "List document revisions",
     description: [
       "List a document's revisions, newest first.",
@@ -274,7 +274,7 @@ export const modelTools = {
     input: schemas.historyInput.extend({ id: documentId, before, limit }),
   },
   create: {
-    name: "create",
+    name: "deliverables_create",
     title: "Create a document, workbook or slides",
     description: [
       "Create a new Word document (DOCX), Excel spreadsheet (XLSX) or PowerPoint presentation (PPTX).",
@@ -290,7 +290,7 @@ export const modelTools = {
     }),
   },
   edit: {
-    name: "edit",
+    name: "deliverables_edit",
     title: "Edit a document, workbook or slides",
     description: [
       "Edit a document, spreadsheet, presentation or PDF and save the changes as a revision.",
@@ -308,7 +308,7 @@ export const modelTools = {
     }),
   },
   uploads: {
-    name: "list_uploads",
+    name: "deliverables_list_uploads",
     title: "List uploaded files",
     description: [
       "List files uploaded for import and how much of each has arrived.",
@@ -317,7 +317,7 @@ export const modelTools = {
     input: schemas.empty,
   },
   import: {
-    name: "import",
+    name: "deliverables_import",
     title: "Import an uploaded file",
     description: [
       "Import a completed upload as a new document, keeping the original file.",
@@ -336,7 +336,7 @@ export const modelTools = {
     }),
   },
   render: {
-    name: "render",
+    name: "deliverables_render",
     title: "Render a document",
     description: [
       "Render a document revision to a PDF with one image per page.",
@@ -351,7 +351,7 @@ export const modelTools = {
     }),
   },
   recalculate: {
-    name: "recalculate",
+    name: "deliverables_recalculate",
     title: "Recalculate a workbook",
     description: [
       "Recalculate an XLSX workbook's formulas, saving the results as a new revision.",
@@ -360,7 +360,7 @@ export const modelTools = {
     input: schemas.expected.extend({ id: documentId, expectedRevision }),
   },
   restore: {
-    name: "restore",
+    name: "deliverables_restore",
     title: "Restore an earlier revision",
     description: [
       "Restore an earlier revision by saving its content as a new revision.",
@@ -375,7 +375,7 @@ export const modelTools = {
     }),
   },
   copy: {
-    name: "copy",
+    name: "deliverables_copy",
     title: "Copy a document",
     description: [
       "Start a new document from a revision of an existing one, such as a template.",
@@ -392,7 +392,7 @@ export const modelTools = {
     }),
   },
   review: {
-    name: "review",
+    name: "deliverables_review",
     title: "Record a visual review",
     description: [
       "Record your visual review of rendered pages, with a verdict and notes.",
@@ -418,7 +418,7 @@ export const modelTools = {
     }),
   },
   export: {
-    name: "export",
+    name: "deliverables_export",
     title: "Export a document",
     description: [
       "Export a revision in its original format, as a PDF or ZIP bundle, or as a CSV for one sheet.",
@@ -437,7 +437,7 @@ export const modelTools = {
     }),
   },
   threads: {
-    name: "list_threads",
+    name: "deliverables_list_threads",
     title: "List comment threads",
     description: [
       "List a document's comment threads and their messages, newest first.",
@@ -453,7 +453,7 @@ export const modelTools = {
     }),
   },
   reply: {
-    name: "reply",
+    name: "deliverables_reply",
     title: "Reply to a comment thread",
     description: [
       "Reply to a comment thread on a document.",
@@ -473,7 +473,7 @@ export const modelTools = {
     }),
   },
   suggestions: {
-    name: "list_suggestions",
+    name: "deliverables_list_suggestions",
     title: "List suggested edits",
     description: [
       "List a document's suggested edits and whether each was adopted, newest first.",
@@ -489,7 +489,7 @@ export const modelTools = {
     }),
   },
   suggest: {
-    name: "suggest",
+    name: "deliverables_suggest",
     title: "Suggest edits",
     description: [
       "Propose edits for the user to review and adopt in the document editor.",
@@ -507,7 +507,7 @@ export const modelTools = {
     }),
   },
   remove: {
-    name: "remove",
+    name: "deliverables_remove",
     title: "Delete a document",
     description: [
       "Permanently delete a document and all its revisions, renders, comments and files.",
@@ -518,7 +518,7 @@ export const modelTools = {
 } satisfies Partial<Record<Operation, ModelTool>>;
 
 export const viewPage = {
-  name: "view_page",
+  name: "deliverables_view_page",
   title: "View a rendered page",
   description: [
     "Show a rendered PDF page as an image to inspect its layout.",
@@ -579,7 +579,7 @@ function assessmentSummary(value: Assessment) {
 }
 
 export function commandProjection(operation: string, value: unknown): unknown {
-  if (REVISION_TOOLS.some((name) => name === operation))
+  if (REVISION_OPERATIONS.some((name) => name === operation))
     return snakeKeys(revisionSummary(schemas.revision.parse(value)));
   if (operation === "render" || operation === "review")
     return snakeKeys(assessmentSummary(schemas.assessment.parse(value)));

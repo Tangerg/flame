@@ -19,13 +19,10 @@
     "fr": "Fait fonctionner dans Flame d’autres agents de programmation, comme OpenCode.",
     "de": "Führt andere Programmieragenten wie OpenCode in Flame aus."
   },
-  "managedBackends": [
-    {
-      "id": "acp",
-      "runtime": "native",
-      "entry": "bin/acp"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/acp"
+  },
   "inputs": [
     {
       "id": "executable",
@@ -40,7 +37,6 @@
         "fr": "Le chemin complet du programme. S’il est vide, le programme est cherché dans PATH.",
         "de": "Der vollständige Pfad des Programms. Bleibt er leer, wird in PATH gesucht."
       },
-      "server": "acp",
       "key": "OPENCODE_EXECUTABLE",
       "secret": false,
       "required": false
@@ -67,7 +63,6 @@
         "fr": "Une liste JSON. Chaque agent a besoin de « id » et de « executable », le chemin complet de son programme.",
         "de": "Eine JSON-Liste. Jeder Agent braucht „id“ und „executable“, den vollständigen Pfad seines Programms."
       },
-      "server": "acp",
       "key": "FLAME_ACP_AGENTS",
       "secret": false,
       "required": false
@@ -76,7 +71,6 @@
   "contributions": [
     {
       "id": "native-sessions",
-      "server": "acp",
       "background": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -182,12 +183,18 @@ func listApprovalRules(cmd *cobra.Command, provider runtimeProvider, sessionID s
 	}
 	writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	for _, rule := range rules {
-		source := conversation.RuleToolLabel(rule.Tool)
-		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\tstale=%t\n", rule.ID, rule.Version, rule.Scope, rule.Decision, rule.Tool.Name, source, conversation.ApprovalSubject(rule.Subject), displaySubject(rule.ScopeID), rule.Stale); err != nil {
+		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\tstale=%t\n", rule.ID, rule.Version, rule.Scope, rule.Decision, rule.Tool.Name, toolProvider(rule.Tool), conversation.ApprovalSubject(rule.Subject), displaySubject(rule.ScopeID), rule.Stale); err != nil {
 			return err
 		}
 	}
 	return writer.Flush()
+}
+
+func toolProvider(tool protocol.ToolID) string {
+	if provider := cmp.Or(tool.InstallationID, tool.Server); provider != "" {
+		return string(tool.Origin) + "/" + provider
+	}
+	return string(tool.Origin)
 }
 
 func displaySubject(value string) string {

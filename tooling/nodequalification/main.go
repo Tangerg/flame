@@ -200,28 +200,28 @@ func (d *distribution) stop(ctx context.Context) error {
 
 func (d *distribution) waitBackend(ctx context.Context, id string) error {
 	for {
-		request := protocol.ListMCPServersRequest{Origin: protocol.MCPOriginInstallation}
+		var query protocol.PageQuery
 		for {
-			servers, err := d.client.ListMCPServers(ctx, request)
+			backends, err := d.client.ListBackends(ctx, query)
 			if err != nil {
 				return err
 			}
-			for _, server := range servers.Data {
-				if server.Release == nil || server.Release.InstallationID != id {
+			for _, backend := range backends.Data {
+				if backend.InstallationID != id {
 					continue
 				}
-				switch server.State {
-				case protocol.MCPServerReady:
+				switch backend.State {
+				case protocol.BackendRunning:
 					return nil
-				case protocol.MCPServerFailed:
+				case protocol.BackendFailed:
 					return errors.New("qualification: managed backend activation failed")
-				case protocol.MCPServerDisabled, protocol.MCPServerDisconnected, protocol.MCPServerConnecting, protocol.MCPServerAuthorizationRequired:
+				case protocol.BackendIdle, protocol.BackendStarting:
 				}
 			}
-			if servers.NextCursor == "" {
+			if backends.NextCursor == "" {
 				break
 			}
-			request.Cursor = servers.NextCursor
+			query.Cursor = backends.NextCursor
 		}
 		select {
 		case <-ctx.Done():

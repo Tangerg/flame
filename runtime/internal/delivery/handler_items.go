@@ -197,13 +197,8 @@ func (s *Handler) ListItemResults(ctx context.Context, in protocol.ListResultsRe
 	if err != nil {
 		return nil, err
 	}
-	ref, authority, err := identifyTool(in.Tool)
-	if err != nil {
+	if f.ResultsOf, err = identifyTool(in.Tool); err != nil {
 		return nil, err
-	}
-	f.ResultSource = ref
-	if !authority.IsZero() {
-		f.Authority = authority.String()
 	}
 	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {

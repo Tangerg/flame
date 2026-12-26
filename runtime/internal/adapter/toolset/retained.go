@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -25,9 +24,10 @@ type workflowOffers struct {
 type Capture struct {
 	ScriptEngine extension.ContributionSource `json:"scriptEngine,omitzero"`
 	Skills       promptsource.SkillSelection  `json:"skills,omitempty"`
-	InstalledMCP []domaintool.Ref             `json:"installedMcp,omitempty"`
-	UserMCP      []mcp.UserToolBinding        `json:"userMcp,omitempty"`
-	Workflows    workflowOffers               `json:"workflows,omitzero"`
+	// Tools are those of plugins and MCP servers, in the order of their
+	// references.
+	Tools     []tool.Identity `json:"tools,omitempty"`
+	Workflows workflowOffers  `json:"workflows,omitzero"`
 
 	CodingWorkspaceTools bool   `json:"codingWorkspaceTools"`
 	ShellBackend         string `json:"shellBackend,omitzero"`
@@ -41,31 +41,20 @@ func (m Manifest) Capture() (Capture, error) {
 	}
 	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
 		for _, executable := range tools {
-			ref, err := Identify(executable)
+			identity, err := Identify(executable)
 			if err != nil {
 				return Capture{}, err
 			}
-			source, _, remote := ref.MCP()
-			if !remote {
-				continue
+			if identity.Ref.Source().Kind() != tool.BuiltInKind {
+				capture.Tools = append(capture.Tools, identity)
 			}
-			if _, installed := source.Origin().Installation(); installed {
-				capture.InstalledMCP = append(capture.InstalledMCP, ref)
-				continue
-			}
-			authority, err := SourceFingerprint(executable, ref)
-			if err != nil {
-				return Capture{}, err
-			}
-			capture.UserMCP = append(capture.UserMCP, mcp.UserToolBinding{Reference: ref, Authority: authority})
 		}
 	}
-	slices.SortFunc(capture.InstalledMCP, func(a, b domaintool.Ref) int { return cmp.Compare(a.String(), b.String()) })
-	slices.SortFunc(capture.UserMCP, func(a, b mcp.UserToolBinding) int {
-		return cmp.Compare(a.Reference.String(), b.Reference.String())
-	})
+	slices.SortFunc(capture.Tools, byReference)
 	return capture, nil
 }
+
+func byReference(a, b tool.Identity) int { return cmp.Compare(a.Ref.String(), b.Ref.String()) }
 
 func (c Capture) Validate() error {
 	if c.ShellBackend != "" {
@@ -84,20 +73,12 @@ func (c Capture) Validate() error {
 	if err := c.Skills.Validate(); err != nil {
 		return fmt.Errorf("toolset: captured Skills: %w", err)
 	}
-	for index, ref := range c.InstalledMCP {
-		source, _, remote := ref.MCP()
-		if _, installed := source.Origin().Installation(); !remote || !installed || slices.Contains(c.InstalledMCP[:index], ref) {
-			return fmt.Errorf("%w: capture requires distinct installed MCP tool references", plugin.ErrInvalid)
+	for index, captured := range c.Tools {
+		if err := captured.Validate(); err != nil {
+			return fmt.Errorf("toolset: captured Tool: %w", err)
 		}
-	}
-	for index, binding := range c.UserMCP {
-		if err := binding.Validate(); err != nil {
-			return fmt.Errorf("toolset: captured user MCP Tool: %w", err)
-		}
-		if slices.ContainsFunc(c.UserMCP[:index], func(existing mcp.UserToolBinding) bool {
-			return binding.Reference == existing.Reference
-		}) {
-			return fmt.Errorf("%w: capture requires distinct user MCP tool references", plugin.ErrInvalid)
+		if captured.Ref.Source().Kind() == tool.BuiltInKind || index > 0 && byReference(c.Tools[index-1], captured) >= 0 {
+			return errors.New("toolset: a capture requires distinct Tools of plugins and MCP servers in order")
 		}
 	}
 	return nil
@@ -107,8 +88,7 @@ func (c Capture) Validate() error {
 // it keeps.
 type Retained struct {
 	Capture
-	Plugins   []plugin.Dependency
-	UserTools map[domaintool.Ref]toolcontract.Tool
+	Plugins []plugin.Dependency
 }
 
 func (r *Retained) validate() error {

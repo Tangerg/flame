@@ -93,7 +93,7 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		}
 		reply.Rule = new(presentRuleSpec(review.Candidate))
 		reply.Conflicts = append(reply.Conflicts, review.Conflicts...)
-	} else if err := s.approvals.CheckSource(ctx, prompt.Tool, prompt.SourceFingerprint); err != nil {
+	} else if err := s.approvals.CheckSource(ctx, prompt.Tool); err != nil {
 		if errors.Is(err, approval.ErrSourceAuthorityChanged) {
 			return nil, protocol.ErrProposalChanged
 		}

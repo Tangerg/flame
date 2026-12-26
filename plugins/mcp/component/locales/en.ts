@@ -4,8 +4,6 @@ export const en: Record<string, string> = {
   "mcp.search.none": "No matching servers",
   "mcp.empty": "No MCP servers yet",
   "mcp.error.load": "Couldn’t load servers",
-  "mcp.group.user": "Added servers",
-  "mcp.group.installation": "Plugin servers",
   "mcp.add": "Add server",
   "mcp.add.more": "Other ways to add a server",
   "mcp.edit": "Edit “{{server}}”",

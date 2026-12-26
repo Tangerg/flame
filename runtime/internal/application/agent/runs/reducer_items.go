@@ -176,7 +176,7 @@ func (r *reducer) openToolCall(e ToolCallStarted) (*openTool, error) {
 	if err := r.admitToolStart(e); err != nil {
 		return nil, err
 	}
-	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, SourceFingerprint: e.SourceFingerprint, Input: e.Input}
+	invocation := e.invocation()
 	item, err := r.reuseOrCreateToolItem(e.CallID, invocation)
 	if err != nil {
 		return nil, err

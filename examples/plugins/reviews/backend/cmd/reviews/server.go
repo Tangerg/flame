@@ -26,9 +26,9 @@ const (
 )
 
 const (
-	listReviewsTool   = "list_reviews"
-	updateReviewTool  = "update_review"
-	analyzeReviewTool = "analyze_review"
+	listReviewsTool   = "reviews_list_reviews"
+	updateReviewTool  = "reviews_update_review"
+	analyzeReviewTool = "reviews_analyze_review"
 )
 
 const toolSummary = "Read, update and analyze the example reviews."
@@ -47,7 +47,6 @@ func newUnit(store *store) (backend.Unit, error) {
 	}
 	slot := backend.RequirementSlot(contribution, analyzers)
 	return backend.Unit{
-		Name:          "reviews",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Requirements:  map[string]*plugincontract.Capability{slot: analyzer.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {

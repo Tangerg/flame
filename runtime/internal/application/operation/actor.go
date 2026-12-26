@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -13,11 +12,9 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// Actor is a plugin whose backend calls Runtime.
 type Actor struct {
-	installation    identity.InstallationID
-	release         framevalue.Digest
-	authority       framevalue.Digest
-	server          mcpserver.ServerName
+	plugin          plugin.Dependency
 	export          string
 	exportContract  string
 	exportDigest    framevalue.Digest
@@ -27,30 +24,12 @@ type Actor struct {
 	background      *project.BackgroundEvent
 }
 
-func NewActor(installation, release, authority, server string) (Actor, error) {
-	id, err := identity.ParseInstallation(installation)
-	if err != nil {
-		return Actor{}, err
-	}
-	digest, err := framevalue.ParseDigest(release)
-	if err != nil {
-		return Actor{}, err
-	}
-	name, err := mcpserver.ParseServerName(server)
-	if err != nil {
-		return Actor{}, err
-	}
-	admitted, err := framevalue.ParseDigest(authority)
-	if err != nil {
-		return Actor{}, err
-	}
-	return Actor{installation: id, release: digest, authority: admitted, server: name}, nil
+func NewActor(source plugin.Dependency) (Actor, error) {
+	return Actor{plugin: source}, source.Validate()
 }
 
-func (a Actor) InstallationID() identity.InstallationID { return a.installation }
-func (a Actor) Release() framevalue.Digest              { return a.release }
-func (a Actor) Server() mcpserver.ServerName            { return a.server }
-func (a Actor) Authority() framevalue.Digest            { return a.authority }
+func (a Actor) InstallationID() identity.InstallationID { return a.plugin.InstallationID }
+func (a Actor) Release() framevalue.Digest              { return a.plugin.Digest }
 
 // A backend is one principal even when it serves several exports. Keep
 // the exact active export for attribution without giving it a background grant.
@@ -87,26 +66,21 @@ func (a Actor) Background() (project.BackgroundSource, bool) {
 		BackgroundEvent: *a.background,
 		Contract:        a.contract, ContractDigest: a.contractDigest.String(),
 		ContributionSource: extension.ContributionSource{
-			InstallationID: a.installation.String(),
-			Release:        a.release.String(),
+			InstallationID: a.plugin.InstallationID.String(),
+			Release:        a.plugin.Digest.String(),
 			Contribution:   a.backgroundGrant.String(),
 		},
 	}, true
 }
 
 func (a Actor) CheckInstallation(s plugin.Snapshot) error {
-	installation := s.Installation
-	if installation.ID() != a.installation || s.Selected.Digest() != a.release || !installation.ServerEnabled(a.server) || installation.ServerAuthority(a.server) != a.authority {
+	if s.Installation.Dependency() != a.plugin || !s.Installation.Enabled() {
 		return plugin.ErrStale
 	}
-	_, err := installation.ServerSource(s.Selected, a.server)
-	return err
+	return nil
 }
 
-func (a Actor) Validate() error {
-	_, err := NewActor(a.installation.String(), a.release.String(), a.authority.String(), a.server.String())
-	return err
-}
+func (a Actor) Validate() error { return a.plugin.Validate() }
 
 type actorKey struct{}
 
@@ -159,5 +133,5 @@ func ScopedKey(ctx context.Context, key string) string {
 	// key. The space separates this storage namespace from all public keys.
 	// An update keeps the private data of an installation, and with it the
 	// commands that the earlier release sent.
-	return "delegated " + scopedIdentity(actor.installation.String()+"\x00"+actor.server.String(), key)
+	return "delegated " + scopedIdentity(actor.InstallationID().String(), key)
 }

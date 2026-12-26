@@ -23,7 +23,7 @@ const contract = new Capability(
     ),
   ),
 );
-const backend = new Backend({ name: "usagereports" });
+const backend = new Backend();
 backend.contribute("usage-reports", contract);
 let archive: Archive;
 let runtime: RuntimeClient | undefined;

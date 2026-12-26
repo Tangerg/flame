@@ -16,11 +16,11 @@ import (
 )
 
 const (
-	listSchedulesTool  = "list"
-	createScheduleTool = "create"
-	updateScheduleTool = "update"
-	deleteScheduleTool = "delete"
-	runScheduleTool    = "run"
+	listSchedulesTool  = "schedules_list"
+	createScheduleTool = "schedules_create"
+	updateScheduleTool = "schedules_update"
+	deleteScheduleTool = "schedules_delete"
+	runScheduleTool    = "schedules_run"
 )
 
 const (

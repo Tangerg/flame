@@ -50,7 +50,7 @@ const (
 	malformedReceipt   = stage(testsupport.ScheduleCrashMalformed)
 )
 
-const createScheduleTool = "create"
+const createScheduleTool = "schedules_create"
 
 // A backend unit exports its Tools and receipts besides its contributions;
 // these are their members a probe recognises on the Frame process wire.

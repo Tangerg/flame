@@ -13,7 +13,7 @@ import {
   awaitSession,
   openCatalog,
   runKey,
-  waitForUserMCPConnection,
+  waitForMCPConnection,
   watchGoal,
   within,
 } from "./observation";
@@ -31,20 +31,21 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
     const { client } = fixture;
     await writeFile(arrivals(), "");
     const connection = await openCatalog(client, { topics: [{ name: "mcp" }] });
-    const { id: serverId } = await client.mcp.create({
+    const { name: server } = await client.mcp.create({
       connection: await fixture.stdio([fixture.mcpFixturePath, `--hold-tool-call=${arrivals()}`]),
       description: "A server that never answers its Tool calls",
       enabled: true,
       handshakeMs: 30000,
       name: "http-e2e-kill",
     });
-    const { identity } = await fixture.awaitTool(serverId, "ping");
+    const { identity } = await fixture.awaitTool({ server }, "ping");
     await client.rules.put({
       spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
     });
-    await expect(
-      waitForUserMCPConnection(client, connection.events, serverId),
-    ).resolves.toMatchObject({ state: "ready", toolCount: 1 });
+    await expect(waitForMCPConnection(client, connection.events, server)).resolves.toMatchObject({
+      state: "ready",
+      toolCount: 1,
+    });
     await connection.close();
   });
 

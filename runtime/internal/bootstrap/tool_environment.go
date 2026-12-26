@@ -18,11 +18,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type toolEnvironment struct {
@@ -38,14 +36,12 @@ type toolEnvironment struct {
 	publishedServices []frame.Implementation
 	admission         framehost.Admission
 	requirePlugins    func(context.Context, []plugin.Dependency) error
-	restoreUserTools  func(context.Context, []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error)
 }
 
 type toolEnvironmentDependencies struct {
 	framework      *frameworkComposition
 	publish        invalidation.Publish
 	packageSkills  promptsource.PackageSkills
-	registry       *plugins.Registry
 	lifetime       *runtimeLifetime
 	config         assemblyConfig
 	approvalPolicy *approvals.RuntimePolicy
@@ -122,7 +118,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	cfg := deps.config
 	admission := cfg.stores.Admission
 	commands := deps.framework.commands
-	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, cfg.stores.MCPAuthorization(), deps.registry, cfg.mcpExecutables, deps.publish)
+	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, cfg.stores.MCPAuthorization(), deps.framework.connector, cfg.mcpExecutables, deps.publish)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: open MCP connections: %w", err)
 	}
@@ -154,7 +150,6 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err := environment.composeModels(ctx, deps, commandCalls); err != nil {
 		return environment, err
 	}
-	environment.restoreUserTools = mcpPool.RestoreUserTools
 	reviews, err := pluginservices.NewSkillGovernance(commandCalls, deps.workspace.skillLibraries)
 	if err != nil {
 		return environment, err
@@ -185,7 +180,8 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		ResolveScript:        commandCalls.ResolveScriptTool,
 		Plan:                 environment.plans,
 		DisabledTools:        cfg.stores.DisabledTools.List,
-		RestoreInstalledMCP:  deps.framework.backends.RestoreInstalledTools,
+		ReleaseTools:         deps.framework.backends.ReleaseTools,
+		ServerTools:          mcpPool.ServerTools,
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,
@@ -209,10 +205,10 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return environment, fmt.Errorf("runtime: build tools: %w", err)
 	}
 	deps.lifetime.onClose(builtToolset.Shells.Close)
-	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetExternalTools); err != nil {
+	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetMCPTools); err != nil {
 		return environment, err
 	}
-	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetBackendTools); err != nil {
+	if err := deps.framework.backends.SetToolSink(builtToolset.Resolver.SetPluginTools); err != nil {
 		return environment, err
 	}
 	environment.tools = builtToolset

@@ -67,13 +67,13 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	serverID := runtime.createUserServer(protocol.MCPServerDraft{
+	serverName := runtime.createUserServer(protocol.MCPServerDraft{
 		Name: "catalog", Enabled: true, HandshakeMS: 5000,
 		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: transport.URL},
 	}, fixtureCommandKey("create-catalog"))
 	ready := func(name string) {
 		t.Helper()
-		runtime.awaitTools(serverID, onlyTool(name))
+		runtime.awaitTools(serverName, onlyTool(name))
 	}
 	ready("read")
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "changing tools"}}, fixtureCommandKey("create-session")).(*protocol.SessionInfo)

@@ -9,13 +9,14 @@ export function toolRenderers(
   if (tool.status === "running" || tool.result === undefined || tool.readWithoutLines) return;
   const ref = tool.source;
   if (!ref) return;
-  if (ref.origin === "mcp") {
+  if (ref.origin === "mcp") return;
+  if (ref.origin === "plugin") {
     return {
-      target: tupleKey(ref.origin, ref.serverId, ref.name, ref.fingerprint),
+      target: tupleKey(ref.origin, ref.installationId, ref.name, ref.fingerprint),
       candidates: renderers.filter(
-        ({ selector }) =>
-          selector.kind === "mcpTool" &&
-          ref.serverId === selector.serverId &&
+        ({ installationId, selector }) =>
+          installationId === ref.installationId &&
+          selector.kind === "pluginTool" &&
           selector.name === ref.name,
       ),
     };

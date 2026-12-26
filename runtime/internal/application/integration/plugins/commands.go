@@ -141,7 +141,7 @@ func (c *Commands) RestoreInvocation(ctx context.Context, invocation framecall.I
 	if found {
 		// The current release of an installation continues what an earlier one accepted.
 		record := command.Snapshot()
-		if command.Retired() || record.Invocation != invocation || record.Source.Installation != actor.InstallationID() || record.Server != actor.Server() {
+		if command.Retired() || record.Invocation != invocation || record.Source.Installation != actor.InstallationID() {
 			return nil, plugin.ErrCommandConflict
 		}
 	} else if invocation.Origin != extension.Automatic || invocation.Parent != "" || invocation.Target.Scope != extension.ScopeInstallation || invocation.Target.Reference != actor.InstallationID().String() {

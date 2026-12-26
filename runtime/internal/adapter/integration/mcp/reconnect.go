@@ -76,7 +76,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		cancel()
 		err = errors.Join(err, flow.close(ctx))
 	}()
-	flow.ready = func() { c.authorizationReady(cfg.ID()) }
+	flow.ready = func() { c.authorizationReady(cfg.Name) }
 	c.mu.Lock()
 	attempt.flow = flow
 	c.mu.Unlock()
@@ -113,7 +113,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	defer cancel()
 	session, owned, catalogVersion, err := c.adoptLaunchSession(connecting, prepared)
 	step := mcpserver.FailureConnection
-	var verifiedTools []Executable
+	var verifiedTools []listedTool
 	if err == nil {
 		verifiedTools, err = sourceTools(connecting, c, cfg, session)
 		step = mcpserver.FailureToolDiscovery
@@ -150,10 +150,10 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	switch {
 	case err == nil:
 		c.connectLocked(attempt, session, owned, prepared, verifiedTools, catalogVersion)
-		c.publishToolsLocked(target.id)
+		c.publishToolsLocked(target.name)
 	case target.session == nil:
 		target.fail(err, step)
-		c.publishToolsLocked(target.id)
+		c.publishToolsLocked(target.name)
 	}
 	// Teardown must run outside mu.
 	staleSession := session
@@ -168,7 +168,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	return err
 }
 
-func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, prepared *launch, tools []Executable, catalogVersion uint64) {
+func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession, owned *ownedSession, prepared *launch, tools []listedTool, catalogVersion uint64) {
 	cfg := prepared.server
 	target := attempt.target
 	previous := target.session
@@ -183,7 +183,7 @@ func (c *connections) connectLocked(attempt *attempt, session *sdk.ClientSession
 
 var errConnectionSuperseded = errors.New("mcp: connection operation superseded")
 
-func (c *connections) refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error {
+func (c *connections) refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error {
 	if err := name.Validate(); err != nil {
 		return fmt.Errorf("mcp: refused server: %w", err)
 	}
@@ -198,7 +198,7 @@ func (c *connections) refuse(ctx context.Context, name mcpserver.ID, failure mcp
 	}
 	target := c.find(name)
 	if target == nil {
-		target = &server{id: name}
+		target = &server{name: name}
 		c.servers = append(c.servers, target)
 	}
 	if target.attempt != nil {

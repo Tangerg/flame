@@ -144,7 +144,7 @@ func decodeAuthorizationRoute(connector, name, epoch string) (mcpapp.Authorizati
 		return mcpapp.AuthorizationRoute{}, err
 	}
 	var err error
-	route.Name, err = mcpserver.ParseServerName(name)
+	route.Name, err = mcpserver.ParseName(name)
 	return route, err
 }
 
@@ -171,25 +171,25 @@ func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]plugin.
 	})
 }
 
-func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, connector plugin.BindingChoice, epoch string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
+func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, connector plugin.BindingChoice, epoch string) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
 	encoded, err := encodeStoredJSON(connector)
 	if err != nil {
 		return nil, err
 	}
-	return scopedValue(ctx, m.db.read, func(tx context.Context) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
+	return scopedValue(ctx, m.db.read, func(tx context.Context) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
 		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT name,attempt FROM mcp_authorization_routes WHERE rowid IN (
  SELECT max(rowid) FROM mcp_authorization_routes WHERE connector=? AND epoch=? GROUP BY name)`, string(encoded), epoch)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
-		latest := make(map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID)
+		latest := make(map[mcpserver.Name]mcpapp.AuthorizationAttemptID)
 		for rows.Next() {
 			var name, text string
 			if err := rows.Scan(&name, &text); err != nil {
 				return nil, err
 			}
-			key, err := mcpserver.ParseServerName(name)
+			key, err := mcpserver.ParseName(name)
 			if err != nil {
 				return nil, err
 			}

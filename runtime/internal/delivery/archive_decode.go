@@ -49,16 +49,18 @@ func loadArchive(data []byte) (protocol.Archive, error) {
 	if len(data) > protocol.MaximumArchiveBytes || json.Unmarshal(data, &header) != nil || header.Format != protocol.ArchiveFormat {
 		return art, protocol.ErrArchiveInvalid
 	}
-	if header.Revision != protocol.ArchiveRevision {
-		return art, protocol.ErrArchiveRevision
-	}
 	if err := protocol.DecodeWire(data, &art); err != nil {
-		return art, protocol.NewFailure(protocol.ErrArchiveInvalid, err.Error(), err)
-	}
-	if art.ExportedAt.IsZero() || art.Runs == nil || art.Items == nil || art.Inputs == nil || art.ToolResults == nil || art.Messages == nil || art.Blobs == nil {
-		return art, protocol.ErrArchiveInvalid
+		return art, archiveFailure(header.Revision, err)
 	}
 	return art, nil
+}
+
+func archiveFailure(revision string, err error) error {
+	kind := protocol.ErrArchiveInvalid
+	if revision != protocol.Version {
+		kind = protocol.ErrArchiveRevision
+	}
+	return protocol.NewFailure(kind, err.Error(), err)
 }
 
 func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.Snapshot, error) {

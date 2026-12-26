@@ -24,13 +24,13 @@ func (c *connections) statuses() []mcpserver.ConnectionStatus {
 	return out
 }
 
-func (c *connections) detach(name mcpserver.ID) error {
+func (c *connections) detach(name mcpserver.Name) error {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
 		return errConnectionsClosed
 	}
-	if index := slices.IndexFunc(c.servers, func(s *server) bool { return s.id == name }); index >= 0 {
+	if index := slices.IndexFunc(c.servers, func(s *server) bool { return s.name == name }); index >= 0 {
 		c.removeLocked(c.servers[index])
 	}
 	c.mu.Unlock()
@@ -45,7 +45,7 @@ func (c *connections) removeLocked(target *server) {
 	c.retireSessionLocked(target.session)
 	index := slices.Index(c.servers, target)
 	c.servers = slices.Delete(c.servers, index, index+1)
-	c.publishToolsLocked(target.id)
+	c.publishToolsLocked(target.name)
 }
 
 func (c *connections) retireSessionLocked(session *sdk.ClientSession) *sessionCloseAttempt {
@@ -61,11 +61,11 @@ func (c *connections) retireSessionLocked(session *sdk.ClientSession) *sessionCl
 
 // Network I/O stays outside this boundary so caller cancellation or another
 // server's failure cannot become a false catalog.
-func (c *connections) publishToolsLocked(changed ...mcpserver.ID) {
+func (c *connections) publishToolsLocked(changed ...mcpserver.Name) {
 	if c.onTools == nil {
 		return
 	}
-	var catalog []Executable
+	var catalog []listedTool
 	for _, configuredServer := range c.servers {
 		if configuredServer.session != nil {
 			catalog = append(catalog, configuredServer.tools...)

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -98,7 +97,7 @@ func (f *mcpFormFlow) title() string {
 	case mcpFormProbe:
 		return "Test MCP candidate"
 	case mcpFormUpdate:
-		return "Configure MCP server · " + mcp.ServerLabel(f.server)
+		return "Configure MCP server · " + f.server.Name
 	default:
 		return "Create MCP server"
 	}

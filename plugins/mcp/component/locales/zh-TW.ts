@@ -4,8 +4,6 @@ export const zhTW: Record<string, string> = {
   "mcp.search.none": "沒有相符的伺服器",
   "mcp.empty": "還沒有 MCP 伺服器",
   "mcp.error.load": "無法載入伺服器",
-  "mcp.group.user": "已新增的伺服器",
-  "mcp.group.installation": "外掛提供的伺服器",
   "mcp.add": "新增伺服器",
   "mcp.add.more": "其他新增方式",
   "mcp.edit": "編輯「{{server}}」",

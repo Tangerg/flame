@@ -19,13 +19,10 @@
     "fr": "Connecte les services de modèles et choisit un modèle pour chaque usage.",
     "de": "Verbindet Modelldienste und legt für jeden Zweck ein Modell fest."
   },
-  "managedBackends": [
-    {
-      "id": "providers",
-      "runtime": "native",
-      "entry": "bin/providers"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/providers"
+  },
   "inputs": [
     {
       "id": "azure-deployments",
@@ -49,7 +46,6 @@
         "fr": "Un objet JSON avec les noms de déploiement de chaque point de terminaison : {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}.",
         "de": "Ein JSON-Objekt mit den Bereitstellungsnamen je Endpunkt: {\"https://….openai.azure.com/openai/v1\": [\"team-chat\"]}."
       },
-      "server": "providers",
       "key": "AZURE_DEPLOYMENTS",
       "required": false,
       "secret": false
@@ -79,7 +75,6 @@
   "contributions": [
     {
       "id": "model-provider",
-      "server": "providers",
       "modelProviders": "io.github.tangerg.flame/model-providers.generated.json",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }

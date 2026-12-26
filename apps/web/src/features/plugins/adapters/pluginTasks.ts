@@ -7,6 +7,7 @@ import type {
 import { replaceCachedRead } from "@/lib/queryClient";
 import { type PackageChoice, preparePackageSource } from "./packageSource";
 import {
+  BACKENDS_KEY,
   installationTarget,
   PACKAGES_KEY,
   PROVIDERS_KEY,
@@ -72,6 +73,18 @@ export const configurePlugin = (
     const configured = await send(() => plugins.configure(request));
     if (enable)
       await send(() => plugins.setEnabled({ ...installationTarget(configured), enabled: true }));
+  });
+
+export const restartBackend = (
+  { backends, commands }: PackageOperations,
+  { id }: PluginInstallation,
+) =>
+  commands.run(id, async (send) => {
+    try {
+      await send(() => backends.restart({ installationId: id }));
+    } finally {
+      await replaceCachedRead({ queryKey: [BACKENDS_KEY] });
+    }
   });
 
 export const uninstallPlugin = (operations: PackageOperations, installation: PluginInstallation) =>

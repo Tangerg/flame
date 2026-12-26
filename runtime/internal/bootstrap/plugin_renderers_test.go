@@ -177,15 +177,13 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	cfg.modelProviders = testChatResolver(model)
 	r := poMCPOpen(t, cfg)
 	skills := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	waitCallContributorState(t, r, skills.ID, protocol.MCPServerReady)
+	r.awaitBackend(skills.ID, protocol.BackendRunning)
 	reviews := r.installAndInspect(reviewExamplePackage(t), fixtureCommandKey("install-reviews"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(reviews.ID, true), fixtureCommandKey("enable-reviews"))
-	reviewServer := installedServerKey(reviews.ID, "reviews")
-	r.awaitTools(reviewServer, toolCount(3))
+	r.awaitTools(reviews.ID, toolCount(3))
 	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "genui"), fixtureCommandKey("install-genui"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-genui"))
-	server := installedServerKey(installed.ID, "genui")
-	r.awaitTools(server, toolCount(1))
+	r.awaitTools(installed.ID, toolCount(1))
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Delivery review"}}, fixtureCommandKey("review")).(*protocol.SessionInfo)
 	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported analysis, chart, diagram and comparison options and show a button for resolving this review."}}, nil)
 	if err != nil {
@@ -215,8 +213,8 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	}
 	var restored string
 	for _, item := range items.Data {
-		if source := item.Body.Tool; source != nil && source.Name == "operations" && len(item.Body.Structured) > 0 {
-			if source.Origin != protocol.ToolMCP || source.ServerID != server || source.Fingerprint == "" || item.State != protocol.ItemSettled {
+		if source := item.Body.Tool; source != nil && source.Name == operations && len(item.Body.Structured) > 0 {
+			if source.Origin != protocol.ToolPlugin || source.InstallationID != installed.ID || source.Fingerprint == "" || item.State != protocol.ItemSettled {
 				t.Fatalf("restored operation lost its producer: %+v", source)
 			}
 			if err := json.Unmarshal(item.Body.Structured, &details); err != nil {

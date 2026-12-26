@@ -146,7 +146,6 @@ var implied = map[string]string{
 	string(protocol.ErrServerBusy):            "another change to this server is still running",
 	string(protocol.ErrServerDisabled):        "the server is turned off",
 	string(protocol.ErrServerExists):          "a server with this name already exists",
-	string(protocol.ErrServerManaged):         "a plugin manages this server, change it there",
 	string(protocol.ErrServerUnavailable):     "an MCP server this needs is not connected",
 	string(protocol.ErrShellRunning):          "the command is still running",
 	string(protocol.ErrSourceChanged):         "it has changed in the meantime",

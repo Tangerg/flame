@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 
 	"github.com/samber/lo"
 )
@@ -25,7 +24,7 @@ var (
 
 type source interface {
 	Catalog(ctx context.Context, sessionID identity.SessionID, root string) ([]tool.Tool, error)
-	Offers(ref tool.Ref, authority framevalue.Digest) bool
+	Offers(offered tool.Identity) bool
 	InvokeDiagnostic(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (tool.Result, error)
 }
 
@@ -64,12 +63,12 @@ func (c *Catalog) List(ctx context.Context, sessionID identity.SessionID, root s
 }
 
 // SetEnabled decides for every Run that starts from now on.
-func (c *Catalog) SetEnabled(ctx context.Context, ref tool.Ref, authority framevalue.Digest, enabled bool, reply operation.Reply[struct{}]) error {
-	if !c.source.Offers(ref, authority) {
+func (c *Catalog) SetEnabled(ctx context.Context, offered tool.Identity, enabled bool, reply operation.Reply[struct{}]) error {
+	if !c.source.Offers(offered) {
 		return ErrNotOffered
 	}
 	if err := reply(ctx, func(tx context.Context) (struct{}, error) {
-		return struct{}{}, c.switches.SetEnabled(tx, ref, enabled)
+		return struct{}{}, c.switches.SetEnabled(tx, offered.Ref, enabled)
 	}); err != nil {
 		return err
 	}

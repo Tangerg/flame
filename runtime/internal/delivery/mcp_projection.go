@@ -17,17 +17,8 @@ func presentProgram(program mcpserver.Program, enabled bool) protocol.Executable
 func presentMCPServer(server mcpapp.Server) (protocol.MCPServer, error) {
 	out := protocol.MCPServer{
 		MCPStatus: presentMCPStatus(server.Status),
-		ID:        server.ID.Key(), Name: server.ID.Name().String(), Version: server.Version, Description: server.Description,
-		Enabled: server.Enabled, Origin: protocol.MCPOriginUser, Editable: true,
+		Name:      server.Name.String(), Version: server.Version, Description: server.Description, Enabled: server.Enabled,
 		HandshakeMS: int64(server.HandshakeMS), CurrentAttemptID: server.CurrentAttemptID,
-	}
-	if installation, installed := server.ID.Origin().Installation(); installed {
-		release, _, ok := server.Source.Release()
-		if !ok {
-			return out, fmt.Errorf("mcp: missing installation release")
-		}
-		out.Origin, out.Editable = protocol.MCPOriginInstallation, false
-		out.Release = &protocol.ReleaseID{InstallationID: installation.String(), Release: release.String()}
 	}
 	connection := server.Connection
 	switch connection.Transport {
@@ -35,9 +26,6 @@ func presentMCPServer(server mcpapp.Server) (protocol.MCPServer, error) {
 		out.Connection = protocol.MCPConnection{Transport: protocol.MCPTransportHTTP, URL: connection.URL, Headers: configuredSlots(connection.Headers), Authorization: &protocol.SecretState{Configured: connection.Authorized}}
 	case mcpserver.TransportStdio:
 		executable := presentProgram(connection.Program, connection.ProgramEnabled)
-		if !out.Editable {
-			executable = protocol.Executable{ID: out.ID, Label: out.Name, Source: out.Release, Enabled: server.Enabled, Version: out.Version}
-		}
 		out.Connection = protocol.MCPConnection{Transport: protocol.MCPTransportStdio, Executable: &executable, WorkspaceID: connection.WorkspaceID, Env: configuredSlots(connection.Environment)}
 	default:
 		return out, fmt.Errorf("mcp: unknown transport")
@@ -93,16 +81,8 @@ func configuredSlots(names []string) map[string]protocol.SecretState {
 	return out
 }
 
-func presentMCPServerIDs(ids []mcpserver.ID) []string {
-	out := make([]string, len(ids))
-	for i, id := range ids {
-		out[i] = id.Key()
-	}
-	return out
-}
-
 func presentMCPAuthorization(attempt mcpapp.AuthorizationAttempt) (protocol.MCPAuthorization, error) {
-	out := protocol.MCPAuthorization{ID: attempt.ID.String(), ServerID: attempt.Server.Key(), CreatedAt: attempt.CreatedAt, ExpiresAt: attempt.ExpiresAt(), FinishedAt: attempt.FinishedAt}
+	out := protocol.MCPAuthorization{ID: attempt.ID.String(), Server: attempt.Server.String(), CreatedAt: attempt.CreatedAt, ExpiresAt: attempt.ExpiresAt(), FinishedAt: attempt.FinishedAt}
 	switch attempt.Status {
 	case mcpapp.AuthorizationAttemptPending:
 		out.State = protocol.MCPAuthorizationPending

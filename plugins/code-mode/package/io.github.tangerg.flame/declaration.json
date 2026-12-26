@@ -19,17 +19,13 @@
     "fr": "Permet à l’agent de regrouper de nombreux appels d’outils en lecture seule dans un court script.",
     "de": "Lässt den Agenten viele lesende Werkzeugaufrufe in einem kurzen Skript bündeln."
   },
-  "managedBackends": [
-    {
-      "id": "code-mode",
-      "runtime": "native",
-      "entry": "bin/code-mode"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/code-mode"
+  },
   "contributions": [
     {
       "id": "code-mode",
-      "server": "code-mode",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

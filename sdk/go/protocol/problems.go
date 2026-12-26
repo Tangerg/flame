@@ -153,7 +153,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrServerBusy, rpcDomain, RecoverLookup),
 	declaredProblem(ErrServerDisabled, rpcDomain, RecoverReview),
 	declaredProblem(ErrServerExists, rpcDomain, RecoverFix),
-	declaredProblem(ErrServerManaged, rpcDomain, RecoverReview),
 	declaredProblem(ErrSessionBusy, rpcDomain, RecoverWait),
 	declaredProblem(ErrShellRunning, rpcDomain, RecoverWait),
 	declaredProblem(ErrSourceChanged, rpcDomain, RecoverRefresh),

@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/content"
 )
 
@@ -138,9 +137,10 @@ type Question struct {
 }
 
 type ToolInvocation struct {
-	Source            tool.Ref
-	SourceFingerprint framevalue.Digest
-	Name              string
+	// Tool is unset when the model proposed a name that the Run does not offer.
+	Tool tool.Identity
+	// Name is the one under which the model called it.
+	Name string
 	// Title is the Tool's own display name when it declares one.
 	Title   string
 	Input   ToolInput
@@ -165,12 +165,12 @@ func (i ToolInput) Equal(other ToolInput) bool {
 	return i.rejected == other.rejected && i.arguments.Equal(other.arguments)
 }
 
-func (t ToolInvocation) MatchesSource(name string, source tool.Ref, fingerprint framevalue.Digest) bool {
-	return t.Name == name && t.Source == source && t.SourceFingerprint == fingerprint
+func (t ToolInvocation) SameTool(other ToolInvocation) bool {
+	return t.Name == other.Name && t.Tool == other.Tool
 }
 
 func (t ToolInvocation) Equal(other ToolInvocation) bool {
-	if t.Name != other.Name || t.Title != other.Title || t.Source != other.Source || t.SourceFingerprint != other.SourceFingerprint || !t.Input.Equal(other.Input) {
+	if !t.SameTool(other) || t.Title != other.Title || !t.Input.Equal(other.Input) {
 		return false
 	}
 	if (t.Result == nil) != (other.Result == nil) {

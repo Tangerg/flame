@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -92,12 +91,15 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	if f.Order == transcript.OldestFirst {
 		direction, comparison = " ASC", " > "
 	}
-	if f.ResultSource != (tool.Ref{}) {
+	if !f.ResultsOf.IsZero() {
+		wanted, err := encodeStoredJSON(f.ResultsOf)
+		if err != nil {
+			return err
+		}
 		// A fork copies history without executing a second invocation.
-		query += " AND " + completedToolResult + " AND " + recordedToolSource + `=?
-            AND coalesce(json_extract(h.payload,'$.tool.sourceFingerprint'),'')=?
+		query += " AND " + completedToolResult + " AND " + recordedTool + `=?
             AND EXISTS (SELECT 1 FROM tool_invocations t WHERE t.item_id=h.item_id AND t.session_id=h.session_id AND t.state=?)`
-		args = append(args, f.ResultSource.String(), f.Authority, runs.ToolInvocationCompleted)
+		args = append(args, string(wanted), runs.ToolInvocationCompleted)
 		if !after.ItemID.IsZero() {
 			query += " AND (" + settledAtSQL + ",h.item_id)" + comparison + "(?,?)"
 			args = append(args, after.SettledAt, after.ItemID)

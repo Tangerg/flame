@@ -1,10 +1,10 @@
 # Flame backend capabilities for TypeScript
 
-`@flame/backend-sdk` authors a managed Node backend. A backend is the Frame
-process unit `backend/<name>`: Runtime starts its packaged entry and speaks the
-Frame process wire over stdio. Besides the contributions it declares, every
-backend imports the Runtime Protocol and exports its command receipts and its
-model Tools — the same unit the Go SDK serves. Portable method admission uses
+`@flame/backend-sdk` authors a managed Node backend. A plugin has at most one
+backend, the Frame process unit `backend`: Runtime starts its packaged entry and
+speaks the Frame process wire over stdio. Besides the contributions it declares,
+every backend imports the Runtime Protocol and exports its command receipts and
+its model Tools — the same unit the Go SDK serves. Portable method admission uses
 `@frame/sdk/node`. Exact JSON uses `@frame/sdk/json`.
 
 The release builder omits checkout-specific module comments from chunks.
@@ -19,7 +19,7 @@ upgrading. A format change to a method schema changes its contract identity.
 ```ts
 import { Backend, Capability, parseJSON } from "@flame/backend-sdk";
 
-const backend = new Backend({ name: "notes", toolSummary: "Read notes." });
+const backend = new Backend({ toolSummary: "Read notes." });
 const contract = new Capability(parseJSON(publishedDescriptor));
 backend.contribute("notes", contract);
 backend.implement(
@@ -39,8 +39,7 @@ evaluated, since stdout carries only Frame frames, and then serves it. Ending
 stdin or a termination signal closes the unit the way Runtime's close request
 does.
 
-The backend name must equal the `managedBackends` id that starts it, and each
-contribution ID is the declaration's contribution ID. `requires` declares a
+Each contribution ID is the declaration's contribution ID. `requires` declares a
 requirement slot whose planned providers arrive in `SetupContext.requirements`.
 Setup failures begin closing the resources acquired for that activation;
 register cleanup with `defer`.
@@ -161,13 +160,11 @@ also binds the Flame composition and scope. Backends pass the value Frame
 admitted to decoders, handlers and encoders; reading the caller's source again
 can change both the validated input and the recorded outcome.
 
-In the Flame declaration, a managed Node backend names the packaged entry:
+The Flame declaration names the packaged entry:
 
 ```json
 {
-  "managedBackends": [
-    { "id": "notes", "runtime": "node", "entry": "backend/start.mjs" }
-  ]
+  "backend": { "runtime": "node", "entry": "backend/start.mjs" }
 }
 ```
 

@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -155,12 +152,12 @@ func (c *CommandCalls) acceptCommand(ctx context.Context, id string, route comma
 		if err := c.admitSource(ctx, route, candidate); err != nil {
 			return nil, err
 		}
-		invocation, err := operation.Capture(ctx, route.target(candidate.InstallationID()))
+		invocation, err := operation.Capture(ctx, route.target(candidate.InstallationID))
 		if err != nil {
 			return nil, err
 		}
 		command, err := plugin.NewCommand(contract, plugin.CommandRecord{
-			ID: id, Method: route.method, Input: route.input, Source: candidate.Source(contract), Server: candidate.ServerID().Name(), Invocation: invocation,
+			ID: id, Method: route.method, Input: route.input, Source: candidate.Source(contract), Invocation: invocation,
 		})
 		if err != nil {
 			return nil, err
@@ -238,7 +235,7 @@ func (c *CommandCalls) observe(ctx context.Context, record plugin.CommandRecord)
 	if err != nil {
 		return plugins.CommandReceipt{}, err
 	}
-	snapshot, server, found, err := c.owner(ctx, record)
+	snapshot, found, err := c.owner(ctx, record)
 	if err != nil {
 		return plugins.CommandReceipt{}, err
 	}
@@ -248,7 +245,7 @@ func (c *CommandCalls) observe(ctx context.Context, record plugin.CommandRecord)
 	if !found {
 		return plugins.CommandReceipt{Phase: record.Phase, End: &plugins.CommandEnd{Failure: errPluginRemoved}}, nil
 	}
-	end, err := c.readEnd(ctx, server, record)
+	end, err := c.readEnd(ctx, record)
 	if err != nil {
 		unreadable := plugin.ErrCommandUnconfirmed
 		if record.Phase.Settled() {
@@ -286,29 +283,22 @@ func (c *CommandCalls) awaitSent(ctx context.Context, record plugin.CommandRecor
 	return current, err
 }
 
-// owner finds the backend that still holds the command's receipt.
-func (c *CommandCalls) owner(ctx context.Context, record plugin.CommandRecord) (plugin.Snapshot, mcpserver.ID, bool, error) {
+// owner finds the plugin whose backend holds the command's receipt.
+func (c *CommandCalls) owner(ctx context.Context, record plugin.CommandRecord) (plugin.Snapshot, bool, error) {
 	snapshot, found, err := c.installations.Get(ctx, record.Source.Installation)
 	if err != nil || !found {
-		return plugin.Snapshot{}, mcpserver.ID{}, false, err
+		return plugin.Snapshot{}, false, err
 	}
-	declared, err := snapshot.Selected.InstallationServerIDs(record.Source.Installation)
-	if err != nil {
-		return plugin.Snapshot{}, mcpserver.ID{}, false, err
-	}
-	index := slices.IndexFunc(declared, func(id mcpserver.ID) bool { return id.Name() == record.Server })
-	if index < 0 {
-		return plugin.Snapshot{}, mcpserver.ID{}, false, nil
-	}
-	return snapshot, declared[index], true, nil
+	_, answers := snapshot.Selected.Backend()
+	return snapshot, answers, nil
 }
 
-func (c *CommandCalls) readEnd(ctx context.Context, server mcpserver.ID, record plugin.CommandRecord) (plugins.CommandEnd, error) {
+func (c *CommandCalls) readEnd(ctx context.Context, record plugin.CommandRecord) (plugins.CommandEnd, error) {
 	ctx, err := framecall.WithInvocation(ctx, record.Invocation)
 	if err != nil {
 		return plugins.CommandEnd{}, err
 	}
-	lease, err := c.backends.Borrow(ctx, server)
+	lease, err := c.backends.Borrow(ctx, record.Source.Installation)
 	if err != nil {
 		return plugins.CommandEnd{}, err
 	}
@@ -352,14 +342,10 @@ func (c *CommandCalls) invokeCommand(ctx context.Context, route commandRoute, sc
 	return record, output, err
 }
 
-func installationTarget(installation identity.InstallationID) framecall.Target {
-	return framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()}
-}
-
 // installationCommand routes a command to the installation that resolve picks.
 func installationCommand(method string, input any, resolve func(context.Context) (plugins.ContributionBinding, error)) (commandRoute, error) {
 	admitted, err := framevalue.EncodeJSON(input)
-	return commandRoute{method: method, input: admitted, resolve: resolve, target: installationTarget}, err
+	return commandRoute{method: method, input: admitted, resolve: resolve, target: plugin.InstallationTarget}, err
 }
 
 func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, method frame.TypedMethod[P, R], input P, resolve func(context.Context) (plugins.ContributionBinding, error), scoped ...frame.Implementation) (R, error) {
@@ -397,14 +383,8 @@ func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.Contributio
 		if err := actor.CheckInstallation(snapshot); err != nil {
 			return empty, err
 		}
-		owner, _, err := source.Match(snapshot.Selected)
-		if err != nil {
-			return empty, err
-		}
-		if owner.Server != actor.Server() {
-			return empty, plugins.ErrAudienceForbidden
-		}
-		return empty, nil
+		_, _, err = source.Match(snapshot.Selected)
+		return empty, err
 	})
 	if err != nil {
 		return err

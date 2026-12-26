@@ -56,9 +56,8 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) err
 	var item transcript.Item
 	switch prompt := request.Interrupt.(type) {
 	case ApprovalPrompt:
-		name, arguments := prompt.ToolCall()
 		invocation := transcript.ToolInvocation{
-			Name: name, Title: prompt.Title, Source: prompt.Tool, SourceFingerprint: prompt.SourceFingerprint, Input: transcript.AdmittedInput(arguments),
+			Name: prompt.Name, Title: prompt.Title, Tool: prompt.Tool, Input: transcript.AdmittedInput(prompt.Arguments),
 		}
 		var err error
 		item, err = r.reuseOrCreateToolItem(prompt.CallID, invocation)

@@ -168,7 +168,7 @@ func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionChec
 			return nil, false, errors.New("execution: captured Tool Item is unavailable")
 		}
 		original, found := item.ToolCall()
-		if !found || !original.Invocation.MatchesSource(metadata.Start.ToolName, metadata.Start.Source, metadata.Start.SourceFingerprint) {
+		if !found || original.Invocation.Name != metadata.Start.ToolName || original.Invocation.Tool != metadata.Start.Tool {
 			return nil, false, errors.New("execution: captured Tool attribution differs from the original Item")
 		}
 		tools = append(tools, runs.RecoveredTool{Start: metadata.Start, Invocation: invocation})
@@ -203,7 +203,7 @@ func (i interactionCheckpointState) recoverableReceipts() (map[scoperun.EffectID
 		if metadata.MemberID != rootID.String() {
 			return nil, nil
 		}
-		id := metadata.Receipt.EffectID
+		id := *metadata.Receipt
 		if _, duplicate := proofs[id]; duplicate {
 			return nil, errors.New("execution: duplicate retained Tool effect identity")
 		}
@@ -262,11 +262,10 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[
 
 func (i *InteractionExecutor) reachOriginalSources(ctx context.Context, checkpoint interactionCheckpointState, proofs map[scoperun.EffectID]toolCallCapture) error {
 	for id, metadata := range proofs {
-		proof := metadata.Receipt
 		if _, found := checkpoint.tree.inspection.Process(id.Process); !found {
 			return errors.New("execution: retained Tool process is missing")
 		}
-		if err := i.config.OriginalToolResults.ReachOriginalToolSource(ctx, metadata.Start.Source, proof.Release, proof.Authority); err != nil {
+		if err := i.config.OriginalToolResults.ReachOriginalToolSource(ctx, metadata.Start.Tool); err != nil {
 			return restorationError(err)
 		}
 	}
@@ -298,8 +297,8 @@ func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspe
 				return errors.New("execution: retained request differs from its captured attribution")
 			}
 		}
-		owner := i.state.deployments.observedTools[process.Program][metadata.Start.Source]
-		if !owner.matchesReceipt(*metadata.Receipt) {
+		owner := i.state.deployments.observedTools[process.Program][metadata.Start.Tool]
+		if owner == nil {
 			return errors.New("execution: captured Tool owner is unavailable")
 		}
 		if _, err := owner.contract.Prepare(toolcontract.Request{Name: metadata.Start.ToolName, Arguments: metadata.Start.Input.Arguments().Canonical()}, toolcontract.Admission{}); err != nil {

@@ -86,9 +86,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			original, originalSource := requireScheduleCreate(t, items, transcript.ItemRunning)
-			server, remote, ok := originalSource.MCP()
-			_, installed := server.Origin().Installation()
-			if !ok || !installed || remote.String() != "create" {
+			if _, installed := originalSource.Source().Plugin(); !installed || originalSource.Name() != "schedules_create" {
 				t.Fatalf("original Tool lost its installed source: %v", originalSource)
 			}
 			scopeRoot := (scoperun.StartID{Scope: acceptance.SessionID.String(), Key: acceptance.RunID.String()}).Root()
@@ -363,7 +361,7 @@ func requireScheduleCreate(t *testing.T, items []transcript.Item, status transcr
 	for _, item := range items {
 		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create" {
 			count++
-			created, source = item, call.Invocation.Source
+			created, source = item, call.Invocation.Tool.Ref
 		}
 	}
 	if count != 1 {

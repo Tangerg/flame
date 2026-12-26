@@ -48,7 +48,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		r.t.Fatal(err)
 	}
 	kb := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	provider.readName = r.awaitTool(installedServerKey(kb.ID, "knowledgebase"), "read_document").Name
+	provider.readName = r.awaitTool(kb.ID, "knowledgebase_read_document").Name
 	const firstID = 9007199254740993
 	lines := func(start int) string {
 		var text strings.Builder
@@ -121,8 +121,8 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 			}
 			values, ok := call.Result.(map[string]any)
 			if !ok || strings.TrimSpace(fmt.Sprint(values[field])) != strings.TrimSpace(expected) ||
-				call.Status != builtin.ScriptCallSucceeded || call.Source == "" {
-				t.Fatalf("child read lost its original evidence: %s %s %s", call.Tool, call.Status, call.Source)
+				call.Status != builtin.ScriptCallSucceeded {
+				t.Fatalf("child read lost its original evidence: %s %s", call.Tool, call.Status)
 			}
 		}
 		return

@@ -36,16 +36,15 @@ func run(ctx context.Context, directory string) (err error) {
 	if err != nil {
 		return err
 	}
-	terminal, err := console.readTool("terminal", pluginsdk.ToolConfig{Name: "read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
+	terminal, err := console.readTool("terminal", pluginsdk.ToolConfig{Name: "workspace_console_read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
 	if err != nil {
 		return err
 	}
-	browser, err := console.readTool("browser", pluginsdk.ToolConfig{Name: "read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
+	browser, err := console.readTool("browser", pluginsdk.ToolConfig{Name: "workspace_console_read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
 	if err != nil {
 		return err
 	}
 	return backend.Serve(ctx, backend.Unit{
-		Name:          "workspace_console",
 		Contributions: map[string]*plugincontract.Capability{contract.Export: capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			channel, err := method.ImplementQuery(func(ctx context.Context, request contract.ChannelRequest) (contract.ChannelAddress, error) {
@@ -78,4 +77,4 @@ func (c *console) readTool(surface string, config pluginsdk.ToolConfig) (plugins
 	})
 }
 
-func main() { backend.Main("workspace_console", run) }
+func main() { backend.Main(run) }

@@ -20,11 +20,8 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 		return r.pluginInstallation(value.ID)
 	}
 	first, second := install("first"), install("second")
-	server := func(value *installedFixture) string {
-		return installedServerKey(value.ID, "schedules")
-	}
-	r.awaitTool(server(first), "list")
-	r.awaitTool(server(second), "list")
+	r.awaitTool(first.ID, "schedules_list")
+	r.awaitTool(second.ID, "schedules_list")
 	choice := r.role("schedules")
 	if choice.Choice != nil || len(choice.Candidates) != 2 {
 		t.Fatalf("expected two unselected schedule candidates, got %+v", choice)
@@ -51,16 +48,16 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	r.must(delivery.PluginsCall, request, fixtureCommandKey("original"))
 	choose(second, fixtureCommandKey("choose-second"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitTool(server(first), "list")
+	r.awaitTool(first.ID, "schedules_list")
 	r.must(delivery.PluginsCall, request, fixtureCommandKey("original"))
-	r.awaitTool(server(second), "list")
+	r.awaitTool(second.ID, "schedules_list")
 	page := readSchedulePage(r)
 	if len(page.Rows) != 0 {
 		t.Fatalf("a repeated command changed the selected replacement: %+v", page.Rows)
 	}
 	r.must(delivery.PluginsCall, create("selected owner's schedule"), fixtureCommandKey("new-command"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitTool(server(second), "list")
+	r.awaitTool(second.ID, "schedules_list")
 	page = readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != "selected owner's schedule" {
 		t.Fatalf("restart changed provider choice or private data: %+v", page.Rows)

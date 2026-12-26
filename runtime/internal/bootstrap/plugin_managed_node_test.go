@@ -45,7 +45,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	for name, body := range map[string]string{
 		"plugin.json":                              `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"managed-probe","version":"1.0.0","extensions":{"io.github.tangerg.flame":{"declaration":"io.github.tangerg.flame/declaration.json"}}}`,
 		"io.github.tangerg.flame/contract.json":    string(descriptor),
-		"io.github.tangerg.flame/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","managedBackends":[{"id":"managed","runtime":"node","entry":"start.mjs"}],"contributions":[{"id":"probe","server":"managed","contract":"io.github.tangerg.flame/contract.json"}]}`,
+		"io.github.tangerg.flame/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","backend":{"runtime":"node","entry":"start.mjs"},"contributions":[{"id":"probe","contract":"io.github.tangerg.flame/contract.json"}]}`,
 	} {
 		path := filepath.Join(source, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -84,11 +84,10 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	if len(installed.Details.Servers) != 1 {
+	if installed.Details.Backend == nil {
 		t.Fatalf("managed declaration did not admit: %+v", installed)
 	}
-	server := installedServerKey(installed.ID, "managed")
-	toolName = r.awaitTools(server, toolCount(1))[0].Name
+	toolName = r.awaitTools(installed.ID, toolCount(1))[0].Name
 	request := installationCall(installed, "probe", method.Method().Name(), `{"from":"2025-01-01T00:00:00Z"}`)
 	summary := pluginOutput[protocol.UsageReport](r, request, "")
 	if summary.ObservedAt.IsZero() || summary.From == nil {

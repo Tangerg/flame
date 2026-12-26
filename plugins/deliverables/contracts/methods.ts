@@ -34,7 +34,8 @@ export const METHODS = Object.freeze({
   settle: "flame.deliverables/settle.v1",
 } as const);
 
-export const REVISION_TOOLS = [
+/** What makes a new revision. The model has a tool for each. */
+export const REVISION_OPERATIONS = [
   "create",
   "import",
   "copy",

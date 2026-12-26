@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/duration"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type Transport string
@@ -16,8 +17,10 @@ const (
 )
 
 type Server struct {
-	Source Source
-	Name   ServerName
+	// Connector is the installation whose directory lists the server. A draft has
+	// none.
+	Connector identity.InstallationID
+	Name      Name
 
 	DirectoryRevision string
 
@@ -31,8 +34,6 @@ type Server struct {
 	// Tools.
 	HandshakeMS duration.PositiveMilliseconds
 }
-
-func (s Server) ID() ID { return s.Source.ID(s.Name) }
 
 func (s Server) Clone() Server {
 	if s.Connection != nil {
@@ -58,22 +59,19 @@ func (s Server) Format(state fmt.State, _ rune) {
 	case HTTPConnection:
 		connection = fmt.Sprintf("URL:%s, Authorization:%s, Headers:%s", secret.Presence(c.URL != ""), secret.Presence(c.Authorization.Present()), secret.Presence(len(c.Headers) > 0))
 	}
-	_, _ = fmt.Fprintf(state, "Server{ID:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeMS:%d}",
-		s.ID(), s.Transport(), s.Enabled, s.Description, connection, s.HandshakeMS)
+	_, _ = fmt.Fprintf(state, "Server{Name:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeMS:%d}",
+		s.Name, s.Transport(), s.Enabled, s.Description, connection, s.HandshakeMS)
 }
 
 func (s Server) Validate() error {
-	if err := s.Source.Validate(); err != nil {
-		return err
-	}
 	if err := s.Name.Validate(); err != nil {
 		return err
 	}
 	if !s.HandshakeMS.Valid() {
-		return fmt.Errorf("mcpserver %q: the connection time is not between 1 and %d milliseconds", s.ID(), duration.MaxMilliseconds)
+		return fmt.Errorf("mcpserver %q: the connection time is not between 1 and %d milliseconds", s.Name, duration.MaxMilliseconds)
 	}
 	if err := ValidateConnection(s.Connection); err != nil {
-		return fmt.Errorf("mcpserver %q: %w", s.ID(), err)
+		return fmt.Errorf("mcpserver %q: %w", s.Name, err)
 	}
 	return nil
 }

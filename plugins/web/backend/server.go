@@ -37,10 +37,10 @@ func readFailure(err error) error {
 }
 
 const (
-	searchTool   = "search"
-	fetchTool    = "fetch"
-	readPageTool = "read_page"
-	requestTool  = "request"
+	searchTool   = "web_search"
+	fetchTool    = "web_fetch"
+	readPageTool = "web_read_page"
+	requestTool  = "web_request"
 	contribution = "web-operations"
 )
 
@@ -108,7 +108,6 @@ func newUnit(research *research, requests *requests) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "web",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

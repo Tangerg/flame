@@ -1,7 +1,6 @@
 package persistence
 
 import (
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -31,7 +30,7 @@ type storedDeclaration struct {
 	Isolated      bool                 `json:"isolated,omitzero"`
 	Name          string               `json:"name"`
 	Version       string               `json:"version"`
-	Servers       []storedServer       `json:"servers"`
+	Backend       *storedBackend       `json:"backend,omitzero"`
 	Contributions []storedContribution `json:"contributions"`
 	Points        []storedPoint        `json:"points"`
 	PointValues   []storedPointValue   `json:"pointValues"`
@@ -44,8 +43,7 @@ type storedDeclaration struct {
 	Diagnostics   []storedDiagnostic   `json:"diagnostics"`
 }
 
-type storedServer struct {
-	Name     mcpserver.ServerName  `json:"name"`
+type storedBackend struct {
 	Runtime  plugin.BackendRuntime `json:"runtime"`
 	Entry    string                `json:"entry"`
 	Args     []string              `json:"args,omitzero"`
@@ -62,7 +60,6 @@ type storedContribution struct {
 	ModelProviders []string              `json:"modelProviders"`
 	Background     bool                  `json:"background"`
 	ID             plugin.ContributionID `json:"id"`
-	Server         mcpserver.ServerName  `json:"server"`
 	Contract       framevalue.JSON       `json:"contract"`
 	Requires       []storedRequirement   `json:"requires"`
 }
@@ -106,19 +103,17 @@ type storedComponent struct {
 }
 
 type storedRendererSelector struct {
-	Kind   extension.RendererSelectorKind `json:"kind"`
-	Server mcpserver.ServerName           `json:"server,omitzero"`
-	Name   string                         `json:"name"`
-	Shape  extension.ResultShape          `json:"shape"`
+	Kind  extension.RendererSelectorKind `json:"kind"`
+	Name  string                         `json:"name"`
+	Shape extension.ResultShape          `json:"shape"`
 }
 
 type storedInput struct {
 	storedLabel
-	ID       string               `json:"id"`
-	Secret   bool                 `json:"secret"`
-	Required bool                 `json:"required"`
-	Server   mcpserver.ServerName `json:"server"`
-	Key      string               `json:"key"`
+	ID       string `json:"id"`
+	Secret   bool   `json:"secret"`
+	Required bool   `json:"required"`
+	Key      string `json:"key"`
 }
 
 type storedTheme struct {
@@ -227,6 +222,26 @@ func convertEach[T, U any](values []T, convert func(T) U) []U {
 	return converted
 }
 
+func storeBackend(backend *plugin.Backend) *storedBackend {
+	if backend == nil {
+		return nil
+	}
+	return &storedBackend{
+		Runtime: backend.Runtime, Entry: backend.Entry, Args: backend.Args, OnDemand: backend.OnDemand,
+		Targets: convertEach(backend.Targets, func(value plugin.Target) storedTarget { return storedTarget(value) }),
+	}
+}
+
+func (s *storedBackend) backend() *plugin.Backend {
+	if s == nil {
+		return nil
+	}
+	return &plugin.Backend{
+		Runtime: s.Runtime, Entry: s.Entry, Args: s.Args, OnDemand: s.OnDemand,
+		Targets: convertEach(s.Targets, func(value storedTarget) plugin.Target { return plugin.Target(value) }),
+	}
+}
+
 func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 	return storedDeclaration{
 		storedLabel: storedLabel(declaration.Label),
@@ -235,16 +250,10 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		Isolated:    declaration.Isolated,
 		Name:        declaration.Name,
 		Version:     declaration.Version,
-		Servers: convertEach(declaration.Servers, func(value plugin.Server) storedServer {
-			return storedServer{
-				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args, OnDemand: value.OnDemand,
-				Targets: convertEach(value.Targets, func(value plugin.Target) storedTarget { return storedTarget(value) }),
-			}
-		}),
+		Backend:     storeBackend(declaration.Backend),
 		Contributions: convertEach(declaration.Contributions, func(value plugin.Contribution) storedContribution {
 			return storedContribution{
-				ModelProviders: value.ModelProviders, Background: value.Background, ID: value.ID, Server: value.Server,
-				Contract: value.Contract,
+				ModelProviders: value.ModelProviders, Background: value.Background, ID: value.ID, Contract: value.Contract,
 				Requires: convertEach(value.Requires, func(value plugin.Requirement) storedRequirement { return storedRequirement(value) }),
 			}
 		}),
@@ -253,7 +262,7 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 		Components:    convertEach(declaration.Components, storeComponent),
 		TerminalViews: convertEach(declaration.TerminalViews, storeTerminalView),
 		Inputs: convertEach(declaration.Inputs, func(value plugin.Input) storedInput {
-			return storedInput{storedLabel: storedLabel(value.Label), ID: value.ID, Secret: value.Secret, Required: value.Required, Server: value.Server, Key: value.Key}
+			return storedInput{storedLabel: storedLabel(value.Label), ID: value.ID, Secret: value.Secret, Required: value.Required, Key: value.Key}
 		}),
 		Themes: convertEach(declaration.Themes, func(value plugin.Theme) storedTheme {
 			return storedTheme{ID: value.ID, Title: value.Title, Scheme: value.Scheme, Colors: storedThemeColors(value.Colors)}
@@ -273,16 +282,10 @@ func (s storedDeclaration) declaration() plugin.Declaration {
 		Isolated: s.Isolated,
 		Name:     s.Name,
 		Version:  s.Version,
-		Servers: convertEach(s.Servers, func(value storedServer) plugin.Server {
-			return plugin.Server{
-				Name: value.Name, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args, OnDemand: value.OnDemand,
-				Targets: convertEach(value.Targets, func(value storedTarget) plugin.Target { return plugin.Target(value) }),
-			}
-		}),
+		Backend:  s.Backend.backend(),
 		Contributions: convertEach(s.Contributions, func(value storedContribution) plugin.Contribution {
 			return plugin.Contribution{
-				ModelProviders: value.ModelProviders, Background: value.Background, ID: value.ID, Server: value.Server,
-				Contract: value.Contract,
+				ModelProviders: value.ModelProviders, Background: value.Background, ID: value.ID, Contract: value.Contract,
 				Requires: convertEach(value.Requires, func(value storedRequirement) plugin.Requirement { return plugin.Requirement(value) }),
 			}
 		}),
@@ -291,7 +294,7 @@ func (s storedDeclaration) declaration() plugin.Declaration {
 		Components:    convertEach(s.Components, storedComponent.component),
 		TerminalViews: convertEach(s.TerminalViews, storedTerminalView.view),
 		Inputs: convertEach(s.Inputs, func(value storedInput) plugin.Input {
-			return plugin.Input{Label: plugin.Label(value.storedLabel), ID: value.ID, Secret: value.Secret, Required: value.Required, Server: value.Server, Key: value.Key}
+			return plugin.Input{Label: plugin.Label(value.storedLabel), ID: value.ID, Secret: value.Secret, Required: value.Required, Key: value.Key}
 		}),
 		Themes: convertEach(s.Themes, func(value storedTheme) plugin.Theme {
 			return plugin.Theme{ID: value.ID, Title: value.Title, Scheme: value.Scheme, Colors: plugin.ThemeColors(value.Colors)}

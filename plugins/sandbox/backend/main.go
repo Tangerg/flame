@@ -15,4 +15,4 @@ func run(ctx context.Context, data string) error {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("sandbox", run) }
+func main() { backend.Main(run) }

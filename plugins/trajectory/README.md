@@ -34,7 +34,7 @@ range. Use a complete trajectory export for a single consistent document.
 | Portable Session            | Choose `archive` with `history.export`, stage the file for `restore`, then review and confirm `history.previewRestore` |
 | Investigation or evaluation | `history.export` with `trajectory` from an idle Session, with child evidence when negotiated                           |
 
-The [Runtime guide](../../runtime/README.md#portable-session-transfer)
+The [Runtime guide](../../runtime/README.md#reviewing-and-changing-history)
 describes size limits and busy-Session refusals. The
 [Markdown renderer](backend/markdown.go) reads ranges of one captured
 portable JSON archive. It renders complete text in place of offloaded

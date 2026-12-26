@@ -18,14 +18,14 @@ import (
 
 type oauthGrantStore interface {
 	LoadOAuthSession(ctx context.Context, target mcpserver.OAuthTarget) (payload []byte, binding string, found bool, err error)
-	RefreshOAuthSession(ctx context.Context, server mcpserver.ID, binding string, payload []byte) error
-	RemoveOAuthSession(ctx context.Context, server mcpserver.ID, binding string) error
+	RefreshOAuthSession(ctx context.Context, server mcpserver.Name, binding string, payload []byte) error
+	RemoveOAuthSession(ctx context.Context, server mcpserver.Name, binding string) error
 }
 
 type oauthSessionStore interface {
 	oauthGrantStore
 	BeginOAuthExchange(ctx context.Context, target mcpserver.OAuthTarget) (claim string, err error)
-	CommitOAuthGrant(ctx context.Context, server mcpserver.ID, claim string, payload []byte) (binding string, err error)
+	CommitOAuthGrant(ctx context.Context, server mcpserver.Name, claim string, payload []byte) (binding string, err error)
 }
 
 const (
@@ -161,13 +161,13 @@ func validateStoredOAuthURL(field, raw string) error {
 
 type oauthSession struct {
 	store   oauthGrantStore
-	server  mcpserver.ID
+	server  mcpserver.Name
 	binding string
 }
 
 type oauthExchange struct {
 	store  oauthSessionStore
-	server mcpserver.ID
+	server mcpserver.Name
 	claim  string
 }
 
@@ -350,16 +350,16 @@ func restoreOAuthHandler(
 	}
 	payload, binding, found, err := store.LoadOAuthSession(ctx, target)
 	if err != nil {
-		return nil, fmt.Errorf("mcp oauth: load session for %q: %w", target.ID(), err)
+		return nil, fmt.Errorf("mcp oauth: load session for %q: %w", target.Name, err)
 	}
 	if !found {
 		return nil, nil
 	}
 	cfg, token, err := decodeOAuthSession(payload)
 	if err != nil {
-		return nil, fmt.Errorf("mcp oauth: restore session for %q: %w", target.ID(), err)
+		return nil, fmt.Errorf("mcp oauth: restore session for %q: %w", target.Name, err)
 	}
-	session := &oauthSession{store: store, server: target.ID(), binding: binding}
+	session := &oauthSession{store: store, server: target.Name, binding: binding}
 	refresh := context.WithValue(lifetime, oauth2.HTTPClient, oauthHTTPClient())
 	return session.tokenSource(refresh, cfg, token), nil
 }

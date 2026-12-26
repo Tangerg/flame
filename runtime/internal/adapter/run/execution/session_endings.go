@@ -12,12 +12,16 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+// Scope ends an interaction without a response when a Tool returns its result
+// directly to the user. No Tool of a Run may do that.
+var errNoModelResponse = errors.New("the interaction ended without a model response")
+
 // A successful endpoint exchange can still leave the conversation unanswered.
 // Validate only Scope's final candidate, after tool rounds and pending steering.
 func validateConversationOutput(candidate interaction.CompletionCandidate) (interaction.CompletionDecision, error) {
 	response := candidate.Output().ModelResponse
 	if response == nil {
-		return interaction.AcceptCompletion(), nil // Direct tool results.
+		return interaction.CompletionDecision{}, errNoModelResponse
 	}
 	switch response.FinishReason {
 	case chat.FinishReasonLength, chat.FinishReasonContentFilter:

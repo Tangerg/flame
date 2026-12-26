@@ -23,7 +23,7 @@ import (
 )
 
 func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record")))
+	source := poMCPPackage(t, backendPackage(t, echoBackend(t, "record")))
 	authorPluginPackage(t, source)
 	runnerDir := disttest.TempDirectory(t)
 	cfg := testRuntimeConfigAt(t, disttest.TempDirectory(t), runnerDir)
@@ -36,8 +36,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	})
 	framework := runtime.framework
 	installed := poMCPActivate(runtime, source)
-	server := installedServerKey(installed.ID, "reviews")
-	runtime.awaitTools(server, onlyTool("record"))
+	runtime.awaitTools(installed.ID, onlyTool("record"))
 
 	use, instanceID := runtime.reserveConnectedBackend(installed.ID)
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
@@ -112,11 +111,11 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	marker := filepath.Join(t.TempDir(), "pid")
-	source := poMCPPackage(t, echoPackage(t, map[string]any{"id": "reviews", "runtime": "native", "entry": fixturePluginEntry, "args": []string{"blocked", marker}}))
+	source := poMCPPackage(t, backendPackage(t, fixtureBackend{Runtime: "native", Entry: fixturePluginEntry, Args: []string{"blocked", marker}}))
 	authorPluginPackage(t, source)
 	first := poMCPOpen(t, cfg)
 	installed := poMCPActivate(first, source)
-	if len(installed.Details.Servers) != 1 {
+	if installed.Details.Backend == nil {
 		t.Fatalf("stdio fixture was not admitted: %+v", installed.Selected)
 	}
 	firstPID := waitPluginPID(t, marker, 0, lifecycleWaitBudget(t))

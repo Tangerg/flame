@@ -15,14 +15,12 @@ export async function recordedOperations(
   signal: AbortSignal,
 ): Promise<Map<string, Operation> | undefined> {
   const found = new Map<string, Operation>();
-  const serverId = `installation:${context.component.installationId}:genui`;
   for await (const body of earlierItems(context, "tool", signal)) {
     if (
       body.type !== "tool" ||
       body.problem ||
-      body.tool.origin !== "mcp" ||
-      body.tool.serverId !== serverId ||
-      !body.tool.fingerprint ||
+      body.tool.origin !== "plugin" ||
+      body.tool.installationId !== context.component.installationId ||
       body.tool.name !== OPERATIONS_TOOL
     )
       continue;

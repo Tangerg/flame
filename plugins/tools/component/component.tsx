@@ -52,7 +52,6 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 const TOPICS: Topic[] = [
   { name: "tools" },
   { name: "policy" },
-  { name: "mcp" },
   { name: "plugins" },
 ];
 const KINDS = ["plugin", "server"] as const;
@@ -256,6 +255,7 @@ function SourceRow({
         {Array.from(
           switches.unsettled,
           ([key, unsettled]) =>
+            unsettled.tool.source.kind === source.kind &&
             unsettled.tool.source.id === source.id && (
               <UnsettledNotice
                 key={key}

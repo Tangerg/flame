@@ -22,7 +22,6 @@ func newUnit(db framesqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "schedules",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			store := sqlite.NewScheduleStore(db)

@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
 import { type FlameClient } from "@flame/runtime-client";
 import {
+  type BackendStatus,
   type CatalogEntry,
   type Dependency,
   type PluginClientComponent,
@@ -73,6 +74,11 @@ export const PACKAGES_KEY = "runtime-packages";
 
 export const usePackages = createDataQuery<InstalledPackage[]>(PACKAGES_KEY);
 
+export const BACKENDS_KEY = "runtime-plugin-backends";
+
+/** How the programs of the enabled plugins are doing. */
+export const useBackends = createDataQuery<BackendStatus[]>(BACKENDS_KEY);
+
 export const PROVIDERS_KEY = "runtime-plugin-providers";
 
 export const usePluginProviders = createDataQuery<Role[]>(PROVIDERS_KEY);
@@ -106,6 +112,7 @@ export interface PackageOperations {
     | "track"
     | "uninstall"
   >;
+  backends: Pick<FlameClient["backends"], "restart">;
   bindings: Pick<FlameClient["bindings"], "choose" | "point">;
   content: Pick<FlameClient["content"], "stage">;
   signal: AbortSignal;

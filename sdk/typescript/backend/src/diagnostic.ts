@@ -1,4 +1,5 @@
 import { types } from "node:util";
+import wire from "./protocol.generated.json";
 
 const maximumDiagnosticBytes = 8 << 10;
 const maximumErrors = 16;
@@ -83,7 +84,9 @@ export function failureDiagnostic(summary: string, failure: unknown): string {
       }
     }
   };
-  append(`plugin: ${summary}\n`);
+  // The backends of all plugins write to one log.
+  const plugin = process.env[wire.constants.nameVariable] ?? "plugin";
+  append(`${plugin}: ${summary}\n`);
   try {
     visit(failure, "error");
   } catch {

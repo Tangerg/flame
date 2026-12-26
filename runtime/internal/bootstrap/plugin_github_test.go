@@ -39,10 +39,10 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		t.Fatalf("GitHub release diagnostics: %+v", installed.Details.Diagnostics)
 	}
 	for _, input := range []protocol.PluginInput{
-		{ID: "token", Secret: true, ServerID: "github", Key: "GITHUB_TOKEN"},
-		{ID: "review-checks", ServerID: "github", Key: "GITHUB_REVIEW_CHECKS"},
-		{ID: "webhook-port", ServerID: "github", Key: "GITHUB_WEBHOOK_PORT"},
-		{ID: "webhook-secret", Secret: true, ServerID: "github", Key: "GITHUB_WEBHOOK_SECRET"},
+		{ID: "token", Secret: true, Key: "GITHUB_TOKEN"},
+		{ID: "review-checks", Key: "GITHUB_REVIEW_CHECKS"},
+		{ID: "webhook-port", Key: "GITHUB_WEBHOOK_PORT"},
+		{ID: "webhook-secret", Secret: true, Key: "GITHUB_WEBHOOK_SECRET"},
 	} {
 		if !slices.ContainsFunc(installed.Details.Inputs, func(declared protocol.PluginInput) bool {
 			input.PluginLabel = declared.PluginLabel
@@ -51,8 +51,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 			t.Fatalf("GitHub input %q is invalid: %+v", input.ID, installed.Details.Inputs)
 		}
 	}
-	server := installedServerKey(installed.ID, "github")
-	r.awaitTool(server, "get_issue")
+	r.awaitTool(installed.ID, "github_get_issue")
 	configure := func(value *string, key string) *installedFixture {
 		t.Helper()
 		change := protocol.SecretEdit{Op: protocol.SecretClear}
@@ -68,10 +67,10 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	if err != nil || strings.Contains(string(encoded), token) || configured.Inputs["token"].State != protocol.PluginInputConfigured {
 		t.Fatalf("secret inspection leaked or lost presence: %s, %v", encoded, err)
 	}
-	r.awaitTool(server, "get_issue")
+	r.awaitTool(installed.ID, "github_get_issue")
 	empty := ""
 	configure(&empty, "configure-empty-github-token")
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
+	r.awaitBackend(installed.ID, protocol.BackendFailed)
 	cleared := configure(nil, fixtureCommandKey("clear-github-token"))
 	if cleared.Inputs["token"].State != protocol.PluginInputUnset {
 		t.Fatal("clearing the credential did not restore explicit public access")
@@ -85,7 +84,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		{"get_issue", testsupport.GitHubGetIssueV1Method, "", "invalid_resource", "Inspect the requested issue.", testsupport.GitHubGetIssueV1Input{Repository: "../private", Number: generatedNumber(t, "42")}},
 		{"create_issue", testsupport.GitHubCreateIssueV1Method, "github-create-without-token", "credential_required", "Create the requested issue.", testsupport.GitHubCreateIssueV1Input{Repository: "owner/repo", Title: "Requested issue"}},
 	} {
-		script.name.Store(r.awaitTool(server, test.name).Name)
+		script.name.Store(r.awaitTool(installed.ID, "github_"+test.name).Name)
 		request := makeRequest(test.method, test.input)
 		script.arguments.Store(string(request.Input))
 		script.refusalText.Store("")

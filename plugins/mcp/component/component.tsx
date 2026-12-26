@@ -22,7 +22,6 @@ import {
   EmptyState,
   FilterBar,
   Icon,
-  PanelSection,
   PinnedList,
   RecordGroup,
   SearchField,
@@ -35,7 +34,7 @@ import { ImportDialog } from "./importDialog";
 import { directoryTarget, serverAddress } from "./model";
 import { ServerDialog } from "./serverDialog";
 import { ServerRow, type ServerTask } from "./serverRow";
-import { editorKey, IMPORT, MCPSettings } from "./settings";
+import { ADD, IMPORT, MCPSettings, serverKey } from "./settings";
 
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -58,13 +57,12 @@ export const MCPServers = defineComponent((source) => {
 });
 
 type Task =
-  { kind: "add" | "import" } | { kind: ServerTask; server: MCPServer };
+  | { kind: typeof ADD | typeof IMPORT }
+  | { kind: ServerTask; server: MCPServer };
 
-const taskKey = (task: Task | undefined) => {
-  if (!task) return undefined;
-  if ("server" in task) return editorKey(task.server.id);
-  return task.kind === "add" ? editorKey() : IMPORT;
-};
+/** The commands that its dialog tells about. */
+const taskKey = (task: Task) =>
+  "server" in task ? serverKey(task.server.name) : task.kind;
 
 const describes = (server: MCPServer, query: string) =>
   [server.name, server.description, serverAddress(server)]
@@ -121,16 +119,11 @@ function McpServersPane({
   const servers = state.servers.data;
   const query = search.trim().toLowerCase();
   const shown = servers?.filter((server) => describes(server, query));
-  const groups = (["user", "installation"] as const)
-    .map((origin) => ({
-      origin,
-      servers: shown?.filter((server) => server.origin === origin) ?? [],
-    }))
-    .filter((group) => group.servers.length);
+  const concerned = task && taskKey(task);
   const latest =
     task &&
     "server" in task &&
-    (servers?.find(({ id }) => id === task.server.id) ?? task.server);
+    (servers?.find(({ name }) => name === task.server.name) ?? task.server);
 
   const open = (next: Task) => (opener: HTMLElement) => {
     openedFrom(opener);
@@ -161,10 +154,10 @@ function McpServersPane({
           }
           actions={
             <AddServer
-              onAdd={open({ kind: "add" })}
+              onAdd={open({ kind: ADD })}
               onImport={(opener) => {
                 settings.beginImport(context);
-                open({ kind: "import" })(opener);
+                open({ kind: IMPORT })(opener);
               }}
               t={t}
             />
@@ -186,9 +179,9 @@ function McpServersPane({
         t={t}
         retry={() => setAttempt((count) => count + 1)}
       />
-      {[editorKey(), IMPORT].map(
+      {[ADD, IMPORT].map(
         (resource) =>
-          resource !== taskKey(task) &&
+          resource !== concerned &&
           state.commands.get(resource)?.phase === "unknown" && (
             <CommandFeedback
               key={resource}
@@ -199,13 +192,13 @@ function McpServersPane({
             />
           ),
       )}
-      {servers && !groups.length && (
+      {shown?.length === 0 && (
         <EmptyState
           icon={Server}
           size="compact"
-          title={t(servers.length ? "mcp.search.none" : "mcp.empty")}
+          title={t(servers?.length ? "mcp.search.none" : "mcp.empty")}
           action={
-            servers.length > 0 && (
+            Boolean(servers?.length) && (
               <Button
                 variant="tertiary"
                 size="sm"
@@ -220,37 +213,29 @@ function McpServersPane({
           }
         />
       )}
-      {groups.map((group) => (
-        <PanelSection
-          key={group.origin}
-          title={
-            servers?.some(({ origin }) => origin !== servers[0]!.origin) &&
-            t(`mcp.group.${group.origin}`)
-          }
-        >
-          <RecordGroup variant="list">
-            {group.servers.map((server) => (
-              <ServerRow
-                key={server.id}
-                context={context}
-                settings={settings}
-                server={server}
-                isOpen={taskKey(task) === editorKey(server.id)}
-                open={(kind, opener) => open({ kind, server })(opener)}
-                t={t}
-              />
-            ))}
-          </RecordGroup>
-        </PanelSection>
-      ))}
+      {shown && shown.length > 0 && (
+        <RecordGroup variant="list">
+          {shown.map((server) => (
+            <ServerRow
+              key={server.name}
+              context={context}
+              settings={settings}
+              server={server}
+              isOpen={concerned === serverKey(server.name)}
+              open={(kind, opener) => open({ kind, server })(opener)}
+              t={t}
+            />
+          ))}
+        </RecordGroup>
+      )}
       <DialogPresence>
-        {task?.kind === "add" && (
+        {task?.kind === ADD && (
           <ServerDialog
             {...dialog}
             onDone={() => finish(t("mcp.said.added"))}
           />
         )}
-        {task?.kind === "import" && (
+        {task?.kind === IMPORT && (
           <ImportDialog
             {...dialog}
             onDone={(count) => finish(t("mcp.import.ok", { count }))}
@@ -263,7 +248,7 @@ function McpServersPane({
             onDone={() => finish(t("mcp.said.saved"))}
           />
         )}
-        {task?.kind === "delete" && latest && (
+        {task?.kind === "delete" && concerned && latest && (
           <ConfirmDialog
             open
             title={t("mcp.delete.title", { server: latest.name })}
@@ -271,8 +256,8 @@ function McpServersPane({
             confirmLabel={t("common.delete")}
             cancelLabel={t("common.cancel")}
             destructive
-            isPending={state.commands.get(latest.id)?.phase === "running"}
-            disabled={settings.busy(latest.id)}
+            isPending={state.commands.get(concerned)?.phase === "running"}
+            disabled={settings.busy(concerned)}
             finalFocus={finalFocus}
             onConfirm={async () => {
               if (await settings.remove(context, directoryTarget(latest)))
@@ -283,7 +268,7 @@ function McpServersPane({
             <CommandFeedback
               context={context}
               settings={settings}
-              resource={latest.id}
+              resource={concerned}
               t={t}
               onSettled={() => finish(t("mcp.said.deleted"))}
             />

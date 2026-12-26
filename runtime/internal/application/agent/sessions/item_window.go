@@ -25,9 +25,9 @@ type ItemFilter struct {
 	IncludeChildren bool
 	Kinds           []string
 	Order           transcript.SequenceOrder
-	ResultSource    tool.Ref
-	Authority       string
 	ItemID          identity.ItemID
+	// ResultsOf selects the results of one exact Tool.
+	ResultsOf tool.Identity
 }
 
 type ItemPosition struct {
@@ -123,10 +123,10 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	kinds := slices.Clone(f.Kinds)
 	slices.Sort(kinds)
 	scope := []string{f.SessionID.String(), f.HistoryID, f.RunID.String(), strconv.FormatBool(f.IncludeChildren), f.Order.String(), strings.Join(kinds, ",")}
-	results := f.ResultSource != (tool.Ref{})
+	results := !f.ResultsOf.IsZero()
 	if results {
 		namespace = "items.results"
-		scope = append(scope, f.ResultSource.String(), f.Authority)
+		scope = append(scope, f.ResultsOf.Ref.String(), f.ResultsOf.Authority.String())
 	}
 	key, err := pagination.Decode(cursor, namespace, scope)
 	if err != nil {

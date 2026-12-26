@@ -57,7 +57,6 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 
 	cfg := testRuntimeConfigAt(t, home, runnerDir)
 	restored := poMCPOpen(t, cfg)
-	id := userServerKey(directoryCrashServer)
 	const newerDescription = "updated after directory recovery"
 	assertDescription := func(expected string) {
 		t.Helper()
@@ -66,24 +65,24 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 			t.Fatalf("list servers after connector acceptance: %v", err)
 		}
 		if !slices.ContainsFunc(page.Data, func(server protocol.MCPServer) bool {
-			return server.ID == id && server.Connection.URL == remote && server.Description == expected
+			return server.Name == directoryCrashServer && server.Connection.URL == remote && server.Description == expected
 		}) {
-			t.Fatalf("restored directory = %+v, want %v with description %q", page.Data, id, expected)
+			t.Fatalf("restored directory = %+v, want description %q", page.Data, expected)
 		}
 	}
 	assertDescription("")
-	restored.awaitTools(id, onlyTool("record"))
-	originalVersion := restored.serverTarget(id).Version
+	restored.awaitTools(directoryCrashServer, onlyTool("record"))
+	originalVersion := restored.serverTarget(directoryCrashServer).Version
 	replayCreate := func() {
 		t.Helper()
 		original := restored.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(remote), protocol.CommandOptions{IdempotencyKey: directoryCrashKey})
 		server, ok := original.Value.(*protocol.MCPServer)
-		if original.Failure != nil || !ok || server.ID != id || server.Version != originalVersion || server.Description != "" || server.Connection.URL != remote {
+		if original.Failure != nil || !ok || server.Name != directoryCrashServer || server.Version != originalVersion || server.Description != "" || server.Connection.URL != remote {
 			t.Fatalf("original create after the connector committed = %+v, %v", original.Value, original.Failure)
 		}
 	}
 	replayCreate()
-	restored.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{MCPServerTarget: restored.serverTarget(id), Description: new(newerDescription)}, fixtureCommandKey("update-after-recovery"))
+	restored.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{MCPServerTarget: restored.serverTarget(directoryCrashServer), Description: new(newerDescription)}, fixtureCommandKey("update-after-recovery"))
 	replayCreate()
 	assertDescription(newerDescription)
 }

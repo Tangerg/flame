@@ -19,14 +19,11 @@
     "fr": "Fait travailler l’agent jusqu’à ce que l’objectif fixé soit atteint.",
     "de": "Lässt den Agenten weiterarbeiten, bis dein Ziel erreicht ist."
   },
-  "managedBackends": [
-    {
-      "id": "goals",
-      "runtime": "native",
-      "entry": "bin/goals"
-    }
-  ],
-  "onDemandServers": ["goals"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/goals",
+    "onDemand": true
+  },
   "components": [
     {
       "id": "edit-objective",
@@ -50,7 +47,6 @@
   "contributions": [
     {
       "id": "goal-workflow",
-      "server": "goals",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

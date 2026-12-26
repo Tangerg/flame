@@ -16,18 +16,26 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
+
+// delegateActor is the principal of an installed plugin.
+func delegateActor(installation string) operation.Actor {
+	return testsupport.Must(operation.NewActor(plugin.Dependency{
+		InstallationID: testsupport.Must(identity.ParseInstallation(installation)),
+		Digest:         testsupport.Must(framevalue.ParseDigest(strings.Repeat("1", 64))),
+	}))
+}
 
 func TestProtocolLifecycleSurvivesColdRestart(t *testing.T) {
 	fixture := newProtocolLifecycleFixture(t)
-	digest := strings.Repeat("1", 64)
-	actor, err := operation.NewActor("00000000-0000-0000-0000-000000000001", digest, digest, "steer")
-	if err != nil {
-		t.Fatal(err)
-	}
+	actor := delegateActor("00000000-0000-0000-0000-000000000001")
 	question := fixture.startAndPark(operation.WithActor(fixture.ctx, actor))
 	fixture.resumeAndCancel(question)
 	if err := fixture.host.Close(); err != nil {
@@ -224,7 +232,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	if !reflect.DeepEqual(receipt, *steered.Value.(*protocol.Delivery)) {
 		p.t.Fatalf("steer receipt=%+v, ack=%+v", receipt, steered.Value)
 	}
-	if actor, granted := operation.ActorFrom(steerContext); granted {
+	if _, granted := operation.ActorFrom(steerContext); granted {
 		query := protocol.GetCommandRequest{Key: options.IdempotencyKey}
 		lookup := func(ctx context.Context) *protocol.CommandLookup {
 			p.t.Helper()
@@ -237,10 +245,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 		if evidence := lookup(steerContext); evidence.State != "accepted" || evidence.Receipt == nil || evidence.Receipt.Key != query.Key {
 			p.t.Fatalf("original delegate cannot verify the steer: %+v", evidence)
 		}
-		other, err := operation.NewActor(actor.InstallationID().String(), actor.Release().String(), actor.Authority().String(), "sibling")
-		if err != nil {
-			p.t.Fatal(err)
-		}
+		other := delegateActor("00000000-0000-0000-0000-000000000002")
 		if lookup(p.ctx).State != "absent" || lookup(operation.WithActor(p.ctx, other)).State != "absent" {
 			p.t.Fatal("a different principal read the original delegate's command")
 		}

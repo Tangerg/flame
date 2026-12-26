@@ -241,14 +241,9 @@ function scriptContent(
       kind: "entry",
       title: `${text(call.tool)} · ${outcome}`,
       context:
-        [
-          typeof call.source === "string" ? call.source : undefined,
-          call.arguments === undefined
-            ? undefined
-            : stringifyJSON(call.arguments),
-        ]
-          .filter((part) => part !== undefined)
-          .join("\n") || undefined,
+        call.arguments === undefined
+          ? undefined
+          : stringifyJSON(call.arguments),
       body,
     };
   });

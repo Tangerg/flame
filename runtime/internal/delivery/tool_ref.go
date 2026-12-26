@@ -1,42 +1,49 @@
 package delivery
 
 import (
+	"cmp"
+
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func presentToolID(ref tool.Ref, authority framevalue.Digest) protocol.ToolID {
-	id := protocol.ToolID{Version: ref.Version(), Fingerprint: ref.Fingerprint(authority).String()}
-	if name, ok := ref.BuiltIn(); ok {
-		id.Name, id.Origin = string(name), protocol.ToolBuiltin
-	} else {
-		server, remote, _ := ref.MCP()
-		id.Name, id.Origin = remote.String(), protocol.ToolMCP
-		id.ServerID = server.Key()
+var toolOrigins = wireVocabulary[tool.SourceKind, protocol.ToolOrigin]{
+	{tool.BuiltInKind, protocol.ToolBuiltin},
+	{tool.PluginKind, protocol.ToolPlugin},
+	{tool.MCPKind, protocol.ToolMCP},
+}
+
+func presentToolID(offered tool.Identity) protocol.ToolID {
+	source := offered.Ref.Source()
+	id := protocol.ToolID{Origin: toolOrigins.mustWire(source.Kind()), Name: offered.Ref.Name(), Fingerprint: offered.Fingerprint().String()}
+	switch source.Kind() {
+	case tool.PluginKind:
+		id.InstallationID = source.Name()
+	case tool.MCPKind:
+		id.Server = source.Name()
 	}
 	return id
 }
 
-func identifyTool(in protocol.ToolID) (tool.Ref, framevalue.Digest, error) {
-	var ref tool.Ref
-	var authority framevalue.Digest
-	var err error
-	switch in.Origin {
-	case protocol.ToolBuiltin:
-		ref, err = tool.BuiltIn(builtincontract.Name(in.Name))
-	case protocol.ToolMCP:
-		ref, err = tool.ParseRef(string(tool.MCPKind) + ":" + in.ServerID + ":" + in.Name)
-		if err == nil {
-			authority, err = framevalue.ParseDigest(in.Fingerprint)
+func identifyTool(in protocol.ToolID) (tool.Identity, error) {
+	kind, known := toolOrigins.domain(in.Origin)
+	if !known {
+		return tool.Identity{}, protocol.ErrSourceChanged
+	}
+	ref, err := tool.Restore(kind, cmp.Or(in.InstallationID, in.Server), in.Name)
+	if err != nil {
+		return tool.Identity{}, protocol.ErrSourceChanged
+	}
+	offered := tool.Identity{Ref: ref}
+	if kind != tool.BuiltInKind {
+		if offered.Authority, err = framevalue.ParseDigest(in.Fingerprint); err != nil {
+			return tool.Identity{}, protocol.ErrSourceChanged
 		}
-	default:
-		return ref, authority, protocol.ErrSourceChanged
 	}
-	if err != nil || presentToolID(ref, authority) != in {
-		return tool.Ref{}, framevalue.Digest{}, protocol.ErrSourceChanged
+	if presentToolID(offered) != in {
+		return tool.Identity{}, protocol.ErrSourceChanged
 	}
-	return ref, authority, nil
+	return offered, nil
 }

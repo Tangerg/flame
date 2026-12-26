@@ -48,7 +48,7 @@ func (c BindingChoice) Resolve(snapshot Snapshot) (Contribution, Availability) {
 	if !c.Matches(snapshot, declaration) {
 		return Contribution{}, Incompatible
 	}
-	if !snapshot.Installation.ServerEnabled(declaration.Server) {
+	if !snapshot.Installation.Enabled() {
 		return Contribution{}, Disabled
 	}
 	return declaration, Available

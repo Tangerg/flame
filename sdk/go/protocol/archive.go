@@ -7,9 +7,10 @@ import (
 	"github.com/Tangerg/scope/core/content"
 )
 
-const ArchiveRevision = "flame.archive.6"
 const ArchiveFormat = "flame.session"
 
+// Archive is one exported Session. Its revision is the Protocol version of the Runtime that
+// wrote it. The contract decides whether it can be read, the revision only explains a refusal.
 type Archive struct {
 	Format      string          `json:"format"`
 	Revision    string          `json:"revision"`

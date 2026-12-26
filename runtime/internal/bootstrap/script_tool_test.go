@@ -99,9 +99,9 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 	result := recordedScriptResult(t, ctx, api, started.RunID)
 	var calls []string
 	for _, call := range result.Calls {
-		calls = append(calls, fmt.Sprintf("%s %s %s %t", call.Tool, call.Source, call.Status, call.Result != nil))
+		calls = append(calls, fmt.Sprintf("%s %s %t", call.Tool, call.Status, call.Result != nil))
 	}
-	if result.Status != builtin.ScriptCompleted || strings.Join(calls, "; ") != "read builtIn:read succeeded true; read builtIn:read rejected false" {
+	if result.Status != builtin.ScriptCompleted || strings.Join(calls, "; ") != "read succeeded true; read rejected false" {
 		t.Fatalf("script record = %+v", result)
 	}
 }
@@ -163,7 +163,7 @@ func TestRunScriptCallsInstalledReadsAfterOneApproval(t *testing.T) {
 			return scriptCall("read", "Inspect issue", fmt.Sprintf(`
 let issue;
 try { await tools[%[1]s]({ repository: "../private", number: 42 }); } catch (error) { issue = error.status + ": " + error.message; }
-return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source };`, name), names[0])
+return { declared: Object.keys(tools), issue, required: describeTool(%[1]s).inputSchema.required };`, name), names[0])
 		}
 		return scriptCall("write", "Open issue", "return 1;", names[1])
 	})}
@@ -177,8 +177,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	r := poMCPOpen(t, cfg)
 	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
-	server := installedServerKey(installed.ID, "github")
-	getIssue, createIssue := r.awaitTool(server, "get_issue").Name, r.awaitTool(server, "create_issue").Name
+	getIssue, createIssue := r.awaitTool(installed.ID, "github_get_issue").Name, r.awaitTool(installed.ID, "github_create_issue").Name
 	declared.Store([2]string{getIssue, createIssue})
 
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "installed script"}}, fixtureCommandKey("script-session")).(*protocol.SessionInfo)
@@ -195,7 +194,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 		t.Fatalf("write script = %q, want %q", write, want)
 	}
 	read, _ := observed.Load("read")
-	want := fmt.Sprintf(`false {"declared":[%q],"issue":"rejected: github: repository or file path is invalid","source":"mcp:installation:%s:github:get_issue"}`, getIssue, installed.ID) + "\n\nTool calls: 1 rejected."
+	want := fmt.Sprintf(`false {"declared":[%q],"issue":"rejected: github: repository or file path is invalid","required":["repository","number"]}`, getIssue) + "\n\nTool calls: 1 rejected."
 	if read != want {
 		t.Fatalf("read script = %q, want %q", read, want)
 	}
@@ -265,7 +264,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	awaitBoundary(t, events, "script callback cancellation")
 	result := recordedScriptResult(t, ctx, r.api, started.RunID)
 	if result.Status != builtin.ScriptCanceled ||
-		len(result.Calls) != 1 || result.Calls[0].Source != "builtIn:read" || result.Calls[0].Status != builtin.ScriptCallUnconfirmed {
+		len(result.Calls) != 1 || result.Calls[0].Tool != string(builtin.Read) || result.Calls[0].Status != builtin.ScriptCallUnconfirmed {
 		t.Fatalf("canceled script evidence = %+v", result)
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(engine.ID, false), "disable-canceled-engine")

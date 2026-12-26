@@ -14,7 +14,7 @@ import (
 )
 
 type toolCallers interface {
-	ToolCaller(context.Context, string) (plugin.ToolCaller, bool, error)
+	ToolCaller(context.Context, string) (framecall.Invocation, bool, error)
 }
 
 type CallerRestorer struct {
@@ -41,7 +41,7 @@ func (r *CallerRestorer) RestoreInvocation(ctx context.Context, invocation frame
 		return r.commands.RestoreInvocation(ctx, invocation)
 	}
 	actor, managed := operation.ActorFrom(ctx)
-	if !managed || !caller.Matches(invocation, actor.InstallationID(), actor.Server()) {
+	if !managed || caller != invocation || caller.Target != plugin.InstallationTarget(actor.InstallationID()) {
 		return nil, plugin.ErrCommandConflict
 	}
 	return operation.Adopt(ctx, invocation.ID, invocation.Origin, invocation.Parent), nil

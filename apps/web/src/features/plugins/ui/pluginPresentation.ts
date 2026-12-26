@@ -48,7 +48,7 @@ const CONTENTS = {
     components
       .filter(({ placement }) => placement !== "export")
       .map(({ title, localizedTitles }) => localizedText(title, localizedTitles, locale)),
-  programs: ({ servers }) => servers.map(({ id }) => id),
+  program: ({ backend }) => (backend ? [backend.entry.split("/").at(-1)!] : []),
   skills: ({ skills }) => skills.map(({ name }) => name),
   themes: ({ themes }) => themes.map(({ title }) => title),
   languages: ({ locales }) => locales.map(({ title }) => title),
@@ -81,26 +81,21 @@ const isUnset = (installation: InstalledPackage, id: string) =>
 
 /** The settings without which the plugin cannot be enabled. */
 export const missingSettings = (installation: InstalledPackage) =>
-  installation.release.inputs.filter(
-    ({ id, required, serverId }) =>
-      required && !installation.disabledServers.includes(serverId) && isUnset(installation, id),
-  );
+  installation.release.inputs.filter(({ id, required }) => required && isUnset(installation, id));
 
 /**
  * What has to be entered once another release is in use. A value stays only with
  * a setting that both releases declare alike, and a secret not even then.
  */
 export function settingsAfter(installation: InstalledPackage, next: Release) {
-  const left = next.inputs.filter(({ id, key, serverId, secret }) => {
+  const left = next.inputs.filter(({ id, key, secret }) => {
     const before = installation.release.inputs.find((input) => input.id === id);
-    const isSame = before?.key === key && before.serverId === serverId && before.secret === secret;
+    const isSame = before?.key === key && before.secret === secret;
     return !isSame || secret || isUnset(installation, id);
   });
   return {
     /** The plugin cannot be enabled without them. */
-    needed: left.filter(
-      ({ required, serverId }) => required && !installation.disabledServers.includes(serverId),
-    ),
+    needed: left.filter(({ required }) => required),
     /** They have a value now. */
     forgotten: left.filter(({ id }) => !isUnset(installation, id)),
   };

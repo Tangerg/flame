@@ -32,5 +32,5 @@ func EncodeMCPDirectoryReceipt(result mcpapp.DirectoryResult, cause error) ([]by
 		}
 		return encodeStoredOutcome(protocol.OperationResult{Value: &server})
 	}
-	return encodeStoredOutcome(protocol.OperationResult{Value: &protocol.Removed{ID: result.ID.Key(), RemovedAt: result.RemovedAt}})
+	return encodeStoredOutcome(protocol.OperationResult{Value: &protocol.Removed{ID: result.Name.String(), RemovedAt: result.RemovedAt}})
 }

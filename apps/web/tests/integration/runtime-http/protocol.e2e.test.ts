@@ -1403,11 +1403,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
   it.each([
     {
-      label: "server state",
-      changes: { servers: { schedules: "restart" } },
-      violation: { field: "/servers/schedules" },
-    },
-    {
       label: "skill state",
       changes: { skills: { demo: "" } },
       violation: { field: "/skills/demo" },
@@ -1416,20 +1411,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       label: "component names",
       changes: {
         inputs: { Input: { op: "clear" } },
-        servers: { Schedules: true },
         skills: { "Invalid Skill": false },
       },
       violation: {
         field: "/inputs/Input",
-        message: expect.stringMatching(/\/servers\/Schedules:.*\/skills\/Invalid Skill:/),
+        message: expect.stringContaining("/skills/Invalid Skill:"),
       },
     },
   ])(
     "leaves a plugin configuration key reusable after rejecting $label",
     async ({ changes, violation }) => {
-      const installation = await fixture.getInstallation(
-        fixture.initialManagedInstallation("schedules").id,
-      );
+      const installation = await fixture.packageNamed("flame.providers");
       const key = crypto.randomUUID();
       const configure = async (changes: object) => {
         const response = await fixture.postRPC(
@@ -1446,7 +1438,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         error: { data: { code: "invalid_params", ...violation } },
       });
       expect(await fixture.client.commands.get({ key })).toEqual({ key, state: "absent" });
-      await expect(configure({ servers: { schedules: true } })).resolves.toMatchObject({
+      const valid = { inputs: { "azure-deployments": { op: "clear" } } };
+      await expect(configure(valid)).resolves.toMatchObject({
         result: {
           state: "done",
           receipt: { key },

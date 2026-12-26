@@ -86,14 +86,13 @@ func (s Snapshot) Upgrade(target PackageSource, candidate Release) (Installation
 }
 
 func (r Release) withinAuthority(previous Release) bool {
-	if len(r.declaration.Diagnostics) != 0 || len(r.declaration.Servers) != len(previous.declaration.Servers) || len(r.declaration.Contributions) != len(previous.declaration.Contributions) {
+	if len(r.declaration.Diagnostics) != 0 || len(r.declaration.Contributions) != len(previous.declaration.Contributions) {
 		return false
 	}
-	for _, server := range r.declaration.Servers {
-		old, found := previous.Server(server.Name)
-		if !found || old.Runtime != server.Runtime || old.OnDemand && !server.OnDemand {
-			return false
-		}
+	backend, serves := r.Backend()
+	old, served := previous.Backend()
+	if serves != served || backend.Runtime != old.Runtime || old.OnDemand && !backend.OnDemand {
+		return false
 	}
 	for _, input := range r.declaration.Inputs {
 		if input.Secret && !slices.ContainsFunc(previous.declaration.Inputs, func(old Input) bool {
@@ -133,7 +132,7 @@ func (r Release) withinAuthority(previous Release) bool {
 	}
 	for _, current := range r.declaration.Contributions {
 		old, found := previous.Contribution(current.ID)
-		if !found || current.Server != old.Server || current.Contract != old.Contract || !slices.Equal(current.ModelProviders, old.ModelProviders) || current.Background && !old.Background {
+		if !found || current.Contract != old.Contract || !slices.Equal(current.ModelProviders, old.ModelProviders) || current.Background && !old.Background {
 			return false
 		}
 		for _, requirement := range current.Requires {

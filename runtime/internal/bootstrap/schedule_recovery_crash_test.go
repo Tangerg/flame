@@ -228,8 +228,7 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *protocolFixt
 	endpoint := host.Endpoint()
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, os.Getenv("FLAME_TEST_SCHEDULE_SOURCE"))
-	server := installedServerKey(installed.ID, "schedules")
-	r.awaitTool(server, "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)

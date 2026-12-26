@@ -77,11 +77,9 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		index := slices.IndexFunc(servers, func(server protocol.MCPServer) bool {
-			return server.Name == name && server.Origin == protocol.MCPOriginUser
-		})
+		index := slices.IndexFunc(servers, func(server protocol.MCPServer) bool { return server.Name == name })
 		if index < 0 {
-			t.Fatalf("Runtime has no user server %q", name)
+			t.Fatalf("Runtime has no MCP server %q", name)
 		}
 		return servers[index]
 	}

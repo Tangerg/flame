@@ -34,14 +34,15 @@ func (i *interactionSession) captureCheckpointPayload(
 ) ([]byte, error) {
 	i.state.mu.Lock()
 	pendingInputs := maps.Clone(i.state.pendingInputs)
-	var recoverable []toolCallCaptureWire
+	var recoverable []recoverableToolCallWire
 	for _, call := range i.state.toolMetadata {
-		if _, held := inspection.Process(call.ProcessID); held && call.Receipt != nil {
-			recoverable = append(recoverable, call.wire())
+		kept, found := call.recoverable()
+		if _, held := inspection.Process(call.ProcessID); held && found {
+			recoverable = append(recoverable, kept)
 		}
 	}
 	i.state.mu.Unlock()
-	slices.SortFunc(recoverable, func(left, right toolCallCaptureWire) int {
+	slices.SortFunc(recoverable, func(left, right recoverableToolCallWire) int {
 		return strings.Compare(left.CallID, right.CallID)
 	})
 

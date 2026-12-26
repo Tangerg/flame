@@ -55,7 +55,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "skills")
 	installed := poMCPActivate(r, source)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	query := protocol.ListSkillProposalsRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), Status: protocol.ProposalOpen}
 	submit := func(key, name, instructions string) protocol.SkillProposal {
 		t.Helper()
@@ -104,7 +104,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	}
 	r.must(delivery.SkillsSetState, skillMoveQuery(r, current.Name, protocol.SkillActive), fixtureCommandKey("restore"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	if got := r.must(delivery.SkillsDiscoveredGet, detail, "").(*protocol.SkillDetail); !strings.Contains(got.Instructions, revised) {
 		t.Fatalf("restored the wrong Skill revision: %+v", got)
 	}
@@ -113,7 +113,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	other := r.installAndInspect(source, fixtureCommandKey("install-alternative"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(other.ID, true), fixtureCommandKey("enable-alternative"))
 	r.must(delivery.BindingsChoose, r.choose(skillprovider.Reference, other.ID, "skills-provider"), fixtureCommandKey("select-alternative"))
-	waitCallContributorState(t, r, other.ID, protocol.MCPServerReady)
+	r.awaitBackend(other.ID, protocol.BackendRunning)
 	const alternative = "Only the replacement provider owns these instructions."
 	replacement := submit(fixtureCommandKey("other-decision"), outstanding.Name, alternative)
 	originals := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal])
@@ -121,11 +121,6 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 		t.Fatalf("source switch merged independent proposals: %+v", originals)
 	}
 
-	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
-		Servers: map[string]bool{"skills": false},
-	}, fixtureCommandKey("disable-backend"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisabled)
 	if len(installed.Details.Components) != 1 || len(installed.Details.Diagnostics) != 0 {
 		t.Fatalf("Skills admission: %+v", installed.Selected)
 	}

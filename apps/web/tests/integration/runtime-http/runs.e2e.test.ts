@@ -16,7 +16,7 @@ import {
   RpcStreamError,
 } from "@flame/runtime-client";
 import { wireMethodRequiresIdempotency, type WireMethodName } from "@flame/runtime-client/methods";
-import { ARCHIVE_REVISION, HTTP_HEADERS, RPC_HTTP } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, PROTOCOL_VERSION, RPC_HTTP } from "@flame/runtime-client/wire";
 import { createProviderGate } from "./fakeProvider";
 import {
   initialView,
@@ -1148,7 +1148,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const archive = await readArchive(fixture.client, source.card.session.id);
     expect(archive).toMatchObject({
       format: "flame.session",
-      revision: ARCHIVE_REVISION,
+      revision: PROTOCOL_VERSION,
       session: { id: source.card.session.id, title: "HTTP transfer lifecycle" },
       runs: [{ id: first.runId }, { id: second.runId }],
       plan: {
@@ -1164,12 +1164,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     );
     if (archivedPlan?.body.type !== "tool") throw new Error("missing plan tool call");
     expect(archivedPlan.body.tool).not.toHaveProperty("category");
-    await expect(
-      reviewRestore(fixture.client, fixture.workspaceId, {
-        ...archive,
-        revision: "flame.archive.1",
-      }),
-    ).rejects.toMatchObject({ data: { code: "archive_revision" } });
     const invalid = structuredClone(archive);
     const invalidPlan = invalid.items.find((item) => item.id === archivedPlan.id);
     if (invalidPlan?.body.type !== "tool") throw new Error("missing plan tool call");
@@ -1177,6 +1171,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     await expect(reviewRestore(fixture.client, fixture.workspaceId, invalid)).rejects.toMatchObject(
       { data: { code: "archive_invalid" } },
     );
+    await expect(
+      reviewRestore(fixture.client, fixture.workspaceId, { ...invalid, revision: "flame.rpc.0" }),
+    ).rejects.toMatchObject({ data: { code: "archive_revision" } });
     const markdown = await readMarkdown(fixture.client, source.card.session.id);
     expect(markdown).toContain("# HTTP transfer lifecycle");
     expect(markdown).toContain("E2E_PLAN preserve this plan in the archive.");

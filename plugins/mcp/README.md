@@ -4,8 +4,8 @@ Use the `mcp-servers` settings entry to add, edit, import and test external
 servers. The selected Connector owns its directory and sign-in attempts.
 Runtime owns launch grants, secrets and live connections. The
 [Tools page](../tools/README.md) chooses what the agent may do with the Tools
-of a connected server. Installed package backends keep their own Frame
-bindings.
+of a connected server. A plugin needs no server: its program is part of the
+plugin and is managed on the Plugins page.
 
 ## Configure a server
 

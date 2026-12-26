@@ -51,10 +51,3 @@ export function approvalSubjectValue(subject: Rule["subject"]): string | undefin
   if (subject.kind === "all") return undefined;
   return (subject.kind === "exact" && subject.names?.join(", ")) || subject.value;
 }
-
-/** The MCP server a tool comes from. Its ID ends in the name the user gave it. */
-export function describeApprovalRuleTool(tool: Rule["tool"]): string | undefined {
-  return tool.origin === "mcp"
-    ? tool.serverId.slice(tool.serverId.lastIndexOf(":") + 1)
-    : undefined;
-}

@@ -147,7 +147,6 @@ const (
 	ErrServerBusy            = ProblemKind("server_busy")
 	ErrServerDisabled        = ProblemKind("server_disabled")
 	ErrServerExists          = ProblemKind("server_exists")
-	ErrServerManaged         = ProblemKind("server_managed")
 	ErrSessionBusy           = ProblemKind("session_busy")
 	ErrShellRunning          = ProblemKind("shell_running")
 	ErrSourceChanged         = ProblemKind("source_changed")

@@ -108,7 +108,6 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	cfg := testRuntimeConfig(t)
 	r, opening := schedulesWithLostOpening(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := installedServerKey(installed.ID, "schedules")
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Background recovery"}, fixtureCommandKey("create-project")).(*protocol.Project)
 	activity := func() *protocol.Background {
 		t.Helper()
@@ -117,7 +116,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	policy := activity().Policy
 	policy.MaxDailyRuns = 1
 	policy = *r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("limit-project")).(*protocol.BackgroundPolicy)
-	r.awaitTool(server, "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, ProjectId: &project.ID, Title: "original", Instructions: "captured input", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("lost-core")})
@@ -142,7 +141,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, current.SessionID), "retire-accepted-material")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
-	r.awaitTool(server, "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	replay := readScheduleRun(r, request, fixtureCommandKey("lost-core"))
 	if replay.SessionId != current.SessionID || replay.RunId != accepted.RunID {
 		t.Fatalf("retired Core acceptance opened another Run: %+v", replay)

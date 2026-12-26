@@ -18,14 +18,13 @@ func newMCPAuthorizationStore(db *database) *mcpAuthorizationStore {
 func (m *mcpAuthorizationStore) BeginOAuthExchange(ctx context.Context, target mcpserver.OAuthTarget) (string, error) {
 	return scopedValue(ctx, m.db.independent, func(ctx context.Context) (string, error) {
 		var claim string
-		args := append([]any{target.Fingerprint().String()}, mcpSourceArgs(target.ID())...)
-		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_exchange_claims(source_id, target_fingerprint, claim)
-		 SELECT id, ?, lower(hex(randomblob(16))) FROM mcp_sources WHERE origin = ? AND installation_id IS ? AND name = ?
-		 ON CONFLICT(source_id) DO UPDATE SET
+		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_exchange_claims(server, target_fingerprint, claim)
+		 SELECT name, ?, lower(hex(randomblob(16))) FROM mcp_servers WHERE name = ?
+		 ON CONFLICT(server) DO UPDATE SET
 		   target_fingerprint = excluded.target_fingerprint, claim = excluded.claim
-		 RETURNING claim`, args...).Scan(&claim)
+		 RETURNING claim`, target.Fingerprint(), target.Name.String()).Scan(&claim)
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", fmt.Errorf("sqlite: begin mcp oauth exchange for %s: %w", target.ID(), mcpserver.ErrOAuthSessionSuperseded)
+			return "", fmt.Errorf("sqlite: begin mcp oauth exchange for %s: %w", target.Name, mcpserver.ErrOAuthSessionSuperseded)
 		}
 		if err != nil {
 			return "", fmt.Errorf("sqlite: begin mcp oauth exchange: %w", err)
@@ -34,25 +33,22 @@ func (m *mcpAuthorizationStore) BeginOAuthExchange(ctx context.Context, target m
 	})
 }
 
-func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcpserver.ID, claim string, payload []byte) (string, error) {
+func (m *mcpAuthorizationStore) CommitOAuthGrant(ctx context.Context, server mcpserver.Name, claim string, payload []byte) (string, error) {
 	return scopedValue(ctx, m.db.independent, func(ctx context.Context) (string, error) {
 		var binding string
-		args := append(append([]any{payload}, mcpSourceArgs(server)...), claim)
-		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_sessions(source_id, target_fingerprint, binding, payload)
-		 SELECT source_id, target_fingerprint, lower(hex(randomblob(16))), ?
-		 FROM mcp_oauth_exchange_claims WHERE source_id = `+mcpSourceIDQuery+` AND claim = ?
-		 ON CONFLICT(source_id) DO UPDATE SET
+		err := m.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO mcp_oauth_sessions(server, target_fingerprint, binding, payload)
+		 SELECT server, target_fingerprint, lower(hex(randomblob(16))), ?
+		 FROM mcp_oauth_exchange_claims WHERE server = ? AND claim = ?
+		 ON CONFLICT(server) DO UPDATE SET
 		 target_fingerprint = excluded.target_fingerprint, binding = excluded.binding, payload = excluded.payload
-		 RETURNING binding`, args...).Scan(&binding)
+		 RETURNING binding`, payload, server.String(), claim).Scan(&binding)
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", mcpserver.ErrOAuthSessionSuperseded
 		}
 		if err != nil {
 			return "", fmt.Errorf("sqlite: commit mcp oauth grant: %w", err)
 		}
-		if _, err := m.db.connection(ctx).ExecContext(ctx,
-			`DELETE FROM mcp_oauth_exchange_claims WHERE source_id = `+mcpSourceIDQuery+` AND claim = ?`,
-			append(mcpSourceArgs(server), claim)...); err != nil {
+		if _, err := m.db.connection(ctx).ExecContext(ctx, `DELETE FROM mcp_oauth_exchange_claims WHERE server = ? AND claim = ?`, server.String(), claim); err != nil {
 			return "", fmt.Errorf("sqlite: consume mcp oauth exchange: %w", err)
 		}
 		return binding, nil
@@ -63,9 +59,8 @@ func (m *mcpAuthorizationStore) LoadOAuthSession(ctx context.Context, target mcp
 	return scopedTriple(ctx, m.db.read, func(ctx context.Context) ([]byte, string, bool, error) {
 		var payload []byte
 		var binding string
-		args := append(mcpSourceArgs(target.ID()), target.Fingerprint().String())
 		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT payload, binding FROM mcp_oauth_sessions
-		 WHERE source_id = `+mcpSourceIDQuery+` AND target_fingerprint = ?`, args...).Scan(&payload, &binding)
+		 WHERE server = ? AND target_fingerprint = ?`, target.Name.String(), target.Fingerprint()).Scan(&payload, &binding)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, "", false, nil
 		}
@@ -76,9 +71,9 @@ func (m *mcpAuthorizationStore) LoadOAuthSession(ctx context.Context, target mcp
 	})
 }
 
-func (m *mcpAuthorizationStore) RefreshOAuthSession(ctx context.Context, server mcpserver.ID, binding string, payload []byte) error {
+func (m *mcpAuthorizationStore) RefreshOAuthSession(ctx context.Context, server mcpserver.Name, binding string, payload []byte) error {
 	return m.db.write(ctx, func(ctx context.Context) error {
-		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE mcp_oauth_sessions SET payload = ? WHERE source_id = `+mcpSourceIDQuery+` AND binding = ?`, append(append([]any{payload}, mcpSourceArgs(server)...), binding)...)
+		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE mcp_oauth_sessions SET payload = ? WHERE server = ? AND binding = ?`, payload, server.String(), binding)
 		if err != nil {
 			return fmt.Errorf("sqlite: refresh mcp oauth grant: %w", err)
 		}
@@ -86,9 +81,9 @@ func (m *mcpAuthorizationStore) RefreshOAuthSession(ctx context.Context, server 
 	})
 }
 
-func (m *mcpAuthorizationStore) RemoveOAuthSession(ctx context.Context, server mcpserver.ID, binding string) error {
+func (m *mcpAuthorizationStore) RemoveOAuthSession(ctx context.Context, server mcpserver.Name, binding string) error {
 	return m.db.write(ctx, func(ctx context.Context) error {
-		result, err := m.db.connection(ctx).ExecContext(ctx, `DELETE FROM mcp_oauth_sessions WHERE source_id = `+mcpSourceIDQuery+` AND binding = ?`, append(mcpSourceArgs(server), binding)...)
+		result, err := m.db.connection(ctx).ExecContext(ctx, `DELETE FROM mcp_oauth_sessions WHERE server = ? AND binding = ?`, server.String(), binding)
 		if err != nil {
 			return fmt.Errorf("sqlite: remove mcp oauth session: %w", err)
 		}

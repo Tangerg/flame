@@ -19,10 +19,10 @@ import (
 const protocolVersionMember = "revision"
 
 func writeSamples(source, destination, revision string) error {
-	revisions := map[reflect.Type]string{
-		reflect.TypeFor[protocol.DiscoverResponse](): revision,
-		reflect.TypeFor[protocol.Archive]():          protocol.ArchiveRevision,
-		reflect.TypeFor[protocol.Trajectory]():       protocol.TrajectoryRevision,
+	versioned := []reflect.Type{
+		reflect.TypeFor[protocol.DiscoverResponse](),
+		reflect.TypeFor[protocol.Archive](),
+		reflect.TypeFor[protocol.Trajectory](),
 	}
 	samples := contractSamples()
 	retained := make(map[string]bool, len(samples))
@@ -30,8 +30,8 @@ func writeSamples(source, destination, revision string) error {
 		path := filepath.Join(source, sample.File)
 		var encoded []byte
 		var err error
-		if current, ok := revisions[sample.Type]; ok {
-			encoded, err = syncSampleVersion(path, protocolVersionMember, jsontext.Value(wiregen.Literal(current)))
+		if slices.Contains(versioned, sample.Type) {
+			encoded, err = syncSampleVersion(path, protocolVersionMember, jsontext.Value(wiregen.Literal(revision)))
 		} else {
 			encoded, err = os.ReadFile(path)
 		}

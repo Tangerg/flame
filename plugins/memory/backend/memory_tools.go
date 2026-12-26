@@ -18,11 +18,11 @@ import (
 )
 
 const (
-	addMemoryTool    = "add"
-	listMemoriesTool = "list"
-	updateMemoryTool = "update"
-	deleteMemoryTool = "delete"
-	reviewMemoryTool = "review"
+	addMemoryTool    = "memory_add"
+	listMemoriesTool = "memory_list"
+	updateMemoryTool = "memory_update"
+	deleteMemoryTool = "memory_delete"
+	reviewMemoryTool = "memory_review"
 )
 
 const (

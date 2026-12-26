@@ -27,7 +27,6 @@ type Tool struct {
 	Description  string         `json:"description,omitempty"`
 	InputSchema  jsontext.Value `json:"inputSchema"`
 	OutputSchema jsontext.Value `json:"outputSchema,omitzero"`
-	Source       string         `json:"source"`
 }
 
 type Request struct {

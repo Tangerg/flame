@@ -5,21 +5,18 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/runtime/managed"
 	frametransport "github.com/Tangerg/frame/runtime/transport"
-	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
 
 type installedPackages interface {
-	Program(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName) (managed.Program, error)
-	Server(plugin.Installation, plugin.Release, mcpserver.ServerName) (mcpserver.Server, bool, error)
+	Program(context.Context, plugin.Installation, plugin.Release) (managed.Program, error)
 }
 
 // Programs starts the packaged process of a backend unit whose binding still
@@ -37,11 +34,11 @@ func NewPrograms(installations plugins.Store, packages installedPackages) (*Prog
 }
 
 func (p *Programs) Program(ctx context.Context, binding framehost.UnitBinding) (managed.Program, error) {
-	snapshot, server, err := currentSnapshot(ctx, p.installations, binding.Source, binding.Configuration, plugins.BackendServer)
+	snapshot, err := currentSnapshot(ctx, p.installations, binding)
 	if err != nil {
 		return managed.Program{}, err
 	}
-	program, err := p.packages.Program(ctx, snapshot.Installation, snapshot.Selected, server)
+	program, err := p.packages.Program(ctx, snapshot.Installation, snapshot.Selected)
 	if err != nil {
 		return managed.Program{}, err
 	}
@@ -53,34 +50,28 @@ func (p *Programs) Program(ctx context.Context, binding framehost.UnitBinding) (
 		return managed.Program{}, err
 	}
 	for _, contribution := range snapshot.Selected.Declaration().Contributions {
-		if contribution.Server == server {
-			program.Metadata[contribution.ID.String()] = null
-		}
+		program.Metadata[contribution.ID.String()] = null
 	}
 	return program, nil
 }
 
 // currentSnapshot admits a unit of the installation's selected release under
 // its current configuration.
-func currentSnapshot(ctx context.Context, installations plugins.Store, source frame.UnitRef, configuration framevalue.Digest, server func(frame.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
-	id, err := identity.ParseHostInstallation(source.InstallationID)
+func currentSnapshot(ctx context.Context, installations plugins.Store, binding framehost.UnitBinding) (plugin.Snapshot, error) {
+	id, err := identity.ParseHostInstallation(binding.Source.InstallationID)
 	if err != nil {
-		return plugin.Snapshot{}, mcpserver.ServerName{}, err
-	}
-	name, err := server(source.UnitID)
-	if err != nil {
-		return plugin.Snapshot{}, name, err
+		return plugin.Snapshot{}, err
 	}
 	snapshot, found, err := installations.Get(ctx, id)
 	if err != nil {
-		return plugin.Snapshot{}, name, err
+		return plugin.Snapshot{}, err
 	}
-	if !found || !snapshot.Installation.ServerEnabled(name) || snapshot.Selected.Digest() != source.Release {
-		return plugin.Snapshot{}, name, framehost.ErrStaleBinding
+	if !found || !snapshot.Installation.Enabled() || snapshot.Selected.Digest() != binding.Source.Release {
+		return plugin.Snapshot{}, framehost.ErrStaleBinding
 	}
 	encoded, err := plugins.EncodeFrameworkConfiguration(snapshot.Installation.Snapshot())
-	if err != nil || framevalue.Hash(encoded) != configuration {
-		return plugin.Snapshot{}, name, errors.Join(framehost.ErrStaleBinding, err)
+	if err != nil || framevalue.Hash(encoded) != binding.Configuration {
+		return plugin.Snapshot{}, errors.Join(framehost.ErrStaleBinding, err)
 	}
-	return snapshot, name, nil
+	return snapshot, nil
 }

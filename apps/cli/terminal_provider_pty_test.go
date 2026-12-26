@@ -30,7 +30,7 @@ func TestInteractiveFirstPromptConnectsItsProvider(t *testing.T) {
 	t.Cleanup(upstream.Close)
 	workspace := t.TempDir()
 	runtime := hostedTestRuntime{workspace: workspace, remote: runtimefixture.StartService(t, workspace,
-		terminalTestEnvironment(t, map[string]string{"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-flash"}))}
+		terminalTestEnvironment(t, map[string]string{"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-flash"})).RemoteConfig}
 	connection := observePTYRuntime(t, runtime.remote)
 	terminal := startTerminalPTY(t, runtime, ptytest.Size{Cols: 100, Rows: 32}, nil)
 	waitForVisibleTerminalText(t, terminal, "deepseek is not connected")

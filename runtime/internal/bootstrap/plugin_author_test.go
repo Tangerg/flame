@@ -105,11 +105,11 @@ func valueTool(name string, answer func(string) string) pluginsdk.Tool {
 		func(_ context.Context, input valueInput) (string, error) { return answer(input.Value), nil }))
 }
 
-// serveTestBackend serves unit from the test process and returns its managed
-// backend entry.
-func serveTestBackend(t *testing.T, unit backend.Unit) map[string]any {
+// serveTestBackend serves unit from the test process and returns the backend a
+// package declares for it.
+func serveTestBackend(t *testing.T, unit backend.Unit) fixtureBackend {
 	t.Helper()
-	return relayBackend(unit.Name, listenTestBackend(t, func(ctx context.Context, connection net.Conn) {
+	return relayBackend(listenTestBackend(t, func(ctx context.Context, connection net.Conn) {
 		_ = backend.ServeChannel(ctx, connection, unit)
 	}))
 }
@@ -143,14 +143,14 @@ func listenTestBackend(t *testing.T, serve func(context.Context, net.Conn)) stri
 	return listener.Addr().String()
 }
 
-// relayBackend is the managed backend entry whose process relays the real
-// wire to a unit served at address, so a test can hold the unit in process.
-func relayBackend(name, address string) map[string]any {
-	return map[string]any{"id": name, "runtime": "native", "entry": fixturePluginEntry, "args": []string{"proxy", address}}
+// relayBackend is a backend whose process relays the real wire to a unit served
+// at address, so a test can hold the unit in process.
+func relayBackend(address string) fixtureBackend {
+	return fixtureBackend{Runtime: "native", Entry: fixturePluginEntry, Args: []string{"proxy", address}}
 }
 
 // testPackage returns the files of a package whose Flame declaration holds
-// fields, such as managedBackends and contributions.
+// fields, such as backend and contributions.
 func testPackage(t *testing.T, name string, fields map[string]any) map[string]string {
 	t.Helper()
 	manifest, err := json.Marshal(map[string]any{
@@ -170,26 +170,26 @@ func testPackage(t *testing.T, name string, fields map[string]any) map[string]st
 }
 
 type fixtureBackend struct {
-	ID      string   `json:"id"`
-	Runtime string   `json:"runtime"`
-	Entry   string   `json:"entry"`
-	Args    []string `json:"args"`
+	Runtime  string   `json:"runtime"`
+	Entry    string   `json:"entry"`
+	Args     []string `json:"args,omitempty"`
+	OnDemand bool     `json:"onDemand,omitzero"`
 }
 
-func fixtureBackends(t *testing.T, declaration map[string]jsontext.Value) []fixtureBackend {
+func declaredBackend(t *testing.T, declaration map[string]jsontext.Value) fixtureBackend {
 	t.Helper()
-	var backends []fixtureBackend
-	if data, ok := declaration["managedBackends"]; ok {
-		if err := json.Unmarshal(data, &backends); err != nil {
+	var declared fixtureBackend
+	if data, ok := declaration["backend"]; ok {
+		if err := json.Unmarshal(data, &declared); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return backends
+	return declared
 }
 
-// These packages expose one native process. Keep its declared identity and
-// route the transport through a fixture in the test distribution.
-func instrumentBackend(t *testing.T, source string, configure func(id, entry string) map[string]any) {
+// instrumentBackend puts a fixture of the test distribution in front of the
+// native program that the package at source declares.
+func instrumentBackend(t *testing.T, source string, redirect func(entry string) fixtureBackend) {
 	t.Helper()
 	path := filepath.Join(source, testDeclarationPath)
 	data, err := os.ReadFile(path)
@@ -200,12 +200,13 @@ func instrumentBackend(t *testing.T, source string, configure func(id, entry str
 	if err := json.Unmarshal(data, &declaration); err != nil {
 		t.Fatal(err)
 	}
-	backends := fixtureBackends(t, declaration)
-	if len(backends) != 1 || backends[0].Runtime != "native" || len(backends[0].Args) != 0 {
-		t.Fatalf("expected one native backend without arguments in %s", path)
+	original := declaredBackend(t, declaration)
+	if original.Runtime != "native" || len(original.Args) != 0 {
+		t.Fatalf("expected a native backend without arguments in %s", path)
 	}
-	original := backends[0]
-	declaration["managedBackends"], err = json.Marshal([]any{configure(original.ID, original.Entry)})
+	redirected := redirect(original.Entry)
+	redirected.OnDemand = original.OnDemand
+	declaration["backend"], err = json.Marshal(redirected)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,11 +227,8 @@ type messageFault struct {
 func probeBackend(t *testing.T, source string, fault messageFault) string {
 	t.Helper()
 	evidence := filepath.Join(t.TempDir(), "message")
-	instrumentBackend(t, source, func(id, entry string) map[string]any {
-		return map[string]any{
-			"id": id, "runtime": "native", "entry": "bin/" + probeName,
-			"args": []string{evidence, "./" + entry, fault.method, fault.tool, fault.mode},
-		}
+	instrumentBackend(t, source, func(entry string) fixtureBackend {
+		return fixtureBackend{Runtime: "native", Entry: "bin/" + probeName, Args: []string{evidence, "./" + entry, fault.method, fault.tool, fault.mode}}
 	})
 	return evidence
 }
@@ -275,11 +273,8 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 	} else if !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	for _, backend := range fixtureBackends(t, declaration) {
-		if backend.Entry != fixturePluginEntry && backend.Entry != "bin/"+probeName {
-			continue
-		}
-		name := filepath.Base(backend.Entry)
+	if entry := declaredBackend(t, declaration).Entry; entry == fixturePluginEntry || entry == "bin/"+probeName {
+		name := filepath.Base(entry)
 		binary, err := os.ReadFile(fixturePath(name))
 		if err != nil {
 			t.Fatal(err)

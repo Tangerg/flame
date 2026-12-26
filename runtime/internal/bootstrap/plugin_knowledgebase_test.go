@@ -79,8 +79,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if len(installed.Details.Diagnostics) != 0 || len(installed.Details.Contributions) != 2 {
 		t.Fatalf("knowledge package was not admitted: %+v", installed.Selected)
 	}
-	server := installedServerKey(installed.ID, "knowledgebase")
-	kb.toolName.Store(r.awaitTool(server, "search").Name)
+	kb.toolName.Store(r.awaitTool(installed.ID, "knowledgebase_search").Name)
 	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) *protocol.PluginOutput {
 		t.Helper()
@@ -263,7 +262,7 @@ func (p *knowledgeProvider) recordTurn(input knowledgeChatRequest) (bool, error)
 		}
 		if message.Role == "user" && task == "" {
 			passages := ""
-			task, passages, _ = strings.Cut(content, `<flame-context source="knowledgebase">`)
+			task, passages, _ = strings.Cut(content, `<flame-context source="flame.knowledgebase">`)
 			p.mu.Lock()
 			p.referenced[task] = passages
 			p.mu.Unlock()

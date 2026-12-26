@@ -19,14 +19,19 @@ The [SDK catalog](../../sdk/go/builtin) defines built-in names and display
 metadata. Runtime derives admission policy from the
 [Tool reference](../../runtime/internal/domain/run/tool/safety.go).
 The external MCP connector owns the server directory and authorization
-attempts. An installation owns its backend units. Runtime binds transport
-grants and execution evidence to the source that obtained them.
+attempts. Runtime binds transport grants and execution evidence to the source
+that obtained them.
 
-A user's MCP server is identified by its directory, name and connection. The
-connector release that serves the directory is not part of that identity.
-Updating the connector keeps the server's OAuth session, its approval rules
-and the Runs waiting on its Tools. An installed server runs the package's own
-code, so its release remains part of its authority.
+A Tool comes from Runtime, from a plugin or from an MCP server that the user
+connected. Its reference says which: the installation of the plugin or the name
+of the server, and the name the source gave the Tool. Its authority says what
+stands behind that reference now, and whoever remembers a Tool keeps both.
+
+- A plugin runs its package's own code, so its authority is the release.
+- The authority of an MCP server is its directory, name and connection. The
+  connector release that serves the directory is not part of it. Updating the
+  connector keeps the server's OAuth session, its approval rules and the Runs
+  waiting on its Tools.
 
 Resume and cache comparisons use the same [JSON representation](../../runtime/internal/domain/run/tool/value.go)
 for Go inputs, model proposals and restored records. Object keys are

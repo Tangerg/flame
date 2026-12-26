@@ -20,8 +20,8 @@ import (
 	"github.com/google/uuid"
 )
 
+// Unit is the backend of a plugin.
 type Unit struct {
-	Name string
 	// Contributions maps each contribution ID to its declared contract.
 	Contributions map[string]*plugincontract.Capability
 	// Requirements maps each RequirementSlot to its declared contract.
@@ -120,7 +120,7 @@ func (u Unit) process() (process.Unit, error) {
 		}
 		imports[slot] = contract.Service()
 	}
-	return process.Unit{ID: UnitID(u.Name), Imports: imports, Exports: exports, Prepare: func(ctx context.Context, setup process.Setup) (process.Prepared, error) {
+	return process.Unit{ID: UnitID, Imports: imports, Exports: exports, Prepare: func(ctx context.Context, setup process.Setup) (process.Prepared, error) {
 		value, err := backendSetup(setup)
 		if err != nil {
 			return process.Prepared{}, err
@@ -140,8 +140,8 @@ func (u Unit) Open(ctx context.Context, setup Setup) (process.Prepared, error) {
 }
 
 func (u Unit) exports() (map[string]frame.Capability, error) {
-	if u.Name == "" || u.Prepare == nil {
-		return nil, errors.New("backend: name and preparation are required")
+	if u.Prepare == nil {
+		return nil, errors.New("backend: preparation is required")
 	}
 	exports, err := FixedExports()
 	if err != nil {

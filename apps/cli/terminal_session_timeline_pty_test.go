@@ -32,7 +32,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	})
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, environment)
-	client, err := runtimeclient.Connect(t.Context(), remote)
+	client, err := runtimeclient.Connect(t.Context(), remote.RemoteConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	// The recorded delegate may be unavailable in today's tool catalog.
 	name := string(builtin.DelegateTask)
-	tool := protocol.ToolID{Origin: protocol.ToolBuiltin, Name: name, Version: "builtin/1", Fingerprint: identity.DigestStrings("builtin/1", "builtIn:"+name).String()}
+	tool := protocol.ToolID{Origin: protocol.ToolBuiltin, Name: name, Fingerprint: identity.DigestStrings("builtin/1", "builtIn:"+name).String()}
 	pixel, err := base64.StdEncoding.DecodeString(transparentPixel)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	image := protocol.Block{Kind: protocol.BlockImage, Content: &protocol.Content{Ref: hash, SHA256: hash, MediaType: "image/png", Bytes: strconv.Itoa(len(pixel)), Purpose: "attachment"}}
 	selection := protocol.SessionModel{Provider: provider, Model: model}
 	finished := createdAt.Add(runCount * time.Second)
-	artifact := protocol.Archive{Format: protocol.ArchiveFormat, Revision: protocol.ArchiveRevision, ExportedAt: finished,
+	artifact := protocol.Archive{Format: protocol.ArchiveFormat, Revision: protocol.Version, ExportedAt: finished,
 		Session: protocol.ArchiveSession{ID: sessionID, Title: "Long timeline", Model: &selection, CreatedAt: createdAt, UpdatedAt: finished},
 		Blobs:   []protocol.ArchiveBlob{{SHA256: hash, MediaType: "image/png", Bytes: strconv.Itoa(len(pixel)), Data: pixel}},
 	}

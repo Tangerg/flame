@@ -21,7 +21,7 @@ var scriptDescription = fmt.Sprintf(`Run a JavaScript program that calls read-on
 
 Use it to page through, filter, join or count many tool results without reading each one yourself; call the tool directly for a single lookup. List every tool the script calls in tools. If any of them needs the user's approval, the user approves the script once, seeing its source and tools, before it runs.
 
-The script is the body of an async function: use await and return. `+"`tools`"+` maps each listed tool's name to an async function taking its arguments object, for example `+"`await tools.read({ path: \"go.mod\" })`"+` or `+"`await tools[\"name-with-dash\"]({})`"+`. A call resolves to the tool's structured result, or to its text when it has none, and rejects with an Error whose status is "failed" or "rejected". A number that a JavaScript number cannot hold exactly arrives as its decimal string. `+"`describeTool(name)`"+` returns a listed tool's description, input schema and source. `+"`console.log`"+` lines and the returned value form the output.
+The script is the body of an async function: use await and return. `+"`tools`"+` maps each listed tool's name to an async function taking its arguments object, for example `+"`await tools.read({ path: \"go.mod\" })`"+` or `+"`await tools[\"name-with-dash\"]({})`"+`. A call resolves to the tool's structured result, or to its text when it has none, and rejects with an Error whose status is "failed" or "rejected". A number that a JavaScript number cannot hold exactly arrives as its decimal string. `+"`describeTool(name)`"+` returns a listed tool's `+"`description`, `inputSchema`"+` and, if it declares one, `+"`outputSchema`"+`. `+"`console.log`"+` lines and the returned value form the output.
 
 Each call passes the same hooks, approval rules and argument checks as a direct call. There is no filesystem, network, environment, timer or module access. A script ends after %s, %d tool calls, %d MiB of memory, %d MiB of received tool results or %d KiB of output, and at most %d calls run at once.`,
 	codemode.Deadline, codemode.Calls, codemode.MemoryBytes>>20, codemode.ResultBytes>>20, codemode.OutputBytes>>10, codemode.ConcurrentCalls)
@@ -83,13 +83,8 @@ func runScript(ctx context.Context, run ScriptRunner, input builtincontract.Scri
 	}
 	calling, cancel := context.WithTimeoutCause(ctx, codemode.Deadline, errScriptDeadline)
 	defer cancel()
-	descriptions := tools.Descriptions()
-	sources := make(map[string]string, len(descriptions))
-	for _, description := range descriptions {
-		sources[description.Name] = description.Source
-	}
-	host := &scriptHost{tools: tools, sources: sources, calls: make(map[int]*scriptCall)}
-	outcome, runErr := run(calling, codemode.Request{Script: input.Script, Tools: descriptions}, host.call)
+	host := &scriptHost{tools: tools, calls: make(map[int]*scriptCall)}
+	outcome, runErr := run(calling, codemode.Request{Script: input.Script, Tools: tools.Descriptions()}, host.call)
 	cause := frame.ContextError(calling)
 	switch {
 	case errors.Is(cause, errScriptDeadline):
@@ -129,13 +124,12 @@ type scriptCall struct {
 }
 
 // The engine observes what reached JavaScript. Only the Run can confirm a Tool
-// call and name its effective arguments, source and results.
+// call and name its effective arguments and results.
 type scriptHost struct {
-	tools   ScriptTools
-	sources map[string]string
-	mu      sync.Mutex
-	calls   map[int]*scriptCall
-	active  int
+	tools  ScriptTools
+	mu     sync.Mutex
+	calls  map[int]*scriptCall
+	active int
 }
 
 func (h *scriptHost) call(ctx context.Context, input codemode.ToolRequest) (codemode.Settlement, error) {
@@ -201,7 +195,6 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtincontract.ScriptRes
 		}
 		if attempt != nil {
 			call.Status = builtincontract.ScriptCallUnconfirmed
-			call.Source = h.sources[request.Tool]
 			if settled := attempt.settled; settled != nil {
 				call.Status = settled.Settlement.Status
 				call.Error = settled.Settlement.Message

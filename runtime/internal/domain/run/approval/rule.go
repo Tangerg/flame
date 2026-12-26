@@ -9,8 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type ruleSet []Rule
@@ -106,11 +104,11 @@ func (s RuleScope) visibleFrom(sessionID identity.SessionID, workspaceID string)
 	}
 }
 
-func NewRule(stamp RuleStamp, scope RuleScope, ref tool.Ref, source framevalue.Digest, subject Subject, decision Decision) (Rule, error) {
+func NewRule(stamp RuleStamp, scope RuleScope, covered tool.Identity, subject Subject, decision Decision) (Rule, error) {
 	if !scope.kind.Valid() {
 		return Rule{}, fmt.Errorf("%w: scope is required", ErrInvalidRule)
 	}
-	if err := ref.ValidateFingerprint(source); err != nil {
+	if err := covered.Validate(); err != nil {
 		return Rule{}, fmt.Errorf("%w: %w", ErrInvalidRule, err)
 	}
 	if !decision.Valid() {
@@ -119,13 +117,13 @@ func NewRule(stamp RuleStamp, scope RuleScope, ref tool.Ref, source framevalue.D
 	if stamp.ID == "" || stamp.Version == "" || stamp.CreatedAt.IsZero() || (!stamp.ExpiresAt.IsZero() && !stamp.ExpiresAt.After(stamp.CreatedAt)) {
 		return Rule{}, fmt.Errorf("%w: invalid rule identity or lifetime", ErrInvalidRule)
 	}
-	if err := subject.Validate(ref.MatchField()); err != nil {
+	if err := subject.Validate(covered.Ref.MatchField()); err != nil {
 		return Rule{}, err
 	}
 	if scope.kind == ScopeWorkspace && subject.WorkspaceID != "" && scope.key != subject.WorkspaceID {
 		return Rule{}, fmt.Errorf("%w: subject and scope name different workspaces", ErrInvalidRule)
 	}
-	return Rule{stamp: stamp, scope: scope, tool: ref, source: source, subject: subject, decision: decision}, nil
+	return Rule{stamp: stamp, scope: scope, tool: covered, subject: subject, decision: decision}, nil
 }
 
 func (r Rule) specificity() [2]int {
@@ -137,7 +135,7 @@ func (r Rule) specificity() [2]int {
 }
 
 func (q Query) Validate() error {
-	if err := q.Tool.ValidateFingerprint(q.SourceFingerprint); err != nil {
+	if err := q.Tool.Validate(); err != nil {
 		return fmt.Errorf("approval: invalid query: %w", err)
 	}
 	return nil
@@ -156,7 +154,7 @@ func (r ruleSet) decide(q Query) (Decision, bool, error) {
 	var verdict Decision
 	conflict := false
 	for _, rule := range r {
-		if rule.tool != q.Tool || rule.source != q.SourceFingerprint || rule.Expired(q.At) || !rule.subject.matches(q.WorkspaceID, q.Subject) {
+		if rule.tool != q.Tool || rule.Expired(q.At) || !rule.subject.matches(q.WorkspaceID, q.Subject) {
 			continue
 		}
 		switch score := rule.specificity(); {
@@ -193,7 +191,7 @@ func (r RememberRequest) Rule(stamp RuleStamp, subject Subject) (Rule, error) {
 	if err != nil {
 		return Rule{}, err
 	}
-	return NewRule(stamp, scope, r.Tool, r.SourceFingerprint, subject, r.Decision)
+	return NewRule(stamp, scope, r.Tool, subject, r.Decision)
 }
 
 func (r Rule) ID() string       { return r.stamp.ID }
@@ -202,7 +200,7 @@ func (r Rule) Expired(now time.Time) bool {
 	return !r.stamp.ExpiresAt.IsZero() && !r.stamp.ExpiresAt.After(now)
 }
 func (r Rule) Selector() string {
-	return identity.DigestStrings(string(r.scope.kind), r.scope.key, r.tool.String(), r.tool.Fingerprint(r.source).String(), string(r.subject.Type), r.subject.WorkspaceID, r.subject.Value).String()
+	return identity.DigestStrings(string(r.scope.kind), r.scope.key, r.tool.Ref.String(), r.tool.Fingerprint().String(), string(r.subject.Type), r.subject.WorkspaceID, r.subject.Value).String()
 }
 
 type RuleReview struct {

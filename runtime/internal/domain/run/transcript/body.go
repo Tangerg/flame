@@ -299,12 +299,12 @@ func (t ToolInvocation) Validate(pending bool) error {
 	if strings.TrimSpace(t.Name) == "" || t.Name != strings.TrimSpace(t.Name) {
 		return errors.New("transcript: Tool name is required without surrounding whitespace")
 	}
-	if t.Source != (tool.Ref{}) || !t.SourceFingerprint.IsZero() {
-		if err := t.Source.ValidateFingerprint(t.SourceFingerprint); err != nil {
+	if !t.Tool.IsZero() {
+		if err := t.Tool.Validate(); err != nil {
 			return err
 		}
-		if !t.Source.MatchesPublishedName(t.Name) {
-			return errors.New("transcript: Tool name differs from its captured source")
+		if !t.Tool.Ref.CalledAs(t.Name) {
+			return errors.New("transcript: a call names another Tool than its source")
 		}
 	}
 	if pending && (t.Result != nil || t.Offload != nil) {

@@ -1,6 +1,6 @@
 {
   "id": "mcpauth_AAAAAAAAAAAAAAAAAAAAAAAAAA",
-  "serverId": "user:github",
+  "server": "github",
   "version": "auth-v1",
   "state": "failed",
   "createdAt": "2026-10-06T00:00:00Z",

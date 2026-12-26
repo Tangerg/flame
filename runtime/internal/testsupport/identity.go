@@ -18,9 +18,7 @@ func InstallationID(t testing.TB) identity.InstallationID {
 	return id
 }
 
-func ServerName(raw string) mcpserver.ServerName {
-	return Must(mcpserver.ParseServerName(raw))
-}
+func ServerName(raw string) mcpserver.Name { return Must(mcpserver.ParseName(raw)) }
 
 func MustSessionID(text string) identity.SessionID      { return Must(identity.ParseSession(text)) }
 func MustRunID(text string) identity.RunID              { return Must(identity.ParseRun(text)) }

@@ -29,10 +29,8 @@ type openTool struct {
 }
 
 func (t *openTool) startedAs(start ToolCallStarted) bool {
-	call, _ := t.item.ToolCall()
 	return t.modelCallSequence == start.ModelCallSequence && t.toolCallIndex == start.ToolCallIndex &&
-		t.sourceCallID == start.SourceCallID && t.effect == start.Effect && call.Invocation.MatchesSource(start.ToolName, start.Source, start.SourceFingerprint) &&
-		t.attemptInvocation.Input.Equal(start.Input)
+		t.sourceCallID == start.SourceCallID && t.effect == start.Effect && t.attemptInvocation.Equal(start.invocation())
 }
 
 type toolPosition struct {
@@ -41,14 +39,9 @@ type toolPosition struct {
 }
 
 func (r *reducer) prepareToolCall(prepared ToolCallPrepared) (reduction, error) {
-	if err := prepared.Caller.Validate(); err != nil {
-		return reduction{}, err
+	if err := prepared.validate(); err != nil {
+		return reduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
 	}
-	caller := prepared.Caller.Snapshot()
-	if caller.Invocation.ID != prepared.Start.CallID || !prepared.Start.MatchesCapturedRef(caller.Tool) {
-		return reduction{}, fmt.Errorf("%w: prepared Tool caller differs from execution", errExecutorContract)
-	}
-	prepared.Start.Source = caller.Tool
 	out, err := r.startToolCall(prepared.Start)
 	if err != nil {
 		return reduction{}, err

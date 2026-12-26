@@ -118,9 +118,8 @@ describe("Workspace Console through the installed package", () => {
         })
       : installation;
     await fixture.client.plugins.setEnabled({ ...installationTarget(configured), enabled: true });
-    const server = await fixture.installationServer(installation.id, "workspace_console");
-    for (const name of ["read_terminal", "read_browser_page"]) {
-      const { identity } = await fixture.awaitTool(server, name);
+    for (const name of ["workspace_console_read_terminal", "workspace_console_read_browser_page"]) {
+      const { identity } = await fixture.awaitTool({ installationId: installation.id }, name);
       await fixture.client.rules.put({
         spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
       });
@@ -209,13 +208,14 @@ describe("Workspace Console through the installed package", () => {
       target: await fixture.startTarget(sessionId),
       input: [{ kind: "text", text: "E2E_DOCK_SHARE " + surface + " " + reference }],
     });
-    const name = surface === "terminal" ? "read_terminal" : "read_browser_page";
+    const name = `workspace_console_read_${surface === "terminal" ? "terminal" : "browser_page"}`;
     await expect(awaitRun(fixture.client, opened)).resolves.toMatchObject({
       outcome: { kind: "completed" },
     });
     const { items } = await fixture.client.items.list({ ...runKey(opened), kind: ["tool"] });
     const receipt = items.find(
-      ({ body }) => body.type === "tool" && body.tool.origin === "mcp" && body.tool.name === name,
+      ({ body }) =>
+        body.type === "tool" && body.tool.origin === "plugin" && body.tool.name === name,
     );
     if (receipt?.body.type !== "tool")
       throw new Error("missing workspace tool result: " + JSON.stringify(items));

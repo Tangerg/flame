@@ -180,7 +180,7 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
 		}
 
-		rpc, err := rpcclient.Connect(ctx, remote)
+		rpc, err := rpcclient.Connect(ctx, remote.RemoteConfig)
 		if err != nil {
 			t.Fatal(err)
 		}

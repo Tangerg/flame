@@ -83,14 +83,13 @@ func TestMCPAuthorizationAcknowledgementRecoversTheOriginalAttempt(t *testing.T)
 		t.Fatalf("original attempt receipt = %+v, %v", original.Value, err)
 	}
 	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
-	server := userServerKey(authorizationAckServer)
-	request := r.serverTarget(server)
+	request := r.serverTarget(authorizationAckServer)
 	value := r.must(delivery.MCPAuthorizationAttemptsCreate, request, authorizationAckCrashKey).(*protocol.MCPAuthorization)
 	if *value != original.Value {
 		t.Fatalf("recovered authorization acknowledged %q, want %q", value.ID, original.Value.ID)
 	}
 	attempt := awaitMCPAuthorization(t, r, original.Value.ID)
-	if attempt.ID != original.Value.ID || attempt.ServerID != server ||
+	if attempt.ID != original.Value.ID || attempt.Server != authorizationAckServer ||
 		attempt.State != protocol.MCPAuthorizationFailed || attempt.Problem == nil || attempt.Problem.Code != protocol.ErrOutcomeUnknown.Code() {
 		t.Fatalf("connector did not recover the interrupted attempt: %+v", attempt)
 	}
@@ -137,7 +136,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 		t.Fatalf("retry acknowledged %q, want %q", accepted.ID, original)
 	}
 	attempt := awaitMCPAuthorization(t, r, accepted.ID)
-	if attempt.ServerID != server || attempt.State != protocol.MCPAuthorizationConnected {
+	if attempt.Server != server || attempt.State != protocol.MCPAuthorizationConnected {
 		t.Fatalf("recovered launch did not settle the accepted authorization: %+v", attempt)
 	}
 }
@@ -163,8 +162,7 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 	}
 	assertAttempts(0)
 	r := poMCPOpen(t, cfg)
-	server := userServerKey(authorizationAckServer)
-	request := r.serverTarget(server)
+	request := r.serverTarget(authorizationAckServer)
 	retry := func() {
 		t.Helper()
 		result := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CommandOptions{IdempotencyKey: authorizationAckCrashKey})
@@ -174,7 +172,7 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 	}
 	retry()
 	assertAttempts(0)
-	r.awaitTools(server, onlyTool("record"))
+	r.awaitTools(authorizationAckServer, onlyTool("record"))
 	fresh := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "start-fresh-authorization").(*protocol.MCPAuthorization)
 	if attempt := awaitMCPAuthorization(t, r, fresh.ID); attempt.State != protocol.MCPAuthorizationConnected {
 		t.Fatalf("fresh authorization failed after retirement: %+v", attempt)

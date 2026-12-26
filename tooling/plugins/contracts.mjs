@@ -14,6 +14,7 @@ import {
 import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  isManaged,
   readBuildPlan,
   resolvePackageResource,
   resourcePath,
@@ -32,17 +33,14 @@ async function exists(path) {
 }
 
 async function contractSources(project, plan) {
-  const managed = new Set(plan.managed.map((backend) => backend.id));
-  const native = new Set(plan.native.map((backend) => backend.id));
-  const contracts = new Set();
-  for (const contribution of plan.declaration.contributions ?? []) {
-    if (managed.has(contribution.server))
-      contracts.add(resourcePath(contribution.contract));
-    else if (!native.has(contribution.server))
-      throw new Error(
-        "contract contribution requires its declared backend owner",
-      );
-  }
+  const { backend, components, contributions = [] } = plan.declaration;
+  if (contributions.length && !backend)
+    throw new Error("contract contributions require a declared backend");
+  // A native backend publishes its contracts from Go.
+  if (!isManaged(plan)) return [];
+  const contracts = new Set(
+    contributions.map(({ contract }) => resourcePath(contract)),
+  );
   const directories = new Set();
   for (const resource of contracts) {
     if (!resource.endsWith(".json"))
@@ -55,18 +53,16 @@ async function contractSources(project, plan) {
     directories.add(directory);
   }
   const componentContracts = new Set();
-  if (plan.declaration.components?.length) {
+  if (components?.length) {
     if (contracts.size === 1) {
       componentContracts.add(contracts.values().next().value);
     } else if (contracts.size > 1) {
-      const contributions = new Map(
-        plan.declaration.contributions.map((entry) => [entry.id, entry]),
+      const named = new Map(
+        contributions.map(({ id, contract }) => [id, resourcePath(contract)]),
       );
-      for (const component of plan.declaration.components) {
-        if (!component.contribution) continue;
-        const contribution = contributions.get(component.contribution);
-        if (contribution && managed.has(contribution.server))
-          componentContracts.add(resourcePath(contribution.contract));
+      for (const component of components) {
+        const contract = named.get(component.contribution);
+        if (contract) componentContracts.add(contract);
       }
       if (componentContracts.size !== 1)
         throw new Error(

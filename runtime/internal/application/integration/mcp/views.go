@@ -15,7 +15,7 @@ type Program struct {
 }
 
 type ServerInput struct {
-	Name        mcpserver.ServerName
+	Name        mcpserver.Name
 	Enabled     bool
 	Description string
 	Connection  mcpserver.ConnectionChange
@@ -46,8 +46,7 @@ type Connection struct {
 
 type Server struct {
 	Version          string
-	ID               mcpserver.ID
-	Source           mcpserver.Source
+	Name             mcpserver.Name
 	Description      string
 	Connection       Connection
 	HandshakeMS      duration.PositiveMilliseconds
@@ -80,8 +79,8 @@ func AcceptedServer(server mcpserver.Server) Server {
 		state = mcpserver.ConnectionDisabled
 	}
 	return Server{
-		Version: server.Version(), ID: server.ID(), Source: server.Source, Description: server.Description,
+		Version: server.Version(), Name: server.Name, Description: server.Description,
 		Enabled: server.Enabled, Connection: connectionView(server), HandshakeMS: server.HandshakeMS,
-		Status: mcpserver.ConnectionStatus{Server: server.ID(), State: state},
+		Status: mcpserver.ConnectionStatus{Server: server.Name, State: state},
 	}
 }

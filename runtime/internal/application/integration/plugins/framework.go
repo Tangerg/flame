@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -21,31 +20,26 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const (
-	hostUnitPrefix      = "host/"
-	componentUnitPrefix = "component/"
-)
+// HostUnit serves Runtime's services to the backend of its release.
+const HostUnit frame.UnitID = "host"
+
+const componentUnitPrefix = "component/"
 
 // Values may contain credentials and must not be forwarded to a browser realm.
 type FrameworkConfiguration struct {
-	Source          plugin.PackageSource   `json:"source"`
-	Values          map[string]string      `json:"values"`
-	DisabledServers []mcpserver.ServerName `json:"disabledServers"`
-	DisabledSkills  []string               `json:"disabledSkills"`
+	Source         plugin.PackageSource `json:"source"`
+	Values         map[string]string    `json:"values"`
+	DisabledSkills []string             `json:"disabledSkills"`
 }
 
 func EncodeFrameworkConfiguration(record plugin.Record) ([]byte, error) {
-	value := FrameworkConfiguration{Source: record.Source, Values: record.Values, DisabledServers: slices.Clone(record.DisabledServers), DisabledSkills: slices.Clone(record.DisabledSkills)}
+	value := FrameworkConfiguration{Source: record.Source, Values: record.Values, DisabledSkills: slices.Clone(record.DisabledSkills)}
 	if value.Values == nil {
 		value.Values = map[string]string{}
-	}
-	if value.DisabledServers == nil {
-		value.DisabledServers = []mcpserver.ServerName{}
 	}
 	if value.DisabledSkills == nil {
 		value.DisabledSkills = []string{}
 	}
-	slices.SortFunc(value.DisabledServers, func(a, b mcpserver.ServerName) int { return strings.Compare(a.String(), b.String()) })
 	slices.Sort(value.DisabledSkills)
 	encoded, err := framevalue.EncodeJSON(value)
 	if err != nil {
@@ -67,32 +61,7 @@ func DecodeFrameworkConfiguration(record framehost.InstallationRecord) (plugin.R
 	if err := digest.Validate(); err != nil {
 		return plugin.Record{}, err
 	}
-	return plugin.Record{ID: id, Source: value.Source, Selected: digest, Enabled: record.Enabled, Values: value.Values, DisabledServers: value.DisabledServers, DisabledSkills: value.DisabledSkills}, nil
-}
-
-func BackendUnit(server mcpserver.ServerName) frame.UnitID {
-	return backend.UnitID(server.String())
-}
-
-func BackendServer(unit frame.UnitID) (mcpserver.ServerName, error) {
-	value, found := backend.UnitName(unit)
-	if !found {
-		return mcpserver.ServerName{}, plugin.ErrInvalid
-	}
-	return mcpserver.ParseServerName(value)
-}
-
-// HostUnit serves Runtime's services to exactly one backend of its release.
-func HostUnit(server mcpserver.ServerName) frame.UnitID {
-	return frame.UnitID(hostUnitPrefix + server.String())
-}
-
-func HostServer(unit frame.UnitID) (mcpserver.ServerName, error) {
-	value, found := strings.CutPrefix(string(unit), hostUnitPrefix)
-	if !found {
-		return mcpserver.ServerName{}, plugin.ErrInvalid
-	}
-	return mcpserver.ParseServerName(value)
+	return plugin.Record{ID: id, Source: value.Source, Selected: digest, Enabled: record.Enabled, Values: value.Values, DisabledSkills: value.DisabledSkills}, nil
 }
 
 func requirementSlot(contribution, requirement plugin.ContributionID) string {
@@ -202,13 +171,13 @@ type FrameworkDefinition struct {
 
 func ProjectFrameworkDeclaration(declaration plugin.Declaration, host frame.SetupFunc) (FrameworkDefinition, error) {
 	projection := frameworkProjection{contracts: map[frame.ContractRef]frame.Declaration{}}
-	units := make([]frame.Unit, 0, 2*len(declaration.Servers)+1)
-	for _, server := range declaration.Servers {
-		backendUnit, err := projection.backendUnit(declaration, server.Name)
+	var units []frame.Unit
+	if declaration.Backend != nil {
+		backendUnit, err := projection.backendUnit(declaration.Contributions)
 		if err != nil {
 			return FrameworkDefinition{}, err
 		}
-		hostUnit, err := projection.hostUnit(server.Name, host)
+		hostUnit, err := projection.hostUnit(host)
 		if err != nil {
 			return FrameworkDefinition{}, err
 		}
@@ -276,21 +245,18 @@ func (p frameworkProjection) fixedContracts() (backendContracts, error) {
 }
 
 // Isolated backends declare the same imports without a provider.
-func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server mcpserver.ServerName) (frame.Unit, error) {
+func (p frameworkProjection) backendUnit(contributions []plugin.Contribution) (frame.Unit, error) {
 	contracts, err := p.fixedContracts()
 	if err != nil {
 		return frame.Unit{}, err
 	}
-	unit := frame.UnitDeclaration{ID: BackendUnit(server), Profile: frame.LocalProcess,
+	unit := frame.UnitDeclaration{ID: backend.UnitID, Profile: frame.LocalProcess,
 		Exports: slices.Clone(contracts.backend),
 	}
 	for _, export := range contracts.host {
 		unit.Imports = append(unit.Imports, frame.ImportDeclaration{Slot: export.Name, Contract: export.Contract, Optional: true})
 	}
-	for _, contribution := range declaration.Contributions {
-		if contribution.Server != server {
-			continue
-		}
+	for _, contribution := range contributions {
 		ref, err := p.capability(contribution.Contract)
 		if err != nil {
 			return frame.Unit{}, err
@@ -307,12 +273,12 @@ func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server 
 	return frame.Unit{Declaration: unit}, nil
 }
 
-func (p frameworkProjection) hostUnit(server mcpserver.ServerName, setup frame.SetupFunc) (frame.Unit, error) {
+func (p frameworkProjection) hostUnit(setup frame.SetupFunc) (frame.Unit, error) {
 	contracts, err := p.fixedContracts()
 	if err != nil {
 		return frame.Unit{}, err
 	}
-	return frame.Unit{Setup: setup, Declaration: frame.UnitDeclaration{ID: HostUnit(server), Profile: frame.NativeGo,
+	return frame.Unit{Setup: setup, Declaration: frame.UnitDeclaration{ID: HostUnit, Profile: frame.NativeGo,
 		Imports: []frame.ImportDeclaration{}, Exports: slices.Clone(contracts.host)}}, nil
 }
 
@@ -355,7 +321,7 @@ func (p frameworkProjection) sortedContracts() []frame.Declaration {
 }
 
 func (b ContributionBinding) exportRef() (frame.ExportRef, error) {
-	unit := frame.UnitRef{InstallationID: b.InstallationID().Host(), Release: b.Digest, UnitID: BackendUnit(b.server.Name())}
+	unit := frame.UnitRef{InstallationID: b.InstallationID.Host(), Release: b.Digest, UnitID: backend.UnitID}
 	return contributionExport(unit, b.ContributionID, b.Contract)
 }
 

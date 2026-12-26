@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
@@ -110,18 +109,16 @@ func decodeFrozenBindings(name string, frozen *[]contributionBindingWire, contra
 }
 
 type contributionBindingWire struct {
-	Installation   string            `json:"installation"`
-	Digest         framevalue.Digest `json:"digest"`
-	Contribution   string            `json:"contribution"`
-	Server         string            `json:"server"`
-	ContractDigest framevalue.Digest `json:"contractDigest"`
+	Installation   flameidentity.InstallationID `json:"installation"`
+	Digest         framevalue.Digest            `json:"digest"`
+	Contribution   plugin.ContributionID        `json:"contribution"`
+	ContractDigest framevalue.Digest            `json:"contractDigest"`
 }
 
 func frozenContribution(binding plugins.ContributionBinding) contributionBindingWire {
 	return contributionBindingWire{
-		Installation: binding.InstallationID().String(), Digest: binding.Digest,
-		Contribution: binding.ContributionID.String(), Server: binding.ServerID().Name().String(),
-		ContractDigest: binding.Contract.Digest(),
+		Installation: binding.InstallationID, Digest: binding.Digest,
+		Contribution: binding.ContributionID, ContractDigest: binding.Contract.Digest(),
 	}
 }
 
@@ -134,33 +131,11 @@ func contributionBindingsWire(bindings []plugins.ContributionBinding) []contribu
 }
 
 func (w contributionBindingWire) binding(contract framevalue.JSON) (plugins.ContributionBinding, error) {
-	if w.ContractDigest.IsZero() || w.ContractDigest != contract.Digest() {
+	if w.ContractDigest != contract.Digest() {
 		return plugins.ContributionBinding{}, errors.New("execution: model contribution contract changed")
 	}
-	if err := w.Digest.Validate(); err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	installation, err := flameidentity.ParseInstallation(w.Installation)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	contribution, err := plugin.ParseContributionID(w.Contribution)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	server, err := mcpserver.ParseServerName(w.Server)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	origin, err := mcpserver.InstallationOrigin(installation)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	id, err := mcpserver.NewID(origin, server)
-	if err != nil {
-		return plugins.ContributionBinding{}, err
-	}
-	return plugins.NewContributionBinding(id, w.Digest, contribution, contract)
+	binding := plugins.ContributionBinding{InstallationID: w.Installation, Digest: w.Digest, ContributionID: w.Contribution, Contract: contract}
+	return binding, errors.Join(binding.Dependency().Validate(), w.Contribution.Validate())
 }
 
 func decodeContributionBindings(values []contributionBindingWire, contract framevalue.JSON) ([]plugins.ContributionBinding, error) {

@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
@@ -85,7 +84,7 @@ type ExecutionContinuer interface {
 }
 
 type approvalRulePreparer interface {
-	CheckSource(context.Context, tool.Ref, framevalue.Digest) error
+	CheckSource(context.Context, tool.Identity) error
 	PrepareRule(ctx context.Context, request approval.RememberRequest) (approval.RuleReview, error)
 }
 

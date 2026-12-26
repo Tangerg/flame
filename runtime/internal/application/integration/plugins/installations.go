@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -31,7 +30,7 @@ type packages interface {
 	Materialize(context.Context, string) (Candidate, error)
 	Reclaim(context.Context, ...framevalue.Digest) error
 	Verify(context.Context, framevalue.Digest) error
-	Realize(context.Context, plugin.Installation, plugin.Release) (Realization, error)
+	Realize(context.Context, plugin.Release) (Realization, error)
 	ReadResource(context.Context, plugin.Installation, string) ([]byte, error)
 	ReadLocale(context.Context, plugin.Installation, plugin.Locale) (map[string]string, error)
 }
@@ -42,17 +41,11 @@ type Candidate interface {
 	Discard(context.Context) error
 }
 
-// connections are the external servers, whose directory an installed Connector
-// can own.
+// connections are the MCP servers, whose directory an installed Connector can
+// own.
 type connections interface {
-	WithdrawInstallation(context.Context, []mcpserver.ID) error
-	ReconcileInstallation(context.Context, []mcpserver.ID) error
-}
-
-// backends are the processes of the installed plugins. Follow brings them into
-// line with a committed change of the plugins or of the choices between them.
-type backends interface {
-	Follow(context.Context) error
+	WithdrawInstallation(context.Context, identity.InstallationID) error
+	ReconcileInstallation(context.Context, identity.InstallationID) error
 }
 
 type installationStore interface {
@@ -128,16 +121,15 @@ const (
 	PresentationWithheld Presentation = "withheld"
 )
 
-type Realization struct {
-	Release             ReleaseState
-	UnavailableBackends []mcpserver.ServerName
-}
-
-type ReleaseState string
+// Realization says what this host can use of a release.
+type Realization string
 
 const (
-	ReleaseAvailable   ReleaseState = "available"
-	ReleaseUnavailable ReleaseState = "unavailable"
+	RealizationAvailable Realization = "available"
+	// RealizationUnavailable has lost files of its package.
+	RealizationUnavailable Realization = "unavailable"
+	// RealizationUnsupported has a backend that cannot run here.
+	RealizationUnsupported Realization = "unsupported"
 )
 
 func (c *Coordinator) Release(ctx context.Context, ref plugin.Dependency) (plugin.Release, error) {
@@ -161,7 +153,7 @@ func (c *Coordinator) List(ctx context.Context) ([]Inspection, error) {
 	}
 	result := make([]Inspection, 0, len(installations))
 	for _, snapshot := range installations {
-		realization, err := c.packages.Realize(ctx, snapshot.Installation, snapshot.Selected)
+		realization, err := c.packages.Realize(ctx, snapshot.Selected)
 		if err != nil {
 			return nil, fmt.Errorf("plugins: observe installation %s: %w", snapshot.Installation.ID(), err)
 		}
@@ -185,7 +177,7 @@ func (c *Coordinator) inspect(snapshot plugin.Snapshot, realization Realization)
 		inspection.DistributionDigest = target.Source.SHA256
 	}
 	inspection.Presentation = PresentationWithheld
-	if installation.Enabled() && inspection.Realization.Release == ReleaseAvailable {
+	if installation.Enabled() && realization != RealizationUnavailable {
 		inspection.Presentation = PresentationAdmitted
 	}
 	return inspection, nil
@@ -214,10 +206,6 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)
 	}
-	servers, err := release.InstallationServerIDs(id)
-	if err != nil {
-		return err
-	}
 	accept, err := c.prepareReceipt(ctx, installation, release, reply)
 	if err != nil {
 		return err
@@ -232,9 +220,7 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		return FrameworkError(commitErr)
 	}
-	changes := presenceChanges(release)
-	changes.servers = servers
-	changes.publish(c.publish)
+	presenceChanges(release).publish(c.publish)
 	if commitErr != nil {
 		slog.WarnContext(ctx, "committed plugin installation could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(commitErr))
 	}
@@ -254,22 +240,6 @@ func (d *FrameworkDefinitions) currentFrameworkInstallation(snapshot plugin.Snap
 		return framehost.InstallationRecord{}, plugin.ErrStale
 	}
 	return expected, nil
-}
-
-func changedServerIDs(installation plugin.Installation, before plugin.Snapshot, after plugin.Release) ([]mcpserver.ID, error) {
-	changed, err := installation.ChangedServers(before.Installation, before.Selected, after)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]mcpserver.ID, 0, len(changed))
-	for _, name := range changed {
-		server, err := installation.ServerID(name)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, server)
-	}
-	return ids, nil
 }
 
 func (d *FrameworkDefinitions) update(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release, intent InstallationIntent) error {
@@ -295,10 +265,15 @@ func (d *FrameworkDefinitions) update(ctx context.Context, before plugin.Snapsho
 func (c *Coordinator) realizeInstallationChange(ctx context.Context, id identity.InstallationID, changes catalogChanges, commitErr error, released ...framevalue.Digest) {
 	ctx, finish := c.realizationContext(ctx)
 	defer finish()
-	withdrawErr := c.connections.WithdrawInstallation(ctx, changes.servers)
+	var withdrawErr, reconcileErr error
+	if changes.backend {
+		withdrawErr = c.connections.WithdrawInstallation(ctx, id)
+	}
 	followErr := c.backends.Follow(ctx)
 	changes.publish(c.publish)
-	reconcileErr := c.connections.ReconcileInstallation(ctx, changes.servers)
+	if changes.backend {
+		reconcileErr = c.connections.ReconcileInstallation(ctx, id)
+	}
 	if err := errors.Join(commitErr, withdrawErr, followErr, reconcileErr, c.packages.Reclaim(ctx, released...)); err != nil {
 		slog.WarnContext(ctx, "committed plugin change could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
 	}
@@ -342,7 +317,7 @@ func (c *Coordinator) target(ctx context.Context, target InstallationTarget, exp
 // Bind the observation to the exact configuration and read the new version
 // and staged slot from the same transaction that writes the receipt.
 func (c *Coordinator) prepareReceipt(ctx context.Context, installation plugin.Installation, release plugin.Release, reply operation.Reply[Inspection]) (func(context.Context) error, error) {
-	realization, err := c.packages.Realize(ctx, installation, release)
+	realization, err := c.packages.Realize(ctx, release)
 	if err != nil {
 		return nil, err
 	}

@@ -93,6 +93,9 @@ func (a ApprovalReview) Prompt(item transcript.Item) (ApprovalPrompt, error) {
 	if _, rejected := invocation.Input.Rejected(); rejected {
 		return ApprovalPrompt{}, errors.New("runs: rejected tool input cannot be approved")
 	}
-	value := ApprovalPrompt{CallID: a.ToolCallID, Tool: invocation.Source, Title: invocation.Title, QualifiedName: invocation.Name != invocation.Source.ModelName(), SourceFingerprint: invocation.SourceFingerprint, InputSchema: a.InputSchema, Arguments: invocation.Input.Arguments(), Cause: a.Cause}
+	value := ApprovalPrompt{
+		CallID: a.ToolCallID, Tool: invocation.Tool, Name: invocation.Name, Title: invocation.Title,
+		InputSchema: a.InputSchema, Arguments: invocation.Input.Arguments(), Cause: a.Cause,
+	}
 	return value, value.Validate()
 }

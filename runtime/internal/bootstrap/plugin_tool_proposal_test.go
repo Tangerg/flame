@@ -25,8 +25,8 @@ import (
 func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace string, contract *plugincontract.Capability) *installedFixture {
 	t.Helper()
 	files := testPackage(t, "example.call-contributor", map[string]any{
-		"managedBackends": []any{map[string]any{"id": "contributor", "runtime": "native", "entry": "contributor", "args": []string{mode, trace}}},
-		"contributions":   []any{map[string]any{"id": "contributor", "server": "contributor", "contract": "io.github.tangerg.flame/contracts/contributor.json"}},
+		"backend":       fixtureBackend{Runtime: "native", Entry: "contributor", Args: []string{mode, trace}},
+		"contributions": []any{map[string]any{"id": "contributor", "contract": "io.github.tangerg.flame/contracts/contributor.json"}},
 	})
 	files["io.github.tangerg.flame/contracts/contributor.json"] = contract.Identity().String()
 	source := poMCPPackage(t, files)
@@ -41,32 +41,11 @@ func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace s
 	installed := r.installAndInspect(source, fixtureCommandKey("install-"+mode))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-"+mode))
 	installed = r.pluginInstallation(installed.ID)
-	if len(installed.Details.Diagnostics) != 0 || len(installed.Details.Servers) != 1 || len(installed.Details.Contributions) != 1 {
+	if len(installed.Details.Diagnostics) != 0 || installed.Details.Backend == nil || len(installed.Details.Contributions) != 1 {
 		t.Fatalf("public contributor package was not admitted: %+v", installed.Selected)
 	}
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	return installed
-}
-
-func requireDisconnectedBackend(t *testing.T, r *poMCPRuntime, installation string) {
-	t.Helper()
-	page := r.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
-	for _, server := range page.Data {
-		if server.Release != nil && server.Release.InstallationID == installation {
-			if server.State != protocol.MCPServerDisconnected {
-				t.Fatalf("backend activated before its first call: %+v", server)
-			}
-			return
-		}
-	}
-	t.Fatalf("backend for %s is missing from the server catalog", installation)
-}
-
-func waitCallContributorState(t *testing.T, r *poMCPRuntime, installation string, state protocol.MCPServerState) {
-	t.Helper()
-	r.waitServer(t.Context(), protocol.ListMCPServersRequest{Origin: protocol.MCPOriginInstallation}, installation+" to reach "+string(state), func(server protocol.MCPServer) bool {
-		return server.Release != nil && server.Release.InstallationID == installation && server.State == state
-	})
 }
 
 // contributorChange is what happens to the captured proposal contributor while
@@ -121,8 +100,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			r := poMCPOpen(t, cfg)
 			defer func() { r.close() }()
 			reviews := poMCPActivate(r, reviewsSource)
-			server := installedServerKey(reviews.ID, "reviews")
-			r.awaitTools(server, toolCount(3))
+			r.awaitTools(reviews.ID, toolCount(3))
 			contract, err := pluginsdk.ToolProposalContract()
 			if err != nil {
 				t.Fatal(err)
@@ -139,7 +117,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 					t.Fatalf("approval does not contain the final installed proposal: %s, %v", encoded, err)
 				}
 				proposal := pending.Data[0].Options.Proposal
-				if proposal == nil || proposal.Tool.Name != "update_review" || json.Unmarshal(proposal.Arguments, &approvedArguments) != nil || approvedArguments["status"] != "resolved" || approvedArguments["id"] != "example-review" {
+				if proposal == nil || proposal.Tool.Name != "reviews_update_review" || json.Unmarshal(proposal.Arguments, &approvedArguments) != nil || approvedArguments["status"] != "resolved" || approvedArguments["id"] != "example-review" {
 					t.Fatalf("approval retained original or unrelated arguments: %s", encoded)
 				}
 				switch test.change {
@@ -152,11 +130,11 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				case keptContributor:
 				}
 				r = reopenPluginRuntime(t, r, &cfg)
-				r.awaitTools(server, toolCount(3))
+				r.awaitTools(reviews.ID, toolCount(3))
 				allow := decision(pending.Data[0], protocol.DecisionAllow)
 				switch test.change {
 				case keptContributor:
-					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerReady)
+					r.awaitBackend(contributor.ID, protocol.BackendRunning)
 					r.respond(allow, fixtureCommandKey("approve"))
 				case withdrawnContributor:
 					lost := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
@@ -164,7 +142,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 						t.Fatalf("withdrawn captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				case failedContributor, mismatchedContributor:
-					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerFailed)
+					r.awaitBackend(contributor.ID, protocol.BackendFailed)
 					r.startWorkers()
 					r.mustFail(delivery.RunsRespond, allow, fixtureCommandKey("approve-too-early"), protocol.ErrPluginUnavailable)
 					source.startupStatus.Store(http.StatusOK)
@@ -176,7 +154,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 			found := false
 			for _, item := range items.Data {
-				if item.Body.Tool == nil || item.Body.Tool.Name != "update_review" {
+				if item.Body.Tool == nil || item.Body.Tool.Name != "reviews_update_review" {
 					continue
 				}
 				found = true

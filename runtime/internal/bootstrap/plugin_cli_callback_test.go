@@ -67,8 +67,7 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := installedServerKey(installed.ID, "schedules")
-	r.awaitTool(server, "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	runCLI := pluginCLICommand(t, r)
 	call := func(request protocol.CallPluginRequest, key string) string {
 		t.Helper()

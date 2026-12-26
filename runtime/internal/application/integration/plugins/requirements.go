@@ -41,7 +41,7 @@ func (b *Bindings) ResolveRequirements(ctx context.Context, owner plugin.Contrib
 	if err != nil {
 		return Requirements{}, err
 	}
-	_, err = catalog.graph(root, declared.Server)
+	_, err = catalog.graph(root)
 	if err != nil && !errors.Is(err, ErrDependencyMissing) {
 		return Requirements{}, err
 	}
@@ -116,13 +116,13 @@ func (c requirementCatalog) candidates(required plugin.Requirement) ([]Contribut
 		return c.decorators(required, contract)
 	}
 	if config.Composition == plugincontract.Collection {
-		return enabledContributions(maps.Values(c.installations), contract, nil)
+		return enabledContributions(maps.Values(c.installations), contract, nil), nil
 	}
 	choice, found := c.selections[config.Reference]
 	if !found {
 		return nil, nil
 	}
-	return enabledContributions(maps.Values(c.installations), contract, choice.Matches)
+	return enabledContributions(maps.Values(c.installations), contract, choice.Matches), nil
 }
 
 func (c requirementCatalog) decorators(required plugin.Requirement, contract *plugincontract.Capability) ([]ContributionBinding, error) {

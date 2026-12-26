@@ -131,6 +131,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 				a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
 				return nil
 			}},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: pluginRestartCommand, Title: "Restart the program of a plugin", Arguments: extensions.Required("<plugin>")}, Available: requiresRuntimeFeature(protocol.FeaturePlugins), Run: func(a *app, name string) error { return a.screens.plugins.RestartPlugin(name) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "reload", Title: "Reload a local extension and what needs it", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.ReloadPlugin(id); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "unload", Title: "Unload a local extension and what needs it", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.UnloadPlugin(id); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-trust", Title: "Trust the hooks of this project"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(true) }},

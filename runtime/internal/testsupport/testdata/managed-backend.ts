@@ -19,7 +19,7 @@ const contract = new Capability(
     ),
   ),
 );
-const backend = new Backend({ name: "managed" });
+const backend = new Backend();
 backend.contribute("probe", contract);
 let runtime: RuntimeClient | undefined;
 backend.onSetup((context) => {

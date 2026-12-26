@@ -9,11 +9,10 @@ import (
 )
 
 func (d Declaration) validateIsolation() error {
-	if len(d.Servers) != 1 || len(d.Contributions) == 0 {
+	if d.Backend == nil || len(d.Contributions) == 0 {
 		return fmt.Errorf("%w: isolated release requires one native backend and at least one contribution", ErrInvalid)
 	}
-	server := d.Servers[0]
-	if server.Runtime != Native {
+	if d.Backend.Runtime != Native {
 		return fmt.Errorf("%w: isolated backend requires a packaged executable and a host-owned environment", ErrInvalid)
 	}
 	if len(d.Inputs)+len(d.Components)+len(d.TerminalViews)+len(d.Points)+len(d.PointValues)+len(d.Themes)+len(d.Locales)+len(d.Skills)+len(d.Diagnostics) > 0 {

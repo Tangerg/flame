@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	listAgentsTool  = "list_agents"
-	sendMessageTool = "send_message"
-	getTaskTool     = "get_task"
-	cancelTaskTool  = "cancel_task"
+	listAgentsTool  = "a2a_list_agents"
+	sendMessageTool = "a2a_send_message"
+	getTaskTool     = "a2a_get_task"
+	cancelTaskTool  = "a2a_cancel_task"
 )
 
 const toolSummary = "Message remote agents and track the tasks they run."
@@ -57,7 +57,6 @@ func newUnit(connector *connector) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "a2a",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

@@ -19,23 +19,18 @@
     "fr": "Bloque les requêtes au modèle qui contiennent les expressions que vous protégez.",
     "de": "Hält Anfragen an das Modell auf, die von dir geschützte Ausdrücke enthalten."
   },
-  "managedBackends": [
-    {
-      "id": "guardrails",
-      "runtime": "native",
-      "entry": "bin/guardrails"
-    }
-  ],
-  "onDemandServers": ["guardrails"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/guardrails",
+    "onDemand": true
+  },
   "contributions": [
     {
       "id": "guardrails-policy",
-      "server": "guardrails",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "guardrails-input",
-      "server": "guardrails",
       "contract": "io.github.tangerg.flame/contracts/input.generated.json"
     }
   ]

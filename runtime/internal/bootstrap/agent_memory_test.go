@@ -11,8 +11,7 @@ func TestMemoryEditSurvivesBackendAndRuntimeRestart(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	source := installedServerKey(installed.ID, "memory")
-	r.awaitTool(source, "search")
+	r.awaitTool(installed.ID, "memory_search")
 	fact := testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: "original fact"}
 	item := mustMemoryAdd(r, memoryAddRequest(r, installed.ID, fact), fixtureCommandKey("add-memory"))
 	content := "user correction"
@@ -25,7 +24,7 @@ func TestMemoryEditSurvivesBackendAndRuntimeRestart(t *testing.T) {
 		t.Fatalf("edited memory=%+v", edited)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitTool(source, "search")
+	r.awaitTool(installed.ID, "memory_search")
 	page := readMemoryPage(r, installed.ID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath})
 
 	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, edited) {

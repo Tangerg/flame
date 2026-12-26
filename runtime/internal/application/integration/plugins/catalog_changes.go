@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 )
@@ -14,7 +13,8 @@ import (
 type catalogChanges struct {
 	resources []invalidation.Resource
 	sources   []extension.ContributionSource
-	servers   []mcpserver.ID
+	// backend records that another process serves the plugin now, or none.
+	backend bool
 }
 
 func (c *catalogChanges) add(resources ...invalidation.Resource) {
@@ -33,9 +33,6 @@ func (c catalogChanges) publish(notify invalidation.Publish) {
 		}
 		notify(notice)
 	}
-	if len(c.servers) != 0 {
-		notify(invalidation.ForMCP(c.servers...))
-	}
 }
 
 // Disabled installations still declare roles and composition slots.
@@ -49,8 +46,8 @@ func presenceChanges(release plugin.Release) catalogChanges {
 	return changes
 }
 
-func (b *Bindings) installationChanges(ctx context.Context, before, after plugin.Snapshot, servers []mcpserver.ID) (catalogChanges, error) {
-	var changes catalogChanges
+func (b *Bindings) installationChanges(ctx context.Context, before, after plugin.Snapshot, backend bool) (catalogChanges, error) {
+	changes := catalogChanges{backend: backend}
 	changes.add(invalidation.Plugins)
 	replaced := before.Selected.Digest() != after.Selected.Digest()
 	if replaced || before.Installation.Enabled() != after.Installation.Enabled() {
@@ -72,27 +69,25 @@ func (b *Bindings) installationChanges(ctx context.Context, before, after plugin
 	if !slices.Equal(previous, current) || replaced && len(current) > 0 {
 		changes.add(invalidation.Skills, invalidation.Tools)
 	}
-	if len(servers) == 0 {
+	if !backend {
 		return changes, nil
 	}
-
-	changes.servers = servers
+	changes.add(invalidation.Backends)
 	if replaced {
 		changes.add(invalidation.Approvals)
 	}
 
-	// A configured server can invalidate a selected catalog even if the
-	// selection itself has not changed. Unselected candidates affect only bindings.
+	// A backend can invalidate a selected catalog even if the selection itself
+	// has not changed. Unselected candidates affect only bindings.
 	choices, err := b.selections.List(ctx)
 	if err != nil {
 		return catalogChanges{}, err
 	}
 	for i, snapshot := range []plugin.Snapshot{before, after} {
+		if !snapshot.Installation.Enabled() {
+			continue
+		}
 		for _, contribution := range snapshot.Selected.Declaration().Contributions {
-			if !snapshot.Installation.ServerEnabled(contribution.Server) ||
-				!slices.ContainsFunc(servers, func(id mcpserver.ID) bool { return id.Name() == contribution.Server }) {
-				continue
-			}
 			// Only the original endpoints can have existing subscribers.
 			if i == 0 {
 				changes.sources = append(changes.sources, extension.ContributionSource{
@@ -100,9 +95,6 @@ func (b *Bindings) installationChanges(ctx context.Context, before, after plugin
 					Release:        snapshot.Selected.Digest().String(),
 					Contribution:   contribution.ID.String(),
 				})
-			}
-			if before.Installation.ServerEnabled(contribution.Server) != after.Installation.ServerEnabled(contribution.Server) {
-				changes.add(invalidation.Bindings)
 			}
 			for _, choice := range choices {
 				record := choice.Snapshot()

@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -138,7 +137,7 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 		if err != nil || !changed {
 			return nil, err
 		}
-		server := "the MCP server " + mcp.ServerLabel(m.server)
+		server := "the MCP server " + m.server.Name
 		return newMCPFormMutation(wording{doing: "changing " + server, done: "changed " + server, do: "change " + server}, policy,
 			func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
 				return mcpFormResult{}, service.UpdateServer(ctx, commandID, update, mode)

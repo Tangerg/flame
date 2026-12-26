@@ -10,14 +10,13 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/frame/sdk/go/wire"
 )
 
@@ -31,26 +30,26 @@ type Lease struct {
 	err      error
 }
 
-func (l *Lease) Actor() operation.Actor         { return l.actor }
-func (l *Lease) Title() string                  { return l.release.Label().Title }
-func (l *Lease) Fingerprint() framevalue.Digest { return l.server.AuthorityFingerprint() }
-func (l *Lease) Server() mcpserver.ID           { return l.server.ID() }
-func (l *Lease) Close() error                   { l.once.Do(l.close); return l.err }
-func (l *Lease) close()                         { _, l.err = l.use.Close(context.Background()) }
+func (l *Lease) Actor() operation.Actor { return l.actor }
+func (l *Lease) Name() string           { return l.release.Name() }
+func (l *Lease) Title() string          { return l.release.Label().Title }
+func (l *Lease) Close() error           { l.once.Do(l.close); return l.err }
+func (l *Lease) close()                 { _, l.err = l.use.Close(context.Background()) }
 
 func (l *Lease) current(binding plugins.ContributionBinding) (plugins.ContributionBinding, error) {
 	declared, found := l.release.Contribution(binding.ContributionID)
-	if !found || declared.Contract != binding.Contract || declared.Server != l.server.Name {
+	if !found || declared.Contract != binding.Contract {
 		return plugins.ContributionBinding{}, errOtherRelease
 	}
-	return plugins.NewContributionBinding(l.server.ID(), l.release.Digest(), declared.ID, declared.Contract)
+	binding.Digest = l.release.Digest()
+	return binding, nil
 }
 
 // Release closes the lease of a call that has ended. A failed cleanup cannot
 // change how it ended.
 func (l *Lease) Release(ctx context.Context) {
 	if err := l.Close(); err != nil {
-		slog.WarnContext(ctx, "backend: release the instance of a call", telemetry.MCPServer(l.server.ID().String()), telemetry.Error(err))
+		slog.WarnContext(ctx, "backend: release the instance of a call", telemetry.InstallationID(l.actor.InstallationID()), telemetry.Error(err))
 	}
 }
 
@@ -148,7 +147,7 @@ func (l *Lease) export(name string) (frame.ExportRef, bool) {
 
 // Borrow leases the running instance of an enabled backend, and starts one when
 // there is none.
-func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) {
+func (b *Backends) Borrow(ctx context.Context, id identity.InstallationID) (*Lease, error) {
 	live, err := b.await(ctx, id)
 	if err != nil {
 		return nil, err
@@ -169,7 +168,7 @@ func (b *Backends) Borrow(ctx context.Context, id mcpserver.ID) (*Lease, error) 
 // names the contribution as its release declares it. The caller can have found
 // it in an earlier one.
 func (b *Backends) BorrowContribution(ctx context.Context, binding plugins.ContributionBinding) (plugins.ContributionBinding, *Lease, error) {
-	lease, err := b.Borrow(ctx, binding.ServerID())
+	lease, err := b.Borrow(ctx, binding.InstallationID)
 	if err != nil {
 		return binding, nil, err
 	}
@@ -180,13 +179,13 @@ func (b *Backends) BorrowContribution(ctx context.Context, binding plugins.Contr
 	return current, lease, nil
 }
 
-// BorrowRelease is Borrow for work that was given this release of the backend.
-func (b *Backends) BorrowRelease(ctx context.Context, id mcpserver.ID, release framevalue.Digest) (*Lease, error) {
-	lease, err := b.Borrow(ctx, id)
+// BorrowRelease is Borrow for work that was given this release of the plugin.
+func (b *Backends) BorrowRelease(ctx context.Context, source plugin.Dependency) (*Lease, error) {
+	lease, err := b.Borrow(ctx, source.InstallationID)
 	if err != nil {
 		return nil, err
 	}
-	if lease.root.Release != release {
+	if lease.release.Digest() != source.Digest {
 		return nil, errors.Join(errOtherRelease, lease.Close())
 	}
 	return lease, nil

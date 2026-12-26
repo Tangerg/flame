@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -49,10 +48,10 @@ func TestManagedNodeFixturePreservesExistingRuntimes(t *testing.T) {
 	}
 }
 
-func managedFiles(managed string) map[string]string {
+func managedFiles(backend string) map[string]string {
 	return map[string]string{
 		"plugin.json":                          `{"$schema":"` + packagefile.ManifestSchema + `","name":"test.managed","extensions":{"` + plugin.Namespace + `":{"declaration":"` + plugin.Namespace + `/declaration.json"}}}`,
-		plugin.Namespace + "/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","managedBackends":` + managed + `}`,
+		plugin.Namespace + "/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","backend":` + backend + `}`,
 		"backend/start.mjs":                    `const value = await import("./lazy.mjs"); process.stdout.write(value.default);`,
 		"backend/lazy.mjs":                     `export default "original";`,
 	}
@@ -60,21 +59,11 @@ func managedFiles(managed string) map[string]string {
 
 func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 	r := testReleases(t)
-	source := writePackage(t, managedFiles(`[{"id":"backend","runtime":"node","entry":"backend/start.mjs"}]`))
-	release, err := materializePackage(t.Context(), r, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	installation, err := plugin.New(testsupport.InstallationID(t), plugins.DistributionSource(release.Name(), release.Digest()), release)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if installation, err = installation.Enable(release); err != nil {
-		t.Fatal(err)
-	}
+	source := writePackage(t, managedFiles(`{"runtime":"node","entry":"backend/start.mjs"}`))
+	installation, release := installPackage(t, r, source)
 	t.Setenv("NODE_OPTIONS", "--import=/missing/ambient.mjs")
 	t.Setenv("NODE_PATH", "/missing/modules")
-	program, err := r.Program(t.Context(), installation, release, testsupport.ServerName("backend"))
+	program, err := r.Program(t.Context(), installation, release)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,16 +81,25 @@ func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 	if err != nil || string(output) != "original" {
 		t.Fatalf("leased managed graph: %s, %v", output, err)
 	}
-	server, found, err := r.Server(installation, release, testsupport.ServerName("backend"))
-	if err != nil || !found {
-		t.Fatalf("server descriptor: found=%t, %v", found, err)
-	}
-	if process, ok := server.Connection.(mcpserver.StdioConnection); !ok || process.ExecutionEnvironment == "" {
-		t.Fatal("activation lost its execution environment identity")
-	}
 }
 
-func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *testing.T) {
+func installPackage(t *testing.T, r *Releases, source string) (plugin.Installation, plugin.Release) {
+	t.Helper()
+	release, err := materializePackage(t.Context(), r, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	installation, err := plugin.New(testsupport.InstallationID(t), plugins.DistributionSource(release.Name(), release.Digest()), release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if installation, err = installation.Enable(release); err != nil {
+		t.Fatal(err)
+	}
+	return installation, release
+}
+
+func TestMissingNodeWithholdsOnlyThePluginsThatNeedIt(t *testing.T) {
 	node, err := testsupport.CurrentDistribution(t).Node()
 	if err != nil {
 		t.Fatal(err)
@@ -114,36 +112,29 @@ func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *test
 			t.Error(err)
 		}
 	})
-	files := managedFiles(`[{"id":"backend","runtime":"node","entry":"backend/start.mjs"},{"id":"native","runtime":"native","entry":"bin/native"}]`)
-	files["bin/native"] = "fixture"
 	r := testReleases(t)
+	installation, release := installPackage(t, r, writePackage(t, managedFiles(`{"runtime":"node","entry":"backend/start.mjs"}`)))
+	if _, err := r.Program(t.Context(), installation, release); !errors.Is(err, plugin.ErrUnavailable) {
+		t.Fatalf("a backend without its interpreter: %v", err)
+	}
+	if state, err := r.Realize(t.Context(), release); err != nil || state != plugins.RealizationUnsupported {
+		t.Fatalf("a plugin that needs the missing interpreter is %q: %v", state, err)
+	}
+	files := managedFiles(`{"runtime":"native","entry":"bin/native"}`)
+	files["bin/native"] = "fixture"
 	source := writePackage(t, files)
 	if err := os.Chmod(filepath.Join(source, "bin/native"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	release, err := materializePackage(t.Context(), r, source)
+	installation, release = installPackage(t, r, source)
+	native, err := r.Program(t.Context(), installation, release)
 	if err != nil {
-		t.Fatal(err)
-	}
-	installation, err := plugin.New(testsupport.InstallationID(t), plugins.DistributionSource(release.Name(), release.Digest()), release)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if installation, err = installation.Enable(release); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Program(t.Context(), installation, release, testsupport.ServerName("backend")); !errors.Is(err, plugin.ErrUnavailable) {
-		t.Fatalf("missing companion was not isolated as unavailable: %v", err)
-	}
-	native, err := r.Program(t.Context(), installation, release, testsupport.ServerName("native"))
-	if err != nil {
-		t.Fatalf("missing Node withdrew native activation: %v", err)
+		t.Fatalf("missing Node withdrew a native backend: %v", err)
 	}
 	if err := native.ReleaseContent(); err != nil {
 		t.Fatal(err)
 	}
-	state, err := r.Realize(t.Context(), installation, release)
-	if err != nil || len(state.UnavailableBackends) != 1 || state.UnavailableBackends[0] != testsupport.ServerName("backend") {
-		t.Fatalf("management lost independent realization: %+v: %v", state, err)
+	if state, err := r.Realize(t.Context(), release); err != nil || state != plugins.RealizationAvailable {
+		t.Fatalf("a native plugin without the interpreter is %q: %v", state, err)
 	}
 }

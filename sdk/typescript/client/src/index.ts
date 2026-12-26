@@ -225,7 +225,6 @@ export type {
   MCPServerDraft,
   MCPServerTarget,
   MCPServerState,
-  MCPOrigin,
   MCPTransport,
   UpdateMCPServerRequest,
   TestMCPServerRequest,

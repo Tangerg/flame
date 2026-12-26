@@ -1,6 +1,16 @@
 package execution
 
-import corechat "github.com/Tangerg/scope/core/chat"
+import (
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+
+	"github.com/samber/lo"
+)
+
+const delegateToolName = string(builtincontract.DelegateTask)
+
+// delegateTool starts a child Run instead of executing in this one.
+var delegateTool = tool.Identity{Ref: lo.Must(tool.BuiltIn(builtincontract.DelegateTask))}
 
 const delegateDescription = "Hand a self-contained task to a sub-agent that works in a fresh context and returns its final report.\n\n" +
 	"Use it for focused work that can be done separately, such as researching a question across many files or making an independent change, so your own context stays small. " +
@@ -16,6 +26,5 @@ type delegateInput struct {
 // delegateOutput enters the caller's context, so the child's reasoning, usage
 // and provider metadata stay with its own Run.
 type delegateOutput struct {
-	Reply             string                `json:"reply,omitempty"`
-	DirectToolResults []corechat.ToolResult `json:"direct_tool_results,omitempty"`
+	Reply string `json:"reply"`
 }

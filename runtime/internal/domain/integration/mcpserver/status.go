@@ -24,7 +24,7 @@ const (
 )
 
 // NotConnectedError names a server that work needs and that is not connected.
-type NotConnectedError struct{ Server ServerName }
+type NotConnectedError struct{ Server Name }
 
 func (e *NotConnectedError) Error() string {
 	return "mcp: " + e.Server.String() + " is not connected"
@@ -33,7 +33,7 @@ func (e *NotConnectedError) Error() string {
 // ConnectionStatus says how the connection of a server stands. Only a failed one
 // has a Failure, and only a connected one counts Tools.
 type ConnectionStatus struct {
-	Server    ID
+	Server    Name
 	State     ConnectionState
 	Failure   ConnectionFailure
 	ToolCount int

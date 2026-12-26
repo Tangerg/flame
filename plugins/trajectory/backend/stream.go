@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/base64"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"unicode/utf8"
@@ -12,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func renderMarkdown(ctx context.Context, host frame.Service, id plugin.DocumentIdentity, send frame.Send[string]) (plugin.DocumentIdentity, error) {
@@ -71,11 +69,8 @@ func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read f
 	if plugin.IdentifyDocument(body) != id {
 		return archive, errors.New("trajectory: original snapshot digest mismatch")
 	}
-	if err := json.Unmarshal(body, &archive, json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
-		return archive, err
-	}
-	if archive.Format != protocol.ArchiveFormat || archive.Revision != protocol.ArchiveRevision {
-		return archive, fmt.Errorf("trajectory: unsupported archive revision %q", archive.Revision)
+	if err := protocol.DecodeWire(body, &archive); err != nil {
+		return archive, fmt.Errorf("trajectory: read the session: %w", err)
 	}
 	return archive, nil
 }

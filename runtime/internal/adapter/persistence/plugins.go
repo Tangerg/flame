@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
@@ -24,12 +23,8 @@ func newInstallationStore(releases *ReleaseStore) *InstallationStore {
 	return &InstallationStore{db: releases.db, releases: releases}
 }
 
-const (
-	disabledServer   = "server"
-	disabledSkill    = "skill"
-	installationRows = `SELECT i.id,i.version,i.source,i.selected_digest,i.staged_digest,i.staged_source,i.enabled,i.management,i.follow_catalog
+const installationRows = `SELECT i.id,i.version,i.source,i.selected_digest,i.staged_digest,i.staged_source,i.enabled,i.management,i.follow_catalog
  FROM plugin_installations i`
-)
 
 type storedInstallation struct {
 	plugin.Record
@@ -140,32 +135,21 @@ func (s *InstallationStore) installationValues(ctx context.Context, id string) (
 	return values, rows.Err()
 }
 
-func (s *InstallationStore) restoreDisabled(ctx context.Context, record *plugin.Record) error {
-	id := record.ID.String()
-	rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT kind,name FROM plugin_installation_disabled WHERE installation_id=? ORDER BY kind,name`, id)
+func (s *InstallationStore) disabledSkills(ctx context.Context, id string) ([]string, error) {
+	rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT name FROM plugin_installation_disabled_skills WHERE installation_id=? ORDER BY name`, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer rows.Close()
+	var names []string
 	for rows.Next() {
-		var kind, name string
-		if err := rows.Scan(&kind, &name); err != nil {
-			return err
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
 		}
-		switch kind {
-		case disabledServer:
-			server, err := mcpserver.ParseServerName(name)
-			if err != nil {
-				return fmt.Errorf("sqlite: installation %s disabled server: %w", id, err)
-			}
-			record.DisabledServers = append(record.DisabledServers, server)
-		case disabledSkill:
-			record.DisabledSkills = append(record.DisabledSkills, name)
-		default:
-			return fmt.Errorf("sqlite: installation %s disabled component kind %q", id, kind)
-		}
+		names = append(names, name)
 	}
-	return rows.Err()
+	return names, rows.Err()
 }
 
 func (s *InstallationStore) restore(ctx context.Context, stored storedInstallation) (plugin.Snapshot, error) {
@@ -176,7 +160,7 @@ func (s *InstallationStore) restore(ctx context.Context, stored storedInstallati
 		if record.Values, err = s.installationValues(ctx, id); err != nil {
 			return plugin.Snapshot{}, err
 		}
-		if err := s.restoreDisabled(ctx, &record); err != nil {
+		if record.DisabledSkills, err = s.disabledSkills(ctx, id); err != nil {
 			return plugin.Snapshot{}, err
 		}
 		selected, err := s.releases.Get(ctx, record.Selected)
@@ -222,7 +206,7 @@ func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Rec
 		if err := projectInstallationRow(ctx, db, record, selectedBefore, intent); err != nil {
 			return err
 		}
-		for _, table := range []string{"plugin_installation_values", "plugin_installation_disabled"} {
+		for _, table := range []string{"plugin_installation_values", "plugin_installation_disabled_skills"} {
 			if _, err := db.ExecContext(ctx, `DELETE FROM `+table+` WHERE installation_id=?`, id); err != nil {
 				return err
 			}
@@ -232,23 +216,12 @@ func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Rec
 				return err
 			}
 		}
-		disabledServers := make([]string, 0, len(record.DisabledServers))
-		for _, name := range record.DisabledServers {
-			disabledServers = append(disabledServers, name.String())
-		}
-		for kind, names := range map[string][]string{disabledServer: disabledServers, disabledSkill: record.DisabledSkills} {
-			for _, name := range names {
-				if _, err := db.ExecContext(ctx, `INSERT INTO plugin_installation_disabled(installation_id,kind,name) VALUES(?,?,?)`, id, kind, name); err != nil {
-					return err
-				}
+		for _, name := range record.DisabledSkills {
+			if _, err := db.ExecContext(ctx, `INSERT INTO plugin_installation_disabled_skills(installation_id,name) VALUES(?,?)`, id, name); err != nil {
+				return err
 			}
 		}
-		if _, err := db.ExecContext(ctx, `DELETE FROM mcp_sources WHERE installation_id=? AND name NOT IN (SELECT name FROM plugin_release_servers WHERE digest=?)`, id, record.Selected.String()); err != nil {
-			return err
-		}
-		_, err := db.ExecContext(ctx, `INSERT INTO mcp_sources(origin, installation_id, name) SELECT ?, ?, name FROM plugin_release_servers WHERE digest=?
-		 ON CONFLICT(installation_id, name) WHERE origin = '`+string(mcpserver.OriginInstallation)+`' DO NOTHING`, string(mcpserver.OriginInstallation), id, record.Selected.String())
-		return err
+		return nil
 	})
 }
 

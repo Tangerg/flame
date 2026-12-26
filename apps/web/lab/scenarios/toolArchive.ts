@@ -1,15 +1,16 @@
 import type {
-  MCPServer,
   Page,
   PutRuleRequest,
   Removed,
   Rule,
   RuleTarget,
   Tool,
+  ToolID,
   ToolSwitch,
 } from "@flame/runtime-client/wire";
 import { canonicalJSON } from "@frame/sdk/json";
 import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
+import { VISUAL_MEMORY_BINDING, VISUAL_SCHEDULES_BINDING } from "./componentSnapshots";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 // What the first command meets: a tool changed elsewhere, or a connection that
@@ -22,8 +23,41 @@ export const isVisualToolState = (value: string | null): value is VisualToolStat
 
 export type RecordedTool = Pick<Tool, "name"> & Partial<Pick<Tool, "title" | "description">>;
 
+const PLUGIN_TOOLS: Readonly<Record<string, readonly RecordedTool[]>> = {
+  [VISUAL_MEMORY_BINDING.installationId]: [
+    {
+      name: "memory_add",
+      title: "Remember",
+      description: "Save a fact that later conversations need.",
+    },
+    { name: "memory_list", title: "List memories", description: "Read what is remembered." },
+    { name: "memory_delete", title: "Forget", description: "Delete one memory." },
+  ],
+  [VISUAL_SCHEDULES_BINDING.installationId]: [
+    {
+      name: "schedules_create",
+      title: "Create schedule",
+      description: "Start a run at a set time, once or again and again.",
+    },
+  ],
+};
+
+const offered = (recorded: RecordedTool, identity: ToolID, enabled: boolean): Tool => ({
+  description: "",
+  ...recorded,
+  enabled,
+  diagnostic: false,
+  identity,
+  input: {},
+  matchFields: [],
+  safety: "external",
+});
+const fingerprint = "c".repeat(64);
+const isFrom = ({ identity }: Tool, server: string) =>
+  identity.origin === "mcp" && identity.server === server;
+
 export class VisualTools {
-  readonly #offers = new Map<string, Tool[]>();
+  #tools: readonly Tool[];
   #rules: readonly Rule[] = VISUAL_APPROVAL_RULES;
   #state: VisualToolState | undefined;
 
@@ -32,56 +66,56 @@ export class VisualTools {
     private readonly changed: (topic: "tools" | "policy") => void,
   ) {
     this.#state = state;
+    this.#tools =
+      state === "empty"
+        ? []
+        : Object.entries(PLUGIN_TOOLS).flatMap(([installationId, tools]) =>
+            tools.map((recorded, index) =>
+              offered(
+                recorded,
+                { origin: "plugin", installationId, name: recorded.name, fingerprint },
+                index !== 1,
+              ),
+            ),
+          );
   }
 
-  offer({ id, name }: Pick<MCPServer, "id" | "name">, tools: readonly RecordedTool[]) {
+  /** What a connected MCP server lists. */
+  offer(server: string, tools: readonly RecordedTool[]) {
     if (this.#state === "empty") return;
-    this.#offers.set(
-      id,
-      tools.map((tool, index) => ({
-        description: "",
-        ...tool,
-        name: `${name}_${tool.name}`,
-        enabled: index !== 1,
-        diagnostic: false,
-        identity: {
-          origin: "mcp",
-          version: "mcp/1",
-          fingerprint: "c".repeat(64),
-          name: tool.name,
-          serverId: id,
-        },
-        input: {},
-        matchFields: [],
-        safety: "external",
-      })),
-    );
+    this.withdraw(server);
+    this.#tools = [
+      ...this.#tools,
+      ...tools.map((recorded, index) =>
+        offered(
+          { ...recorded, name: `${server}_${recorded.name}` },
+          { origin: "mcp", server, name: recorded.name, fingerprint },
+          index !== 1,
+        ),
+      ),
+    ];
     this.changed("tools");
   }
 
-  withdraw(serverId: string) {
-    this.#offers.delete(serverId);
+  withdraw(server: string) {
+    this.#tools = this.#tools.filter((tool) => !isFrom(tool, server));
     this.changed("tools");
   }
 
-  offered(serverId: string): number {
-    return this.#offers.get(serverId)?.length ?? 0;
+  offered(server: string): number {
+    return this.#tools.filter((tool) => isFrom(tool, server)).length;
   }
 
   list(): Page<Tool> {
-    return { items: [...this.#offers.values()].flat() };
+    return { items: [...this.#tools] };
   }
 
   setEnabled({ tool, enabled }: ToolSwitch): ToolSwitch {
     return this.#command("tools", "source_changed", () => {
       const key = canonicalJSON(tool);
-      for (const [server, tools] of this.#offers)
-        this.#offers.set(
-          server,
-          tools.map((other) =>
-            canonicalJSON(other.identity) === key ? { ...other, enabled } : other,
-          ),
-        );
+      this.#tools = this.#tools.map((other) =>
+        canonicalJSON(other.identity) === key ? { ...other, enabled } : other,
+      );
       return { tool, enabled };
     });
   }

@@ -27,12 +27,12 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 	cfg := testRuntimeConfigAt(t, data, os.Getenv(externalAuthorizationCrashRunner))
 	r := poMCPOpen(t, cfg)
 	installExternalConnector(r)
-	serverID := r.createUserServer(protocol.MCPServerDraft{
+	serverName := r.createUserServer(protocol.MCPServerDraft{
 		Name: "interrupted", Enabled: true, Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: os.Getenv(externalAuthorizationCrashEndpoint) + "/mcp"},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-server"))
-	r.waitServerState(t.Context(), serverID, protocol.MCPServerAuthorizationRequired)
-	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(serverID),
+	r.waitServerState(t.Context(), serverName, protocol.MCPServerAuthorizationRequired)
+	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(serverName),
 		"authorize-before-crash").(*protocol.MCPAuthorization)
 	attempt, err := r.authorization(t.Context(), ref.ID)
 	if err != nil {

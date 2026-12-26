@@ -20,10 +20,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -53,8 +51,7 @@ func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.U
 	t.Helper()
 	// The backend's host unit is a separate instance serving its imports.
 	instances := slices.DeleteFunc(r.framework.Observations(), func(instance framehost.InstanceObservation) bool {
-		_, backendUnit := backend.UnitName(instance.Source.UnitID)
-		return !backendUnit
+		return instance.Source.UnitID != backend.UnitID
 	})
 	if len(instances) != 1 || instances[0].Source.InstallationID.String() != installation || instances[0].State != framehost.Ready {
 		t.Fatalf("expected the connected backend instance, got %+v", instances)
@@ -296,27 +293,18 @@ func selectStaged(installed *protocol.PluginInstallation) protocol.SelectPluginR
 	return protocol.SelectPluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Staged.Digest}, Version: installed.Version}
 }
 
-func installedServerKey(installation, name string) string {
-	origin := testsupport.Must(mcpserver.InstallationOrigin(testsupport.Must(identity.ParseInstallation(installation))))
-	return testsupport.Must(mcpserver.NewID(origin, testsupport.ServerName(name))).Key()
-}
-
-func userServerKey(name string) string {
-	return testsupport.Must(mcpserver.NewID(mcpserver.UserOrigin(), testsupport.ServerName(name))).Key()
-}
-
 func (r *poMCPRuntime) createUserServer(candidate protocol.MCPServerDraft, key string) string {
 	r.t.Helper()
-	return r.must(delivery.MCPServersCreate, candidate, key).(*protocol.MCPServer).ID
+	return r.must(delivery.MCPServersCreate, candidate, key).(*protocol.MCPServer).Name
 }
 
-func (r *poMCPRuntime) serverTarget(id string) protocol.MCPServerTarget {
+func (r *poMCPRuntime) serverTarget(name string) protocol.MCPServerTarget {
 	r.t.Helper()
-	catalog := r.must(delivery.MCPServersList, protocol.ListMCPServersRequest{ServerID: id}, "").(*protocol.Page[protocol.MCPServer])
-	if len(catalog.Data) != 1 || catalog.Data[0].ID != id || catalog.Data[0].Version == "" {
-		r.t.Fatalf("no unique version for server %v: %+v", id, catalog.Data)
+	servers := r.must(delivery.MCPServersList, protocol.ListMCPServersRequest{Server: name}, "").(*protocol.Page[protocol.MCPServer])
+	if len(servers.Data) != 1 || servers.Data[0].Name != name || servers.Data[0].Version == "" {
+		r.t.Fatalf("no version of server %q: %+v", name, servers.Data)
 	}
-	return protocol.MCPServerTarget{ServerID: id, Version: catalog.Data[0].Version}
+	return protocol.MCPServerTarget{Server: name, Version: servers.Data[0].Version}
 }
 
 func (r *poMCPRuntime) authorization(ctx context.Context, id string) (*protocol.MCPAuthorization, error) {
@@ -327,33 +315,48 @@ func (r *poMCPRuntime) authorization(ctx context.Context, id string) (*protocol.
 	return &detail.Attempt, nil
 }
 
-func (r *poMCPRuntime) waitServerState(ctx context.Context, id string, states ...protocol.MCPServerState) protocol.MCPServer {
+func (r *poMCPRuntime) waitServerState(ctx context.Context, name string, states ...protocol.MCPServerState) protocol.MCPServer {
 	r.t.Helper()
-	return r.waitServer(ctx, protocol.ListMCPServersRequest{ServerID: id}, fmt.Sprintf("%s to reach %v", id, states), func(server protocol.MCPServer) bool {
-		return server.ID == id && slices.Contains(states, server.State)
+	servers := awaitRuntimeState(r.t, ctx, r.api, protocol.Topic{Name: protocol.TopicMCP}, fmt.Sprintf("%s to reach %v", name, states), func(ctx context.Context) (*protocol.Page[protocol.MCPServer], error) {
+		return r.api.query[*protocol.Page[protocol.MCPServer]](ctx, "mcp.servers", protocol.ListMCPServersRequest{Server: name})
+	}, func(servers *protocol.Page[protocol.MCPServer]) bool {
+		return len(servers.Data) == 1 && slices.Contains(states, servers.Data[0].State)
 	})
+	return servers.Data[0]
 }
 
-func (r *poMCPRuntime) waitServer(ctx context.Context, query protocol.ListMCPServersRequest, expectation string, match func(protocol.MCPServer) bool) protocol.MCPServer {
+func (r *poMCPRuntime) backendState(ctx context.Context, installation string) (protocol.BackendState, error) {
+	backends, err := r.api.query[*protocol.Page[protocol.BackendStatus]](ctx, "backends.list", protocol.PageQuery{})
+	if err != nil {
+		return "", err
+	}
+	index := slices.IndexFunc(backends.Data, func(status protocol.BackendStatus) bool { return status.InstallationID == installation })
+	if index < 0 {
+		return "", nil
+	}
+	return backends.Data[index].State, nil
+}
+
+func (r *poMCPRuntime) awaitBackend(installation string, state protocol.BackendState) {
 	r.t.Helper()
-	return awaitRuntimeState(r.t, ctx, r.api, protocol.Topic{Name: protocol.TopicMCP}, expectation, func(ctx context.Context) (protocol.MCPServer, error) {
-		query := query
-		for {
-			catalog, err := r.api.query[*protocol.Page[protocol.MCPServer]](ctx, "mcp.servers", query)
-			if err != nil {
-				return protocol.MCPServer{}, err
-			}
-			for _, server := range catalog.Data {
-				if match(server) {
-					return server, nil
-				}
-			}
-			if catalog.NextCursor == "" {
-				return protocol.MCPServer{}, nil
-			}
-			query.Cursor = catalog.NextCursor
-		}
-	}, match)
+	awaitRuntimeState(r.t, r.t.Context(), r.api, protocol.Topic{Name: protocol.TopicBackends}, "the backend of "+installation+" to be "+string(state), func(ctx context.Context) (protocol.BackendState, error) {
+		return r.backendState(ctx, installation)
+	}, func(current protocol.BackendState) bool { return current == state })
+}
+
+// requireIdleBackend fails when a plugin that starts on demand runs before its
+// first use.
+func (r *poMCPRuntime) requireIdleBackend(installation string) {
+	r.t.Helper()
+	if state, err := r.backendState(r.t.Context(), installation); err != nil || state != protocol.BackendIdle {
+		r.t.Fatalf("the unused backend of %s is %q: %v", installation, state, err)
+	}
+}
+
+func (r *poMCPRuntime) restartBackend(installation string) {
+	r.t.Helper()
+	r.must(delivery.BackendsRestart, protocol.RestartBackendRequest{InstallationID: installation}, rand.Text())
+	r.awaitBackend(installation, protocol.BackendRunning)
 }
 
 func poMCPRemote(t *testing.T, names ...string) string {
@@ -380,27 +383,27 @@ func poMCPRemoteHandler(t *testing.T, names ...string) http.Handler {
 	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil)
 }
 
-// echoUnit is an installed backend named name whose Tools echo their value.
-func echoUnit(t *testing.T, name string, tools ...string) backend.Unit {
+// echoUnit is a backend whose Tools echo their value.
+func echoUnit(t *testing.T, tools ...string) backend.Unit {
 	t.Helper()
 	echoes := make([]pluginsdk.Tool, 0, len(tools))
 	for _, tool := range tools {
 		echoes = append(echoes, valueTool(tool, func(value string) string { return value }))
 	}
-	return backend.Unit{Name: name, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	return backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Fixture tools that echo their value.", Tools: echoes}, nil
 	}}
 }
 
-func echoBackend(t *testing.T, name string, tools ...string) map[string]any {
+func echoBackend(t *testing.T, tools ...string) fixtureBackend {
 	t.Helper()
-	return serveTestBackend(t, echoUnit(t, name, tools...))
+	return serveTestBackend(t, echoUnit(t, tools...))
 }
 
-// echoPackage returns the files of a package that installs backends.
-func echoPackage(t *testing.T, backends ...map[string]any) map[string]string {
+// backendPackage returns the files of a package that is only a backend.
+func backendPackage(t *testing.T, backend fixtureBackend) map[string]string {
 	t.Helper()
-	return testPackage(t, "review-package", map[string]any{"managedBackends": backends})
+	return testPackage(t, "review-package", map[string]any{"backend": backend})
 }
 
 func poMCPPackage(t *testing.T, files map[string]string) string {
@@ -459,34 +462,6 @@ func poMCPActivate(r *poMCPRuntime, source string) *installedFixture {
 	return installed
 }
 
-func TestPluginAcceptanceInstalledBackendRefusesAuthorizationAcrossRestart(t *testing.T) {
-	cfg := testRuntimeConfig(t)
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record")))
-	authorPluginPackage(t, source)
-	first := poMCPOpen(t, cfg)
-	enabled := poMCPActivate(first, source)
-	if enabled.Enabled != true || enabled.Presentation != protocol.PluginPresentationAdmitted || enabled.Realization != protocol.PluginRealizationAvailable {
-		t.Fatalf("installation did not activate: %+v", enabled)
-	}
-	owned := installedServerKey(enabled.ID, "reviews")
-	first.awaitTool(owned, "record")
-	refused := first.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate,
-		first.serverTarget(owned), protocol.CommandOptions{IdempotencyKey: "authorize-installed-backend"})
-	if refused.Failure == nil || refused.Failure.Problem().Code != protocol.ErrAuthUnsupported.Error() {
-		t.Fatalf("installed backend authorization was not rejected: %+v", refused)
-	}
-	restarted := reopenPluginRuntime(t, first, &cfg)
-	listed := restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])
-	if len(listed.Data) != 1 {
-		t.Fatalf("restart lost the installation: %+v", listed.Data)
-	}
-	cold := listed.Data[0]
-	if cold.ID != enabled.ID || cold.Enabled != true || cold.Presentation != protocol.PluginPresentationAdmitted || cold.Selected.Digest != enabled.Selected.Digest {
-		t.Fatalf("restart changed the installation: %+v, want %+v", cold, enabled)
-	}
-	restarted.awaitTool(owned, "record")
-}
-
 func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t *testing.T) {
 	userURL := poMCPRemote(t, "record")
 	cfg := testRuntimeConfig(t)
@@ -505,20 +480,18 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 		t.Fatal(err)
 	}
 	cfg.modelProviders = testChatResolver(client)
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, "reviews", "record", "summarize")))
+	source := poMCPPackage(t, backendPackage(t, echoBackend(t, "reviews_record", "reviews_summarize")))
 	authorPluginPackage(t, source)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	runtime.must(delivery.MCPServersCreate, protocol.MCPServerDraft{
+	user := runtime.createUserServer(protocol.MCPServerDraft{
 		Name: "reviews", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: userURL},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-user-reviews"))
-	installed := poMCPActivate(runtime, source)
-	user := userServerKey("reviews")
-	owned := installedServerKey(installed.ID, "reviews")
+	owned := poMCPActivate(runtime, source).ID
 	runtime.awaitTool(user, "record")
-	installedAlias, unrelated := runtime.awaitTool(owned, "record").Name, runtime.awaitTool(owned, "summarize").Name
+	installedAlias, unrelated := runtime.awaitTool(owned, "reviews_record").Name, runtime.awaitTool(owned, "reviews_summarize").Name
 	externalAlias := runtime.awaitTool(user, "record").Name
 	if externalAlias == installedAlias || unrelated != "reviews_summarize" {
 		t.Fatalf("listed names = %q, %q, %q", externalAlias, installedAlias, unrelated)
@@ -559,38 +532,36 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	cfg.modelProviders = testChatResolver(model)
 	cfg.approvalMode = approval.ModeYolo
 
-	const name = "reviews"
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, name, "record")))
+	source := poMCPPackage(t, backendPackage(t, echoBackend(t, "reviews_record")))
 	authorPluginPackage(t, source)
 	current := poMCPOpen(t, cfg)
-	external := userServerKey(name)
 	connector := installExternalConnector(current)
-	current.must(delivery.MCPServersCreate, protocol.MCPServerDraft{
-		Name: name, Enabled: true,
+	external := current.createUserServer(protocol.MCPServerDraft{
+		Name: "reviews", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: poMCPRemote(t, "record")},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-external"))
-	installation := poMCPActivate(current, source)
-	backend := installedServerKey(installation.ID, name)
+	installed := poMCPActivate(current, source).ID
+	offered := map[string]string{external: "record", installed: "reviews_record"}
 	expectOwners := func(expected ...string) {
 		t.Helper()
-		for _, server := range []string{external, backend} {
-			if slices.Contains(expected, server) {
-				current.awaitTool(server, "record")
+		for owner, tool := range offered {
+			if slices.Contains(expected, owner) {
+				current.awaitTool(owner, tool)
 			} else {
-				current.awaitTools(server, toolCount(0))
+				current.awaitTools(owner, toolCount(0))
 			}
 		}
-		for _, server := range expected {
-			if tool := current.awaitTool(server, "record"); (tool.Name == name+"_record") != (len(expected) == 1) {
+		for _, owner := range expected {
+			if tool := current.awaitTool(owner, offered[owner]); (tool.Name == "reviews_record") != (len(expected) == 1) {
 				t.Fatalf("%q names a tool that %d sources offer", tool.Name, len(expected))
 			}
 		}
 	}
-	expectOwners(external, backend)
+	expectOwners(external, installed)
 	current.must(delivery.PluginsSetEnablement, current.enablement(connector.ID, false), "withdraw-external-connector")
-	expectOwners(backend)
-	script.target.Store(current.awaitTool(backend, "record").Name)
+	expectOwners(installed)
+	script.target.Store(current.awaitTool(installed, "reviews_record").Name)
 	ctx := t.Context()
 	session, err := current.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 	if err != nil {
@@ -605,17 +576,17 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 		t.Fatal("installed tool did not return its original result")
 	}
 	current = reopenPluginRuntime(t, current, &cfg)
-	expectOwners(backend)
+	expectOwners(installed)
 	current.must(delivery.PluginsSetEnablement, current.enablement(connector.ID, true), "restore-external-connector")
-	expectOwners(backend, external)
-	current.must(delivery.PluginsSetEnablement, current.enablement(installation.ID, false), fixtureCommandKey("disable-backend"))
+	expectOwners(installed, external)
+	current.must(delivery.PluginsSetEnablement, current.enablement(installed, false), fixtureCommandKey("disable-backend"))
 	expectOwners(external)
-	current.must(delivery.PluginsSetEnablement, current.enablement(installation.ID, true), fixtureCommandKey("enable-backend"))
-	expectOwners(backend, external)
+	current.must(delivery.PluginsSetEnablement, current.enablement(installed, true), fixtureCommandKey("enable-backend"))
+	expectOwners(installed, external)
 	current.must(delivery.MCPServersDelete, current.serverTarget(external), fixtureCommandKey("remove-external"))
-	expectOwners(backend)
+	expectOwners(installed)
 	current = reopenPluginRuntime(t, current, &cfg)
-	expectOwners(backend)
+	expectOwners(installed)
 }
 
 func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationReceipt(t *testing.T) {
@@ -634,7 +605,7 @@ func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationR
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer remote.Close()
-	serverID := r.createUserServer(protocol.MCPServerDraft{
+	serverName := r.createUserServer(protocol.MCPServerDraft{
 		Name: "signed", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL, Headers: map[string]protocol.SecretEdit{"X-Fixture-Key": {Op: protocol.SecretSet, Value: new(secret)}}},
 		HandshakeMS: 5000,
@@ -644,7 +615,7 @@ func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationR
 	case <-time.After(10 * time.Second):
 		t.Fatal("approved transport did not receive its header")
 	}
-	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(serverID),
+	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(serverName),
 		"authorize-protected-remote").(*protocol.MCPAuthorization)
 	attempt := awaitMCPAuthorization(t, r, ref.ID)
 	if attempt.State != protocol.MCPAuthorizationFailed {

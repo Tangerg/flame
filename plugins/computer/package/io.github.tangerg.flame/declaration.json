@@ -19,13 +19,10 @@
     "fr": "Permet à l’agent d’utiliser des applications de bureau et des navigateurs.",
     "de": "Lässt den Agenten Desktop-Apps und Browser bedienen."
   },
-  "managedBackends": [
-    {
-      "id": "computer",
-      "runtime": "node",
-      "entry": "backend/start.mjs"
-    }
-  ],
+  "backend": {
+    "runtime": "node",
+    "entry": "backend/start.mjs"
+  },
   "inputs": [
     {
       "id": "cua-application",
@@ -49,7 +46,6 @@
         "fr": "Le chemin complet de l’application installée, comme /Applications/ChatGPT.app. Son moteur exécute les actions.",
         "de": "Der vollständige Pfad der installierten App, etwa /Applications/ChatGPT.app. Ihre Engine führt die Aktionen aus."
       },
-      "server": "computer",
       "key": "FLAME_COMPUTER_APPLICATION",
       "secret": false,
       "required": false
@@ -76,7 +72,6 @@
         "fr": "« true » ou « false ». Nécessite l’extension ChatGPT pour Chrome.",
         "de": "„true“ oder „false“. Benötigt die ChatGPT-Erweiterung für Chrome."
       },
-      "server": "computer",
       "key": "FLAME_COMPUTER_BROWSER",
       "secret": false,
       "required": false
@@ -103,7 +98,6 @@
         "fr": "« true » ou « false ».",
         "de": "„true“ oder „false“."
       },
-      "server": "computer",
       "key": "FLAME_COMPUTER_AUDIO",
       "secret": false,
       "required": false
@@ -130,7 +124,6 @@
         "fr": "Linux uniquement. Un objet JSON avec les variables du bureau, comme {\"DISPLAY\": \":0\"}.",
         "de": "Nur unter Linux. Ein JSON-Objekt mit den Variablen des Desktops, etwa {\"DISPLAY\": \":0\"}."
       },
-      "server": "computer",
       "key": "FLAME_COMPUTER_DESKTOP_ENVIRONMENT",
       "secret": true,
       "required": false
@@ -139,7 +132,6 @@
   "contributions": [
     {
       "id": "computer-control",
-      "server": "computer",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

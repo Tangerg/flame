@@ -19,14 +19,11 @@
     "fr": "Affiche chaque étape d’une session. Nomme, exporte et compacte aussi les sessions.",
     "de": "Zeigt jeden Schritt einer Sitzung. Benennt, exportiert und komprimiert Sitzungen auch."
   },
-  "managedBackends": [
-    {
-      "id": "trajectory",
-      "runtime": "native",
-      "entry": "bin/trajectory"
-    }
-  ],
-  "onDemandServers": ["trajectory"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/trajectory",
+    "onDemand": true
+  },
   "contributes": {
     "themes": [
       {
@@ -100,17 +97,14 @@
   "contributions": [
     {
       "id": "continuity-compaction",
-      "server": "trajectory",
       "contract": "io.github.tangerg.flame/compaction-contract/capability.generated.json"
     },
     {
       "id": "markdown-export",
-      "server": "trajectory",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "session-title",
-      "server": "trajectory",
       "contract": "io.github.tangerg.flame/title-contract/capability.generated.json"
     }
   ],

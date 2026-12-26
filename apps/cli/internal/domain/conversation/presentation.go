@@ -264,9 +264,9 @@ func (t ToolCall) validateVocabulary() error {
 		if !t.Builtin().Valid() {
 			problems = append(problems, fmt.Errorf("invalid built-in tool %q", t.Name))
 		}
-	case protocol.ToolMCP:
+	case protocol.ToolPlugin, protocol.ToolMCP:
 		if strings.TrimSpace(t.Name) == "" {
-			problems = append(problems, errors.New("tool has no provider name"))
+			problems = append(problems, errors.New("tool has no name"))
 		}
 	default:
 		problems = append(problems, fmt.Errorf("invalid tool origin %q", t.Origin))
@@ -396,22 +396,10 @@ func ApprovalSubject(subject protocol.MatchSubject) string {
 	return string(subject.Kind) + ":" + string(subject.Field) + ":" + value
 }
 
-// ToolLabel names a tool. An external one comes after its server.
+// ToolLabel names a tool. One of an MCP server comes after its server.
 func ToolLabel(tool protocol.ToolID) string {
 	if tool.Origin == protocol.ToolMCP {
-		return MCPServerName(tool.ServerID) + " · " + tool.Name
+		return tool.Server + " · " + tool.Name
 	}
 	return tool.Name
-}
-
-// MCPServerName is what the user calls a server. The ID ends with it.
-func MCPServerName(serverID string) string {
-	return serverID[strings.LastIndexByte(serverID, ':')+1:]
-}
-
-func RuleToolLabel(tool protocol.ToolID) string {
-	if tool.Origin == protocol.ToolMCP {
-		return "mcp/" + tool.ServerID + "/" + tool.Name
-	}
-	return string(tool.Origin) + "/" + tool.Name
 }

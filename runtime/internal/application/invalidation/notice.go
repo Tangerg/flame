@@ -16,6 +16,7 @@ type Resource string
 const (
 	Resync         Resource = "resync"
 	Plugins        Resource = "plugins"
+	Backends       Resource = "backends"
 	Bindings       Resource = "bindings"
 	Sessions       Resource = "sessions"
 	View           Resource = "view"
@@ -44,7 +45,7 @@ const (
 // Resources lists data changes. Resync is a gap in observation, independent
 // of which of these resources changed.
 func Resources() []Resource {
-	return []Resource{Plugins, Bindings, Sessions, View, Runs, Interrupts, Goals, Plan,
+	return []Resource{Plugins, Backends, Bindings, Sessions, View, Runs, Interrupts, Goals, Plan,
 		PluginData, Hooks, Skills, MCP, Tools, Models, Approvals, Projects, TaskWorktrees,
 		Settings, Usage, Feedback, Background, Components, Shells, WorkspaceFiles}
 }
@@ -77,7 +78,7 @@ type Notice struct {
 	Resource       Resource
 	SessionIDs     []identity.SessionID
 	RunIDs         []identity.RunID
-	Servers        []mcpserver.ID
+	Servers        []mcpserver.Name
 	Source         extension.ContributionSource
 	ChangedSources []extension.ContributionSource
 }
@@ -98,7 +99,7 @@ func InSessions(resource Resource, ids ...identity.SessionID) Notice {
 	return Notice{Resource: resource, SessionIDs: slices.Clone(ids)}
 }
 
-func ForMCP(servers ...mcpserver.ID) Notice {
+func ForMCP(servers ...mcpserver.Name) Notice {
 	return Notice{Resource: MCP, Servers: slices.Clone(servers)}
 }
 

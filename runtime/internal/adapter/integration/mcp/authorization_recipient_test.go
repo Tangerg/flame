@@ -23,7 +23,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	t.Cleanup(upstream.Close)
 
 	original := mcpserver.Server{
-		Source: mcpserver.UserSource(), Name: testsupport.ServerName("recipient-fixture"), Enabled: true, HandshakeMS: 5000,
+		Name: testsupport.ServerName("recipient-fixture"), Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: upstream.URL + "/original"},
 	}
 	current := original.Clone()
@@ -49,7 +49,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	if !eligible {
 		t.Fatal("the original recipient is not OAuth eligible")
 	}
-	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), mcpapp.AuthorizationGrant{Recipient: recipient.Fingerprint()}, func(context.Context, mcpserver.ID) (*launch, error) {
+	attempt, err := owner.beginAuthorize(t.Context(), original.Name, mcpapp.AuthorizationGrant{Recipient: recipient.Fingerprint()}, func(context.Context, mcpserver.Name) (*launch, error) {
 		return &launch{server: current}, nil
 	})
 	if err != nil {

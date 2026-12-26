@@ -111,6 +111,8 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[ConfigurePluginRequest, *PluginInstallation]("plugins.configure", frame.Command),
 	unaryRuntimeMethod[SetPluginEnablementRequest, *PluginInstallation]("plugins.setEnabled", frame.Command),
 	unaryRuntimeMethod[UninstallPluginRequest, *Removed]("plugins.uninstall", frame.Command),
+	unaryRuntimeMethod[PageQuery, *Page[BackendStatus]]("backends.list", frame.Query),
+	unaryRuntimeMethod[RestartBackendRequest, *BackendStatus]("backends.restart", frame.Command),
 	unaryRuntimeMethod[WorkspaceRequest, *Hooks]("hooks.list", frame.Query),
 	unaryRuntimeMethod[SetHookTrustRequest, *Hooks]("hooks.setTrust", frame.Command),
 	unaryRuntimeMethod[PutRuleRequest, *Rule]("rules.put", frame.Command),

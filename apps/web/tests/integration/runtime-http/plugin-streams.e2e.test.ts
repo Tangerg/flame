@@ -27,7 +27,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const contract = stdout.trim();
     const declaration = {
       protocol: "io.github.tangerg.flame/plugin/2",
-      managedBackends: [{ id: "contributor", runtime: "native", entry: "stream" }],
+      backend: { runtime: "native", entry: "stream" },
       terminalViews: [
         {
           id: "records",
@@ -43,9 +43,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
           },
         },
       ],
-      contributions: [
-        { id: "contributor", server: "contributor", contract: extension + "/stream.json" },
-      ],
+      contributions: [{ id: "contributor", contract: extension + "/stream.json" }],
     };
     const manifest = {
       $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",

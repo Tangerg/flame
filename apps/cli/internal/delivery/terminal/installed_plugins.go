@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
@@ -34,9 +35,40 @@ func (p *pluginScreens) checkCommand(args string) error {
 	return nil
 }
 
+const pluginRestartCommand = "plugin-restart"
+
+func (p *pluginScreens) RestartPlugin(argument string) error {
+	name := strings.TrimSpace(argument)
+	named := "the plugin " + name
+	if !p.tasks.announcing(p, "restarting "+named).admissionMutation(pluginRestartOperation,
+		func(ctx context.Context) (struct{}, error) {
+			installed, err := p.service.ListPlugins(ctx)
+			if err != nil {
+				return struct{}{}, err
+			}
+			plugin, err := pluginview.Named(installed, name)
+			if err != nil {
+				return struct{}{}, err
+			}
+			_, err = p.service.RestartBackend(ctx, protocol.RestartBackendRequest{InstallationID: plugin.ID})
+			return struct{}{}, err
+		},
+		func(_ struct{}, err error) {
+			if err != nil {
+				warnFailed(p, "restart "+named, err)
+				return
+			}
+			p.tell(named + " is restarting")
+		},
+	) {
+		return pluginRestartOperation.busy()
+	}
+	return nil
+}
+
 func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable bool) {
 	p.reader.show(&readerQuery{
-		subject: "the plugins", follows: followsTopic(protocol.TopicPlugins),
+		subject: "the plugins", follows: followsTopic(protocol.TopicPlugins, protocol.TopicBackends),
 		read: func(ctx context.Context) (readerDocument, error) {
 			sections := localPluginSections(local)
 			if p.workbench != nil {
@@ -49,10 +81,14 @@ func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable boo
 				return readerDocument{Title: "Plugins", Sections: sections}, nil
 			}
 			installations, err := pluginview.Packages(ctx, p.service)
+			var programs []protocol.BackendStatus
+			if err == nil {
+				programs, err = p.service.ListBackends(ctx)
+			}
 			if err != nil {
 				sections = append(sections, toolSection{Title: "Runtime packages unavailable", Text: err.Error()})
 			} else {
-				sections = append(sections, runtimePluginSections(installations)...)
+				sections = append(sections, runtimePluginSections(installations, programs)...)
 			}
 			return readerDocument{Title: "Plugins", Sections: sections}, nil
 		},
@@ -84,7 +120,20 @@ func localPluginSections(local *localExtensions) []toolSection {
 	return []toolSection{{Title: "Local CLI packages", Style: toolSectionCode, Text: strings.Join(lines, "\n")}}
 }
 
-func runtimePluginSections(installations []pluginview.Package) []toolSection {
+// pluginFault says why a plugin cannot do its work, and which command helps.
+func pluginFault(plugin protocol.PluginInstallation, programs []protocol.BackendStatus) string {
+	switch {
+	case plugin.Realization == protocol.PluginRealizationUnavailable:
+		return "its files failed verification"
+	case plugin.Realization == protocol.PluginRealizationUnsupported:
+		return "its program cannot run on this system"
+	case slices.Contains(programs, protocol.BackendStatus{InstallationID: plugin.ID, State: protocol.BackendFailed}):
+		return "its program is not running, plugins.log has the reason.\n/" + pluginRestartCommand + " " + plugin.Selected.Name + " starts it again"
+	}
+	return ""
+}
+
+func runtimePluginSections(installations []pluginview.Package, programs []protocol.BackendStatus) []toolSection {
 	if len(installations) == 0 {
 		return []toolSection{{Title: "Runtime packages", Text: "No packages installed on Runtime."}}
 	}
@@ -95,8 +144,6 @@ func runtimePluginSections(installations []pluginview.Package) []toolSection {
 		switch {
 		case !installation.Enabled:
 			state = "off"
-		case installation.Realization != protocol.PluginRealizationAvailable:
-			state = string(installation.Realization)
 		case installation.Presentation != protocol.PluginPresentationAdmitted:
 			state = "interface " + string(installation.Presentation)
 		}
@@ -104,8 +151,8 @@ func runtimePluginSections(installations []pluginview.Package) []toolSection {
 			state += ", update ready"
 		}
 		var problems []string
-		for _, backend := range installation.UnavailableBackends {
-			problems = append(problems, backend+" is unavailable")
+		if fault := pluginFault(installation.PluginInstallation, programs); fault != "" {
+			problems = append(problems, fault)
 		}
 		if installation.Problem != nil {
 			problems = append(problems, installation.Problem.Error())

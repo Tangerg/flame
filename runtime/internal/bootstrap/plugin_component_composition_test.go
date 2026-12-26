@@ -21,7 +21,7 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 		}
 		authorPluginPackage(t, source)
 		row := r.installAndInspect(source, fixtureCommandKey("install-"+name))
-		if len(row.Details.Diagnostics) != 0 || len(row.Details.Servers) != 0 {
+		if len(row.Details.Diagnostics) != 0 || row.Details.Backend != nil {
 			t.Fatalf("independent component admission: %+v", row.Selected)
 		}
 		r.must(delivery.PluginsSetEnablement, r.enablement(row.ID, true), fixtureCommandKey("enable-"+name))

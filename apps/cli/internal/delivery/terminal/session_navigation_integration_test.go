@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -237,12 +238,17 @@ func (s delayedSessionNotifications) Subscribe(ctx context.Context, subscription
 
 func openSessionNavigationRuntime(t *testing.T, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
+	return openTerminalIntegrationRuntime(t, uncalledProvider(t), executables...)
+}
+
+func uncalledProvider(t *testing.T) string {
+	t.Helper()
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("session navigation called the model provider")
+		t.Error("the terminal called the model provider")
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(provider.Close)
-	return openTerminalIntegrationRuntime(t, provider.URL, executables...)
+	return provider.URL
 }
 
 func openTerminalIntegrationRuntime(t *testing.T, providerURL string, executables ...string) (*runtimebinding.Connection, conversation.Session) {
@@ -252,15 +258,25 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string, executable
 
 func openTerminalThrough(t *testing.T, providerURL string, route func(string) string, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
+	workspace := t.TempDir()
+	service := startTerminalService(t, workspace, providerURL, executables...)
+	if route != nil {
+		service.Endpoint = route(service.Endpoint)
+	}
+	return connectTerminal(t, service.RemoteConfig, workspace)
+}
+
+func startTerminalService(t *testing.T, workspace, providerURL string, executables ...string) runtimefixture.Service {
+	t.Helper()
 	t.Setenv("FLAME_PROVIDER", "deepseek")
 	t.Setenv("FLAME_MODEL", "deepseek-chat")
 	t.Setenv("FLAME_APIKEY", "integration-key")
 	t.Setenv("FLAME_BASEURL", providerURL)
-	workspace := t.TempDir()
-	remote := runtimefixture.StartService(t, workspace, os.Environ(), executables...)
-	if route != nil {
-		remote.Endpoint = route(remote.Endpoint)
-	}
+	return runtimefixture.StartService(t, workspace, os.Environ(), executables...)
+}
+
+func connectTerminal(t *testing.T, remote runtimeclient.RemoteConfig, workspace string) (*runtimebinding.Connection, conversation.Session) {
+	t.Helper()
 	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {

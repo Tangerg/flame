@@ -15,16 +15,15 @@ import (
 	"github.com/samber/lo"
 )
 
-// Pool realizes external MCP servers. Installed backends are realized by
-// their own owner.
+// Pool connects the servers of the directory.
 type Pool struct {
-	activityMu             sync.Mutex
-	activity               map[mcpserver.ID]serverActivity
-	programs               []string
-	externalDirectoryReady atomic.Bool
-	registry               sourceRegistry
-	inner                  *connections
-	publish                invalidation.Publish
+	activityMu     sync.Mutex
+	activity       map[mcpserver.Name]serverActivity
+	programs       []string
+	directoryReady atomic.Bool
+	directory      directory
+	inner          *connections
+	publish        invalidation.Publish
 }
 
 var _ mcpapp.Connections = (*Pool)(nil)
@@ -32,19 +31,18 @@ var _ mcpapp.Connections = (*Pool)(nil)
 func Open(
 	ctx context.Context,
 	lifetime context.Context,
-	oauthSessions oauthSessionStore, registry sourceRegistry, programs []string,
+	oauthSessions oauthSessionStore, directory directory, programs []string,
 	publish invalidation.Publish,
 ) (*Pool, error) {
-	if lo.IsNil(registry) || publish == nil {
-		return nil, errors.New("mcp connection: source registry and invalidation publisher are required")
+	if lo.IsNil(directory) || publish == nil {
+		return nil, errors.New("mcp connection: server directory and invalidation publisher are required")
 	}
-	// External connections are restored by the connector after plugin recovery.
-	pool := &Pool{activity: make(map[mcpserver.ID]serverActivity), programs: programs, registry: registry, publish: publish}
+	pool := &Pool{activity: make(map[mcpserver.Name]serverActivity), programs: programs, directory: directory, publish: publish}
 	inner, err := newConnections(ctx, lifetime, oauthSessions)
 	if err != nil {
 		return nil, err
 	}
-	inner.authorizationReady = func(id mcpserver.ID) { publish.Notify(invalidation.ForMCP(id)) }
+	inner.authorizationReady = func(name mcpserver.Name) { publish.Notify(invalidation.ForMCP(name)) }
 	pool.inner = inner
 	return pool, nil
 }
@@ -69,7 +67,7 @@ func (p *Pool) BeginReconnect(ctx context.Context, target mcpserver.Server) (mcp
 	return attempt, nil
 }
 
-func (p *Pool) BeginAuthorize(ctx context.Context, name mcpserver.ID, grant mcpapp.AuthorizationGrant) (mcpapp.Attempt, error) {
+func (p *Pool) BeginAuthorize(ctx context.Context, name mcpserver.Name, grant mcpapp.AuthorizationGrant) (mcpapp.Attempt, error) {
 	attempt, err := p.inner.beginAuthorize(ctx, name, grant, p.connectionLaunch)
 	if err != nil {
 		return nil, err
@@ -84,8 +82,8 @@ func (p *Pool) Probe(ctx context.Context, server mcpserver.Server) (mcpserver.Co
 	return p.inner.probe(ctx, server)
 }
 
-func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID) (*launch, error) {
-	server, found, err := p.registry.Definition(ctx, name)
+func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.Name) (*launch, error) {
+	server, found, err := p.directory.Get(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -101,11 +99,11 @@ func (p *Pool) connectionLaunch(ctx context.Context, name mcpserver.ID) (*launch
 	return &launch{server: server}, nil
 }
 
-func (p *Pool) Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error {
+func (p *Pool) Refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error {
 	return p.inner.refuse(ctx, name, failure)
 }
 
-func (p *Pool) Detach(name mcpserver.ID) error {
+func (p *Pool) Detach(name mcpserver.Name) error {
 	return p.inner.detach(name)
 }
 
@@ -113,8 +111,8 @@ func (p *Pool) SetToolSink(sink func([]Tool) bool) error {
 	if sink == nil {
 		return errors.New("mcp: tool sink is required")
 	}
-	p.inner.setToolSink(func(catalog []Executable, changed []mcpserver.ID) {
-		if sink(p.authorizedTools(catalog)) {
+	p.inner.setToolSink(func(catalog []listedTool, changed []mcpserver.Name) {
+		if sink(p.tools(catalog)) {
 			p.publish.Notify(invalidation.Notice{Resource: invalidation.Tools})
 		}
 		if len(changed) > 0 {
@@ -124,7 +122,9 @@ func (p *Pool) SetToolSink(sink func([]Tool) bool) error {
 	return nil
 }
 
-func (p *Pool) ConfirmExternalDirectory() { p.externalDirectoryReady.Store(true) }
+// ConfirmDirectory reports that every enabled server of the directory has a
+// connection or an attempt. The connector needs the plugins to recover first.
+func (p *Pool) ConfirmDirectory() { p.directoryReady.Store(true) }
 
 func (p *Pool) BeginShutdown() {
 	p.inner.beginShutdown()
@@ -141,32 +141,32 @@ type serverActivity struct {
 
 // The admission spans source verification through the last result. In
 // particular, a delete cannot slip between verification and dispatch.
-func (p *Pool) admit(id mcpserver.ID, remove bool) (func(), error) {
+func (p *Pool) admit(name mcpserver.Name, remove bool) (func(), error) {
 	p.activityMu.Lock()
 	defer p.activityMu.Unlock()
-	active := p.activity[id]
+	active := p.activity[name]
 	if active.removing || remove && active.calls > 0 {
 		return nil, mcpapp.ErrServerBusy
 	}
 	active.calls++
 	active.removing = remove
-	p.activity[id] = active
+	p.activity[name] = active
 	return func() {
 		p.activityMu.Lock()
 		defer p.activityMu.Unlock()
-		active := p.activity[id]
+		active := p.activity[name]
 		active.calls--
 		if active.calls == 0 {
-			delete(p.activity, id)
+			delete(p.activity, name)
 		} else {
-			p.activity[id] = active
+			p.activity[name] = active
 		}
 	}, nil
 }
 
-func (p *Pool) ReserveDeletion(id mcpserver.ID) (func(), error) { return p.admit(id, true) }
+func (p *Pool) ReserveDeletion(name mcpserver.Name) (func(), error) { return p.admit(name, true) }
 
-func (p *Pool) AuthorizationURL(ctx context.Context, name mcpserver.ID, id mcpapp.AuthorizationAttemptID) string {
+func (p *Pool) AuthorizationURL(ctx context.Context, name mcpserver.Name, id mcpapp.AuthorizationAttemptID) string {
 	c := p.inner
 	c.mu.Lock()
 	defer c.mu.Unlock()

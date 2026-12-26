@@ -726,10 +726,11 @@ session. An answer that never left opens again in its form for you to submit.
   A long file opens in parts, and its title names the command for the next one.
 - `/tools` lists every tool under the plugin or MCP server that provides it, and
   `/tools <name|source>` reads full descriptions and schemas. Both say why a
-  server did not connect and which command helps. `/tool <name> disable` keeps a
+  source offers nothing and which command helps. `/tool <name> disable` keeps a
   tool of a plugin or an MCP server from new runs, and `/tool <name> allow` or
   `deny` remembers a decision about all its calls.
-- MCP commands accept a server name while it is unique.
+- `/plugin-restart <plugin>` starts the program of a plugin again. It takes the
+  plugin's title, package name or installation ID.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` selects the latest finished reply once. Repeating an unresolved
@@ -780,6 +781,10 @@ the observed installation `version` and a new `source`. Inspect the candidate
 with `plugins release` and explicitly `select` its digest with the current
 version. Read the new version after each change. `configure` and `set-enabled`
 require the selected digest as well. Disable before uninstalling.
+
+`plugins backends` lists the state of every enabled plugin's program.
+`plugins restart --request '{"installationId":"…"}'` starts one again, and the
+plugins that require it.
 
 `plugins set-management --request '<JSON>'` takes `installationId`, `release`,
 `version` and `management`. Use `manual` to pin or `distribution` to follow

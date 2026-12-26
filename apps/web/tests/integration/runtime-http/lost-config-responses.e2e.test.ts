@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  deleteUserMCPServers,
+  deleteMCPServers,
   managedSkillTarget,
   nextInvalidation,
-  nextUserMCPChange,
+  nextServerChange,
   readMCPServerTarget,
   watchCatalog,
   providerTarget,
@@ -92,7 +92,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
 
     try {
       const connection = await fixture.stdio();
-      const { id: serverId } = await callAfterCommitLoss("mcp.create", (faultClient) =>
+      await callAfterCommitLoss("mcp.create", (faultClient) =>
         faultClient.mcp.create({
           connection,
           description: "MCP replay cutpoint",
@@ -101,8 +101,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
           name: server,
         }),
       );
-      await expect(nextUserMCPChange(events, serverId)).resolves.toMatchObject({
-        ref: { type: "Server", id: serverId },
+      await expect(nextServerChange(events, server)).resolves.toMatchObject({
+        ref: { type: "Server", id: server },
       });
       expect(
         (await fixture.client.mcp.servers()).items.filter((entry) => entry.name === server),
@@ -116,14 +116,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
             description: "MCP replay cutpoint updated",
           }),
         ),
-      ).resolves.toMatchObject({ id: serverId, description: "MCP replay cutpoint updated" });
-      await expect(nextUserMCPChange(events, serverId)).resolves.toMatchObject({
-        ref: { type: "Server", id: serverId },
+      ).resolves.toMatchObject({ name: server, description: "MCP replay cutpoint updated" });
+      await expect(nextServerChange(events, server)).resolves.toMatchObject({
+        ref: { type: "Server", id: server },
       });
       expect(
         (await fixture.client.mcp.servers()).items.find((entry) => entry.name === server),
       ).toMatchObject({
-        id: serverId,
         description: "MCP replay cutpoint updated",
         state: "disabled",
       });
@@ -132,8 +131,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       await callAfterCommitLoss("mcp.delete", (faultClient) =>
         faultClient.mcp.delete(deleteTarget),
       );
-      await expect(nextUserMCPChange(events, serverId)).resolves.toMatchObject({
-        ref: { type: "Server", id: serverId },
+      await expect(nextServerChange(events, server)).resolves.toMatchObject({
+        ref: { type: "Server", id: server },
       });
       expect(
         (await fixture.client.mcp.servers()).items.some((entry) => entry.name === server),
@@ -172,7 +171,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         items: [expect.objectContaining({ name: managedSkillName, state: "active" })],
       });
     } finally {
-      await deleteUserMCPServers(fixture.client, server);
+      await deleteMCPServers(fixture.client, server);
       const managed = (await fixture.client.skills.library()).items.find(
         (skill) => skill.name === managedSkillName,
       );

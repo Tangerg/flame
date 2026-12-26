@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -256,8 +255,8 @@ func currentSchema() []string {
 			retireSessionExchanges + ` END`,
 		`CREATE TRIGGER IF NOT EXISTS retire_replaced_exchanges AFTER UPDATE OF history_id ON sessions
 			WHEN OLD.history_id <> NEW.history_id BEGIN ` + retireSessionExchanges + ` END`,
-		`CREATE TABLE IF NOT EXISTS installed_tool_callers (call_id TEXT PRIMARY KEY, caller_json TEXT NOT NULL CHECK(json_valid(caller_json)))`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_installed_tool_caller BEFORE UPDATE ON installed_tool_callers BEGIN SELECT RAISE(ABORT,'installed Tool caller is immutable'); END`,
+		pluginToolCallersSchema,
+		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_tool_caller BEFORE UPDATE ON plugin_tool_callers BEGIN SELECT RAISE(ABORT,'the caller of a plugin Tool is immutable'); END`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS tool_invocations (
 			call_id     TEXT    NOT NULL,
 			source_call_id TEXT NOT NULL CHECK (source_call_id != ''),
@@ -414,7 +413,7 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_history_items_trajectory
 			ON history_items(session_id, occurred_at, item_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results
-			ON history_items(` + recordedToolSource + `, seq) WHERE ` + completedToolResult,
+			ON history_items(` + recordedTool + `, seq) WHERE ` + completedToolResult,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_unknown_outcome
 			ON history_items(session_id, seq) WHERE ` + unknownOutcome,
 		`CREATE TABLE IF NOT EXISTS providers (
@@ -434,9 +433,6 @@ func currentSchema() []string {
 		)`,
 		pluginReleasesSchema(),
 		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_release BEFORE UPDATE ON plugin_releases
-            BEGIN SELECT RAISE(ABORT,'admitted release is immutable'); END`,
-		pluginReleaseServersSchema(),
-		`CREATE TRIGGER IF NOT EXISTS immutable_plugin_release_server BEFORE UPDATE ON plugin_release_servers
             BEGIN SELECT RAISE(ABORT,'admitted release is immutable'); END`,
 		`CREATE TABLE IF NOT EXISTS plugin_installations (
             id TEXT PRIMARY KEY,
@@ -482,24 +478,13 @@ func currentSchema() []string {
             value TEXT NOT NULL,
             PRIMARY KEY (installation_id, input_id)
         )`,
-		`CREATE TABLE IF NOT EXISTS plugin_installation_disabled (
+		`CREATE TABLE IF NOT EXISTS plugin_installation_disabled_skills (
             installation_id TEXT NOT NULL REFERENCES plugin_installations(id) ON DELETE CASCADE,
-            kind TEXT NOT NULL CHECK (kind IN ('server', 'skill')),
             name TEXT NOT NULL CHECK (length(name) > 0),
-            PRIMARY KEY (installation_id, kind, name)
+            PRIMARY KEY (installation_id, name)
         )`,
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_sources (
-            id              INTEGER PRIMARY KEY,
-            origin          TEXT NOT NULL CHECK (origin IN ('%[2]s', '%[3]s')),
-            installation_id TEXT REFERENCES plugin_installations(id) ON DELETE CASCADE,
-            name            TEXT NOT NULL CHECK (%[1]s),
-            CHECK ((origin = '%[2]s') = (installation_id IS NULL)),
-            UNIQUE (id, origin)
-        )`, serverNameCheck(), mcpserver.OriginUser, mcpserver.OriginInstallation),
-		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_sources_user
-            ON mcp_sources(name) WHERE origin = '%s'`, mcpserver.OriginUser),
-		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_sources_installation
-            ON mcp_sources(installation_id, name) WHERE origin = '%s'`, mcpserver.OriginInstallation),
+		// A server is here as long as a launch grant names it.
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_servers (name TEXT PRIMARY KEY NOT NULL CHECK (%s))`, serverNameCheck()),
 		`CREATE TABLE IF NOT EXISTS pending_mcp_directory_changes (
 			intent TEXT NOT NULL CHECK (json_valid(intent)),
 			invocation TEXT GENERATED ALWAYS AS (json_extract(intent, '$.invocation.id')) STORED NOT NULL UNIQUE,
@@ -531,12 +516,12 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS mcp_launch_grants (
 			grant_id TEXT NOT NULL PRIMARY KEY,
 			connector TEXT NOT NULL,
-			source_id INTEGER NOT NULL REFERENCES mcp_sources(id) ON DELETE CASCADE,
+			server TEXT NOT NULL REFERENCES mcp_servers(name),
 			material BLOB NOT NULL,
 			proposal TEXT UNIQUE REFERENCES pending_mcp_directory_changes(invocation) ON DELETE RESTRICT
 		)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_active_launch_grant
-			ON mcp_launch_grants(connector,source_id) WHERE proposal IS NULL`,
+			ON mcp_launch_grants(connector,server) WHERE proposal IS NULL`,
 		// Only the connector's own directory can settle these records.
 		`CREATE TRIGGER IF NOT EXISTS retire_uninstalled_mcp_connector
 			AFTER DELETE ON plugin_installations
@@ -548,11 +533,11 @@ func currentSchema() []string {
 					SELECT attempt FROM mcp_authorization_routes WHERE json_extract(connector, '$.installation')=OLD.id);
 				DELETE FROM mcp_authorization_routes WHERE json_extract(connector, '$.installation')=OLD.id;
 			END`,
-		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS retire_ungranted_mcp_source
+		`CREATE TRIGGER IF NOT EXISTS retire_ungranted_mcp_server
 			AFTER DELETE ON mcp_launch_grants
-			WHEN NOT EXISTS (SELECT 1 FROM mcp_launch_grants WHERE source_id=OLD.source_id)
-			BEGIN DELETE FROM mcp_sources WHERE id=OLD.source_id AND origin='%s'; END`, mcpserver.OriginUser),
-		disabledToolsSchema,
+			WHEN NOT EXISTS (SELECT 1 FROM mcp_launch_grants WHERE server=OLD.server)
+			BEGIN DELETE FROM mcp_servers WHERE name=OLD.server; END`,
+		disabledToolsSchema(),
 		mcpOAuthExchangeClaimsSchema(),
 		mcpOAuthSessionsSchema(),
 		`CREATE TABLE IF NOT EXISTS messages (
@@ -790,17 +775,9 @@ func pluginReleasesSchema() string {
         )`, digestCheck("digest"), plugincontract.Protocol)
 }
 
-func pluginReleaseServersSchema() string {
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_release_servers (
-            digest TEXT NOT NULL REFERENCES plugin_releases(digest) ON DELETE CASCADE,
-            name TEXT NOT NULL CHECK (%s),
-            PRIMARY KEY (digest, name)
-        )`, serverNameCheck())
-}
-
 func mcpOAuthExchangeClaimsSchema() string {
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_oauth_exchange_claims (
-			source_id INTEGER PRIMARY KEY REFERENCES mcp_sources(id) ON DELETE CASCADE,
+			server TEXT PRIMARY KEY NOT NULL REFERENCES mcp_servers(name) ON DELETE CASCADE,
 			target_fingerprint TEXT NOT NULL CHECK (%s),
 			claim TEXT NOT NULL CHECK (claim <> '')
 		)`, digestCheck("target_fingerprint"))
@@ -808,10 +785,10 @@ func mcpOAuthExchangeClaimsSchema() string {
 
 func mcpOAuthSessionsSchema() string {
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_oauth_sessions (
-			source_id   INTEGER PRIMARY KEY REFERENCES mcp_sources(id) ON DELETE CASCADE,
+			server TEXT PRIMARY KEY NOT NULL REFERENCES mcp_servers(name) ON DELETE CASCADE,
 			target_fingerprint TEXT NOT NULL CHECK (%s),
 			binding TEXT NOT NULL CHECK (binding <> ''),
-			payload     BLOB NOT NULL CHECK (length(payload) > 0)
+			payload BLOB NOT NULL CHECK (length(payload) > 0)
 		)`, digestCheck("target_fingerprint"))
 }
 

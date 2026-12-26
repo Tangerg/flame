@@ -49,8 +49,7 @@ type frameworkComposition struct {
 	pool        *mcpadapter.Pool
 	backends    *backend.Backends
 	hostUnits   *backend.Host
-	registry    *plugins.Registry
-	external    *mcpadapter.ExternalConnector
+	connector   *mcpadapter.Connector
 	browser     *browseradapter.Service
 	control     http.Handler
 	commands    *plugins.Commands
@@ -184,7 +183,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err := host.RegisterDriver(processes); err != nil {
 		return nil, err
 	}
-	registry, err := plugins.NewRegistry(host, cfg.stores.Installations, packages, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions)
+	registry, err := plugins.NewRegistry(host, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.PluginCompositions)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +192,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	grants := backend.NewGrants()
-	framework.hostUnits, err = backend.NewHost(cfg.stores.Installations, packages, grants, callers)
+	framework.hostUnits, err = backend.NewHost(cfg.stores.Installations, grants, callers)
 	if err != nil {
 		return nil, err
 	}
@@ -211,13 +210,13 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	}
 	framework.catalogs = packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, bundled)
 	framework.backends, err = backend.NewBackends(backend.Config{
-		Host: host, Catalog: registry, Packages: packages, Processes: processes, Grants: grants, Lifetime: owner, Ready: recovery.ready,
+		Host: host, Catalog: registry, Processes: processes, Grants: grants, Lifetime: owner, Ready: recovery.ready,
 		SelectionResources: pluginservices.SelectionResources, Publish: publish,
 	})
 	if err != nil {
 		return nil, err
 	}
-	framework.external, err = mcpadapter.NewExternalConnector(host, framework.backends, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.MCPServers, mcpadapter.ConnectorReceipts{
+	framework.connector, err = mcpadapter.NewConnector(host, framework.backends, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.MCPServers, mcpadapter.ConnectorReceipts{
 		Directory: delivery.EncodeMCPDirectoryReceipt, Authorization: delivery.EncodeMCPAuthorizationReceipt,
 	}, publish)
 	if err != nil {
@@ -234,7 +233,6 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		}
 		return nil
 	}
-	framework.registry = registry
 	framework.browser = browser
 	control := bridge.Handler()
 	framework.control = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

@@ -94,97 +94,103 @@ export async function readPackageManifest(resources) {
   return { manifest, declarationPath };
 }
 
+export async function readDeclaration(path) {
+  // Point values may carry exact numbers JavaScript would round.
+  const declaration = JSON.parse(
+    await readFile(path, "utf8"),
+    (_, value, context) =>
+      typeof value === "number" ? JSON.rawJSON(context.source) : value,
+  );
+  if (
+    declaration === null ||
+    typeof declaration !== "object" ||
+    Array.isArray(declaration) ||
+    JSON.isRawJSON(declaration)
+  )
+    throw new Error(`Expected a JSON object in ${path}`);
+  return declaration;
+}
+
+export function writeDeclaration(path, declaration) {
+  return writeFile(path, JSON.stringify(declaration, null, 2) + "\n");
+}
+
+// The package tool owns the rules of a declaration. A build checks only what
+// tells it how to compile the backend.
 export async function readBuildPlan(source) {
   const resources = join(source, "package");
   const { manifest, declarationPath } = await readPackageManifest(resources);
   const declaration = declarationPath
-    ? JSON.parse(await readFile(declarationPath, "utf8"))
+    ? await readDeclaration(declarationPath)
     : {};
-  const backends = declaration.managedBackends ?? [];
-  if (!Array.isArray(backends))
-    throw new Error("managed backends must be an array");
-  const ids = new Set();
-  for (const { id, runtime, entry, args, ...extra } of backends) {
-    const node =
-      runtime === "node" &&
-      args === undefined &&
-      resourcePath(entry).endsWith(".mjs");
-    const native =
-      runtime === "native" &&
-      entry === `bin/${id}` &&
-      (args === undefined ||
-        (Array.isArray(args) && args.every((arg) => typeof arg === "string")));
-    if (
-      typeof id !== "string" ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(id) ||
-      ids.has(id) ||
-      Object.keys(extra).length !== 0 ||
-      !(node || native)
-    )
-      throw new Error(
-        "invalid or duplicate managed backend startup declaration",
-      );
-    ids.add(id);
+  const { backend } = declaration;
+  if (backend !== undefined) {
+    const module = resourcePath(backend?.entry).endsWith(".mjs");
+    if (backend.runtime !== "native" && !(backend.runtime === "node" && module))
+      throw new Error("a backend is a native executable or a Node module");
   }
-  return {
-    resources,
-    manifest,
-    declaration,
-    managed: backends.filter((backend) => backend.runtime === "node"),
-    native: backends.filter((backend) => backend.runtime === "native"),
-  };
+  return { resources, manifest, declaration };
 }
+
+export const isNative = ({ declaration }) =>
+  declaration.backend?.runtime === "native";
+export const isManaged = ({ declaration }) =>
+  declaration.backend?.runtime === "node";
+
 // Go builds and pluginpack can report large diagnostics; keep them whole.
 const TOOL_OUTPUT_BYTES = 32 * 1024 * 1024;
 
-async function buildNativeBackends(plan, { source, output, os, arch }) {
-  await mkdir(join(output, "bin"));
-  for (const backend of plan.native) {
-    const executable = backend.id + (os === "windows" ? ".exe" : "");
-    await run(
-      "go",
-      [
-        "build",
-        "-trimpath",
-        "-buildvcs=false",
-        "-ldflags=-s -w",
-        "-o",
-        join(output, "bin", executable),
-        "./backend",
-      ],
-      {
-        cwd: source,
-        env: { ...process.env, CGO_ENABLED: "0", GOOS: os, GOARCH: arch },
-        maxBuffer: TOOL_OUTPUT_BYTES,
-      },
-    );
-    backend.entry = `bin/${executable}`;
-  }
-  // The packaged declaration names each executable as built for its target.
-  if (os === "windows")
-    await writeFile(
-      await resolvePackageResource(
-        output,
-        plan.manifest.extensions["io.github.tangerg.flame"].declaration,
-      ),
-      JSON.stringify(plan.declaration, null, 2) + "\n",
-    );
+async function buildNativeBackend(entry, { source, output, os, arch }) {
+  const executable = await resolvePackageResource(output, entry);
+  await mkdir(dirname(executable), { recursive: true });
+  await run(
+    "go",
+    [
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w",
+      "-o",
+      executable,
+      "./backend",
+    ],
+    {
+      cwd: source,
+      env: { ...process.env, CGO_ENABLED: "0", GOOS: os, GOARCH: arch },
+      maxBuffer: TOOL_OUTPUT_BYTES,
+    },
+  );
 }
 
-async function buildManagedBackends(backends, { source, output }) {
+async function buildNodeBackend(entry, { source, output }) {
   const { default: protocol } = await import("@flame/backend-sdk/protocol", {
     with: { type: "json" },
   });
   const { buildBackend } = await import("@flame/backend-sdk/build");
   const { rolldown } = await import("rolldown");
-  for (const backend of backends)
-    await buildBackend({
-      target: protocol.constants.nodeTarget,
-      compiler: rolldown,
-      input: join(source, backend.entry.slice(0, -4) + ".ts"),
-      directory: dirname(join(output, backend.entry)),
-      entryFileName: basename(backend.entry),
-    });
+  await buildBackend({
+    target: protocol.constants.nodeTarget,
+    compiler: rolldown,
+    input: join(source, entry.slice(0, -4) + ".ts"),
+    directory: dirname(join(output, entry)),
+    entryFileName: basename(entry),
+  });
+}
+
+async function buildDeclaredBackend(declaration, options) {
+  const { backend } = declaration;
+  if (backend.runtime === "node")
+    return buildNodeBackend(backend.entry, options);
+  if (options.os !== "windows")
+    return buildNativeBackend(backend.entry, options);
+  const entry = `${backend.entry}.exe`;
+  await buildNativeBackend(entry, options);
+  // The packaged declaration names the executable as built for its target.
+  const { declarationPath } = await readPackageManifest(options.output);
+  await writeDeclaration(declarationPath, {
+    ...declaration,
+    backend: { ...backend, entry },
+  });
 }
 
 // Release builds compile the declared component from source; packages never
@@ -218,7 +224,7 @@ async function archivePath(plan, { source, archives, os, arch }) {
       !/^[a-zA-Z0-9][a-zA-Z0-9.+-]{0,127}$/.test(value)
     )
       throw new Error("plugin archive requires a bounded name and version");
-  const target = plan.native.length ? `-${os}-${arch}` : "";
+  const target = isNative(plan) ? `-${os}-${arch}` : "";
   return join(archives, `plugin-${name}-${version}${target}.zip`);
 }
 
@@ -265,7 +271,7 @@ export async function buildPlugin(options) {
   const packageArgs = [
     "--source",
     output,
-    ...(plan.native.length ? ["--os", os, "--arch", arch] : []),
+    ...(isNative(plan) ? ["--os", os, "--arch", arch] : []),
     ...(archive ? ["--archive", archive] : []),
     ...(archiveURL ? ["--archive-url", archiveURL] : []),
   ];
@@ -274,8 +280,8 @@ export async function buildPlugin(options) {
     await cp(join(source, "package"), output, { recursive: true });
     if (plan.declaration.components?.length)
       await buildDeclaredComponent({ project: source, resources: output });
-    if (plan.native.length) await buildNativeBackends(plan, options);
-    if (plan.managed.length) await buildManagedBackends(plan.managed, options);
+    if (plan.declaration.backend)
+      await buildDeclaredBackend(plan.declaration, options);
     if (archive) await mkdir(archives, { recursive: true });
     const { stdout } = await runPackageTool(packageTool, packageArgs, source);
     return stdout;

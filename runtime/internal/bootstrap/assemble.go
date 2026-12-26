@@ -223,7 +223,7 @@ func buildAssemblyCore(
 	policy.invalidations.follow(func(notice invalidation.Notice) {
 		switch notice.Resource {
 		case invalidation.Plugins, invalidation.Resync:
-			policy.framework.external.SourcesChanged()
+			policy.framework.connector.SourcesChanged()
 		}
 	})
 	policy.invalidations.follow(func(notice invalidation.Notice) {
@@ -232,7 +232,7 @@ func buildAssemblyCore(
 			execution.runMaintenance.Wake()
 		}
 	})
-	mcpCoordinator.RestoreExternal(lifetime.context, policy.framework.recovery.ready)
+	mcpCoordinator.Restore(lifetime.context, policy.framework.recovery.ready)
 	return host, nil
 }
 
@@ -326,11 +326,8 @@ type integrationAssembly struct {
 
 func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy policyComposition, execution executionComposition) (integrationAssembly, error) {
 	mcpCoordinator, err := mcpapp.New(mcpapp.Config{
-		Registry:      policy.registry,
-		Directory:     policy.framework.external,
-		External:      policy.framework.external,
+		Connector:     policy.framework.connector,
 		Connections:   execution.tools.mcp,
-		Backends:      policy.framework.backends,
 		Invalidations: policy.invalidations.publish,
 	})
 	if err != nil {
@@ -375,7 +372,7 @@ func assembleBootRecovery(cfg assemblyConfig, execution executionComposition, ca
 	// source change may settle or lose them.
 	policy.invalidations.follow(func(notice invalidation.Notice) {
 		switch notice.Resource {
-		case invalidation.MCP, invalidation.Plugins, invalidation.Bindings, invalidation.Models, invalidation.Resync:
+		case invalidation.Backends, invalidation.MCP, invalidation.Plugins, invalidation.Bindings, invalidation.Models, invalidation.Resync:
 			ownershipRecovery.Wake()
 		}
 	})

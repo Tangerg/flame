@@ -256,7 +256,7 @@ func (i Item) settleToolCall(
 	if !ok || i.status != ItemRunning {
 		return Replacement{}, errors.New("transcript: only a running ToolCall can settle")
 	}
-	if !call.Invocation.MatchesSource(invocation.Name, invocation.Source, invocation.SourceFingerprint) {
+	if !call.Invocation.SameTool(invocation) {
 		return Replacement{}, errors.New("transcript: ToolCall settlement changes tool identity")
 	}
 	if finishedAt.IsZero() || finishedAt.Before(i.identity.OccurredAt) {

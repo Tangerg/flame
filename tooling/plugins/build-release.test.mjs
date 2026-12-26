@@ -38,14 +38,7 @@ test("exported native author plans load without a Node backend SDK", async () =>
     await writeFile(
       join(author, "package/declaration.json"),
       JSON.stringify({
-        managedBackends: [
-          {
-            id: "native",
-            runtime: "native",
-            entry: "bin/native",
-            args: ["--serve"],
-          },
-        ],
+        backend: { runtime: "native", entry: "bin/native", args: ["--serve"] },
       }),
     );
     await cp(
@@ -61,9 +54,8 @@ test("exported native author plans load without a Node backend SDK", async () =>
 import { pathToFileURL } from "node:url";
 const author = process.argv[1];
 const { readBuildPlan } = await import(pathToFileURL(author + "/build.mjs"));
-const plan = await readBuildPlan(author);
-assert.deepEqual(plan.native.map(({ id, args }) => [id, args]), [["native", ["--serve"]]]);
-assert.deepEqual(plan.managed, []);
+const { declaration } = await readBuildPlan(author);
+assert.deepEqual(declaration.backend, { runtime: "native", entry: "bin/native", args: ["--serve"] });
 `,
         author,
       ],
@@ -246,7 +238,7 @@ test("repository native packaging resolves Go modules with workspace mode disabl
       code: "ENOENT",
     });
     assert.deepEqual(
-      release.units.find((unit) => unit.id === "backend/memory").variants,
+      release.units.find((unit) => unit.id === "backend").variants,
       [{ os: "linux", arch: "amd64", path: "bin/memory" }],
     );
     const executable = await readFile(join(output, "memory/bin/memory"));

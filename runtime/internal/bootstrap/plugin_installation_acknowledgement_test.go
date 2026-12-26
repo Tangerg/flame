@@ -49,14 +49,16 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 
 func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	const server = "reviews"
-	source := poMCPPackage(t, echoPackage(t, echoBackend(t, server, "record")))
+	const skill = "review"
+	files := testPackage(t, "review-package", nil)
+	files["skills/"+skill+"/SKILL.md"] = "---\nname: " + skill + "\ndescription: Review this workspace\n---\nInspect each change.\n"
+	source := poMCPPackage(t, files)
 	authorPluginPackage(t, source)
 	r := poMCPOpen(t, cfg)
 	installed := r.installAndInspect(source, "install-for-configuration")
 	disable := protocol.ConfigurePluginRequest{
 		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
-		Servers: map[string]bool{server: false},
+		Skills: map[string]bool{skill: false},
 	}
 	const key = "configure-original-disable"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
@@ -70,8 +72,8 @@ func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) 
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisabled := func(want bool) {
 		t.Helper()
-		if current := r.pluginInstallation(installed.ID); slices.Contains(current.DisabledServers, server) != want {
-			t.Fatalf("disabled server state = %v, want %t", current.DisabledServers, want)
+		if current := r.pluginInstallation(installed.ID); slices.Contains(current.DisabledSkills, skill) != want {
+			t.Fatalf("disabled skills = %v, want %t", current.DisabledSkills, want)
 		}
 	}
 	requireDisabled(false)
@@ -79,13 +81,13 @@ func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) 
 	requireDisabled(true)
 	enable := protocol.ConfigurePluginRequest{
 		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
-		Servers: map[string]bool{server: true},
+		Skills: map[string]bool{skill: true},
 	}
 	r.must(delivery.PluginsConfigure, enable, "configure-later-enable")
 	r.must(delivery.PluginsConfigure, disable, key)
 	requireDisabled(false)
 
-	const unchanged = "confirm-current-server-configuration"
+	const unchanged = "confirm-current-skill-configuration"
 	enable.Version = r.installation(installed.ID).Version
 	r.must(delivery.PluginsConfigure, enable, unchanged)
 	disable.Version = r.installation(installed.ID).Version

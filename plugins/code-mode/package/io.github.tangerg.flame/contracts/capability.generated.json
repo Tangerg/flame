@@ -15,15 +15,11 @@
               "name": {
                 "type": "string"
               },
-              "outputSchema": true,
-              "source": {
-                "type": "string"
-              }
+              "outputSchema": true
             },
             "required": [
               "name",
-              "inputSchema",
-              "source"
+              "inputSchema"
             ],
             "type": "object"
           }

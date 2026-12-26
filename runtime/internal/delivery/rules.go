@@ -45,9 +45,10 @@ func presentRule(view approvals.RuleView) protocol.Rule {
 }
 
 func presentRuleSpec(value approval.Rule) protocol.RuleSpec {
+	covered := value.Tool()
 	return protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: approvalScopes.mustWire(value.Scope().Kind()), ScopeID: value.Scope().Key()},
-		Tool:      presentToolID(value.Tool(), value.SourceFingerprint()), Subject: presentMatchSubject(value.Tool(), value.Subject()),
+		Tool:      presentToolID(covered), Subject: presentMatchSubject(covered.Ref, value.Subject()),
 		Decision: approvalDecisions.mustWire(value.Decision()), ExpiresAt: value.Stamp().ExpiresAt,
 	}
 }
@@ -99,11 +100,11 @@ func (s *Handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, ou
 	reply := atomicReply(outcome.complete, func(saved approvals.RuleView) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, new(presentRule(saved)))
 	})
-	ref, authority, err := identifyTool(in.Spec.Tool)
+	covered, err := identifyTool(in.Spec.Tool)
 	if err != nil {
 		return err
 	}
-	subject, err := parseMatchSubject(ref, in.Spec.Subject)
+	subject, err := parseMatchSubject(covered.Ref, in.Spec.Subject)
 	if err != nil {
 		return err
 	}
@@ -129,7 +130,7 @@ func (s *Handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, ou
 			return workspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
-	change := approvals.RuleChange{Tool: ref, Authority: authority, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}
+	change := approvals.RuleChange{Tool: covered, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}
 	if in.Replaces != nil {
 		change.Replaces = ruleTarget(*in.Replaces)
 	}

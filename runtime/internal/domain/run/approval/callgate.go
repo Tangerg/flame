@@ -96,7 +96,7 @@ func (t ToolCallInput) Plan() ToolCallPlan {
 func (t ToolCallInput) reviewable(command string) bool {
 	switch t.Tool.SafetyClass() {
 	case tool.SafetyClassWrite:
-		return t.Tool.Kind() == tool.BuiltInKind && t.FileMutation == tool.FileMutationWithinWorkspace
+		return t.FileMutation == tool.FileMutationWithinWorkspace
 	case tool.SafetyClassExec:
 		return command != ""
 	default:
@@ -130,10 +130,10 @@ func (t ToolCallInput) promptCause() PromptCause {
 	case tool.SafetyClassWrite:
 		return PromptWorkspaceWrite
 	case tool.SafetyClassExec:
-		if t.Tool.Kind() == tool.MCPKind {
-			return PromptExternalTool
+		if t.Tool.Source().Kind() == tool.BuiltInKind {
+			return PromptWorkspaceCommand
 		}
-		return PromptWorkspaceCommand
+		return PromptExternalTool
 	case tool.SafetyClassNetwork:
 		return PromptNetworkAccess
 	default:

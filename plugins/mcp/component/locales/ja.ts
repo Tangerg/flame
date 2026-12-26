@@ -4,8 +4,6 @@ export const ja: Record<string, string> = {
   "mcp.search.none": "一致するサーバーはありません",
   "mcp.empty": "MCP サーバーはまだありません",
   "mcp.error.load": "サーバーを読み込めませんでした",
-  "mcp.group.user": "追加したサーバー",
-  "mcp.group.installation": "プラグインのサーバー",
   "mcp.add": "サーバーを追加",
   "mcp.add.more": "ほかの追加方法",
   "mcp.edit": "「{{server}}」を編集",

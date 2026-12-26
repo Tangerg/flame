@@ -329,6 +329,12 @@ func (r *Runtime) SetPluginEnablement(ctx context.Context, request protocol.SetP
 func (r *Runtime) UninstallPlugin(ctx context.Context, request protocol.UninstallPluginRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
 	return r.invoke[protocol.UninstallPluginRequest, *protocol.Removed](ctx, delivery.Name("plugins.uninstall"), request, options)
 }
+func (r *Runtime) ListBackends(ctx context.Context, request protocol.PageQuery) (*protocol.Page[protocol.BackendStatus], error) {
+	return r.invoke[protocol.PageQuery, *protocol.Page[protocol.BackendStatus]](ctx, delivery.Name("backends.list"), request, protocol.CommandOptions{})
+}
+func (r *Runtime) RestartBackend(ctx context.Context, request protocol.RestartBackendRequest, options protocol.CommandOptions) (*protocol.BackendStatus, error) {
+	return r.invoke[protocol.RestartBackendRequest, *protocol.BackendStatus](ctx, delivery.Name("backends.restart"), request, options)
+}
 func (r *Runtime) ListHooks(ctx context.Context, request protocol.WorkspaceRequest) (*protocol.Hooks, error) {
 	return r.invoke[protocol.WorkspaceRequest, *protocol.Hooks](ctx, delivery.Name("hooks.list"), request, protocol.CommandOptions{})
 }

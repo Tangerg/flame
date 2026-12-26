@@ -226,11 +226,7 @@ func resolveCompositionMembers(composition plugin.OrderedComposition, snapshotFo
 		if state != plugin.Available {
 			return nil, fmt.Errorf("%w: composition member is not admitted", plugin.ErrUnavailable)
 		}
-		binding, err := BindContribution(snapshot, contribution)
-		if err != nil {
-			return nil, err
-		}
-		bindings = append(bindings, binding)
+		bindings = append(bindings, BindContribution(snapshot, contribution))
 	}
 	return bindings, nil
 }

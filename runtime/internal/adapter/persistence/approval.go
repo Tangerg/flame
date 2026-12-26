@@ -5,16 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type ApprovalRuleStore struct{ db *database }
@@ -76,13 +71,13 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 		if limit <= 0 || limit > approval.MaximumVisibleRules+1 {
 			return nil, fmt.Errorf("sqlite: list approval rules: invalid limit %d", limit)
 		}
-		rows, err := a.db.connection(ctx).QueryContext(ctx, `SELECT r.id,r.version,r.created_at,r.expires_at,r.selector,r.subject_workspace,r.scope, r.scope_key, r.tool_kind, r.tool_name, s.origin, s.installation_id, s.name,
-		        r.source_fingerprint, r.subject_type, r.subject, r.decision
-		   FROM approval_rules r LEFT JOIN mcp_sources s ON s.id = r.mcp_source
-		 WHERE r.session_id = ?
-		    OR (r.scope = 'workspace' AND ? <> '' AND r.scope_key = ?)
-		    OR r.scope = 'global'
-		 ORDER BY r.scope, r.scope_key, r.tool_kind, s.origin <> 'user', s.installation_id, s.name, r.tool_name, r.subject_type, r.subject, r.id
+		rows, err := a.db.connection(ctx).QueryContext(ctx, `SELECT id, version, created_at, expires_at, selector, subject_workspace, scope, scope_key,
+		        tool_kind, tool_source, tool_name, tool_authority, subject_type, subject, decision
+		   FROM approval_rules
+		 WHERE session_id = ?
+		    OR (scope = 'workspace' AND ? <> '' AND scope_key = ?)
+		    OR scope = 'global'
+		 ORDER BY scope, scope_key, tool_kind, tool_source, tool_name, subject_type, subject, id
 		 LIMIT ?`, sessionID, workspaceID, workspaceID, limit)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: list approval rules: %w", err)
@@ -90,20 +85,16 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 		defer rows.Close()
 		var out []approval.Rule
 		for rows.Next() {
-			var created, expires, selector, scope, scopeKey, decision, kind, name, fingerprint string
+			var created, expires, selector, scope, scopeKey, decision, source, name string
 			var stamp approval.RuleStamp
 			var subject approval.Subject
-			var source storedMCPSource
-			if err := rows.Scan(&stamp.ID, &stamp.Version, &created, &expires, &selector, &subject.WorkspaceID, &scope, &scopeKey, &kind, &name, &source.origin, &source.installation, &source.name, &fingerprint, &subject.Type, &subject.Value, &decision); err != nil {
+			var kind tool.SourceKind
+			var covered tool.Identity
+			if err := rows.Scan(&stamp.ID, &stamp.Version, &created, &expires, &selector, &subject.WorkspaceID, &scope, &scopeKey, &kind, &source, &name, &covered.Authority, &subject.Type, &subject.Value, &decision); err != nil {
 				return nil, fmt.Errorf("sqlite: scan approval rule: %w", err)
 			}
-			ref, err := decodeRuleTool(kind, name, source)
-			if err != nil {
+			if covered.Ref, err = tool.Restore(kind, source, name); err != nil {
 				return nil, fmt.Errorf("sqlite: decode approval rule %q tool: %w", stamp.ID, err)
-			}
-			var digest framevalue.Digest
-			if err := digest.UnmarshalText([]byte(fingerprint)); err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q fingerprint: %w", stamp.ID, err)
 			}
 			ruleScope, err := approval.RestoreRuleScope(approval.Scope(scope), scopeKey)
 			if err != nil {
@@ -119,7 +110,7 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 					return nil, fmt.Errorf("sqlite: invalid approval expiry: %w", err)
 				}
 			}
-			r, err := approval.NewRule(stamp, ruleScope, ref, digest, subject, approval.Decision(decision))
+			r, err := approval.NewRule(stamp, ruleScope, covered, subject, approval.Decision(decision))
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", stamp.ID, err)
 			}
@@ -148,10 +139,6 @@ func (a *ApprovalRuleStore) DeleteSession(ctx context.Context, sessionID identit
 }
 
 func approvalRulesSchema() string {
-	kinds := make([]string, 0, len(tool.RefKinds()))
-	for _, kind := range tool.RefKinds() {
-		kinds = append(kinds, string(kind))
-	}
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS approval_rules (
  id TEXT PRIMARY KEY,
  version TEXT NOT NULL,
@@ -159,74 +146,31 @@ func approvalRulesSchema() string {
  expires_at TEXT NOT NULL,
  selector TEXT NOT NULL UNIQUE,
  subject_workspace TEXT NOT NULL,
- scope TEXT NOT NULL CHECK (scope IN (%[1]s)),
+ scope TEXT NOT NULL CHECK (%[1]s),
  scope_key TEXT NOT NULL DEFAULT '',
- session_id TEXT GENERATED ALWAYS AS (CASE WHEN scope = '%[5]s' THEN scope_key END)
+ session_id TEXT GENERATED ALWAYS AS (CASE WHEN scope = '%[2]s' THEN scope_key END)
     VIRTUAL REFERENCES sessions(id) ON DELETE CASCADE,
- tool_kind TEXT NOT NULL CHECK (tool_kind IN (%[2]s)),
- tool_name TEXT NOT NULL CHECK (tool_name <> ''),
- mcp_source INTEGER REFERENCES mcp_sources(id) ON DELETE CASCADE,
- source_fingerprint TEXT NOT NULL,
+ %[4]s,
+ tool_authority TEXT NOT NULL,
  subject_type TEXT NOT NULL CHECK (subject_type IN ('all','exact','glob')),
  subject TEXT NOT NULL,
  decision TEXT NOT NULL CHECK (decision IN ('allow','deny')),
  CHECK ((scope = '%[3]s') = (scope_key = '')),
- CHECK ((subject_type = 'all' AND subject = '') OR (subject_type <> 'all' AND subject <> '')),
- CHECK ((tool_kind = '%[4]s') = (mcp_source IS NOT NULL))
-)`, sqlValues(string(approval.ScopeSession), string(approval.ScopeWorkspace), string(approval.ScopeGlobal)), sqlValues(kinds...), approval.ScopeGlobal, tool.MCPKind, approval.ScopeSession)
+ CHECK ((subject_type = 'all' AND subject = '') OR (subject_type <> 'all' AND subject <> ''))
+)`, oneOf("scope", approval.ScopeSession, approval.ScopeWorkspace, approval.ScopeGlobal), approval.ScopeSession, approval.ScopeGlobal, toolColumns())
 }
 
 const putApprovalRuleSQL = `INSERT INTO approval_rules
- (id,scope,scope_key,tool_kind,tool_name,mcp_source,source_fingerprint,subject_type,subject,decision,version,created_at,expires_at,selector,subject_workspace)
- VALUES (?,?,?,?,?,` + mcpSourceIDQuery + `,?,?,?,?,?,?,?,?,?)`
+ (id,scope,scope_key,tool_kind,tool_source,tool_name,tool_authority,subject_type,subject,decision,version,created_at,expires_at,selector,subject_workspace)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 
 func approvalRuleArgs(r approval.Rule) []any {
-	ref := r.Tool()
-	args := []any{r.ID(), string(r.Scope().Kind()), r.Scope().Key(), string(ref.Kind())}
-	var source []any
-	switch ref.Kind() {
-	case tool.BuiltInKind:
-		name, _ := ref.BuiltIn()
-		args = append(args, string(name))
-		source = noMCPSource()
-	case tool.MCPKind:
-		server, remote, _ := ref.MCP()
-		args = append(args, remote.String())
-		source = mcpSourceArgs(server)
-	}
-	args = append(args, source...)
-	subject := r.Subject()
+	covered, subject := r.Tool(), r.Subject()
 	stamp := r.Stamp()
 	var expires string
 	if !stamp.ExpiresAt.IsZero() {
 		expires = stamp.ExpiresAt.UTC().Format(time.RFC3339Nano)
 	}
-	return append(args, r.SourceFingerprint().String(), string(subject.Type), subject.Value, string(r.Decision()), stamp.Version, stamp.CreatedAt.UTC().Format(time.RFC3339Nano), expires, r.Selector(), subject.WorkspaceID)
-}
-
-func decodeRuleTool(kind, name string, source storedMCPSource) (tool.Ref, error) {
-	switch tool.RefKind(kind) {
-	case tool.BuiltInKind:
-		return tool.BuiltIn(builtincontract.Name(name))
-	case tool.MCPKind:
-		server, err := source.id()
-		if err != nil {
-			return tool.Ref{}, err
-		}
-		remote, err := mcpserver.ParseRemoteToolName(name)
-		if err != nil {
-			return tool.Ref{}, err
-		}
-		return tool.MCP(server, remote)
-	default:
-		return tool.Ref{}, fmt.Errorf("sqlite: unknown tool kind %q", kind)
-	}
-}
-
-func sqlValues(values ...string) string {
-	quoted := make([]string, len(values))
-	for index, value := range values {
-		quoted[index] = "'" + strings.ReplaceAll(value, "'", "''") + "'"
-	}
-	return strings.Join(quoted, ", ")
+	args := append([]any{r.ID(), string(r.Scope().Kind()), r.Scope().Key()}, toolArgs(covered.Ref)...)
+	return append(args, covered.Authority, string(subject.Type), subject.Value, string(r.Decision()), stamp.Version, stamp.CreatedAt.UTC().Format(time.RFC3339Nano), expires, r.Selector(), subject.WorkspaceID)
 }

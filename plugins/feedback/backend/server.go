@@ -48,7 +48,6 @@ func newUnit(db framesqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "feedback",
 		Contributions: map[string]*plugincontract.Capability{"feedback": contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{"feedback": {prepare}}, Receipts: pluginstorage.Receipts(db)}, nil

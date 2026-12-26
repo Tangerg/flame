@@ -37,12 +37,12 @@ type connectorStore interface {
 	PendingAuthorizationStarts(context.Context) ([]mcpapp.PendingAuthorizationStart, error)
 	CompleteAuthorizationStart(context.Context, mcpapp.PendingAuthorizationStart, bool, []byte) error
 	AuthorizationRoute(context.Context, mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationRoute, bool, error)
-	LatestAuthorizations(context.Context, plugin.BindingChoice, string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error)
+	LatestAuthorizations(context.Context, plugin.BindingChoice, string) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error)
 	AuthorizationConnectors(context.Context) ([]plugin.BindingChoice, error)
 	RecordAuthorizationFinish(context.Context, mcpapp.AuthorizationFinish) error
 	PendingAuthorizationFinishes(context.Context) ([]mcpapp.PendingAuthorizationFinish, error)
 	CompleteAuthorizationFinish(context.Context, mcpapp.AuthorizationAttemptID) error
-	OpenGrant(context.Context, identity.InstallationID, mcpserver.ServerName, string) (mcpapp.LaunchGrant, bool, error)
+	OpenGrant(context.Context, identity.InstallationID, mcpserver.Name, string) (mcpapp.LaunchGrant, bool, error)
 }
 
 type ConnectorReceipts struct {
@@ -50,7 +50,8 @@ type ConnectorReceipts struct {
 	Authorization func(mcpapp.AuthorizationAttempt, error) ([]byte, error)
 }
 
-type ExternalConnector struct {
+// Connector reaches the plugin that keeps the servers which the user connected.
+type Connector struct {
 	publish           invalidation.Publish
 	authorizationMu   sync.Mutex
 	recovered         map[plugin.BindingChoice]string
@@ -65,15 +66,15 @@ type ExternalConnector struct {
 	authorizationWork chan struct{}
 }
 
-func NewExternalConnector(host framehost.Host, backends *backend.Backends, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*ExternalConnector, error) {
+func NewConnector(host framehost.Host, backends *backend.Backends, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*Connector, error) {
 	if !host.Valid() || backends == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil || publish == nil {
-		return nil, errors.New("external mcp: backends, stores, receipts and invalidation publisher are required")
+		return nil, errors.New("mcp: the connector requires backends, stores, receipts and an invalidation publisher")
 	}
 	m, err := connectormcp.NewMethods()
 	if err != nil {
 		return nil, err
 	}
-	connector := &ExternalConnector{
+	connector := &Connector{
 		recovered:         make(map[plugin.BindingChoice]string),
 		host:              host,
 		backends:          backends,
@@ -89,7 +90,7 @@ func NewExternalConnector(host framehost.Host, backends *backend.Backends, insta
 	return connector, nil
 }
 
-func (c *ExternalConnector) RestoreCommands(ctx context.Context) error {
+func (c *Connector) RestoreCommands(ctx context.Context) error {
 	return errors.Join(
 		c.deliverAuthorizationFinishes(ctx),
 		c.restoreDirectoryChanges(ctx),
@@ -104,12 +105,12 @@ type connectorUse struct {
 	lease  *backend.Lease
 }
 
-func (c *ExternalConnector) selected(ctx context.Context) (plugins.RoleResolution, error) {
+func (c *Connector) resolve(ctx context.Context) (plugins.RoleResolution, error) {
 	return plugins.ResolveRole(ctx, c.host, c.installations, c.selections, c.methods.Contract, wire.Reference)
 }
 
-func (c *ExternalConnector) acquire(ctx context.Context) (*connectorUse, error) {
-	resolved, err := c.selected(ctx)
+func (c *Connector) acquire(ctx context.Context) (*connectorUse, error) {
+	resolved, err := c.resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +119,7 @@ func (c *ExternalConnector) acquire(ctx context.Context) (*connectorUse, error) 
 
 // The connector keeps its directory, attempts and receipts across releases, so
 // whichever release its installation runs settles a retained command.
-func (c *ExternalConnector) acquireOriginal(ctx context.Context, connector plugin.BindingChoice) (*connectorUse, error) {
+func (c *Connector) acquireOriginal(ctx context.Context, connector plugin.BindingChoice) (*connectorUse, error) {
 	resolved, err := plugins.ResolveChoice(ctx, c.host, c.installations, c.methods.Contract, connector)
 	if err != nil {
 		return nil, err
@@ -126,7 +127,7 @@ func (c *ExternalConnector) acquireOriginal(ctx context.Context, connector plugi
 	return c.open(ctx, resolved)
 }
 
-func (c *ExternalConnector) open(ctx context.Context, resolved plugins.RoleResolution) (*connectorUse, error) {
+func (c *Connector) open(ctx context.Context, resolved plugins.RoleResolution) (*connectorUse, error) {
 	binding, err := resolved.Required()
 	if err != nil {
 		return nil, err
@@ -139,7 +140,7 @@ func (c *ExternalConnector) open(ctx context.Context, resolved plugins.RoleResol
 }
 
 func (u *connectorUse) invocation(ctx context.Context) (framecall.Invocation, error) {
-	return operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: u.source.InstallationID().String()})
+	return operation.Capture(ctx, plugin.InstallationTarget(u.source.InstallationID))
 }
 
 func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.TypedMethod[P, R], input P) (R, error) {
@@ -157,14 +158,14 @@ func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.Type
 	return backend.Invoke(ctx, u.lease, u.source.ContributionID, m, input)
 }
 
-func (c *ExternalConnector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {
+func (c *Connector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {
 	directory, err := connectorQuery(ctx, u, c.methods.List, wire.Selector{Name: name})
 	if err != nil {
 		return wire.Directory{}, err
 	}
-	seen := make(map[mcpserver.ServerName]struct{}, len(directory.Entries))
+	seen := make(map[mcpserver.Name]struct{}, len(directory.Entries))
 	for _, entry := range directory.Entries {
-		identity, err := mcpserver.ParseServerName(entry.Name)
+		identity, err := mcpserver.ParseName(entry.Name)
 		if err != nil {
 			return wire.Directory{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
 		}
@@ -179,29 +180,25 @@ func (c *ExternalConnector) entries(ctx context.Context, u *connectorUse, name s
 	return directory, nil
 }
 
-func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e wire.Entry) (mcpserver.Server, error) {
-	name, err := mcpserver.ParseServerName(e.Name)
+func (c *Connector) materialize(ctx context.Context, u *connectorUse, e wire.Entry) (mcpserver.Server, error) {
+	name, err := mcpserver.ParseName(e.Name)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	grant, found, err := c.vault.OpenGrant(ctx, u.source.InstallationID(), name, e.LaunchGrant)
+	grant, found, err := c.vault.OpenGrant(ctx, u.source.InstallationID, name, e.LaunchGrant)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
 	if !found {
-		return mcpserver.Server{}, fmt.Errorf("%w: external transport grant is unavailable", mcpapp.ErrInvalidServerConfiguration)
+		return mcpserver.Server{}, fmt.Errorf("%w: %s has no launch grant", mcpapp.ErrInvalidServerConfiguration, name)
 	}
 	if grant.Proposal != nil {
 		if err := c.verifyGrant(ctx, u, *grant.Proposal, e.LaunchGrant, e.Revision); err != nil {
 			return mcpserver.Server{}, err
 		}
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
-	if err != nil {
-		return mcpserver.Server{}, err
-	}
 	s := mcpserver.Server{
-		DirectoryRevision: e.Revision, Name: name, Source: source, Connection: grant.Connection,
+		DirectoryRevision: e.Revision, Name: name, Connector: u.source.InstallationID, Connection: grant.Connection,
 		Enabled: e.Enabled, Description: e.Description, HandshakeMS: e.HandshakeMS,
 	}
 	if err := s.Validate(); err != nil {
@@ -212,8 +209,8 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 
 // use reads from the connector. Without one there are no servers to read. A
 // failed release is reported with the operation's own result.
-func (c *ExternalConnector) use(ctx context.Context, operate func(*connectorUse) error) (err error) {
-	resolved, err := c.selected(ctx)
+func (c *Connector) use(ctx context.Context, operate func(*connectorUse) error) (err error) {
+	resolved, err := c.resolve(ctx)
 	if err != nil || resolved.Availability != plugin.Available {
 		return err
 	}
@@ -225,7 +222,7 @@ func (c *ExternalConnector) use(ctx context.Context, operate func(*connectorUse)
 	return operate(u)
 }
 
-func (c *ExternalConnector) List(ctx context.Context) ([]mcpserver.Server, error) {
+func (c *Connector) List(ctx context.Context) ([]mcpserver.Server, error) {
 	var servers []mcpserver.Server
 	if err := c.use(ctx, func(u *connectorUse) error {
 		d, err := c.entries(ctx, u, "")
@@ -247,7 +244,7 @@ func (c *ExternalConnector) List(ctx context.Context) ([]mcpserver.Server, error
 	return servers, nil
 }
 
-func (c *ExternalConnector) Get(ctx context.Context, name mcpserver.ServerName) (mcpserver.Server, bool, error) {
+func (c *Connector) Get(ctx context.Context, name mcpserver.Name) (mcpserver.Server, bool, error) {
 	var server mcpserver.Server
 	found := false
 	err := c.use(ctx, func(u *connectorUse) error {
@@ -262,7 +259,7 @@ func (c *ExternalConnector) Get(ctx context.Context, name mcpserver.ServerName) 
 	return server, found && err == nil, err
 }
 
-func (c *ExternalConnector) find(ctx context.Context, u *connectorUse, name mcpserver.ServerName) (wire.Entry, bool, error) {
+func (c *Connector) find(ctx context.Context, u *connectorUse, name mcpserver.Name) (wire.Entry, bool, error) {
 	d, err := c.entries(ctx, u, name.String())
 	if err != nil || len(d.Entries) == 0 {
 		return wire.Entry{}, false, err
@@ -270,25 +267,13 @@ func (c *ExternalConnector) find(ctx context.Context, u *connectorUse, name mcps
 	return d.Entries[0], true, nil
 }
 
-func (c *ExternalConnector) Affected(ctx context.Context, servers []mcpserver.ID) (bool, error) {
-	if len(servers) == 0 {
-		return false, nil
-	}
+// Selected reports whether the user chose this plugin to keep the servers.
+func (c *Connector) Selected(ctx context.Context, installation identity.InstallationID) (bool, error) {
 	selection, configured, err := c.selections.Get(ctx, wire.Reference)
-	if err != nil || !configured {
-		return false, err
-	}
-	selected := selection.Snapshot().Choice.Installation
-	for _, s := range servers {
-		id, ok := s.Origin().Installation()
-		if ok && id == selected {
-			return true, nil
-		}
-	}
-	return false, nil
+	return configured && selection.Snapshot().Choice.Installation == installation, err
 }
 
-func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *connectorUse) error {
+func (c *Connector) recoverAuthorizationEpoch(ctx context.Context, u *connectorUse) error {
 	c.authorizationMu.Lock()
 	defer c.authorizationMu.Unlock()
 	connector := u.source.Choice()
@@ -319,4 +304,4 @@ func (c *ExternalConnector) recoverAuthorizationEpoch(ctx context.Context, u *co
 	return nil
 }
 
-func (c *ExternalConnector) Invalidate() { epoch := rand.Text(); c.epoch.Store(&epoch) }
+func (c *Connector) Invalidate() { epoch := rand.Text(); c.epoch.Store(&epoch) }

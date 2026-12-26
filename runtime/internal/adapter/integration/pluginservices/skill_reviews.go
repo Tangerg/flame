@@ -240,7 +240,7 @@ func (s *SkillGovernance) Approve(ctx context.Context, target workspace.SkillRev
 func (s *SkillGovernance) decide(ctx context.Context, review workspace.SkillReview, method frame.TypedMethod[skillprovider.ReviewRef, struct{}]) error {
 	name := method.Method().Name()
 	ctx = operation.Bind(ctx, name, operation.Identity(ctx))
-	caller, err := operation.Capture(ctx, installationTarget(review.Author.Installation))
+	caller, err := operation.Capture(ctx, plugin.InstallationTarget(review.Author.Installation))
 	if err != nil {
 		return err
 	}

@@ -20,13 +20,12 @@ export interface OfferedTool extends Tool {
 }
 
 export async function readTools(
-  { tools, rules, mcp, plugins }: Runtime,
+  { tools, rules, plugins }: Runtime,
   signal: AbortSignal,
 ): Promise<OfferedTool[]> {
-  const [listed, decisions, servers, installations] = await Promise.all([
+  const [listed, decisions, installations] = await Promise.all([
     tools.list({}, signal).autoPagingToArray(),
     rules.list({}, signal).autoPagingToArray(),
-    mcp.servers({}, signal).autoPagingToArray(),
     plugins.list({}, signal).autoPagingToArray(),
   ]);
   const decided = new Map(
@@ -36,27 +35,30 @@ export async function readTools(
       )
       .map((rule) => [canonicalJSON(rule.tool), rule]),
   );
-  const installed = new Map(
+  const installed = new Map<string, Source>(
     installations.map(({ id, selected: { title, localizedTitles } }) => [
       id,
-      { id, kind: "plugin", title, localizedTitles } satisfies Source,
+      { id, kind: "plugin", title, localizedTitles },
     ]),
   );
-  const sources = new Map<string, Source | undefined>(
-    servers.map(({ id, name, release }) => [
-      id,
-      release
-        ? installed.get(release.installationId)
-        : { id, kind: "server", title: name },
-    ]),
-  );
+  const servers = new Map<string, Source>();
+  const sourceOf = ({ identity }: Tool) => {
+    if (identity.origin === "builtin") return undefined;
+    if (identity.origin === "plugin")
+      return installed.get(identity.installationId);
+    const { server } = identity;
+    const known = servers.get(server);
+    if (known) return known;
+    const source = { id: server, kind: "server", title: server } as const;
+    servers.set(server, source);
+    return source;
+  };
   return listed.flatMap((tool) => {
-    const { identity } = tool;
-    const source =
-      identity.origin === "mcp" ? sources.get(identity.serverId) : undefined;
-    // One that has just connected is named by the read that follows.
+    const source = sourceOf(tool);
+    // A plugin that was just installed is named by the read that follows.
     if (!source) return [];
-    return [{ ...tool, source, rule: decided.get(canonicalJSON(identity)) }];
+    const rule = decided.get(canonicalJSON(tool.identity));
+    return [{ ...tool, source, rule }];
   });
 }
 

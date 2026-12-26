@@ -58,7 +58,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	fault := newLostOpeningFault()
 	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	makeRequest := installedCapabilityRequests(t, installed, "filewatch-operations")
 	wait := func(phase string, check func() bool) {
 		t.Helper()
@@ -172,7 +172,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		t.Fatal("the Run must receive the original rule and observed paths without file contents")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	wait("recover the original destination after restart", func() bool { values := events(); return len(values) == 1 && values[0].Destination != nil })
 	values := events()
 	settled := capture(values[0].Id)
@@ -220,7 +220,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 func TestFilewatchEndsAnObservationWhoseSessionIsGone(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	operation := installedCapabilityRequests(t, installed, "filewatch-operations")
 	changes := protocol.Topic{Name: protocol.TopicContribution, Source: new(installed.source("filewatch-operations"))}
 	status := func(context.Context) (*testsupport.FilewatchStatusV1Output, error) {

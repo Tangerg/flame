@@ -10,8 +10,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 var (
@@ -137,34 +135,30 @@ type RuleStamp struct {
 type Rule struct {
 	stamp    RuleStamp
 	scope    RuleScope
-	tool     tool.Ref
-	source   framevalue.Digest
+	tool     tool.Identity
 	subject  Subject
 	decision Decision
 }
 
-func (r Rule) Scope() RuleScope                     { return r.scope }
-func (r Rule) Tool() tool.Ref                       { return r.tool }
-func (r Rule) SourceFingerprint() framevalue.Digest { return r.source }
-func (r Rule) Subject() Subject                     { return r.subject }
-func (r Rule) Decision() Decision                   { return r.decision }
+func (r Rule) Scope() RuleScope    { return r.scope }
+func (r Rule) Tool() tool.Identity { return r.tool }
+func (r Rule) Subject() Subject    { return r.subject }
+func (r Rule) Decision() Decision  { return r.decision }
 
 type Query struct {
-	At                time.Time
-	SessionID         identity.SessionID
-	WorkspaceID       string
-	Tool              tool.Ref
-	SourceFingerprint framevalue.Digest
+	At          time.Time
+	SessionID   identity.SessionID
+	WorkspaceID string
+	Tool        tool.Identity
 	// Empty only for a declaration without arguments. Only whole-tool rules apply.
 	Subject string
 }
 
 type RememberRequest struct {
-	Scope             Scope
-	SessionID         identity.SessionID
-	WorkspaceID       string
-	Tool              tool.Ref
-	SourceFingerprint framevalue.Digest
-	Arguments         tool.Arguments
-	Decision          Decision
+	Scope       Scope
+	SessionID   identity.SessionID
+	WorkspaceID string
+	Tool        tool.Identity
+	Arguments   tool.Arguments
+	Decision    Decision
 }

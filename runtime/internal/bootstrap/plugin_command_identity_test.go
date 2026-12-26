@@ -12,8 +12,7 @@ import (
 func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.T) {
 	runtime := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(runtime, reviewExamplePackage(t))
-	server := installedServerKey(installed.ID, "reviews")
-	runtime.awaitTools(server, toolCount(3))
+	runtime.awaitTools(installed.ID, toolCount(3))
 	initial := readReview(runtime, installed)
 	resolved := initial
 	resolved.Revision, resolved.Status = 2, "resolved"

@@ -9,6 +9,7 @@ import type {
   ConfigurePluginRequest,
   PluginInput,
   PluginInputState,
+  PluginSkill,
   SecretEdit,
 } from "@flame/runtime-client/wire";
 import {
@@ -40,16 +41,12 @@ const styles = stylex.create({
   },
 });
 
-type ConfigurationChanges = Required<Pick<ConfigurePluginRequest, "inputs" | "servers" | "skills">>;
+type ConfigurationChanges = Required<Pick<ConfigurePluginRequest, "inputs" | "skills">>;
 
 type ConfigurationDraft =
   { kind: "form"; changes: ConfigurationChanges } | { kind: "json"; source: string };
 
-const emptyChanges: ConfigurationChanges = {
-  inputs: {},
-  servers: {},
-  skills: {},
-};
+const emptyChanges: ConfigurationChanges = { inputs: {}, skills: {} };
 
 function configureRequest(
   installation: InstalledPackage,
@@ -98,8 +95,7 @@ function readJsonChanges(
   const release = installation.release;
   const declarations = [
     ["inputs", release.inputs.map(({ id }) => id)],
-    ["servers", release.servers.map(({ id }) => id)],
-    ["skills", release.skills.map(({ id }) => id)],
+    ["skills", release.skills.map(({ name }) => name)],
   ] as const;
   for (const [group, names] of declarations) {
     const unknown = Object.keys(request[group] ?? {}).find((name) => !names.includes(name));
@@ -156,7 +152,7 @@ export function PluginSettingsDialog({
   const form = draft.kind === "form" ? draft.changes : undefined;
   const json = draft.kind === "json" ? draft : undefined;
 
-  const isMixed = !enables && release.servers.length + release.skills.length > 0;
+  const isMixed = !enables && release.skills.length > 0;
 
   const invalidInputs = new Set<string>();
   for (const [name, change] of Object.entries(form?.inputs ?? {})) {
@@ -187,8 +183,8 @@ export function PluginSettingsDialog({
     }
     const request = readJson(json.source);
     if (!request) return;
-    const { inputs = {}, servers = {}, skills = {} } = request;
-    changeForm({ inputs, servers, skills });
+    const { inputs = {}, skills = {} } = request;
+    changeForm({ inputs, skills });
   }
 
   const fields = (form: ConfigurationChanges) =>
@@ -241,17 +237,8 @@ export function PluginSettingsDialog({
             {release.inputs.length > 0 && (
               <FormSection title={t("plugins.contents.settings")}>{fields(form)}</FormSection>
             )}
-            <ComponentSwitches
-              title={t("plugins.contents.programs")}
-              components={release.servers}
-              disabledNames={installation.disabledServers}
-              changes={form.servers}
-              busy={isHeld}
-              onChange={(servers) => changeForm({ ...form, servers })}
-            />
-            <ComponentSwitches
-              title={t("plugins.contents.skills")}
-              components={release.skills}
+            <SkillSwitches
+              skills={release.skills}
               disabledNames={installation.disabledSkills}
               changes={form.skills}
               busy={isHeld}
@@ -361,25 +348,23 @@ function ConfigurationInput({
   );
 }
 
-function ComponentSwitches({
-  title,
-  components,
+function SkillSwitches({
+  skills,
   disabledNames,
   changes,
   busy,
   onChange,
 }: {
-  title: string;
-  components: readonly { id: string }[];
+  skills: readonly PluginSkill[];
   disabledNames: readonly string[];
   changes: Readonly<Record<string, boolean>>;
   busy: boolean;
   onChange(changes: Readonly<Record<string, boolean>>): void;
 }) {
-  if (components.length === 0) return null;
+  const t = useT();
   return (
-    <FormSection title={title}>
-      {components.map(({ id: name }) => {
+    <FormSection title={t("plugins.contents.skills")}>
+      {skills.map(({ name }) => {
         const enabled = !disabledNames.includes(name);
         const change = getChange(changes, name);
         return (

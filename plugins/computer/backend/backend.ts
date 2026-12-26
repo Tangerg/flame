@@ -25,7 +25,6 @@ export function createBackend(
   const config = configuration(environment, data);
   const contract = new Capability(descriptor);
   const backend = new Backend({
-    name: "computer",
     toolSummary:
       "Operate desktop apps and browsers in a computer session opened by the user.",
   });
@@ -111,7 +110,7 @@ export function createBackend(
 
   backend.queryTool(
     {
-      name: "context",
+      name: "computer_context",
       title: "Read computer session details",
       description:
         "Read the active computer session, control instructions and available JavaScript APIs.\n\n" +
@@ -153,7 +152,7 @@ export function createBackend(
   };
   for (const { name, tool, title, description, args } of [
     {
-      name: "js",
+      name: "computer_js",
       tool: "js",
       title: "Control the computer",
       description:
@@ -167,7 +166,7 @@ export function createBackend(
         ),
     },
     {
-      name: "reset",
+      name: "computer_reset",
       tool: "js_reset",
       title: "Reset the JavaScript worker",
       description:

@@ -197,32 +197,27 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 
 func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
 	a := row.Request.Approval
-	ref := presentToolID(a.Tool, a.SourceFingerprint)
-	target := protocol.Ref{Type: "Workspace", ID: row.Set.WorkspaceID}
-	if ref.ServerID != "" {
-		target = protocol.Ref{Type: "MCPServer", ID: ref.ServerID}
-	}
-	if target.ID == "" {
-		target = protocol.Ref{Type: "Session", ID: row.Set.Root.SessionID().String()}
-	}
-	label := toolTarget(a.Tool, a.Tool.PublishedName(a.QualifiedName), args)
+	id := presentToolID(a.Tool)
+	label := toolTarget(a.Tool.Ref, a.Name, args)
 	cause := a.Risk(args)
 	level := protocol.RiskLevel(cause.Risk())
 	if cause == approval.PromptCatastrophicCommand {
 		level = protocol.RiskCritical
 	}
-	risk := protocol.Risk{Level: level, Reasons: []string{string(cause)}, Reversible: a.Tool.SafetyClass() == tool.SafetyClassSafe}
-	digest := identity.DigestStrings("proposal", row.Request.Item.ID().String(), ref.Fingerprint, row.Set.WorkspaceID, target.Type, target.ID, label, a.InputSchema, args.Canonical(), string(a.Tool.SafetyClass()), string(cause))
-	return protocol.Proposal{Tool: ref, Title: a.Title, Target: target, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Schema: jsontext.Value(a.InputSchema), Digest: digest.String(), Risk: risk, Effects: []string{string(a.Tool.SafetyClass())}}
+	digest := identity.DigestStrings("proposal", row.Request.Item.ID().String(), a.Tool.Ref.String(), id.Fingerprint, row.Set.WorkspaceID, label, a.InputSchema, args.Canonical(), string(cause))
+	return protocol.Proposal{
+		Tool: id, Title: a.Title, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Digest: digest.String(),
+		Risk: protocol.Risk{Level: level, Reasons: []string{string(cause)}},
+	}
 }
 
 func rememberChoices(policy *approvals.RuntimePolicy, row sessions.RequestRow, args tool.Arguments, digest string) ([]protocol.RememberChoice, error) {
 	a := row.Request.Approval
-	value, err := a.Tool.ApprovalSubject(args)
+	value, err := a.Tool.Ref.ApprovalSubject(args)
 	if err != nil {
 		return []protocol.RememberChoice{}, nil
 	}
-	subject := policy.InvocationSubject(a.Tool, row.Set.WorkspaceID, value)
+	subject := policy.InvocationSubject(a.Tool.Ref, row.Set.WorkspaceID, value)
 	var choices []protocol.RememberChoice
 	for _, scope := range []approval.Scope{approval.ScopeSession, approval.ScopeWorkspace, approval.ScopeGlobal} {
 		if scope == approval.ScopeWorkspace && row.Set.WorkspaceID == "" {
@@ -235,7 +230,7 @@ func rememberChoices(policy *approvals.RuntimePolicy, row sessions.RequestRow, a
 		choices = append(choices, protocol.RememberChoice{
 			ID:        identity.DigestStrings("remember", digest, string(scope), target.Key()).String(),
 			RuleScope: protocol.RuleScope{Scope: approvalScopes.mustWire(target.Kind()), ScopeID: target.Key()},
-			Subject:   presentMatchSubject(a.Tool, subject), Label: string(scope), RequiresExplicitConsent: scope != approval.ScopeSession,
+			Subject:   presentMatchSubject(a.Tool.Ref, subject), Label: string(scope), RequiresExplicitConsent: scope != approval.ScopeSession,
 		})
 	}
 	return choices, nil

@@ -7,14 +7,14 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -23,7 +23,7 @@ import (
 
 var (
 	errClosed       = fmt.Errorf("%w: the backends of this Runtime are closed", plugin.ErrUnavailable)
-	errOtherRelease = fmt.Errorf("%w: the backend runs another release", plugin.ErrStale)
+	errOtherRelease = fmt.Errorf("%w: the plugin runs another one now", plugin.ErrStale)
 )
 
 type pluginCatalog interface {
@@ -31,9 +31,8 @@ type pluginCatalog interface {
 }
 
 type Config struct {
-	Host     framehost.Host
-	Catalog  pluginCatalog
-	Packages installedPackages
+	Host    framehost.Host
+	Catalog pluginCatalog
 	// Processes is the driver that the Host starts backends with.
 	Processes *Processes
 	Grants    *Grants
@@ -45,10 +44,10 @@ type Config struct {
 	Publish            invalidation.Publish
 }
 
-// Backends owns the running instance of each installed backend, its connection
-// status and its Tool catalog. The installed plugins and the user's choices
-// between them decide which backends run and with what. Frame owns the process
-// of an instance and its retirement.
+// Backends owns the running instance of each installed backend, its state and
+// its Tool catalog. The installed plugins and the user's choices between them
+// decide which backends run and with what. Frame owns the process of an instance
+// and its retirement.
 type Backends struct {
 	config Config
 
@@ -60,7 +59,7 @@ type Backends struct {
 	scope   framehost.ScopeGrant
 
 	mu       sync.Mutex
-	entries  map[mcpserver.ID]*entry
+	entries  map[identity.InstallationID]*entry
 	sink     func([]Tool) bool
 	closed   bool
 	attempts sync.WaitGroup
@@ -70,12 +69,12 @@ type Backends struct {
 // entry outlives what its backend runs, so that a new attempt can wait until
 // the last one has left the slot.
 type entry struct {
-	id mcpserver.ID
+	id identity.InstallationID
 	// attempt is the last one, which can have ended. A live instance and a
 	// failure both stem from it.
 	attempt *attempt
 	live    *instance
-	failure mcpserver.ConnectionFailure
+	failed  bool
 	// answers are the client reads that find their source here. An ended
 	// instance keeps them: a call starts its successor.
 	answers []invalidation.Resource
@@ -83,28 +82,39 @@ type entry struct {
 	refused bool
 }
 
-func (e *entry) connecting() bool { return e.attempt != nil && !e.attempt.over }
+func (e *entry) starting() bool { return e.attempt != nil && !e.attempt.over }
 
-func (e *entry) idle() bool { return e.live == nil && e.failure == "" && !e.connecting() }
+func (e *entry) state() plugins.BackendState {
+	switch {
+	case e.live != nil:
+		return plugins.BackendRunning
+	case e.starting():
+		return plugins.BackendStarting
+	case e.failed:
+		return plugins.BackendFailed
+	default:
+		return plugins.BackendIdle
+	}
+}
 
 // withdrawLocked ends the running attempt and returns the live instance, which
 // the caller retires outside the lock.
 func (e *entry) withdrawLocked() *instance {
-	if e.connecting() {
+	if e.starting() {
 		e.attempt.over = true
 		e.attempt.cancel()
 	}
 	live := e.live
-	e.live, e.failure = nil, ""
+	e.live, e.failed = nil, false
 	return live
 }
 
 func NewBackends(config Config) (*Backends, error) {
-	if !config.Host.Valid() || lo.IsNil(config.Catalog) || lo.IsNil(config.Packages) || config.Processes == nil || config.Grants == nil ||
+	if !config.Host.Valid() || lo.IsNil(config.Catalog) || config.Processes == nil || config.Grants == nil ||
 		!config.Lifetime.Valid() || config.Ready == nil || config.SelectionResources == nil || config.Publish == nil {
-		return nil, errors.New("backend: backends require the Frame host, plugin catalog, packages, processes, grants, lifetime, recovery boundary and notices")
+		return nil, errors.New("backend: backends require the Frame host, plugin catalog, processes, grants, lifetime, recovery boundary and notices")
 	}
-	return &Backends{config: config, entries: map[mcpserver.ID]*entry{}}, nil
+	return &Backends{config: config, entries: map[identity.InstallationID]*entry{}}, nil
 }
 
 // SetToolSink publishes every live backend's Tools. The sink runs under the
@@ -120,25 +130,24 @@ func (b *Backends) SetToolSink(sink func([]Tool) bool) error {
 	return nil
 }
 
-func (b *Backends) Statuses() []mcpserver.ConnectionStatus {
+// Statuses says how the backend of each enabled plugin stands.
+func (b *Backends) Statuses(ctx context.Context) ([]plugins.BackendStatus, error) {
+	graphs, err := b.config.Catalog.Graphs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	enabled := graphs.Enabled()
+	statuses := make([]plugins.BackendStatus, 0, len(enabled))
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	statuses := make([]mcpserver.ConnectionStatus, 0, len(b.entries))
-	for _, current := range b.sortedLocked() {
-		status := mcpserver.ConnectionStatus{Server: current.id}
-		switch {
-		case current.live != nil:
-			status.State, status.ToolCount = mcpserver.ConnectionConnected, len(current.live.tools)
-		case current.connecting():
-			status.State = mcpserver.ConnectionConnecting
-		case current.failure != "":
-			status.State, status.Failure = mcpserver.ConnectionFailed, current.failure
-		default:
-			continue
+	for _, id := range enabled {
+		status := plugins.BackendStatus{InstallationID: id, State: plugins.BackendIdle}
+		if current := b.entries[id]; current != nil {
+			status.State = current.state()
 		}
 		statuses = append(statuses, status)
 	}
-	return statuses
+	return statuses, nil
 }
 
 // Pending names a backend of one of the releases that is starting or could not
@@ -146,10 +155,12 @@ func (b *Backends) Statuses() []mcpserver.ConnectionStatus {
 func (b *Backends) Pending(releases []plugin.Dependency) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for _, current := range b.sortedLocked() {
-		installation, _ := current.id.Origin().Installation()
-		if current.live == nil && !current.idle() &&
-			slices.ContainsFunc(releases, func(release plugin.Dependency) bool { return release.InstallationID == installation }) {
+	for _, release := range releases {
+		current := b.entries[release.InstallationID]
+		if current == nil {
+			continue
+		}
+		if state := current.state(); state == plugins.BackendStarting || state == plugins.BackendFailed {
 			return plugin.NotRunning(current.attempt.title(), nil)
 		}
 	}
@@ -166,8 +177,7 @@ func (b *Backends) Follow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	eager, err := graphs.Eager()
-	for _, id := range eager {
+	for _, id := range graphs.Eager() {
 		_, _, started := b.joinHeld(graphs, id)
 		err = errors.Join(err, started)
 	}
@@ -189,14 +199,14 @@ func (b *Backends) followHeld(ctx context.Context) (plugins.Graphs, error) {
 	var outdated []*instance
 	b.mu.Lock()
 	for id, current := range b.entries {
-		if current.idle() {
+		if current.state() == plugins.BackendIdle {
 			continue
 		}
 		if graph, err := graphs.Backend(id); err == nil && graph.Equal(current.attempt.graph) {
 			continue
 		}
 		outdated = append(outdated, current.withdrawLocked())
-		b.publishLocked(id)
+		b.publishLocked()
 	}
 	b.mu.Unlock()
 	for _, ended := range outdated {
@@ -207,7 +217,7 @@ func (b *Backends) followHeld(ctx context.Context) (plugins.Graphs, error) {
 
 // joinHeld returns the running instance of an enabled backend or the attempt
 // that starts one.
-func (b *Backends) joinHeld(graphs plugins.Graphs, id mcpserver.ID) (*instance, *attempt, error) {
+func (b *Backends) joinHeld(graphs plugins.Graphs, id identity.InstallationID) (*instance, *attempt, error) {
 	graph, err := graphs.Backend(id)
 	if err != nil {
 		return nil, nil, err
@@ -222,48 +232,68 @@ func (b *Backends) joinHeld(graphs plugins.Graphs, id mcpserver.ID) (*instance, 
 	switch {
 	case current.live != nil:
 		return current.live, nil, nil
-	case current.connecting():
+	case current.starting():
 		return nil, current.attempt, nil
 	default:
-		return nil, b.beginLocked(b.config.Lifetime.Context(), current, graph), nil
+		return nil, b.beginLocked(current, graph), nil
 	}
 }
 
-var errRestarted = errors.New("it was restarted during the call")
-
-// BeginReconnect replaces the instance of a backend, whatever its state is. It
-// also ends the calls that would keep the old one.
-func (b *Backends) BeginReconnect(ctx context.Context, target mcpserver.Server) (mcpapp.Attempt, error) {
+// resume starts the eager backends that ended with the last instance of id,
+// because it runs again.
+func (b *Backends) resume(ctx context.Context, id identity.InstallationID) error {
 	b.following.Lock()
 	defer b.following.Unlock()
 	graphs, err := b.followHeld(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	graph, err := graphs.Backend(target.ID())
+	for _, consumer := range graphs.Eager() {
+		graph, unavailable := graphs.Backend(consumer)
+		if unavailable != nil || !slices.Contains(graph.Collaborators(), id) {
+			continue
+		}
+		_, _, started := b.joinHeld(graphs, consumer)
+		err = errors.Join(err, started)
+	}
+	return err
+}
+
+var errRestarted = errors.New("it was restarted during the call")
+
+// Restart replaces the instance of a backend, whatever its state is. It also
+// ends the calls that would keep the old one.
+func (b *Backends) Restart(ctx context.Context, id identity.InstallationID) error {
+	b.following.Lock()
+	defer b.following.Unlock()
+	graphs, err := b.followHeld(ctx)
 	if err != nil {
-		return nil, err
+		return err
+	}
+	graph, err := graphs.Backend(id)
+	if err != nil {
+		return err
 	}
 	// The new attempt fills the same slot.
 	occupants := b.occupants(graph.Unit())
 	b.mu.Lock()
 	if b.closed {
 		b.mu.Unlock()
-		return nil, errClosed
+		return errClosed
 	}
-	current := b.entryLocked(target.ID())
+	current := b.entryLocked(id)
 	current.withdrawLocked()
-	started := b.beginLocked(ctx, current, graph)
+	b.beginLocked(current, graph)
 	b.mu.Unlock()
-	for _, id := range occupants {
-		b.config.Processes.End(id, errRestarted)
+	for _, occupant := range occupants {
+		b.config.Processes.End(occupant, errRestarted)
 	}
-	return started, nil
+	return nil
 }
 
 // await returns the running instance of an enabled backend. It starts one when
 // there is none, and waits for an attempt that is under way.
-func (b *Backends) await(ctx context.Context, id mcpserver.ID) (*instance, error) {
+func (b *Backends) await(ctx context.Context, id identity.InstallationID) (*instance, error) {
 	for {
 		if live := b.running(id); live != nil {
 			return live, nil
@@ -286,7 +316,7 @@ func (b *Backends) await(ctx context.Context, id mcpserver.ID) (*instance, error
 
 // running needs no look at the plugins: Frame withdraws an instance in the
 // commit that changes its release or configuration, or disables it.
-func (b *Backends) running(id mcpserver.ID) *instance {
+func (b *Backends) running(id identity.InstallationID) *instance {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	current := b.entries[id]
@@ -297,7 +327,7 @@ func (b *Backends) running(id mcpserver.ID) *instance {
 	return current.live
 }
 
-func (b *Backends) join(ctx context.Context, id mcpserver.ID) (*instance, *attempt, error) {
+func (b *Backends) join(ctx context.Context, id identity.InstallationID) (*instance, *attempt, error) {
 	b.following.Lock()
 	defer b.following.Unlock()
 	graphs, err := b.followHeld(ctx)
@@ -337,7 +367,7 @@ func (b *Backends) retire(ctx context.Context, ended *instance) {
 		return
 	}
 	if err := b.retireInstance(ended.ID); err != nil {
-		slog.WarnContext(ctx, "backend: an ended instance could not be retired", telemetry.MCPServer(ended.server.ID().String()), telemetry.Error(err))
+		slog.WarnContext(ctx, "backend: an ended instance could not be retired", telemetry.InstallationID(ended.actor.InstallationID()), telemetry.Error(err))
 	}
 }
 
@@ -350,10 +380,10 @@ func (b *Backends) retireInstance(id string) error {
 
 // sortedLocked keeps the published catalog stable for the model's prompt.
 func (b *Backends) sortedLocked() []*entry {
-	return slices.SortedFunc(maps.Values(b.entries), func(left, right *entry) int { return left.id.Compare(right.id) })
+	return slices.SortedFunc(maps.Values(b.entries), func(left, right *entry) int { return strings.Compare(left.id.String(), right.id.String()) })
 }
 
-func (b *Backends) entryLocked(id mcpserver.ID) *entry {
+func (b *Backends) entryLocked(id identity.InstallationID) *entry {
 	current := b.entries[id]
 	if current == nil {
 		current = &entry{id: id}
@@ -362,9 +392,9 @@ func (b *Backends) entryLocked(id mcpserver.ID) *entry {
 	return current
 }
 
-func (b *Backends) publishLocked(changed mcpserver.ID) {
+func (b *Backends) publishLocked() {
 	b.publishToolsLocked()
-	b.config.Publish.Notify(invalidation.ForMCP(changed))
+	b.config.Publish.Notify(invalidation.Notice{Resource: invalidation.Backends})
 }
 
 func (b *Backends) publishToolsLocked() {
@@ -396,12 +426,9 @@ func (b *Backends) answerLocked(current *entry, answers []invalidation.Resource)
 	}
 }
 
-func (b *Backends) answersOf(release plugin.Release, server mcpserver.ServerName) []invalidation.Resource {
+func (b *Backends) answersOf(release plugin.Release) []invalidation.Resource {
 	var resources []invalidation.Resource
 	for _, contribution := range release.Declaration().Contributions {
-		if contribution.Server != server {
-			continue
-		}
 		for _, role := range contribution.SelectionRoles() {
 			resources = append(resources, b.config.SelectionResources(role)...)
 		}

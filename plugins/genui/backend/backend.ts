@@ -63,7 +63,6 @@ const request = z.strictObject({
 
 export function createBackend(): Backend {
   const backend = new Backend({
-    name: "genui",
     toolSummary:
       "Look up external plugin actions for buttons. For local interaction use the flame-genui skill.",
   });

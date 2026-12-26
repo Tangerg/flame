@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -23,25 +24,27 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/agent/interaction"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type observedInteractionTool struct {
-	ref               tool.Ref
-	receiptRelease    *framevalue.Digest
-	sourceFingerprint framevalue.Digest
-	inner             toolcontract.Tool
-	contract          toolcontract.Contract
-	session           *interactionSession
-	authorizer        interactionToolAuthorizer
-	hooks             interactionToolHooks
-	offloadPolicy     toolResultOffloadPolicy
-	start             runs.RootExecutionStart
+	identity      tool.Identity
+	inner         toolcontract.Tool
+	contract      toolcontract.Contract
+	session       *interactionSession
+	authorizer    interactionToolAuthorizer
+	hooks         interactionToolHooks
+	offloadPolicy toolResultOffloadPolicy
+	start         runs.RootExecutionStart
 	// scriptCatalog holds every Tool of the Run when this Tool is run_script.
-	scriptCatalog map[tool.Ref]*observedInteractionTool
+	scriptCatalog map[tool.Identity]*observedInteractionTool
+}
+
+// keepsReceipts reports whether the source can still say how a call ended after
+// a restart.
+func (o *observedInteractionTool) keepsReceipts() bool {
+	return o.identity.Ref.Source().Kind() == tool.PluginKind
 }
 
 func (o *observedInteractionTool) Definition() toolcontract.Definition {
@@ -178,13 +181,12 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 		MemberID: call.member.MemberID, ProcessID: effect.Process,
 		Start: runs.ToolCallStarted{
 			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
-			SourceCallID: proposal.ID, ToolName: proposal.Name, Title: o.Definition().Title,
-			Source: o.ref, SourceFingerprint: o.sourceFingerprint,
+			SourceCallID: proposal.ID, Tool: o.identity, ToolName: proposal.Name, Title: o.Definition().Title,
 			Input: transcript.AdmittedInput(prepared.arguments), Effect: o.contract.Effect(),
 		},
 	}
-	if o.receiptRelease != nil && prepared.failure == nil {
-		capture.Receipt = &toolReceiptEvidence{EffectID: effect, Release: *o.receiptRelease, Authority: o.sourceFingerprint}
+	if o.keepsReceipts() && prepared.failure == nil {
+		capture.Receipt = &effect
 	}
 	return capture
 }
@@ -211,21 +213,16 @@ func (o *observedInteractionTool) recoverableStart(ctx context.Context, start ru
 	if err != nil {
 		return runs.ToolCallPrepared{}, err
 	}
-	server, _, _ := start.Source.MCP()
-	installation, _ := server.Origin().Installation()
-	calling, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.String()})
+	release, _ := plugin.ToolRelease(start.Tool)
+	calling, err := operation.Capture(ctx, plugin.InstallationTarget(release.InstallationID))
 	if err != nil {
 		return runs.ToolCallPrepared{}, err
 	}
-	caller, err := toolset.CaptureToolCaller(o.inner, calling)
-	if err != nil {
-		return runs.ToolCallPrepared{}, err
-	}
-	return runs.ToolCallPrepared{Start: start, Context: checkpoint, Caller: caller}, nil
+	return runs.ToolCallPrepared{Start: start, Context: checkpoint, Caller: calling}, nil
 }
 
 func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch, item identity.ItemID, prepared preparedCall) (toolcontract.Result, error) {
-	if name, ok := o.ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
+	if name, ok := o.identity.Ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
 		ctx = executionctx.WithToolOutput(ctx, item, func(text string) bool {
 			return o.session.lifetime.offer(runs.ExecutorEvent{
 				Member: call.member, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
@@ -290,7 +287,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 	projection := projectedToolResult{output: output, failure: failure}
 	if failure.Kind() != toolcontract.FailureKindRejected {
 		var err error
-		name, _ := o.ref.BuiltIn()
+		name, _ := o.identity.Ref.BuiltIn()
 		projection.output, projection.presentation.Offload, err = o.offloadPolicy.project(name, output)
 		if err != nil {
 			return projectedToolResult{}, err
@@ -305,7 +302,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 		return projectedToolResult{}, err
 	}
 	if present {
-		projection.presentation.Result = new(toolset.Present(o.ref, parsed))
+		projection.presentation.Result = new(toolset.Present(o.identity.Ref, parsed))
 	}
 	if failure != nil {
 		// Scope settles a failure from Failure.Output, so the projection goes there.
@@ -377,10 +374,10 @@ func wrapInteractionTools(
 	config InteractionExecutorConfig,
 	offloadPolicy toolResultOffloadPolicy,
 	start runs.RootExecutionStart,
-) (visible []toolcontract.Tool, deferred []toolcontract.Tool, owners map[tool.Ref]*observedInteractionTool, err error) {
+) (visible []toolcontract.Tool, deferred []toolcontract.Tool, owners map[tool.Identity]*observedInteractionTool, err error) {
 	wrapping := toolWrapping{
 		session: session, config: config, offloadPolicy: offloadPolicy, start: start,
-		owners: make(map[tool.Ref]*observedInteractionTool),
+		owners: make(map[tool.Identity]*observedInteractionTool),
 	}
 	visible, err = wrapping.wrapAll(manifest.Visible)
 	if err != nil {
@@ -395,7 +392,7 @@ type toolWrapping struct {
 	config        InteractionExecutorConfig
 	offloadPolicy toolResultOffloadPolicy
 	start         runs.RootExecutionStart
-	owners        map[tool.Ref]*observedInteractionTool
+	owners        map[tool.Identity]*observedInteractionTool
 }
 
 func (w toolWrapping) wrapAll(values []toolcontract.Tool) ([]toolcontract.Tool, error) {
@@ -405,7 +402,7 @@ func (w toolWrapping) wrapAll(values []toolcontract.Tool) ([]toolcontract.Tool, 
 		if err != nil {
 			return nil, fmt.Errorf("execution: Interaction Tool[%d]: %w", index, err)
 		}
-		w.owners[observed.ref] = observed
+		w.owners[observed.identity] = observed
 		wrapped[index] = observed
 	}
 	return wrapped, nil
@@ -416,24 +413,17 @@ func (w toolWrapping) observe(executable toolcontract.Tool) (*observedInteractio
 	if err != nil {
 		return nil, err
 	}
-	ref, err := toolset.Identify(executable)
-	if err != nil {
-		return nil, err
-	}
-	fingerprint, err := toolset.SourceFingerprint(executable, ref)
+	identity, err := toolset.Identify(executable)
 	if err != nil {
 		return nil, err
 	}
 	observed := &observedInteractionTool{
-		ref: ref, sourceFingerprint: fingerprint, inner: executable, contract: binding.Contract(), session: w.session,
+		identity: identity, inner: executable, contract: binding.Contract(), session: w.session,
 		authorizer: w.config.ToolAuthorizer,
 		hooks:      w.config.ToolHooks, offloadPolicy: w.offloadPolicy,
 		start: w.start,
 	}
-	if release, installed := toolset.InstallationDependency(executable); installed {
-		observed.receiptRelease = new(release.Digest)
-	}
-	if ref.IsBuiltIn(builtincontract.RunScript) {
+	if identity.Ref.IsBuiltIn(builtincontract.RunScript) {
 		observed.scriptCatalog = w.owners
 	}
 	return observed, nil

@@ -18,10 +18,10 @@ import (
 var errConnectionsClosed = errors.New("mcp: connections closed")
 
 type server struct {
-	id                     mcpserver.ID
+	name                   mcpserver.Name
 	config                 mcpserver.Server
 	session                *sdk.ClientSession
-	tools                  []Executable
+	tools                  []listedTool
 	verifiedCatalogVersion uint64
 	unavailable            mcpserver.ConnectionState
 	failure                mcpserver.ConnectionFailure
@@ -52,14 +52,14 @@ func (s *server) connectionState() mcpserver.ConnectionState {
 }
 
 func (s *server) status() mcpserver.ConnectionStatus {
-	return mcpserver.ConnectionStatus{Server: s.id, State: s.connectionState(), Failure: s.failure, ToolCount: len(s.tools)}
+	return mcpserver.ConnectionStatus{Server: s.name, State: s.connectionState(), Failure: s.failure, ToolCount: len(s.tools)}
 }
 
 func (s *server) clearConnection() {
 	s.session, s.tools, s.unavailable, s.failure = nil, nil, "", ""
 }
 
-func (s *server) markConnected(session *sdk.ClientSession, tools []Executable, version uint64) {
+func (s *server) markConnected(session *sdk.ClientSession, tools []listedTool, version uint64) {
 	for index := range tools {
 		tools[index].catalogVersion = version
 	}
@@ -113,14 +113,14 @@ type ownedSession struct {
 }
 
 type connections struct {
-	authorizationReady func(mcpserver.ID)
+	authorizationReady func(mcpserver.Name)
 	lifetime           context.Context
 	mu                 sync.Mutex
 	servers            []*server
 	client             *sdk.Client
 	// onTools runs while mu is held, so it must be an in-memory publication that never
 	// blocks or calls back into connections.
-	onTools       func([]Executable, []mcpserver.ID)
+	onTools       func([]listedTool, []mcpserver.Name)
 	closed        bool
 	shutdownState *shutdownAttempt
 	sessions      map[*sdk.ClientSession]*ownedSession
@@ -136,7 +136,7 @@ func (c *connections) cancellationErr(ctx context.Context) error {
 	return errors.Join(frame.ContextError(ctx), frame.ContextError(c.lifetime))
 }
 
-func (c *connections) setToolSink(sink func([]Executable, []mcpserver.ID)) {
+func (c *connections) setToolSink(sink func([]listedTool, []mcpserver.Name)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.onTools = sink
@@ -155,26 +155,19 @@ func newClient(changed func(context.Context, *sdk.ToolListChangedRequest)) *sdk.
 	return client
 }
 
-func (c *connections) find(name mcpserver.ID) *server {
+func (c *connections) find(name mcpserver.Name) *server {
 	for _, configuredServer := range c.servers {
-		if configuredServer.id == name {
+		if configuredServer.name == name {
 			return configuredServer
 		}
 	}
 	return nil
 }
 
-func (c *connections) current(name mcpserver.ID, session *sdk.ClientSession, catalogVersion uint64) bool {
+func (c *connections) admits(source listedTool, invocation toolcontract.Invocation) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current := c.verifiedCatalogLocked(name)
-	return current != nil && current.session == session && current.verifiedCatalogVersion == catalogVersion
-}
-
-func (c *connections) admitsUserTool(source Executable, invocation toolcontract.Invocation) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	current := c.verifiedCatalogLocked(source.server.ID())
+	current := c.verifiedCatalogLocked(source.server.Name)
 	if current == nil || current.session != source.session {
 		return false
 	}
@@ -182,14 +175,14 @@ func (c *connections) admitsUserTool(source Executable, invocation toolcontract.
 		return true
 	}
 	for _, candidate := range current.tools {
-		if source.reference == candidate.reference && source.sameDispatchContract(candidate, invocation) {
+		if source.identity.Ref == candidate.identity.Ref && source.sameDispatchContract(candidate, invocation) {
 			return true
 		}
 	}
 	return false
 }
 
-func (c *connections) verifiedCatalogLocked(name mcpserver.ID) *server {
+func (c *connections) verifiedCatalogLocked(name mcpserver.Name) *server {
 	configuredServer := c.find(name)
 	if c.closed || configuredServer == nil || configuredServer.session == nil {
 		return nil

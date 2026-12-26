@@ -46,7 +46,7 @@ func (c requirementCatalog) eachCandidate(composition plugincontract.Composition
 			if contract.Config().Composition != composition {
 				continue
 			}
-			visit(plugin.SourceOf(id, s.Selected, declaration, contract), declaration, s.Installation.ServerEnabled(declaration.Server))
+			visit(plugin.SourceOf(id, s.Selected, declaration, contract), declaration, s.Installation.Enabled())
 		}
 	}
 	return nil
@@ -81,26 +81,26 @@ func (c requirementCatalog) checkBindings(ref string) error {
 	}
 	for _, source := range sources {
 		snapshot := c.installations[source.Installation]
-		provider, state := source.Resolve(snapshot)
+		_, state := source.Resolve(snapshot)
 		if err := state.Require(source.Contribution.String()); err != nil {
 			return err
 		}
-		if _, err := c.graph(snapshot, provider.Server); err != nil {
+		if _, err := c.graph(snapshot); err != nil {
 			return err
 		}
 	}
 	for _, snapshot := range c.installations {
+		if !snapshot.Installation.Enabled() {
+			continue
+		}
 		for _, declaration := range snapshot.Selected.Declaration().Contributions {
-			if !snapshot.Installation.ServerEnabled(declaration.Server) {
-				continue
-			}
 			for _, slot := range declaration.Requires {
 				required, err := plugincontract.ParseCapability(slot.Contract.Bytes())
 				if err != nil {
 					return err
 				}
 				if required.Config().Reference == ref {
-					if _, err := c.graph(snapshot, declaration.Server); err != nil {
+					if _, err := c.graph(snapshot); err != nil {
 						return err
 					}
 					break
@@ -126,18 +126,14 @@ func (catalog requirementCatalog) checkActivation(id identity.InstallationID) er
 	if !found {
 		return plugin.ErrStale
 	}
-	for _, server := range snapshot.Selected.Servers() {
-		if !snapshot.Installation.ServerEnabled(server.Name) {
-			continue
-		}
-		if _, err := catalog.graph(snapshot, server.Name); err != nil {
-			if errors.Is(err, plugin.ErrUnavailable) {
-				return errors.Join(ErrDependencyMissing, err)
-			}
-			return err
-		}
+	if _, serves := snapshot.Selected.Backend(); !serves || !snapshot.Installation.Enabled() {
+		return nil
 	}
-	return nil
+	_, err := catalog.graph(snapshot)
+	if errors.Is(err, plugin.ErrUnavailable) {
+		return errors.Join(ErrDependencyMissing, err)
+	}
+	return err
 }
 
 // Disabled installations do not appear in candidate lists. Reconstruct
@@ -148,10 +144,10 @@ func (b *Bindings) checkRemoval(tx context.Context, removed plugin.Snapshot) err
 		return err
 	}
 	for _, snapshot := range catalog.installations {
+		if !snapshot.Installation.Enabled() {
+			continue
+		}
 		for _, declaration := range snapshot.Selected.Declaration().Contributions {
-			if !snapshot.Installation.ServerEnabled(declaration.Server) {
-				continue
-			}
 			for _, slot := range declaration.Requires {
 				if slot.Optional {
 					continue

@@ -106,19 +106,18 @@ func (f *callingRuntime) respond(ctx context.Context, request *chat.Request) (*c
 	return toolCallResponse(call), nil
 }
 
-// installTool makes the model call a Tool of an installed backend, whose server
-// it returns.
+// installTool makes the model call a Tool of an installed plugin, whose ID it
+// returns.
 func (f *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.ReceiptStore) string {
 	f.t.Helper()
-	const name = "fixture"
-	source := poMCPPackage(f.t, echoPackage(f.t, serveTestBackend(f.t, backend.Unit{Name: name, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	source := poMCPPackage(f.t, backendPackage(f.t, serveTestBackend(f.t, backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Fixture tools.", Tools: []pluginsdk.Tool{served}, Receipts: receipts}, nil
 	}})))
 	authorPluginPackage(f.t, source)
 	f.closeFirst()
-	server := installedServerKey(poMCPActivate(f.poMCPRuntime, source).ID, name)
-	f.callServer(server)
-	return server
+	installation := poMCPActivate(f.poMCPRuntime, source).ID
+	f.callToolOf(installation)
+	return installation
 }
 
 type memoryReceipts struct{ replies sync.Map }
@@ -144,7 +143,7 @@ func (f *callingRuntime) connectServer(handler http.Handler) {
 	f.t.Cleanup(remote.Close)
 	f.closeFirst()
 	installExternalConnector(f.poMCPRuntime)
-	f.callServer(f.createUserServer(protocol.MCPServerDraft{
+	f.callToolOf(f.createUserServer(protocol.MCPServerDraft{
 		Name: "remote", Enabled: true, HandshakeMS: 5000,
 		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 	}, fixtureCommandKey("connect-server")))
@@ -169,9 +168,9 @@ func answerCalls(t *testing.T, answer http.HandlerFunc) http.Handler {
 // sides can close their connection.
 func (f *callingRuntime) closeFirst() { f.t.Cleanup(f.close) }
 
-func (f *callingRuntime) callServer(id string) {
+func (f *callingRuntime) callToolOf(source string) {
 	f.t.Helper()
-	f.calls = []chat.ToolCall{{Name: f.awaitTools(id, toolCount(1))[0].Name, Arguments: `{"value":"review"}`}}
+	f.calls = []chat.ToolCall{{Name: f.awaitTools(source, toolCount(1))[0].Name, Arguments: `{"value":"review"}`}}
 }
 
 // reached returns once a command wrote to the named pipe in the workspace.

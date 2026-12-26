@@ -227,12 +227,8 @@ func (r *RuntimePolicy) Decide(ctx context.Context, q approval.Query) (approval.
 	if err := q.Validate(); err != nil {
 		return "", false, err
 	}
-	current, found, err := r.authorities.Fingerprint(ctx, q.Tool)
-	if err != nil {
+	if current, err := r.current(ctx, q.Tool); err != nil || !current {
 		return "", false, err
-	}
-	if !found || current != q.SourceFingerprint {
-		return "", false, nil
 	}
 	if !q.SessionID.IsZero() {
 		sess, err := r.sessions.Get(ctx, q.SessionID)
@@ -242,7 +238,7 @@ func (r *RuntimePolicy) Decide(ctx context.Context, q approval.Query) (approval.
 		q.WorkspaceID = sess.Workspace().ID()
 	}
 	q.At = time.Now().UTC()
-	q.Subject = r.matchValue(q.Tool, q.Subject)
+	q.Subject = r.matchValue(q.Tool.Ref, q.Subject)
 	candidates, err := r.visibleRules(ctx, q.SessionID, q.WorkspaceID)
 	if err != nil {
 		return "", false, err
@@ -254,27 +250,31 @@ func (r *RuntimePolicy) Decide(ctx context.Context, q approval.Query) (approval.
 	return d, ok, nil
 }
 
-func (r *RuntimePolicy) CheckSource(ctx context.Context, ref tool.Ref, expected framevalue.Digest) error {
-	current, found, err := r.authorities.Fingerprint(ctx, ref)
-	if err != nil {
-		return err
+// current reports whether the source of the Tool still is what a person decided
+// about.
+func (r *RuntimePolicy) current(ctx context.Context, decided tool.Identity) (bool, error) {
+	authority, found, err := r.authorities.Authority(ctx, decided.Ref.Source())
+	return found && authority == decided.Authority, err
+}
+
+func (r *RuntimePolicy) CheckSource(ctx context.Context, decided tool.Identity) error {
+	current, err := r.current(ctx, decided)
+	if err == nil && !current {
+		err = approval.ErrSourceAuthorityChanged
 	}
-	if !found || current != expected {
-		return approval.ErrSourceAuthorityChanged
-	}
-	return nil
+	return err
 }
 
 func (r *RuntimePolicy) PrepareRule(ctx context.Context, req approval.RememberRequest) (approval.RuleReview, error) {
-	value, err := req.Tool.ApprovalSubject(req.Arguments)
+	value, err := req.Tool.Ref.ApprovalSubject(req.Arguments)
 	if err != nil {
 		return approval.RuleReview{}, err
 	}
-	candidate, err := req.Rule(newStamp(), r.InvocationSubject(req.Tool, req.WorkspaceID, value))
+	candidate, err := req.Rule(newStamp(), r.InvocationSubject(req.Tool.Ref, req.WorkspaceID, value))
 	if err != nil {
 		return approval.RuleReview{}, err
 	}
-	if err := r.CheckSource(ctx, req.Tool, req.SourceFingerprint); err != nil {
+	if err := r.CheckSource(ctx, req.Tool); err != nil {
 		return approval.RuleReview{}, err
 	}
 	rules, err := r.visibleRules(ctx, req.SessionID, req.WorkspaceID)
@@ -310,10 +310,12 @@ func (r *RuntimePolicy) InvocationSubject(ref tool.Ref, workspaceID, value strin
 	return subject
 }
 
+// sourceAuthorities says what a source is now. A source that is gone is not
+// found.
 type sourceAuthorities interface {
-	Fingerprint(context.Context, tool.Ref) (framevalue.Digest, bool, error)
-	Fingerprints(context.Context, []tool.Ref) (map[tool.Ref]framevalue.Digest, error)
+	Authority(context.Context, tool.Source) (authority framevalue.Digest, found bool, err error)
 }
+
 type RuleView struct {
 	approval.Rule
 	Stale bool
@@ -334,32 +336,34 @@ func (r *RuntimePolicy) ListRules(ctx context.Context, id identity.SessionID, wo
 	if err != nil {
 		return nil, err
 	}
-	refs := make([]tool.Ref, len(rules))
-	for index, rule := range rules {
-		refs[index] = rule.Tool()
-	}
-	current, err := r.authorities.Fingerprints(ctx, refs)
-	if err != nil {
-		return nil, err
-	}
 	now := time.Now().UTC()
 	views := make([]RuleView, len(rules))
+	type standing struct {
+		authority framevalue.Digest
+		found     bool
+	}
+	sources := make(map[tool.Source]standing)
 	for index, rule := range rules {
-		authority, found := current[rule.Tool()]
-		views[index] = RuleView{Rule: rule, Stale: !found || authority != rule.SourceFingerprint() || rule.Expired(now)}
+		covered := rule.Tool()
+		source := covered.Ref.Source()
+		current, asked := sources[source]
+		if !asked {
+			current.authority, current.found, err = r.authorities.Authority(ctx, source)
+			if err != nil {
+				return nil, err
+			}
+			sources[source] = current
+		}
+		views[index] = RuleView{Rule: rule, Stale: !current.found || current.authority != covered.Authority || rule.Expired(now)}
 	}
 	return views, nil
 }
 
 func (r *RuntimePolicy) PutRule(ctx context.Context, change RuleChange, complete operation.Reply[RuleView]) error {
-	authority, found, err := r.authorities.Fingerprint(ctx, change.Tool)
-	if err != nil {
+	if err := r.CheckSource(ctx, change.Tool); err != nil {
 		return err
 	}
-	if !found || authority != change.Authority {
-		return approval.ErrSourceAuthorityChanged
-	}
-	err = complete(ctx, func(tx context.Context) (RuleView, error) {
+	err := complete(ctx, func(tx context.Context) (RuleView, error) {
 		if change.Scope.Kind() == approval.ScopeSession {
 			id, err := identity.ParseSession(change.Scope.Key())
 			if err != nil {
@@ -385,7 +389,7 @@ func (r *RuntimePolicy) PutRule(ctx context.Context, change RuleChange, complete
 			return RuleView{}, approval.ErrInvalidRule
 		}
 		stamp.ExpiresAt = change.ExpiresAt.UTC()
-		rule, err := approval.NewRule(stamp, change.Scope, change.Tool, authority, change.Subject, change.Decision)
+		rule, err := approval.NewRule(stamp, change.Scope, change.Tool, change.Subject, change.Decision)
 		if err != nil {
 			return RuleView{}, err
 		}

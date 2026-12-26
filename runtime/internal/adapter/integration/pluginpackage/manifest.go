@@ -9,9 +9,9 @@ import (
 	"os"
 	"path"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 
 	"github.com/Tangerg/frame/runtime/distribution"
@@ -51,11 +51,9 @@ func parse(ctx context.Context, root packageFiles, neutral distribution.Release,
 			return plugin.Release{}, err
 		}
 	}
-	for index, server := range declaration.Servers {
-		unit, _ := neutral.Manifest.Unit(plugins.BackendUnit(server.Name))
-		for _, variant := range unit.Variants {
-			declaration.Servers[index].Targets = append(declaration.Servers[index].Targets, plugin.Target{OS: variant.OS, Arch: variant.Arch})
-		}
+	unit, _ := neutral.Manifest.Unit(backend.UnitID)
+	for _, variant := range unit.Variants {
+		declaration.Backend.Targets = append(declaration.Backend.Targets, plugin.Target{OS: variant.OS, Arch: variant.Arch})
 	}
 	return plugin.NewRelease(neutral.Digest, declaration)
 }
@@ -140,25 +138,19 @@ func parseMetadata(ctx context.Context, root packageFiles, hasQuery func(string)
 	return release, nil
 }
 
-func admitManagedBackends(raw jsontext.Value, release *plugin.Builder, root packageFiles) error {
-	var values []wireManagedBackend
-	if err := framevalue.DecodeValue(raw, &values, "plugin declaration"); err != nil {
-		return fmt.Errorf("%w: managed backend declarations: %w", plugin.ErrInvalid, err)
+func admitBackend(raw jsontext.Value, release *plugin.Builder, root packageFiles) error {
+	var declared wireBackend
+	if err := framevalue.DecodeValue(raw, &declared, "plugin declaration"); err != nil {
+		return fmt.Errorf("%w: backend: %w", plugin.ErrInvalid, err)
 	}
-	for _, value := range values {
-		server := plugin.Server{Name: value.ID, Runtime: value.Runtime, Entry: value.Entry, Args: value.Args}
-		if err := release.AdmitServer(server); err != nil {
-			return fmt.Errorf("%w: managed backend %s: %w", plugin.ErrInvalid, value.ID, err)
-		}
-		file, err := root.openRegular(server.Entry, maxPackageBytes)
-		if err != nil {
-			return fmt.Errorf("%w: open backend %s: %w", plugin.ErrInvalid, value.ID, packageInputError(err))
-		}
-		if err := file.Close(); err != nil {
-			return fmt.Errorf("pluginpackage: inspect backend %s: %w", value.ID, err)
-		}
+	if err := release.AdmitBackend(plugin.Backend{Runtime: declared.Runtime, Entry: declared.Entry, Args: declared.Args, OnDemand: declared.OnDemand}); err != nil {
+		return fmt.Errorf("%w: backend: %w", plugin.ErrInvalid, err)
 	}
-	return nil
+	file, err := root.openRegular(declared.Entry, maxPackageBytes)
+	if err != nil {
+		return fmt.Errorf("%w: open backend entry: %w", plugin.ErrInvalid, packageInputError(err))
+	}
+	return file.Close()
 }
 
 // Authoring reads a mutable source tree through the checked OS file opener.

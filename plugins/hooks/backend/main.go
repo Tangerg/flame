@@ -23,4 +23,4 @@ func run(ctx context.Context, data string) (returned error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("hooks", run) }
+func main() { backend.Main(run) }

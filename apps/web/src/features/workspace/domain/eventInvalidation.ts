@@ -107,6 +107,7 @@ const TOPIC_INVALIDATIONS = {
   shells: ["sessionShells"],
   // The installed plugins follow these catalogs themselves.
   plugins: [],
+  backends: [],
   bindings: [],
 } as const satisfies Partial<Record<TopicName, readonly WorkspaceInvalidationTarget[]>>;
 

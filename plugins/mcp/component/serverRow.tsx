@@ -18,6 +18,7 @@ import {
 import { CommandFeedback, ReadFailure } from "./feedback";
 import { directoryTarget, serverAddress } from "./model";
 import {
+  serverKey,
   shouldObserveAuthorization,
   type AuthorizationObservation,
   type MCPSettings,
@@ -67,7 +68,7 @@ function ConnectionNotice({
         await run();
       }),
     isPending: isSending || isPending,
-    disabled: settings.unanswered(server.id),
+    disabled: settings.unanswered(server.name),
   });
 
   const { attempt, authorizationUrl } = signIn?.read.data ?? {};
@@ -82,7 +83,7 @@ function ConnectionNotice({
       <ReadFailure
         read={signIn.read}
         t={t}
-        retry={() => settings.retryAuthorization(context, server.id)}
+        retry={() => settings.retryAuthorization(context, server.name)}
       />
     );
   if (!isSigningIn && !problem) return null;
@@ -100,15 +101,11 @@ function ConnectionNotice({
     return (
       <Notice
         status={reason === "mcp_authorization_failed" ? "danger" : "warning"}
-        action={
-          server.editable
-            ? command(
-                "mcp.signIn",
-                () => settings.authorize(context, target),
-                isSigningIn,
-              )
-            : undefined
-        }
+        action={command(
+          "mcp.signIn",
+          () => settings.authorize(context, target),
+          isSigningIn,
+        )}
       >
         {t(`mcpStatus.${reason}`)}
       </Notice>
@@ -143,10 +140,10 @@ export function ServerRow({
     settings.getSnapshot,
   );
   const menu = useRef<HTMLButtonElement>(null);
-  const { id, name, state, enabled, editable, toolCount } = server;
-  const isHeld = settings.unanswered(id);
+  const { name, state, enabled, toolCount } = server;
+  const isHeld = settings.unanswered(name);
   const more = t("mcp.actions", { server: name });
-  const signIn = authorizations.get(id);
+  const signIn = authorizations.get(name);
   const isSigningIn =
     signIn !== undefined && shouldObserveAuthorization(signIn);
   const standing =
@@ -170,57 +167,49 @@ export function ServerRow({
         }
         actions={
           <>
-            {editable && (
-              <Switch
-                aria-label={t("mcp.enable.aria", { server: name })}
-                disabled={isHeld}
-                checked={enabled}
-                onCheckedChange={(value) =>
-                  settings.setEnabled(context, directoryTarget(server), value)
-                }
-              />
-            )}
-            {(editable || enabled) && (
-              <Dropdown>
-                <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
-                  <Icon glyph={Ellipsis} />
-                </Button>
-                <Dropdown.Popover placement="bottom end" aria-label={more}>
-                  <Dropdown.Menu>
-                    {enabled && (
-                      <Dropdown.Item
-                        disabled={isHeld}
-                        onClick={() =>
-                          void settings.reconnect(
-                            context,
-                            directoryTarget(server),
-                          )
-                        }
-                      >
-                        {t("mcp.reconnect")}
-                      </Dropdown.Item>
-                    )}
-                    {editable && (
-                      <>
-                        <Dropdown.Item
-                          disabled={isHeld}
-                          onAfterClose={() => open("edit", menu.current!)}
-                        >
-                          {t("common.edit")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          variant="danger"
-                          disabled={isHeld}
-                          onAfterClose={() => open("delete", menu.current!)}
-                        >
-                          {t("common.delete")}
-                        </Dropdown.Item>
-                      </>
-                    )}
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
-            )}
+            <Switch
+              aria-label={t("mcp.enable.aria", { server: name })}
+              disabled={isHeld}
+              checked={enabled}
+              onCheckedChange={(value) =>
+                settings.setEnabled(context, directoryTarget(server), value)
+              }
+            />
+            <Dropdown>
+              <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
+                <Icon glyph={Ellipsis} />
+              </Button>
+              <Dropdown.Popover placement="bottom end" aria-label={more}>
+                <Dropdown.Menu>
+                  {enabled && (
+                    <Dropdown.Item
+                      disabled={isHeld}
+                      onClick={() =>
+                        void settings.reconnect(
+                          context,
+                          directoryTarget(server),
+                        )
+                      }
+                    >
+                      {t("mcp.reconnect")}
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Item
+                    disabled={isHeld}
+                    onAfterClose={() => open("edit", menu.current!)}
+                  >
+                    {t("common.edit")}
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    variant="danger"
+                    disabled={isHeld}
+                    onAfterClose={() => open("delete", menu.current!)}
+                  >
+                    {t("common.delete")}
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
           </>
         }
       />
@@ -228,7 +217,7 @@ export function ServerRow({
         <CommandFeedback
           context={context}
           settings={settings}
-          resource={id}
+          resource={serverKey(name)}
           t={t}
         />
       )}

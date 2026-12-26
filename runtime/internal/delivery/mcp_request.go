@@ -10,24 +10,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func parseMCPServerID(key string) (mcpserver.ID, error) {
-	id, err := mcpserver.ParseKey(key)
-	if err != nil {
-		return mcpserver.ID{}, protocol.ErrInvalidParams
-	}
-	return id, nil
-}
-
 func mcpTarget(in protocol.MCPServerTarget) (mcpapp.DirectoryTarget, error) {
-	id, err := parseMCPServerID(in.ServerID)
-	if err != nil || in.Version == "" {
-		return mcpapp.DirectoryTarget{}, protocol.ErrInvalidParams
+	name, err := mcpserver.ParseName(in.Server)
+	if err != nil {
+		return mcpapp.DirectoryTarget{}, protocol.InvalidParameters(err)
 	}
-	return mcpapp.DirectoryTarget{Server: id, Version: in.Version}, nil
+	return mcpapp.DirectoryTarget{Server: name, Version: in.Version}, nil
 }
 
 func (s *Handler) mcpDraft(ctx context.Context, in protocol.MCPServerDraft) (mcpapp.ServerInput, error) {
-	name, err := mcpserver.ParseServerName(in.Name)
+	name, err := mcpserver.ParseName(in.Name)
 	if err != nil {
 		return mcpapp.ServerInput{}, protocol.InvalidParameters(err)
 	}

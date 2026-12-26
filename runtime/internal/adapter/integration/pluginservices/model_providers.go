@@ -69,7 +69,7 @@ func (p *ModelProviders) heldReleases(_ context.Context, installation frame.Inst
 	defer p.mu.Unlock()
 	var releases []framevalue.Digest
 	for use := range p.uses {
-		if use.binding.InstallationID().Host() == installation {
+		if use.binding.InstallationID.Host() == installation {
 			releases = append(releases, use.binding.Digest)
 		}
 	}
@@ -177,7 +177,7 @@ func (p *ModelProviders) Profiles(ctx context.Context, filter string) (map[strin
 			}
 			// An independent adapter's failure is a catalog result, never
 			// permission to use a different implementation for the same ID.
-			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.Binding.InstallationID()), telemetry.Error(err))
+			slog.WarnContext(ctx, "models: provider profiles unavailable", telemetry.InstallationID(source.Binding.InstallationID), telemetry.Error(err))
 			continue
 		}
 		for _, profile := range profiles {
@@ -436,16 +436,17 @@ func borrowProvider[R any](ctx context.Context, use *providerUse, call func(*bac
 }
 
 func providerContext(ctx context.Context, binding plugins.ContributionBinding, id string) (context.Context, error) {
+	target := plugin.InstallationTarget(binding.InstallationID)
 	caller, found := framecall.InvocationFrom(ctx)
 	if !found {
 		if operation.Identity(ctx) == "" {
 			ctx = operation.Bind(ctx, "models.provider", "")
 		}
 		var err error
-		caller, err = operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID().String()})
+		caller, err = operation.Capture(ctx, target)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: caller.ID, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: binding.InstallationID().String()}})
+	return framecall.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: caller.ID, Target: target})
 }

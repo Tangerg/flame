@@ -24,7 +24,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	cfg.modelProviders = routerTestResolver{modelProviderAdapters: cfg.modelProviders, calls: &physicalCalls}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "modelrouter"))
-	requireDisconnectedBackend(t, r, installed.ID)
+	r.requireIdleBackend(installed.ID)
 	makeRequest := installedCapabilityRequests(t, installed, "modelrouter-policy")
 	selected, err := model.New("openai", "gpt-5-mini")
 	if err != nil {
@@ -42,7 +42,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 		Selection: &testsupport.ModelrouterReplacePolicyV2InputSelection{Provider: selected.Provider(), Model: selected.Model()},
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
-	requireDisconnectedBackend(t, r, installed.ID)
+	r.requireIdleBackend(installed.ID)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Routed work"}}, fixtureCommandKey("router-session")).(*protocol.SessionInfo)
 	input := protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run with the selected model."}}}
 	start := func() protocol.OperationResult {
@@ -61,7 +61,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	started := opening.Value.(*protocol.Started)
 	watch.rootID = started.RunID
 	awaitBoundary(t, watch, "routed run")
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	replace("2", fixtureCommandKey("clear-routing"))
 	retried := start()
 	if retried.Events != nil || *retried.Value.(*protocol.Started) != *started {

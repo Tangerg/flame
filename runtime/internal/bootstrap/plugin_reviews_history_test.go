@@ -80,9 +80,7 @@ func reviewRuntimePackage(t *testing.T, fixture string) string {
 			t.Fatalf("review backend did not publish its address: %s, %v", status.address, status.err)
 		}
 		source := reviewExamplePackage(t)
-		instrumentBackend(t, source, func(id, _ string) map[string]any {
-			return relayBackend(id, status.address)
-		})
+		instrumentBackend(t, source, func(string) fixtureBackend { return relayBackend(status.address) })
 		return source
 	case <-t.Context().Done():
 		t.Fatal(t.Context().Err())
@@ -144,8 +142,7 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *inst
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installed := poMCPActivate(runtime, source)
-	server := installedServerKey(installed.ID, "reviews")
-	runtime.awaitTools(server, toolCount(3))
+	runtime.awaitTools(installed.ID, toolCount(3))
 	return runtime, installed
 }
 
@@ -162,7 +159,7 @@ func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, out
 	want := generatedJSON(t, reviewOutcome{Type: outcome})
 	calls := 0
 	for _, item := range items.Data {
-		if item.Body.Tool == nil || "reviews_"+item.Body.Tool.Name != toolName {
+		if item.Body.Tool == nil || item.Body.Tool.Name != toolName {
 			continue
 		}
 		calls++

@@ -84,7 +84,7 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 				}
 				stamp.RuleID = rule.ID()
 			} else if answer.Decision() == approval.Allow {
-				if err := c.approvalRules.CheckSource(ctx, prompt.Tool, prompt.SourceFingerprint); err != nil {
+				if err := c.approvalRules.CheckSource(ctx, prompt.Tool); err != nil {
 					return ResumeAcceptance{}, err
 				}
 			}

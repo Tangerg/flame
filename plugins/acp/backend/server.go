@@ -58,7 +58,6 @@ func newUnit(c *connector) (backend.Unit, error) {
 	}
 	implementations := []frame.Implementation{agents, registered, list, get, open, create, prompt, cancel, permission}
 	return backend.Unit{
-		Name:          "acp",
 		Contributions: map[string]*plugincontract.Capability{contract.Export: capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

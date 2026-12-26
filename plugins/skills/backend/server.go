@@ -36,7 +36,6 @@ func newUnit(db framesqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name: "skills",
 		Contributions: map[string]*plugincontract.Capability{
 			providerContribution: provider, learningContribution: afterRun, archiveContribution: afterRun,
 		},

@@ -28,10 +28,9 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		return r.pluginInstallation(installed.ID)
 	}
 	analyzer := activate(reviewAuthorPackage(t, "review-analyzer"), "analyzer")
-	r.waitServerState(t.Context(), installedServerKey(analyzer.ID, "analyzer"), protocol.MCPServerReady)
+	r.awaitBackend(analyzer.ID, protocol.BackendRunning)
 	reviews := activate(reviewExamplePackage(t), "reviews")
-	server := installedServerKey(reviews.ID, "reviews")
-	r.awaitTools(server, toolCount(3))
+	r.awaitTools(reviews.ID, toolCount(3))
 
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Analyzer tool entry"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Analyze the open review", fixtureCommandKey("analyze-start"))
@@ -41,7 +40,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 	var analysis protocol.Item
 	found := false
 	for _, item := range items.Data {
-		if item.Body.Tool != nil && item.Body.Tool.Name == "analyze_review" && item.Body.Structured != nil {
+		if item.Body.Tool != nil && item.Body.Tool.Name == "reviews_analyze_review" && item.Body.Structured != nil {
 			analysis, found = item, true
 			break
 		}

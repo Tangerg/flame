@@ -9,80 +9,111 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-type RefKind string
+const maximumModelNameBytes = 64
 
-const (
-	BuiltInKind           RefKind = "builtIn"
-	MCPKind               RefKind = "mcp"
-	maximumModelNameBytes         = 64
+var (
+	errInvalidRef       = errors.New("tool: invalid reference")
+	modelNameExpression = regexp.MustCompile(fmt.Sprintf(`^[A-Za-z0-9_-]{1,%d}$`, maximumModelNameBytes))
+	mcpNameExpression   = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 )
-
-func RefKinds() []RefKind { return []RefKind{BuiltInKind, MCPKind} }
-
-var errInvalidRef = errors.New("tool: invalid reference")
-var modelNameExpression = regexp.MustCompile(fmt.Sprintf(`^[A-Za-z0-9_-]{1,%d}$`, maximumModelNameBytes))
 
 func ValidModelName(name string) bool { return modelNameExpression.MatchString(name) }
 
 func ModelNamePattern() string { return modelNameExpression.String() }
 
+// Ref names a Tool as its source does.
 type Ref struct {
-	kind   RefKind
+	source Source
 	name   string
-	server mcpserver.ID
-	remote mcpserver.RemoteToolName
 }
 
 func BuiltIn(name builtincontract.Name) (Ref, error) {
 	if !name.Valid() {
 		return Ref{}, fmt.Errorf("%w: unknown built-in %q", errInvalidRef, name)
 	}
-	return Ref{kind: BuiltInKind, name: string(name)}, nil
+	return Ref{source: Source{kind: BuiltInKind}, name: string(name)}, nil
 }
 
-func MCP(server mcpserver.ID, remote mcpserver.RemoteToolName) (Ref, error) {
+// Plugin names a Tool of an installed plugin. A plugin writes for the model, so
+// that is also the name under which a model calls it.
+func Plugin(installation identity.InstallationID, name string) (Ref, error) {
+	if err := installation.Validate(); err != nil {
+		return Ref{}, fmt.Errorf("%w: %w", errInvalidRef, err)
+	}
+	if !ValidModelName(name) {
+		return Ref{}, fmt.Errorf("%w: tool name %q must match %s", errInvalidRef, name, modelNameExpression)
+	}
+	return Ref{source: Source{kind: PluginKind, plugin: installation}, name: name}, nil
+}
+
+func MCP(server mcpserver.Name, name string) (Ref, error) {
 	if err := server.Validate(); err != nil {
 		return Ref{}, fmt.Errorf("%w: %w", errInvalidRef, err)
 	}
-	if err := remote.Validate(); err != nil {
-		return Ref{}, fmt.Errorf("%w: %w", errInvalidRef, err)
+	if !mcpNameExpression.MatchString(name) {
+		return Ref{}, fmt.Errorf("%w: tool name %q must match %s", errInvalidRef, name, mcpNameExpression)
 	}
-	return Ref{kind: MCPKind, server: server, remote: remote}, nil
+	return Ref{source: Source{kind: MCPKind, server: server}, name: name}, nil
 }
 
-func (r Ref) Kind() RefKind { return r.kind }
+func (r Ref) Source() Source { return r.source }
+
+// Name is the name of the Tool at its source.
+func (r Ref) Name() string { return r.name }
 
 func (r Ref) BuiltIn() (name builtincontract.Name, ok bool) {
-	if r.kind != BuiltInKind {
+	if r.source.kind != BuiltInKind {
 		return "", false
 	}
 	return builtincontract.Name(r.name), true
 }
 
-func (r Ref) MCP() (server mcpserver.ID, remote mcpserver.RemoteToolName, ok bool) {
-	return r.server, r.remote, r.kind == MCPKind
+func (r Ref) IsBuiltIn(name builtincontract.Name) bool {
+	return r.source.kind == BuiltInKind && r.name == string(name)
+}
+
+// Restore reads back a Ref from the kind and the name of its source and its own
+// name there.
+func Restore(kind SourceKind, source, name string) (Ref, error) {
+	switch kind {
+	case BuiltInKind:
+		if source != "" {
+			return Ref{}, fmt.Errorf("%w: a built-in Tool has no source", errInvalidRef)
+		}
+		return BuiltIn(builtincontract.Name(name))
+	case PluginKind:
+		installation, err := identity.ParseInstallation(source)
+		if err != nil {
+			return Ref{}, fmt.Errorf("%w: plugin: %w", errInvalidRef, err)
+		}
+		return Plugin(installation, name)
+	case MCPKind:
+		server, err := mcpserver.ParseName(source)
+		if err != nil {
+			return Ref{}, fmt.Errorf("%w: server: %w", errInvalidRef, err)
+		}
+		return MCP(server, name)
+	default:
+		return Ref{}, fmt.Errorf("%w: unknown source kind %q", errInvalidRef, kind)
+	}
 }
 
 func (r Ref) Validate() error {
-	if r.kind == "" {
+	if r.source.kind == "" {
 		return fmt.Errorf("%w: reference is unset", errInvalidRef)
 	}
 	return nil
 }
 
-func (r Ref) IsBuiltIn(name builtincontract.Name) bool {
-	return r.kind == BuiltInKind && r.name == string(name)
-}
-
+// ModelName is the name under which a model calls the Tool when no other Tool
+// claims it.
 func (r Ref) ModelName() string {
-	if r.kind != MCPKind {
+	if r.source.kind != MCPKind {
 		return r.name
 	}
-	raw := r.server.Name().String() + "_" + r.remote.String()
+	raw := r.source.server.String() + "_" + r.name
 	result := make([]byte, 0, min(len(raw), maximumModelNameBytes))
 	for i := 0; i < len(raw) && i < maximumModelNameBytes; i++ {
 		c := raw[i]
@@ -101,11 +132,11 @@ func modelNameByte(c byte) bool {
 }
 
 func (r Ref) String() string {
-	switch r.kind {
+	switch r.source.kind {
 	case BuiltInKind:
-		return string(r.kind) + ":" + r.name
-	case MCPKind:
-		return string(MCPKind) + ":" + r.server.Key() + ":" + r.remote.String()
+		return string(r.source.kind) + ":" + r.name
+	case PluginKind, MCPKind:
+		return string(r.source.kind) + ":" + r.source.Name() + ":" + r.name
 	default:
 		return ""
 	}
@@ -116,12 +147,12 @@ func ParseRef(text string) (Ref, error) {
 	var r Ref
 	var err error
 	switch {
-	case len(parts) == 2 && RefKind(parts[0]) == BuiltInKind:
-		r, err = BuiltIn(builtincontract.Name(parts[1]))
-	case len(parts) >= 4 && RefKind(parts[0]) == MCPKind:
-		r, err = parseMCPRef(parts[1:])
+	case len(parts) == 2 && SourceKind(parts[0]) == BuiltInKind:
+		r, err = Restore(BuiltInKind, "", parts[1])
+	case len(parts) == 3:
+		r, err = Restore(SourceKind(parts[0]), parts[1], parts[2])
 	default:
-		return Ref{}, fmt.Errorf("%w: unknown reference kind", errInvalidRef)
+		return Ref{}, fmt.Errorf("%w: unknown source kind", errInvalidRef)
 	}
 	if err != nil {
 		return Ref{}, fmt.Errorf("tool: parse reference: %w", err)
@@ -130,18 +161,6 @@ func ParseRef(text string) (Ref, error) {
 		return Ref{}, fmt.Errorf("%w: noncanonical spelling", errInvalidRef)
 	}
 	return r, nil
-}
-
-func parseMCPRef(parts []string) (Ref, error) {
-	server, err := mcpserver.ParseKey(strings.Join(parts[:len(parts)-1], ":"))
-	if err != nil {
-		return Ref{}, fmt.Errorf("%w: server: %w", errInvalidRef, err)
-	}
-	remote, err := mcpserver.ParseRemoteToolName(parts[len(parts)-1])
-	if err != nil {
-		return Ref{}, fmt.Errorf("%w: tool name: %w", errInvalidRef, err)
-	}
-	return MCP(server, remote)
 }
 
 func (r Ref) MarshalText() ([]byte, error) {
@@ -158,38 +177,6 @@ func (r *Ref) UnmarshalText(text []byte) error {
 	}
 	*r = parsed
 	return nil
-}
-
-func (r Ref) ValidateFingerprint(source framevalue.Digest) error {
-	if err := r.Validate(); err != nil {
-		return err
-	}
-	if r.kind == BuiltInKind {
-		if !source.IsZero() {
-			return errors.New("tool: built-in has no source fingerprint")
-		}
-		return nil
-	}
-	if err := source.Validate(); err != nil {
-		return fmt.Errorf("tool: source fingerprint: %w", err)
-	}
-	return nil
-}
-
-// Built-in authority changes when its permission semantics change. Remote
-// tools inherit the immutable authority of the server that listed them.
-func (r Ref) Version() string {
-	if r.Kind() == MCPKind {
-		return "mcp/1"
-	}
-	return "builtin/1"
-}
-
-func (r Ref) Fingerprint(authority framevalue.Digest) framevalue.Digest {
-	if r.Kind() == MCPKind {
-		return authority
-	}
-	return identity.DigestStrings(r.Version(), r.String())
 }
 
 type MatchField string

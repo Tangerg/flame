@@ -13,6 +13,7 @@ import type {
   Annotation,
   AnswerSet,
   ApprovalPreview,
+  BackendStatus,
   Background,
   BackgroundPolicy,
   CallPluginRequest,
@@ -114,6 +115,7 @@ import type {
   ModelCall,
   OpenRealmRequest,
   OpenSetRequest,
+  PageOfBackendStatus,
   PageOfCatalogEntry,
   PageOfComposition,
   PageOfDelivery,
@@ -170,6 +172,7 @@ import type {
   Resolved,
   RespondRunRequest,
   Responded,
+  RestartBackendRequest,
   RestorePreview,
   Restored,
   ResultRecord,
@@ -369,6 +372,8 @@ const METHOD_NAMES = [
   "plugins.configure",
   "plugins.setEnabled",
   "plugins.uninstall",
+  "backends.list",
+  "backends.restart",
   "hooks.list",
   "hooks.setTrust",
   "rules.put",
@@ -524,6 +529,8 @@ const VALUE_METHOD_NAMES = [
   "plugins.configure",
   "plugins.setEnabled",
   "plugins.uninstall",
+  "backends.list",
+  "backends.restart",
   "hooks.list",
   "hooks.setTrust",
   "rules.put",
@@ -1323,6 +1330,20 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: true,
     pagination: "none",
   },
+  "backends.list": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "cursor",
+  },
+  "backends.restart": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
   "hooks.list": {
     operation: "query",
     response: "unary",
@@ -1790,6 +1811,12 @@ export const WIRE_CAPABILITY_POLICY: {
   "plugins.uninstall": [
     { requires: ["plugins"] },
   ],
+  "backends.list": [
+    { requires: ["plugins"] },
+  ],
+  "backends.restart": [
+    { requires: ["plugins"] },
+  ],
   "policy.setPlanMode": [
     { requires: ["plan"] },
   ],
@@ -1922,6 +1949,8 @@ export interface WireShapes {
   "plugins.configure": { params: ConfigurePluginRequest; result: PluginInstallation };
   "plugins.setEnabled": { params: SetPluginEnablementRequest; result: PluginInstallation };
   "plugins.uninstall": { params: UninstallPluginRequest; result: Removed };
+  "backends.list": { params: PageQuery; result: PageOfBackendStatus };
+  "backends.restart": { params: RestartBackendRequest; result: BackendStatus };
   "hooks.list": { params: WorkspaceRequest; result: Hooks };
   "hooks.setTrust": { params: SetHookTrustRequest; result: Hooks };
   "rules.put": { params: PutRuleRequest; result: Rule };

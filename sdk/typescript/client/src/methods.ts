@@ -22,6 +22,8 @@ import type {
   PluginLocaleCatalog,
   CallPluginRequest,
   PluginOutput,
+  BackendStatus,
+  RestartBackendRequest,
   ListPluginsRequest,
   ListPluginCatalogRequest,
   CatalogEntry,
@@ -534,6 +536,10 @@ export interface Methods {
     setEnabled: (params: SetPluginEnablementRequest) => MutationPromise<PluginInstallation>;
     uninstall: (params: UninstallPluginRequest) => MutationPromise<Removed>;
   };
+  backends: {
+    list: (query?: PageQuery, signal?: AbortSignal) => AutoPagingPromise<Page<BackendStatus>>;
+    restart: (params: RestartBackendRequest) => MutationPromise<BackendStatus>;
+  };
   providers: {
     list: (query?: ListProvidersRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Provider>>;
     update: (params: UpdateProviderRequest) => MutationPromise<Provider>;
@@ -883,6 +889,10 @@ export function createMethods(
       configure: (params) => call("plugins.configure", params),
       setEnabled: (params) => call("plugins.setEnabled", params),
       uninstall: (params) => call("plugins.uninstall", params),
+    },
+    backends: {
+      list: (query, signal) => call("backends.list", query ?? {}, { signal }),
+      restart: (params) => call("backends.restart", params),
     },
     providers: {
       list: (query, signal) => call("providers.list", query ?? {}, { signal }),

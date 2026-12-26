@@ -80,9 +80,8 @@ type Preview struct {
 }
 
 type Risk struct {
-	Level      RiskLevel `json:"level"`
-	Reasons    []string  `json:"reasons"`
-	Reversible bool      `json:"reversible"`
+	Level   RiskLevel `json:"level"`
+	Reasons []string  `json:"reasons"`
 }
 
 //flame:enum
@@ -100,13 +99,10 @@ const (
 type Proposal struct {
 	Tool        ToolID         `json:"tool"`
 	Title       string         `json:"title,omitempty"`
-	Target      Ref            `json:"target"`
 	TargetLabel string         `json:"targetLabel"`
 	Arguments   jsontext.Value `json:"arguments"`
-	Schema      jsontext.Value `json:"schema"`
 	Digest      string         `json:"digest"`
 	Risk        Risk           `json:"risk"`
-	Effects     []string       `json:"effects"`
 }
 
 type ApprovalPreview struct {

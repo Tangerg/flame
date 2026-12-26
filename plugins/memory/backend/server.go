@@ -47,7 +47,6 @@ func newUnit(db framesqlite.Database, store store, roots coordination.RootResolv
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name: "memory",
 		Contributions: map[string]*plugincontract.Capability{
 			operationsContribution: contracts.Capability, contextContribution: runContext, maintenanceContribution: afterRun,
 		},

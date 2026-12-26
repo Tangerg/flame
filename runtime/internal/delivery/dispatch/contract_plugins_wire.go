@@ -44,7 +44,7 @@ func registerPluginUnions(s *Shapes) {
 		{Tag: string(protocol.PackageCatalog), Required: []string{"catalogId", "entryId", "sha256"}},
 		{Tag: string(protocol.PackageUpload), Required: []string{"ref", "sha256"}},
 	}})
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ConfigurePluginRequest](), Rules: []ConditionalRule{{RequiredAny: []string{"inputs", "servers", "skills"}}}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ConfigurePluginRequest](), Rules: []ConditionalRule{{RequiredAny: []string{"inputs", "skills"}}}})
 
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ResolveBindingsRequest](), Rules: []ConditionalRule{
 		{When: whenEquals("kind", string(protocol.BindingRequirements)), Required: []string{"owner"}, Forbidden: []string{"contract"}},
@@ -52,7 +52,7 @@ func registerPluginUnions(s *Shapes) {
 	}})
 	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.PluginRendererSelector](), Variants: []VariantSpec{
 		{Tag: string(extension.RendererBuiltInTool), Required: []string{"name"}},
-		{Tag: string(extension.RendererMCPTool), Required: []string{"serverId", "name"}},
+		{Tag: string(extension.RendererPluginTool), Required: []string{"name"}},
 		{Tag: string(extension.RendererResultShape), Required: []string{"shape"}},
 		{Tag: string(extension.RendererFileExtension), Required: []string{"name"}},
 		{Tag: string(extension.RendererMarkdownFence), Required: []string{"name"}},
@@ -153,8 +153,8 @@ func registerPluginValues(s *Shapes) {
 		{When: whenEquals("kind", "command"), Required: []string{"decision"}, Forbidden: []string{"value", "failure"}},
 		{When: whenPresent("value"), Forbidden: []string{"failure"}},
 	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginContribution](), Constraints: []FieldConstraint{mcpServerName("serverId"), declared("id")}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginRendererSelector](), Constraints: []FieldConstraint{nonEmpty("serverId"), {Field: "name", Kind: ConstraintNonEmpty}, {Field: "name", Kind: ConstraintMaxLength, Limit: plugin.MaxRendererSelectorNameBytes}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginContribution](), Constraints: []FieldConstraint{declared("id")}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginRendererSelector](), Constraints: []FieldConstraint{nonEmpty("name"), {Field: "name", Kind: ConstraintMaxLength, Limit: plugin.MaxRendererSelectorNameBytes}}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.PluginThemeColors](),
 		Constraints: []FieldConstraint{
@@ -184,8 +184,8 @@ func registerPluginValues(s *Shapes) {
 		}
 		s.valueConstraint(FieldConstraintSpec{GoType: shape, Constraints: constraints})
 	}
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginServerDeclaration](), Constraints: []FieldConstraint{mcpServerName("id")}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginInput](), Constraints: []FieldConstraint{mcpServerName("serverId")}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.BackendStatus](), Constraints: []FieldConstraint{installation}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RestartBackendRequest](), Constraints: []FieldConstraint{installation}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PackageSource](), Constraints: []FieldConstraint{nonEmpty("catalogId"), nonEmpty("entryId"), nonEmpty("ref"), {Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginsRequest](), Constraints: []FieldConstraint{installation}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginCatalogRequest](), Constraints: []FieldConstraint{nonEmpty("catalogId")}})

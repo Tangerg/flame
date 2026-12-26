@@ -98,7 +98,7 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | Session context | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
 | An appearance editor | `customThemeEditor` for the selected installation |
 | An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector |
-| A file or recorded Tool result | `fileExtension`, `builtInTool`, `resultShape` or `mcpTool` with the original server and name |
+| A file or recorded Tool result | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools |
 | A background registration | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench |
 | A component supplied to another package | `export` through a declared point value |
 

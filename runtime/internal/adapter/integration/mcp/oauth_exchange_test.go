@@ -121,7 +121,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	t.Cleanup(issuer.Close)
 
 	endpoint := issuer.URL + resourcePath
-	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("issued-grant"), URL: endpoint}
+	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("issued-grant"), URL: endpoint}
 	grantStore := oauthStoreFixture(t, target)
 	previousToken := &oauth2.Token{AccessToken: previousAccess, RefreshToken: previousRefresh}
 	originalConfig, _ := oauthSessionFixture(t, previousToken)
@@ -135,12 +135,12 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	originalBinding, err := grantStore.CommitOAuthGrant(ctx, target.ID(), originalClaim, original)
+	originalBinding, err := grantStore.CommitOAuthGrant(ctx, target.Name, originalClaim, original)
 	if err != nil {
 		t.Fatal(err)
 	}
 	config := mcpserver.Server{
-		Source: target.Source, Name: target.Name, Enabled: true, HandshakeMS: 5000,
+		Connector: target.Connector, Name: target.Name, Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: endpoint},
 	}
 	owner, err := newConnections(ctx, ctx, grantStore)
@@ -152,7 +152,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 			t.Error(err)
 		}
 	})
-	resolve := func(context.Context, mcpserver.ID) (*launch, error) {
+	resolve := func(context.Context, mcpserver.Name) (*launch, error) {
 		return &launch{server: config}, nil
 	}
 	current, err := owner.beginConnect(ctx, config, resolve, replaceConnection)
@@ -163,7 +163,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatal(err)
 	}
 	owner.mu.Lock()
-	originalSession := owner.find(target.ID()).session
+	originalSession := owner.find(target.Name).session
 	owner.mu.Unlock()
 
 	fetch := func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
@@ -189,7 +189,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatal(err)
 	}
 	candidate, err := owner.begin(ctx, connectionPlan{
-		id: config.ID(), accepts: config.SameConnection, retainSession: true,
+		name: config.Name, accepts: config.SameConnection, retainSession: true,
 		launch: func(owner *connections, candidate *attempt, prepared *launch) error {
 			return owner.dialAndSwap(signInCtx, candidate, prepared, handler)
 		},
@@ -203,7 +203,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatalf("candidate verification returned %v, want admission=%t", err, admit)
 	}
 	owner.mu.Lock()
-	serving := owner.find(target.ID()).session
+	serving := owner.find(target.Name).session
 	owner.mu.Unlock()
 	if serving == nil || (serving != originalSession) != admit {
 		t.Fatal("the connection owner selected the wrong session")

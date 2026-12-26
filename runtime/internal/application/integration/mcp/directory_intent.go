@@ -26,7 +26,7 @@ func (i DirectoryIntent) Validate() error {
 	if err := extension.ValidateInvocation(i.Invocation); err != nil {
 		return err
 	}
-	if i.Invocation.Target != (framecall.Target{Scope: extension.ScopeInstallation, Reference: i.Connector.Installation.String()}) {
+	if i.Invocation.Target != plugin.InstallationTarget(i.Connector.Installation) {
 		return errors.New("mcp: directory invocation target differs from its connector")
 	}
 	if !i.Change.Valid() {
@@ -41,7 +41,7 @@ type PendingDirectoryChange struct {
 }
 
 type DirectoryResult struct {
-	ID        mcpserver.ID
+	Name      mcpserver.Name
 	Saved     *Server
 	RemovedAt time.Time
 }

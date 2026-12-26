@@ -108,7 +108,7 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before, next plug
 	if err != nil {
 		return err
 	}
-	changed, err := changedServerIDs(installation, before, selected)
+	backend, err := installation.ChangesBackend(before.Installation, before.Selected, selected)
 	if err != nil {
 		return err
 	}
@@ -118,12 +118,10 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before, next plug
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest || change.After.Enabled != installation.Enabled() {
 			return plugin.ErrStale
 		}
-		if installation.Enabled() {
-			if err := c.bindings.checkActivation(tx, id); err != nil {
-				return err
-			}
+		if err := c.bindings.checkActivation(tx, id); err != nil {
+			return err
 		}
-		affected, err := c.bindings.installationChanges(tx, before, next, changed)
+		affected, err := c.bindings.installationChanges(tx, before, next, backend)
 		if err != nil {
 			return err
 		}

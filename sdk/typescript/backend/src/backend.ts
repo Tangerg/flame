@@ -311,11 +311,10 @@ async function commandResult(
   }
 }
 
-// A backend is the Frame unit `backend/<name>`. Besides its contributions it
+// A backend is the one Frame unit of its plugin. Besides its contributions it
 // imports the Runtime and host services and exports its receipts and Tools,
 // the same unit the Go SDK serves.
 export class Backend {
-  readonly #name: string;
   readonly #toolSummary: string | undefined;
   readonly #contributions = new Map<string, Capability>();
   readonly #requirements = new Map<string, Capability>();
@@ -329,9 +328,7 @@ export class Backend {
   #served = false;
 
   // The summary is the first thing a model reads about the Tools.
-  constructor({ name, toolSummary }: { name: string; toolSummary?: string }) {
-    if (!validName(name)) throw new Error("plugin: invalid backend name");
-    this.#name = name;
+  constructor({ toolSummary }: { toolSummary?: string } = {}) {
     this.#toolSummary = toolSummary;
   }
 
@@ -643,7 +640,7 @@ export class Backend {
       exports[id] = contract.portable;
     return serve(
       {
-        id: wire.constants.unitPrefix + this.#name,
+        id: wire.constants.unitId,
         imports,
         exports,
         setup: async ({ imports: bound, lifetime }) => {

@@ -19,7 +19,7 @@ type SelectionStore interface {
 }
 
 type connectorSelection interface {
-	ApplyExternalSelection(context.Context, func(context.Context) (bool, error)) error
+	ApplyConnectorSelection(context.Context, func(context.Context) (bool, error)) error
 }
 
 type Role struct {
@@ -126,7 +126,7 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 	}
 	var err error
 	if role == mcpconnector.Reference {
-		err = b.connector.ApplyExternalSelection(ctx, commit)
+		err = b.connector.ApplyConnectorSelection(ctx, commit)
 	} else {
 		_, err = commit(ctx)
 	}

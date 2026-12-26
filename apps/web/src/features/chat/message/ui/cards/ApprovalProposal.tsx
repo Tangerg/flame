@@ -1,10 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { Activity, type ReactNode } from "react";
-import type { Proposal } from "@flame/runtime-client/wire";
+import type { Proposal, Risk } from "@flame/runtime-client/wire";
 import { isJSONObject, prettyJSON } from "@frame/sdk/json";
-import { describeApprovalRuleTool } from "@/features/agent/public/approvalPolicy";
 import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
+import { useToolSource } from "@/features/plugins/public/tools";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
 import { Icon, Well } from "@/ui/index";
@@ -72,22 +72,13 @@ function Replacement({ before, after }: { before: string; after?: string }) {
   );
 }
 
-function explainRisk({ risk, effects }: Proposal, t: Translate) {
-  const reasons = risk.reasons.map((reason) => {
-    const key = `approval.reason.${reason}`;
-    return isMessageKey(key) ? t(key) : reason;
-  });
-  for (const effect of effects) {
-    if (
-      (effect === "exec" && risk.reasons.includes("workspaceCommand")) ||
-      (effect === "write" && risk.reasons.includes("workspaceWrite")) ||
-      (effect === "network" && risk.reasons.includes("networkAccess"))
-    )
-      continue;
-    const key = `approval.effect.${effect}`;
-    reasons.push(isMessageKey(key) ? t(key) : effect);
-  }
-  return reasons.join(" · ");
+function explainRisk({ reasons }: Risk, t: Translate) {
+  return reasons
+    .map((reason) => {
+      const key = `approval.reason.${reason}`;
+      return isMessageKey(key) ? t(key) : reason;
+    })
+    .join(" · ");
 }
 
 export function ApprovalProposal({
@@ -157,12 +148,13 @@ export function ApprovalProposal({
       ? remaining
       : undefined;
   const headline = approvalHeadline(t, tool);
-  const origin = describeApprovalRuleTool(source);
+  const origin = useToolSource()(source);
+  // Only a built-in tool names what it acts on; the label of others is their own name.
   const target =
-    targetLabel !== command && targetLabel !== path && targetLabel !== tool.name
+    source.origin === "builtin" && ![command, path, source.name].includes(targetLabel)
       ? targetLabel
       : undefined;
-  const reason = explainRisk(proposal, t);
+  const reason = explainRisk(risk, t);
   const critical = risk.level === "critical";
 
   return (

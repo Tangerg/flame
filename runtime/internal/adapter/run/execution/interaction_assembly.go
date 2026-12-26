@@ -10,6 +10,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -81,10 +82,6 @@ func (i *InteractionExecutor) assembleInteraction(
 	start runs.RootExecutionStart,
 	checkpoint *interactionCheckpointState,
 ) (_ *interactionSession, err error) {
-	restoration, err := i.restoreInteractionSources(ctx, checkpoint)
-	if err != nil {
-		return nil, err
-	}
 	var resolved modeladapter.ResolvedChat
 	if checkpoint != nil {
 		resolved, err = i.config.ChatResolver.RestoreChat(ctx, flamemodel.Interaction, start.ModelSelection, checkpoint.modelProvider)
@@ -146,7 +143,7 @@ func (i *InteractionExecutor) assembleInteraction(
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
 	}
 	deployments, err := i.buildInteractionDeployments(
-		runExecutionContext(ctx, rootExecutionScope(start), start), session, start, observed, counter, restoration,
+		runExecutionContext(ctx, rootExecutionScope(start), start), session, start, observed, counter, checkpoint,
 	)
 	if err != nil {
 		return nil, err
@@ -163,13 +160,14 @@ func (i *InteractionExecutor) restoreInteraction(ctx context.Context, ref runs.E
 	return session, restorationError(err)
 }
 
-// restorationError tells an execution that can never go on, because a plugin
-// changed, from one whose plugin cannot run right now.
+// restorationError tells an execution that can never go on, because what it was
+// given changed, from one whose plugin or server cannot answer right now.
 func restorationError(err error) error {
+	_, disconnected := errors.AsType[*mcpserver.NotConnectedError](err)
 	switch {
-	case errors.Is(err, plugin.ErrStale):
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, domaintool.ErrWithdrawn):
 		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
-	case errors.Is(err, plugin.ErrUnavailable):
+	case errors.Is(err, plugin.ErrUnavailable), disconnected:
 		return fmt.Errorf("%w: %w", runs.ErrOriginalSourcePending, err)
 	default:
 		return err
@@ -205,26 +203,26 @@ func (i *InteractionExecutor) interactionConfiguration(
 	return configuration.JSON(), nil
 }
 
-func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Manifest, observed map[domaintool.Ref]*observedInteractionTool) ([]byte, error) {
-	visible, err := toolIdentities(manifest.Visible, observed)
+func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Manifest, observed map[domaintool.Identity]*observedInteractionTool) ([]byte, error) {
+	visible, err := toolConfigurations(manifest.Visible, observed)
 	if err != nil {
 		return nil, err
 	}
-	deferred, err := toolIdentities(manifest.Deferred, observed)
+	deferred, err := toolConfigurations(manifest.Deferred, observed)
 	if err != nil {
 		return nil, err
 	}
 	// Deferred authority is a set; discovery owns its presentation order.
 	// Reconnection order must not change a waiting execution's identity.
-	slices.SortFunc(deferred, func(a, b toolConfigurationIdentity) int {
-		return strings.Compare(a.Reference, b.Reference)
+	slices.SortFunc(deferred, func(a, b toolConfiguration) int {
+		return strings.Compare(a.Identity.Ref.String(), b.Identity.Ref.String())
 	})
 	releases := lo.Map(manifest.Plugins, func(release plugin.Dependency, _ int) string { return release.String() })
 	configuration, err := scoperun.EncodePayload(struct {
-		Plugins           []string                    `json:"plugins"`
-		ToolResultOffload *toolResultOffloadIdentity  `json:"toolResultOffload,omitzero"`
-		VisibleTools      []toolConfigurationIdentity `json:"visibleTools,omitempty"`
-		DeferredTools     []toolConfigurationIdentity `json:"deferredTools,omitempty"`
+		Plugins           []string                   `json:"plugins"`
+		ToolResultOffload *toolResultOffloadIdentity `json:"toolResultOffload,omitzero"`
+		VisibleTools      []toolConfiguration        `json:"visibleTools,omitempty"`
+		DeferredTools     []toolConfiguration        `json:"deferredTools,omitempty"`
 	}{releases, i.policy.toolResultOffload.identity(), visible, deferred})
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction Tool configuration identity: %w", err)
@@ -232,26 +230,25 @@ func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Mani
 	return configuration.JSON(), nil
 }
 
-type toolConfigurationIdentity struct {
-	Definition        toolcontract.Definition `json:"definition"`
-	Reference         string                  `json:"reference"`
-	SourceFingerprint string                  `json:"sourceFingerprint,omitempty"`
+type toolConfiguration struct {
+	Definition toolcontract.Definition `json:"definition"`
+	Identity   domaintool.Identity     `json:"identity"`
 }
 
-func toolIdentities(tools []toolcontract.Tool, observed map[domaintool.Ref]*observedInteractionTool) ([]toolConfigurationIdentity, error) {
-	identities := make([]toolConfigurationIdentity, 0, len(tools))
+func toolConfigurations(tools []toolcontract.Tool, observed map[domaintool.Identity]*observedInteractionTool) ([]toolConfiguration, error) {
+	configurations := make([]toolConfiguration, 0, len(tools))
 	for _, executable := range tools {
-		ref, err := toolset.Identify(executable)
+		identity, err := toolset.Identify(executable)
 		if err != nil {
 			return nil, err
 		}
-		owner := observed[ref]
+		owner := observed[identity]
 		if owner == nil {
-			return nil, fmt.Errorf("execution: Tool %s has no admitted contract", ref)
+			return nil, fmt.Errorf("execution: Tool %s has no admitted contract", identity.Ref)
 		}
-		identities = append(identities, toolConfigurationIdentity{Definition: owner.Definition(), Reference: ref.String(), SourceFingerprint: owner.sourceFingerprint.String()})
+		configurations = append(configurations, toolConfiguration{Definition: owner.Definition(), Identity: identity})
 	}
-	return identities, nil
+	return configurations, nil
 }
 
 func (i *InteractionExecutor) discardInteraction(session *interactionSession) error {

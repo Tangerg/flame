@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func main() { backend.Main("reviews", run) }
+func main() { backend.Main(run) }
 
 func run(ctx context.Context, data string) (err error) {
 	store, err := openStore(ctx, filepath.Join(data, "reviews.db"))

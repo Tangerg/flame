@@ -19,19 +19,18 @@ var ErrServerAlreadyExists = errors.New("mcp: MCP server already exists")
 
 var ErrServerDisabled = errors.New("mcp: MCP server is disabled")
 
-var ErrOwnedByInstallation = errors.New("mcp: server is owned by installation")
 var ErrDirectoryRevisionConflict = errors.New("mcp: server configuration changed after it was read")
 
 var ErrAuthorizationAttemptNotFound = errors.New("mcp: MCP authorization attempt not found")
 
-var ErrAuthorizationUnsupported = errors.New("mcp: interactive authorization requires a user-configured Streamable HTTP server without static authorization")
+var ErrAuthorizationUnsupported = errors.New("mcp: interactive authorization requires a Streamable HTTP server without static authorization")
 
 // TestServer says what the status of the server would be if it connected now.
 func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, draft *ServerInput) (status mcpserver.ConnectionStatus, err error) {
 	if err := ctx.Err(); err != nil {
 		return status, err
 	}
-	source, release, err := c.external.AdmitProbe(ctx)
+	connector, release, err := c.connector.AdmitProbe(ctx)
 	if err != nil {
 		return status, err
 	}
@@ -39,10 +38,10 @@ func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, dr
 	var srv mcpserver.Server
 	if draft != nil {
 		srv, err = serverCandidate(*draft)
-		srv.Source = source
+		srv.Connector = connector
 	} else {
 		srv, err = c.directoryServer(ctx, target)
-		if err == nil && srv.Source != source {
+		if err == nil && srv.Connector != connector {
 			return status, ErrDirectoryRevisionConflict
 		}
 	}
@@ -55,22 +54,12 @@ func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, dr
 	return c.connections.Probe(ctx, srv)
 }
 
-func userServer(name mcpserver.ServerName) (mcpserver.ID, error) {
-	id, err := mcpserver.NewID(mcpserver.UserOrigin(), name)
-	if err != nil {
-		return mcpserver.ID{}, fmt.Errorf("%w: %w", ErrInvalidServerConfiguration, err)
-	}
-	return id, nil
-}
-
 func serverCandidate(input ServerInput) (mcpserver.Server, error) {
 	connection, err := input.Connection.Apply(nil)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	source := mcpserver.UserSource()
 	srv := mcpserver.Server{
-		Source:      source,
 		Name:        input.Name,
 		Enabled:     input.Enabled,
 		Description: input.Description,

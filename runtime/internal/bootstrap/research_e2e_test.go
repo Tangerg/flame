@@ -150,8 +150,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if accepted.State != "current" || accepted.Evidence == nil || len(accepted.Claims) != 1 || len(accepted.Claims[0].Evidence) != 2 {
 		t.Fatalf("accepted work lacks exact page lines and native revision: %+v", accepted)
 	}
-	server := installedServerKey(study.knowledgebase.ID, "knowledgebase")
-	study.provider.toolName.Store(study.runtime.awaitTool(server, "read_research").Name)
+	study.provider.toolName.Store(study.runtime.awaitTool(study.knowledgebase.ID, "knowledgebase_read_research").Name)
 	readThroughSession := func(project, task string) string {
 		t.Helper()
 		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{ProjectID: project, Title: task}}, fixtureCommandKey("session-"+task)).(*protocol.SessionInfo)

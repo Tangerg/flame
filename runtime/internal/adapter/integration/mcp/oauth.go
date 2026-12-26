@@ -249,7 +249,7 @@ func newOAuthHandler(
 	}
 	claim, err := store.BeginOAuthExchange(ctx, target)
 	if err != nil {
-		return nil, fmt.Errorf("mcp oauth: begin exchange for %q: %w", target.ID(), err)
+		return nil, fmt.Errorf("mcp oauth: begin exchange for %q: %w", target.Name, err)
 	}
 	config := &auth.AuthorizationCodeHandlerConfig{
 		Client: oauthHTTPClient(),
@@ -278,7 +278,7 @@ func newOAuthHandler(
 		return nil, err
 	}
 	attempt, finish := context.WithCancel(ctx)
-	exchange := oauthExchange{store: store, server: target.ID(), claim: claim}
+	exchange := oauthExchange{store: store, server: target.Name, claim: claim}
 	return &authorizationAttemptHandler{handler: handler, attempt: attempt, finish: finish, exchange: exchange}, nil
 }
 

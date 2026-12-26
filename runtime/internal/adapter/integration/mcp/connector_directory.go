@@ -19,15 +19,15 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-func (c *ExternalConnector) Save(ctx context.Context, server mcpserver.Server, submission operation.WorkflowSubmission) (*mcpapp.DirectorySettlement, error) {
+func (c *Connector) Save(ctx context.Context, server mcpserver.Server, submission operation.WorkflowSubmission) (*mcpapp.DirectorySettlement, error) {
 	return c.change(ctx, server, &server, submission)
 }
 
-func (c *ExternalConnector) Remove(ctx context.Context, server mcpserver.Server, submission operation.WorkflowSubmission) (*mcpapp.DirectorySettlement, error) {
+func (c *Connector) Remove(ctx context.Context, server mcpserver.Server, submission operation.WorkflowSubmission) (*mcpapp.DirectorySettlement, error) {
 	return c.change(ctx, server, nil, submission)
 }
 
-func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server, replacement *mcpserver.Server, submission operation.WorkflowSubmission) (settle *mcpapp.DirectorySettlement, err error) {
+func (c *Connector) change(ctx context.Context, server mcpserver.Server, replacement *mcpserver.Server, submission operation.WorkflowSubmission) (settle *mcpapp.DirectorySettlement, err error) {
 	u, err := c.acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -37,13 +37,12 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 			err = errors.Join(err, u.lease.Close())
 		}
 	}()
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
-	if err != nil || server.DirectoryRevision != "" && source != server.Source {
-		return nil, errors.Join(plugin.ErrStale, err)
+	if server.DirectoryRevision != "" && server.Connector != u.source.InstallationID {
+		return nil, plugin.ErrStale
 	}
 	if replacement != nil && (server.DirectoryRevision == "" || replacement.Enabled) {
 		candidate := *replacement
-		candidate.Source = source
+		candidate.Connector = u.source.InstallationID
 		if err := candidate.CheckSecrets(); err != nil {
 			return nil, err
 		}
@@ -68,7 +67,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	return c.settleDirectory(submission.Dispatch(), u, pending)
 }
 
-func (c *ExternalConnector) RecoverDirectoryChange(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
+func (c *Connector) RecoverDirectoryChange(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
 	pending, found, err := c.vault.PendingDirectoryChange(ctx, receipt)
 	if err != nil || !found {
 		return nil, err
@@ -76,7 +75,7 @@ func (c *ExternalConnector) RecoverDirectoryChange(ctx context.Context, receipt 
 	return c.resumeDirectoryChange(ctx, pending)
 }
 
-func (c *ExternalConnector) restoreDirectoryChanges(ctx context.Context) error {
+func (c *Connector) restoreDirectoryChanges(ctx context.Context) error {
 	pending, err := c.vault.PendingDirectoryChanges(ctx)
 	if err != nil {
 		return err
@@ -94,7 +93,7 @@ func (c *ExternalConnector) restoreDirectoryChanges(ctx context.Context) error {
 	return result
 }
 
-func (c *ExternalConnector) resumeDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange) (settle *mcpapp.DirectorySettlement, err error) {
+func (c *Connector) resumeDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange) (settle *mcpapp.DirectorySettlement, err error) {
 	u, err := c.acquireOriginal(ctx, pending.Intent.Connector)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
@@ -107,7 +106,7 @@ func (c *ExternalConnector) resumeDirectoryChange(ctx context.Context, pending m
 	return c.settleDirectory(ctx, u, pending)
 }
 
-func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse, pending mcpapp.PendingDirectoryChange) (*mcpapp.DirectorySettlement, error) {
+func (c *Connector) settleDirectory(ctx context.Context, u *connectorUse, pending mcpapp.PendingDirectoryChange) (*mcpapp.DirectorySettlement, error) {
 	intent := pending.Intent
 	command, err := bindConnectorCommand(u, intent.Connector, intent.Invocation, c.methods.Change)
 	if err != nil {
@@ -133,16 +132,11 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	default:
 		refusal = mcpapp.ErrInvalidServerConfiguration
 	}
-	name, err := mcpserver.ParseServerName(intent.Change.Name)
+	name, err := mcpserver.ParseName(intent.Change.Name)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
-	if err != nil {
-		return nil, errors.Join(operation.ErrOutcomePending, err)
-	}
-	server := source.ID(name)
-	result := mcpapp.DirectoryResult{ID: server, RemovedAt: removed}
+	result := mcpapp.DirectoryResult{Name: name, RemovedAt: removed}
 	if refusal == nil && intent.Change.Replacement != nil {
 		granted, err := c.materialize(ctx, u, wire.Entry{Name: name.String(), Revision: decision.Revision(), Settings: *intent.Change.Replacement})
 		if err != nil {
@@ -151,11 +145,11 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 		result.Saved = new(mcpapp.AcceptedServer(granted))
 	}
 	return &mcpapp.DirectorySettlement{
-		Source: source, Name: name, Refusal: refusal,
+		Connector: u.source.InstallationID, Name: name, Refusal: refusal,
 		Complete: func(ctx context.Context) error {
 			defer func() {
 				if err := u.lease.Close(); err != nil {
-					slog.ErrorContext(ctx, "mcp: release directory connector", telemetry.MCPServer(server.String()), telemetry.Error(err))
+					slog.ErrorContext(ctx, "mcp: release directory connector", telemetry.MCPServer(name.String()), telemetry.Error(err))
 				}
 			}()
 			payload, err := c.receipts.Directory(result, refusal)
@@ -205,7 +199,7 @@ func (c connectorCommand[P, R]) End(ctx context.Context, input P) (R, error) {
 	return backend.End(ctx, c.use.lease, c.method, input)
 }
 
-func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token, revision string) error {
+func (c *Connector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token, revision string) error {
 	if intent.Change.Replacement == nil || intent.Change.Replacement.LaunchGrant != token {
 		return mcpapp.ErrInvalidServerConfiguration
 	}

@@ -19,11 +19,11 @@ func (b blobReader) restoreTool(snap *transcript.ItemSnapshot, item protocol.Arc
 	if err := json.Unmarshal(record.Invocation, &data, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
-	ref, fingerprint, err := identifyTool(record.Tool)
-	if err != nil || !ref.MatchesPublishedName(data.Name) {
+	called, err := identifyTool(record.Tool)
+	if err != nil || !called.Ref.CalledAs(data.Name) {
 		return errors.New("invalid recorded tool identity")
 	}
-	inv := transcript.ToolInvocation{Source: ref, SourceFingerprint: fingerprint, Name: data.Name, Title: data.Title}
+	inv := transcript.ToolInvocation{Tool: called, Name: data.Name, Title: data.Title}
 	if data.Rejected != "" {
 		if len(data.Arguments) != 0 {
 			return errors.New("rejected invocation has arguments")

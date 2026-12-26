@@ -7,7 +7,6 @@ import (
 	"iter"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
@@ -20,10 +19,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 )
@@ -47,8 +44,8 @@ type executionJournal interface {
 }
 
 type originalToolResults interface {
-	ReachOriginalToolSource(ctx context.Context, ref domaintool.Ref, release, authority framevalue.Digest) error
-	OriginalToolResult(ctx context.Context, ref domaintool.Ref, release, authority framevalue.Digest, callID string, arguments domaintool.Arguments) (*pluginsdk.ToolResult, error)
+	ReachOriginalToolSource(ctx context.Context, called domaintool.Identity) error
+	OriginalToolResult(ctx context.Context, called domaintool.Identity, callID string, arguments domaintool.Arguments) (*pluginsdk.ToolResult, error)
 }
 
 type InteractionExecutorConfig struct {
@@ -63,7 +60,6 @@ type InteractionExecutorConfig struct {
 	StreamModelResponses   bool
 	DeltaBufferCapacity    *int
 	ToolResolver           interactionToolResolver
-	RestoreUserTools       func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
 	ToolAuthorizer         interactionToolAuthorizer
 	ToolHooks              interactionToolHooks
 	ModelContextCompactor  ModelContextCompactor
@@ -97,7 +93,6 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "model composition", value: config.CallComposition},
 		{name: "original Tool results", value: config.OriginalToolResults},
 		{name: "Tool resolver", value: config.ToolResolver},
-		{name: "user MCP tool restoration", value: config.RestoreUserTools},
 		{name: "Tool authorizer", value: config.ToolAuthorizer},
 		{name: "Tool hooks", value: config.ToolHooks},
 		{name: "model-context compactor", value: config.ModelContextCompactor},

@@ -15,8 +15,8 @@ Both an installed Tool and a human command enter that same backend.
 
 The `io.github.tangerg.flame` extension in `package/plugin.json` names one
 local declaration with the public `plugincontract.Protocol`. Each callable
-contribution has its own ID, contract, server and export. Several contributions
-can share a server. Installation inspects metadata before any activation.
+contribution has its own ID, contract and export. The one backend of a package
+serves all of them. Installation inspects metadata before any activation.
 
 `plugin.json` says in one short sentence what the plugin does. The declaration
 gives it a `title`, and `localizedTitles` and `localizedDescriptions` by
@@ -49,9 +49,9 @@ the same boundary that supplies their audience to discovery.
 
 A backend's standard error goes to [`plugins.log`](../runtime/README.md#run-the-server).
 
-Use `onDemandServers` for backends that serve explicit operations and stay
-disconnected until first use or reconnect. Background contributors and Tool
-discovery require eager servers.
+`backend` in the declaration names the packaged program and how to run it. With
+`"onDemand": true` it starts with its first use. A plugin that works in the
+background or offers Tools needs one that starts by itself.
 
 ### Isolated native operations
 
@@ -170,16 +170,17 @@ archive cannot enroll in the distribution by reusing a package name.
 
 ## Writing tools for the model
 
-The model calls an installed Tool by its published name, usually
-`<server>_<tool>`. When names collide, use the exact name in the current
-directory. The name identifies a call, the title labels it for the user,
-and the description helps the model choose and use it.
+The model calls a Tool of a plugin by the name its author gave it, and a Tool
+of an MCP server by `<server>_<tool>`. When two sources offer the same name, both
+get a suffix, so use the exact name in the current directory. The name
+identifies a call, the title labels it for the user, and the description helps
+the model choose and use it.
 
-- Name a Tool `<verb>[_<object>]` without repeating the server name:
-  `web` + `search` becomes `web_search`, not `web_web_search`.
-- Describe the server in one sentence in Go's `Prepared.ToolSummary` or
-  TypeScript's `toolSummary`. For external MCP servers the directory uses
-  the first line of the server's instructions.
+- Name a Tool `<plugin>_<verb>[_<object>]`, such as `web_search` or
+  `schedules_create`. The first word says what the Tool belongs to.
+- Describe the plugin's Tools in one sentence in Go's `Prepared.ToolSummary` or
+  TypeScript's `toolSummary`. For an MCP server the directory uses the first
+  line of the server's instructions.
 - Give each Tool a short sentence-case action title without a trailing
   period, such as "Search the web" or "Delete a schedule". Make the
   object and any consequential action clear outside the plugin's page.
@@ -205,7 +206,7 @@ and the description helps the model choose and use it.
   can be stopped at any time, and scripts may call it.
 - Spell Tool arguments and result keys in snake_case, as built-in tools do,
   and use those names in descriptions. Published contracts keep camelCase:
-  the Go constructors project the wire types; TypeScript servers rename keys
+  the Go constructors project the wire types; TypeScript backends rename keys
   at the Tool handler. A payload
   the model writes verbatim, such as the document in `content`, keeps
   its own vocabulary.

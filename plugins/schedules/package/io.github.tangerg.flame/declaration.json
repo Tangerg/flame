@@ -19,18 +19,14 @@
     "fr": "Lance l’agent aux heures que vous fixez.",
     "de": "Startet den Agenten zu den von dir festgelegten Zeiten."
   },
-  "managedBackends": [
-    {
-      "id": "schedules",
-      "runtime": "native",
-      "entry": "bin/schedules"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/schedules"
+  },
   "contributions": [
     {
       "id": "schedules-provider",
       "background": true,
-      "server": "schedules",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

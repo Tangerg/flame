@@ -121,20 +121,20 @@ describe("Runtime managed credentials", () => {
     const stored = await fixture.client.mcp.create(http);
     await expect(
       fixture.client.mcp.update({
-        serverId: stored.id,
+        server: stored.name,
         version: stored.version,
         connection: { ...http.connection, url: url + "/different" },
       }),
     ).rejects.toMatchObject(invalid);
     await expect(
       fixture.client.mcp.update({
-        serverId: stored.id,
+        server: stored.name,
         version: stored.version,
         connection: { ...http.connection, authorization: reference("mcp-header") },
       }),
     ).rejects.toMatchObject(invalid);
 
-    const request = { serverId: created.id, version: created.version };
+    const request = { server: created.name, version: created.version };
     await restart(grants, ["providers", "mcp"]);
     const updated = await readProvider();
     expect(updated).toMatchObject({ connectionSource: "managed", configured: true });

@@ -20,6 +20,7 @@ func buildContract() *Registry {
 	registerGuidance(registry)
 	registerMCP(registry)
 	registerPlugins(registry)
+	registerBackends(registry)
 	registerHooks(registry)
 	registerApproval(registry)
 	registerGoals(registry)

@@ -21,4 +21,4 @@ func run(ctx context.Context, data string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("filewatch", run) }
+func main() { backend.Main(run) }

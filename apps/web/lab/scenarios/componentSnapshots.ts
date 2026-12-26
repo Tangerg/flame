@@ -3,6 +3,7 @@ import {
   type TokenUsage,
   type UsageSummary,
   type PluginInstallation,
+  type PluginLabel,
   type Role,
   type Source,
   type Release,
@@ -14,12 +15,16 @@ import { CAPABILITY as RESEARCH_CAPABILITY } from "../../../../plugins/knowledge
 import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as USAGE_REPORTS_CAPABILITY } from "../../../../plugins/usagereports/component/methods.generated";
-import { VISUAL_PLUGIN_DIGEST, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import {
+  VISUAL_MEMORY_INSTALLATION,
+  VISUAL_PLUGIN_DIGEST,
+  VISUAL_WORKSPACE_PATH,
+} from "./agentFixtureFacts";
 import { type MethodOutputs as UsageReportOutputs } from "../../../../plugins/usagereports/component/methods.generated";
 import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereports/contracts/methods";
 export const VISUAL_MEMORY_BINDING: Source = {
-  installationId: "11111111-1111-4111-8111-111111111111",
+  installationId: VISUAL_MEMORY_INSTALLATION,
   release: VISUAL_PLUGIN_DIGEST,
   contributionId: "memory-operations",
   contract: MEMORY_CAPABILITY.reference,
@@ -168,14 +173,15 @@ export function visualPackage(
   id: string,
   name: string,
   digest: string,
-  declarations: Partial<Pick<Release, "servers" | "contributions" | "components" | "points">>,
+  declarations: Partial<Pick<Release, "backend" | "contributions" | "components" | "points">>,
+  { title = name, localizedTitles = {} }: Partial<PluginLabel> = {},
 ) {
   const selected = {
     digest,
     name,
-    title: name,
+    title,
     description: "",
-    localizedTitles: {},
+    localizedTitles,
     localizedDescriptions: {},
     packageVersion: "2.0.0",
     isolated: false,
@@ -186,11 +192,9 @@ export function visualPackage(
     source: { kind: "catalog", catalogId: "visual", entryId: name, sha256: digest },
     enabled: true,
     inputs: {},
-    disabledServers: [],
     disabledSkills: [],
     realization: "available",
     presentation: "admitted",
-    unavailableBackends: [],
     version: "1",
     selected,
   };
@@ -203,7 +207,6 @@ export function visualPackage(
     points: [],
     terminalViews: [],
     components: [],
-    servers: [],
     inputs: [],
     skills: [],
     locales: [],
@@ -225,32 +228,39 @@ const sources = [
   [VISUAL_RESEARCH_BINDING, "knowledgebase", RESEARCH_CAPABILITY],
 ] as const;
 
-export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>
-  visualPackage(source.installationId, `flame.${server}`, source.release, {
-    contributions: [
-      {
-        id: source.contributionId,
-        source,
-        serverId: server,
-        operations: [],
-        composition: contract.composition,
-        scope: contract.scope,
-        roles: contract.composition === "selection" ? [contract.reference] : [],
-        requirements: [],
-        background: false,
-      },
-    ],
-    servers: [
-      {
-        id: server,
+const labels = import.meta.glob<PluginLabel>(
+  "../../../../plugins/*/package/io.github.tangerg.flame/declaration.json",
+  { import: "default", eager: true },
+);
+
+export const VISUAL_PACKAGES = sources.map(([source, name, contract]) =>
+  visualPackage(
+    source.installationId,
+    `flame.${name}`,
+    source.release,
+    {
+      contributions: [
+        {
+          id: source.contributionId,
+          source,
+          operations: [],
+          composition: contract.composition,
+          scope: contract.scope,
+          roles: contract.composition === "selection" ? [contract.reference] : [],
+          requirements: [],
+          background: false,
+        },
+      ],
+      backend: {
         args: [],
         onDemand: false,
-        ...(server === "usagereports"
+        ...(name === "usagereports"
           ? { runtime: "node", entry: "backend/start.mjs" }
-          : { runtime: "native", entry: `bin/${server}` }),
+          : { runtime: "native", entry: `bin/${name}` }),
       },
-    ],
-  }),
+    },
+    labels[`../../../../plugins/${name}/package/io.github.tangerg.flame/declaration.json`],
+  ),
 );
 
 export const VISUAL_PLUGIN_PROVIDERS: Role[] = VISUAL_PACKAGES.flatMap(({ release }) =>

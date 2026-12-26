@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -61,22 +60,7 @@ func TestMCPReconciliationPreservesAnAdmittedAuthorization(t *testing.T) {
 	}
 	requireMCPRecordTool(t, r, server)
 
-	installation, err := identity.ParseInstallation(connector.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	origin, err := mcpserver.InstallationOrigin(installation)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(connector.Details.Servers) != 1 {
-		t.Fatalf("expected a single Connector backend: %+v", connector.Details.Servers)
-	}
-	id, err := mcpserver.NewID(origin, testsupport.ServerName(connector.Details.Servers[0].ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := r.application.delivery.MCP.ReconcileInstallation(ctx, []mcpserver.ID{id}); err != nil {
+	if err := r.application.delivery.MCP.ReconcileInstallation(ctx, testsupport.Must(identity.ParseInstallation(connector.ID))); err != nil {
 		t.Fatal(err)
 	}
 	finish()
@@ -127,7 +111,7 @@ func requireMCPRecordTool(t *testing.T, r *poMCPRuntime, server string) {
 	catalog := r.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
 	var state protocol.MCPServerState
 	for _, entry := range catalog.Data {
-		if entry.ID == server {
+		if entry.Name == server {
 			state = entry.State
 			break
 		}

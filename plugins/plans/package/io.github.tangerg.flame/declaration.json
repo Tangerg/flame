@@ -19,23 +19,18 @@
     "fr": "Permet à l’agent de planifier son travail par étapes et montre l’avancement.",
     "de": "Lässt den Agenten seine Arbeit in Schritten planen und zeigt den Fortschritt."
   },
-  "managedBackends": [
-    {
-      "id": "plans",
-      "runtime": "native",
-      "entry": "bin/plans"
-    }
-  ],
-  "onDemandServers": ["plans"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/plans",
+    "onDemand": true
+  },
   "contributions": [
     {
       "id": "plan-compaction",
-      "server": "plans",
       "contract": "io.github.tangerg.flame/compaction-contract/capability.generated.json"
     },
     {
       "id": "plan-workflow",
-      "server": "plans",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -30,7 +29,6 @@ type policyComposition struct {
 	framework     *frameworkComposition
 	packages      *pluginpackage.Releases
 	packageSkills *pluginpackage.Skills
-	registry      *plugins.Registry
 	invalidations notificationRelay[invalidation.Notice]
 	approvals     *approvals.RuntimePolicy
 	goals         goals.Store
@@ -51,13 +49,12 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 	if err != nil {
 		return policyComposition{}, err
 	}
-	registry := framework.registry.WithExternalDirectory(framework.external)
 	approvalPolicy, err := approvals.NewRuntimePolicy(
 		cfg.stores.Idempotency.ActionKey(), cfg.approvalMode,
 		cfg.stores.ApprovalRules,
 		cfg.stores.ApprovalModes,
 		cfg.stores.Sessions,
-		toolset.NewAuthorities(registry.Definition),
+		toolset.NewAuthorities(cfg.stores.Installations, framework.connector),
 		cfg.stores.Transactor,
 		invalidations.publish,
 	)
@@ -70,7 +67,7 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 		return policyComposition{}, fmt.Errorf("runtime: build goal reader: %w", err)
 	}
 	return policyComposition{
-		framework: framework, invalidations: invalidations, packages: packages, registry: registry,
+		framework: framework, invalidations: invalidations, packages: packages,
 		packageSkills: packageSkills,
 		approvals:     approvalPolicy,
 		goals:         goalStore,
@@ -182,7 +179,7 @@ func buildExecutionComposition(
 		return executionComposition{}, err
 	}
 	toolRuntime, err := buildTools(ctx, toolEnvironmentDependencies{
-		framework: policy.framework, registry: policy.registry, packageSkills: policy.packageSkills,
+		framework: policy.framework, packageSkills: policy.packageSkills,
 		lifetime:       lifetime,
 		config:         cfg,
 		approvalPolicy: policy.approvals,
@@ -258,7 +255,6 @@ func buildExecutionComposition(
 		ModelContextState:      workingContexts,
 		CompactionHook:         workingContexts,
 		ToolResolver:           toolRuntime.tools.Resolver,
-		RestoreUserTools:       toolRuntime.restoreUserTools,
 		ToolResultOffloadBytes: cfg.toolResultOffloadThreshold,
 	}
 	interactionExecutor, err := executionadapter.NewInteractionExecutor(interactionConfig)

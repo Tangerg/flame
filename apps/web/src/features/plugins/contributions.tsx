@@ -23,6 +23,7 @@ import { type RuntimeProcess, type RuntimeStream } from "@/features/connection/p
 import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import {
+  BACKENDS_KEY,
   CATALOG_KEY,
   type InstalledPackageState,
   type PackageRealizationFailure,
@@ -168,6 +169,7 @@ export function registerPackageContributions(
     "abort",
     packages.publishOperations({
       plugins: client.plugins,
+      backends: client.backends,
       bindings: client.bindings,
       content: client.content,
       signal,
@@ -217,6 +219,11 @@ export function registerPackageContributions(
     },
   });
   scope.add(DATA_PROVIDER, {
+    key: BACKENDS_KEY,
+    fetcher: (_params?: unknown, caller?: AbortSignal) =>
+      track((owned) => client.backends.list({}, owned).autoPagingToArray(), caller),
+  });
+  scope.add(DATA_PROVIDER, {
     key: PROVIDERS_KEY,
     fetcher: (_params?: unknown, caller?: AbortSignal) =>
       track((owned) => client.bindings.roles({}, owned).autoPagingToArray(), caller),
@@ -251,6 +258,7 @@ export function registerPackageContributions(
       if (topics.includes("bindings"))
         for (const key of [PROVIDERS_KEY, REQUIREMENTS_KEY])
           void replaceCachedRead({ queryKey: [key] });
+      if (topics.includes("backends")) void replaceCachedRead({ queryKey: [BACKENDS_KEY] });
       if (topics.includes("plugins")) requestRefresh();
     }),
   );

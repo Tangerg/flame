@@ -4,8 +4,6 @@ export const ko: Record<string, string> = {
   "mcp.search.none": "일치하는 서버가 없습니다",
   "mcp.empty": "아직 MCP 서버가 없습니다",
   "mcp.error.load": "서버를 불러올 수 없습니다",
-  "mcp.group.user": "추가한 서버",
-  "mcp.group.installation": "플러그인에서 제공한 서버",
   "mcp.add": "서버 추가",
   "mcp.add.more": "다른 추가 방법",
   "mcp.edit": "“{{server}}” 편집",

@@ -35,9 +35,7 @@ async function writeProject(directory, declaration = {}) {
   await writeFile(
     join(directory, "package/declaration.json"),
     JSON.stringify({
-      managedBackends: [
-        { id: "presentation", runtime: "node", entry: "backend/start.mjs" },
-      ],
+      backend: { runtime: "node", entry: "backend/start.mjs" },
       ...declaration,
     }),
   );
@@ -61,7 +59,6 @@ async function authorProject(declaration, verify) {
 
 const contribution = (contract = "contracts/capability.generated.json") => ({
   id: "feature",
-  server: "presentation",
   contract,
 });
 
@@ -408,10 +405,8 @@ test("root generation follows declared names and leaves native contract owners t
     });
     await source(managed, "control.ts", typedDescriptor);
     await writeProject(native, {
-      managedBackends: [
-        { id: "native", runtime: "native", entry: "bin/native" },
-      ],
-      contributions: [{ ...contribution(), server: "native" }],
+      backend: { runtime: "native", entry: "bin/native" },
+      contributions: [contribution()],
     });
     await writeProject(toolOnly);
     await mkdir(join(directory, "plugins/node_modules"));
@@ -494,13 +489,22 @@ test("component method projections require a single descriptor owner", () =>
     },
   ));
 
-test("generation validates declared owners and package-relative resources", async () => {
-  for (const [value, expected] of [
-    [{ ...contribution(), server: "absent" }, /declared backend owner/],
-    [contribution("../outside.json"), /package-relative resource path/],
-    [contribution("contracts/feature.ts"), /JSON resource/],
+test("generation requires a backend and package-relative resources", async () => {
+  for (const [declaration, expected] of [
+    [
+      { backend: undefined, contributions: [contribution()] },
+      /require a declared backend/,
+    ],
+    [
+      { contributions: [contribution("../outside.json")] },
+      /package-relative resource path/,
+    ],
+    [
+      { contributions: [contribution("contracts/feature.ts")] },
+      /JSON resource/,
+    ],
   ]) {
-    await authorProject({ contributions: [value] }, async (directory) => {
+    await authorProject(declaration, async (directory) => {
       await assert.rejects(
         generate(directory, { command: "unused" }),
         expected,

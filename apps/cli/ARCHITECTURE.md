@@ -8,8 +8,8 @@ for flags, shortcuts and recovery commands.
 ## Entry points
 
 [Process composition](main.go) selects one endpoint, owns signals and client cleanup,
-and supplies the [Runtime connection](runtime_owner.go) and
-[Workbench](workbench.go). The [local runtime module](../../packages/local-runtime)
+and supplies the [Runtime connection and Workbench](runtime_owner.go).
+The [local runtime module](../../packages/local-runtime)
 resolves the product root and local connection defaults.
 
 | Surface | Responsibility |

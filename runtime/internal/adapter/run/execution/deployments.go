@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -22,12 +21,11 @@ type interactionDeploymentSet struct {
 	// retain each group's authority rather than reconstructing their union.
 	toolGroups          map[domaintool.Group]interactionToolGroup
 	root                scoperun.Program[scoperun.Payload, scoperun.Payload]
-	delegateSource      domaintool.Ref
-	delegatesByParent   map[scoperun.ProgramRef]map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]
+	delegates           map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]
 	managedChildren     map[scoperun.ProgramRef]struct{}
 	interactionChildren map[scoperun.ProgramRef]struct{}
 	interactions        map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]
-	observedTools       map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool
+	observedTools       map[scoperun.ProgramRef]map[domaintool.Identity]*observedInteractionTool
 }
 
 func (i *interactionDeploymentSet) interactionRefs() []scoperun.ProgramRef {
@@ -61,7 +59,7 @@ func (i *interactionDeploymentSet) hasToolReceipts() bool {
 	}
 	for _, tools := range i.observedTools {
 		for _, tool := range tools {
-			if tool.receiptRelease != nil {
+			if tool.keepsReceipts() {
 				return true
 			}
 		}
@@ -69,12 +67,13 @@ func (i *interactionDeploymentSet) hasToolReceipts() bool {
 	return false
 }
 
+// delegateTarget is the program that a Tool call starts, if it delegates.
 func (i *interactionDeploymentSet) delegateTarget(
 	parent scoperun.ProgramRef,
 	name string,
 ) (scoperun.Program[scoperun.Payload, scoperun.Payload], bool) {
-	target, found := i.delegatesByParent[parent][name]
-	return target, found
+	target, found := i.delegates[parent]
+	return target, found && name == delegateToolName
 }
 
 func (i *InteractionExecutor) buildInteractionDeployments(
@@ -83,10 +82,10 @@ func (i *InteractionExecutor) buildInteractionDeployments(
 	start runs.RootExecutionStart,
 	model *observedInteractionModel,
 	counter modelContextInputTokenCounter,
-	restoration *interactionRestoration,
+	checkpoint *interactionCheckpointState,
 ) (*interactionDeploymentSet, error) {
 	builder, err := i.newInteractionDeploymentBuilder(
-		ctx, session, start, model, counter, restoration,
+		ctx, session, start, model, counter, checkpoint,
 	)
 	if err != nil {
 		return nil, err
@@ -115,22 +114,17 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 	start runs.RootExecutionStart,
 	model *observedInteractionModel,
 	counter modelContextInputTokenCounter,
-	restoration *interactionRestoration,
+	checkpoint *interactionCheckpointState,
 ) (_ *interactionDeploymentBuilder, err error) {
-	delegateSource, err := domaintool.BuiltIn(builtincontract.DelegateTask)
-	if err != nil {
-		return nil, err
-	}
 	builder := &interactionDeploymentBuilder{
 		executor: i, session: session, start: start, model: model, counter: counter,
 		instructions: start.SystemMessage(),
 		deployments: &interactionDeploymentSet{
-			delegateSource:      delegateSource,
 			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
 			interactionChildren: make(map[scoperun.ProgramRef]struct{}),
 			interactions:        make(map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]),
-			observedTools:       make(map[scoperun.ProgramRef]map[domaintool.Ref]*observedInteractionTool),
-			delegatesByParent:   make(map[scoperun.ProgramRef]map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]),
+			observedTools:       make(map[scoperun.ProgramRef]map[domaintool.Identity]*observedInteractionTool),
+			delegates:           make(map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]),
 			managedChildren:     make(map[scoperun.ProgramRef]struct{}),
 		},
 	}
@@ -148,7 +142,7 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		groups = append(groups, domaintool.GroupDelegated)
 	}
 	for _, group := range groups {
-		manifest, err := i.resolveInteractionManifest(ctx, group, restoration, start.RestrictedTools)
+		manifest, err := i.resolveInteractionManifest(ctx, group, checkpoint, start.RestrictedTools)
 		if err != nil {
 			return nil, err
 		}
@@ -214,9 +208,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	i.deployments.interactions[reference] = program
 	i.deployments.observedTools[reference] = bound.observed
 	if next.Valid() {
-		i.deployments.delegatesByParent[reference] = map[string]scoperun.Program[scoperun.Payload, scoperun.Payload]{
-			i.deployments.delegateSource.ModelName(): next,
-		}
+		i.deployments.delegates[reference] = next
 	}
 	deployment := program.Erase()
 	if depth > 0 {
@@ -262,7 +254,7 @@ func (i *interactionDeploymentBuilder) toolLayer(group interactionToolGroup, nex
 	entries := slices.Clone(group.entries)
 	if next.Valid() {
 		delegate, err := interaction.NewDelegate(interaction.DelegateConfig{
-			Name: i.deployments.delegateSource.ModelName(), Description: delegateDescription,
+			Name: delegateToolName, Description: delegateDescription,
 			Child: scoperun.ChildBinding{Program: next},
 		})
 		if err != nil {
@@ -290,19 +282,16 @@ func interactionTreeLimits(start runs.RootExecutionStart) scoperun.TreeLimits {
 func (i *InteractionExecutor) resolveInteractionManifest(
 	ctx context.Context,
 	group domaintool.Group,
-	restoration *interactionRestoration,
+	checkpoint *interactionCheckpointState,
 	restrictions *domaintool.Restrictions,
 ) (toolset.Manifest, error) {
 	var retained *toolset.Retained
-	if restoration != nil {
-		checkpoint := restoration.checkpoint
+	if checkpoint != nil {
 		captured, found := checkpoint.toolGroups[group]
 		if !found {
 			return toolset.Manifest{}, errors.New("execution: captured Tool group is missing")
 		}
-		retained = &toolset.Retained{
-			Capture: captured, Plugins: checkpoint.plugins, UserTools: restoration.userTools,
-		}
+		retained = &toolset.Retained{Capture: captured, Plugins: checkpoint.plugins}
 	}
 	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, restrictions)
 	if err != nil {

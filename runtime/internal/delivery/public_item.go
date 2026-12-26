@@ -99,12 +99,12 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			body.Problem = presentToolFailure(*failure)
 		}
 		inv := stored.Invocation
-		if inv.Source == (tool.Ref{}) {
+		if inv.Tool.IsZero() {
 			out.Body = protocol.ItemBody{Type: protocol.BodyRestricted}
 			break
 		}
 		body.Type = protocol.BodyTool
-		body.Tool = new(presentToolID(inv.Source, inv.SourceFingerprint))
+		body.Tool = new(presentToolID(inv.Tool))
 		body.Title, body.Target = inv.Title, new(callTarget(stored))
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
@@ -219,7 +219,7 @@ func callTarget(call transcript.ToolCallBody) string {
 	if call.Approval != nil {
 		effective = call.Approval.EffectiveArguments(effective)
 	}
-	return toolTarget(inv.Source, inv.Name, effective)
+	return toolTarget(inv.Tool.Ref, inv.Name, effective)
 }
 
 func toolTarget(ref tool.Ref, name string, args tool.Arguments) string {
@@ -267,10 +267,10 @@ func (s itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 func (s *Handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {
 	call, ok := row.ToolCall()
 	inv := call.Invocation
-	if !ok || inv.Result == nil || inv.Source == (tool.Ref{}) {
+	if !ok || inv.Result == nil || inv.Tool.IsZero() {
 		return protocol.ResultRecord{}, protocol.ErrResultUnavailable
 	}
-	record := protocol.ResultRecord{SessionKey: itemKey(row), ItemID: row.ID().String(), Tool: presentToolID(inv.Source, inv.SourceFingerprint)}
+	record := protocol.ResultRecord{SessionKey: itemKey(row), ItemID: row.ID().String(), Tool: presentToolID(inv.Tool)}
 	var err error
 	record.Blocks, record.Structured, record.Content, err = s.items().resultContent(ctx, record.SessionKey, record.ItemID, *inv.Result)
 	return record, err

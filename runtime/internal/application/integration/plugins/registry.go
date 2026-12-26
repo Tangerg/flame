@@ -3,9 +3,7 @@ package plugins
 import (
 	"context"
 	"errors"
-	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -21,47 +19,20 @@ type Store interface {
 	List(context.Context) ([]plugin.Snapshot, error)
 	Get(context.Context, identity.InstallationID) (plugin.Snapshot, bool, error)
 }
-type packageSources interface {
-	Definitions(context.Context, plugin.Installation, plugin.Release) ([]mcpserver.Server, error)
-	Server(plugin.Installation, plugin.Release, mcpserver.ServerName) (mcpserver.Server, bool, error)
-}
 
-type userServers interface {
-	List(context.Context) ([]mcpserver.Server, error)
-	Get(context.Context, mcpserver.ServerName) (mcpserver.Server, bool, error)
-}
-
+// Registry says what the installed plugins run with.
 type Registry struct {
 	framework     framehost.Host
-	user          userServers
 	installations Store
-	packages      packageSources
 	selections    SelectionStore
 	compositions  CompositionStore
 }
 
-func NewRegistry(host framehost.Host, installations Store, packages packageSources, selections SelectionStore, compositions CompositionStore) (*Registry, error) {
-	if !host.Valid() {
-		return nil, errors.New("plugins: registry framework host is required")
+func NewRegistry(host framehost.Host, installations Store, selections SelectionStore, compositions CompositionStore) (*Registry, error) {
+	if !host.Valid() || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(compositions) {
+		return nil, errors.New("plugins: registry requires the framework host, installations, selections and compositions")
 	}
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"installation store", installations}, {"package sources", packages}, {"selection store", selections},
-		{"composition store", compositions},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("plugins: registry %s is required", required.name)
-		}
-	}
-	return &Registry{framework: host, installations: installations, packages: packages, selections: selections, compositions: compositions}, nil
-}
-
-func (r *Registry) WithExternalDirectory(user userServers) *Registry {
-	copied := *r
-	copied.user = user
-	return &copied
+	return &Registry{framework: host, installations: installations, selections: selections, compositions: compositions}, nil
 }
 
 func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, id identity.InstallationID, digest framevalue.Digest, component plugin.ContributionID, scope extension.ComponentScope) (framehost.BindingPlan, plugin.ClientComponent, error) {
@@ -86,46 +57,4 @@ func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, i
 	unit := frame.UnitRef{InstallationID: id.Host(), Release: digest, UnitID: ComponentUnit(component)}
 	plan, err := r.framework.Plan(ctx, framehost.PlanRequest{Realm: realm, Roots: []frame.ExportRef{unit.Export(extension.ComponentExport, contract.Ref())}})
 	return plan, entry, err
-}
-
-func (r *Registry) Definitions(ctx context.Context) ([]mcpserver.Server, error) {
-	var result []mcpserver.Server
-	if r.user != nil {
-		users, err := r.user.List(ctx)
-		if err != nil {
-			return nil, err
-		}
-		result = users
-	}
-	installations, err := r.installations.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, snapshot := range installations {
-		installation := snapshot.Installation
-		servers, err := r.packages.Definitions(ctx, installation, snapshot.Selected)
-		if err != nil {
-			return nil, fmt.Errorf("plugins: describe installation %s: %w", installation.ID(), err)
-		}
-		result = append(result, servers...)
-	}
-	return result, nil
-}
-
-func (r *Registry) Definition(ctx context.Context, id mcpserver.ID) (mcpserver.Server, bool, error) {
-	installationID, installed := id.Origin().Installation()
-	if !installed {
-		if r.user == nil {
-			return mcpserver.Server{}, false, nil
-		}
-		return r.user.Get(ctx, id.Name())
-	}
-	snapshot, found, err := r.installations.Get(ctx, installationID)
-	if err != nil {
-		return mcpserver.Server{}, false, fmt.Errorf("plugins: read installation %s: %w", installationID, err)
-	}
-	if !found {
-		return mcpserver.Server{}, false, nil
-	}
-	return r.packages.Server(snapshot.Installation, snapshot.Selected, id.Name())
 }

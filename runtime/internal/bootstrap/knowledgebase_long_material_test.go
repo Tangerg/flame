@@ -81,8 +81,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-long-material")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	server := installedServerKey(installed.ID, "knowledgebase")
-	kb.toolName.Store(r.awaitTool(server, "read_document").Name)
+	kb.toolName.Store(r.awaitTool(installed.ID, "knowledgebase_read_document").Name)
 	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) string {
 		t.Helper()

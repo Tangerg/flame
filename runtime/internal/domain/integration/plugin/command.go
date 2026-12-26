@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -52,7 +51,6 @@ type CommandRecord struct {
 	Method     string
 	Input      framevalue.JSON
 	Source     ContributionSource
-	Server     mcpserver.ServerName
 	Invocation framecall.Invocation
 	Phase      CommandPhase
 }
@@ -100,7 +98,7 @@ func RestoreCommand(record CommandRecord) (*Command, error) {
 	if record.Phase != CommandDispatched && !record.Phase.Settled() {
 		return nil, fmt.Errorf("%w: command phase", ErrInvalid)
 	}
-	if err := errors.Join(record.Input.Validate(), record.Source.Validate(), record.Server.Validate(), extension.ValidateInvocation(record.Invocation)); err != nil {
+	if err := errors.Join(record.Input.Validate(), record.Source.Validate(), extension.ValidateInvocation(record.Invocation)); err != nil {
 		return nil, err
 	}
 	if record.Invocation.ID != record.ID {

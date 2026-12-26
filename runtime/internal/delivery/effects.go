@@ -14,7 +14,7 @@ func presentEffect(item transcript.Item) protocol.Effect {
 	call, _ := item.ToolCall()
 	inv := call.Invocation
 	return protocol.Effect{
-		ID: item.ID().String(), Tool: presentToolID(inv.Source, inv.SourceFingerprint), Title: inv.Title,
+		ID: item.ID().String(), Tool: presentToolID(inv.Tool), Title: inv.Title,
 		Target: callTarget(call), AcknowledgedAt: call.AcknowledgedAt,
 	}
 }

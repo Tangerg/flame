@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -19,51 +18,37 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+// ContributionBinding is a contribution as one release of its plugin declares it.
 type ContributionBinding struct {
-	server         mcpserver.ID
-	ContributionID plugin.ContributionID
+	InstallationID identity.InstallationID
 	Digest         framevalue.Digest
+	ContributionID plugin.ContributionID
 	Contract       framevalue.JSON
 }
 
-func BindContribution(snapshot plugin.Snapshot, declaration plugin.Contribution) (ContributionBinding, error) {
-	server, err := snapshot.Installation.ServerID(declaration.Server)
-	if err != nil {
-		return ContributionBinding{}, err
+func BindContribution(snapshot plugin.Snapshot, declaration plugin.Contribution) ContributionBinding {
+	return ContributionBinding{
+		InstallationID: snapshot.Installation.ID(), Digest: snapshot.Selected.Digest(),
+		ContributionID: declaration.ID, Contract: declaration.Contract,
 	}
-	return NewContributionBinding(server, snapshot.Selected.Digest(), declaration.ID, declaration.Contract)
-}
-
-func NewContributionBinding(server mcpserver.ID, release framevalue.Digest, id plugin.ContributionID, contract framevalue.JSON) (ContributionBinding, error) {
-	if _, installed := server.Origin().Installation(); !installed {
-		return ContributionBinding{}, fmt.Errorf("%w: contribution requires an installed server", plugin.ErrInvalid)
-	}
-	return ContributionBinding{server: server, ContributionID: id, Digest: release, Contract: contract}, nil
-}
-
-func (b ContributionBinding) ServerID() mcpserver.ID { return b.server }
-
-func (b ContributionBinding) InstallationID() identity.InstallationID {
-	id, _ := b.server.Origin().Installation()
-	return id
 }
 
 func (b ContributionBinding) Choice() plugin.BindingChoice {
-	return plugin.BindingChoice{Installation: b.InstallationID(), Contribution: b.ContributionID, ContractDigest: b.Contract.Digest()}
+	return plugin.BindingChoice{Installation: b.InstallationID, Contribution: b.ContributionID, ContractDigest: b.Contract.Digest()}
 }
 
 func (b ContributionBinding) Dependency() plugin.Dependency {
-	return plugin.Dependency{InstallationID: b.InstallationID(), Digest: b.Digest}
+	return plugin.Dependency{InstallationID: b.InstallationID, Digest: b.Digest}
 }
 
 func (b ContributionBinding) Source(contract *plugincontract.Capability) plugin.ContributionSource {
 	return plugin.ContributionSource{
-		Installation: b.InstallationID(), Release: b.Digest, Contribution: b.ContributionID,
+		Installation: b.InstallationID, Release: b.Digest, Contribution: b.ContributionID,
 		Contract: contract.Config().Reference, ContractDigest: b.Contract.Digest(),
 	}
 }
 
-// EnabledContributions lists every contribution of a contract whose backend is
+// EnabledContributions lists every contribution of a contract whose plugin is
 // enabled now, in an order that only the installed set decides. The provider a
 // role chooses is one of them.
 func EnabledContributions(ctx context.Context, store Store, required *plugincontract.Capability) ([]ContributionBinding, error) {
@@ -74,33 +59,30 @@ func EnabledContributions(ctx context.Context, store Store, required *plugincont
 	if err != nil {
 		return nil, err
 	}
-	return enabledContributions(slices.Values(installed), required, nil)
+	return enabledContributions(slices.Values(installed), required, nil), nil
 }
 
 // enabledContributions keeps the contributions that chosen admits. Without it
 // every enabled implementation of the contract counts.
-func enabledContributions(installed iter.Seq[plugin.Snapshot], contract *plugincontract.Capability, chosen func(plugin.Snapshot, plugin.Contribution) bool) ([]ContributionBinding, error) {
+func enabledContributions(installed iter.Seq[plugin.Snapshot], contract *plugincontract.Capability, chosen func(plugin.Snapshot, plugin.Contribution) bool) []ContributionBinding {
 	var bindings []ContributionBinding
 	for snapshot := range installed {
+		if !snapshot.Installation.Enabled() {
+			continue
+		}
 		for _, declaration := range snapshot.Selected.Declaration().Contributions {
-			if declaration.Contract != contract.Identity() || !snapshot.Installation.ServerEnabled(declaration.Server) ||
-				chosen != nil && !chosen(snapshot, declaration) {
-				continue
+			if declaration.Contract == contract.Identity() && (chosen == nil || chosen(snapshot, declaration)) {
+				bindings = append(bindings, BindContribution(snapshot, declaration))
 			}
-			binding, err := BindContribution(snapshot, declaration)
-			if err != nil {
-				return nil, err
-			}
-			bindings = append(bindings, binding)
 		}
 	}
 	slices.SortFunc(bindings, func(a, b ContributionBinding) int {
 		return cmp.Or(
-			strings.Compare(a.InstallationID().String(), b.InstallationID().String()),
+			strings.Compare(a.InstallationID.String(), b.InstallationID.String()),
 			strings.Compare(a.ContributionID.String(), b.ContributionID.String()),
 		)
 	})
-	return bindings, nil
+	return bindings
 }
 
 // RoleResolution carries a Binding only while it is Available. Distributed
@@ -172,9 +154,9 @@ func resolveSelection(ctx context.Context, store Store, required *plugincontract
 		return RoleResolution{}, state.Require(resolved.name)
 	case plugin.Available:
 		resolved.Distributed = snapshot.Installation.DistributionEntry() != ""
-		resolved.Binding, err = BindContribution(snapshot, declaration)
+		resolved.Binding = BindContribution(snapshot, declaration)
 	}
-	return resolved, err
+	return resolved, nil
 }
 
 func (r RoleResolution) admitted(host framehost.Host) (RoleResolution, error) {
@@ -219,13 +201,10 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 	if err != nil {
 		return ContributionBinding{}, err
 	}
-	binding, err := BindContribution(snapshot, declaration)
-	if err != nil {
-		return ContributionBinding{}, err
-	}
+	binding := BindContribution(snapshot, declaration)
 	return binding, requireReleases(host, []plugin.Dependency{binding.Dependency()})
 }
 
 func (b ContributionBinding) ContributionSource() extension.ContributionSource {
-	return extension.ContributionSource{InstallationID: b.InstallationID().String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
+	return extension.ContributionSource{InstallationID: b.InstallationID.String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
 }

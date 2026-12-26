@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
@@ -18,7 +19,7 @@ import (
 )
 
 func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
-	const limit = mcpserver.MaxRemoteToolsPerServer
+	const limit = domaintool.MaxPerSource
 	server := sdk.NewServer(&sdk.Implementation{Name: "catalog", Version: "1"}, &sdk.ServerOptions{PageSize: limit + 1})
 	for i := range limit + 2 {
 		sdk.AddTool(server, &sdk.Tool{Name: fmt.Sprintf("tool%d", i)}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
@@ -37,7 +38,7 @@ func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
 	endpoint := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 	defer endpoint.Close()
 	cfg := mcpserver.Server{
-		Source: mcpserver.UserSource(), Name: testsupport.ServerName("catalog"), Enabled: true, HandshakeMS: 5000,
+		Name: testsupport.ServerName("catalog"), Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: endpoint.URL},
 	}
 	status, err := probe(t.Context(), cfg, nil)
@@ -65,7 +66,7 @@ func TestExternalToolCannotReissueAnIncompleteCall(t *testing.T) {
 			endpoint := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 			defer endpoint.Close()
 			cfg := mcpserver.Server{
-				Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), Enabled: true, HandshakeMS: 5000,
+				Name: testsupport.ServerName("remote"), Enabled: true, HandshakeMS: 5000,
 				Connection: mcpserver.HTTPConnection{URL: endpoint.URL},
 			}
 			ctx := t.Context()

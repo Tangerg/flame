@@ -9,27 +9,26 @@ import (
 )
 
 func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
-	servers, err := c.registry.Definitions(ctx)
+	servers, err := c.connector.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(servers, func(first, second mcpserver.Server) int {
-		return first.ID().Compare(second.ID())
-	})
-	active, err := c.external.CurrentAuthorizations(ctx)
+	slices.SortFunc(servers, func(first, second mcpserver.Server) int { return first.Name.Compare(second.Name) })
+	active, err := c.connector.CurrentAuthorizations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	statuses := c.statuses()
+	statuses := make(map[mcpserver.Name]mcpserver.ConnectionStatus)
+	for _, status := range c.connections.Statuses() {
+		statuses[status.Server] = status
+	}
 	out := make([]Server, 0, len(servers))
 	for _, server := range servers {
 		view := AcceptedServer(server)
-		if status, realized := statuses[server.ID()]; realized && server.Enabled {
+		if status, realized := statuses[server.Name]; realized && server.Enabled {
 			view.Status = status
 		}
-		if view.ID.Origin().Kind() == mcpserver.OriginUser {
-			view.CurrentAttemptID = active[view.ID.Name()].String()
-		}
+		view.CurrentAttemptID = active[server.Name].String()
 		if view.Connection.Program.ID != "" {
 			err := c.connections.CheckLaunch(ctx, server)
 			if err != nil && !errors.Is(err, mcpserver.ErrLaunchForbidden) {
@@ -40,14 +39,6 @@ func (c *Coordinator) Servers(ctx context.Context) ([]Server, error) {
 		out = append(out, view)
 	}
 	return out, nil
-}
-
-func (c *Coordinator) statuses() map[mcpserver.ID]mcpserver.ConnectionStatus {
-	statuses := make(map[mcpserver.ID]mcpserver.ConnectionStatus)
-	for _, status := range append(c.connections.Statuses(), c.backends.Statuses()...) {
-		statuses[status.Server] = status
-	}
-	return statuses
 }
 
 func (c *Coordinator) Programs(ctx context.Context) ([]Program, error) {

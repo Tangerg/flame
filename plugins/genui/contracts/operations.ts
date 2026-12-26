@@ -1,6 +1,6 @@
 import { z } from "zod/mini";
 
-export const OPERATIONS_TOOL = "operations";
+export const OPERATIONS_TOOL = "genui_operations";
 export const actionPattern = /^op_[a-f0-9]{16}$/;
 
 const route = z.string().check(z.minLength(1), z.maxLength(1024));

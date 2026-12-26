@@ -4,6 +4,7 @@ import { type ServerCapabilities } from "@flame/runtime-client/wire";
 export const VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW = 1_050_000;
 
 export const VISUAL_COMPONENT_INSTALLATION = "33333333-3333-4333-8333-333333333333";
+export const VISUAL_MEMORY_INSTALLATION = "11111111-1111-4111-8111-111111111111";
 
 export const VISUAL_CONTEXT_TOKENS = 96_000;
 

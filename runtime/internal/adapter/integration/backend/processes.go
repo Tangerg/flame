@@ -44,9 +44,10 @@ func (p *Processes) Prepare(ctx context.Context, setup framehost.Setup) ([]frame
 
 // End cuts off the calls into an instance and into its consumers, and so lets
 // Frame retire them.
-func (p *Processes) End(id string, cause error) {
+func (p *Processes) End(id string, cause error) { p.lifetime(id).Cancel(cause) }
+
+func (p *Processes) lifetime(id string) frame.Lifetime {
 	p.mu.Lock()
-	instance := p.instances[id]
-	p.mu.Unlock()
-	instance.Cancel(cause)
+	defer p.mu.Unlock()
+	return p.instances[id]
 }

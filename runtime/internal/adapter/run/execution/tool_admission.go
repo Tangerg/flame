@@ -21,9 +21,9 @@ type toolAdmission struct {
 func (o *observedInteractionTool) authorizationRequest(callID string, arguments tool.Arguments) ToolAuthorizationRequest {
 	definition := o.Definition()
 	return ToolAuthorizationRequest{
-		SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
-		CallID: callID, Tool: o.ref, Title: definition.Title, QualifiedName: definition.Name != o.ref.ModelName(),
-		SourceFingerprint: o.sourceFingerprint, InputSchema: string(definition.InputSchema.JSON()), Arguments: arguments,
+		SessionID: o.start.SessionID, CallID: callID,
+		Tool: o.identity, Name: definition.Name, Title: definition.Title,
+		InputSchema: string(definition.InputSchema.JSON()), Arguments: arguments,
 		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
 	}
 }

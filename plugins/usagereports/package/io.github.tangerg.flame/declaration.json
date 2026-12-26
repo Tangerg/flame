@@ -19,17 +19,13 @@
     "fr": "Enregistre l’utilisation quotidienne ou hebdomadaire dans des rapports qui ne changent plus.",
     "de": "Speichert die tägliche oder wöchentliche Nutzung in Berichten, die sich nicht mehr ändern."
   },
-  "managedBackends": [
-    {
-      "id": "usagereports",
-      "runtime": "node",
-      "entry": "backend/start.mjs"
-    }
-  ],
+  "backend": {
+    "runtime": "node",
+    "entry": "backend/start.mjs"
+  },
   "contributions": [
     {
       "id": "usage-reports",
-      "server": "usagereports",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

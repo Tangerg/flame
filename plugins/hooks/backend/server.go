@@ -59,7 +59,6 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "hooks",
 		Contributions: map[string]*plugincontract.Capability{contribution: contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

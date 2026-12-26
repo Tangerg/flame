@@ -8,7 +8,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -30,14 +29,13 @@ var (
 )
 
 type Record struct {
-	ID              identity.InstallationID
-	Source          PackageSource
-	Selected        framevalue.Digest
-	Staged          *StagedPackage
-	Enabled         bool
-	Values          map[string]string
-	DisabledServers []mcpserver.ServerName
-	DisabledSkills  []string
+	ID             identity.InstallationID
+	Source         PackageSource
+	Selected       framevalue.Digest
+	Staged         *StagedPackage
+	Enabled        bool
+	Values         map[string]string
+	DisabledSkills []string
 }
 
 type ValueChange struct {
@@ -50,9 +48,8 @@ func ClearValue() ValueChange           { return ValueChange{} }
 // A delta: unnamed members keep their value, so a client never echoes state it
 // cannot read, such as a configured secret.
 type Configuration struct {
-	Values           map[string]ValueChange
-	ServerEnablement map[mcpserver.ServerName]bool
-	SkillEnablement  map[string]bool
+	Values          map[string]ValueChange
+	SkillEnablement map[string]bool
 }
 
 type StagedPackage struct {
@@ -105,7 +102,7 @@ func Restore(r Record, selected Release, staged *Release) (Installation, error) 
 		return Installation{}, err
 	}
 	if r.Enabled {
-		if err := requiredValues(selected, r.Values, r.DisabledServers); err != nil {
+		if err := requiredValues(selected, r.Values); err != nil {
 			return Installation{}, err
 		}
 	}
@@ -113,7 +110,6 @@ func Restore(r Record, selected Release, staged *Release) (Installation, error) 
 	if record.Values == nil {
 		record.Values = map[string]string{}
 	}
-	sortServers(record.DisabledServers)
 	slices.Sort(record.DisabledSkills)
 	return Installation{record: record}, nil
 }
@@ -144,21 +140,13 @@ func (r Record) bindReleases(selected Release, staged *Release) error {
 }
 
 func (r Record) validateDisabled(selected Release) error {
-	for _, name := range r.DisabledServers {
-		if err := name.Validate(); err != nil {
-			return fmt.Errorf("%w: disabled server: %w", ErrInvalid, err)
-		}
-		if _, declared := selected.Server(name); !declared {
-			return fmt.Errorf("%w: unknown disabled server %q", ErrInvalid, name)
-		}
-	}
-	for _, name := range r.DisabledSkills {
+	for index, name := range r.DisabledSkills {
 		if !selected.declaresSkill(name) {
 			return fmt.Errorf("%w: unknown disabled skill %q", ErrInvalid, name)
 		}
-	}
-	if duplicateNames(r.DisabledServers) || duplicateNames(r.DisabledSkills) {
-		return fmt.Errorf("%w: duplicate disabled component", ErrInvalid)
+		if slices.Contains(r.DisabledSkills[:index], name) {
+			return fmt.Errorf("%w: duplicate disabled skill %q", ErrInvalid, name)
+		}
 	}
 	return nil
 }
@@ -169,7 +157,6 @@ func clone(r Record) Record {
 		r.Staged = &staged
 	}
 	r.Values = maps.Clone(r.Values)
-	r.DisabledServers = slices.Clone(r.DisabledServers)
 	r.DisabledSkills = slices.Clone(r.DisabledSkills)
 	return r
 }
@@ -181,7 +168,6 @@ func (i Installation) Enabled() bool               { return i.record.Enabled }
 
 func (i Installation) SameConfiguration(other Installation) bool {
 	return maps.Equal(i.record.Values, other.record.Values) &&
-		slices.Equal(i.record.DisabledServers, other.record.DisabledServers) &&
 		slices.Equal(i.record.DisabledSkills, other.record.DisabledSkills)
 }
 
@@ -248,18 +234,13 @@ func (i Installation) replace(selected, staged Release, source PackageSource) (I
 			next.Values[id] = value
 		}
 	}
-	for _, name := range i.record.DisabledServers {
-		if _, found := staged.Server(name); found {
-			next.DisabledServers = append(next.DisabledServers, name)
-		}
-	}
 	for _, name := range i.record.DisabledSkills {
 		if staged.declaresSkill(name) {
 			next.DisabledSkills = append(next.DisabledSkills, name)
 		}
 	}
 	if next.Enabled {
-		if err := requiredValues(staged, next.Values, next.DisabledServers); err != nil {
+		if err := requiredValues(staged, next.Values); err != nil {
 			return Installation{}, err
 		}
 	}
@@ -280,7 +261,7 @@ func (i Installation) Enable(release Release) (Installation, error) {
 	if err := i.bound(release); err != nil {
 		return Installation{}, err
 	}
-	if err := requiredValues(release, i.record.Values, i.record.DisabledServers); err != nil {
+	if err := requiredValues(release, i.record.Values); err != nil {
 		return Installation{}, err
 	}
 	next := clone(i.record)
@@ -312,42 +293,26 @@ func (i Installation) Configure(release Release, configuration Configuration) (I
 	if err := validateValues(release, values); err != nil {
 		return Installation{}, err
 	}
-	servers, err := applyEnablement(i.record.DisabledServers, configuration.ServerEnablement, func(name mcpserver.ServerName) bool {
-		_, declared := release.Server(name)
-		return declared
-	}, mcpserver.ServerName.String)
-	if err != nil {
-		return Installation{}, fmt.Errorf("server enablement: %w", err)
+	disabledSkills := slices.Clone(i.record.DisabledSkills)
+	for name, enabled := range configuration.SkillEnablement {
+		if !release.declaresSkill(name) {
+			return Installation{}, fmt.Errorf("%w: unknown skill %q", ErrInvalid, name)
+		}
+		disabledSkills = slices.DeleteFunc(disabledSkills, func(existing string) bool { return existing == name })
+		if !enabled {
+			disabledSkills = append(disabledSkills, name)
+		}
 	}
-	skills, err := applyEnablement(i.record.DisabledSkills, configuration.SkillEnablement, release.declaresSkill, func(name string) string { return name })
-	if err != nil {
-		return Installation{}, fmt.Errorf("skill enablement: %w", err)
-	}
+	slices.Sort(disabledSkills)
 	if i.record.Enabled {
-		if err := requiredValues(release, values, servers); err != nil {
+		if err := requiredValues(release, values); err != nil {
 			return Installation{}, err
 		}
 	}
 	next := clone(i.record)
 	next.Values = values
-	next.DisabledServers = servers
-	next.DisabledSkills = skills
+	next.DisabledSkills = disabledSkills
 	return Installation{record: next}, nil
-}
-
-func applyEnablement[N comparable](disabled []N, changes map[N]bool, declared func(N) bool, text func(N) string) ([]N, error) {
-	result := slices.Clone(disabled)
-	for name, enabled := range changes {
-		if !declared(name) {
-			return nil, fmt.Errorf("%w: unknown component %q", ErrInvalid, text(name))
-		}
-		result = slices.DeleteFunc(result, func(existing N) bool { return existing == name })
-		if !enabled {
-			result = append(result, name)
-		}
-	}
-	slices.SortFunc(result, func(a, b N) int { return strings.Compare(text(a), text(b)) })
-	return result, nil
 }
 
 func validateValueText(key, value string) error {
@@ -372,9 +337,9 @@ func validateValues(release Release, values map[string]string) error {
 	return nil
 }
 
-func requiredValues(release Release, values map[string]string, disabled []mcpserver.ServerName) error {
+func requiredValues(release Release, values map[string]string) error {
 	for _, input := range release.declaration.Inputs {
-		if input.Required && !slices.Contains(disabled, input.Server) && values[input.ID] == "" {
+		if input.Required && values[input.ID] == "" {
 			if input.Secret {
 				return fmt.Errorf("%w: %s", ErrGrantRequired, input.ID)
 			}
@@ -402,12 +367,11 @@ func (s InputState) Presence() InputPresence { return s.presence }
 func (s InputState) Value() (string, bool) { return s.value, s.presence == InputValue }
 
 type View struct {
-	ID              identity.InstallationID
-	Source          PackageSource
-	Enabled         bool
-	Inputs          map[string]InputState
-	DisabledServers []mcpserver.ServerName
-	DisabledSkills  []string
+	ID             identity.InstallationID
+	Source         PackageSource
+	Enabled        bool
+	Inputs         map[string]InputState
+	DisabledSkills []string
 }
 
 func (i Installation) View(release Release) (View, error) {
@@ -427,12 +391,11 @@ func (i Installation) View(release Release) (View, error) {
 		}
 	}
 	return View{
-		ID:              i.record.ID,
-		Source:          i.record.Source,
-		Enabled:         i.record.Enabled,
-		Inputs:          inputs,
-		DisabledServers: slices.Clone(i.record.DisabledServers),
-		DisabledSkills:  slices.Clone(i.record.DisabledSkills),
+		ID:             i.record.ID,
+		Source:         i.record.Source,
+		Enabled:        i.record.Enabled,
+		Inputs:         inputs,
+		DisabledSkills: slices.Clone(i.record.DisabledSkills),
 	}, nil
 }
 
@@ -456,13 +419,30 @@ func (i Installation) EnabledSkills(release Release) ([]Skill, error) {
 	return enabled, nil
 }
 
-func duplicateNames[N comparable](values []N) bool {
-	seen := map[N]bool{}
-	for _, value := range values {
-		if seen[value] {
-			return true
-		}
-		seen[value] = true
+func (i Installation) authorizePresentation(release Release, digest framevalue.Digest) error {
+	if i.Selected() != digest || release.Digest() != digest {
+		return fmt.Errorf("%w: presentation release", ErrStale)
 	}
-	return false
+	if !i.Enabled() {
+		return Disabled.Require(release.Label().Title)
+	}
+	return nil
+}
+
+func (i Installation) ExecutionChanged(previous Installation) bool {
+	return i.record.Selected != previous.record.Selected ||
+		i.Enabled() != previous.Enabled() ||
+		!i.SameConfiguration(previous)
+}
+
+// ChangesBackend reports whether the change from previous decides what process
+// the plugin runs.
+func (i Installation) ChangesBackend(previous Installation, before, after Release) (bool, error) {
+	if err := errors.Join(previous.bound(before), i.bound(after)); err != nil {
+		return false, err
+	}
+	if before.declaration.Backend == nil && after.declaration.Backend == nil {
+		return false, nil
+	}
+	return before.Digest() != after.Digest() || i.Enabled() != previous.Enabled() || !maps.Equal(i.record.Values, previous.record.Values), nil
 }

@@ -14,9 +14,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -143,17 +144,17 @@ type ToolCallStarted struct {
 	ModelCallSequence uint64
 	ToolCallIndex     uint32
 	SourceCallID      string
-	Source            tool.Ref
-	SourceFingerprint framevalue.Digest
-	ToolName          string
-	// Title is the installed Tool's own display name, recorded with the call.
+	// Tool is unset when the model proposed a name that the Run does not offer.
+	Tool     tool.Identity
+	ToolName string
+	// Title is the Tool's own display name, recorded with the call.
 	Title  string
 	Input  transcript.ToolInput
 	Effect toolcontract.Effect
 }
 
-func (t ToolCallStarted) MatchesCapturedRef(ref tool.Ref) bool {
-	return ref.MatchesPublishedName(t.ToolName) && (t.Source == (tool.Ref{}) || t.Source == ref)
+func (t ToolCallStarted) invocation() transcript.ToolInvocation {
+	return transcript.ToolInvocation{Name: t.ToolName, Title: t.Title, Tool: t.Tool, Input: t.Input}
 }
 
 type ToolPresentation struct {
@@ -163,11 +164,22 @@ type ToolPresentation struct {
 	Failure      *tool.Failure
 }
 
+// ToolCallPrepared starts a call that its plugin can answer for after a restart.
 type ToolCallPrepared struct {
 	executionFactBase
 	Start   ToolCallStarted
 	Context ExecutorCheckpoint
-	Caller  plugin.ToolCaller
+	// Caller is the invocation under which the plugin may call the host back.
+	Caller framecall.Invocation
+}
+
+func (t ToolCallPrepared) validate() error {
+	release, installed := plugin.ToolRelease(t.Start.Tool)
+	if !installed || t.Caller.ID != t.Start.CallID || t.Caller.Origin != extension.Model || t.Caller.Parent == "" ||
+		t.Caller.Target != plugin.InstallationTarget(release.InstallationID) {
+		return errors.New("runs: the caller of a prepared Tool call must be the member that makes it")
+	}
+	return extension.ValidateInvocation(t.Caller)
 }
 
 type CompactionBoundary struct {

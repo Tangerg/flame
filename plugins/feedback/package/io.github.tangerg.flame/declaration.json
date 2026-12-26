@@ -19,18 +19,14 @@
     "fr": "Permet d’évaluer les réponses de l’agent et de laisser un commentaire.",
     "de": "Lässt dich Antworten des Agenten bewerten und kommentieren."
   },
-  "managedBackends": [
-    {
-      "id": "feedback",
-      "runtime": "native",
-      "entry": "bin/feedback"
-    }
-  ],
-  "onDemandServers": ["feedback"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/feedback",
+    "onDemand": true
+  },
   "contributions": [
     {
       "id": "feedback",
-      "server": "feedback",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

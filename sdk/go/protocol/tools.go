@@ -10,15 +10,18 @@ type ToolOrigin string
 
 const (
 	ToolBuiltin ToolOrigin = "builtin"
+	ToolPlugin  ToolOrigin = "plugin"
 	ToolMCP     ToolOrigin = "mcp"
 )
 
+// ToolID names a Tool as what offers it does: Runtime itself, an installed
+// plugin or an MCP server. Fingerprint is what a permission for it stands for.
 type ToolID struct {
-	Name        string     `json:"name"`
-	Origin      ToolOrigin `json:"origin"`
-	Version     string     `json:"version"`
-	Fingerprint string     `json:"fingerprint"`
-	ServerID    string     `json:"serverId,omitempty"`
+	Origin         ToolOrigin `json:"origin"`
+	InstallationID string     `json:"installationId,omitempty"`
+	Server         string     `json:"server,omitempty"`
+	Name           string     `json:"name"`
+	Fingerprint    string     `json:"fingerprint"`
 }
 
 //flame:enum

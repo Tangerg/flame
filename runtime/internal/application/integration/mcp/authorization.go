@@ -55,7 +55,7 @@ func (a AuthorizationAttempt) ExpiresAt() time.Time {
 type AuthorizationAttempt struct {
 	URL        string
 	ID         AuthorizationAttemptID
-	Server     mcpserver.ID
+	Server     mcpserver.Name
 	Status     AuthorizationAttemptStatus
 	CreatedAt  time.Time
 	FinishedAt *time.Time
@@ -71,7 +71,7 @@ func (c *Coordinator) StartAuthorization(ctx context.Context, server DirectoryTa
 	if err != nil {
 		return err
 	}
-	settlement, err := c.external.StartAuthorization(write.requestCtx, target, newAuthorizationAttemptID(), submission)
+	settlement, err := c.connector.StartAuthorization(write.requestCtx, target, newAuthorizationAttemptID(), submission)
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func (c *Coordinator) RecoverAuthorization(ctx context.Context, receipt operatio
 		return err
 	}
 	defer write.close()
-	settlement, err := c.external.RecoverAuthorizationStart(write.requestCtx, receipt)
+	settlement, err := c.connector.RecoverAuthorizationStart(write.requestCtx, receipt)
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func (c *Coordinator) authorizationTarget(ctx context.Context, server DirectoryT
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	if _, eligible := target.OAuthTarget(); server.Server.Origin().Kind() != mcpserver.OriginUser || !eligible {
+	if _, eligible := target.OAuthTarget(); !eligible {
 		return mcpserver.Server{}, ErrAuthorizationUnsupported
 	}
 	return target, nil
@@ -145,7 +145,7 @@ func (c *Coordinator) AuthorizationAttempt(ctx context.Context, id string) (Auth
 	if err != nil {
 		return AuthorizationAttempt{}, ErrAuthorizationAttemptNotFound
 	}
-	attempt, err := c.external.ReadAuthorization(ctx, parsed)
+	attempt, err := c.connector.ReadAuthorization(ctx, parsed)
 	if err == nil && attempt.Status == AuthorizationAttemptPending {
 		attempt.URL = c.connections.AuthorizationURL(ctx, attempt.Server, attempt.ID)
 	}

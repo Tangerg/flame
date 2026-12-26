@@ -42,7 +42,7 @@ func run(ctx context.Context, data string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("github", run) }
+func main() { backend.Main(run) }
 
 // One small pool serves a single user's GitHub API traffic.
 const (

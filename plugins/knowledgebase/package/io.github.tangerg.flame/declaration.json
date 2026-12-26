@@ -19,17 +19,13 @@
     "fr": "Conserve les documents d’un projet et y trouve des passages que l’agent peut citer.",
     "de": "Bewahrt die Unterlagen eines Projekts auf und findet Stellen, die der Agent zitieren kann."
   },
-  "managedBackends": [
-    {
-      "id": "knowledgebase",
-      "runtime": "native",
-      "entry": "bin/knowledgebase"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/knowledgebase"
+  },
   "contributions": [
     {
       "id": "knowledgebase-operations",
-      "server": "knowledgebase",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json",
       "requires": [
         {
@@ -41,7 +37,6 @@
     },
     {
       "id": "knowledgebase-context",
-      "server": "knowledgebase",
       "contract": "io.github.tangerg.flame/contracts/context.generated.json"
     }
   ],

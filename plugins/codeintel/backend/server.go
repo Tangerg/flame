@@ -43,7 +43,6 @@ func newUnit(analysis *analyzer.Analyzer, formatting formatter) (backend.Unit, e
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "codeintel",
 		Contributions: map[string]*plugincontract.Capability{"code-intelligence": contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

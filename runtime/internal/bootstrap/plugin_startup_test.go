@@ -23,20 +23,20 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 				return context.Cause(ctx)
 			}
 			tools := []pluginsdk.Tool{valueTool("record", func(value string) string { return value })}
-			reviews := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(ctx context.Context, _ backend.Setup) (backend.Prepared, error) {
+			reviews := serveTestBackend(t, backend.Unit{Prepare: func(ctx context.Context, _ backend.Setup) (backend.Prepared, error) {
 				if blockedPhase == "prepare" {
 					return backend.Prepared{}, block(ctx)
 				}
 				return backend.Prepared{ToolSummary: "Record code reviews.", Tools: tools, Activate: block}, nil
 			}})
 			cfg := testRuntimeConfig(t)
-			source := poMCPPackage(t, echoPackage(t, reviews, echoBackend(t, "healthy", "ping")))
-			authorPluginPackage(t, source)
 			first := poMCPOpen(t, cfg)
-			installed := poMCPActivate(first, source)
-			if len(installed.Details.Servers) != 2 {
-				t.Fatalf("fixture backend was not admitted: %+v", installed.Selected)
+			activate := func(name string, served fixtureBackend) string {
+				source := poMCPPackage(t, testPackage(t, name, map[string]any{"backend": served}))
+				authorPluginPackage(t, source)
+				return first.activate(source, name).ID
 			}
+			blocked, healthy := activate("blocked", reviews), activate("healthy", echoBackend(t, "ping"))
 			waitStartupSignal(t, entered, "initial blocked connection")
 			first.close()
 			reopenTestStores(t, &cfg)
@@ -63,18 +63,18 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 			waitStartupSignal(t, entered, "restarted blocked connection")
 			page := restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])
-			if len(page.Data) != 1 || page.Data[0].ID != installed.ID {
+			if len(page.Data) != 2 {
 				t.Fatalf("plugin management became unavailable: %+v", page.Data)
 			}
-			healthy := installedServerKey(installed.ID, "healthy")
-			restarted.awaitTool(healthy, "ping")
+			restarted.awaitTools(healthy, onlyTool("ping"))
 			cancel()
-			restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, false), fixtureCommandKey("disable"))
+			restarted.must(delivery.PluginsSetEnablement, restarted.enablement(blocked, false), fixtureCommandKey("disable"))
 			waitStartupSignal(t, settled, "disabled connection retirement")
-			for _, server := range []string{healthy, installedServerKey(installed.ID, "reviews")} {
-				if remaining := restarted.toolsFrom(server); len(remaining) != 0 {
-					t.Fatalf("a disabled plugin still offers tools: %+v", remaining)
-				}
+			if offered := restarted.toolsFrom(blocked); len(offered) != 0 {
+				t.Fatalf("a disabled plugin offers tools: %+v", offered)
+			}
+			if offered := restarted.toolsFrom(healthy); !onlyTool("ping")(offered) {
+				t.Fatalf("disabling one plugin changed the tools of another: %+v", offered)
 			}
 		})
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestRestoredRefreshDoesNotForwardTokenBody(t *testing.T) {
-	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), URL: "https://mcp.example/api"}
+	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("remote"), URL: "https://mcp.example/api"}
 	captured := make(chan struct{}, 1)
 	foreign := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { captured <- struct{}{}; w.WriteHeader(400) }))
 	defer foreign.Close()

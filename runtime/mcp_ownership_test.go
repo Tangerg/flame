@@ -31,26 +31,26 @@ func TestRuntimeRestartPreservesMCPResourceChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userServers := func(rt *Runtime) []protocol.MCPServer {
+	directory := func(rt *Runtime) []protocol.MCPServer {
 		t.Helper()
-		page, err := rt.ListMCPServers(t.Context(), protocol.ListMCPServersRequest{Origin: protocol.MCPOriginUser})
+		page, err := rt.ListMCPServers(t.Context(), protocol.ListMCPServersRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return page.Data
 	}
-	beforeRestart := userServers(runtime)
+	beforeRestart := directory(runtime)
 	encoded, err := json.Marshal(created)
 	if err != nil || strings.Contains(string(encoded), credential) || created.Connection.Authorization == nil || !created.Connection.Authorization.Configured {
 		t.Fatalf("saved credential was not safely projected: %v", err)
 	}
-	if len(beforeRestart) != 1 || !reflect.DeepEqual(beforeRestart[0], *created) || created.Name != "managed" || created.ID == "" || created.Version == "" || created.HandshakeMS != 5001 || created.State != protocol.MCPServerDisabled {
+	if len(beforeRestart) != 1 || !reflect.DeepEqual(beforeRestart[0], *created) || created.Name != "managed" || created.Version == "" || created.HandshakeMS != 5001 || created.State != protocol.MCPServerDisabled {
 		t.Fatalf("creation and catalog disagree: %+v, %+v", created, beforeRestart)
 	}
 	t.Setenv("FLAME_MCP_SERVERS", "managed="+endpoint.URL+"/environment")
 	t.Setenv("FLAME_MCP_MANAGED_TOKEN", "environment-credential")
 	reopened := restartRuntime(t, runtime, config)
-	servers := userServers(reopened)
+	servers := directory(reopened)
 	if len(servers) != 1 {
 		t.Fatalf("servers after restart = %+v", servers)
 	}
@@ -58,16 +58,16 @@ func TestRuntimeRestartPreservesMCPResourceChanges(t *testing.T) {
 	if !reflect.DeepEqual(stored, *created) {
 		t.Fatalf("restart changed resource configuration: got %+v, want %+v", stored, created)
 	}
-	if _, err := reopened.DeleteMCPServer(t.Context(), protocol.MCPServerTarget{ServerID: stored.ID, Version: stored.Version}, protocol.CommandOptions{
+	if _, err := reopened.DeleteMCPServer(t.Context(), protocol.MCPServerTarget{Server: stored.Name, Version: stored.Version}, protocol.CommandOptions{
 		IdempotencyKey: "fixture-command-delete-managed-server",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if servers := userServers(reopened); len(servers) != 0 {
+	if servers := directory(reopened); len(servers) != 0 {
 		t.Fatalf("servers after deletion = %+v", servers)
 	}
 	afterDeletion := restartRuntime(t, reopened, config)
-	if servers := userServers(afterDeletion); len(servers) != 0 {
+	if servers := directory(afterDeletion); len(servers) != 0 {
 		t.Fatalf("restart resurrected deleted MCP resources: %+v", servers)
 	}
 }

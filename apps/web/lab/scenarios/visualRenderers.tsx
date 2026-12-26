@@ -85,15 +85,9 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
         }
         if (entry.placement !== "toolResultRenderer") continue;
         const selector =
-          "server" in declared
-            ? {
-                kind: "mcpTool" as const,
-                name: declared.name,
-                serverId: `installation:${sources.component.installationId}:${declared.server}`,
-              }
-            : "shape" in declared
-              ? { kind: "resultShape" as const, shape: declared.shape as ResultShape }
-              : { kind: "builtInTool" as const, name: declared.name };
+          "shape" in declared
+            ? { kind: "resultShape" as const, shape: declared.shape as ResultShape }
+            : { kind: declared.type as "builtInTool" | "pluginTool", name: declared.name };
         const Result = ({
           toolResult,
           fallback,

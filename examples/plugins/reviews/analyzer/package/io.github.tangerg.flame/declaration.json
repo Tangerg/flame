@@ -1,17 +1,13 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
   "title": "Review analyzer",
-  "managedBackends": [
-    {
-      "id": "analyzer",
-      "runtime": "native",
-      "entry": "bin/review-analyzer"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/review-analyzer"
+  },
   "contributions": [
     {
       "id": "analyzer",
-      "server": "analyzer",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

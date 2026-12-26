@@ -4,8 +4,6 @@ export const zh: Record<string, string> = {
   "mcp.search.none": "没有匹配的服务器",
   "mcp.empty": "还没有 MCP 服务器",
   "mcp.error.load": "无法加载服务器",
-  "mcp.group.user": "已添加的服务器",
-  "mcp.group.installation": "插件提供的服务器",
   "mcp.add": "添加服务器",
   "mcp.add.more": "其他添加方式",
   "mcp.edit": "编辑“{{server}}”",

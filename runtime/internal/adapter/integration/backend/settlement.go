@@ -72,7 +72,7 @@ func readSuccessor[T any](ctx context.Context, lease *Lease, read func(context.C
 	}
 	// A successor starts only after every use of the dead instance has ended.
 	lease.Release(ctx)
-	successor, err := lease.backends.Borrow(ctx, lease.Server())
+	successor, err := lease.backends.Borrow(ctx, lease.actor.InstallationID())
 	if err != nil {
 		return zero, err
 	}

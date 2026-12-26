@@ -32,6 +32,7 @@ const (
 	TopicSkills       TopicName = "skills"
 	TopicMCP          TopicName = "mcp"
 	TopicPlugins      TopicName = "plugins"
+	TopicBackends     TopicName = "backends"
 	TopicComponents   TopicName = "components"
 	TopicBindings     TopicName = "bindings"
 	TopicContribution TopicName = "contribution"

@@ -23,7 +23,7 @@ import (
 
 func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *testing.T) {
 	source := reviewExamplePackage(t)
-	evidencePath := probeBackend(t, source, messageFault{method: "call", tool: "update_review", mode: "response"})
+	evidencePath := probeBackend(t, source, messageFault{method: "call", tool: "reviews_update_review", mode: "response"})
 	var modelCalls atomic.Int32
 	var observed atomic.Value
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -59,8 +59,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installed := poMCPActivate(runtime, source)
-	server := installedServerKey(installed.ID, "reviews")
-	runtime.awaitTools(server, toolCount(3))
+	runtime.awaitTools(installed.ID, toolCount(3))
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Lost review response"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	runID := runtime.runText(session.ID, "Resolve the inspected review", fixtureCommandKey("start"))
 	request := runtime.reviewApproval(runID)
@@ -72,7 +71,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	var updateCalls int
 	for _, item := range items.Data {
-		if item.Body.Tool != nil && item.Body.Tool.Name == "update_review" {
+		if item.Body.Tool != nil && item.Body.Tool.Name == "reviews_update_review" {
 			updateCalls++
 			if item.Body.Structured == nil || item.State != protocol.ItemSettled {
 				t.Fatalf("recovered result missing from Tool history: %+v", item)

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/samber/lo"
 )
@@ -19,84 +20,64 @@ type Attempt interface {
 	Close()
 }
 
-// Realizer owns the live connections of the servers of one origin.
-type Realizer interface {
+// Connections owns the live connections of the servers.
+type Connections interface {
 	Statuses() []mcpserver.ConnectionStatus
 	BeginReconnect(ctx context.Context, target mcpserver.Server) (Attempt, error)
-}
-
-// Connections realizes external servers, which alone need authorization,
-// probing and a directory.
-type Connections interface {
-	Realizer
 	// A matching attempt keeps its ownership, so there is no new attempt to run.
 	EnsureConnection(ctx context.Context, target mcpserver.Server) (Attempt, error)
-	Refuse(ctx context.Context, name mcpserver.ID, failure mcpserver.ConnectionFailure) error
-	Detach(name mcpserver.ID) error
-	ConfirmExternalDirectory()
-	ReserveDeletion(mcpserver.ID) (func(), error)
+	Refuse(ctx context.Context, name mcpserver.Name, failure mcpserver.ConnectionFailure) error
+	Detach(name mcpserver.Name) error
+	ConfirmDirectory()
+	ReserveDeletion(mcpserver.Name) (func(), error)
 	Programs(context.Context) ([]Program, error)
 	CheckLaunch(context.Context, mcpserver.Server) error
-	BeginAuthorize(ctx context.Context, name mcpserver.ID, grant AuthorizationGrant) (Attempt, error)
-	AuthorizationURL(context.Context, mcpserver.ID, AuthorizationAttemptID) string
+	BeginAuthorize(ctx context.Context, name mcpserver.Name, grant AuthorizationGrant) (Attempt, error)
+	AuthorizationURL(context.Context, mcpserver.Name, AuthorizationAttemptID) string
 	// Probe fails only when it could not ask the server.
 	Probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error)
-}
-
-type registry interface {
-	Definitions(ctx context.Context) ([]mcpserver.Server, error)
-	Definition(ctx context.Context, name mcpserver.ID) (mcpserver.Server, bool, error)
 }
 
 // The Connector supplies the decision before Runtime publishes its live effects
 // and completes the local launch authorization and acknowledgement.
 type DirectorySettlement struct {
-	Source   mcpserver.Source
-	Name     mcpserver.ServerName
-	Refusal  error
-	Complete func(context.Context) error
+	Connector identity.InstallationID
+	Name      mcpserver.Name
+	Refusal   error
+	Complete  func(context.Context) error
 }
 
-func (s DirectorySettlement) ServerID() mcpserver.ID { return s.Source.ID(s.Name) }
-
-type directoryStore interface {
+// Connector is the installed plugin that owns the directory of the servers and
+// the sign-ins to them.
+type Connector interface {
+	Invalidate()
+	Selected(context.Context, identity.InstallationID) (bool, error)
+	List(context.Context) ([]mcpserver.Server, error)
+	Get(context.Context, mcpserver.Name) (mcpserver.Server, bool, error)
 	Save(context.Context, mcpserver.Server, operation.WorkflowSubmission) (*DirectorySettlement, error)
 	Remove(context.Context, mcpserver.Server, operation.WorkflowSubmission) (*DirectorySettlement, error)
 	RecoverDirectoryChange(context.Context, operation.ReplayClaim) (*DirectorySettlement, error)
-}
-
-type ExternalWorkflow interface {
-	Invalidate()
-	Affected(context.Context, []mcpserver.ID) (bool, error)
-	List(context.Context) ([]mcpserver.Server, error)
-	AdmitProbe(context.Context) (mcpserver.Source, func() error, error)
+	AdmitProbe(context.Context) (identity.InstallationID, func() error, error)
 	StartAuthorization(context.Context, mcpserver.Server, AuthorizationAttemptID, operation.WorkflowSubmission) (*AuthorizationStartSettlement, error)
 	RecoverAuthorizationStart(context.Context, operation.ReplayClaim) (*AuthorizationStartSettlement, error)
 	RestoreCommands(context.Context) error
 	RunAuthorizationDelivery(context.Context)
-	CurrentAuthorizations(context.Context) (map[mcpserver.ServerName]AuthorizationAttemptID, error)
+	CurrentAuthorizations(context.Context) (map[mcpserver.Name]AuthorizationAttemptID, error)
 	ReadAuthorization(context.Context, AuthorizationAttemptID) (AuthorizationAttempt, error)
 }
 
 type Coordinator struct {
-	registry      registry
-	directory     directoryStore
+	connector     Connector
 	connections   Connections
-	backends      Realizer
 	mutationMu    sync.Mutex
-	external      ExternalWorkflow
 	invalidations invalidation.Publish
 
 	tasks taskgroup.Group
 }
 
 type Config struct {
-	External    ExternalWorkflow
-	Registry    registry
-	Directory   directoryStore
-	Connections Connections
-	// Backends realizes installed backends, which follow the installed plugins.
-	Backends      Realizer
+	Connector     Connector
+	Connections   Connections
 	Invalidations invalidation.Publish
 }
 
@@ -105,9 +86,8 @@ func New(cfg Config) (*Coordinator, error) {
 		name  string
 		value any
 	}{
-		{"registry", cfg.Registry}, {"directory", cfg.Directory},
-		{"external workflow", cfg.External},
-		{"live connections", cfg.Connections}, {"backends", cfg.Backends},
+		{"connector", cfg.Connector},
+		{"live connections", cfg.Connections},
 		{"invalidations", cfg.Invalidations},
 	} {
 		if lo.IsNil(required.value) {
@@ -115,20 +95,10 @@ func New(cfg Config) (*Coordinator, error) {
 		}
 	}
 	return &Coordinator{
-		external:      cfg.External,
-		registry:      cfg.Registry,
-		directory:     cfg.Directory,
+		connector:     cfg.Connector,
 		connections:   cfg.Connections,
-		backends:      cfg.Backends,
 		invalidations: cfg.Invalidations,
 	}, nil
-}
-
-func (c *Coordinator) realizer(id mcpserver.ID) Realizer {
-	if id.Origin().Kind() == mcpserver.OriginInstallation {
-		return c.backends
-	}
-	return c.connections
 }
 
 func (c *Coordinator) BeginShutdown() {

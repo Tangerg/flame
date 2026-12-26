@@ -26,7 +26,6 @@ func run(ctx context.Context, _ string) error {
 		return err
 	}
 	return backend.Serve(ctx, backend.Unit{
-		Name:          "code-mode",
 		Contributions: map[string]*plugincontract.Capability{"code-mode": contract},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			if !setup.Host.Valid() {
@@ -79,4 +78,4 @@ func runScript(ctx context.Context, host *scriptHost, request codemode.Request) 
 	return machine.run(request.Script)
 }
 
-func main() { backend.Main("code-mode", run) }
+func main() { backend.Main(run) }

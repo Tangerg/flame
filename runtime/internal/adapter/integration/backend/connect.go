@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
@@ -27,10 +26,11 @@ type instance struct {
 	plan    framehost.BindingPlan
 	root    frame.UnitRef
 	release plugin.Release
-	server  mcpserver.Server
 	actor   operation.Actor
 	tools   []Tool
 	answers []invalidation.Resource
+	// lifetime ends with the process.
+	lifetime frame.Lifetime
 }
 
 func (i *instance) ended() bool {
@@ -40,6 +40,13 @@ func (i *instance) ended() bool {
 	default:
 		return false
 	}
+}
+
+// failed reports whether an ended instance ended on its own. Frame marks one that
+// ended with a collaborator as stale, and closes one that it retired.
+func (i *instance) failed() bool {
+	cause := context.Cause(i.lifetime.Context())
+	return cause != nil && !errors.Is(cause, framehost.ErrStaleBinding) && !errors.Is(cause, frame.ErrClosed)
 }
 
 // errReplaced ends an attempt whose plugins changed or that another attempt
@@ -63,46 +70,47 @@ type attempt struct {
 	err  error
 }
 
-func (a *attempt) Run() error {
-	<-a.done
-	return a.err
-}
-
-func (a *attempt) Close() { a.cancel() }
-
 // title is what people call the plugin.
 func (a *attempt) title() string { return a.graph.Installation().Selected.Label().Title }
 
-func (b *Backends) beginLocked(ctx context.Context, current *entry, graph *plugins.Graph) *attempt {
-	attemptCtx, cancel := context.WithCancel(ctx)
-	stop := context.AfterFunc(b.config.Lifetime.Context(), cancel)
+func (b *Backends) beginLocked(current *entry, graph *plugins.Graph) *attempt {
+	ctx, cancel := context.WithCancel(b.config.Lifetime.Context())
 	started := &attempt{
 		owner: b, entry: current, graph: graph, previous: current.attempt,
-		ctx: attemptCtx, cancel: func() { stop(); cancel() }, done: make(chan struct{}),
+		ctx: ctx, cancel: cancel, done: make(chan struct{}),
 	}
-	current.attempt, current.failure = started, ""
-	b.publishLocked(current.id)
-	b.attempts.Add(1)
-	go started.run()
+	current.attempt, current.failed = started, false
+	b.publishLocked()
+	b.attempts.Go(started.run)
 	return started
 }
 
 func (a *attempt) run() {
+	a.settle()
+	if a.err != nil {
+		return
+	}
+	ctx := a.owner.config.Lifetime.Context()
+	if err := a.owner.resume(ctx, a.entry.id); err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "backend: the backends that depend on a started one could not follow it", telemetry.InstallationID(a.entry.id), telemetry.Error(err))
+	}
+}
+
+func (a *attempt) settle() {
 	b := a.owner
-	defer b.attempts.Done()
 	defer close(a.done)
 	defer a.cancel()
 	if a.previous != nil {
 		<-a.previous.done
 		a.previous = nil
 	}
-	live, failure, err := a.connect()
+	live, err := a.connect()
 	if err != nil && a.ctx.Err() == nil {
 		// A plugin that changed meanwhile can be the reason. Then this attempt is
 		// replaced and did not fail.
 		err = errors.Join(err, b.follow(a.ctx))
 	}
-	a.publish(live, failure, err)
+	a.publish(live, err)
 	if a.err == nil {
 		return
 	}
@@ -111,11 +119,11 @@ func (a *attempt) run() {
 		a.err = errors.Join(a.err, err)
 	}
 	if !errors.Is(a.err, context.Canceled) {
-		slog.ErrorContext(a.ctx, "backend: connection attempt failed", telemetry.MCPServer(a.entry.id.String()), telemetry.Error(a.err))
+		slog.ErrorContext(a.ctx, "backend: could not start", telemetry.InstallationID(a.entry.id), telemetry.Error(a.err))
 	}
 }
 
-func (a *attempt) publish(live *instance, failure mcpserver.ConnectionFailure, err error) {
+func (a *attempt) publish(live *instance, err error) {
 	b, current := a.owner, a.entry
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -125,15 +133,15 @@ func (a *attempt) publish(live *instance, failure mcpserver.ConnectionFailure, e
 	}
 	a.over, a.live, a.err = true, live, err
 	if err != nil {
-		current.failure, current.refused = failure, true
-		b.publishLocked(current.id)
+		current.failed, current.refused = true, true
+		b.publishLocked()
 		b.answerLocked(current, nil)
 		return
 	}
 	current.live = live
 	b.watchers.Add(1)
 	go b.watch(current, live)
-	b.publishLocked(current.id)
+	b.publishLocked()
 	b.answerLocked(current, live.answers)
 	current.refused = false
 }
@@ -147,37 +155,35 @@ func waitFor(ctx context.Context, event <-chan struct{}) error {
 	}
 }
 
-func (a *attempt) connect() (live *instance, failure mcpserver.ConnectionFailure, err error) {
+func (a *attempt) connect() (live *instance, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			live, failure, err = nil, mcpserver.FailureConnection, fmt.Errorf("backend: connection attempt panicked: %v\n%s", recovered, debug.Stack())
+			live, err = nil, fmt.Errorf("backend: the attempt to start it panicked: %v\n%s", recovered, debug.Stack())
 		}
 	}()
 	b, ctx := a.owner, a.ctx
-	snapshot, name := a.graph.Installation(), a.entry.id.Name()
-	actor, server, err := backendActor(b.config.Packages, snapshot, name)
+	release := a.graph.Installation().Selected
+	actor, err := backendActor(a.graph.Installation())
 	if err != nil {
-		return nil, mcpserver.FailureConfiguration, err
+		return nil, err
 	}
-	started := &instance{
-		root: a.graph.Unit(), release: snapshot.Selected, server: server, actor: actor,
-		answers: b.answersOf(snapshot.Selected, name),
-	}
+	started := &instance{root: a.graph.Unit(), release: release, actor: actor, answers: b.answersOf(release)}
 	if started.plan, err = a.activate(ctx); err != nil {
-		return nil, mcpserver.FailureConnection, err
+		return nil, err
 	}
 	lease, err := b.borrow(ctx, started)
 	if err != nil {
-		return nil, mcpserver.FailureConnection, err
+		return nil, err
 	}
 	defer lease.Release(ctx)
 	if started.InstanceRef, err = lease.use.RootInstance(ctx, started.root); err != nil {
-		return nil, mcpserver.FailureConnection, plugins.FrameworkError(err)
+		return nil, plugins.FrameworkError(err)
 	}
+	started.lifetime = b.config.Processes.lifetime(started.ID)
 	if started.tools, err = lease.listTools(ctx); err != nil {
-		return nil, mcpserver.FailureToolDiscovery, err
+		return nil, fmt.Errorf("list its tools: %w", err)
 	}
-	return started, "", nil
+	return started, nil
 }
 
 // activate starts the process of the backend with the collaborators that its
@@ -248,7 +254,7 @@ func (b *Backends) watch(current *entry, live *instance) {
 	}
 	// Frame ends an instance whose plugins changed, too. That is no failure.
 	if err := b.follow(ctx); err != nil && ctx.Err() == nil {
-		slog.WarnContext(ctx, "backend: the plugins could not be read after an instance ended", telemetry.MCPServer(current.id.String()), telemetry.Error(err))
+		slog.WarnContext(ctx, "backend: the plugins could not be read after an instance ended", telemetry.InstallationID(current.id), telemetry.Error(err))
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -261,6 +267,6 @@ func (b *Backends) endWithdrawnLocked(current *entry) {
 	if current.live == nil || !current.live.ended() {
 		return
 	}
-	current.live, current.failure = nil, mcpserver.FailureConnection
-	b.publishLocked(current.id)
+	current.live, current.failed = nil, current.live.failed()
+	b.publishLocked()
 }

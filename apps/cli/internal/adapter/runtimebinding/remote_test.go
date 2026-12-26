@@ -48,7 +48,7 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	server := httptest.NewServer(proxy)
 	t.Cleanup(server.Close)
 	remote.Endpoint = server.URL
-	connection := connectTestRuntime(t, remote)
+	connection := connectTestRuntime(t, remote.RemoteConfig)
 	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +221,7 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	server := httptest.NewServer(proxy)
 	t.Cleanup(server.Close)
 	remote.Endpoint = server.URL
-	connection := connectTestRuntime(t, remote)
+	connection := connectTestRuntime(t, remote.RemoteConfig)
 	policy, err := connection.GetApprovalMode(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -333,7 +333,7 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	remote.Endpoint = server.URL
-	connection := connectTestRuntime(t, remote)
+	connection := connectTestRuntime(t, remote.RemoteConfig)
 	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)

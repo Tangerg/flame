@@ -34,8 +34,8 @@ func (s *Handler) publishCatalogChange(topic protocol.TopicName, n invalidation.
 	}
 	switch {
 	case topic == protocol.TopicMCP && len(n.Servers) > 0:
-		for _, id := range presentMCPServerIDs(n.Servers) {
-			change.ref = protocol.Ref{Type: "Server", ID: id}
+		for _, name := range n.Servers {
+			change.ref = protocol.Ref{Type: "Server", ID: name.String()}
 			s.runtimeEvents.publish(change)
 		}
 	case (topic == protocol.TopicRuns || topic == protocol.TopicRequests) && len(n.RunIDs) > 0 && len(n.SessionIDs) <= 1:
@@ -66,6 +66,8 @@ func CatalogTopics(resource invalidation.Resource) []protocol.TopicName {
 		return []protocol.TopicName{protocol.TopicShells}
 	case invalidation.Plugins:
 		return []protocol.TopicName{protocol.TopicPlugins}
+	case invalidation.Backends:
+		return []protocol.TopicName{protocol.TopicBackends}
 	case invalidation.Bindings:
 		return []protocol.TopicName{protocol.TopicBindings}
 	case invalidation.Sessions:

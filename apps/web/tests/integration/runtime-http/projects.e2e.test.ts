@@ -285,10 +285,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
         placement: "projectView",
       }),
     );
-    await fixture.awaitTool(
-      await fixture.installationServer(installation.id, "github"),
-      "get_review_work",
-    );
+    await fixture.awaitTool({ installationId: installation.id }, "github_get_review_work");
     const { source } = installation.release.contributions.find(
       (entry) => entry.id === "github-operations",
     )!;

@@ -9,10 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.a794bec080f904ebfd716fb88156e2e7151cdd96431a38e0c6382ba256e25b11";
-
-export const ARCHIVE_REVISION = "flame.archive.6";
-export const TRAJECTORY_REVISION = "flame.trajectory.6";
+export const PROTOCOL_VERSION = "flame.rpc.6db8a2dc69e7e8738b98b88ba2719de8ff59d7e86587e47f2319ea87267831b6";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -267,7 +264,6 @@ export const PROBLEM_CODES = {
   "server_busy": -32010,
   "server_disabled": -32010,
   "server_exists": -32010,
-  "server_managed": -32010,
   "server_unavailable": -32007,
   "session_busy": -32010,
   "shell_running": -32010,
@@ -396,7 +392,6 @@ export const PROBLEM_RECOVERY = {
   "server_busy": "lookup",
   "server_disabled": "review",
   "server_exists": "fix",
-  "server_managed": "review",
   "server_unavailable": "wait",
   "session_busy": "wait",
   "shell_running": "wait",
@@ -617,6 +612,13 @@ export interface Asset {
 }
 
 export type AssetPurpose = "module" | "locale";
+
+export type BackendState = "idle" | "starting" | "running" | "failed";
+
+export interface BackendStatus {
+  installationId: string;
+  state: BackendState;
+}
 
 export interface Background {
   active: number;
@@ -876,7 +878,6 @@ export interface ConfigurePluginRequest {
   inputs?: Record<string, SecretEdit>;
   installationId: string;
   release: string;
-  servers?: Record<string, boolean>;
   skills?: Record<string, boolean>;
   version: string;
 }
@@ -1059,7 +1060,6 @@ export interface Executable {
   enabled: boolean;
   id: string;
   label: string;
-  source?: ReleaseID;
   version: string;
 }
 
@@ -1581,8 +1581,7 @@ export interface ListItemsRequest {
 export interface ListMCPServersRequest {
   cursor?: string;
   limit?: number;
-  origin?: MCPOrigin;
-  serverId?: string;
+  server?: string;
 }
 
 export interface ListManagedSkillsRequest {
@@ -1767,7 +1766,7 @@ export interface MCPAuthorization {
   finishedAt?: string;
   id: string;
   problem?: FailureData;
-  serverId: string;
+  server: string;
   state: MCPAuthorizationState;
   version: string;
 }
@@ -1786,20 +1785,14 @@ export type MCPConnectionWrite =
   | { transport: "http"; authorization?: SecretEdit; headers?: Record<string, SecretEdit>; url: string }
   | { transport: "stdio"; args: string[]; env?: Record<string, SecretEdit>; executable: WriteRef; workspaceId?: string };
 
-export type MCPOrigin = "user" | "installation";
-
 export interface MCPServer {
   connection: MCPConnection;
   currentAttemptId?: string;
   description: string;
-  editable: boolean;
   enabled: boolean;
   handshakeMs: number;
-  id: string;
   name: string;
-  origin: MCPOrigin;
   problem?: FailureData;
-  release?: ReleaseID;
   state: MCPServerState;
   toolCount?: number;
   version: string;
@@ -1816,7 +1809,7 @@ export interface MCPServerDraft {
 export type MCPServerState = "disabled" | "disconnected" | "connecting" | "authorizationRequired" | "ready" | "failed";
 
 export interface MCPServerTarget {
-  serverId: string;
+  server: string;
   version: string;
 }
 
@@ -1978,6 +1971,8 @@ export interface PageContinuation {
   next?: string;
 }
 
+export type PageOfBackendStatus = Page<BackendStatus>;
+
 export type PageOfBackgroundRun = Page<BackgroundRun>;
 
 export type PageOfCatalogEntry = Page<CatalogEntry>;
@@ -2081,6 +2076,13 @@ export interface PluginAssetRequest {
   release: string;
 }
 
+export interface PluginBackend {
+  args: string[];
+  entry: string;
+  onDemand: boolean;
+  runtime: PluginBackendRuntime;
+}
+
 export type PluginBackendRuntime = "native" | "node";
 
 export interface PluginBrowserAcquiredUse {
@@ -2149,7 +2151,6 @@ export interface PluginContribution {
   requirements: PluginRequirement[];
   roles: string[];
   scope: string;
-  serverId: string;
   source: Source;
 }
 
@@ -2176,7 +2177,6 @@ export interface PluginInput {
   localizedTitles: Record<string, string>;
   required: boolean;
   secret: boolean;
-  serverId: string;
   title: string;
 }
 
@@ -2188,7 +2188,6 @@ export type PluginInputState =
 export type PluginInputStateType = "unset" | "configured" | "value";
 
 export interface PluginInstallation {
-  disabledServers: string[];
   disabledSkills: string[];
   distributionDigest?: string;
   enabled: boolean;
@@ -2201,7 +2200,6 @@ export interface PluginInstallation {
   selected: ReleaseSummary;
   source: PackageSource;
   staged?: ReleaseSummary;
-  unavailableBackends: string[];
   version: string;
 }
 
@@ -2268,11 +2266,11 @@ export interface PluginPointValue {
 
 export type PluginPresentation = "admitted" | "withheld";
 
-export type PluginRealization = "available" | "unavailable";
+export type PluginRealization = "available" | "unavailable" | "unsupported";
 
 export type PluginRendererSelector =
   | { kind: "builtInTool"; name: string }
-  | { kind: "mcpTool"; name: string; serverId: string }
+  | { kind: "pluginTool"; name: string }
   | { kind: "resultShape"; shape: ResultShape }
   | { kind: "fileExtension"; name: string }
   | { kind: "markdownFence"; name: string };
@@ -2290,17 +2288,8 @@ export interface PluginRequirement {
   optional: boolean;
 }
 
-export interface PluginServerDeclaration {
-  args: string[];
-  entry: string;
-  id: string;
-  onDemand: boolean;
-  runtime: PluginBackendRuntime;
-}
-
 export interface PluginSkill {
   description: string;
-  id: string;
   name: string;
 }
 
@@ -2480,10 +2469,7 @@ export interface Project {
 export interface Proposal {
   arguments: unknown;
   digest: string;
-  effects: string[];
   risk: Risk;
-  schema: unknown;
-  target: Ref;
   targetLabel: string;
   title?: string;
   tool: ToolID;
@@ -2605,6 +2591,7 @@ export interface Ref {
 
 export interface Release {
   assets: Asset[];
+  backend?: PluginBackend;
   components: PluginClientComponent[];
   contributions: PluginContribution[];
   diagnostics: PluginDiagnostic[];
@@ -2613,7 +2600,6 @@ export interface Release {
   locales: PluginLocale[];
   points: PluginPoint[];
   release: string;
-  servers: PluginServerDeclaration[];
   skills: PluginSkill[];
   summary: ReleaseSummary;
   terminalViews: PluginTerminalView[];
@@ -2623,13 +2609,13 @@ export interface Release {
 
 export interface ReleaseDeclarations {
   assets: Asset[];
+  backend?: PluginBackend;
   components: PluginClientComponent[];
   contributions: PluginContribution[];
   diagnostics: PluginDiagnostic[];
   inputs: PluginInput[];
   locales: PluginLocale[];
   points: PluginPoint[];
-  servers: PluginServerDeclaration[];
   skills: PluginSkill[];
   terminalViews: PluginTerminalView[];
   themes: PluginTheme[];
@@ -2672,7 +2658,7 @@ export interface Removed {
   removedAt: string;
 }
 
-export type RendererSelectorKind = "builtInTool" | "mcpTool" | "resultShape" | "fileExtension" | "markdownFence";
+export type RendererSelectorKind = "builtInTool" | "pluginTool" | "resultShape" | "fileExtension" | "markdownFence";
 
 export type Request =
   | { kind: "approval"; answer: Action; createdAt: string; historyId: string; id: string; itemId: string; options: { editablePaths: string[]; proposal: Proposal; remember: RememberChoice[] }; requiredCount: number; rootRunId: string; runId: string; sessionId: string }
@@ -2754,6 +2740,10 @@ export interface Responded {
   delivery?: Delivery;
   resolutions: ResolvedRequest[];
   rootRunId: string;
+}
+
+export interface RestartBackendRequest {
+  installationId: string;
 }
 
 export type RestoreMode = "create" | "replace";
@@ -2861,7 +2851,6 @@ export interface ReviseGoalRequest {
 export interface Risk {
   level: RiskLevel;
   reasons: string[];
-  reversible: boolean;
 }
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
@@ -3015,7 +3004,6 @@ export interface ScriptCall {
   error?: string;
   omittedBytes?: number;
   result?: unknown;
-  source?: string;
   status: ScriptCallStatus;
   tool: string;
 }
@@ -3481,7 +3469,7 @@ export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSes
 
 export interface TestMCPServerRequest {
   draft?: MCPServerDraft;
-  serverId?: string;
+  server?: string;
   version?: string;
 }
 
@@ -3523,10 +3511,11 @@ export interface Tool {
 export type ToolCategory = "shell" | "edit" | "read" | "search" | "task";
 
 export type ToolID =
-  | { origin: "builtin"; fingerprint: string; name: "apply_patch" | "ask_user" | "create_goal" | "delegate_task" | "edit" | "enter_plan_mode" | "exit_plan_mode" | "get_goal" | "glob" | "grep" | "list_skills" | "load_skill" | "propose_skill" | "read" | "read_shell_output" | "read_skill_resource" | "read_tool_result" | "release_shell" | "report_goal_outcome" | "run_script" | "search_tools" | "set_plan" | "shell" | "stop_shell"; version: string }
-  | { origin: "mcp"; fingerprint: string; name: string; serverId: string; version: string };
+  | { origin: "builtin"; fingerprint: string; name: "apply_patch" | "ask_user" | "create_goal" | "delegate_task" | "edit" | "enter_plan_mode" | "exit_plan_mode" | "get_goal" | "glob" | "grep" | "list_skills" | "load_skill" | "propose_skill" | "read" | "read_shell_output" | "read_skill_resource" | "read_tool_result" | "release_shell" | "report_goal_outcome" | "run_script" | "search_tools" | "set_plan" | "shell" | "stop_shell" }
+  | { origin: "plugin"; fingerprint: string; installationId: string; name: string }
+  | { origin: "mcp"; fingerprint: string; name: string; server: string };
 
-export type ToolOrigin = "builtin" | "mcp";
+export type ToolOrigin = "builtin" | "plugin" | "mcp";
 
 export type ToolSafety = "read" | "edit" | "exec" | "network" | "external";
 
@@ -3545,7 +3534,7 @@ export interface Topic {
   workspaceId?: string;
 }
 
-export type TopicName = "sessions" | "runs" | "requests" | "settings" | "goals" | "plan" | "projects" | "background" | "workspaces" | "workspace" | "tasks" | "shells" | "models" | "usage" | "trajectory" | "feedback" | "policy" | "tools" | "hooks" | "skills" | "mcp" | "plugins" | "components" | "bindings" | "contribution";
+export type TopicName = "sessions" | "runs" | "requests" | "settings" | "goals" | "plan" | "projects" | "background" | "workspaces" | "workspace" | "tasks" | "shells" | "models" | "usage" | "trajectory" | "feedback" | "policy" | "tools" | "hooks" | "skills" | "mcp" | "plugins" | "backends" | "components" | "bindings" | "contribution";
 
 export interface Trace {
   annotations: Annotation[];
@@ -3611,7 +3600,7 @@ export interface UpdateMCPServerRequest {
   description?: string;
   enabled?: boolean;
   handshakeMs?: number;
-  serverId: string;
+  server: string;
   version: string;
 }
 
@@ -3787,6 +3776,7 @@ export const WIRE_ENUMS = {
   ApprovalRuleScope: ["session", "workspace", "global"],
   ApprovalSubjectType: ["all", "exact", "glob"],
   AssetPurpose: ["module", "locale"],
+  BackendState: ["idle", "starting", "running", "failed"],
   BindingAvailability: ["available", "unselected", "missing", "disabled", "incompatible"],
   BindingKind: ["requirements", "composition"],
   BlockKind: ["text", "image", "attachment", "link", "excerpt", "restricted"],
@@ -3835,7 +3825,6 @@ export const WIRE_ENUMS = {
   LookupState: ["absent", "processing", "rejected", "accepted", "retired", "expired"],
   LossReason: ["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"],
   MCPAuthorizationState: ["pending", "authorizing", "connected", "denied", "expired", "failed", "canceled"],
-  MCPOrigin: ["user", "installation"],
   MCPServerState: ["disabled", "disconnected", "connecting", "authorizationRequired", "ready", "failed"],
   MCPTransport: ["stdio", "http"],
   MaintenanceState: ["restoring", "committed", "failed"],
@@ -3857,7 +3846,7 @@ export const WIRE_ENUMS = {
   PluginInputStateType: ["unset", "configured", "value"],
   PluginManagement: ["manual", "distribution"],
   PluginPresentation: ["admitted", "withheld"],
-  PluginRealization: ["available", "unavailable"],
+  PluginRealization: ["available", "unavailable", "unsupported"],
   PluginThemeScheme: ["dark", "light"],
   PreviewChannel: ["text", "output"],
   PreviewEndReason: ["settled", "discarded"],
@@ -3870,7 +3859,7 @@ export const WIRE_ENUMS = {
   ReadMode: ["text", "raw"],
   ReadinessState: ["starting", "ready", "draining", "blocked"],
   Recovery: ["fix", "refresh", "lookup", "wait", "reauthorize", "upgrade", "review", "none"],
-  RendererSelectorKind: ["builtInTool", "mcpTool", "resultShape", "fileExtension", "markdownFence"],
+  RendererSelectorKind: ["builtInTool", "pluginTool", "resultShape", "fileExtension", "markdownFence"],
   RequestKind: ["approval", "question", "planReview", "unavailable"],
   ResetReason: ["historyChanged", "deleted"],
   ResolvedBy: ["owner", "timeout", "cancel", "superseded"],
@@ -3902,9 +3891,9 @@ export const WIRE_ENUMS = {
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice"],
   TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
-  ToolOrigin: ["builtin", "mcp"],
+  ToolOrigin: ["builtin", "plugin", "mcp"],
   ToolSafety: ["read", "edit", "exec", "network", "external"],
-  TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"],
+  TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "backends", "components", "bindings", "contribution"],
   TreeState: ["preparing", "ready", "handingOff", "releasing", "released"],
   UsageDimension: ["day", "provider", "model", "use", "session", "project"],
   ViewSection: ["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"],

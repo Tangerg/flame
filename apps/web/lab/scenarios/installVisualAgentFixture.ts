@@ -101,6 +101,7 @@ import {
 } from "./agentSessionSnapshots";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { VISUAL_MODELS } from "./runtimeSnapshots";
+import { VISUAL_PACKAGES } from "./componentSnapshots";
 const PlanProgress = Object.values(
   import.meta.glob<{ PlanProgress: PluginComponent }>(
     "../../../../plugins/plans/package/io.github.tangerg.flame/components/component.js",
@@ -619,6 +620,14 @@ export async function installVisualAgentFixture(
   queryClient.clear();
   visual.projection.store.setState({ capabilities });
   installVisualRuntimeServiceStatusPort(visual, state === "runtime-down" ? "unavailable" : "ready");
+  visual.installedPlugins.access.publishSettlement({
+    installations: VISUAL_PACKAGES.map(({ installation, release }) => ({
+      ...installation,
+      release,
+    })),
+    failures: new Map(),
+    failure: null,
+  });
   visual.agent.dependencies = {
     ...visual.agent.dependencies,
     runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient, () =>

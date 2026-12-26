@@ -41,18 +41,18 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	serverID := runtime.createUserServer(protocol.MCPServerDraft{
+	serverName := runtime.createUserServer(protocol.MCPServerDraft{
 		Name: "disable-after-commit", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-before-disable"))
-	runtime.awaitTools(serverID, toolCount(1))
+	runtime.awaitTools(serverName, toolCount(1))
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER pause_mcp_directory_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+fixtureCommandKey("disable-once")+`'
 		BEGIN SELECT test_mcp_directory_acknowledgement(); END`)
 
-	request := protocol.UpdateMCPServerRequest{MCPServerTarget: runtime.serverTarget(serverID), Enabled: new(false)}
+	request := protocol.UpdateMCPServerRequest{MCPServerTarget: runtime.serverTarget(serverName), Enabled: new(false)}
 	options := protocol.CommandOptions{
 		IdempotencyKey: fixtureCommandKey("disable-once")}
 	callCtx, cancel := context.WithCancel(t.Context())
@@ -70,7 +70,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Helper()
 		ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 		defer stop()
-		if tools, err := runtime.api.toolsFrom(ctx, serverID); err != nil || len(tools) != 0 {
+		if tools, err := runtime.api.toolsFrom(ctx, serverName); err != nil || len(tools) != 0 {
 			t.Errorf("disabled server still advertises tools: %+v, %v", tools, err)
 		}
 	}
@@ -91,7 +91,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 
 	recorded := runtime.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, request, options)
 	saved, ok := recorded.Value.(*protocol.MCPServer)
-	if recorded.Failure != nil || !ok || saved.ID != serverID || saved.Enabled || saved.Version == request.Version || saved.State != protocol.MCPServerDisabled {
+	if recorded.Failure != nil || !ok || saved.Name != serverName || saved.Enabled || saved.Version == request.Version || saved.State != protocol.MCPServerDisabled {
 		t.Fatalf("replayed disable = %+v, %v", recorded.Value, recorded.Failure)
 	}
 	servers, err := runtime.api.query[*protocol.Page[protocol.MCPServer]](t.Context(), "mcp.servers", protocol.ListMCPServersRequest{})
@@ -99,7 +99,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(servers.Data, func(server protocol.MCPServer) bool {
-		return server.ID == serverID && server.State == protocol.MCPServerDisabled
+		return server.Name == serverName && server.State == protocol.MCPServerDisabled
 	}) {
 		t.Fatalf("disabled server missing from current directory: %+v", servers.Data)
 	}

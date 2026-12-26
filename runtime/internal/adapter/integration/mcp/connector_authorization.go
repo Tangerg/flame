@@ -9,23 +9,20 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 )
 
-func (c *ExternalConnector) AdmitProbe(ctx context.Context) (mcpserver.Source, func() error, error) {
+func (c *Connector) AdmitProbe(ctx context.Context) (identity.InstallationID, func() error, error) {
 	u, err := c.acquire(ctx)
 	if err != nil {
-		return mcpserver.Source{}, nil, err
+		return identity.InstallationID{}, nil, err
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
-	if err != nil {
-		return mcpserver.Source{}, nil, errors.Join(err, u.lease.Close())
-	}
-	return source, func() error { return u.lease.Close() }, nil
+	return u.source.InstallationID, u.lease.Close, nil
 }
 
-func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpserver.Server, id mcpapp.AuthorizationAttemptID, submission operation.WorkflowSubmission) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
+func (c *Connector) StartAuthorization(ctx context.Context, server mcpserver.Server, id mcpapp.AuthorizationAttemptID, submission operation.WorkflowSubmission) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
 	u, err := c.acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -49,7 +46,7 @@ func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpse
 	return c.settleAuthorizationStart(submission.Dispatch(), u, pending, false)
 }
 
-func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *connectorUse, server mcpserver.Server, id mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationIntent, error) {
+func (c *Connector) prepareAuthorizationStart(ctx context.Context, u *connectorUse, server mcpserver.Server, id mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationIntent, error) {
 	e, found, err := c.find(ctx, u, server.Name)
 	if err != nil {
 		return mcpapp.AuthorizationIntent{}, err
@@ -80,7 +77,7 @@ func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *co
 	}, nil
 }
 
-func (c *ExternalConnector) ReadAuthorization(ctx context.Context, id mcpapp.AuthorizationAttemptID) (_ mcpapp.AuthorizationAttempt, err error) {
+func (c *Connector) ReadAuthorization(ctx context.Context, id mcpapp.AuthorizationAttemptID) (_ mcpapp.AuthorizationAttempt, err error) {
 	route, found, err := c.vault.AuthorizationRoute(ctx, id)
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
@@ -96,7 +93,7 @@ func (c *ExternalConnector) ReadAuthorization(ctx context.Context, id mcpapp.Aut
 	return c.readAuthorization(ctx, u, id, route.Name, route.Epoch)
 }
 
-func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorUse, id mcpapp.AuthorizationAttemptID, name mcpserver.ServerName, epoch string) (mcpapp.AuthorizationAttempt, error) {
+func (c *Connector) readAuthorization(ctx context.Context, u *connectorUse, id mcpapp.AuthorizationAttemptID, name mcpserver.Name, epoch string) (mcpapp.AuthorizationAttempt, error) {
 	result, err := connectorQuery(ctx, u, c.methods.Get, wire.Request{ID: id.String(), Epoch: epoch})
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
@@ -109,10 +106,6 @@ func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorU
 	if a.ID != id.String() || a.Name != name.String() || !status.Valid() {
 		return mcpapp.AuthorizationAttempt{}, mcpapp.ErrInvalidServerConfiguration
 	}
-	server, err := mcpserver.NewID(mcpserver.UserOrigin(), name)
-	if err != nil {
-		return mcpapp.AuthorizationAttempt{}, err
-	}
 	created, err := time.Parse(time.RFC3339Nano, a.StartedAt)
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
@@ -123,7 +116,7 @@ func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorU
 	if err := instant.Validate(created); err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
 	}
-	value := mcpapp.AuthorizationAttempt{ID: id, Server: server, Status: status, CreatedAt: created.UTC()}
+	value := mcpapp.AuthorizationAttempt{ID: id, Server: name, Status: status, CreatedAt: created.UTC()}
 	if a.FinishedAt != "" {
 		finished, err := time.Parse(time.RFC3339Nano, a.FinishedAt)
 		if err != nil {
@@ -144,8 +137,8 @@ func (c *ExternalConnector) readAuthorization(ctx context.Context, u *connectorU
 	return value, nil
 }
 
-func (c *ExternalConnector) CurrentAuthorizations(ctx context.Context) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
-	current := make(map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID)
+func (c *Connector) CurrentAuthorizations(ctx context.Context) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
+	current := make(map[mcpserver.Name]mcpapp.AuthorizationAttemptID)
 	err := c.use(ctx, func(u *connectorUse) error {
 		latest, err := c.vault.LatestAuthorizations(ctx, u.source.Choice(), u.epoch)
 		if err != nil {

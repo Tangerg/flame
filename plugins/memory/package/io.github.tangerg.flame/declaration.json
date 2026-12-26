@@ -19,27 +19,21 @@
     "fr": "Retient des faits et des préférences d’une session à l’autre.",
     "de": "Merkt sich Fakten und Vorlieben über Sitzungen hinweg."
   },
-  "managedBackends": [
-    {
-      "id": "memory",
-      "runtime": "native",
-      "entry": "bin/memory"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/memory"
+  },
   "contributions": [
     {
       "id": "memory-operations",
-      "server": "memory",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "memory-context",
-      "server": "memory",
       "contract": "io.github.tangerg.flame/contracts/context.generated.json"
     },
     {
       "id": "memory-maintenance",
-      "server": "memory",
       "contract": "io.github.tangerg.flame/contracts/maintenance.generated.json"
     }
   ],

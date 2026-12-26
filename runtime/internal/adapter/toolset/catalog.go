@@ -7,11 +7,9 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -37,12 +35,12 @@ func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, ro
 	catalog := append(offered, disabled...)
 	refs := make([]tool.Ref, len(catalog))
 	for index, listed := range catalog {
-		refs[index] = listed.Reference
+		refs[index] = listed.Identity.Ref
 	}
 	// A Tool that is turned off takes no name from one that a model can call.
 	names := tool.Names(refs)
 	for index := len(offered); index < len(catalog); index++ {
-		catalog[index].Name = names[catalog[index].Reference]
+		catalog[index].Name = names[catalog[index].Identity.Ref]
 	}
 	return catalog, nil
 }
@@ -50,24 +48,13 @@ func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, ro
 func describeCatalog(tools []toolcontract.Tool) ([]tool.Tool, error) {
 	described := make([]tool.Tool, len(tools))
 	for index, executable := range tools {
-		ref, err := Identify(executable)
+		identity, err := Identify(executable)
 		if err != nil {
 			return nil, err
 		}
-		source, err := SourceFingerprint(executable, ref)
-		if err != nil {
-			return nil, err
-		}
-		described[index] = tool.Tool{Definition: executable.Definition(), Reference: ref, Authority: source}
+		described[index] = tool.Tool{Definition: executable.Definition(), Identity: identity}
 	}
 	return described, nil
-}
-
-// Offers says whether a connected source has exactly this Tool right now.
-func (r *Resolver) Offers(ref tool.Ref, authority framevalue.Digest) bool {
-	return slices.ContainsFunc(r.mcpSnapshot(), func(offered mcp.Tool) bool {
-		return offered.ToolRef() == ref && offered.SourceFingerprint() == authority
-	})
 }
 
 func (r *Resolver) InvokeDiagnostic(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {

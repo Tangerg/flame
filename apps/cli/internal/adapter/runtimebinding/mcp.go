@@ -15,7 +15,7 @@ import (
 func (r *Connection) Servers(ctx context.Context) ([]protocol.MCPServer, error) {
 	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.MCPServer], error) {
 		return r.client.ListMCPServers(ctx, protocol.ListMCPServersRequest{PageQuery: page})
-	}, func(server protocol.MCPServer) string { return server.ID })
+	}, func(server protocol.MCPServer) string { return server.Name })
 }
 
 func (r *Connection) Executables(ctx context.Context) ([]protocol.Executable, error) {
@@ -78,10 +78,10 @@ func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring
 	if err != nil {
 		return mcp.AuthorizationReference{}, err
 	}
-	if result == nil || result.ServerID != request.ServerID {
+	if result == nil || result.Server != request.Server {
 		return mcp.AuthorizationReference{}, runtimeContractViolation("start MCP authorization did not identify the server")
 	}
-	reference := mcp.AuthorizationReference{ID: result.ID, Server: result.ServerID}
+	reference := mcp.AuthorizationReference{ID: result.ID, Server: result.Server}
 	if err := reference.Validate(); err != nil {
 		return mcp.AuthorizationReference{}, runtimeContractViolation("start MCP authorization returned an invalid reference: %v", err)
 	}
@@ -129,8 +129,8 @@ func (r *Connection) GetAuthorization(ctx context.Context, reference mcp.Authori
 	if err := requireIdentity("get MCP authorization", attempt.ID, reference.ID); err != nil {
 		return protocol.MCPAuthDetail{}, err
 	}
-	if attempt.ServerID != reference.Server {
-		return protocol.MCPAuthDetail{}, runtimeContractViolation("get MCP authorization returned server %q for %q", attempt.ServerID, reference.Server)
+	if attempt.Server != reference.Server {
+		return protocol.MCPAuthDetail{}, runtimeContractViolation("get MCP authorization returned server %q for %q", attempt.Server, reference.Server)
 	}
 	return *result, nil
 }

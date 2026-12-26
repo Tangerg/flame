@@ -16,6 +16,7 @@ import {
   type ConfigurePluginRequest,
   type InstallPluginRequest,
   type ReleaseID,
+  type RestartBackendRequest,
   type SelectPluginRequest,
   type SetPluginEnablementRequest,
   type SetPluginManagementRequest,
@@ -364,6 +365,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     managedPlugins(facts).setManagement(params as SetPluginManagementRequest),
   "plugins.uninstall": (params, facts) =>
     managedPlugins(facts).uninstall(params as UninstallPluginRequest),
+  "backends.list": (_, { plugins }) => plugins?.backends() ?? { items: [] },
+  "backends.restart": (params, facts) =>
+    managedPlugins(facts).restartBackend(params as RestartBackendRequest),
   "bindings.roles": (_, { plugins }) => plugins?.roles() ?? { items: VISUAL_PLUGIN_PROVIDERS },
   "bindings.choose": (params, facts) => managedPlugins(facts).choose(params as ChooseRoleRequest),
   "bindings.resolve": (params, facts) =>
@@ -447,6 +451,7 @@ export function createVisualRuntimeTransport(
       | "hooks"
       | "background"
       | "plugins"
+      | "backends"
       | "bindings",
     source?: Source,
   ) => {

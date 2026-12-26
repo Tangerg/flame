@@ -131,9 +131,9 @@ func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
 			if restrictions.Tools != nil {
 				names = make([]builtin.Name, 0, len(*restrictions.Tools))
 				for _, id := range *restrictions.Tools {
-					ref, _, err := identifyTool(id)
-					name, ok := ref.BuiltIn()
-					if err != nil || !ok {
+					offered, err := identifyTool(id)
+					name, builtIn := offered.Ref.BuiltIn()
+					if err != nil || !builtIn {
 						return protocol.InvalidParameters(fmt.Errorf("trigger restriction names no built-in tool: %q", id.Name))
 					}
 					names = append(names, name)

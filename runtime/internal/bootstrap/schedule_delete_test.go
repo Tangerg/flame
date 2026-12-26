@@ -21,7 +21,7 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
@@ -69,8 +69,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := installedServerKey(installed.ID, "schedules")
-	r.awaitTool(server, "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Retain my deletion receipt", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
@@ -81,7 +80,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 		t.Fatalf("recovered deletion = %+v, original = %+v", accepted, withheld)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitTool(server, "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	if replay := readScheduleDeletion(r, deletion, key); replay != accepted {
 		t.Fatalf("replayed deletion = %+v, original = %+v", replay, accepted)
 	}
@@ -142,7 +141,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
+	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))

@@ -27,13 +27,12 @@ type httpGrant struct {
 // A nil Env inherits the parent environment and an empty one supplies none, so the
 // encoding keeps null distinct from {}.
 type stdioGrant struct {
-	Program              mcpserver.Program `json:"program"`
-	WorkspaceID          string            `json:"workspaceId"`
-	Command              string            `json:"command"`
-	ExecutionEnvironment string            `json:"executionEnvironment"`
-	Args                 []string          `json:"args"`
-	Env                  grantSlots        `json:"env"`
-	Dir                  string            `json:"dir"`
+	Program     mcpserver.Program `json:"program"`
+	WorkspaceID string            `json:"workspaceId"`
+	Command     string            `json:"command"`
+	Args        []string          `json:"args"`
+	Env         grantSlots        `json:"env"`
+	Dir         string            `json:"dir"`
 }
 
 type grantSlot struct {
@@ -87,12 +86,12 @@ func (slots grantSlots) restore(registry secret.Registry) (mcpserver.Slots, erro
 }
 
 func encodeStdioGrant(connection mcpserver.StdioConnection) *stdioGrant {
-	return &stdioGrant{Program: connection.Program, WorkspaceID: connection.WorkspaceID, Command: connection.Command, ExecutionEnvironment: connection.ExecutionEnvironment, Args: connection.Args, Env: encodeGrantSlots(connection.Env), Dir: connection.Dir}
+	return &stdioGrant{Program: connection.Program, WorkspaceID: connection.WorkspaceID, Command: connection.Command, Args: connection.Args, Env: encodeGrantSlots(connection.Env), Dir: connection.Dir}
 }
 
 func (g stdioGrant) connection(registry secret.Registry) (mcpserver.StdioConnection, error) {
 	env, err := g.Env.restore(registry)
-	return mcpserver.StdioConnection{Program: g.Program, WorkspaceID: g.WorkspaceID, Command: g.Command, ExecutionEnvironment: g.ExecutionEnvironment, Args: g.Args, Env: env, Dir: g.Dir}, err
+	return mcpserver.StdioConnection{Program: g.Program, WorkspaceID: g.WorkspaceID, Command: g.Command, Args: g.Args, Env: env, Dir: g.Dir}, err
 }
 
 func encodeHTTPGrant(connection mcpserver.HTTPConnection) *httpGrant {
@@ -112,9 +111,6 @@ func encodeLaunchMaterial(server mcpserver.Server) ([]byte, error) {
 	if err := server.Validate(); err != nil {
 		return nil, err
 	}
-	if server.Source.Origin().Kind() != mcpserver.OriginUser {
-		return nil, errors.New("mcp: launch grant requires a user source")
-	}
 	var material launchMaterial
 	switch connection := server.Connection.(type) {
 	case mcpserver.HTTPConnection:
@@ -127,15 +123,14 @@ func encodeLaunchMaterial(server mcpserver.Server) ([]byte, error) {
 	return json.Marshal(material, json.Deterministic(true), json.FormatNilMapAsNull(true), json.FormatNilSliceAsNull(true))
 }
 
-func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.InstallationID, name mcpserver.ServerName, token string) (mcpapp.LaunchGrant, bool, error) {
+func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.InstallationID, name mcpserver.Name, token string) (mcpapp.LaunchGrant, bool, error) {
 	return scopedPair(ctx, m.db.read, func(ctx context.Context) (mcpapp.LaunchGrant, bool, error) {
 		var body []byte
 		var intent sql.NullString
 		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT grant.material, pending.intent
 			FROM mcp_launch_grants grant
 			LEFT JOIN pending_mcp_directory_changes pending ON pending.invocation = grant.proposal
-			WHERE grant.grant_id=? AND grant.connector=? AND grant.source_id=`+mcpSourceIDQuery,
-			token, owner.String(), string(mcpserver.OriginUser), nil, name.String()).Scan(&body, &intent)
+			WHERE grant.grant_id=? AND grant.connector=? AND grant.server=?`, token, owner.String(), name.String()).Scan(&body, &intent)
 		if errors.Is(err, sql.ErrNoRows) {
 			return mcpapp.LaunchGrant{}, false, nil
 		}
@@ -185,15 +180,15 @@ func (m *MCPServerStore) settleLaunchGrants(ctx context.Context, intent mcpapp.D
 		_, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE proposal=?`, intent.Invocation.ID)
 		return err
 	}
-	source := []any{intent.Connector.Installation.String(), string(mcpserver.OriginUser), nil, intent.Change.Name}
+	connector := intent.Connector.Installation.String()
 	if intent.Change.Replacement == nil {
-		_, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE connector=? AND source_id=`+mcpSourceIDQuery, source...)
+		_, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE connector=? AND server=?`, connector, intent.Change.Name)
 		return err
 	}
 	active := intent.Change.Replacement.LaunchGrant
 	var proposal sql.NullString
 	if err := db.QueryRowContext(ctx, `SELECT proposal FROM mcp_launch_grants
-		WHERE connector=? AND source_id=`+mcpSourceIDQuery+` AND grant_id=?`, append(source, active)...).Scan(&proposal); err != nil {
+		WHERE connector=? AND server=? AND grant_id=?`, connector, intent.Change.Name, active).Scan(&proposal); err != nil {
 		return err
 	}
 	if !proposal.Valid {
@@ -202,7 +197,7 @@ func (m *MCPServerStore) settleLaunchGrants(ctx context.Context, intent mcpapp.D
 	if proposal.String != intent.Invocation.ID {
 		return errors.New("mcp: launch grant belongs to another directory change")
 	}
-	if _, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE connector=? AND source_id=`+mcpSourceIDQuery+` AND proposal IS NULL`, source...); err != nil {
+	if _, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE connector=? AND server=? AND proposal IS NULL`, connector, intent.Change.Name); err != nil {
 		return err
 	}
 	_, err := db.ExecContext(ctx, `UPDATE mcp_launch_grants SET proposal=NULL WHERE grant_id=? AND proposal=?`, active, intent.Invocation.ID)

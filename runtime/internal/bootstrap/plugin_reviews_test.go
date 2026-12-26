@@ -109,7 +109,7 @@ func assertReviewCLIEntrances(t *testing.T, runtime *poMCPRuntime, installed *in
 	wantList := generatedJSON(t, expected)
 	found := false
 	for _, block := range snapshot.Transcript {
-		if block.RunID == runID && block.Tool != nil && block.Tool.Name == "list_reviews" {
+		if block.RunID == runID && block.Tool != nil && block.Tool.Name == "reviews_list_reviews" {
 			if generatedJSON(t, block.Tool.Result) != wantList {
 				t.Fatalf("CLI result = %+v, canonical result = %+v", block.Tool.Result, expected)
 			}
@@ -174,11 +174,10 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	r := poMCPOpen(t, cfg)
 	source := reviewExamplePackage(t)
 	installed := poMCPActivate(r, source)
-	if len(installed.Details.Diagnostics) != 0 || len(installed.Details.Servers) != 1 {
+	if len(installed.Details.Diagnostics) != 0 || installed.Details.Backend == nil {
 		t.Fatalf("example admission = %+v", installed.Selected)
 	}
-	server := installedServerKey(installed.ID, "reviews")
-	r.awaitTools(server, toolCount(3))
+	r.awaitTools(installed.ID, toolCount(3))
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Review example"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	start := func() string {
 		t.Helper()
@@ -189,7 +188,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 		t.Helper()
 		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 		for _, item := range items.Data {
-			if item.Body.Tool != nil && "reviews_"+item.Body.Tool.Name == name && item.Body.Structured != nil {
+			if item.Body.Tool != nil && item.Body.Tool.Name == name && item.Body.Structured != nil {
 				return item
 			}
 		}
@@ -216,7 +215,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	update := start()
 	request := r.reviewApproval(update)
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitTools(server, toolCount(3))
+	r.awaitTools(installed.ID, toolCount(3))
 	accepted := r.respond(request, fixtureCommandKey("update-approved"))
 	item := toolResult(update, "reviews_update_review")
 	if item.State != protocol.ItemSettled {

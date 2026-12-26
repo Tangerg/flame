@@ -19,22 +19,17 @@
     "fr": "Crée, modifie et exporte des documents, des feuilles de calcul et des présentations.",
     "de": "Erstellt, bearbeitet und exportiert Dokumente, Tabellen und Präsentationen."
   },
-  "managedBackends": [
-    {
-      "id": "deliverables",
-      "runtime": "node",
-      "entry": "backend/start.mjs"
-    }
-  ],
+  "backend": {
+    "runtime": "node",
+    "entry": "backend/start.mjs"
+  },
   "contributions": [
     {
       "id": "research-artifact",
-      "server": "deliverables",
       "contract": "io.github.tangerg.flame/research-artifact/research-artifact.generated.json"
     },
     {
       "id": "deliverables",
-      "server": "deliverables",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],
@@ -93,9 +88,8 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "mcpTool",
-        "server": "deliverables",
-        "name": "create"
+        "type": "pluginTool",
+        "name": "deliverables_create"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -117,9 +111,8 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "mcpTool",
-        "server": "deliverables",
-        "name": "import"
+        "type": "pluginTool",
+        "name": "deliverables_import"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -141,9 +134,8 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "mcpTool",
-        "server": "deliverables",
-        "name": "edit"
+        "type": "pluginTool",
+        "name": "deliverables_edit"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -165,9 +157,8 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "mcpTool",
-        "server": "deliverables",
-        "name": "recalculate"
+        "type": "pluginTool",
+        "name": "deliverables_recalculate"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -189,9 +180,8 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "mcpTool",
-        "server": "deliverables",
-        "name": "restore"
+        "type": "pluginTool",
+        "name": "deliverables_restore"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -213,9 +203,8 @@
       "contribution": "deliverables",
       "inlineResult": true,
       "selector": {
-        "type": "mcpTool",
-        "server": "deliverables",
-        "name": "copy"
+        "type": "pluginTool",
+        "name": "deliverables_copy"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "DeliverableResult"
@@ -235,7 +224,6 @@
         "fr": "Le chemin complet du programme. Nécessaire pour prévisualiser les fichiers Office et recalculer les classeurs.",
         "de": "Der vollständige Pfad des Programms. Nötig, um Office-Dateien anzuzeigen und Arbeitsmappen neu zu berechnen."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_OFFICE",
       "secret": false,
       "required": false
@@ -253,7 +241,6 @@
         "fr": "Le chemin complet de ce programme Poppler. Nécessaire pour prévisualiser les pages.",
         "de": "Der vollständige Pfad dieses Poppler-Programms. Nötig für die Seitenvorschau."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_PDFINFO",
       "secret": false,
       "required": false
@@ -271,7 +258,6 @@
         "fr": "Le chemin complet de ce programme Poppler. Nécessaire pour prévisualiser les pages.",
         "de": "Der vollständige Pfad dieses Poppler-Programms. Nötig für die Seitenvorschau."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_PDFTOPPM",
       "secret": false,
       "required": false
@@ -289,7 +275,6 @@
         "fr": "Le chemin complet de ce programme Poppler. Nécessaire pour lire le texte des PDF.",
         "de": "Der vollständige Pfad dieses Poppler-Programms. Nötig, um Text aus PDFs zu lesen."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_PDFTOTEXT",
       "secret": false,
       "required": false
@@ -307,7 +292,6 @@
         "fr": "Le chemin complet du programme. Nécessaire pour lire les pages numérisées.",
         "de": "Der vollständige Pfad des Programms. Nötig, um gescannte Seiten zu lesen."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_TESSERACT",
       "secret": false,
       "required": false
@@ -334,7 +318,6 @@
         "fr": "Le chemin complet du dossier qui contient eng.traineddata.",
         "de": "Der vollständige Pfad des Ordners mit eng.traineddata."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_TESSDATA",
       "secret": false,
       "required": false
@@ -361,7 +344,6 @@
         "fr": "Une liste JSON de chemins complets. Utile seulement si les programmes sont installés à un endroit inhabituel.",
         "de": "Eine JSON-Liste vollständiger Pfade. Nur nötig, wenn die Programme an ungewöhnlicher Stelle installiert sind."
       },
-      "server": "deliverables",
       "key": "FLAME_DELIVERABLES_TOOL_ROOTS",
       "secret": false,
       "required": false

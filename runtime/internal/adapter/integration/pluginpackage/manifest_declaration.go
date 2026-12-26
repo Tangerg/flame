@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -20,11 +19,10 @@ import (
 )
 
 const (
-	protocolMember        = "protocol"
-	managedBackendsMember = "managedBackends"
-	onDemandServersMember = "onDemandServers"
-	isolatedMember        = "isolated"
-	contributesMember     = "contributes"
+	protocolMember    = "protocol"
+	backendMember     = "backend"
+	isolatedMember    = "isolated"
+	contributesMember = "contributes"
 
 	titleMember                 = "title"
 	localizedTitlesMember       = "localizedTitles"
@@ -114,7 +112,7 @@ func parseExtensions(manifest packagefile.Manifest, release *plugin.Builder, ctx
 	if !found {
 		return nil
 	}
-	if !onlyMembers(members, contributions, protocolMember, titleMember, localizedTitlesMember, localizedDescriptionsMember, managedBackendsMember, onDemandServersMember, isolatedMember, contributesMember) {
+	if !onlyMembers(members, contributions, protocolMember, titleMember, localizedTitlesMember, localizedDescriptionsMember, backendMember, isolatedMember, contributesMember) {
 		report(release, plugin.Component{Kind: plugin.ComponentFlameExtension}, plugin.DiagnosticInvalidDeclaration)
 		return nil
 	}
@@ -125,21 +123,9 @@ func parseExtensions(manifest packagefile.Manifest, release *plugin.Builder, ctx
 		}
 		release.RequireIsolation()
 	}
-	if raw, found := members[managedBackendsMember]; found {
-		if err := admitManagedBackends(raw, release, root); err != nil {
+	if raw, found := members[backendMember]; found {
+		if err := admitBackend(raw, release, root); err != nil {
 			return err
-		}
-	}
-	if raw, found := members[onDemandServersMember]; found {
-		var names []mcpserver.ServerName
-		if err := json.Unmarshal(raw, &names); err != nil || names == nil {
-			report(release, plugin.Component{Kind: plugin.ComponentExtensionField, Name: onDemandServersMember}, plugin.DiagnosticInvalidDeclaration)
-			return nil
-		}
-		for _, name := range names {
-			if err := release.DeferServer(name); err != nil {
-				return err
-			}
 		}
 	}
 	contributes, ok := decodePresentation(members[contributesMember], presentation)
@@ -256,7 +242,7 @@ func (r declarationResources) component(ctx context.Context, w wireComponent) (p
 	}
 	var selector *plugin.RendererSelector
 	if w.Selector != nil {
-		selector = &plugin.RendererSelector{Kind: w.Selector.Type, Name: w.Selector.Name, Server: w.Selector.Server, Shape: w.Selector.Shape}
+		selector = &plugin.RendererSelector{Kind: w.Selector.Type, Name: w.Selector.Name, Shape: w.Selector.Shape}
 	}
 	return plugin.ClientComponent{Selector: selector, ID: w.ID, Title: w.Title, LocalizedTitles: w.LocalizedTitles, ToolCategory: w.ToolCategory, TargetView: w.TargetView, Scope: w.Scope, Placement: w.Placement, Entry: w.Entry, Export: w.Export, Contribution: contribution, Material: material, SettingsIntent: settingsIntent, Resources: w.Resources, InlineResult: w.InlineResult}, nil
 }
@@ -307,7 +293,7 @@ func (r declarationResources) contribution(ctx context.Context, w wireContributi
 	if string(w.ID) == backend.ReceiptsExport || string(w.ID) == backend.ToolsExport {
 		return plugin.Contribution{}, fmt.Errorf("%w: contribution %q uses a reserved backend export", plugin.ErrInvalid, w.ID)
 	}
-	value := plugin.Contribution{Background: w.Background, ID: w.ID, Server: w.Server, Contract: contract.Identity()}
+	value := plugin.Contribution{Background: w.Background, ID: w.ID, Contract: contract.Identity()}
 	if w.ModelProviders != "" {
 		body, err := r.read(ctx, w.ModelProviders)
 		if err != nil {

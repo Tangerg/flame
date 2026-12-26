@@ -77,7 +77,7 @@ func callerActor(ctx context.Context) (protocol.Actor, error) {
 		return protocol.Actor{Kind: protocol.ActorOwner, ID: "reader"}, nil
 	}
 	if a, ok := operation.ActorFrom(ctx); ok {
-		actor := protocol.Actor{Kind: protocol.ActorBackend, ID: a.Server().String()}
+		actor := protocol.Actor{Kind: protocol.ActorBackend, ID: a.InstallationID().String()}
 		if name, contract, digest := a.Source(); name != "" {
 			actor.Source = &protocol.Source{InstallationID: a.InstallationID().String(), Release: a.Release().String(), ContributionID: name, Contract: contract, ContractDigest: digest}
 		}

@@ -46,10 +46,18 @@ const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url
 export const managedSkillName = "runtime-http-e2e";
 
 const managedPackageTools = [
-  ["memory", "search"],
-  ["schedules", "list"],
+  ["memory", "memory_search"],
+  ["schedules", "schedules_list"],
 ] as const;
 type ManagedPackage = (typeof managedPackageTools)[number][0];
+
+/** The plugin or the MCP server that offers a tool. */
+type ToolSource = { installationId: string } | { server: string };
+
+const offers = (source: ToolSource, { identity }: Tool) =>
+  "server" in source
+    ? identity.origin === "mcp" && identity.server === source.server
+    : identity.origin === "plugin" && identity.installationId === source.installationId;
 
 const runtimeFixtureStartupMilliseconds = 60_000;
 const runtimeFixtureGracefulShutdownMilliseconds = 10_000;
@@ -184,19 +192,9 @@ export function useRuntimeFixture(
     return installation;
   };
 
-  const installationServer = async (installationId: string, name: string) => {
-    const servers = await current()
-      .client.mcp.servers({ origin: "installation" })
-      .autoPagingToArray();
-    const server = servers.find(
-      (server) => server.release?.installationId === installationId && server.name === name,
-    );
-    if (!server) throw new Error(`Missing server ${name} for installation ${installationId}`);
-    return server.id;
-  };
-  /** The tool that a server calls `name`, once the server offers it. */
+  /** The tool that its source calls `name`, once the source offers it. */
   const awaitTool = async (
-    server: string,
+    source: ToolSource,
     name: string,
     readyBefore = Date.now() + processStartupMilliseconds,
   ): Promise<Tool> => {
@@ -206,26 +204,24 @@ export function useRuntimeFixture(
     const signal = AbortSignal.any([controller.signal, deadline]);
     let offered: string[] = [];
     const read = async () => {
-      const tools = (await runtime.tools.list({}, signal).autoPagingToArray()).filter(
-        ({ identity }) => identity.origin === "mcp" && identity.serverId === server,
+      const tools = (await runtime.tools.list({}, signal).autoPagingToArray()).filter((tool) =>
+        offers(source, tool),
       );
       offered = tools.map(({ identity }) => identity.name);
       return tools.find(({ identity }) => identity.name === name);
     };
     try {
-      const subscription = await runtime.runtime.watch({ topics: [{ name: "mcp" }] }, signal);
+      const subscription = await runtime.runtime.watch({ topics: [{ name: "tools" }] }, signal);
       const tool = await read();
       if (tool) return tool;
-      for await (const event of subscription.events) {
-        const ref = event.invalidate?.ref;
-        if (ref?.type === "Server" && ref.id !== server) continue;
+      for await (const _ of subscription.events) {
         const tool = await read();
         if (tool) return tool;
       }
-      throw new Error("MCP tool subscription ended before discovery completed");
+      throw new Error("the tool subscription ended before the tool was offered");
     } catch (cause) {
       throw new Error(
-        `MCP discovery of ${name} at ${server} ended with tools ${JSON.stringify(offered)}. ${processOutput}`,
+        `Waiting for ${name} of ${JSON.stringify(source)} ended with tools ${JSON.stringify(offered)}. ${processOutput}`,
         { cause },
       );
     } finally {
@@ -371,8 +367,8 @@ export function useRuntimeFixture(
       }
     }
     for (const [feature, toolName] of managedPackages) {
-      const installation = initialManagedInstallation(feature);
-      await awaitTool(await installationServer(installation.id, feature), toolName, readyBefore);
+      const { id: installationId } = initialManagedInstallation(feature);
+      await awaitTool({ installationId }, toolName, readyBefore);
     }
   };
 
@@ -635,7 +631,6 @@ export function useRuntimeFixture(
     },
     getInstallation,
     packageNamed,
-    installationServer,
     async program() {
       const programs = await current().client.host.executables().autoPagingToArray();
       const [program] = programs;

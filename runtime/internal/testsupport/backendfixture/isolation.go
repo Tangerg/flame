@@ -99,7 +99,6 @@ func ServeIsolation(ctx context.Context) error {
 		return err
 	}
 	return backend.Serve(ctx, backend.Unit{
-		Name:          "inspect",
 		Contributions: map[string]*plugincontract.Capability{IsolationExport: contract},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			hosted := setup.Runtime != nil || setup.Host.Valid()

@@ -35,7 +35,7 @@ func compileDelegatedInteraction(
 
 func reportToCaller(output interaction.Output) (delegateOutput, error) {
 	if output.ModelResponse == nil {
-		return delegateOutput{DirectToolResults: output.DirectToolResults}, nil
+		return delegateOutput{}, errNoModelResponse
 	}
 	var reply strings.Builder
 	for _, part := range output.ModelResponse.Message.Parts {

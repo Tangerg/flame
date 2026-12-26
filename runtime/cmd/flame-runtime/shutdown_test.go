@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -158,16 +159,11 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	}
 	defer client.Close()
 	waitForShutdownMilestone(t, ready, exited, diagnostics, func() bool {
-		servers, err := client.ListMCPServers(ready, protocol.ListMCPServersRequest{})
+		backends, err := client.ListBackends(ready, protocol.PageQuery{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, server := range servers.Data {
-			if server.State == protocol.MCPServerReady {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(backends.Data, func(backend protocol.BackendStatus) bool { return backend.State == protocol.BackendRunning })
 	})
 	if err := command.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)

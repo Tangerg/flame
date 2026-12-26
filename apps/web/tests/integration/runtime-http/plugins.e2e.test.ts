@@ -126,7 +126,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     },
   );
 
-  it("reports the provider catalog once its failed backend is reconnected", async () => {
+  it("reports the provider catalog once its failed backend is restarted", async () => {
     const { client } = fixture;
     await installedBackendsSettled(client);
     const profile = async () =>
@@ -143,7 +143,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     if (!database) throw new Error("the providers backend keeps no database");
     const path = join(database.parentPath, database.name);
 
-    const mcp = await watchCatalog(client, { topics: [{ name: "mcp" }] });
+    const backends = await watchCatalog(client, { topics: [{ name: "backends" }] });
     const disabled = await client.plugins.setEnabled({
       ...installationTarget(installed),
       enabled: false,
@@ -151,13 +151,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     await chmod(path, 0);
     try {
       await client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
-      const failed = await observeInvalidation(
-        mcp.events,
+      await observeInvalidation(
+        backends.events,
         "failed backend",
         async () => {
-          const servers = await client.mcp.servers({ origin: "installation" }).autoPagingToArray();
-          return servers.find(
-            ({ release, state }) => release?.installationId === installed.id && state === "failed",
+          const statuses = await client.backends.list().autoPagingToArray();
+          return statuses.find(
+            ({ installationId, state }) => installationId === installed.id && state === "failed",
           );
         },
         processStartupMilliseconds,
@@ -165,7 +165,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       expect(await profile()).toBeNull();
       const models = await watchCatalog(client, { topics: [{ name: "models" }] });
       await chmod(path, 0o600);
-      await client.mcp.reconnect({ serverId: failed.id, version: failed.version });
+      await client.backends.restart({ installationId: installed.id });
       await observeInvalidation(
         models.events,
         "provider catalog",
@@ -448,51 +448,40 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     ).rejects.toMatchObject({ data: { code: "source_changed" } });
   });
 
-  it.each([
-    ["flame.deliverables", "research-artifact", "installation"],
-    ["flame.a2a", "remote-agents", "installation"],
-    ["flame.a2a", "remote-agents", "server"],
-  ] as const)(
-    "revokes only the affected %s/%s subscription on %s withdrawal",
-    async (name, id, boundary) => {
-      const { plugins, sessions } = fixture.client;
-      const provider = await fixture.packageNamed(name);
-      const { source, serverId } = provider.release.contributions.find((c) => c.id === id)!;
-      const request = { topics: [{ name: "contribution" as const, source }] };
-      const unrelated = await fixture.packageNamed("flame.schedules");
-      const other = unrelated.release.contributions.find((c) => c.id === "schedules-provider")!;
-      const survivor = await watchCatalog(fixture.client, {
-        topics: [{ name: "contribution", source: other.source }, { name: "sessions" }],
-      });
-      const { events } = await watchCatalog(fixture.client, request);
-      const toggle = (target: ReturnType<typeof installationTarget>, enabled: boolean) =>
-        boundary === "server"
-          ? plugins.configure({ ...target, servers: { [serverId]: enabled } })
-          : plugins.setEnabled({ ...target, enabled });
-      const disabled = await toggle(installationTarget(provider), false);
-      try {
-        const failure = await within(
-          events.next().catch((error: unknown) => error),
-          "contribution watch revocation",
-        );
-        expect(failure).toBeInstanceOf(RpcStreamError);
-        expect(failure).toMatchObject({ data: { code: "forbidden" }, reconnect: false });
-        expect(failure).not.toHaveProperty("data.recorded");
-        await expect(
-          fixture.client.runtime.watch(request, AbortSignal.timeout(5000)),
-        ).rejects.toMatchObject({ data: { code: "topic_invalid" } });
-        await expect(plugins.release(releaseID(disabled))).resolves.toEqual(provider.release);
-        const created = await sessions.create({ workspaceId: fixture.workspaceId });
-        await expect(
-          catalogBeforeSessionChange(survivor.events, created.card.session.id),
-        ).resolves.toEqual([]);
-      } finally {
-        await toggle(installationTarget(disabled), true);
-      }
-      const reopened = await watchCatalog(fixture.client, request);
-      await reopened.close();
-    },
-  );
+  it("revokes only the subscriptions of a plugin that is turned off", async () => {
+    const { plugins, sessions } = fixture.client;
+    const provider = await fixture.packageNamed("flame.deliverables");
+    const { source } = provider.release.contributions.find((c) => c.id === "research-artifact")!;
+    const request = { topics: [{ name: "contribution" as const, source }] };
+    const unrelated = await fixture.packageNamed("flame.schedules");
+    const other = unrelated.release.contributions.find((c) => c.id === "schedules-provider")!;
+    const survivor = await watchCatalog(fixture.client, {
+      topics: [{ name: "contribution", source: other.source }, { name: "sessions" }],
+    });
+    const { events } = await watchCatalog(fixture.client, request);
+    const disabled = await plugins.setEnabled({ ...installationTarget(provider), enabled: false });
+    try {
+      const failure = await within(
+        events.next().catch((error: unknown) => error),
+        "contribution watch revocation",
+      );
+      expect(failure).toBeInstanceOf(RpcStreamError);
+      expect(failure).toMatchObject({ data: { code: "forbidden" }, reconnect: false });
+      expect(failure).not.toHaveProperty("data.recorded");
+      await expect(
+        fixture.client.runtime.watch(request, AbortSignal.timeout(5000)),
+      ).rejects.toMatchObject({ data: { code: "topic_invalid" } });
+      await expect(plugins.release(releaseID(disabled))).resolves.toEqual(provider.release);
+      const created = await sessions.create({ workspaceId: fixture.workspaceId });
+      await expect(
+        catalogBeforeSessionChange(survivor.events, created.card.session.id),
+      ).resolves.toEqual([]);
+    } finally {
+      await plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+    }
+    const reopened = await watchCatalog(fixture.client, request);
+    await reopened.close();
+  });
 
   it("admits the shipped portable package through the shared client and revokes its reads", async () => {
     const invalid = await fixture.postRPC(
@@ -646,7 +635,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     if (!installation) throw new Error("the shipped Japanese locale is unavailable");
     expect(installation.release.locales).toEqual([{ tag: "ja", title: "日本語" }]);
     expect(installation.release.components).toEqual([]);
-    expect(installation.release.servers).toEqual([]);
+    expect(installation.release).not.toHaveProperty("backend");
     expect(installation.release.contributions).toEqual([]);
     const request = {
       installationId: installation.id,

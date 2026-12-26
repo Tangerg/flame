@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
@@ -21,6 +22,7 @@ import (
 const (
 	discoveryDefaultLimit = 5
 	discoveryCatalogBytes = 6144
+	sourceSummaryBytes    = 160
 	omissionNoticeBytes   = 200
 )
 
@@ -31,21 +33,17 @@ const discoveryDescription = "Find and load tools for the next step.\n\n" +
 	"Call tools already available to you directly. For other tools, pass names when you know their exact names, or query to search by capability. " +
 	"Load only the tools you need together. Check which names were found and read their parameters before calling them."
 
-const builtInGroup = "built-in"
-
-type serverSummary interface{ ServerSummary() string }
-
-func groupRank(source string) int {
-	if source == builtInGroup {
+func groupRank(ref tool.Ref) int {
+	if ref.Source().Kind() == tool.BuiltInKind {
 		return 0
 	}
 	return 1
 }
 
 type discoverableTool struct {
+	ref          tool.Ref
 	name         string
 	headline     string
-	source       string
 	label        string
 	summary      string
 	intentTerms  []string
@@ -70,24 +68,20 @@ func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discove
 	}
 	t := &Discovery{skillDirectory: skillDirectory, byName: make(map[string]discoverableTool, len(withheld))}
 	for _, executable := range withheld {
-		ref, err := Identify(executable)
+		identity, err := Identify(executable)
 		if err != nil {
 			return nil, fmt.Errorf("discovery: resolve Tool identity: %w", err)
 		}
-		source, label := builtInGroup, builtInGroup
-		if server, _, ok := ref.MCP(); ok {
-			source, label = server.String(), server.Name().String()
-		}
-		var summary string
-		if described, ok := toolcontract.As[serverSummary](executable); ok {
-			summary = described.ServerSummary()
+		label, summary := "built-in", ""
+		if described, ok := toolcontract.As[sourcedTool](executable); ok {
+			label, summary = directoryLine(described.SourceTitle()), directoryLine(described.SourceSummary())
 		}
 		def := executable.Definition()
 		lead, details, _ := strings.Cut(def.Description, "\n")
 		e := discoverableTool{
+			ref:          identity.Ref,
 			name:         def.Name,
 			headline:     cmp.Or(strings.TrimSpace(lead), def.Title),
-			source:       source,
 			label:        label,
 			summary:      summary,
 			intentTerms:  tokenize(def.Name + " " + def.Title),
@@ -101,10 +95,9 @@ func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discove
 	}
 	slices.SortFunc(t.entries, func(a, b discoverableTool) int {
 		return cmp.Or(
-			cmp.Compare(groupRank(a.source), groupRank(b.source)),
+			cmp.Compare(groupRank(a.ref), groupRank(b.ref)),
 			strings.Compare(a.label, b.label),
-			strings.Compare(a.source, b.source),
-			strings.Compare(a.name, b.name),
+			strings.Compare(a.ref.String(), b.ref.String()),
 		)
 	})
 	inner, err := toolcontract.NewFunc(
@@ -126,6 +119,21 @@ func (d *Discovery) Definition() toolcontract.Definition {
 }
 
 func (d *Discovery) Unwrap() toolcontract.Tool { return d.inner }
+
+// directoryLine shortens what a source says about itself to one line of the
+// directory.
+func directoryLine(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	line = strings.Join(strings.Fields(line), " ")
+	if len(line) <= sourceSummaryBytes {
+		return line
+	}
+	cut := sourceSummaryBytes - len("…")
+	for cut > 0 && !utf8.RuneStart(line[cut]) {
+		cut--
+	}
+	return line[:cut] + "…"
+}
 
 // Skill descriptions come from installed packages and workspace files. Keep them
 // quoted inside the per-request directory, outside the cached instruction prefix.
@@ -159,11 +167,11 @@ func (d *Discovery) Catalog() string {
 		b.WriteString("\n\n")
 	}
 	fmt.Fprintf(&b, "Use search_tools to load from these %d tools. Pass exact names, including any suffix, in the names array.", len(d.entries))
-	lastSource := ""
+	var lastSource tool.Source
 	omitted := 0
 	for _, e := range d.entries {
 		entry := ", " + e.name
-		if e.source != lastSource {
+		if e.ref.Source() != lastSource {
 			entry = "\n[" + e.label + "] "
 			if e.summary != "" {
 				entry += e.summary + " Tools: "
@@ -175,7 +183,7 @@ func (d *Discovery) Catalog() string {
 			continue
 		}
 		b.WriteString(entry)
-		lastSource = e.source
+		lastSource = e.ref.Source()
 	}
 	if omitted > 0 {
 		fmt.Fprintf(&b, "\n%d tools are omitted. Search by capability to find them.", omitted)
@@ -304,7 +312,7 @@ func (d *Discovery) searchByKeyword(query string, limit int) []discoverableTool 
 	// integrations. Let the caller narrow it before loading any of them.
 	if bestCoverage == 1 && len(terms) > 1 && !hasRequired && len(hits) > 1 {
 		for _, hit := range hits[1:] {
-			if hit.tool.source != hits[0].tool.source {
+			if hit.tool.ref.Source() != hits[0].tool.ref.Source() {
 				return nil
 			}
 		}
@@ -417,8 +425,3 @@ func tokenize(name string) []string {
 }
 
 func isUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
-
-func (d *Discovery) ToolRef() tool.Ref {
-	ref, _ := tool.BuiltIn(builtincontract.SearchTools)
-	return ref
-}

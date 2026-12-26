@@ -31,7 +31,7 @@ func (m *memoryOAuthStore) LoadOAuthSession(_ context.Context, target mcpserver.
 	return append([]byte(nil), m.payload...), m.binding, true, nil
 }
 
-func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.ID, binding string, payload []byte) error {
+func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.Name, binding string, payload []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -47,7 +47,7 @@ func (m *memoryOAuthStore) RefreshOAuthSession(ctx context.Context, _ mcpserver.
 	return nil
 }
 
-func (m *memoryOAuthStore) RemoveOAuthSession(_ context.Context, _ mcpserver.ID, binding string) error {
+func (m *memoryOAuthStore) RemoveOAuthSession(_ context.Context, _ mcpserver.Name, binding string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if binding != m.binding {
@@ -88,7 +88,7 @@ func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionS
 			t.Error(err)
 		}
 	})
-	if _, err := stores.ExecContext(ctx, `INSERT INTO mcp_sources(origin,name) VALUES(?,?)`, string(mcpserver.OriginUser), target.Name.String()); err != nil {
+	if _, err := stores.ExecContext(ctx, `INSERT INTO mcp_servers(name) VALUES(?)`, target.Name.String()); err != nil {
 		t.Fatal(err)
 	}
 	return stores.MCPAuthorization()
@@ -97,7 +97,7 @@ func oauthStoreFixture(t *testing.T, target mcpserver.OAuthTarget) oauthSessionS
 func dialOAuthFixture(t *testing.T, target mcpserver.OAuthTarget, handler auth.OAuthHandler) (*sdk.ClientSession, error) {
 	t.Helper()
 	cfg := mcpserver.Server{
-		Source: target.Source, Name: target.Name, Enabled: true, HandshakeMS: 5000,
+		Connector: target.Connector, Name: target.Name, Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: target.URL},
 	}
 	client := newClient(nil)

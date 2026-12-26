@@ -4,7 +4,6 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -14,18 +13,17 @@ type wireContribution struct {
 	ModelProviders string                `json:"modelProviders,omitzero"`
 	Background     bool                  `json:"background,omitzero"`
 	ID             plugin.ContributionID `json:"id"`
-	Server         mcpserver.ServerName  `json:"server"`
 	Contract       string                `json:"contract"`
 	Requires       []wireRequirement     `json:"requires,omitzero"`
 }
 
-// A backend starts from a packaged executable and its arguments, or from a
+// wireBackend starts from a packaged executable and its arguments, or from a
 // Node entry.
-type wireManagedBackend struct {
-	ID      mcpserver.ServerName  `json:"id"`
-	Runtime plugin.BackendRuntime `json:"runtime"`
-	Entry   string                `json:"entry"`
-	Args    []string              `json:"args,omitzero"`
+type wireBackend struct {
+	Runtime  plugin.BackendRuntime `json:"runtime"`
+	Entry    string                `json:"entry"`
+	Args     []string              `json:"args,omitzero"`
+	OnDemand bool                  `json:"onDemand,omitzero"`
 }
 
 type wireRequirement struct {
@@ -65,15 +63,14 @@ type wireComponent struct {
 }
 
 type wireInput struct {
-	ID                    string               `json:"id"`
-	Title                 string               `json:"title,omitzero"`
-	LocalizedTitles       map[string]string    `json:"localizedTitles,omitzero"`
-	Description           string               `json:"description,omitzero"`
-	LocalizedDescriptions map[string]string    `json:"localizedDescriptions,omitzero"`
-	Secret                bool                 `json:"secret,omitzero"`
-	Required              bool                 `json:"required,omitzero"`
-	Server                mcpserver.ServerName `json:"server"`
-	Key                   string               `json:"key"`
+	ID                    string            `json:"id"`
+	Title                 string            `json:"title,omitzero"`
+	LocalizedTitles       map[string]string `json:"localizedTitles,omitzero"`
+	Description           string            `json:"description,omitzero"`
+	LocalizedDescriptions map[string]string `json:"localizedDescriptions,omitzero"`
+	Secret                bool              `json:"secret,omitzero"`
+	Required              bool              `json:"required,omitzero"`
+	Key                   string            `json:"key"`
 }
 type wireTheme struct {
 	ID     string          `json:"id"`
@@ -87,10 +84,9 @@ type wireLocale struct {
 	Entry string `json:"entry"`
 }
 type wireRendererSelector struct {
-	Server mcpserver.ServerName           `json:"server,omitzero"`
-	Type   extension.RendererSelectorKind `json:"type"`
-	Name   string                         `json:"name,omitempty"`
-	Shape  extension.ResultShape          `json:"shape,omitempty"`
+	Type  extension.RendererSelectorKind `json:"type"`
+	Name  string                         `json:"name,omitempty"`
+	Shape extension.ResultShape          `json:"shape,omitempty"`
 }
 type wireThemeColors struct {
 	Background *string `json:"background,omitempty"`
@@ -102,7 +98,7 @@ type wireThemeColors struct {
 
 func (v wireInput) domain() plugin.Input {
 	return plugin.Input{
-		ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server, Key: v.Key,
+		ID: v.ID, Secret: v.Secret, Required: v.Required, Key: v.Key,
 		Label: plugin.Label{Title: v.Title, Description: v.Description, LocalizedTitles: v.LocalizedTitles, LocalizedDescriptions: v.LocalizedDescriptions},
 	}
 }

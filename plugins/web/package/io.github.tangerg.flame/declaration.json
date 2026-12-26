@@ -19,13 +19,10 @@
     "fr": "Permet à l’agent de faire des recherches sur le Web et de lire des pages.",
     "de": "Lässt den Agenten im Web suchen und Seiten lesen."
   },
-  "managedBackends": [
-    {
-      "id": "web",
-      "runtime": "native",
-      "entry": "bin/web"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/web"
+  },
   "inputs": [
     {
       "id": "jina-key",
@@ -49,7 +46,6 @@
         "fr": "Nécessaire pour lire des pages Web.",
         "de": "Nötig, um Webseiten zu lesen."
       },
-      "server": "web",
       "key": "JINA_API_KEY",
       "secret": true,
       "required": false
@@ -76,7 +72,6 @@
         "fr": "Nécessaire pour faire des recherches sur le Web.",
         "de": "Nötig, um im Web zu suchen."
       },
-      "server": "web",
       "key": "TAVILY_API_KEY",
       "secret": true,
       "required": false
@@ -103,7 +98,6 @@
         "fr": "Une liste JSON des hôtes auxquels l’agent peut envoyer des requêtes HTTP, comme [\"api.example.com\", \"*.example.org\"].",
         "de": "Eine JSON-Liste der Hosts, an die der Agent HTTP-Anfragen senden darf, etwa [\"api.example.com\", \"*.example.org\"]."
       },
-      "server": "web",
       "key": "HTTP_ALLOWED_HOSTS",
       "secret": false,
       "required": false
@@ -112,7 +106,6 @@
   "contributions": [
     {
       "id": "web-operations",
-      "server": "web",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],
@@ -132,9 +125,8 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "mcpTool",
-        "name": "search",
-        "server": "web"
+        "type": "pluginTool",
+        "name": "web_search"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "WebResult"
@@ -154,9 +146,8 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "mcpTool",
-        "name": "request",
-        "server": "web"
+        "type": "pluginTool",
+        "name": "web_request"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "WebResult"
@@ -176,9 +167,8 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "mcpTool",
-        "name": "fetch",
-        "server": "web"
+        "type": "pluginTool",
+        "name": "web_fetch"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "WebResult"
@@ -198,9 +188,8 @@
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
-        "type": "mcpTool",
-        "name": "read_page",
-        "server": "web"
+        "type": "pluginTool",
+        "name": "web_read_page"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "WebResult"

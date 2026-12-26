@@ -36,7 +36,7 @@ func dial(
 	}
 	if oauth != nil {
 		if _, eligible := server.OAuthTarget(); !eligible {
-			return nil, nil, fmt.Errorf("mcp server %q: OAuth requires HTTP transport without static authorization", server.ID())
+			return nil, nil, fmt.Errorf("mcp server %q: OAuth requires HTTP transport without static authorization", server.Name)
 		}
 	}
 	connection := &dialedConnection{client: client, server: server, oauth: oauth}
@@ -61,7 +61,7 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 	case mcpserver.HTTPConnection:
 		httpClient, err := endpointHTTPClient(ctx, cfg, connection)
 		if err != nil {
-			return nil, fmt.Errorf("mcp server %q: build HTTP client: %w", cfg.ID(), err)
+			return nil, fmt.Errorf("mcp server %q: build HTTP client: %w", cfg.Name, err)
 		}
 		transport := &sdk.StreamableClientTransport{
 			Endpoint:     connection.URL,
@@ -73,7 +73,7 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		return session, authorizationFailure(cfg, err)
 	case mcpserver.StdioConnection:
 		cmd := exec.CommandContext(ctx, connection.Command, connection.Args...)
-		env, err := connection.Environment(cfg.Source, cfg.Name)
+		env, err := connection.Environment(cfg.Connector, cfg.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +153,7 @@ func endpointHTTPClient(lifetime context.Context, server mcpserver.Server, conne
 	if err != nil {
 		return nil, err
 	}
-	authorization, headers, err := connection.Credentials(server.Source, server.Name)
+	authorization, headers, err := connection.Credentials(server.Connector, server.Name)
 	if err != nil {
 		return nil, err
 	}

@@ -61,7 +61,7 @@ func (s *Handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 }
 
 func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, export bool) (*protocol.Trajectory, error) {
-	out := &protocol.Trajectory{Format: "flame.trajectory", Revision: protocol.TrajectoryRevision, SessionKey: protocol.SessionKey{SessionID: f.SessionID.String(), HistoryID: f.HistoryID}}
+	out := &protocol.Trajectory{Format: protocol.TrajectoryFormat, Revision: protocol.Version, SessionKey: protocol.SessionKey{SessionID: f.SessionID.String(), HistoryID: f.HistoryID}}
 	_, delegated := operation.ActorFrom(ctx)
 	notes := make(map[string][]annotation.Entry)
 	tools := make(map[string][]runs.OwnedToolAttempt)

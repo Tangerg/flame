@@ -66,7 +66,7 @@ func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRe
 	if err != nil {
 		return plugins.ContributionBinding{}, err
 	}
-	return plugins.BindContribution(snapshot, contribution)
+	return plugins.BindContribution(snapshot, contribution), nil
 }
 
 func (c *installedCall) target(identity.InstallationID) framecall.Target { return c.request.Target }

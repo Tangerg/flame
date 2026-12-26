@@ -248,7 +248,6 @@ func restoreManagedDelegateCall(
 		return nil, fmt.Errorf("delegate child %s has no unfinished parent tool", child.ID)
 	}
 	return &managedDelegateCall{
-		source:            deployments.delegateSource,
 		identity:          delegateCallIdentity{parentID: parent.ID, childKey: attribution.ChildKey()},
 		target:            target.Ref(),
 		call:              call,

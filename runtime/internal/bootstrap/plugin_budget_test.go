@@ -59,16 +59,16 @@ func TestInstalledPluginMaximumReplySurvivesOriginalKeyLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := serveTestBackend(t, backend.Unit{
-		Name: name, Contributions: map[string]*plugincontract.Capability{name: contract},
+	served := serveTestBackend(t, backend.Unit{
+		Contributions: map[string]*plugincontract.Capability{name: contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{name: {command}}, Receipts: pluginstorage.Receipts(db)}, nil
 		},
 	})
 	const descriptor = "io.github.tangerg.flame/contracts/records.json"
 	files := testPackage(t, "example.records", map[string]any{
-		"managedBackends": []any{server},
-		"contributions":   []any{map[string]any{"id": name, "server": name, "contract": descriptor}},
+		"backend":       served,
+		"contributions": []any{map[string]any{"id": name, "contract": descriptor}},
 	})
 	files[descriptor] = contract.Identity().String()
 	directory := poMCPPackage(t, files)
@@ -76,7 +76,7 @@ func TestInstalledPluginMaximumReplySurvivesOriginalKeyLookup(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	defer r.close()
 	installed := poMCPActivate(r, directory)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	discovery := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	client := connectRunObserver(t, r.Instance, discovery.ServerInfo)
 	request := installationCall(installed, name, method.Method().Name(), "{}")

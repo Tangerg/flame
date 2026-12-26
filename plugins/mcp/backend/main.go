@@ -45,7 +45,6 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "connector",
 		Contributions: map[string]*plugincontract.Capability{wire.Export: m.Contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
@@ -56,4 +55,4 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 	}, nil
 }
 
-func main() { backend.Main("external MCP connector", run) }
+func main() { backend.Main(run) }

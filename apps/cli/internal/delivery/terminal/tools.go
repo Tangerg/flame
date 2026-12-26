@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
+	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -33,43 +33,52 @@ func (t *toolScreens) find(ctx context.Context, workspaceID, name string) (proto
 // toolSource is what tools come from: Flame itself, a plugin or an MCP server.
 type toolSource struct {
 	title  string
-	server *protocol.MCPServer
-	plugin *protocol.PluginInstallation
+	called func(name string) bool
 	tools  []protocol.Tool
+	// notice says why there may be tools missing, and which command helps.
+	notice string
+	broken bool
 }
 
-func (s toolSource) isCalled(name string) bool {
-	names := []string{s.title}
-	if s.server != nil {
-		names = append(names, s.server.ID, s.server.Name, mcp.ServerLabel(*s.server))
+func connectedTools(server protocol.MCPServer, tools []protocol.Tool) toolSource {
+	source := toolSource{
+		title: server.Name, called: func(name string) bool { return strings.EqualFold(server.Name, name) },
+		tools: tools, broken: server.Problem != nil,
 	}
-	if s.plugin != nil {
-		names = append(names, s.plugin.ID, s.plugin.Selected.Name)
-	}
-	return slices.ContainsFunc(names, func(known string) bool { return strings.EqualFold(known, name) })
-}
-
-// missing says why the source provides no tool right now, and which command
-// helps.
-func (s toolSource) missing() string {
-	label := mcp.ServerLabel(*s.server)
-	if s.server.Problem != nil {
-		remedy := "/mcp-reconnect " + label + " tries again."
-		if s.server.Problem.Recovery == protocol.RecoverReauthorize {
-			remedy = "/" + mcpAuthorizationCommand + " " + label + " signs in."
+	switch {
+	case source.broken:
+		remedy := "/mcp-reconnect " + server.Name + " tries again."
+		if server.Problem.Recovery == protocol.RecoverReauthorize {
+			remedy = "/" + mcpAuthorizationCommand + " " + server.Name + " signs in."
 		}
-		return didNotConnect(s.title, s.server.Problem) + ".\n" + remedy
+		source.notice = didNotConnect(server.Name, server.Problem) + ".\n" + remedy
+	case server.State == protocol.MCPServerDisabled:
+		source.notice = server.Name + " is turned off."
+	case server.State == protocol.MCPServerConnecting:
+		source.notice = server.Name + " is still connecting."
+	case server.State == protocol.MCPServerDisconnected:
+		source.notice = server.Name + " is not connected.\n/mcp-reconnect " + server.Name + " connects it."
+	case len(tools) == 0:
+		source.notice = server.Name + " provides no tools."
 	}
-	switch s.server.State {
-	case protocol.MCPServerDisabled:
-		return s.title + " is turned off."
-	case protocol.MCPServerConnecting:
-		return s.title + " is still connecting."
-	case protocol.MCPServerDisconnected:
-		return s.title + " is not connected.\n/mcp-reconnect " + label + " connects it."
-	default:
-		return s.title + " provides no tools."
+	return source
+}
+
+func pluginTools(plugin protocol.PluginInstallation, programs []protocol.BackendStatus, tools []protocol.Tool) toolSource {
+	fault := pluginFault(plugin, programs)
+	source := toolSource{
+		title: plugin.Selected.Title, called: func(name string) bool { return pluginview.Called(plugin, name) },
+		tools: tools, broken: plugin.Enabled && fault != "",
 	}
+	switch {
+	case !plugin.Enabled:
+		source.notice = plugin.Selected.Title + " is turned off."
+	case source.broken:
+		source.notice = plugin.Selected.Title + " provides no tools: " + fault + "."
+	case len(tools) == 0:
+		source.notice = plugin.Selected.Title + " provides no tools."
+	}
+	return source
 }
 
 func readToolSources(ctx context.Context, service Tools, workspaceID string) ([]toolSource, error) {
@@ -85,31 +94,32 @@ func readToolSources(ctx context.Context, service Tools, workspaceID string) ([]
 	if err != nil {
 		return nil, err
 	}
-	builtin := toolSource{title: "Built in"}
-	sources := make([]toolSource, len(servers))
-	for i := range servers {
-		server := &servers[i]
-		sources[i] = toolSource{title: server.Name, server: server}
-		if server.Release == nil {
-			continue
-		}
-		installed := slices.IndexFunc(plugins, func(plugin protocol.PluginInstallation) bool { return plugin.ID == server.Release.InstallationID })
-		if installed >= 0 {
-			sources[i].plugin, sources[i].title = &plugins[installed], plugins[installed].Selected.Title
-		}
+	programs, err := service.ListBackends(ctx)
+	if err != nil {
+		return nil, err
 	}
+	type provider struct {
+		origin protocol.ToolOrigin
+		id     string
+	}
+	provided := make(map[provider][]protocol.Tool)
 	for _, tool := range tools {
-		if tool.Identity.Origin == protocol.ToolBuiltin {
-			builtin.tools = append(builtin.tools, tool)
-			continue
-		}
-		provider := slices.IndexFunc(servers, func(server protocol.MCPServer) bool { return server.ID == tool.Identity.ServerID })
-		if provider >= 0 {
-			sources[provider].tools = append(sources[provider].tools, tool)
-		}
+		by := provider{tool.Identity.Origin, cmp.Or(tool.Identity.InstallationID, tool.Identity.Server)}
+		provided[by] = append(provided[by], tool)
 	}
-	slices.SortStableFunc(sources, func(a, b toolSource) int { return strings.Compare(strings.ToLower(a.title), strings.ToLower(b.title)) })
-	return append([]toolSource{builtin}, sources...), nil
+	const builtIn = "Built in"
+	sources := []toolSource{{
+		title: builtIn, called: func(name string) bool { return strings.EqualFold(builtIn, name) },
+		tools: provided[provider{origin: protocol.ToolBuiltin}],
+	}}
+	for _, plugin := range plugins {
+		sources = append(sources, pluginTools(plugin, programs, provided[provider{protocol.ToolPlugin, plugin.ID}]))
+	}
+	for _, server := range servers {
+		sources = append(sources, connectedTools(server, provided[provider{protocol.ToolMCP, server.Name}]))
+	}
+	slices.SortStableFunc(sources[1:], func(a, b toolSource) int { return strings.Compare(strings.ToLower(a.title), strings.ToLower(b.title)) })
+	return sources, nil
 }
 
 func (t *toolScreens) ShowTools(argument string) {
@@ -120,7 +130,7 @@ func (t *toolScreens) ShowTools(argument string) {
 	}
 	workspaceID := t.session.current.Workspace.ID
 	t.reader.show(&readerQuery{
-		subject: subject, follows: followsTopic(protocol.TopicTools, protocol.TopicMCP, protocol.TopicPlugins),
+		subject: subject, follows: followsTopic(protocol.TopicTools, protocol.TopicMCP, protocol.TopicPlugins, protocol.TopicBackends),
 		read: func(ctx context.Context) (readerDocument, error) {
 			sources, err := readToolSources(ctx, t.service, workspaceID)
 			if err != nil {
@@ -138,8 +148,8 @@ func toolsOverview(sources []toolSource) readerDocument {
 	var failing, provided []toolSection
 	count := 0
 	for _, source := range sources {
-		if source.server != nil && source.server.Problem != nil {
-			failing = append(failing, toolSection{Style: toolSectionParagraph, Text: source.missing()})
+		if source.broken {
+			failing = append(failing, toolSection{Style: toolSectionParagraph, Text: source.notice})
 		}
 		if len(source.tools) == 0 {
 			continue
@@ -179,12 +189,12 @@ func toolsNamed(sources []toolSource, name string) (readerDocument, error) {
 	var title string
 	var sections []toolSection
 	for _, source := range sources {
-		if !source.isCalled(name) {
+		if !source.called(name) {
 			continue
 		}
 		title = source.title
-		if source.server != nil && (source.server.State != protocol.MCPServerReady || len(source.tools) == 0) {
-			sections = append(sections, toolSection{Style: toolSectionParagraph, Text: source.missing()})
+		if source.notice != "" {
+			sections = append(sections, toolSection{Style: toolSectionParagraph, Text: source.notice})
 		}
 		sections = append(sections, toolDetails(source.tools...)...)
 	}

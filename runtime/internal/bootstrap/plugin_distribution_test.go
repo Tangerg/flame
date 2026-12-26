@@ -58,8 +58,7 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	r := poMCPOpen(t, cfg)
 	first := listedInstallations(r)
 	schedules := first["flame.schedules"]
-	server := installedServerKey(schedules.ID, "schedules")
-	r.awaitTool(server, "list")
+	r.awaitTool(schedules.ID, "schedules_list")
 	original := r.role("schedules")
 	if original.Choice == nil || original.Resolved == nil || original.Resolved.Release != schedules.Selected.Digest {
 		t.Fatalf("missing initial choice: %+v", original)
@@ -130,7 +129,7 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	if lookup.Receipt == nil || !lookup.Receipt.MatchesPlugin(request.InvocationTarget) {
 		t.Fatal("command receipt was reattributed to the new release")
 	}
-	r.awaitTool(server, "list")
+	r.awaitTool(schedules.ID, "schedules_list")
 	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("stale-source"), protocol.ErrSourceChanged)
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != input.Title {

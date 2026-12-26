@@ -1,17 +1,13 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
   "title": "Reviews",
-  "managedBackends": [
-    {
-      "id": "reviews",
-      "runtime": "native",
-      "entry": "bin/reviews"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/reviews"
+  },
   "contributions": [
     {
       "id": "review-operations",
-      "server": "reviews",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json",
       "requires": [
         {

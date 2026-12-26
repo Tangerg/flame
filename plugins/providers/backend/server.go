@@ -71,7 +71,6 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "providers",
 		Contributions: map[string]*plugincontract.Capability{contribution: contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

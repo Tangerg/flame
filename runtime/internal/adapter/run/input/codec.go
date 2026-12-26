@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/question"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -82,13 +81,12 @@ type interruptWire struct {
 }
 
 type approvalPromptWire struct {
-	Tool              tool.Ref             `json:"tool"`
-	Title             string               `json:"title,omitempty"`
-	QualifiedName     bool                 `json:"qualifiedName,omitzero"`
-	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
-	InputSchema       string               `json:"inputSchema"`
-	CallID            string               `json:"callId"`
-	Cause             approval.PromptCause `json:"cause"`
+	Tool        tool.Identity        `json:"tool"`
+	Name        string               `json:"name"`
+	Title       string               `json:"title,omitempty"`
+	InputSchema string               `json:"inputSchema"`
+	CallID      string               `json:"callId"`
+	Cause       approval.PromptCause `json:"cause"`
 }
 
 type questionPromptWire struct {
@@ -103,8 +101,8 @@ func promptWireFrom(interrupt runs.Interrupt) interruptWire {
 	switch prompt := interrupt.(type) {
 	case runs.ApprovalPrompt:
 		result.Approval = &approvalPromptWire{
-			InputSchema: prompt.InputSchema, Tool: prompt.Tool, Title: prompt.Title, QualifiedName: prompt.QualifiedName,
-			SourceFingerprint: prompt.SourceFingerprint, CallID: prompt.CallID, Cause: prompt.Cause,
+			Tool: prompt.Tool, Name: prompt.Name, Title: prompt.Title,
+			InputSchema: prompt.InputSchema, CallID: prompt.CallID, Cause: prompt.Cause,
 		}
 	case runs.QuestionPrompt:
 		result.Question = &questionPromptWire{Review: prompt.Review, ToolName: prompt.ToolName, Fields: prompt.Fields}
@@ -120,8 +118,8 @@ func (i interruptWire) interrupt() (runs.Interrupt, error) {
 	case i.Approval != nil && i.Question == nil:
 		a := i.Approval
 		return runs.ApprovalPrompt{
-			InputSchema: a.InputSchema, Tool: a.Tool, Title: a.Title, QualifiedName: a.QualifiedName, Arguments: *i.Arguments,
-			SourceFingerprint: a.SourceFingerprint, CallID: a.CallID, Cause: a.Cause,
+			Tool: a.Tool, Name: a.Name, Title: a.Title,
+			InputSchema: a.InputSchema, CallID: a.CallID, Arguments: *i.Arguments, Cause: a.Cause,
 		}, nil
 	case i.Question != nil && i.Approval == nil:
 		return runs.QuestionPrompt{Review: i.Question.Review, ToolName: i.Question.ToolName, Arguments: *i.Arguments, Fields: i.Question.Fields}, nil

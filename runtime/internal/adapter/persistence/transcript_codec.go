@@ -11,8 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/question"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type transcriptItemPayload struct {
@@ -42,13 +40,12 @@ type questionPayload struct {
 }
 
 type toolInvocationPayload struct {
-	SourceFingerprint framevalue.Digest `json:"sourceFingerprint,omitzero"`
-	Source            tool.Ref          `json:"source,omitzero"`
-	ArgumentsText     string            `json:"argumentsText,omitempty"`
-	Name              string            `json:"name"`
-	Title             string            `json:"title,omitempty"`
-	Arguments         *tool.Arguments   `json:"arguments,omitzero"`
-	Result            jsontext.Value    `json:"result,omitzero"`
+	Identity      tool.Identity   `json:"identity,omitzero"`
+	ArgumentsText string          `json:"argumentsText,omitempty"`
+	Name          string          `json:"name"`
+	Title         string          `json:"title,omitempty"`
+	Arguments     *tool.Arguments `json:"arguments,omitzero"`
+	Result        jsontext.Value  `json:"result,omitzero"`
 }
 
 type toolFailurePayload struct {
@@ -168,7 +165,7 @@ func decodeToolCall(payload transcriptItemPayload) (transcript.ToolCallBody, err
 }
 
 func encodeToolInvocationPayload(invocation transcript.ToolInvocation) toolInvocationPayload {
-	payload := toolInvocationPayload{Name: invocation.Name, Title: invocation.Title, Source: invocation.Source, SourceFingerprint: invocation.SourceFingerprint}
+	payload := toolInvocationPayload{Identity: invocation.Tool, Name: invocation.Name, Title: invocation.Title}
 	if rejected, ok := invocation.Input.Rejected(); ok {
 		payload.ArgumentsText = rejected
 	} else {
@@ -181,7 +178,7 @@ func encodeToolInvocationPayload(invocation transcript.ToolInvocation) toolInvoc
 }
 
 func decodeToolInvocationPayload(payload toolInvocationPayload) (transcript.ToolInvocation, error) {
-	invocation := transcript.ToolInvocation{Name: payload.Name, Title: payload.Title, Source: payload.Source, SourceFingerprint: payload.SourceFingerprint}
+	invocation := transcript.ToolInvocation{Tool: payload.Identity, Name: payload.Name, Title: payload.Title}
 	switch {
 	case payload.Arguments != nil && payload.ArgumentsText == "":
 		invocation.Input = transcript.AdmittedInput(*payload.Arguments)

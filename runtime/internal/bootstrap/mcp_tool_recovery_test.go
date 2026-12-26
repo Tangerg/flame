@@ -31,15 +31,15 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 	)
 	cases := []struct {
 		name   string
-		origin protocol.MCPOrigin
+		origin protocol.ToolOrigin
 		change sourceChange
 	}{
-		{name: "hide_user_tool", origin: protocol.MCPOriginUser, change: hideTool},
-		{name: "hide_installed_tool", origin: protocol.MCPOriginInstallation, change: hideTool},
-		{name: "withdraw_user_source", origin: protocol.MCPOriginUser, change: withdrawSource},
-		{name: "withdraw_installed_source", origin: protocol.MCPOriginInstallation, change: withdrawSource},
-		{name: "retarget_user_source_to_unavailable_endpoint", origin: protocol.MCPOriginUser, change: changeEndpoint},
-		{name: "update_user_source_connector", origin: protocol.MCPOriginUser, change: updateConnector},
+		{name: "hide_user_tool", origin: protocol.ToolMCP, change: hideTool},
+		{name: "hide_installed_tool", origin: protocol.ToolPlugin, change: hideTool},
+		{name: "withdraw_user_source", origin: protocol.ToolMCP, change: withdrawSource},
+		{name: "withdraw_installed_source", origin: protocol.ToolPlugin, change: withdrawSource},
+		{name: "retarget_user_source_to_unavailable_endpoint", origin: protocol.ToolMCP, change: changeEndpoint},
+		{name: "update_user_source_connector", origin: protocol.ToolMCP, change: updateConnector},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,26 +72,23 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			cfg := testRuntimeConfig(t)
 			cfg.modelProviders = testChatResolver(model)
 			r := poMCPOpen(t, cfg)
-			const serverName = "waiting-catalog-source"
-			var server, installation string
+			var source string
 			var connector *installedFixture
-			if tc.origin == protocol.MCPOriginUser {
+			if tc.origin == protocol.ToolMCP {
 				remote := poMCPRemote(t, tool)
 				connector = installExternalConnector(r)
-				server = r.createUserServer(protocol.MCPServerDraft{
-					Name:        serverName,
+				source = r.createUserServer(protocol.MCPServerDraft{
+					Name:        "waiting-catalog-source",
 					Enabled:     true,
 					Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 					HandshakeMS: 5000,
 				}, fixtureCommandKey("register-mcp-source"))
 			} else {
-				pkg := poMCPPackage(t, echoPackage(t, echoBackend(t, serverName, tool)))
+				pkg := poMCPPackage(t, backendPackage(t, echoBackend(t, tool)))
 				authorPluginPackage(t, pkg)
-				installed := poMCPActivate(r, pkg)
-				installation = installed.ID
-				server = installedServerKey(installation, serverName)
+				source = poMCPActivate(r, pkg).ID
 			}
-			listedTool := r.awaitTool(server, tool)
+			listedTool := r.awaitTool(source, tool)
 			ctx := t.Context()
 			session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "MCP Tool capture"}})
 			if err != nil {
@@ -114,10 +111,10 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			question := interrupts.Data[0]
 			switch tc.change {
 			case withdrawSource:
-				if tc.origin == protocol.MCPOriginUser {
-					r.must(delivery.MCPServersDelete, r.serverTarget(server), fixtureCommandKey("withdraw-user-source"))
+				if tc.origin == protocol.ToolMCP {
+					r.must(delivery.MCPServersDelete, r.serverTarget(source), fixtureCommandKey("withdraw-user-source"))
 				} else {
-					r.must(delivery.PluginsSetEnablement, r.enablement(installation, false), "withdraw-installation-source")
+					r.must(delivery.PluginsSetEnablement, r.enablement(source, false), "withdraw-installation-source")
 				}
 			case changeEndpoint:
 				offline := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -125,7 +122,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				}))
 				t.Cleanup(offline.Close)
 				r.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{
-					MCPServerTarget: r.serverTarget(server),
+					MCPServerTarget: r.serverTarget(source),
 					Connection:      &protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: offline.URL},
 				}, fixtureCommandKey("retarget-user-source"))
 			case updateConnector:
@@ -135,7 +132,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			}
 			r = reopenPluginRuntime(t, r, &cfg)
 			if tc.change == changeEndpoint {
-				waitForMCPDialFailure(t, ctx, r, server)
+				waitForMCPDialFailure(t, ctx, r, source)
 			}
 			requireCompleted := func(runID string) {
 				t.Helper()
@@ -145,7 +142,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				}
 			}
 			if tc.change == hideTool || tc.change == updateConnector {
-				r.awaitTool(server, tool)
+				r.awaitTool(source, tool)
 				_, events, err := r.api.respondObserved(ctx, replyTo(question, "Continue"))
 				if err != nil {
 					t.Fatalf("resume Run with captured MCP catalog: %v", err)

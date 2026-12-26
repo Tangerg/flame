@@ -41,7 +41,7 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 		case <-owned.toolChanges:
 		}
 		c.mu.Lock()
-		target, current := c.toolWatchTargetLocked(config.ID(), session, owned)
+		target, current := c.toolWatchTargetLocked(config.Name, session, owned)
 		version := owned.catalogVersion
 		refresh := current && version != target.verifiedCatalogVersion
 		c.mu.Unlock()
@@ -53,7 +53,7 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 		}
 		tools, err := sourceTools(ctx, c, config, session)
 		c.mu.Lock()
-		target, current = c.toolWatchTargetLocked(config.ID(), session, owned)
+		target, current = c.toolWatchTargetLocked(config.Name, session, owned)
 		if !current || ctx.Err() != nil {
 			c.mu.Unlock()
 			return
@@ -68,7 +68,7 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 		} else {
 			target.markConnected(session, tools, version)
 		}
-		c.publishToolsLocked(config.ID())
+		c.publishToolsLocked(config.Name)
 		c.mu.Unlock()
 		if err != nil {
 			return
@@ -76,8 +76,8 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 	}
 }
 
-func (c *connections) toolWatchTargetLocked(id mcpserver.ID, session *sdk.ClientSession, owned *ownedSession) (*server, bool) {
-	target := c.find(id)
+func (c *connections) toolWatchTargetLocked(name mcpserver.Name, session *sdk.ClientSession, owned *ownedSession) (*server, bool) {
+	target := c.find(name)
 	if c.closed || target == nil || target.session != session || c.sessions[session] != owned || owned.close != nil {
 		return nil, false
 	}

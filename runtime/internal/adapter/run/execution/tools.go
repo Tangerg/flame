@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -24,27 +23,16 @@ type interactionToolResolver interface {
 
 type ToolAuthorizationRequest struct {
 	SessionID identity.SessionID
-	// A rule keyed by an isolated Run's scratch copy would never match the project
-	// again.
-	WorkspaceCWD           string
-	CallID                 string
-	Tool                   tool.Ref
+	CallID    string
+	Tool      tool.Identity
+	// Name is the one under which the model called the Tool.
+	Name                   string
 	Title                  string
-	QualifiedName          bool
-	SourceFingerprint      framevalue.Digest
 	InputSchema            string
 	Arguments              tool.Arguments
 	FileMutation           tool.FileMutationScope
 	RequireApproval        bool
 	ScriptRequiresApproval bool
-}
-
-// ToolApprovalScope names a Tool without a call, for a script that declares it.
-type ToolApprovalScope struct {
-	SessionID         identity.SessionID
-	WorkspaceCWD      string
-	Tool              tool.Ref
-	SourceFingerprint framevalue.Digest
 }
 
 type ToolAuthorizationDecision struct {
@@ -65,7 +53,7 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 	if err := prompt.Validate(); err != nil {
 		return err
 	}
-	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.QualifiedName != request.QualifiedName || prompt.SourceFingerprint != request.SourceFingerprint ||
+	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.Name != request.Name ||
 		prompt.InputSchema != request.InputSchema || prompt.Arguments != request.Arguments {
 		return errors.New("execution: Tool approval prompt differs from its invocation")
 	}
@@ -89,7 +77,7 @@ func refusalReason(reason, fallback string) string {
 // are host failures and cannot supply a Tool result.
 type interactionToolAuthorizer interface {
 	AuthorizeTool(ctx context.Context, request ToolAuthorizationRequest) (ToolAuthorizationDecision, error)
-	AsksForTool(ctx context.Context, scope ToolApprovalScope) (bool, error)
+	AsksForTool(ctx context.Context, sessionID identity.SessionID, offered tool.Identity) (bool, error)
 }
 
 type InteractionToolHookInput struct {

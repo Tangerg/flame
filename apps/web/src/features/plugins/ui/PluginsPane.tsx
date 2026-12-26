@@ -28,6 +28,7 @@ import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import {
   installationOf,
   packageId,
+  useBackends,
   usePackages,
   type PackageOperations,
   type PackageRealizationFailure,
@@ -103,6 +104,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   const { messages } = useNotifications();
   const settlement = useInstalledPlugins().useSettlement();
   const installed = usePackages();
+  const backends = useBackends();
   const errors = usePluginErrorStore((store) => store.log);
   const viewIds = new Set(useWorkspaceViews().map(({ id }) => id));
   const paneIds = new Set(useSettingsPanes().map(({ id }) => id));
@@ -168,6 +170,10 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
     const owner = installationOf(plugin);
     return !installed.data?.some(({ id }) => id === owner);
   });
+
+  const backendOf = new Map(
+    backends.data?.map(({ installationId, state }) => [installationId, state]),
+  );
 
   const installing = states.get(INSTALLING);
   const concerned = task && "plugin" in task ? task : undefined;
@@ -288,6 +294,19 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             {failureText(installed.error, t("common.failed"))}
           </Notice>
         )}
+        {backends.error && !installed.error && (
+          <Notice
+            status="warning"
+            title={t("plugins.backends.unread")}
+            action={{
+              label: t("common.retry"),
+              onClick: () => void backends.refetch(),
+              isPending: backends.isFetching,
+            }}
+          >
+            {failureText(backends.error, t("common.failed"))}
+          </Notice>
+        )}
         {plugins && !groups.length && (
           <EmptyState
             icon={iconGlyph("plug")}
@@ -322,6 +341,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                   <PluginRow
                     key={id}
                     plugin={plugin}
+                    backend={backendOf.get(id)}
                     operations={operations}
                     command={states.get(id)}
                     errors={errorsOf.get(id) ?? []}

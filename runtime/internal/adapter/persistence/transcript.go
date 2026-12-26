@@ -214,7 +214,7 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 	})
 }
 
-const recordedToolSource = `json_extract(payload, '$.tool.source')`
+const recordedTool = `json_extract(payload, '$.tool.identity')`
 
 const unknownOutcome = `json_extract(payload, '$.failure.kind') = '` + string(tool.FailureUnknown) + `'`
 

@@ -8,7 +8,7 @@ import type {
 } from "@flame/runtime-client/wire";
 
 export function directoryTarget(server: MCPServer): MCPServerTarget {
-  return { serverId: server.id, version: server.version };
+  return { server: server.name, version: server.version };
 }
 
 /** What the connection goes to. */

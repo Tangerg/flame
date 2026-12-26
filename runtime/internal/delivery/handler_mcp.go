@@ -31,7 +31,7 @@ func (s *Handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServers
 	}
 	out := make([]protocol.MCPServer, 0, len(servers))
 	for _, server := range servers {
-		if in.ServerID != "" && in.ServerID != server.ID.Key() || in.Origin != "" && string(in.Origin) != string(server.ID.Origin().Kind()) {
+		if in.Server != "" && in.Server != server.Name.String() {
 			continue
 		}
 		value, err := presentMCPServer(server)
@@ -40,7 +40,7 @@ func (s *Handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServers
 		}
 		out = append(out, value)
 	}
-	return catalogPage(ctx, s, out, MCPServersList, in.PageQuery, []string{in.ServerID, string(in.Origin)}, func(v protocol.MCPServer) string { return v.ID })
+	return catalogPage(ctx, s, out, MCPServersList, in.PageQuery, []string{in.Server}, func(v protocol.MCPServer) string { return v.Name })
 }
 
 func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerDraft, submission operation.WorkflowSubmission) error {
@@ -86,7 +86,7 @@ func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRe
 		}
 		draft = &input
 	} else {
-		target, err = mcpTarget(protocol.MCPServerTarget{ServerID: in.ServerID, Version: in.Version})
+		target, err = mcpTarget(protocol.MCPServerTarget{Server: in.Server, Version: in.Version})
 		if err != nil {
 			return nil, err
 		}
@@ -130,8 +130,6 @@ func wireMCPError(err error) error {
 		return protocol.ReferencedFailure(protocol.ErrAuthInProgress, protocol.Ref{Type: "Authorization", ID: active.ID.String()}, active.Error(), err)
 	}
 	switch {
-	case errors.Is(err, mcpapp.ErrOwnedByInstallation):
-		return protocol.ErrServerManaged
 	case errors.Is(err, mcpapp.ErrDirectoryRevisionConflict), errors.Is(err, plugin.ErrStale):
 		return protocol.ErrVersionConflict
 	case errors.Is(err, mcpapp.ErrUnknownServer):

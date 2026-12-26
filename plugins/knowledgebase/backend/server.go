@@ -20,11 +20,11 @@ import (
 )
 
 const (
-	searchTool        = "search"
-	listDocumentsTool = "list_documents"
-	readDocumentTool  = "read_document"
-	readTableTool     = "read_table"
-	readResearchTool  = "read_research"
+	searchTool        = "knowledgebase_search"
+	listDocumentsTool = "knowledgebase_list_documents"
+	readDocumentTool  = "knowledgebase_read_document"
+	readTableTool     = "knowledgebase_read_table"
+	readResearchTool  = "knowledgebase_read_research"
 )
 
 const toolSummary = "Search and read the user's imported documents and reviewed research."
@@ -75,7 +75,6 @@ func newUnit(store *store) (backend.Unit, error) {
 	}
 	artifactSlot := backend.RequirementSlot(contribution, "research-artifacts")
 	return backend.Unit{
-		Name: "knowledgebase",
 		Contributions: map[string]*plugincontract.Capability{
 			contribution:        contracts.Capability,
 			contextContribution: runContext,

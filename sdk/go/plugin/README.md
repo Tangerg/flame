@@ -1,10 +1,10 @@
 # Plugin author SDK
 
 `github.com/Tangerg/flame/sdk/go/plugin` supplies Flame's model roles, Tool
-authoring, host methods and receipt contracts for installed backends. A backend
-is the Frame process unit `backend/<name>`: Runtime starts the packaged
-executable and speaks Frame's process wire over stdio. The SDK lives in the
-independent `sdk/go` module; its closure contains no Runtime host or private
+authoring, host methods and receipt contracts for installed backends. A plugin
+has at most one backend, the Frame process unit `backend`: Runtime starts the
+packaged executable and speaks Frame's process wire over stdio. The SDK lives in
+the independent `sdk/go` module; its closure contains no Runtime host or private
 business implementation.
 
 | Name             | Import                                            | Responsibility                                                |
@@ -44,7 +44,7 @@ invoke it, even if a different package republishes the same reference.
 ## Backend unit
 
 ```go
-func main() { backend.Main("notes", run) }
+func main() { backend.Main(run) }
 
 func run(ctx context.Context, data string) error {
 	store, err := openStore(ctx, filepath.Join(data, "notes.db"))
@@ -53,7 +53,6 @@ func run(ctx context.Context, data string) error {
 	}
 	defer store.Close()
 	return backend.Serve(ctx, backend.Unit{
-		Name:          "notes",
 		Contributions: map[string]*plugincontract.Capability{"notes": contracts.Capability},
 		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
@@ -66,18 +65,18 @@ func run(ctx context.Context, data string) error {
 ```
 
 `backend.Main` holds the lease on the absolute data directory Runtime passes in
-`PLUGIN_DATA` and cancels on interrupt or termination. The unit name must equal
-the declaration's `managedBackends` id, and each contribution ID is the
-declaration's contribution ID. `Requirements` declares a requirement slot named
-by `RequirementSlot(contribution, requirement)`; its planned providers arrive in
+`PLUGIN_DATA`, puts the package name from `PLUGIN_NAME` on every log line, and
+cancels on interrupt or termination. Each contribution ID is the declaration's
+contribution ID. `Requirements` declares a requirement slot named by
+`RequirementSlot(contribution, requirement)`; its planned providers arrive in
 `Setup.Requirements`.
 
 Every unit imports `host` and one `runtime.<namespace>` per Runtime method
 namespace, and exports `receipts` and `tools` alongside its contributions.
 `Setup.Runtime` exposes all methods through a single client. The imports must
 come from the backend's own host unit. In an isolated package `Setup.Runtime`,
-`Setup.Host` and `Setup.Installation` are empty. Rebuild managed backends
-when these imports change. Frame verifies the exact set at startup. A saved
+`Setup.Host` and `Setup.Installation` are empty. Rebuild the backend when these
+imports change. Frame verifies the exact set at startup. A saved
 provider choice needs new approval when its contribution contract changes.
 
 `Prepare` runs once per activation and returns an implementation for

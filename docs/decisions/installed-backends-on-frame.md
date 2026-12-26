@@ -2,8 +2,12 @@
 
 An installed backend runs as a Frame process unit over child stdio. This lets
 Runtime bind both directions of a call to the admitted package and process
-lifetime. MCP serves external servers. Installed backends need no loopback
-listener or bearer token.
+lifetime. It needs no loopback listener or bearer token. MCP connects the servers
+that a user added.
+
+A plugin has at most one backend, so its installation identifies it. Everything
+the plugin contributes starts, fails and is replaced together. Independent
+programs belong in separate plugins.
 
 ## Authority
 
@@ -32,8 +36,9 @@ from the plugin directory and ends every process that would run with something
 else. The next use waits for its successor.
 
 A process whose plugin changed still finishes its calls. A call that never returns
-would keep it forever, so a reconnect ends the calls as well. A query then fails,
-and a command reads how it ended from the next process.
+would keep it forever, so a restart by the user ends the calls as well. A query
+then fails, and a command reads how it ended from the next process. The plugins
+that require this one start again with it.
 
 A Run names the releases it was given and never a process. So a collaborator can
 change while the Run works or waits, and a process that ended starts again.

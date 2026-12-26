@@ -179,10 +179,10 @@ export async function watchCatalog(client: FlameClient, request: WatchRuntimeReq
 // Installed backends start beside Runtime. One that arrives later would join the
 // changes a test observes.
 export async function installedBackendsSettled(client: FlameClient) {
-  const { events, close } = await watchCatalog(client, { topics: [{ name: "mcp" }] });
+  const { events, close } = await watchCatalog(client, { topics: [{ name: "backends" }] });
   const ready = async () => {
-    const servers = await client.mcp.servers({ origin: "installation" }).autoPagingToArray();
-    return servers.every(({ state }) => state !== "connecting") || undefined;
+    const backends = await client.backends.list().autoPagingToArray();
+    return backends.every(({ state }) => state !== "starting") || undefined;
   };
   if (!(await ready()))
     await observeInvalidation(events, "installed backends", ready, processStartupMilliseconds);
@@ -202,9 +202,9 @@ export async function watchGoal(client: FlameClient, sessionId: SessionId) {
   };
 }
 
-// Managed owners and other servers publish on the same topic, so a test waits
-// for the change that names its own user server.
-export function nextUserMCPChange(events: AsyncIterator<CatalogEvent>, server: string) {
+// Every server publishes on the same topic, so a test waits for the change that
+// names its own.
+export function nextServerChange(events: AsyncIterator<CatalogEvent>, server: string) {
   return observeInvalidation(events, `MCP ${server} change`, (event) =>
     event.topic.name === "mcp" && event.ref?.type === "Server" && event.ref.id === server
       ? event
@@ -216,30 +216,28 @@ export async function readMCPServerTarget(
   client: FlameClient,
   name: string,
 ): Promise<MCPServerTarget> {
-  const items = await client.mcp.servers({ origin: "user" }).autoPagingToArray();
-  const server = items.find((entry) => entry.name === name);
+  const [server] = (await client.mcp.servers({ server: name })).items;
   if (!server) throw new Error(`No MCP server ${name}`);
-  return { serverId: server.id, version: server.version };
+  return { server: name, version: server.version };
 }
 
-export async function deleteUserMCPServers(client: FlameClient, ...names: string[]) {
-  const servers = await client.mcp.servers({ origin: "user" }).autoPagingToArray();
-  for (const server of servers) {
-    if (names.includes(server.name))
-      await client.mcp.delete({ serverId: server.id, version: server.version });
+export async function deleteMCPServers(client: FlameClient, ...names: string[]) {
+  const servers = await client.mcp.servers().autoPagingToArray();
+  for (const { name: server, version } of servers) {
+    if (names.includes(server)) await client.mcp.delete({ server, version });
   }
 }
 
-export function waitForUserMCPConnection(
+export function waitForMCPConnection(
   client: FlameClient,
   events: AsyncIterator<CatalogEvent>,
-  serverId: string,
+  server: string,
 ) {
-  return observeInvalidation(events, `MCP ${serverId} connection`, async (event) => {
-    if (event.topic.name !== "mcp" || event.ref?.type !== "Server" || event.ref.id !== serverId)
+  return observeInvalidation(events, `MCP ${server} connection`, async (event) => {
+    if (event.topic.name !== "mcp" || event.ref?.type !== "Server" || event.ref.id !== server)
       return;
-    const { items } = await client.mcp.servers({ serverId });
-    return items.find((server) => server.id === serverId && server.state === "ready");
+    const { items } = await client.mcp.servers({ server });
+    return items.find(({ state }) => state === "ready");
   });
 }
 

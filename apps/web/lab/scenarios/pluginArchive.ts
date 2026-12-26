@@ -1,10 +1,13 @@
 import type {
+  BackendState,
+  BackendStatus,
   CatalogEntry,
   ChooseRoleRequest,
   ConfigurePluginRequest,
   Dependency,
   InstallPluginRequest,
   PackageSource,
+  PluginBackend,
   PluginClientComponent,
   PluginInput,
   PluginInputState,
@@ -13,6 +16,7 @@ import type {
   PluginSkill,
   Release,
   ReleaseID,
+  RestartBackendRequest,
   Role,
   SecretEdit,
   SelectPluginRequest,
@@ -63,12 +67,10 @@ interface Contract {
 }
 
 interface Declaration extends Partial<PluginLabel> {
-  readonly managedBackends?: readonly { id: string; runtime: "native" | "node"; entry: string }[];
-  readonly inputs?: readonly (Omit<PluginInput, "serverId" | keyof PluginLabel> &
-    Partial<PluginLabel> & { server: string })[];
+  readonly backend?: Pick<PluginBackend, "runtime" | "entry"> & Partial<PluginBackend>;
+  readonly inputs?: readonly (Omit<PluginInput, keyof PluginLabel> & Partial<PluginLabel>)[];
   readonly contributions?: readonly {
     id: string;
-    server: string;
     contract: string;
     requires?: readonly { id: string; contract: string; optional?: boolean }[];
   }[];
@@ -131,30 +133,27 @@ const component = (
   resources: [],
 });
 
-const server = (id: string): Release["servers"][number] => ({
-  id,
+const program = (name: string): PluginBackend => ({
   args: [],
   onDemand: false,
   runtime: "native",
-  entry: `bin/${id}`,
+  entry: `bin/${name}`,
 });
 
 const input = (
   id: string,
-  serverId: string,
   secret: boolean,
   required: boolean,
   label: Partial<PluginLabel> = {},
 ): PluginInput => ({
   ...labelled(id, label),
   id,
-  serverId,
   key: id.replaceAll("-", "_").toUpperCase(),
   secret,
   required,
 });
 
-const skill = (name: string, description: string): PluginSkill => ({ id: name, name, description });
+const skill = (name: string, description: string): PluginSkill => ({ name, description });
 
 const RELEASE_NOTES: Manifest = {
   name: "acme.release-notes",
@@ -192,8 +191,8 @@ const RELEASES: Record<string, readonly (readonly [Manifest, Declared])[]> = {
       RELEASE_NOTES,
       {
         components: [component("notes", "Release notes", "workspaceView")],
-        servers: [server("notes")],
-        inputs: [input("repository-token", "notes", true, true)],
+        backend: program("notes"),
+        inputs: [input("repository-token", true, true)],
         skills: [skill("release-notes", "Write release notes the way this team does.")],
       },
     ],
@@ -204,11 +203,8 @@ const RELEASES: Record<string, readonly (readonly [Manifest, Declared])[]> = {
           component("notes", "Release notes", "workspaceView"),
           component("history", "Release history", "projectView"),
         ],
-        servers: [server("notes")],
-        inputs: [
-          input("repository-token", "notes", true, true),
-          input("tracker-url", "notes", false, true),
-        ],
+        backend: program("notes"),
+        inputs: [input("repository-token", true, true), input("tracker-url", false, true)],
         skills: [
           skill("release-notes", "Write release notes the way this team does."),
           skill("changelog", "Keep CHANGELOG.md in step with the release notes."),
@@ -220,22 +216,22 @@ const RELEASES: Record<string, readonly (readonly [Manifest, Declared])[]> = {
     [
       TRANSLATIONS,
       {
-        servers: [server("glossary")],
+        backend: program("glossary"),
         inputs: [
-          input("glossary-url", "glossary", false, true, {
+          input("glossary-url", false, true, {
             title: "Glossary address",
             description: "Where the team keeps its approved wordings.",
           }),
-          input("glossary-token", "glossary", true, true, { title: "Access token" }),
-          input("timeout-seconds", "glossary", false, false),
+          input("glossary-token", true, true, { title: "Access token" }),
+          input("timeout-seconds", false, false),
         ],
       },
     ],
   ],
-  [DATABASE.name]: [[DATABASE, { servers: [server("database")] }]],
+  [DATABASE.name]: [[DATABASE, { backend: program("database") }]],
   // Offered, and not installed.
   [STANDUP.name]: [
-    [STANDUP, { servers: [server("standup")], inputs: [input("channel", "standup", false, true)] }],
+    [STANDUP, { backend: program("standup"), inputs: [input("channel", false, true)] }],
   ],
   [PALETTE.name]: [
     [
@@ -275,53 +271,48 @@ async function shippedReleases(): Promise<Release[]> {
       ]);
       const id = installationID(manifest.name);
       const digest = digestOf(`${manifest.name}@${manifest.version}`);
-      const { components = [], contributions = [], contributes, inputs = [] } = declaration;
+      const {
+        backend,
+        components = [],
+        contributions = [],
+        contributes,
+        inputs = [],
+      } = declaration;
       const { title, localizedTitles, localizedDescriptions } = declaration;
       const labelledManifest = { ...manifest, title, localizedTitles, localizedDescriptions };
       return release(id, labelledManifest, {
         themes: contributes?.themes ?? [],
         locales: (contributes?.locales ?? []).map(({ tag, title }) => ({ tag, title })),
-        servers: (declaration.managedBackends ?? []).map((backend) => ({
-          ...server(backend.id),
-          runtime: backend.runtime,
-          entry: backend.entry,
-        })),
-        inputs: inputs.map(({ server: serverId, ...rest }) => ({
-          ...rest,
-          ...labelled(rest.id, rest),
-          serverId,
-        })),
+        backend: backend && { args: [], onDemand: false, ...backend },
+        inputs: inputs.map((declared) => ({ ...declared, ...labelled(declared.id, declared) })),
         components: components.map((declared) => ({
           ...component(declared.id, declared.title, declared.placement),
           localizedTitles: declared.localizedTitles ?? {},
         })),
         contributions: await Promise.all(
-          contributions.map(
-            async ({ id: contributionId, server: serverId, contract, requires }) => {
-              const { composition, reference, scope } = await contracts[`${root}/${contract}`]!();
-              return {
-                id: contributionId,
-                serverId,
-                composition,
-                scope,
-                operations: [],
-                background: false,
-                requirements: (requires ?? []).map(({ id: requirement, optional = false }) => ({
-                  id: requirement,
-                  contract: "flame.research-artifact.v1",
-                  optional,
-                })),
-                roles: composition === "selection" ? [reference] : [],
-                source: {
-                  installationId: id,
-                  release: digest,
-                  contributionId,
-                  contract: reference,
-                  contractDigest: digestOf(reference),
-                },
-              };
-            },
-          ),
+          contributions.map(async ({ id: contributionId, contract, requires }) => {
+            const { composition, reference, scope } = await contracts[`${root}/${contract}`]!();
+            return {
+              id: contributionId,
+              composition,
+              scope,
+              operations: [],
+              background: false,
+              requirements: (requires ?? []).map(({ id: requirement, optional = false }) => ({
+                id: requirement,
+                contract: "flame.research-artifact.v1",
+                optional,
+              })),
+              roles: composition === "selection" ? [reference] : [],
+              source: {
+                installationId: id,
+                release: digest,
+                contributionId,
+                contract: reference,
+                contractDigest: digestOf(reference),
+              },
+            };
+          }),
         ),
       });
     }),
@@ -331,16 +322,20 @@ async function shippedReleases(): Promise<Release[]> {
 const isSame = (a: Source, b: Source) =>
   a.installationId === b.installationId && a.contributionId === b.contributionId;
 
+type VisualPluginTopic = "plugins" | "bindings" | "backends";
+
 export class VisualPlugins {
   #mishap: "changed" | "lost" | "refused" | undefined;
   #installations = new Map<string, PluginInstallation>();
   #releases = new Map<string, Release>();
   #choices = new Map<string, { version: number; selected: Source | null }>();
+  // The programs of which there is something to tell.
+  #backends = new Map<string, BackendState>();
   #ready: Promise<void> | undefined;
 
   constructor(
     private readonly state: VisualPluginState | undefined,
-    private readonly changed: (topic: "plugins" | "bindings") => void,
+    private readonly changed: (topic: VisualPluginTopic) => void,
   ) {
     if (state === "changed" || state === "lost" || state === "refused") this.#mishap = state;
   }
@@ -350,6 +345,30 @@ export class VisualPlugins {
     if (this.state === "unread")
       throw new VisualRefusal("internal", "The recorded plugins could not be read.");
     return { items: [...this.#installations.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
+  }
+
+  async backends(): Promise<{ items: BackendStatus[] }> {
+    await this.#load();
+    return {
+      items: [...this.#installations.values()].flatMap(({ enabled, id, selected }) => {
+        const { backend } = this.#releases.get(selected.digest)!;
+        if (!enabled || !backend) return [];
+        const state = this.#backends.get(id) ?? (backend.onDemand ? "idle" : "running");
+        return [{ installationId: id, state }];
+      }),
+    };
+  }
+
+  async restartBackend({ installationId }: RestartBackendRequest) {
+    await this.#load();
+    return this.#command("backends", (): BackendStatus => {
+      this.#backends.set(installationId, "starting");
+      setTimeout(() => {
+        this.#backends.delete(installationId);
+        this.changed("backends");
+      }, 900);
+      return { installationId, state: "starting" };
+    });
   }
 
   async release({ installationId, release: digest }: ReleaseID) {
@@ -377,7 +396,7 @@ export class VisualPlugins {
     await this.#load();
     return this.#command("plugins", () => {
       if (source.kind === "upload")
-        this.#keep(release(installationID(UPLOADED.name), UPLOADED, { servers: [server("tool")] }));
+        this.#keep(release(installationID(UPLOADED.name), UPLOADED, { backend: program("tool") }));
       const found = this.#sourced(source);
       if (isolated && found.components.length + found.skills.length + found.inputs.length > 0)
         throw new VisualRefusal(
@@ -405,10 +424,7 @@ export class VisualPlugins {
     return this.#change(target, (before) => {
       const { inputs } = this.#releases.get(before.selected.digest)!;
       const isIncomplete = inputs.some(
-        ({ id, required, serverId }) =>
-          required &&
-          !before.disabledServers.includes(serverId) &&
-          before.inputs[id]?.state === "unset",
+        ({ id, required }) => required && before.inputs[id]?.state === "unset",
       );
       if (enabled && isIncomplete)
         throw new VisualRefusal("grant_required", "required plugin input is missing", true);
@@ -416,11 +432,7 @@ export class VisualPlugins {
     });
   }
 
-  configure({ inputs = {}, servers = {}, skills = {}, ...target }: ConfigurePluginRequest) {
-    const without = (disabled: string[], next: Record<string, boolean>) => [
-      ...disabled.filter((id) => !(id in next)),
-      ...Object.keys(next).filter((id) => !next[id]),
-    ];
+  configure({ inputs = {}, skills = {}, ...target }: ConfigurePluginRequest) {
     return this.#change(target, (before) => {
       const { inputs: declared } = this.#releases.get(before.selected.digest)!;
       const answered = ([id, edit]: [string, SecretEdit]): [string, PluginInputState] => {
@@ -432,8 +444,10 @@ export class VisualPlugins {
       return {
         ...before,
         inputs: { ...before.inputs, ...Object.fromEntries(Object.entries(inputs).map(answered)) },
-        disabledServers: without(before.disabledServers, servers),
-        disabledSkills: without(before.disabledSkills, skills),
+        disabledSkills: [
+          ...before.disabledSkills.filter((name) => !(name in skills)),
+          ...Object.keys(skills).filter((name) => !skills[name]),
+        ],
       };
     });
   }
@@ -587,7 +601,8 @@ export class VisualPlugins {
       enabled: false,
       source: { kind: "upload", ref: "visual", sha256: digestOf(TRANSLATIONS.name) },
     });
-    this.#own(DATABASE, { unavailableBackends: ["database"] });
+    this.#own(DATABASE, {});
+    this.#backends.set(installationID(DATABASE.name), "failed");
     this.#own(PALETTE, {});
   }
 
@@ -640,7 +655,7 @@ export class VisualPlugins {
     });
   }
 
-  async #command<T>(topic: "plugins" | "bindings", apply: () => T): Promise<T> {
+  async #command<T>(topic: VisualPluginTopic, apply: () => T): Promise<T> {
     await new Promise((resolve) => setTimeout(resolve, 400));
     const mishap = this.#mishap;
     this.#mishap = undefined;

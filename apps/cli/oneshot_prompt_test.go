@@ -101,7 +101,7 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 			userText = append(userText, item.Text)
 		}
 	}
-	requireStoredAttachments(t, remote, result.SessionID, piped, piped)
+	requireStoredAttachments(t, remote.RemoteConfig, result.SessionID, piped, piped)
 	want := []string{argument + "\n\n" + piped, "", mixedText}
 	if !slices.Equal(userText, want) {
 		t.Fatalf("saved user messages = %q; want %q", userText, want)

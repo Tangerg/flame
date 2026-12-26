@@ -173,7 +173,7 @@ func TestPublicBackendAnswersARepeatedCommandFromItsStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unit := backend.Unit{Name: "records", Contributions: map[string]*plugincontract.Capability{"records": contract}, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	unit := backend.Unit{Contributions: map[string]*plugincontract.Capability{"records": contract}, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{
 			Contributions: map[string][]frame.Implementation{"records": {update}},
 			ToolSummary:   "Manage records.", Tools: []pluginsdk.Tool{tool}, Receipts: pluginstorage.Receipts(db),

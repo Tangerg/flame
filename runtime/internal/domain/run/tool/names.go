@@ -27,16 +27,11 @@ func Names(catalog []Ref) map[Ref]string {
 		}
 	}
 	for ref, name := range names {
-		names[ref] = ref.PublishedName(claims[name] > 1 || builtincontract.Name(name).Valid() || reservedModelSuffix.MatchString(name))
+		if ref.source.kind != BuiltInKind && (claims[name] > 1 || builtincontract.Name(name).Valid() || reservedModelSuffix.MatchString(name)) {
+			names[ref] = ref.qualifiedModelName()
+		}
 	}
 	return names
-}
-
-func (r Ref) PublishedName(qualified bool) string {
-	if !qualified || r.kind != MCPKind {
-		return r.ModelName()
-	}
-	return r.qualifiedModelName()
 }
 
 func (r Ref) qualifiedModelName() string {
@@ -46,6 +41,7 @@ func (r Ref) qualifiedModelName() string {
 	return name[:min(len(name), maximumModelNameBytes-len(suffix))] + suffix
 }
 
-func (r Ref) MatchesPublishedName(name string) bool {
-	return name == r.ModelName() || r.kind == MCPKind && name == r.qualifiedModelName()
+// CalledAs reports whether a model can know the Tool by this name.
+func (r Ref) CalledAs(name string) bool {
+	return name == r.ModelName() || r.source.kind != BuiltInKind && name == r.qualifiedModelName()
 }

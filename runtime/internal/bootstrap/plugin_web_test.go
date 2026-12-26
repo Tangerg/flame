@@ -74,12 +74,11 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 			t.Fatal("web credentials do not use optional private inputs")
 		}
 	}
-	server := installedServerKey(installed.ID, "web")
-	tools := r.awaitTools(server, toolCount(4))
+	tools := r.awaitTools(installed.ID, toolCount(4))
 	for _, tool := range tools {
 		matches := 0
 		for _, c := range installed.Details.Components {
-			if s := c.Selector; s != nil && s.Kind == extension.RendererMCPTool && s.ServerID == server && s.Name == tool.Identity.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
+			if s := c.Selector; s != nil && s.Kind == extension.RendererPluginTool && s.Name == tool.Identity.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
 				matches++
 			}
 		}
@@ -87,7 +86,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 			t.Fatalf("installed Web tool %q has %d result readers", tool.Identity.Name, matches)
 		}
 	}
-	search := r.awaitTool(server, "search")
+	search := r.awaitTool(installed.ID, "web_search")
 	if search.Title == "" {
 		t.Fatal("the installed search tool has no display title")
 	}
@@ -111,7 +110,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	}
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: run.Key(), RunID: run.ID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	for _, item := range items.Data {
-		if item.Body.Tool != nil && "web_"+item.Body.Tool.Name == name.Load().(string) {
+		if item.Body.Tool != nil && item.Body.Tool.Name == name.Load().(string) {
 			if body := item.Body; body.Resolution != nil || body.Problem == nil || body.Problem.Code != protocol.ProblemToolRejected || len(body.Result) != 1 || body.Result[0].Text != missingCredential {
 				t.Fatalf("installation refusal misattributed: %s", generatedJSON(t, body))
 			}

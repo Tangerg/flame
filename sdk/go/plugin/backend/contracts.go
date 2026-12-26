@@ -2,7 +2,6 @@ package backend
 
 import (
 	"errors"
-	"strings"
 	"sync"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -22,11 +21,8 @@ const (
 
 const HostReference = "io.github.tangerg.flame/host"
 
-const unitPrefix = "backend/"
-
-func UnitID(name string) frame.UnitID { return frame.UnitID(unitPrefix + name) }
-
-func UnitName(id frame.UnitID) (string, bool) { return strings.CutPrefix(string(id), unitPrefix) }
+// UnitID names the backend of every plugin. A plugin has one.
+const UnitID frame.UnitID = "backend"
 
 func RequirementSlot(contribution, requirement string) string {
 	return contribution + "/" + requirement

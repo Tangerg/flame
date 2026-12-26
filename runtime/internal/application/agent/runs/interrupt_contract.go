@@ -13,19 +13,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/question"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
 type ApprovalPrompt struct {
-	Tool              tool.Ref
-	Title             string
-	QualifiedName     bool
-	SourceFingerprint framevalue.Digest
-	InputSchema       string
-	CallID            string
-	Arguments         tool.Arguments
-	Cause             approval.PromptCause
+	Tool tool.Identity
+	// Name is the one under which the model called the Tool.
+	Name        string
+	Title       string
+	InputSchema string
+	CallID      string
+	Arguments   tool.Arguments
+	Cause       approval.PromptCause
 }
 
 type QuestionPrompt struct {
@@ -52,9 +51,7 @@ func validateInterrupt(interrupt Interrupt) error {
 func (ApprovalPrompt) Type() run.InterruptType { return run.InterruptApproval }
 func (QuestionPrompt) Type() run.InterruptType { return run.InterruptQuestion }
 
-func (a ApprovalPrompt) ToolCall() (string, tool.Arguments) {
-	return a.Tool.PublishedName(a.QualifiedName), a.Arguments
-}
+func (a ApprovalPrompt) ToolCall() (string, tool.Arguments) { return a.Name, a.Arguments }
 
 func (q QuestionPrompt) ToolCall() (string, tool.Arguments) { return q.ToolName, q.Arguments }
 
@@ -71,11 +68,11 @@ func (q QuestionPrompt) clone() Interrupt {
 }
 
 func (a ApprovalPrompt) Validate() error {
-	if a.QualifiedName && a.Tool.Kind() != tool.MCPKind {
-		return errors.New("runs: only a remote tool has a qualified name")
-	}
-	if err := a.Tool.ValidateFingerprint(a.SourceFingerprint); err != nil {
+	if err := a.Tool.Validate(); err != nil {
 		return err
+	}
+	if !a.Tool.Ref.CalledAs(a.Name) {
+		return errors.New("runs: approval names another Tool than its source")
 	}
 	if err := ValidateInvocation(a.CallID); err != nil {
 		return fmt.Errorf("runs: approval: %w", err)
@@ -121,12 +118,12 @@ func (a ApprovalPrompt) EffectiveArguments(edited *tool.Arguments) (tool.Argumen
 	if err := schema.Validate([]byte(arguments.Canonical())); err != nil {
 		return tool.Arguments{}, fmt.Errorf("%w: effective arguments do not satisfy the captured tool schema: %w", ErrInvalidInterruptResponse, err)
 	}
-	if _, err := a.Tool.ApprovalSubject(arguments); err != nil {
+	if _, err := a.Tool.Ref.ApprovalSubject(arguments); err != nil {
 		return tool.Arguments{}, fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
 	}
 	return arguments, nil
 }
 
 func (a ApprovalPrompt) Remember(sessionID identity.SessionID, workspaceID string, effective tool.Arguments, scope approval.Scope, decision approval.Decision) approval.RememberRequest {
-	return approval.RememberRequest{Scope: scope, SessionID: sessionID, WorkspaceID: workspaceID, Tool: a.Tool, SourceFingerprint: a.SourceFingerprint, Decision: decision, Arguments: effective}
+	return approval.RememberRequest{Scope: scope, SessionID: sessionID, WorkspaceID: workspaceID, Tool: a.Tool, Decision: decision, Arguments: effective}
 }

@@ -50,23 +50,23 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	host := poMCPOpen(t, cfg)
 	installExternalConnector(host)
-	serverID := host.createUserServer(protocol.MCPServerDraft{
+	serverName := host.createUserServer(protocol.MCPServerDraft{
 		Name: "reconnect-receipt", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL},
 		HandshakeMS: 5000,
 	}, "create-reconnect-server")
 	ready := onlyTool(toolName)
-	host.awaitTools(serverID, ready)
+	host.awaitTools(serverName, ready)
 	requireVisible := func(phase string) {
 		t.Helper()
-		if tools := host.toolsFrom(serverID); !ready(tools) {
+		if tools := host.toolsFrom(serverName); !ready(tools) {
 			t.Fatalf("%s tools = %+v, want the current connection", phase, tools)
 		}
 	}
 
 	gate, release := blockTransport()
 	defer release()
-	request := host.serverTarget(serverID)
+	request := host.serverTarget(serverName)
 	const key = "reconnect-original-server"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	refused := host.Endpoint().Invoke(t.Context(), delivery.MCPServersReconnect, request, protocol.CommandOptions{IdempotencyKey: key})
@@ -79,7 +79,7 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	host.must(delivery.MCPServersReconnect, request, key)
 	waitForSignal(t, gate.arrived, "the accepted reconnect transport")
 	release()
-	host.awaitTools(serverID, ready)
+	host.awaitTools(serverName, ready)
 
 	_, releaseReplay := blockTransport()
 	defer releaseReplay()

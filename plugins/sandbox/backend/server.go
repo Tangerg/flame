@@ -13,7 +13,7 @@ import (
 
 const (
 	contribution    = "sandbox-operations"
-	executeToolName = "execute"
+	executeToolName = "sandbox_execute"
 )
 
 const toolSummary = "Run throwaway shell scripts in an isolated directory without network access."
@@ -38,7 +38,6 @@ func newUnit(scratch string) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "sandbox",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

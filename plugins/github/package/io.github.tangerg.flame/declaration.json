@@ -10,13 +10,10 @@
     "fr": "Consulte GitHub, gère les issues et les pull requests, et relit le code.",
     "de": "Liest aus GitHub, verwaltet Issues und Pull Requests und prüft Code."
   },
-  "managedBackends": [
-    {
-      "id": "github",
-      "runtime": "native",
-      "entry": "bin/github"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/github"
+  },
   "inputs": [
     {
       "id": "token",
@@ -40,7 +37,6 @@
         "fr": "Un jeton GitHub. Sans lui, seul le contenu public est lisible.",
         "de": "Ein GitHub-Token. Ohne ihn lassen sich nur öffentliche Inhalte lesen."
       },
-      "server": "github",
       "key": "GITHUB_TOKEN",
       "secret": true,
       "required": false
@@ -67,7 +63,6 @@
         "fr": "Un objet JSON avec les commandes que la revue exécute pour chaque dépôt : {\"owner/repo\": {\"environment\": …, \"checks\": […]}}.",
         "de": "Ein JSON-Objekt mit den Befehlen, die eine Prüfung je Repository ausführt: {\"owner/repo\": {\"environment\": …, \"checks\": […]}}."
       },
-      "server": "github",
       "key": "GITHUB_REVIEW_CHECKS",
       "secret": false,
       "required": false
@@ -94,7 +89,6 @@
         "fr": "Le port de cet ordinateur où arrivent les événements GitHub. Nécessite le secret du webhook.",
         "de": "Der Port dieses Computers, an dem die Ereignisse von GitHub ankommen. Benötigt das Webhook-Geheimnis."
       },
-      "server": "github",
       "key": "GITHUB_WEBHOOK_PORT",
       "secret": false,
       "required": false
@@ -121,7 +115,6 @@
         "fr": "Le secret défini dans la GitHub App.",
         "de": "Das in der GitHub App festgelegte Geheimnis."
       },
-      "server": "github",
       "key": "GITHUB_WEBHOOK_SECRET",
       "secret": true,
       "required": false
@@ -131,7 +124,6 @@
     {
       "id": "github-operations",
       "background": true,
-      "server": "github",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

@@ -55,7 +55,6 @@ export function createBackend(
       "deliverables: absolute plugin resource and data directories are required",
     );
   const backend = new Backend({
-    name: "deliverables",
     toolSummary:
       "Create documents, spreadsheets and presentations, or import, edit and export office files and PDFs.",
   });

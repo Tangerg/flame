@@ -44,7 +44,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		remoteCalls.Add(1)
 		return "recorded " + value
 	})
-	reviewBackend := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	reviewBackend := serveTestBackend(t, backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}})
 
@@ -118,12 +118,11 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	}
 	run("before activation")
 
-	source := poMCPPackage(t, echoPackage(t, reviewBackend))
+	source := poMCPPackage(t, backendPackage(t, reviewBackend))
 	authorPluginPackage(t, source)
 	installed := fixture.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: fixture.packageSource(source)}, fixtureCommandKey("install")).(*protocol.PluginInstallation)
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable"))
-	reviews := installedServerKey(installed.ID, "reviews")
-	target := fixture.awaitTools(reviews, toolCount(1))[0].Name
+	target := fixture.awaitTools(installed.ID, toolCount(1))[0].Name
 	modelName.Store(target)
 
 	run("after activation")
@@ -287,12 +286,11 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	runtime.must(delivery.MCPServersCreate, protocol.MCPServerDraft{
+	reviews := runtime.createUserServer(protocol.MCPServerDraft{
 		Name: "reviews", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: server.URL},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-reviews"))
-	reviews := userServerKey("reviews")
 	runtime.awaitTools(reviews, toolCount(1))
 
 	ctx := t.Context()

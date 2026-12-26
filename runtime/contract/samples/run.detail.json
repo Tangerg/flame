@@ -54,7 +54,6 @@
       "tool": {
         "name": "shell",
         "origin": "builtin",
-        "version": "1",
         "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       },
       "title": "Shell",

@@ -58,7 +58,7 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	}))
 	t.Cleanup(resource.Close)
 	cfg := mcpserver.Server{
-		Source: mcpserver.UserSource(), Name: testsupport.ServerName("rotating-oauth"), Enabled: true, HandshakeMS: 5000,
+		Name: testsupport.ServerName("rotating-oauth"), Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: resource.URL},
 	}
 	target, ok := cfg.OAuthTarget()
@@ -130,7 +130,7 @@ func TestResourceRefusalPreservesOAuthGrant(t *testing.T) {
 				w.WriteHeader(test.status)
 			}))
 			t.Cleanup(resource.Close)
-			target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), URL: resource.URL}
+			target := mcpserver.OAuthTarget{Name: testsupport.ServerName("remote"), URL: resource.URL}
 			token := &oauth2.Token{AccessToken: access, RefreshToken: "resource-refresh-fixture"}
 			handler, store := restoredSessionFixture(t, target, resource.URL+"/token", token)
 			_, err := dialOAuthFixture(t, target, handler)
@@ -168,7 +168,7 @@ func TestRefreshGatewayFailurePreservesOAuthGrant(t *testing.T) {
 		_, _ = io.WriteString(w, `{"access_token":"replacement-fixture","refresh_token":"`+replacementRefresh+`","expires_in":3600}`)
 	}))
 	t.Cleanup(issuer.Close)
-	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), URL: issuer.URL + "/mcp"}
+	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("remote"), URL: issuer.URL + "/mcp"}
 	token := &oauth2.Token{AccessToken: "expired", RefreshToken: originalRefresh, Expiry: time.Unix(1, 0)}
 	handler, store := restoredSessionFixture(t, target, issuer.URL+"/token", token)
 	if _, err := handler.TokenSource(t.Context()); err == nil || errors.Is(err, mcpserver.ErrAuthorizationRequired) {
@@ -207,7 +207,7 @@ func TestTokenIssuerRejectionRetiresOAuthGrant(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
 	}))
 	t.Cleanup(issuer.Close)
-	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("remote"), URL: issuer.URL + "/mcp"}
+	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("remote"), URL: issuer.URL + "/mcp"}
 	token := &oauth2.Token{AccessToken: "expired", RefreshToken: "retired-refresh-fixture", Expiry: time.Unix(1, 0)}
 	handler, store := restoredSessionFixture(t, target, issuer.URL+"/token", token)
 	for range 2 {
@@ -221,11 +221,11 @@ func TestTokenIssuerRejectionRetiresOAuthGrant(t *testing.T) {
 }
 
 func TestExpiredGrantWithoutRefreshRequiresSignIn(t *testing.T) {
-	target := mcpserver.OAuthTarget{Source: mcpserver.UserSource(), Name: testsupport.ServerName("expired"), URL: "https://mcp.example/api"}
+	target := mcpserver.OAuthTarget{Name: testsupport.ServerName("expired"), URL: "https://mcp.example/api"}
 	expired := &oauth2.Token{AccessToken: "expired-access", Expiry: time.Unix(1, 0)}
 	cfg, payload := oauthSessionFixture(t, expired)
 	store := &memoryOAuthStore{target: target.Fingerprint(), payload: payload, binding: "expired-grant"}
-	session := oauthSession{store: store, server: target.ID(), binding: store.binding}
+	session := oauthSession{store: store, server: target.Name, binding: store.binding}
 	source := session.tokenSource(t.Context(), cfg, expired)
 
 	if token, err := source.token(t.Context()); token != nil || !errors.Is(err, mcpserver.ErrAuthorizationRequired) {

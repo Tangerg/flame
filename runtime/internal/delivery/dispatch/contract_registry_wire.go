@@ -77,8 +77,8 @@ func registerObjectConstraints(s *Shapes) {
 
 func registerCarriedShapes(s *Shapes) {
 	s.carriedShape(CarriedSpec{Carrier: "history.fork.remap", GoType: typeOf[[]protocol.IdentityMap]()})
-	s.carriedShape(CarriedSpec{Carrier: protocol.ArchiveRevision, GoType: typeOf[protocol.Archive]()})
-	s.carriedShape(CarriedSpec{Carrier: protocol.TrajectoryRevision, GoType: typeOf[protocol.Trajectory]()})
+	s.carriedShape(CarriedSpec{Carrier: protocol.ArchiveFormat, GoType: typeOf[protocol.Archive]()})
+	s.carriedShape(CarriedSpec{Carrier: protocol.TrajectoryFormat, GoType: typeOf[protocol.Trajectory]()})
 	s.carriedShape(CarriedSpec{Carrier: "params." + protocol.CommandMember, GoType: typeOf[protocol.CommandIn]()})
 	s.carriedShape(CarriedSpec{Carrier: "error.data", GoType: typeOf[protocol.FailureData]()})
 	s.carriedShape(CarriedSpec{Carrier: protocol.HTTPProblemMediaType, GoType: typeOf[protocol.HTTPProblem]()})

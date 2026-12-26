@@ -12,7 +12,7 @@ import (
 )
 
 func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, submission operation.WorkflowSubmission) error {
-	id, err := userServer(input.Name)
+	srv, err := serverCandidate(input)
 	if err != nil {
 		return err
 	}
@@ -21,20 +21,16 @@ func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, submi
 		return err
 	}
 	defer write.close()
-	if _, found, getErr := c.registry.Definition(write.requestCtx, id); getErr != nil {
-		return getErr
+	if _, found, err := c.connector.Get(write.requestCtx, srv.Name); err != nil {
+		return err
 	} else if found {
 		return ErrServerAlreadyExists
-	}
-	srv, err := serverCandidate(input)
-	if err != nil {
-		return err
 	}
 	return c.saveServer(write, nil, srv, submission)
 }
 
 type DirectoryTarget struct {
-	Server  mcpserver.ID
+	Server  mcpserver.Name
 	Version string
 }
 
@@ -64,13 +60,13 @@ func (c *Coordinator) saveServer(write *mutationScope, previous *mcpserver.Serve
 			return err
 		}
 	}
-	settlement, err := c.directory.Save(write.requestCtx, accepted, submission)
+	settlement, err := c.connector.Save(write.requestCtx, accepted, submission)
 	if err != nil {
 		return err
 	}
 	start := make(chan struct{})
 	defer close(start)
-	accepted.Source = settlement.Source
+	accepted.Connector = settlement.Connector
 	authorityChanged := previous == nil || previous.AuthorityFingerprint() != accepted.AuthorityFingerprint()
 	return c.completeDirectoryChange(write, settlement, authorityChanged, func(ctx context.Context) error {
 		return c.realizeServer(ctx, accepted, start)
@@ -92,7 +88,7 @@ func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, 
 		return err
 	}
 	defer release()
-	settlement, err := c.directory.Remove(write.requestCtx, current, submission)
+	settlement, err := c.connector.Remove(write.requestCtx, current, submission)
 	if err != nil {
 		return err
 	}
@@ -102,12 +98,9 @@ func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, 
 }
 
 func (c *Coordinator) directoryServer(ctx context.Context, target DirectoryTarget) (mcpserver.Server, error) {
-	if target.Server.Origin().Kind() != mcpserver.OriginUser {
-		return mcpserver.Server{}, ErrOwnedByInstallation
-	}
-	current, found, err := c.registry.Definition(ctx, target.Server)
+	current, found, err := c.connector.Get(ctx, target.Server)
 	if err != nil {
-		return mcpserver.Server{}, err
+		return mcpserver.Server{}, fmt.Errorf("mcp: read server %q: %w", target.Server, err)
 	}
 	if !found {
 		return mcpserver.Server{}, ErrUnknownServer
@@ -124,7 +117,7 @@ func (c *Coordinator) RecoverDirectoryChange(ctx context.Context, receipt operat
 		return err
 	}
 	defer write.close()
-	settlement, err := c.directory.RecoverDirectoryChange(write.requestCtx, receipt)
+	settlement, err := c.connector.RecoverDirectoryChange(write.requestCtx, receipt)
 	if err != nil {
 		return err
 	}
@@ -138,13 +131,12 @@ func (c *Coordinator) completeRecoveredDirectoryChange(write *mutationScope, set
 	start := make(chan struct{})
 	defer close(start)
 	return c.completeDirectoryChange(write, settlement, true, func(ctx context.Context) error {
-		name := settlement.ServerID()
-		current, found, err := c.registry.Definition(ctx, name)
+		current, found, err := c.connector.Get(ctx, settlement.Name)
 		if err != nil {
 			return err
 		}
 		if !found {
-			return c.connections.Detach(name)
+			return c.connections.Detach(settlement.Name)
 		}
 		return c.realizeServer(ctx, current, start)
 	})
@@ -158,11 +150,11 @@ func (c *Coordinator) completeDirectoryChange(write *mutationScope, settlement *
 		return settlement.Refusal
 	}
 	if err := project(write.ownerCtx); err != nil {
-		slog.ErrorContext(write.ownerCtx, "mcp: realize accepted directory change", telemetry.MCPServer(settlement.ServerID().String()), telemetry.Error(err))
+		slog.ErrorContext(write.ownerCtx, "mcp: realize accepted directory change", telemetry.MCPServer(settlement.Name.String()), telemetry.Error(err))
 	}
 	err := settlement.Complete(write.ownerCtx)
 	write.unlock()
-	c.invalidations.Notify(invalidation.ForMCP(settlement.ServerID()))
+	c.invalidations.Notify(invalidation.ForMCP(settlement.Name))
 	if authorityChanged {
 		c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
 	}

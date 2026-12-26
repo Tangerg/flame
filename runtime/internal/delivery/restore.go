@@ -72,7 +72,7 @@ func (s *Handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestor
 	}
 	snapshot, err := decodeArchive(art, workspace)
 	if err != nil {
-		return zero, protocol.NewFailure(protocol.ErrArchiveInvalid, err.Error(), err)
+		return zero, archiveFailure(art.Revision, err)
 	}
 	return snapshot, nil
 }

@@ -19,12 +19,12 @@ import { face } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   approvalSubjectValue,
-  describeApprovalRuleTool,
   type Rule,
   useApprovalRules,
 } from "@/features/agent/public/approvalPolicy";
 import { toolActionLabel } from "@/features/agent/public/messagePresentation";
 import { useActiveSessionId } from "@/features/agent/public/session";
+import { useToolSource } from "@/features/plugins/public/tools";
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
@@ -201,8 +201,9 @@ function RuleRow({
 
 function RuleReach({ rule }: { rule: Rule }) {
   const t = useT();
+  const source = useToolSource()(rule.tool);
   const { data: folders } = useWorkspaceFolders();
-  const { scope, scopeId, subject, tool } = rule;
+  const { scope, scopeId, subject } = rule;
   const folderId =
     scope === "workspace" ? scopeId : subject.kind === "all" ? undefined : subject.workspaceId;
   const folder = folderId && folders?.find(({ id }) => id === folderId)?.name;
@@ -212,10 +213,9 @@ function RuleReach({ rule }: { rule: Rule }) {
       : folder
         ? t("approvals.scope.folder", { folder })
         : t(folderId ? "approvals.scope.workspace" : "approvals.scope.global");
-  const server = describeApprovalRuleTool(tool);
   return (
     <>
-      {server && `${server} · `}
+      {source && `${source} · `}
       <RuleSubject subject={subject} t={t} />
       {` · ${place}`}
     </>

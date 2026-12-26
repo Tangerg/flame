@@ -19,14 +19,11 @@
     "fr": "Exécute vos commandes shell à des moments définis, par exemple après chaque appel d’outil.",
     "de": "Führt deine eigenen Shell-Befehle zu festen Zeitpunkten aus, etwa nach jedem Werkzeugaufruf."
   },
-  "managedBackends": [
-    {
-      "id": "hooks",
-      "runtime": "native",
-      "entry": "bin/hooks"
-    }
-  ],
-  "onDemandServers": ["hooks"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/hooks",
+    "onDemand": true
+  },
   "components": [
     {
       "id": "settings",
@@ -50,7 +47,6 @@
   "contributions": [
     {
       "id": "hook-provider",
-      "server": "hooks",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

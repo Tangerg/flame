@@ -37,26 +37,27 @@ func (s *Handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 	}
 	rows := make([]protocol.Tool, 0, len(catalog))
 	for _, t := range catalog {
-		safety := toolSafeties.mustWire(t.Reference.SafetyClass())
-		if t.Reference.Kind() == tool.MCPKind {
-			safety = protocol.ToolExternal
+		ref := t.Identity.Ref
+		safety := protocol.ToolExternal
+		if ref.Source().Kind() == tool.BuiltInKind {
+			safety = toolSafeties.mustWire(ref.SafetyClass())
 		}
 		rows = append(rows, protocol.Tool{
-			Identity: presentToolID(t.Reference, t.Authority), Name: t.Name, Title: t.Title, Description: t.Description,
+			Identity: presentToolID(t.Identity), Name: t.Name, Title: t.Title, Description: t.Description,
 			Input: jsontext.Value(t.InputSchema.JSON()), Output: jsontext.Value(t.OutputSchema.JSON()),
-			Safety: safety, Diagnostic: t.Reference.Diagnostic(), Enabled: t.Enabled,
-			MatchFields: []protocol.MatchField{protocol.MatchField(t.Reference.MatchField())},
+			Safety: safety, Diagnostic: ref.Diagnostic(), Enabled: t.Enabled,
+			MatchFields: []protocol.MatchField{protocol.MatchField(ref.MatchField())},
 		})
 	}
 	return catalogPage(ctx, s, rows, ToolsList, in.PageQuery, []string{bound.ID(), in.SessionID}, func(t protocol.Tool) string { return t.Name })
 }
 
 func (s *Handler) commitToolSwitch(ctx context.Context, in protocol.ToolSwitch, outcome atomicOutcome) error {
-	ref, authority, err := identifyTool(in.Tool)
+	offered, err := identifyTool(in.Tool)
 	if err != nil {
 		return err
 	}
-	err = s.tools.SetEnabled(ctx, ref, authority, in.Enabled, atomicReply(outcome.complete, func(struct{}) ([]byte, error) {
+	err = s.tools.SetEnabled(ctx, offered, in.Enabled, atomicReply(outcome.complete, func(struct{}) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, &in)
 	}))
 	if errors.Is(err, tools.ErrNotOffered) {
@@ -70,7 +71,7 @@ var toolSafeties = wireVocabulary[tool.SafetyClass, protocol.ToolSafety]{
 }
 
 func (s *Handler) InspectTool(ctx context.Context, in protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
-	ref, _, err := identifyTool(in.Tool)
+	offered, err := identifyTool(in.Tool)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +86,7 @@ func (s *Handler) InspectTool(ctx context.Context, in protocol.InspectToolReques
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	result, err := s.tools.Invoke(ctx, bound.Path(), ref, args)
+	result, err := s.tools.Invoke(ctx, bound.Path(), offered.Ref, args)
 	switch {
 	case errors.Is(err, tools.ErrDiagnosticForbidden):
 		return nil, protocol.ErrDiagnosticForbidden

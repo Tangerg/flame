@@ -13,16 +13,14 @@ import (
 var ErrOAuthSessionSuperseded = errors.New("mcpserver: oauth session superseded")
 
 type OAuthTarget struct {
-	Source  Source
-	Name    ServerName
-	URL     string
-	Headers map[string]string
+	Connector identity.InstallationID
+	Name      Name
+	URL       string
+	Headers   map[string]string
 }
 
-func (o OAuthTarget) ID() ID { return o.Source.ID(o.Name) }
-
 func (o OAuthTarget) Fingerprint() framevalue.Digest {
-	fields := []string{string(o.Source.Origin().Kind()), o.Source.origin.installation.String(), o.Name.String(), o.Source.connector.String(), o.URL}
+	fields := []string{o.Name.String(), o.Connector.String(), o.URL}
 	for _, name := range slices.Sorted(maps.Keys(o.Headers)) {
 		fields = append(fields, name, o.Headers[name])
 	}
@@ -31,12 +29,12 @@ func (o OAuthTarget) Fingerprint() framevalue.Digest {
 
 func (s Server) OAuthTarget() (OAuthTarget, bool) {
 	connection, ok := s.Connection.(HTTPConnection)
-	if !ok || s.Source.Origin().Kind() != OriginUser || connection.Authorization.Present() {
+	if !ok || connection.Authorization.Present() {
 		return OAuthTarget{}, false
 	}
-	_, headers, err := connection.Credentials(s.Source, s.Name)
+	_, headers, err := connection.Credentials(s.Connector, s.Name)
 	if err != nil {
 		return OAuthTarget{}, false
 	}
-	return OAuthTarget{Source: s.Source, Name: s.Name, URL: connection.URL, Headers: headers}, true
+	return OAuthTarget{Connector: s.Connector, Name: s.Name, URL: connection.URL, Headers: headers}, true
 }

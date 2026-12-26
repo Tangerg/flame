@@ -13,6 +13,8 @@ import (
 
 type pluginRuntime interface {
 	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
+	ListBackends(context.Context) ([]protocol.BackendStatus, error)
+	RestartBackend(context.Context, protocol.RestartBackendRequest) (*protocol.BackendStatus, error)
 	ListPluginCatalog(context.Context, string, string) ([]protocol.CatalogEntry, error)
 	ListRoles(context.Context) ([]protocol.Role, error)
 	ListCompositions(context.Context) ([]protocol.Composition, error)
@@ -56,6 +58,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 	root.AddCommand(pluginListCommand(provider, "compositions", "Inspect explicit outer-to-inner plugin compositions", pluginRuntime.ListCompositions))
 	root.AddCommand(pluginListCommand(provider, "roles", "Inspect explicit plugin provider choices", pluginRuntime.ListRoles))
 	root.AddCommand(pluginListCommand(provider, "list", "List installations and their selected releases", pluginRuntime.ListPlugins))
+	root.AddCommand(pluginListCommand(provider, "backends", "See whether the programs of the enabled plugins run", pluginRuntime.ListBackends))
 	root.AddCommand(newPluginSearchCommand(provider))
 	root.AddCommand(newPluginAcquireCommand(), newPluginUploadCommand(provider))
 	root.AddCommand(
@@ -68,6 +71,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 		pluginRequestCommand(provider, "track", "Follow trusted catalog updates or set catalogId to null to stop tracking", "Exact Runtime request as JSON", pluginRuntime.SetPluginReleaseTracking),
 		pluginRequestCommand(provider, "configure", "Change inputs and enable or disable components of an exact selected release", "Exact Runtime request as JSON", pluginRuntime.ConfigurePlugin),
 		pluginRequestCommand(provider, "set-enabled", "Enable or disable an installation with an explicit enabled value", "Exact Runtime request as JSON", pluginRuntime.SetPluginEnablement),
+		pluginRequestCommand(provider, "restart", "Restart the program of an enabled plugin", "Exact Runtime request as JSON", pluginRuntime.RestartBackend),
 		pluginRequestCommand(provider, "uninstall", "Remove a disabled installation while retaining private data", "Exact Runtime request as JSON", pluginRuntime.UninstallPlugin),
 	)
 	return root

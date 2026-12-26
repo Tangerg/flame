@@ -158,21 +158,19 @@ const (
 )
 
 type PluginInstallation struct {
-	Management          PluginManagement            `json:"management"`
-	DistributionDigest  string                      `json:"distributionDigest,omitempty"`
-	ID                  string                      `json:"id"`
-	Version             string                      `json:"version"`
-	Source              PackageSource               `json:"source"`
-	Selected            ReleaseSummary              `json:"selected"`
-	Staged              *ReleaseSummary             `json:"staged,omitzero"`
-	FollowCatalogID     string                      `json:"followCatalogId,omitempty"`
-	Enabled             bool                        `json:"enabled"`
-	Presentation        PluginPresentation          `json:"presentation"`
-	Realization         PluginRealization           `json:"realization"`
-	UnavailableBackends []string                    `json:"unavailableBackends"`
-	Inputs              map[string]PluginInputState `json:"inputs"`
-	DisabledServers     []string                    `json:"disabledServers"`
-	DisabledSkills      []string                    `json:"disabledSkills"`
+	Management         PluginManagement            `json:"management"`
+	DistributionDigest string                      `json:"distributionDigest,omitempty"`
+	ID                 string                      `json:"id"`
+	Version            string                      `json:"version"`
+	Source             PackageSource               `json:"source"`
+	Selected           ReleaseSummary              `json:"selected"`
+	Staged             *ReleaseSummary             `json:"staged,omitzero"`
+	FollowCatalogID    string                      `json:"followCatalogId,omitempty"`
+	Enabled            bool                        `json:"enabled"`
+	Presentation       PluginPresentation          `json:"presentation"`
+	Realization        PluginRealization           `json:"realization"`
+	Inputs             map[string]PluginInputState `json:"inputs"`
+	DisabledSkills     []string                    `json:"disabledSkills"`
 }
 
 //flame:enum
@@ -187,8 +185,11 @@ const (
 type PluginRealization string
 
 const (
-	PluginRealizationAvailable   PluginRealization = "available"
+	PluginRealizationAvailable PluginRealization = "available"
+	// PluginRealizationUnavailable has lost files of its package.
 	PluginRealizationUnavailable PluginRealization = "unavailable"
+	// PluginRealizationUnsupported has a backend that cannot run on this host.
+	PluginRealizationUnsupported PluginRealization = "unsupported"
 )
 
 //flame:enum
@@ -285,25 +286,24 @@ type Asset struct {
 }
 
 type ReleaseDeclarations struct {
-	Assets        []Asset                   `json:"assets"`
-	Contributions []PluginContribution      `json:"contributions"`
-	Points        []PluginPoint             `json:"points"`
-	Values        []PluginPointValue        `json:"values"`
-	Components    []PluginClientComponent   `json:"components"`
-	TerminalViews []PluginTerminalView      `json:"terminalViews"`
-	Servers       []PluginServerDeclaration `json:"servers"`
-	Inputs        []PluginInput             `json:"inputs"`
-	Themes        []PluginTheme             `json:"themes"`
-	Locales       []PluginLocale            `json:"locales"`
-	Skills        []PluginSkill             `json:"skills"`
-	Diagnostics   []PluginDiagnostic        `json:"diagnostics"`
+	Assets        []Asset                 `json:"assets"`
+	Contributions []PluginContribution    `json:"contributions"`
+	Points        []PluginPoint           `json:"points"`
+	Values        []PluginPointValue      `json:"values"`
+	Components    []PluginClientComponent `json:"components"`
+	TerminalViews []PluginTerminalView    `json:"terminalViews"`
+	Backend       *PluginBackend          `json:"backend,omitzero"`
+	Inputs        []PluginInput           `json:"inputs"`
+	Themes        []PluginTheme           `json:"themes"`
+	Locales       []PluginLocale          `json:"locales"`
+	Skills        []PluginSkill           `json:"skills"`
+	Diagnostics   []PluginDiagnostic      `json:"diagnostics"`
 }
 
 type PluginRendererSelector struct {
-	Kind     extension.RendererSelectorKind `json:"kind"`
-	Name     string                         `json:"name,omitempty"`
-	ServerID string                         `json:"serverId,omitempty"`
-	Shape    extension.ResultShape          `json:"shape,omitzero"`
+	Kind  extension.RendererSelectorKind `json:"kind"`
+	Name  string                         `json:"name,omitempty"`
+	Shape extension.ResultShape          `json:"shape,omitzero"`
 }
 
 //flame:enum
@@ -314,19 +314,20 @@ const (
 	PluginBackendNode   PluginBackendRuntime = "node"
 )
 
-type PluginServerDeclaration struct {
-	ID       string               `json:"id"`
+// PluginBackend is the program that serves what a plugin contributes. OnDemand
+// starts it with its first use.
+type PluginBackend struct {
 	Runtime  PluginBackendRuntime `json:"runtime"`
 	Entry    string               `json:"entry"`
 	Args     []string             `json:"args"`
 	OnDemand bool                 `json:"onDemand"`
 }
+
 type PluginInput struct {
 	PluginLabel
 	ID       string `json:"id"`
 	Secret   bool   `json:"secret"`
 	Required bool   `json:"required"`
-	ServerID string `json:"serverId"`
 	Key      string `json:"key"`
 }
 
@@ -369,10 +370,10 @@ const (
 )
 
 type PluginSkill struct {
-	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
+
 type PluginDiagnostic struct {
 	Kind        PluginComponentType  `json:"kind"`
 	ComponentID string               `json:"componentId,omitempty"`
@@ -439,13 +440,11 @@ type ConfigurePluginRequest struct {
 	ReleaseID
 	Version string                `json:"version"`
 	Inputs  map[string]SecretEdit `json:"inputs,omitzero"`
-	Servers map[string]bool       `json:"servers,omitzero"`
 	Skills  map[string]bool       `json:"skills,omitzero"`
 }
 
 type PluginContribution struct {
 	ID           string              `json:"id"`
-	ServerID     string              `json:"serverId"`
 	Source       Source              `json:"source"`
 	Composition  string              `json:"composition"`
 	Scope        string              `json:"scope"`

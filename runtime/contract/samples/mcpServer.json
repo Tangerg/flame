@@ -1,8 +1,5 @@
 {
-  "id": "user:filesystem",
   "name": "filesystem",
-  "origin": "user",
-  "editable": true,
   "enabled": true,
   "version": "96da71c4-3799-4d48-b1de-49b04eb10099",
   "description": "Local filesystem access",

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -113,11 +112,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	digest := strings.Repeat("1", 64)
-	actor, err := operation.NewActor("00000000-0000-0000-0000-000000000001", digest, digest, "attachments")
-	if err != nil {
-		t.Fatal(err)
-	}
+	actor := delegateActor("00000000-0000-0000-0000-000000000001")
 	delegated := operation.WithActor(ctx, actor)
 	if _, err := first.Endpoint().ReadContent(delegated, upload.Value.Ref); !errors.Is(err, delivery.ErrContentGone) {
 		t.Fatalf("another principal could resolve the uploaded input: %v", err)

@@ -12,6 +12,5 @@ export {
   describeApprovalMode,
   describeApprovalModeGates,
   approvalSubjectValue,
-  describeApprovalRuleTool,
 } from "@/features/agent/presentation/approvalModes";
 export type { Rule } from "@/features/agent/application/approvalPolicyQueries";

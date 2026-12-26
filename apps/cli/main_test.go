@@ -125,7 +125,7 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 		t.Fatalf("refused interactive command opened the Runtime database: %v", err)
 	}
 
-	var remote runtimeclient.RemoteConfig
+	var remote runtimefixture.Service
 	if !t.Run("connected", func(t *testing.T) {
 		remote = runtimefixture.StartService(t, t.TempDir(), environment)
 		environment := append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
@@ -310,5 +310,5 @@ func startTestRuntime(t *testing.T, providerURL string) hostedTestRuntime {
 		"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-flash",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": providerURL,
 	}))
-	return hostedTestRuntime{remote: remote, workspace: workspace}
+	return hostedTestRuntime{remote: remote.RemoteConfig, workspace: workspace}
 }

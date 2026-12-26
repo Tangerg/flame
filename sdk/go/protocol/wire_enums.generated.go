@@ -67,6 +67,15 @@ func (AssetPurpose) wireEnumValues() []string {
 	}
 }
 
+func (BackendState) wireEnumValues() []string {
+	return []string{
+		string(BackendIdle),
+		string(BackendStarting),
+		string(BackendRunning),
+		string(BackendFailed),
+	}
+}
+
 func (BindingAvailability) wireEnumValues() []string {
 	return []string{
 		string(BindingAvailable),
@@ -446,13 +455,6 @@ func (MCPAuthorizationState) wireEnumValues() []string {
 	}
 }
 
-func (MCPOrigin) wireEnumValues() []string {
-	return []string{
-		string(MCPOriginUser),
-		string(MCPOriginInstallation),
-	}
-}
-
 func (MCPServerState) wireEnumValues() []string {
 	return []string{
 		string(MCPServerDisabled),
@@ -624,6 +626,7 @@ func (PluginRealization) wireEnumValues() []string {
 	return []string{
 		string(PluginRealizationAvailable),
 		string(PluginRealizationUnavailable),
+		string(PluginRealizationUnsupported),
 	}
 }
 
@@ -883,6 +886,7 @@ func (StartTargetKind) wireEnumValues() []string {
 func (ToolOrigin) wireEnumValues() []string {
 	return []string{
 		string(ToolBuiltin),
+		string(ToolPlugin),
 		string(ToolMCP),
 	}
 }
@@ -921,6 +925,7 @@ func (TopicName) wireEnumValues() []string {
 		string(TopicSkills),
 		string(TopicMCP),
 		string(TopicPlugins),
+		string(TopicBackends),
 		string(TopicComponents),
 		string(TopicBindings),
 		string(TopicContribution),

@@ -73,8 +73,7 @@ func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "sandbox"))
-	server := installedServerKey(installed.ID, "sandbox")
-	offered := r.awaitTools(server, toolCount(1))[0]
+	offered := r.awaitTools(installed.ID, toolCount(1))[0]
 	name.Store(offered.Name)
 	makeRequest := installedCapabilityRequests(t, installed, "sandbox-operations")
 	limits := pluginOutput[testsupport.SandboxLimitsV2Output](r, makeRequest(testsupport.SandboxLimitsV2Method, testsupport.SandboxLimitsV2Input{}), "")
@@ -98,7 +97,7 @@ func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 		t.Fatalf("Run %s did not retain its sandbox result: %+v", runID, original.Body.Tool)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	restored := r.must(delivery.ItemsGet, protocol.GetItemRequest{
 		SessionKey: protocol.SessionKey{SessionID: session.ID, HistoryID: session.HistoryID}, ItemID: original.ID,
 	}, "").(*protocol.Item)

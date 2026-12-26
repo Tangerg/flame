@@ -174,7 +174,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	if err := json.Unmarshal(data, &trajectory, json.RejectUnknownMembers(true)); err != nil {
 		t.Fatal(err)
 	}
-	if trajectory.Revision != protocol.TrajectoryRevision || trajectory.Format != "flame.trajectory" || trajectory.SessionKey != key || len(trajectory.Runs) != 2 || len(trajectory.Items) != 2 || len(trajectory.Calls) != 102 || len(trajectory.Entries) != 108 {
+	if trajectory.Revision != protocol.Version || trajectory.Format != "flame.trajectory" || trajectory.SessionKey != key || len(trajectory.Runs) != 2 || len(trajectory.Items) != 2 || len(trajectory.Calls) != 102 || len(trajectory.Entries) != 108 {
 		t.Fatalf("incomplete evidence: %d runs, %d items, %d calls, %d entries", len(trajectory.Runs), len(trajectory.Items), len(trajectory.Calls), len(trajectory.Entries))
 	}
 	for _, captured := range trajectory.Runs {

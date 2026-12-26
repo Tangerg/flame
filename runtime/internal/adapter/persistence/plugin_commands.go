@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -25,7 +24,6 @@ type storedPluginCommand struct {
 	Contribution   plugin.ContributionID   `json:"contribution"`
 	Contract       string                  `json:"contract"`
 	ContractDigest framevalue.Digest       `json:"contractDigest"`
-	Server         mcpserver.ServerName    `json:"server"`
 	Invocation     framecall.Invocation    `json:"invocation"`
 }
 
@@ -36,7 +34,7 @@ func (s storedPluginCommand) restore(id string, phase plugin.CommandPhase) (*plu
 			Installation: s.Installation, Release: s.Release, Contribution: s.Contribution,
 			Contract: s.Contract, ContractDigest: s.ContractDigest,
 		},
-		Server: s.Server, Invocation: s.Invocation, Phase: phase,
+		Invocation: s.Invocation, Phase: phase,
 	})
 }
 
@@ -79,7 +77,7 @@ func (s *pluginCommandStore) Add(ctx context.Context, command *plugin.Command) e
 			Method: record.Method, Input: record.Input,
 			Installation: record.Source.Installation, Release: record.Source.Release, Contribution: record.Source.Contribution,
 			Contract: record.Source.Contract, ContractDigest: record.Source.ContractDigest,
-			Server: record.Server, Invocation: record.Invocation,
+			Invocation: record.Invocation,
 		})
 		if err != nil {
 			return err

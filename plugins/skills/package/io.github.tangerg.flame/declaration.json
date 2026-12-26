@@ -19,13 +19,10 @@
     "fr": "Tire des Skills du travail passé et les utilise après votre approbation.",
     "de": "Leitet Skills aus früherer Arbeit ab und nutzt sie nach deiner Freigabe."
   },
-  "managedBackends": [
-    {
-      "id": "skills",
-      "runtime": "native",
-      "entry": "bin/skills"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/skills"
+  },
   "components": [
     {
       "id": "skills",
@@ -49,17 +46,14 @@
   "contributions": [
     {
       "id": "skills-provider",
-      "server": "skills",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "skills-learning",
-      "server": "skills",
       "contract": "io.github.tangerg.flame/contracts/maintenance.generated.json"
     },
     {
       "id": "skills-archive",
-      "server": "skills",
       "contract": "io.github.tangerg.flame/contracts/maintenance.generated.json"
     }
   ],

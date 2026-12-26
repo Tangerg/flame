@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -37,7 +36,6 @@ type invocationRestorer interface {
 // Runtime restores from its own records.
 type Host struct {
 	installations plugins.Store
-	packages      installedPackages
 	grants        *Grants
 	restore       invocationRestorer
 	ready         chan struct{}
@@ -46,11 +44,11 @@ type Host struct {
 	published     map[string]frame.Implementation
 }
 
-func NewHost(installations plugins.Store, packages installedPackages, grants *Grants, restore invocationRestorer) (*Host, error) {
-	if lo.IsNil(installations) || lo.IsNil(packages) || grants == nil || lo.IsNil(restore) {
-		return nil, errors.New("backend: host units require installations, packages, grants and invocation owner")
+func NewHost(installations plugins.Store, grants *Grants, restore invocationRestorer) (*Host, error) {
+	if lo.IsNil(installations) || grants == nil || lo.IsNil(restore) {
+		return nil, errors.New("backend: host units require installations, grants and invocation owner")
 	}
-	return &Host{installations: installations, packages: packages, grants: grants, restore: restore, ready: make(chan struct{})}, nil
+	return &Host{installations: installations, grants: grants, restore: restore, ready: make(chan struct{})}, nil
 }
 
 // Publish opens every host unit once Runtime serves its protocol. Published
@@ -84,17 +82,17 @@ func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.Expo
 		return nil, errors.New("backend: host service requires the admitted Frame binding")
 	}
 	binding := setup.Binding()
-	snapshot, server, err := currentSnapshot(ctx, h.installations, binding.Source, binding.Configuration, plugins.HostServer)
+	snapshot, err := currentSnapshot(ctx, h.installations, binding)
 	if err != nil {
 		return nil, err
 	}
-	actor, _, err := backendActor(h.packages, snapshot, server)
+	actor, err := backendActor(snapshot)
 	if err != nil {
 		return nil, err
 	}
 	exports := setup.Unit().Exports
 	served := hostService{host: h, actor: actor, backend: frame.UnitRef{
-		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: plugins.BackendUnit(server),
+		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: sdkbackend.UnitID,
 	}}
 	values := make([]frame.ExportValue, 0, len(exports))
 	for _, export := range exports {
@@ -115,34 +113,24 @@ func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.Expo
 	return values, nil
 }
 
-// backendActor is the Runtime identity of one backend of an installation's
+// backendActor is the Runtime identity of the backend of an installation's
 // selected release.
-func backendActor(packages installedPackages, snapshot plugin.Snapshot, name mcpserver.ServerName) (operation.Actor, mcpserver.Server, error) {
-	server, found, err := packages.Server(snapshot.Installation, snapshot.Selected, name)
+func backendActor(snapshot plugin.Snapshot) (operation.Actor, error) {
+	actor, err := operation.NewActor(snapshot.Installation.Dependency())
 	if err != nil {
-		return operation.Actor{}, mcpserver.Server{}, err
-	}
-	if !found {
-		return operation.Actor{}, mcpserver.Server{}, plugin.ErrUnavailable
-	}
-	release, authority, managed := server.Source.Release()
-	if !managed {
-		return operation.Actor{}, mcpserver.Server{}, plugin.ErrInvalid
-	}
-	actor, err := operation.NewActor(snapshot.Installation.ID().String(), release.String(), authority.String(), name.String())
-	if err != nil {
-		return operation.Actor{}, mcpserver.Server{}, err
+		return operation.Actor{}, err
 	}
 	for _, contribution := range snapshot.Selected.Declaration().Contributions {
-		if contribution.Server == name && contribution.Background {
-			contract, err := plugincontract.ParseCapability(contribution.Contract.Bytes())
-			if err != nil {
-				return operation.Actor{}, mcpserver.Server{}, err
-			}
-			actor = actor.WithBackgroundGrant(contribution.ID, contract.Config().Reference, contribution.Contract.Digest())
+		if !contribution.Background {
+			continue
 		}
+		contract, err := plugincontract.ParseCapability(contribution.Contract.Bytes())
+		if err != nil {
+			return operation.Actor{}, err
+		}
+		actor = actor.WithBackgroundGrant(contribution.ID, contract.Config().Reference, contribution.Contract.Digest())
 	}
-	return actor, server, nil
+	return actor, nil
 }
 
 type hostService struct {

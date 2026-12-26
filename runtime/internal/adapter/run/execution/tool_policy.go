@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -67,17 +66,16 @@ func (t *ToolAuthorizer) AuthorizeTool(
 	case approval.GatePass:
 		return allowTool(), nil
 	case approval.GateDeny:
-		return denyTool(approvalDenialMessage(plan.Denial(), request.Tool.PublishedName(request.QualifiedName))), nil
+		return denyTool(approvalDenialMessage(plan.Denial(), request.Name)), nil
 	case approval.GatePrompt, approval.GateReview:
 		prompt := runs.ApprovalPrompt{
-			CallID:            request.CallID,
-			Tool:              request.Tool,
-			Title:             request.Title,
-			QualifiedName:     request.QualifiedName,
-			SourceFingerprint: request.SourceFingerprint,
-			InputSchema:       request.InputSchema,
-			Arguments:         request.Arguments,
-			Cause:             plan.PromptCause(),
+			CallID:      request.CallID,
+			Tool:        request.Tool,
+			Name:        request.Name,
+			Title:       request.Title,
+			InputSchema: request.InputSchema,
+			Arguments:   request.Arguments,
+			Cause:       plan.PromptCause(),
 		}
 		return ToolAuthorizationDecision{approval: &prompt}, nil
 	default:
@@ -92,7 +90,7 @@ func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequ
 	}
 	plan := (approval.ToolCallInput{
 		Mode:                   mode,
-		Tool:                   request.Tool,
+		Tool:                   request.Tool.Ref,
 		RequireApproval:        request.RequireApproval,
 		FileMutation:           request.FileMutation,
 		Arguments:              request.Arguments,
@@ -101,33 +99,27 @@ func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequ
 	if plan.Action() == approval.GateDeny {
 		return plan, nil
 	}
-	subject, err := request.Tool.ApprovalSubject(request.Arguments)
+	subject, err := request.Tool.Ref.ApprovalSubject(request.Arguments)
 	if err != nil {
 		return approval.ToolCallPlan{}, fmt.Errorf("execution: derive tool approval subject: %w", err)
 	}
-	return t.remembered(ctx, plan, approval.Query{
-		SessionID: request.SessionID,
-		Tool:      request.Tool, SourceFingerprint: request.SourceFingerprint, Subject: subject,
-	})
+	return t.remembered(ctx, plan, approval.Query{SessionID: request.SessionID, Tool: request.Tool, Subject: subject})
 }
 
 // AsksForTool reports whether every call of a Tool would ask the user under the
 // Session's mode and remembered rules. A Tool whose remembered rules key on its
 // arguments is assumed to ask, because a script declares Tools before it knows
 // their arguments.
-func (t *ToolAuthorizer) AsksForTool(ctx context.Context, scope ToolApprovalScope) (bool, error) {
-	mode, err := t.policy.Mode(ctx, scope.SessionID)
+func (t *ToolAuthorizer) AsksForTool(ctx context.Context, sessionID identity.SessionID, offered tool.Identity) (bool, error) {
+	mode, err := t.policy.Mode(ctx, sessionID)
 	if err != nil {
 		return false, fmt.Errorf("execution: read Tool approval mode: %w", err)
 	}
-	plan := (approval.ToolCallInput{Mode: mode, Tool: scope.Tool, FileMutation: tool.FileMutationNone}).Plan()
+	plan := (approval.ToolCallInput{Mode: mode, Tool: offered.Ref, FileMutation: tool.FileMutationNone}).Plan()
 	if plan.Action() != approval.GatePrompt {
 		return false, nil
 	}
-	plan, err = t.remembered(ctx, plan, approval.Query{
-		SessionID: scope.SessionID,
-		Tool:      scope.Tool, SourceFingerprint: scope.SourceFingerprint,
-	})
+	plan, err = t.remembered(ctx, plan, approval.Query{SessionID: sessionID, Tool: offered})
 	if err != nil {
 		return false, err
 	}
@@ -150,17 +142,11 @@ func (t *ToolAuthorizer) remembered(ctx context.Context, plan approval.ToolCallP
 }
 
 func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
-	if request.QualifiedName && request.Tool.Kind() != tool.MCPKind {
-		return errors.New("execution: qualified name requires a remote tool")
-	}
-	if err := request.Tool.ValidateFingerprint(request.SourceFingerprint); err != nil {
+	if err := request.Tool.Validate(); err != nil {
 		return err
 	}
 	if err := request.SessionID.Validate(); err != nil {
 		return err
-	}
-	if err := session.ValidateWorkspacePath(request.WorkspaceCWD); err != nil {
-		return fmt.Errorf("execution: Tool authorization workspace: %w", err)
 	}
 	if request.CallID == "" || request.CallID != strings.TrimSpace(request.CallID) {
 		return errors.New("execution: Tool authorization CallID is required without surrounding whitespace")

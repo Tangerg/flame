@@ -17,7 +17,7 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "feedback"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
+	r.awaitBackend(installed.ID, protocol.BackendIdle)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("new-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Review this reply", fixtureCommandKey("feedback-run"))
 	items, err := r.api.query[*protocol.Page[protocol.Item]](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: runID, Order: protocol.ItemOrderAsc})
@@ -40,7 +40,7 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	if res := r.Endpoint().Invoke(t.Context(), "feedback.record", stale, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("stale")}); res.Failure == nil {
 		t.Fatal("action silently rebound to a different release")
 	}
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
+	r.awaitBackend(installed.ID, protocol.BackendIdle)
 	read := protocol.ListTrajectoryRequest{SessionKey: session.Key(), RunID: runID, PageQuery: protocol.PageQuery{Limit: new(1)}}
 	first, err := r.api.query[*protocol.Page[protocol.Trace]](t.Context(), "trajectory.list", read)
 	if err != nil || first.NextCursor == "" || first.Data[0].ItemID == target.ID {
@@ -74,7 +74,7 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	correction.Span = &protocol.Span{StartLine: 1, StartColumn: 1, EndLine: 1, EndColumn: 2}
 	second := r.must("feedback.record", correction, fixtureCommandKey("correct")).(*protocol.Annotation)
 	r.mustFail("feedback.record", correction, fixtureCommandKey("repeat-correction"), protocol.ErrSourceChanged)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	invalid := in
 	invalid.Payload = []byte(`{"criteria":{"traceability":"unknown"}}`)
 	for range 2 {

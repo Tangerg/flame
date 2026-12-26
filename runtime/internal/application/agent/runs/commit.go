@@ -6,13 +6,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	corechat "github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -70,7 +71,7 @@ func (t ToolInvocationState) String() string {
 type ToolInvocationCommit struct {
 	ToolAttempt
 	Publication *ResultPublication
-	Caller      *plugin.ToolCaller
+	Caller      *framecall.Invocation
 }
 
 // The model's own call ID and the effect class travel with the attempt, so a
@@ -102,11 +103,11 @@ func (t ToolInvocationCommit) Validate() error {
 		if t.State != ToolInvocationStarted {
 			return errors.New("runs: only Tool dispatch admission may capture a caller")
 		}
-		if err := t.Caller.Validate(); err != nil {
+		if err := extension.ValidateInvocation(*t.Caller); err != nil {
 			return err
 		}
-		if t.Caller.Snapshot().Invocation.ID != t.CallID {
-			return plugin.ErrCommandConflict
+		if t.Caller.ID != t.CallID {
+			return errors.New("runs: Tool invocation names another caller")
 		}
 	}
 	return t.ToolAttempt.Validate()

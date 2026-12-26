@@ -19,23 +19,26 @@ import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeG
 import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
-import { VISUAL_CONTEXT_TOKENS, VISUAL_COMPONENT_INSTALLATION } from "./agentFixtureFacts";
+import {
+  VISUAL_COMPONENT_INSTALLATION,
+  VISUAL_CONTEXT_TOKENS,
+  VISUAL_MEMORY_INSTALLATION,
+} from "./agentFixtureFacts";
 import { GENUI_REPORT } from "./genuiReport";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
 
-function installedSource(server: string, name: string) {
-  const source: ToolID = {
-    origin: "mcp",
-    name,
-    serverId: `installation:${VISUAL_COMPONENT_INSTALLATION}:${server}`,
-    version: "mcp/1",
-    fingerprint: "1".repeat(64),
-  };
-  return { modelName: `${server}_${name}`, source };
-}
+const pluginTool = (
+  name: string,
+  installationId: string = VISUAL_COMPONENT_INSTALLATION,
+): ToolID => ({
+  origin: "plugin",
+  installationId,
+  name,
+  fingerprint: "1".repeat(64),
+});
 
-type FixtureTool = BuiltinToolName | ReturnType<typeof installedSource>;
+type FixtureTool = BuiltinToolName | ToolID;
 
 const SESSION_ID = "ses_visual";
 export const VISUAL_HISTORY_ID = "visual-history";
@@ -99,8 +102,8 @@ export function toolBody(
 ): Extract<ItemBody, { type: "tool" }> {
   const identity: ToolID =
     typeof tool === "string"
-      ? { origin: "builtin", name: tool, version: "builtin/1", fingerprint: "2".repeat(64) }
-      : tool.source;
+      ? { origin: "builtin", name: tool, fingerprint: "2".repeat(64) }
+      : tool;
   const { command, path } = fields.arguments;
   return {
     type: "tool",
@@ -342,6 +345,16 @@ const PENDING_APPROVAL_TOOL: Item = {
   }),
 };
 
+const PENDING_PLUGIN_TOOL: Item = {
+  ...PENDING_APPROVAL_TOOL,
+  body: {
+    ...toolBody(pluginTool("memory_add", VISUAL_MEMORY_INSTALLATION), {
+      arguments: { content: "The race detector must pass before a release.", kind: "fact" },
+    }),
+    title: "Remember",
+  },
+};
+
 function settledTool(
   id: string,
   tool: FixtureTool,
@@ -372,7 +385,7 @@ const GLOB_CALL = settledTool(
 
 const MEMORY_CALL = settledTool(
   "item_search_memory",
-  installedSource("memory", "search"),
+  pluginTool("memory_search"),
   { query: "compaction cutpoint" },
   [
     "1. The compaction cutpoint is chosen by the Runtime, never by the client.",
@@ -396,7 +409,7 @@ const TOOL_SEARCH_CALL = settledTool(
 
 const WEB_SEARCH_CALL = settledTool(
   "item_remote_web_search",
-  installedSource("web", "search"),
+  pluginTool("web_search"),
   { query: "sqlite wal checkpoint starvation" },
   JSON.stringify({
     query: "sqlite wal checkpoint starvation",
@@ -430,28 +443,28 @@ const WEB_PAGE_FINAL = capturedWebPage(2);
 
 const WEB_FETCH_CALL = settledTool(
   "item_remote_web_fetch",
-  installedSource("web", "fetch"),
+  pluginTool("web_fetch"),
   { url: WEB_PAGE_FIRST.url, format: "markdown" },
   JSON.stringify(WEB_PAGE_FIRST),
 );
 
 const WEB_BROWSE_MIDDLE_CALL = settledTool(
   "item_remote_web_browse_middle",
-  installedSource("web", "read_page"),
+  pluginTool("web_read_page"),
   { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8192, limit: 128 },
   JSON.stringify(WEB_PAGE_MIDDLE),
 );
 
 const WEB_BROWSE_FINAL_CALL = settledTool(
   "item_remote_web_browse_final",
-  installedSource("web", "read_page"),
+  pluginTool("web_read_page"),
   { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8320, limit: 8192 },
   JSON.stringify(WEB_PAGE_FINAL),
 );
 
 const HTTP_CALL = settledTool(
   "item_remote_http",
-  installedSource("web", "request"),
+  pluginTool("web_request"),
   { method: "GET", url: "http://127.0.0.1:17171/health/ready" },
   JSON.stringify({
     status: 200,
@@ -468,7 +481,7 @@ const HTTP_CALL = settledTool(
 
 const SCHEDULES_CALL = settledTool(
   "item_remote_schedules",
-  installedSource("schedules", "list"),
+  pluginTool("schedules_list"),
   {},
   JSON.stringify({
     rows: [
@@ -648,7 +661,7 @@ const READ_SHELL_CALL = settledTool(
 
 const LSP_CALL = settledTool(
   "item_agentic_lsp",
-  installedSource("codeintel", "lsp"),
+  pluginTool("codeintel_lsp"),
   { operation: "references", path: "runtime/internal/session/store.go", line: 214, character: 6 },
   [
     "runtime/internal/session/store.go:214:6",
@@ -659,7 +672,7 @@ const LSP_CALL = settledTool(
 
 const WORKSPACE_INSPECTION_CALL = settledTool(
   "item_agentic_inspect_workspace",
-  installedSource("inspect", "workspace"),
+  pluginTool("inspect_workspace"),
   {
     workspace: {
       root: `/Users/visual/Flame workspaces/${"application-boundary-".repeat(12)}review`,
@@ -1541,18 +1554,18 @@ function approval(value: Item): Request {
     ...request(value.id, value.runId, value.createdAt),
     kind: "approval",
     options: {
-      editablePaths: ["/command"],
+      editablePaths: Object.keys(args as object).map((name) => `/${name}`),
       remember: [],
       proposal: {
         tool,
         title,
         targetLabel: target,
-        target: { type: "command", id: target },
         arguments: args,
-        schema: { type: "object" },
-        effects: ["command"],
         digest: "5".repeat(64),
-        risk: { level: "high", reversible: false, reasons: ["workspaceCommand"] },
+        risk: {
+          level: "high",
+          reasons: [tool.origin === "builtin" ? "workspaceCommand" : "externalTool"],
+        },
       },
     },
   };
@@ -1814,6 +1827,11 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     runs: [run("waiting")],
     items: [PROMPT, COMMENTARY_RESPONSE, PENDING_APPROVAL_TOOL],
     requests: [approval(PENDING_APPROVAL_TOOL)],
+  },
+  "waiting-plugin": {
+    runs: [run("waiting")],
+    items: [PROMPT, COMMENTARY_RESPONSE, PENDING_PLUGIN_TOOL],
+    requests: [approval(PENDING_PLUGIN_TOOL)],
   },
   "question-multi": {
     runs: [run("waiting")],
@@ -2214,7 +2232,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       NARRATIVE_COMPACTION,
       narrativeTool(
         "item_n_search",
-        installedSource("web", "search"),
+        pluginTool("web_search"),
         { query: "stripe idempotency key retry" },
         {
           results: [

@@ -63,7 +63,7 @@ func (s ContributionSource) Active(snapshot Snapshot) (Contribution, error) {
 	if err != nil {
 		return Contribution{}, err
 	}
-	if !snapshot.Installation.ServerEnabled(declared.Server) {
+	if !snapshot.Installation.Enabled() {
 		return Contribution{}, Disabled.Require(snapshot.Selected.Label().Title)
 	}
 	return declared, nil

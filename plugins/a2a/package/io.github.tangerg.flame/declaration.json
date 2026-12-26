@@ -19,13 +19,10 @@
     "fr": "Confie des tâches à des agents d’autres serveurs par le protocole A2A.",
     "de": "Übergibt Aufgaben über das A2A-Protokoll an Agenten auf anderen Servern."
   },
-  "managedBackends": [
-    {
-      "id": "a2a",
-      "runtime": "native",
-      "entry": "bin/a2a"
-    }
-  ],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/a2a"
+  },
   "inputs": [
     {
       "id": "agents",
@@ -49,7 +46,6 @@
         "fr": "Une liste JSON. Chaque agent a besoin de « name » et de « cardUrl », l’adresse de son Agent Card.",
         "de": "Eine JSON-Liste. Jeder Agent braucht „name“ und „cardUrl“, die Adresse seiner Agent Card."
       },
-      "server": "a2a",
       "key": "A2A_AGENTS",
       "secret": true,
       "required": false
@@ -58,7 +54,6 @@
   "contributions": [
     {
       "id": "remote-agents",
-      "server": "a2a",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ]

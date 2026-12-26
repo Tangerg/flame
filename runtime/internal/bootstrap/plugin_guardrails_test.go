@@ -46,7 +46,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "guardrails"))
-	requireDisconnectedBackend(t, r, installed.ID)
+	r.requireIdleBackend(installed.ID)
 	makeRequest := installedCapabilityRequests(t, installed, "guardrails-policy")
 	request := makeRequest(testsupport.GuardrailsReplacePolicyV1Method, testsupport.GuardrailsReplacePolicyV1Input{
 		ExpectedRevision: generatedNumber(t, "1"), Phrases: []string{protected},
@@ -55,7 +55,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 		t.Fatal("policy response disclosed the protected phrase")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	requireDisconnectedBackend(t, r, installed.ID)
+	r.requireIdleBackend(installed.ID)
 	contract, err := pluginsdk.ModelInputContract()
 	if err != nil {
 		t.Fatal(err)
@@ -107,5 +107,5 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if protectedCalls.Load() != 0 || publicCalls.Load() != 0 || processedCalls.Load() == 0 {
 		t.Fatalf("provider admission: protected=%d original=%d transformed=%d", protectedCalls.Load(), publicCalls.Load(), processedCalls.Load())
 	}
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 }

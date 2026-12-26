@@ -22,43 +22,17 @@ var themeColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 func ThemeColorPattern() string { return themeColor.String() }
 
 const (
-	maxServers     = 64
 	maxInputs      = 64
 	maxThemes      = 32
 	maxDiagnostics = 1024
 )
 
-type BackendRuntime string
-
-const (
-	Native BackendRuntime = "native"
-	Node   BackendRuntime = "node"
-)
-
-// Target is a host that a package was built for.
-type Target struct {
-	OS   string
-	Arch string
-}
-
-type Server struct {
-	Name     mcpserver.ServerName
-	Runtime  BackendRuntime
-	Entry    string
-	Args     []string
-	OnDemand bool
-	// Targets come from the release inventory. An authored declaration has none.
-	Targets []Target
-}
-
-func (s Server) RunsOn(host Target) bool { return slices.Contains(s.Targets, host) }
-
+// Input is a setting that the backend reads from the variable Key.
 type Input struct {
 	Label    Label
 	ID       string
 	Secret   bool
 	Required bool
-	Server   mcpserver.ServerName
 	Key      string
 }
 
@@ -108,7 +82,7 @@ type Declaration struct {
 	Name          string
 	Version       string
 	Label         Label
-	Servers       []Server
+	Backend       *Backend
 	Contributions []Contribution
 	Points        []Point
 	PointValues   []PointValue
@@ -130,7 +104,9 @@ func (d Declaration) clone() Declaration {
 	for i := range d.Components {
 		d.Components[i] = d.Components[i].clone()
 	}
-	d.Servers = cloneServers(d.Servers)
+	if d.Backend != nil {
+		d.Backend = new(d.Backend.clone())
+	}
 	d.Contributions = slices.Clone(d.Contributions)
 	for index := range d.Contributions {
 		d.Contributions[index] = d.Contributions[index].clone()
@@ -148,20 +124,6 @@ func (d Declaration) clone() Declaration {
 	d.Skills = slices.Clone(d.Skills)
 	d.Diagnostics = slices.Clone(d.Diagnostics)
 	return d
-}
-
-func cloneServers(servers []Server) []Server {
-	result := slices.Clone(servers)
-	for index := range result {
-		result[index] = result[index].clone()
-	}
-	return result
-}
-
-func (s Server) clone() Server {
-	s.Args = slices.Clone(s.Args)
-	s.Targets = slices.Clone(s.Targets)
-	return s
 }
 
 type Release struct {
@@ -189,10 +151,14 @@ func NewRelease(digest framevalue.Digest, declaration Declaration) (Release, err
 	if declaration.Isolated {
 		builder.RequireIsolation()
 	}
+	if declaration.Backend != nil {
+		if err := builder.AdmitBackend(*declaration.Backend); err != nil {
+			return Release{}, err
+		}
+	}
 	// Later entries resolve earlier ones: a terminal view names a contribution,
-	// which names a server.
+	// which the backend serves.
 	for _, admit := range []func() error{
-		func() error { return admitEach(declaration.Servers, builder.AdmitServer) },
 		func() error { return admitEach(declaration.Contributions, builder.AdmitContribution) },
 		func() error { return admitEach(declaration.Points, builder.AdmitPoint) },
 		func() error { return admitEach(declaration.PointValues, builder.AdmitPointValue) },
@@ -223,16 +189,6 @@ func (r Release) Declaration() Declaration { return r.declaration.clone() }
 func (r Release) Isolated() bool { return r.declaration.Isolated }
 func (r Release) Label() Label   { return r.declaration.Label.clone().Titled(r.declaration.Name) }
 
-func (r Release) Servers() []Server { return cloneServers(r.declaration.Servers) }
-
-func (r Release) Server(name mcpserver.ServerName) (Server, bool) {
-	index := slices.IndexFunc(r.declaration.Servers, func(server Server) bool { return server.Name == name })
-	if index < 0 {
-		return Server{}, false
-	}
-	return r.declaration.Servers[index].clone(), true
-}
-
 func (r Release) Asset(component ContributionID, path string) (Asset, bool) {
 	index := slices.IndexFunc(r.declaration.Assets, func(asset Asset) bool {
 		return asset.Path == path && asset.ComponentID == component.String()
@@ -257,14 +213,14 @@ func (r Release) declaresSkill(name string) bool {
 
 type Builder struct {
 	declaration Declaration
-	bindings    map[inputSlot]bool
+	variables   map[string]bool
 }
 
 func NewBuilder(name, version string) (*Builder, error) {
 	if !packagefile.ValidName(name) {
 		return nil, fmt.Errorf("%w: package name", ErrInvalid)
 	}
-	return &Builder{declaration: Declaration{Name: name, Version: version}, bindings: map[inputSlot]bool{}}, nil
+	return &Builder{declaration: Declaration{Name: name, Version: version}, variables: map[string]bool{}}, nil
 }
 
 func (b *Builder) RequireIsolation() { b.declaration.Isolated = true }
@@ -283,58 +239,27 @@ func (b *Builder) Report(diagnostic Diagnostic) {
 	b.declaration.Diagnostics = append(b.declaration.Diagnostics, diagnostic)
 }
 
-func (b *Builder) AdmitServer(server Server) error {
-	if len(b.declaration.Servers) >= maxServers {
-		return refuse(DiagnosticComponentLimit, "server capacity")
-	}
-	if _, found := b.release().Server(server.Name); found {
-		return refuse(DiagnosticInvalidDeclaration, "duplicate server %q", server.Name.String())
-	}
-	if err := server.validate(); err != nil {
-		return &Refusal{Code: DiagnosticInvalidDeclaration, cause: fmt.Errorf("server %q: %w", server.Name.String(), err)}
-	}
-	b.declaration.Servers = append(b.declaration.Servers, server.clone())
-	return nil
-}
-
-func (b *Builder) DeferServer(name mcpserver.ServerName) error {
-	for index := range b.declaration.Servers {
-		server := &b.declaration.Servers[index]
-		if server.Name != name {
-			continue
-		}
-		if server.OnDemand {
-			return refuse(DiagnosticInvalidDeclaration, "server %q is already on demand", name)
-		}
-		server.OnDemand = true
-		return nil
-	}
-	return refuse(DiagnosticInvalidDependencies, "on-demand server %q is not declared", name)
-}
-
 func (b *Builder) AdmitInput(input Input) error {
 	if len(b.declaration.Inputs) >= maxInputs {
 		return refuse(DiagnosticComponentLimit, "input capacity")
 	}
-	release := b.release()
-	if _, found := release.input(input.ID); found || !identity.ValidDeclarationID(input.ID) {
+	if _, found := b.release().input(input.ID); found || !identity.ValidDeclarationID(input.ID) {
 		return refuse(DiagnosticInvalidDeclaration, "input identity %q", input.ID)
 	}
-	server, found := release.Server(input.Server)
-	if !found {
-		return refuse(DiagnosticInvalidDependencies, "input %q references an unknown server", input.ID)
+	if b.declaration.Backend == nil {
+		return refuse(DiagnosticInvalidDependencies, "input %q has no backend that reads it", input.ID)
 	}
 	if !input.Label.valid() {
 		return refuse(DiagnosticInvalidDeclaration, "input %q label", input.ID)
 	}
-	binding, err := input.binding(server)
+	variable, err := input.variable(b.declaration.Backend.Runtime)
 	if err != nil {
 		return err
 	}
-	if b.bindings[binding] {
-		return refuse(DiagnosticInvalidDeclaration, "input %q duplicates a configuration binding", input.ID)
+	if b.variables[variable] {
+		return refuse(DiagnosticInvalidDeclaration, "input %q sets a variable that another one sets", input.ID)
 	}
-	b.bindings[binding] = true
+	b.variables[variable] = true
 	input.Label = input.Label.clone()
 	b.declaration.Inputs = append(b.declaration.Inputs, input)
 	return nil
@@ -388,10 +313,8 @@ func (b *Builder) Release(digest framevalue.Digest) (Release, error) {
 			return Release{}, fmt.Errorf("%w: component %q has no admitted module profile", ErrInvalid, component.ID)
 		}
 	}
-	for _, server := range declaration.Servers {
-		if len(server.Targets) == 0 {
-			return Release{}, fmt.Errorf("%w: backend %q has no process entry", ErrInvalid, server.Name.String())
-		}
+	if declaration.Backend != nil && len(declaration.Backend.Targets) == 0 {
+		return Release{}, fmt.Errorf("%w: the backend has no process entry", ErrInvalid)
 	}
 	return Release{digest: digest, declaration: declaration}, nil
 }
@@ -422,49 +345,23 @@ func (b *Builder) Declaration() (Declaration, error) {
 
 func (b *Builder) release() Release { return Release{declaration: b.declaration} }
 
-type inputSlot struct {
-	server mcpserver.ServerName
-	key    string
-}
-
 func (i Input) takesSameValue(other Input) bool {
-	return i.ID == other.ID && i.Secret == other.Secret && i.Server == other.Server && i.Key == other.Key
+	return i.ID == other.ID && i.Secret == other.Secret && i.Key == other.Key
 }
 
-func (i Input) binding(server Server) (inputSlot, error) {
+// variable names what the input sets. Some hosts ignore the case of a variable.
+func (i Input) variable(runtime BackendRuntime) (string, error) {
 	if err := mcpserver.ValidateEnvironment(map[string]string{i.Key: ""}); err != nil {
-		return inputSlot{}, &Refusal{Code: DiagnosticInvalidDeclaration, cause: fmt.Errorf("input %q: %w", i.ID, err)}
+		return "", &Refusal{Code: DiagnosticInvalidDeclaration, cause: fmt.Errorf("input %q: %w", i.ID, err)}
 	}
 	key := strings.ToUpper(i.Key)
 	switch key {
-	case process.RootVariable, process.DataVariable:
-		return inputSlot{}, refuse(DiagnosticInvalidDeclaration, "input %q replaces the plugin directory", i.ID)
+	case process.NameVariable, process.RootVariable, process.DataVariable:
+		return "", refuse(DiagnosticInvalidDeclaration, "input %q replaces what Runtime tells the plugin", i.ID)
 	case "NODE_OPTIONS", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE":
-		if server.Runtime == Node {
-			return inputSlot{}, refuse(DiagnosticInvalidDependencies, "input %q replaces managed node launch policy", i.ID)
+		if runtime == Node {
+			return "", refuse(DiagnosticInvalidDependencies, "input %q replaces managed node launch policy", i.ID)
 		}
 	}
-	return inputSlot{server: i.Server, key: key}, nil
-}
-
-func (s Server) validate() error {
-	if err := s.Name.Validate(); err != nil {
-		return fmt.Errorf("%w: local server identity: %w", ErrInvalid, err)
-	}
-	if !ValidResourcePath(s.Entry) {
-		return fmt.Errorf("%w: backend entry must be a package resource", ErrInvalid)
-	}
-	switch s.Runtime {
-	case Native:
-		if err := mcpserver.ValidateArguments(s.Args); err != nil {
-			return fmt.Errorf("%w: backend arguments: %w", ErrInvalid, err)
-		}
-	case Node:
-		if !strings.HasSuffix(s.Entry, ".mjs") || s.Args != nil {
-			return fmt.Errorf("%w: managed node backend requires one ESM entry without arguments", ErrInvalid)
-		}
-	default:
-		return fmt.Errorf("%w: unknown backend runtime %q", ErrInvalid, s.Runtime)
-	}
-	return nil
+	return key, nil
 }

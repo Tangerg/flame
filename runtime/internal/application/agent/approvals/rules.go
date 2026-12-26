@@ -2,7 +2,6 @@ package approvals
 
 import (
 	"context"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -19,8 +18,7 @@ type SessionLookup interface {
 type RuleChange struct {
 	// Replaces is zero for a rule about calls that none covers yet.
 	Replaces  approval.RuleTarget
-	Tool      tool.Ref
-	Authority framevalue.Digest
+	Tool      tool.Identity
 	Scope     approval.RuleScope
 	ExpiresAt time.Time
 	Subject   approval.Subject

@@ -1537,7 +1537,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	hosted := hostedTestRuntime{workspace: dir, remote: runtimefixture.StartService(t, dir, terminalTestEnvironment(t, map[string]string{
 		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": provider.URL,
-	}))}
+	})).RemoteConfig}
 	pixel, err := base64.StdEncoding.DecodeString(transparentPixel)
 	if err != nil {
 		t.Fatal(err)

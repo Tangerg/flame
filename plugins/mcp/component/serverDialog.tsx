@@ -26,7 +26,7 @@ import {
 } from "./connectionFields";
 import { MCPServerEdit, type MCPServerFields } from "./draft";
 import { CommandFeedback } from "./feedback";
-import { editorKey, type MCPSettings } from "./settings";
+import { ADD, type MCPSettings, serverKey } from "./settings";
 
 const SECOND = 1000;
 
@@ -56,7 +56,7 @@ export function ServerDialog({
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const [attempted, setAttempted] = useState(false);
-  const key = editorKey(server?.id);
+  const key = server ? serverKey(server.name) : ADD;
   const edit = state.drafts.get(key) ?? MCPServerEdit.of(server);
   const { fields, problems } = edit;
   const isBusy = settings.busy(key);

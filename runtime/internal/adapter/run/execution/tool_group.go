@@ -14,7 +14,7 @@ type interactionToolGroup struct {
 	manifest  toolset.Manifest
 	entries   []interaction.ToolEntry
 	authority string
-	observed  map[domaintool.Ref]*observedInteractionTool
+	observed  map[domaintool.Identity]*observedInteractionTool
 }
 
 func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest, session *interactionSession, start runs.RootExecutionStart) (interactionToolGroup, error) {

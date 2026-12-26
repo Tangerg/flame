@@ -71,7 +71,7 @@ func installACP(t *testing.T, cwd, setting, value string) *acpHost {
 		Inputs: map[string]protocol.SecretEdit{setting: {Op: protocol.SecretSet, Value: &value}},
 	}, "configure-acp-registry")
 	r.must(delivery.PluginsSetEnablement, r.enablement(installation.ID, true), fixtureCommandKey("enable-acp-registry"))
-	waitCallContributorState(t, r, installation.ID, protocol.MCPServerReady)
+	r.awaitBackend(installation.ID, protocol.BackendRunning)
 	for _, contribution := range installation.Details.Contributions {
 		if contribution.ID == "native-sessions" {
 			request := installedCapabilityRequests(t, installation, contribution.ID)
@@ -85,7 +85,7 @@ func installACP(t *testing.T, cwd, setting, value string) *acpHost {
 func (h *acpHost) restart() {
 	h.t.Helper()
 	h.poMCPRuntime = reopenPluginRuntime(h.t, h.poMCPRuntime, &h.cfg)
-	waitCallContributorState(h.t, h.poMCPRuntime, h.installationID, protocol.MCPServerReady)
+	h.awaitBackend(h.installationID, protocol.BackendRunning)
 }
 
 func (h *acpHost) invoke(method, key string, input any) *protocol.PluginOutput {

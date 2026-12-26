@@ -14,11 +14,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 )
 
-func Main(name string, serve func(ctx context.Context, dataDirectory string) error) {
-	// All backends of a Runtime write to one log.
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)).With("backend", name))
+func Main(serve func(ctx context.Context, dataDirectory string) error) {
+	// The backends of all plugins write to one log.
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)).With("plugin", os.Getenv(process.NameVariable)))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, name, serve)
+	err := run(ctx, serve)
 	stop()
 	if err != nil {
 		slog.Error("the backend stopped", "error", err)
@@ -26,10 +26,10 @@ func Main(name string, serve func(ctx context.Context, dataDirectory string) err
 	}
 }
 
-func run(ctx context.Context, name string, serve func(context.Context, string) error) (err error) {
+func run(ctx context.Context, serve func(context.Context, string) error) (err error) {
 	data := os.Getenv(process.DataVariable)
 	if !filepath.IsAbs(data) {
-		return fmt.Errorf("%s: %s must be absolute", name, process.DataVariable)
+		return fmt.Errorf("backend: %s must be absolute", process.DataVariable)
 	}
 	lease, err := filesystem.AcquireDirectoryLease(ctx, data)
 	if err != nil {

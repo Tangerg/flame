@@ -76,14 +76,14 @@ type RendererSelectorKind string
 
 const (
 	RendererBuiltInTool   RendererSelectorKind = "builtInTool"
-	RendererMCPTool       RendererSelectorKind = "mcpTool"
+	RendererPluginTool    RendererSelectorKind = "pluginTool"
 	RendererResultShape   RendererSelectorKind = "resultShape"
 	RendererFileExtension RendererSelectorKind = "fileExtension"
 	RendererMarkdownFence RendererSelectorKind = "markdownFence"
 )
 
 func (RendererSelectorKind) Values() []string {
-	return []string{string(RendererBuiltInTool), string(RendererMCPTool), string(RendererResultShape), string(RendererFileExtension), string(RendererMarkdownFence)}
+	return []string{string(RendererBuiltInTool), string(RendererPluginTool), string(RendererResultShape), string(RendererFileExtension), string(RendererMarkdownFence)}
 }
 
 type ResultShape string

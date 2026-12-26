@@ -19,23 +19,18 @@
     "fr": "Choisit le modèle de chaque appel selon vos règles.",
     "de": "Wählt nach deinen Regeln für jeden Aufruf das Modell."
   },
-  "managedBackends": [
-    {
-      "id": "modelrouter",
-      "runtime": "native",
-      "entry": "bin/modelrouter"
-    }
-  ],
-  "onDemandServers": ["modelrouter"],
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/modelrouter",
+    "onDemand": true
+  },
   "contributions": [
     {
       "id": "modelrouter-policy",
-      "server": "modelrouter",
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     },
     {
       "id": "modelrouter-selection",
-      "server": "modelrouter",
       "contract": "io.github.tangerg.flame/contracts/selection.generated.json"
     }
   ]

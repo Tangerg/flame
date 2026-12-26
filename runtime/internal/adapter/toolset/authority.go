@@ -5,68 +5,51 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+type installations interface {
+	Get(context.Context, identity.InstallationID) (plugin.Snapshot, bool, error)
+}
+
+type servers interface {
+	Get(context.Context, mcpserver.Name) (mcpserver.Server, bool, error)
+}
+
 type Authorities struct {
-	definition func(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)
+	installations installations
+	servers       servers
 }
 
-func NewAuthorities(definition func(context.Context, mcpserver.ID) (mcpserver.Server, bool, error)) *Authorities {
-	return &Authorities{definition: definition}
+func NewAuthorities(installations installations, servers servers) *Authorities {
+	return &Authorities{installations: installations, servers: servers}
 }
 
-func (a *Authorities) Fingerprint(ctx context.Context, ref tool.Ref) (framevalue.Digest, bool, error) {
-	if err := ref.Validate(); err != nil {
-		return framevalue.Digest{}, false, err
-	}
-	switch ref.Kind() {
+// Authority is what the permissions for the Tools of a source stand for now,
+// also while the source is turned off.
+func (a *Authorities) Authority(ctx context.Context, source tool.Source) (framevalue.Digest, bool, error) {
+	switch source.Kind() {
 	case tool.BuiltInKind:
 		return framevalue.Digest{}, true, nil
-	case tool.MCPKind:
-		if a.definition == nil {
-			return framevalue.Digest{}, false, fmt.Errorf("toolset: MCP definition lookup is required")
-		}
-		id, _, _ := ref.MCP()
-		server, found, err := a.definition(ctx, id)
+	case tool.PluginKind:
+		installation, _ := source.Plugin()
+		installed, found, err := a.installations.Get(ctx, installation)
 		if err != nil || !found {
-			return framevalue.Digest{}, found, err
+			return framevalue.Digest{}, false, err
+		}
+		return installed.Selected.Digest(), true, nil
+	case tool.MCPKind:
+		name, _ := source.MCP()
+		server, found, err := a.servers.Get(ctx, name)
+		if err != nil || !found {
+			return framevalue.Digest{}, false, err
 		}
 		return server.AuthorityFingerprint(), true, nil
 	default:
-		return framevalue.Digest{}, false, fmt.Errorf("toolset: unsupported source")
+		return framevalue.Digest{}, false, fmt.Errorf("toolset: unsupported source %q", source.Kind())
 	}
-}
-
-func (a *Authorities) Fingerprints(ctx context.Context, refs []tool.Ref) (map[tool.Ref]framevalue.Digest, error) {
-	type observedSource struct {
-		authority framevalue.Digest
-		found     bool
-	}
-	sources := make(map[mcpserver.ID]observedSource)
-	result := make(map[tool.Ref]framevalue.Digest, len(refs))
-	for _, ref := range refs {
-		server, _, isMCP := ref.MCP()
-		if isMCP {
-			if observed, found := sources[server]; found {
-				if observed.found {
-					result[ref] = observed.authority
-				}
-				continue
-			}
-		}
-		authority, found, err := a.Fingerprint(ctx, ref)
-		if err != nil {
-			return nil, err
-		}
-		if isMCP {
-			sources[server] = observedSource{authority: authority, found: found}
-		}
-		if found {
-			result[ref] = authority
-		}
-	}
-	return result, nil
 }

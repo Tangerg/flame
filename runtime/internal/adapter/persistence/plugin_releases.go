@@ -56,25 +56,10 @@ func (s *ReleaseStore) Get(ctx context.Context, digest framevalue.Digest) (plugi
 }
 
 func (s *ReleaseStore) record(ctx context.Context, release plugin.Release) error {
-	declaration := release.Declaration()
-	body, err := encodeStoredJSON(storeDeclaration(declaration))
+	body, err := encodeStoredJSON(storeDeclaration(release.Declaration()))
 	if err != nil {
 		return err
 	}
-	digest := release.Digest().String()
-	db := s.db.connection(ctx)
-	result, err := db.ExecContext(ctx, `INSERT INTO plugin_releases(digest,declaration) VALUES(?,?) ON CONFLICT(digest) DO NOTHING`, digest, string(body))
-	if err != nil {
-		return err
-	}
-	inserted, err := result.RowsAffected()
-	if err != nil || inserted == 0 {
-		return err
-	}
-	for _, server := range declaration.Servers {
-		if _, err := db.ExecContext(ctx, `INSERT INTO plugin_release_servers(digest,name) VALUES(?,?)`, digest, server.Name.String()); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err = s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_releases(digest,declaration) VALUES(?,?) ON CONFLICT(digest) DO NOTHING`, release.Digest().String(), string(body))
+	return err
 }

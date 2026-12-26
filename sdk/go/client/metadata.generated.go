@@ -114,6 +114,8 @@ var methodMetadata = map[string]methodMeta{
 	"plugins.configure":           {Name: "plugins.configure", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.setEnabled":          {Name: "plugins.setEnabled", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginInstallation](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"plugins.uninstall":           {Name: "plugins.uninstall", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Removed](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"backends.list":               {Name: "backends.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.BackendStatus]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"backends.restart":            {Name: "backends.restart", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.BackendStatus](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"hooks.list":                  {Name: "hooks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Hooks](), Event: nil, ResultNullable: false, ReturnsDecision: false},
 	"hooks.setTrust":              {Name: "hooks.setTrust", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Hooks](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 	"rules.put":                   {Name: "rules.put", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Rule](), Event: nil, ResultNullable: false, ReturnsDecision: true},

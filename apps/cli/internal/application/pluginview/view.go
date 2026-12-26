@@ -29,6 +29,32 @@ type Package struct {
 	Problem error
 }
 
+// Called reports whether a person means this plugin: by its title, its package
+// or its installation.
+func Called(plugin protocol.PluginInstallation, name string) bool {
+	return strings.EqualFold(plugin.Selected.Title, name) || plugin.Selected.Name == name || plugin.ID == name
+}
+
+func Named(plugins []protocol.PluginInstallation, name string) (protocol.PluginInstallation, error) {
+	var called []protocol.PluginInstallation
+	for _, plugin := range plugins {
+		if Called(plugin, name) {
+			called = append(called, plugin)
+		}
+	}
+	switch len(called) {
+	case 0:
+		return protocol.PluginInstallation{}, errors.New("there is no such plugin")
+	case 1:
+		return called[0], nil
+	}
+	installations := make([]string, len(called))
+	for i, plugin := range called {
+		installations[i] = plugin.ID
+	}
+	return protocol.PluginInstallation{}, fmt.Errorf("%d plugins have this name, use one of %s", len(called), strings.Join(installations, ", "))
+}
+
 type Catalog interface {
 	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
 	GetPluginRelease(context.Context, protocol.ReleaseID) (*protocol.Release, error)
@@ -99,10 +125,6 @@ func ReadViews(ctx context.Context, source Catalog) (ViewCatalog, error) {
 					continue
 				}
 				view.Contribution = release.Contributions[index]
-				server := view.Contribution.ServerID
-				if slices.Contains(installation.DisabledServers, server) || slices.Contains(installation.UnavailableBackends, server) {
-					continue
-				}
 			}
 			result.Views = append(result.Views, view)
 		}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -27,11 +28,10 @@ type Program struct {
 }
 
 type StdioConnection struct {
-	Program              Program
-	WorkspaceID          string
-	Command              string
-	ExecutionEnvironment string
-	Args                 []string
+	Program     Program
+	WorkspaceID string
+	Command     string
+	Args        []string
 	// nil inherits the parent environment; an empty map supplies none. Values are
 	// sensitive.
 	Env Slots
@@ -71,11 +71,11 @@ func (slots Slots) literals() map[string]string {
 	return values
 }
 
-func (c StdioConnection) Environment(source Source, name ServerName) ([]string, error) {
+func (c StdioConnection) Environment(connector identity.InstallationID, name Name) ([]string, error) {
 	if c.Env == nil {
 		return nil, nil
 	}
-	target := secret.Recipient{InstallationID: source.connector.String(), Server: name.String(),
+	target := secret.Recipient{InstallationID: connector.String(), Server: name.String(),
 		ExecutableID: c.Program.ID, ExecutableVersion: c.Program.Version, Args: c.Args, WorkspaceID: c.WorkspaceID}
 	entries := make([]string, 0, len(c.Env))
 	for key, value := range c.Env {
@@ -90,8 +90,8 @@ func (c StdioConnection) Environment(source Source, name ServerName) ([]string, 
 	return entries, nil
 }
 
-func (c HTTPConnection) Credentials(source Source, name ServerName) (string, map[string]string, error) {
-	target := secret.Recipient{InstallationID: source.connector.String(), Server: name.String(), URL: c.URL, Header: "authorization"}
+func (c HTTPConnection) Credentials(connector identity.InstallationID, name Name) (string, map[string]string, error) {
+	target := secret.Recipient{InstallationID: connector.String(), Server: name.String(), URL: c.URL, Header: "authorization"}
 	auth, ok := c.Authorization.Resolve(target)
 	if !ok {
 		return "", nil, ErrInvalidSecret
@@ -114,10 +114,10 @@ func (c HTTPConnection) Credentials(source Source, name ServerName) (string, map
 func (s Server) CheckSecrets() error {
 	switch c := s.Connection.(type) {
 	case HTTPConnection:
-		_, _, err := c.Credentials(s.Source, s.Name)
+		_, _, err := c.Credentials(s.Connector, s.Name)
 		return err
 	case StdioConnection:
-		_, err := c.Environment(s.Source, s.Name)
+		_, err := c.Environment(s.Connector, s.Name)
 		return err
 	}
 	return ErrInvalidSecret
@@ -152,7 +152,7 @@ func (c HTTPConnection) clone() Connection {
 }
 
 func (c StdioConnection) authorityFields() []string {
-	fields := []string{c.Program.ID, c.Program.Version, c.WorkspaceID, c.Command, c.Dir, c.ExecutionEnvironment, strconv.Itoa(len(c.Args))}
+	fields := []string{c.Program.ID, c.Program.Version, c.WorkspaceID, c.Command, c.Dir, strconv.Itoa(len(c.Args))}
 	return append(fields, c.Args...)
 }
 
@@ -160,7 +160,7 @@ func (c HTTPConnection) authorityFields() []string { return []string{c.URL} }
 
 func (c StdioConnection) sameAs(other Connection) bool {
 	o, ok := other.(StdioConnection)
-	return ok && c.Program == o.Program && c.WorkspaceID == o.WorkspaceID && c.Command == o.Command && c.ExecutionEnvironment == o.ExecutionEnvironment && c.Dir == o.Dir &&
+	return ok && c.Program == o.Program && c.WorkspaceID == o.WorkspaceID && c.Command == o.Command && c.Dir == o.Dir &&
 		slices.Equal(c.Args, o.Args) && (c.Env == nil) == (o.Env == nil) && maps.Equal(c.Env, o.Env)
 }
 

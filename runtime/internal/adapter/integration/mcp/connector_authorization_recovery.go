@@ -15,7 +15,7 @@ import (
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 )
 
-func (c *ExternalConnector) RecoverAuthorizationStart(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.AuthorizationStartSettlement, error) {
+func (c *Connector) RecoverAuthorizationStart(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.AuthorizationStartSettlement, error) {
 	pending, found, err := c.vault.PendingAuthorizationStart(ctx, receipt)
 	if err != nil || !found {
 		return nil, err
@@ -23,7 +23,7 @@ func (c *ExternalConnector) RecoverAuthorizationStart(ctx context.Context, recei
 	return c.resumeAuthorizationStart(ctx, pending)
 }
 
-func (c *ExternalConnector) restoreAuthorizationStarts(ctx context.Context) error {
+func (c *Connector) restoreAuthorizationStarts(ctx context.Context) error {
 	starts, err := c.vault.PendingAuthorizationStarts(ctx)
 	if err != nil {
 		return err
@@ -45,7 +45,7 @@ func (c *ExternalConnector) restoreAuthorizationStarts(ctx context.Context) erro
 	return result
 }
 
-func (c *ExternalConnector) resumeAuthorizationStart(ctx context.Context, pending mcpapp.PendingAuthorizationStart) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
+func (c *Connector) resumeAuthorizationStart(ctx context.Context, pending mcpapp.PendingAuthorizationStart) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
 	u, err := c.acquireOriginal(ctx, pending.Intent.Connector)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
@@ -58,7 +58,7 @@ func (c *ExternalConnector) resumeAuthorizationStart(ctx context.Context, pendin
 	return c.settleAuthorizationStart(ctx, u, pending, true)
 }
 
-func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationStart, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
+func (c *Connector) settleAuthorizationStart(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationStart, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
 	intent := pending.Intent
 	command, err := bindConnectorCommand(u, intent.Connector, intent.Invocation, c.methods.Start)
 	if err != nil {
@@ -98,17 +98,13 @@ func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *con
 	return settlement, nil
 }
 
-func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u *connectorUse, intent mcpapp.AuthorizationIntent, decision wire.StartDecision, refusal error, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
-	name, err := mcpserver.ParseServerName(intent.Start.Name)
-	if err != nil {
-		return nil, err
-	}
-	server, err := mcpserver.NewID(mcpserver.UserOrigin(), name)
+func (c *Connector) authorizationStartSettlement(ctx context.Context, u *connectorUse, intent mcpapp.AuthorizationIntent, decision wire.StartDecision, refusal error, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
+	name, err := mcpserver.ParseName(intent.Start.Name)
 	if err != nil {
 		return nil, err
 	}
 	created, started := decision.StartTime()
-	settlement := &mcpapp.AuthorizationStartSettlement{Refusal: refusal, Attempt: mcpapp.AuthorizationAttempt{Server: server, CreatedAt: created, Status: mcpapp.AuthorizationAttemptPending}}
+	settlement := &mcpapp.AuthorizationStartSettlement{Refusal: refusal, Attempt: mcpapp.AuthorizationAttempt{Server: name, CreatedAt: created, Status: mcpapp.AuthorizationAttemptPending}}
 	switch {
 	case refusal != nil:
 	case decision == wire.StartUnavailable:

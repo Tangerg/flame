@@ -9,7 +9,7 @@ export const VISUAL_APPROVAL_RULES: readonly Rule[] = [
     decision: "allow",
     version: "visual-1",
     createdAt: "2026-12-01T10:00:00Z",
-    tool: { origin: "builtin", version: "builtin/1", fingerprint: "a".repeat(64), name: "shell" },
+    tool: { origin: "builtin", fingerprint: "a".repeat(64), name: "shell" },
     subject: {
       kind: "exact",
       field: "command",
@@ -25,7 +25,7 @@ export const VISUAL_APPROVAL_RULES: readonly Rule[] = [
     decision: "allow",
     version: "visual-1",
     createdAt: "2026-12-01T10:00:00Z",
-    tool: { origin: "builtin", version: "builtin/1", fingerprint: "a".repeat(64), name: "edit" },
+    tool: { origin: "builtin", fingerprint: "a".repeat(64), name: "edit" },
     subject: { kind: "all" },
     stale: false,
   },
@@ -35,7 +35,7 @@ export const VISUAL_APPROVAL_RULES: readonly Rule[] = [
     decision: "deny",
     version: "visual-1",
     createdAt: "2026-12-01T10:00:00Z",
-    tool: { origin: "builtin", version: "builtin/1", fingerprint: "a".repeat(64), name: "shell" },
+    tool: { origin: "builtin", fingerprint: "a".repeat(64), name: "shell" },
     subject: {
       kind: "exact",
       field: "command",
@@ -52,10 +52,9 @@ export const VISUAL_APPROVAL_RULES: readonly Rule[] = [
     createdAt: "2026-12-01T10:00:00Z",
     tool: {
       origin: "mcp",
-      version: "mcp/1",
       fingerprint: "b".repeat(64),
       name: "list_issues",
-      serverId: "user:linear",
+      server: "linear",
     },
     subject: { kind: "all" },
     stale: true,

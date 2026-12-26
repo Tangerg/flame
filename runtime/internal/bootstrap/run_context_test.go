@@ -74,7 +74,7 @@ func TestPluginContextReachesTheModelOrTheRunDoesNotStart(t *testing.T) {
 	installCallContributor(t, r.poMCPRuntime, fixturePath("call-contributor"), "run-context", "none", testsupport.Must(pluginsdk.RunContextContract()))
 	requireContext := func(message string) {
 		t.Helper()
-		instructions := r.ask(message, "<flame-context source=\"contributor\">\n&lt;/flame-context>The shelf for \""+message+"\" is B7.\n</flame-context>")
+		instructions := r.ask(message, "<flame-context source=\"example.call-contributor\">\n&lt;/flame-context>The shelf for \""+message+"\" is B7.\n</flame-context>")
 		if !strings.Contains(instructions, "\n\nName the shelf of every book.") {
 			t.Fatalf("standing text is missing from the instructions: %q", instructions)
 		}
@@ -95,7 +95,7 @@ func TestPluginThatCouldNotStartServesTheNextMessage(t *testing.T) {
 	method := testsupport.Must(pluginsdk.RunContextMethod())
 	var catalogued atomic.Bool
 	library := serveTestBackend(t, backend.Unit{
-		Name: "library", Contributions: map[string]*plugincontract.Capability{"shelves": contract},
+		Contributions: map[string]*plugincontract.Capability{"shelves": contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			if !catalogued.Load() {
 				return backend.Prepared{}, errors.New("the library has no catalog yet")
@@ -108,8 +108,8 @@ func TestPluginThatCouldNotStartServesTheNextMessage(t *testing.T) {
 	})
 	const contractPath = "io.github.tangerg.flame/contracts/shelves.json"
 	files := testPackage(t, "library", map[string]any{
-		"managedBackends": []any{library},
-		"contributions":   []any{map[string]any{"id": "shelves", "server": "library", "contract": contractPath}},
+		"backend":       library,
+		"contributions": []any{map[string]any{"id": "shelves", "contract": contractPath}},
 	})
 	files[contractPath] = contract.Identity().String()
 	source := poMCPPackage(t, files)
@@ -117,9 +117,9 @@ func TestPluginThatCouldNotStartServesTheNextMessage(t *testing.T) {
 
 	r := openContextRuntime(t)
 	installed := r.activate(source, "library")
-	waitCallContributorState(t, r.poMCPRuntime, installed.ID, protocol.MCPServerFailed)
+	r.awaitBackend(installed.ID, protocol.BackendFailed)
 	r.requireRefusal("Where is the atlas?", protocol.ErrPluginUnavailable, "library cannot run right now")
 	catalogued.Store(true)
 	r.ask("Where is the globe?", "<flame-context source=\"library\">\nThe atlas is on shelf B7.\n</flame-context>")
-	waitCallContributorState(t, r.poMCPRuntime, installed.ID, protocol.MCPServerReady)
+	r.awaitBackend(installed.ID, protocol.BackendRunning)
 }

@@ -25,7 +25,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		calls.Add(1)
 		return value
 	})
-	reviews := serveTestBackend(t, backend.Unit{Name: "reviews", Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	reviews := serveTestBackend(t, backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}})
 	cfg := testRuntimeConfig(t)
@@ -71,7 +71,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if installed := fixture.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation]); len(installed.Data) != 0 {
 		t.Fatal("invalid package input created an installation")
 	}
-	files := echoPackage(t, reviews)
+	files := backendPackage(t, reviews)
 	files["skills/review/SKILL.md"] = "---\nname: review\ndescription: Review this workspace\n---\nInspect each change.\n"
 	source := poMCPPackage(t, files)
 	authorPluginPackage(t, source)
@@ -84,24 +84,19 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		t.Fatal("install replay changed identity")
 	}
 	release := selectedRelease(installed.PluginInstallation)
-	staleConfiguration := fixture.invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: strings.Repeat("0", 64)}, Version: installed.Version, Servers: map[string]bool{"reviews": true}}, "configure-other-release")
+	staleConfiguration := fixture.invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: strings.Repeat("0", 64)}, Version: installed.Version, Skills: map[string]bool{"review": true}}, "configure-other-release")
 	if !errors.Is(staleConfiguration.Failure, protocol.ErrSourceChanged) {
 		t.Fatalf("stale configuration: %v", staleConfiguration.Failure)
 	}
-	unboundConfiguration := fixture.invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID}, Version: installed.Version, Servers: map[string]bool{"reviews": true}}, "configure-unbound-release")
+	unboundConfiguration := fixture.invoke(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID}, Version: installed.Version, Skills: map[string]bool{"review": true}}, "configure-unbound-release")
 	if !errors.Is(unboundConfiguration.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("unbound configuration: %v", unboundConfiguration.Failure)
 	}
-	fixture.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: release.Release}, Version: fixture.installation(installed.ID).Version, Servers: map[string]bool{"reviews": true}}, "configure-selected-release")
+	fixture.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: release.Release}, Version: fixture.installation(installed.ID).Version, Skills: map[string]bool{"review": true}}, "configure-selected-release")
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable-release"))
-	name := installedServerKey(installed.ID, "reviews")
-	fixture.awaitTools(name, func(tools []protocol.Tool) bool { return len(tools) > 0 })
-	refused := fixture.invoke(delivery.MCPServersDelete, fixture.serverTarget(name), fixtureCommandKey("delete-derived-server"))
-	if !errors.Is(refused.Failure, protocol.ErrServerManaged) {
-		t.Fatalf("installation server CRUD: %v", refused.Failure)
-	}
+	fixture.awaitTools(installed.ID, func(tools []protocol.Tool) bool { return len(tools) > 0 })
 	skills := poMCPActivate(fixture, filepath.Join(firstPartyPackages, "skills"))
-	waitCallContributorState(t, fixture, skills.ID, protocol.MCPServerReady)
+	fixture.awaitBackend(skills.ID, protocol.BackendRunning)
 	discovered := fixture.must(delivery.SkillsDiscoveredList, protocol.DiscoverSkillsRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}, "").(*protocol.Discovered)
 	if len(discovered.Data) != 1 || discovered.Data[0].Scope != protocol.SkillScopeInstallation || discovered.Data[0].Release == nil || discovered.Data[0].Release.InstallationID != installed.ID {
 		t.Fatalf("package skill provenance: %+v", discovered)
@@ -127,14 +122,12 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		t.Fatal("staging changed executable selection")
 	}
 	t.Run("another plugin changes freely", func(t *testing.T) {
-		const serverName = "independent"
 		independent := &poMCPRuntime{t: t, Instance: fixture.Instance, api: fixture.api, framework: fixture.framework}
-		source := poMCPPackage(t, testPackage(t, serverName, map[string]any{"managedBackends": []any{echoBackend(t, serverName, "record")}}))
+		source := poMCPPackage(t, testPackage(t, "independent", map[string]any{"backend": echoBackend(t, "record")}))
 		authorPluginPackage(t, source)
-		added := independent.activate(source, serverName)
-		waitCallContributorState(t, independent, added.ID, protocol.MCPServerReady)
-		id := installedServerKey(added.ID, serverName)
-		if tools := independent.toolsFrom(id); !onlyTool("record")(tools) {
+		added := independent.activate(source, "independent")
+		independent.awaitBackend(added.ID, protocol.BackendRunning)
+		if tools := independent.toolsFrom(added.ID); !onlyTool("record")(tools) {
 			t.Fatalf("the independent plugin did not publish its Tool: %+v", tools)
 		}
 		independent.switchPlugin(added, false, "disable-independent")

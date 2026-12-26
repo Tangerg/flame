@@ -45,7 +45,7 @@ func resumeBindingFrom(continuation *treeContinuation, member Continuation) (res
 func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.ToolInvocation) (transcript.Item, error) {
 	if item, ok := r.resume.callItems[callID]; ok {
 		original, _ := item.ToolCall()
-		if !original.Invocation.MatchesSource(invocation.Name, invocation.Source, invocation.SourceFingerprint) {
+		if !original.Invocation.SameTool(invocation) {
 			return transcript.Item{}, fmt.Errorf("resumed Tool call %q changes its identity", callID)
 		}
 		delete(r.resume.callItems, callID)

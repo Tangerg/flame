@@ -14,7 +14,6 @@
     "tool": {
       "name": "read",
       "origin": "builtin",
-      "version": "1",
       "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
     "title": "Read",

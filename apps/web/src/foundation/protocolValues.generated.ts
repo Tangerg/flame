@@ -98,7 +98,7 @@ export const CHANGE_STATUSES = ["added", "deleted", "modified", "moved"] as cons
 
 export type PluginRendererSelector =
   | { kind: "builtInTool"; name: string }
-  | { kind: "mcpTool"; name: string; serverId: string }
+  | { kind: "pluginTool"; name: string }
   | { kind: "resultShape"; shape: ResultShape }
   | { kind: "fileExtension"; name: string }
   | { kind: "markdownFence"; name: string };

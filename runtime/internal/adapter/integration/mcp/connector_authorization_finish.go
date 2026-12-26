@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
@@ -21,7 +20,7 @@ import (
 
 const maxAuthorizationDeliveryRetry = 30 * time.Second
 
-func (c *ExternalConnector) recordAuthorizationFinish(ctx context.Context, finish mcpapp.AuthorizationFinish) error {
+func (c *Connector) recordAuthorizationFinish(ctx context.Context, finish mcpapp.AuthorizationFinish) error {
 	if err := c.vault.RecordAuthorizationFinish(ctx, finish); err != nil {
 		return err
 	}
@@ -31,7 +30,7 @@ func (c *ExternalConnector) recordAuthorizationFinish(ctx context.Context, finis
 
 // SourcesChanged reports that the installation owning a pending
 // authorization outcome may have become available.
-func (c *ExternalConnector) SourcesChanged() {
+func (c *Connector) SourcesChanged() {
 	select {
 	case c.authorizationWork <- struct{}{}:
 	default:
@@ -40,7 +39,7 @@ func (c *ExternalConnector) SourcesChanged() {
 
 // A failed delivery retries with backoff because nothing announces that an
 // unavailable connector's cause cleared.
-func (c *ExternalConnector) RunAuthorizationDelivery(ctx context.Context) {
+func (c *Connector) RunAuthorizationDelivery(ctx context.Context) {
 	failures := 0
 	for ctx.Err() == nil {
 		var retry <-chan time.Time
@@ -61,13 +60,13 @@ func (c *ExternalConnector) RunAuthorizationDelivery(ctx context.Context) {
 	}
 }
 
-func (c *ExternalConnector) deliverAuthorizationFinishes(ctx context.Context) error {
+func (c *Connector) deliverAuthorizationFinishes(ctx context.Context) error {
 	c.authorizationMu.Lock()
 	defer c.authorizationMu.Unlock()
 	return c.deliverAuthorizationFinishesLocked(ctx, nil)
 }
 
-func (c *ExternalConnector) deliverAuthorizationFinishesLocked(ctx context.Context, scope *connectorUse) error {
+func (c *Connector) deliverAuthorizationFinishesLocked(ctx context.Context, scope *connectorUse) error {
 	finishes, err := c.vault.PendingAuthorizationFinishes(ctx)
 	if err != nil {
 		return err
@@ -96,7 +95,7 @@ func (c *ExternalConnector) deliverAuthorizationFinishesLocked(ctx context.Conte
 	return result
 }
 
-func (c *ExternalConnector) settleAuthorizationFinish(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationFinish) error {
+func (c *Connector) settleAuthorizationFinish(ctx context.Context, u *connectorUse, pending mcpapp.PendingAuthorizationFinish) error {
 	command, err := bindConnectorCommand(u, pending.Route.Connector, pending.Invocation, c.methods.Finish)
 	if err != nil {
 		return err
@@ -112,7 +111,7 @@ func (c *ExternalConnector) settleAuthorizationFinish(ctx context.Context, u *co
 		return err
 	}
 	// Only the captured connector's answer makes the outcome visible to readers.
-	c.publish.Notify(invalidation.ForMCP(mcpserver.UserSource().ID(pending.Route.Name)))
+	c.publish.Notify(invalidation.ForMCP(pending.Route.Name))
 	return nil
 }
 
@@ -123,7 +122,7 @@ func finishDecided(err error) bool {
 	return err == nil || backend.Stated(err) && !(refused && refusal.Code == pluginsdk.FailedCode)
 }
 
-func (c *ExternalConnector) restoreAuthorizationEpochs(ctx context.Context) error {
+func (c *Connector) restoreAuthorizationEpochs(ctx context.Context) error {
 	connectors, err := c.vault.AuthorizationConnectors(ctx)
 	if err != nil {
 		return err

@@ -9,7 +9,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import { LIMITS } from "../contracts/limits";
-import { METHODS, REVISION_TOOLS } from "../contracts/methods";
+import { METHODS, REVISION_OPERATIONS } from "../contracts/methods";
 import { bindDeliverableOperations } from "./operations";
 import { producedRevision } from "./produced-revision";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
@@ -40,27 +40,17 @@ async function readReviews(
   } while (before !== undefined);
   if (!heads.size) return [];
 
-  const directory = await context.runtime.mcp
-    .servers({ origin: "installation" }, signal)
-    .autoPagingToArray();
-  const server = directory.find(
-    (entry) =>
-      entry.release?.installationId === context.component.installationId &&
-      entry.release.release === context.component.release &&
-      entry.name === "deliverables",
-  );
-  if (!server) return [];
   const tools = await context.runtime.tools
     .list({}, signal)
     .autoPagingToArray();
   const matched = await Promise.all(
-    REVISION_TOOLS.map(async (name) => {
+    REVISION_OPERATIONS.map(async (operation) => {
       const reviews: Review[] = [];
       const tool = tools.find(
         ({ identity }) =>
-          identity.origin === "mcp" &&
-          identity.serverId === server.id &&
-          identity.name === name,
+          identity.origin === "plugin" &&
+          identity.installationId === context.component.installationId &&
+          identity.name === `deliverables_${operation}`,
       )?.identity;
       if (!tool) return reviews;
       const results = context.runtime.items.results(
@@ -76,7 +66,7 @@ async function readReviews(
             );
           else if (blocks[0]?.kind === "text") payload = blocks[0].text;
           const revision = producedRevision(payload);
-          if (!revision || revision.operation !== name) continue;
+          if (revision?.operation !== operation) continue;
           const document = heads.get(revision.id);
           if (!document || document.id !== revision.documentId) continue;
           const action = outstanding(document, t);

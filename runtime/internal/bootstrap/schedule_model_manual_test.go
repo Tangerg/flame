@@ -52,8 +52,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	}
 	activateSessionTitles(r)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := installedServerKey(installed.ID, "schedules")
-	script.modelName = r.awaitTool(server, "run").Name
+	script.modelName = r.awaitTool(installed.ID, "schedules_run").Name
 	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), fixtureCommandKey("manual-definition"))
 	script.scheduleID = definition.Id
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Manual schedule caller"}}, fixtureCommandKey("manual-session")).(*protocol.SessionInfo)
@@ -75,7 +74,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 			t.Fatalf("deleting evidence for an unresolved tool call: %v", err)
 		}
 		r = reopenPluginRuntime(t, r, &cfg)
-		r.awaitTool(server, "list")
+		r.awaitTool(installed.ID, "schedules_list")
 		ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 		defer stop()
 		awaitRuntimeState(t, ctx, r.api, protocol.Topic{Name: protocol.TopicContribution, Source: new(installed.source("schedules-provider"))}, "recovered manual schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {

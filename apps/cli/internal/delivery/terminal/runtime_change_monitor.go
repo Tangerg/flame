@@ -115,7 +115,7 @@ type runtimeChangeMonitor struct {
 func (a *app) observedRuntimeTopics() []protocol.Topic {
 	topics := []protocol.Topic{
 		{Name: protocol.TopicSessions}, {Name: protocol.TopicRuns}, {Name: protocol.TopicShells},
-		{Name: protocol.TopicRequests}, {Name: protocol.TopicMCP}, {Name: protocol.TopicModels}, {Name: protocol.TopicPolicy},
+		{Name: protocol.TopicRequests}, {Name: protocol.TopicTools}, {Name: protocol.TopicMCP}, {Name: protocol.TopicModels}, {Name: protocol.TopicPolicy},
 	}
 	if a.runtime.SupportsFeature(protocol.FeaturePlan) {
 		topics = append(topics, protocol.Topic{Name: protocol.TopicPlan})
@@ -124,7 +124,7 @@ func (a *app) observedRuntimeTopics() []protocol.Topic {
 		topics = append(topics, protocol.Topic{Name: protocol.TopicGoals})
 	}
 	if a.runtime.SupportsFeature(protocol.FeaturePlugins) {
-		topics = append(topics, protocol.Topic{Name: protocol.TopicPlugins})
+		topics = append(topics, protocol.Topic{Name: protocol.TopicPlugins}, protocol.Topic{Name: protocol.TopicBackends})
 	}
 	return topics
 }

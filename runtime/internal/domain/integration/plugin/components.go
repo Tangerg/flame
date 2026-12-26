@@ -115,7 +115,7 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 	},
 	extension.ComponentPlacementToolResultRenderer: {
 		scopes:    []extension.ComponentScope{extension.ComponentScopeToolResult},
-		selectors: []extension.RendererSelectorKind{extension.RendererBuiltInTool, extension.RendererMCPTool, extension.RendererResultShape},
+		selectors: []extension.RendererSelectorKind{extension.RendererBuiltInTool, extension.RendererPluginTool, extension.RendererResultShape},
 		refusal:   "tool result component requires an exact selector",
 	},
 }
@@ -185,10 +185,8 @@ func (b *Builder) AdmitComponent(value ClientComponent) error {
 	if slices.ContainsFunc(b.declaration.Components, func(current ClientComponent) bool { return current.ID == value.ID }) {
 		return refuse(DiagnosticInvalidDeclaration, "duplicate component %q", value.ID)
 	}
-	if s := value.Selector; s != nil && s.Kind == extension.RendererMCPTool {
-		if _, found := b.release().Server(s.Server); !found {
-			return refuse(DiagnosticInvalidDependencies, "component %q has no declared server %q", value.ID, s.Server)
-		}
+	if s := value.Selector; s != nil && s.Kind == extension.RendererPluginTool && b.declaration.Backend == nil {
+		return refuse(DiagnosticInvalidDependencies, "component %q has no backend that offers the tool %q", value.ID, s.Name)
 	}
 	if value.Contribution != "" && !slices.ContainsFunc(b.declaration.Contributions, func(current Contribution) bool { return current.ID == value.Contribution }) {
 		return refuse(DiagnosticInvalidDependencies, "component %q has no declared callable contribution", value.ID)

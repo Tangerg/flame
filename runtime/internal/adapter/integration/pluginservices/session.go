@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -101,7 +100,7 @@ func queryContext(ctx context.Context, location plugins.ContributionBinding) (co
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Bind(ctx, "plugins.query", "")
 	}
-	invocation, err := operation.Capture(ctx, framecall.Target{Scope: extension.ScopeInstallation, Reference: location.InstallationID().String()})
+	invocation, err := operation.Capture(ctx, plugin.InstallationTarget(location.InstallationID))
 	if err != nil {
 		return nil, err
 	}
@@ -130,5 +129,5 @@ func callContribution[P, R any](ctx context.Context, backends *backend.Backends,
 // borrowContribution leases a backend for work that keeps the release it was
 // given.
 func borrowContribution(ctx context.Context, backends *backend.Backends, binding plugins.ContributionBinding) (*backend.Lease, error) {
-	return backends.BorrowRelease(ctx, binding.ServerID(), binding.Digest)
+	return backends.BorrowRelease(ctx, binding.Dependency())
 }

@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -53,7 +52,7 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 					return mcp.AuthorizationReference{}, err
 				}
 				if server.CurrentAttemptID != "" {
-					return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.ID}, nil
+					return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.Name}, nil
 				}
 				original.target = mcp.Target(server)
 			}
@@ -79,7 +78,7 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 			if m.session.context.current(presentation) {
 				m.reader.open(view, paragraphDocument("MCP authorization", "reading authorization status", []string{
 					"attempt  " + reference.ID,
-					"server   " + conversation.MCPServerName(reference.Server),
+					"server   " + reference.Server,
 				}))
 			}
 			m.observeMCPAuthorization(reference, view, "")
@@ -98,7 +97,7 @@ func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReferenc
 		}),
 		func(attempt protocol.MCPAuthDetail, err error) {
 			if err != nil {
-				warnFailed(m, followSignIn+conversation.MCPServerName(reference.Server), err)
+				warnFailed(m, followSignIn+reference.Server, err)
 				return
 			}
 			m.reader.update(view, mcpAuthorizationDocument(attempt))
@@ -110,12 +109,12 @@ func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReferenc
 		},
 	)
 	if !started {
-		warnFailed(m, followSignIn+conversation.MCPServerName(reference.Server), mcpAuthorizationOperation.busy())
+		warnFailed(m, followSignIn+reference.Server, mcpAuthorizationOperation.busy())
 	}
 }
 
 func (m *mcpScreens) tellSignIn(attempt protocol.MCPAuthorization) {
-	server := conversation.MCPServerName(attempt.ServerID)
+	server := attempt.Server
 	if attempt.State == protocol.MCPAuthorizationConnected {
 		m.tell("signed in to " + server)
 		return
@@ -131,7 +130,7 @@ func mcpAuthorizationDocument(detail protocol.MCPAuthDetail) readerDocument {
 	attempt := detail.Attempt
 	lines := []string{
 		"attempt  " + attempt.ID,
-		"server   " + conversation.MCPServerName(attempt.ServerID),
+		"server   " + attempt.Server,
 		"status   " + string(attempt.State),
 		"started  " + attempt.CreatedAt.Format(time.RFC3339),
 	}

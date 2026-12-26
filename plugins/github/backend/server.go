@@ -150,7 +150,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	o := &operations{}
-	addRead(o, contracts.ReviewWork, pluginsdk.ToolConfig{Name: "get_review_work", Title: "Read saved review findings", Description: getReviewWorkDescription}, connector.readReviewWork)
+	addRead(o, contracts.ReviewWork, pluginsdk.ToolConfig{Name: "github_get_review_work", Title: "Read saved review findings", Description: getReviewWorkDescription}, connector.readReviewWork)
 	o.add(implementQuery(contracts.ProjectReviewLinks, func(ctx context.Context, input wire.ProjectReviewTarget) (wire.ProjectReviewLinks, error) {
 		project, err := identity.ParseProject(input.ProjectID)
 		if err != nil {
@@ -161,35 +161,34 @@ func newUnit(connector *connector) (backend.Unit, error) {
 	o.add(pluginstorage.CommandImplementation(connector.store.db, contracts.SetProjectReviewLinks, classify, connector.store.prepareReviewLinks))
 	o.add(implementQuery(contracts.CheckoutReview, connector.checkoutReview))
 	o.add(contracts.UpdateReviewWork.ImplementInvocation(connector.changeReviewWork))
-	addRead(o, contracts.List, pluginsdk.ToolConfig{Name: "list_issues", Title: "List GitHub issues", Description: listIssuesDescription}, connector.listIssues)
-	addRead(o, contracts.Issue, pluginsdk.ToolConfig{Name: "get_issue", Title: "Read a GitHub issue", Description: getIssueDescription}, connector.getIssue)
-	addRead(o, contracts.File, pluginsdk.ToolConfig{Name: "read_file", Title: "Read a repository file", Description: readFileDescription}, connector.readFile)
-	addRead(o, contracts.Pulls, pluginsdk.ToolConfig{Name: "list_pull_requests", Title: "List pull requests", Description: listPullRequestsDescription}, connector.listPulls)
-	addRead(o, contracts.Pull, pluginsdk.ToolConfig{Name: "get_pull_request", Title: "Read a PR by number", Description: getPullRequestDescription}, connector.getPull)
-	addRead(o, contracts.PullFiles, pluginsdk.ToolConfig{Name: "list_pull_request_files", Title: "List changed files", Description: listPullRequestFilesDescription}, connector.listPullFiles)
-	addRead(o, contracts.Comments, pluginsdk.ToolConfig{Name: "list_issue_comments", Title: "List conversation comments", Description: listIssueCommentsDescription}, connector.listComments)
-	addRead(o, contracts.Reviews, pluginsdk.ToolConfig{Name: "list_pull_request_reviews", Title: "List pull request reviews", Description: listPullRequestReviewsDescription}, connector.listReviews)
-	addRead(o, contracts.ReviewComments, pluginsdk.ToolConfig{Name: "list_pull_request_comments", Title: "List inline review comments", Description: listPullRequestCommentsDescription}, connector.listReviewComments)
-	addRead(o, contracts.Checks, pluginsdk.ToolConfig{Name: "list_check_runs", Title: "List CI checks", Description: listCheckRunsDescription}, connector.listChecks)
-	addRead(o, contracts.Annotations, pluginsdk.ToolConfig{Name: "list_check_annotations", Title: "List check annotations", Description: listCheckAnnotationsDescription}, connector.listAnnotations)
-	addRead(o, contracts.Statuses, pluginsdk.ToolConfig{Name: "list_commit_statuses", Title: "List commit statuses", Description: listCommitStatusesDescription}, connector.listStatuses)
-	addWrite(o, connector, contracts.CreateIssue, pluginsdk.ToolConfig{Name: "create_issue", Title: "Create a GitHub issue", Description: createIssueDescription}, connector.createIssue)
-	addWrite(o, connector, contracts.UpdateIssue, pluginsdk.ToolConfig{Name: "update_issue", Title: "Update a GitHub issue", Description: updateIssueDescription}, connector.updateIssue)
-	addWrite(o, connector, contracts.CreateComment, pluginsdk.ToolConfig{Name: "create_issue_comment", Title: "Post a conversation comment", Description: createIssueCommentDescription}, connector.createComment)
-	addWrite(o, connector, contracts.UpdateComment, pluginsdk.ToolConfig{Name: "update_issue_comment", Title: "Edit a conversation comment", Description: updateIssueCommentDescription}, connector.updateComment)
-	addWrite(o, connector, contracts.DeleteComment, pluginsdk.ToolConfig{Name: "delete_issue_comment", Title: "Delete a conversation comment", Description: deleteIssueCommentDescription}, connector.deleteComment)
-	addWrite(o, connector, contracts.CreatePull, pluginsdk.ToolConfig{Name: "create_pull_request", Title: "Create a pull request", Description: createPullRequestDescription}, connector.createPull)
-	addWrite(o, connector, contracts.SubmitReview, pluginsdk.ToolConfig{Name: "submit_pull_request_review", Title: "Submit a pull request review", Description: submitPullRequestReviewDescription}, connector.submitReview)
-	addWrite(o, connector, contracts.MergePull, pluginsdk.ToolConfig{Name: "merge_pull_request", Title: "Merge a pull request", Description: mergePullRequestDescription}, connector.mergePull)
-	addWrite(o, connector, contracts.CreateReviewComment, pluginsdk.ToolConfig{Name: "create_pull_request_comment", Title: "Post an inline review comment", Description: createPullRequestCommentDescription}, connector.createReviewComment)
-	addWrite(o, connector, contracts.ReplyReviewComment, pluginsdk.ToolConfig{Name: "reply_pull_request_comment", Title: "Reply to an inline review comment", Description: replyPullRequestCommentDescription}, connector.replyReviewComment)
-	addWrite(o, connector, contracts.UpdateReviewComment, pluginsdk.ToolConfig{Name: "update_pull_request_comment", Title: "Edit an inline review comment", Description: updatePullRequestCommentDescription}, connector.updateReviewComment)
-	addWrite(o, connector, contracts.DeleteReviewComment, pluginsdk.ToolConfig{Name: "delete_pull_request_comment", Title: "Delete an inline review comment", Description: deletePullRequestCommentDescription}, connector.deleteReviewComment)
+	addRead(o, contracts.List, pluginsdk.ToolConfig{Name: "github_list_issues", Title: "List GitHub issues", Description: listIssuesDescription}, connector.listIssues)
+	addRead(o, contracts.Issue, pluginsdk.ToolConfig{Name: "github_get_issue", Title: "Read a GitHub issue", Description: getIssueDescription}, connector.getIssue)
+	addRead(o, contracts.File, pluginsdk.ToolConfig{Name: "github_read_file", Title: "Read a repository file", Description: readFileDescription}, connector.readFile)
+	addRead(o, contracts.Pulls, pluginsdk.ToolConfig{Name: "github_list_pull_requests", Title: "List pull requests", Description: listPullRequestsDescription}, connector.listPulls)
+	addRead(o, contracts.Pull, pluginsdk.ToolConfig{Name: "github_get_pull_request", Title: "Read a PR by number", Description: getPullRequestDescription}, connector.getPull)
+	addRead(o, contracts.PullFiles, pluginsdk.ToolConfig{Name: "github_list_pull_request_files", Title: "List changed files", Description: listPullRequestFilesDescription}, connector.listPullFiles)
+	addRead(o, contracts.Comments, pluginsdk.ToolConfig{Name: "github_list_issue_comments", Title: "List conversation comments", Description: listIssueCommentsDescription}, connector.listComments)
+	addRead(o, contracts.Reviews, pluginsdk.ToolConfig{Name: "github_list_pull_request_reviews", Title: "List pull request reviews", Description: listPullRequestReviewsDescription}, connector.listReviews)
+	addRead(o, contracts.ReviewComments, pluginsdk.ToolConfig{Name: "github_list_pull_request_comments", Title: "List inline review comments", Description: listPullRequestCommentsDescription}, connector.listReviewComments)
+	addRead(o, contracts.Checks, pluginsdk.ToolConfig{Name: "github_list_check_runs", Title: "List CI checks", Description: listCheckRunsDescription}, connector.listChecks)
+	addRead(o, contracts.Annotations, pluginsdk.ToolConfig{Name: "github_list_check_annotations", Title: "List check annotations", Description: listCheckAnnotationsDescription}, connector.listAnnotations)
+	addRead(o, contracts.Statuses, pluginsdk.ToolConfig{Name: "github_list_commit_statuses", Title: "List commit statuses", Description: listCommitStatusesDescription}, connector.listStatuses)
+	addWrite(o, connector, contracts.CreateIssue, pluginsdk.ToolConfig{Name: "github_create_issue", Title: "Create a GitHub issue", Description: createIssueDescription}, connector.createIssue)
+	addWrite(o, connector, contracts.UpdateIssue, pluginsdk.ToolConfig{Name: "github_update_issue", Title: "Update a GitHub issue", Description: updateIssueDescription}, connector.updateIssue)
+	addWrite(o, connector, contracts.CreateComment, pluginsdk.ToolConfig{Name: "github_create_issue_comment", Title: "Post a conversation comment", Description: createIssueCommentDescription}, connector.createComment)
+	addWrite(o, connector, contracts.UpdateComment, pluginsdk.ToolConfig{Name: "github_update_issue_comment", Title: "Edit a conversation comment", Description: updateIssueCommentDescription}, connector.updateComment)
+	addWrite(o, connector, contracts.DeleteComment, pluginsdk.ToolConfig{Name: "github_delete_issue_comment", Title: "Delete a conversation comment", Description: deleteIssueCommentDescription}, connector.deleteComment)
+	addWrite(o, connector, contracts.CreatePull, pluginsdk.ToolConfig{Name: "github_create_pull_request", Title: "Create a pull request", Description: createPullRequestDescription}, connector.createPull)
+	addWrite(o, connector, contracts.SubmitReview, pluginsdk.ToolConfig{Name: "github_submit_pull_request_review", Title: "Submit a pull request review", Description: submitPullRequestReviewDescription}, connector.submitReview)
+	addWrite(o, connector, contracts.MergePull, pluginsdk.ToolConfig{Name: "github_merge_pull_request", Title: "Merge a pull request", Description: mergePullRequestDescription}, connector.mergePull)
+	addWrite(o, connector, contracts.CreateReviewComment, pluginsdk.ToolConfig{Name: "github_create_pull_request_comment", Title: "Post an inline review comment", Description: createPullRequestCommentDescription}, connector.createReviewComment)
+	addWrite(o, connector, contracts.ReplyReviewComment, pluginsdk.ToolConfig{Name: "github_reply_pull_request_comment", Title: "Reply to an inline review comment", Description: replyPullRequestCommentDescription}, connector.replyReviewComment)
+	addWrite(o, connector, contracts.UpdateReviewComment, pluginsdk.ToolConfig{Name: "github_update_pull_request_comment", Title: "Edit an inline review comment", Description: updatePullRequestCommentDescription}, connector.updateReviewComment)
+	addWrite(o, connector, contracts.DeleteReviewComment, pluginsdk.ToolConfig{Name: "github_delete_pull_request_comment", Title: "Delete an inline review comment", Description: deletePullRequestCommentDescription}, connector.deleteReviewComment)
 	if err := errors.Join(o.failures...); err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Name:          "github",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{

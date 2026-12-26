@@ -19,7 +19,12 @@ import { moduleArtifacts } from "../go-modules.mjs";
 import { root, run } from "../repository.mjs";
 import { linkDependencies } from "../npm-workspaces.mjs";
 import { prepareGoKit, prepareDevelopmentTools } from "./build-go-kit.mjs";
-import { validateDestination, readBuildPlan } from "./build.mjs";
+import {
+  isManaged,
+  isNative,
+  readBuildPlan,
+  validateDestination,
+} from "./build.mjs";
 import { authorDependencies } from "./author-dependencies.mjs";
 import { authorReadme } from "./author-readme.mjs";
 import { freezeAuthorSource } from "./author-source.mjs";
@@ -58,8 +63,8 @@ try {
   const { revision } = frozen;
   await frozen.materializePlugin(output);
   const plan = await readBuildPlan(output);
-  const managed = plan.managed.length > 0;
-  const native = plan.native.length > 0;
+  const managed = isManaged(plan);
+  const native = isNative(plan);
   if (
     native &&
     (!modulePath ||
@@ -86,7 +91,6 @@ try {
       frozen.read(`tooling/plugins/${source}`),
     );
   await writeScript("build.mjs");
-  const backend = await exists(join(output, "backend"));
   const tools = new Set([
     "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
   ]);
@@ -115,12 +119,10 @@ try {
       }
     }
   }
-  if (native && backend) {
+  if (native) {
     await rewrite(join(output, "backend"));
     if (await exists(join(output, "internal")))
       await rewrite(join(output, "internal"));
-  }
-  if (native)
     await prepareGoKit({
       repository: root,
       output,
@@ -129,6 +131,7 @@ try {
       modulePath,
       tools: [...tools],
     });
+  }
   await prepareDevelopmentTools({
     repository: root,
     output,

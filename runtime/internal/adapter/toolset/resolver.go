@@ -14,12 +14,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	oteltool "github.com/Tangerg/scope/otel/tool"
 	"github.com/samber/lo"
@@ -48,12 +51,13 @@ type Resolver struct {
 	lateMu     sync.RWMutex
 	createGoal toolcontract.Tool
 
-	// Installed backends and external servers publish their catalogs independently.
-	backendTools  atomic.Pointer[[]mcp.Tool]
-	externalTools atomic.Pointer[[]mcp.Tool]
+	// Plugins and MCP servers publish what they offer independently.
+	pluginTools atomic.Pointer[[]sourcedTool]
+	mcpTools    atomic.Pointer[[]sourcedTool]
 
-	disabledTools       func(context.Context) (map[domaintool.Ref]bool, error)
-	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
+	disabledTools func(context.Context) (map[domaintool.Ref]bool, error)
+	releaseTools  func(context.Context, plugin.Dependency) ([]backend.Tool, error)
+	serverTools   func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
 }
 
 type audience uint8
@@ -110,30 +114,31 @@ type staticSpec struct {
 }
 
 type resolverDeps struct {
-	GoalAvailable       func(context.Context) (bool, error)
-	PlanAvailable       func(context.Context) (bool, error)
-	InPlanMode          func(context.Context) (bool, error)
-	ProposalAvailable   func(context.Context) (bool, error)
-	SkillSources        promptsource.SkillSources
-	SkillsUserDir       string
-	SkillUsage          builtin.SkillUsageRecorder
-	Shell               []toolcontract.Tool
-	ShellBackend        string
-	Files               workspace.FileBrowser
-	AskUser             toolcontract.Tool
-	EnterPlan           toolcontract.Tool
-	ExitPlan            toolcontract.Tool
-	UnplannedExit       toolcontract.Tool
-	Plan                toolcontract.Tool
-	ToolResult          toolcontract.Tool
-	ResolveScript       ScriptResolver
-	GoalGet             toolcontract.Tool
-	GoalReport          toolcontract.Tool
-	ProposeSkill        toolcontract.Tool
-	CodeIntel           CodeIntelligence
-	ReadTracker         *readTracker
-	DisabledTools       func(context.Context) (map[domaintool.Ref]bool, error)
-	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
+	GoalAvailable     func(context.Context) (bool, error)
+	PlanAvailable     func(context.Context) (bool, error)
+	InPlanMode        func(context.Context) (bool, error)
+	ProposalAvailable func(context.Context) (bool, error)
+	SkillSources      promptsource.SkillSources
+	SkillsUserDir     string
+	SkillUsage        builtin.SkillUsageRecorder
+	Shell             []toolcontract.Tool
+	ShellBackend      string
+	Files             workspace.FileBrowser
+	AskUser           toolcontract.Tool
+	EnterPlan         toolcontract.Tool
+	ExitPlan          toolcontract.Tool
+	UnplannedExit     toolcontract.Tool
+	Plan              toolcontract.Tool
+	ToolResult        toolcontract.Tool
+	ResolveScript     ScriptResolver
+	GoalGet           toolcontract.Tool
+	GoalReport        toolcontract.Tool
+	ProposeSkill      toolcontract.Tool
+	CodeIntel         CodeIntelligence
+	ReadTracker       *readTracker
+	DisabledTools     func(context.Context) (map[domaintool.Ref]bool, error)
+	ReleaseTools      func(context.Context, plugin.Dependency) ([]backend.Tool, error)
+	ServerTools       func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
 
 	CodingWorkspaceTools bool
 }
@@ -145,7 +150,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	}{
 		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
 		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable}, {"Plan mode", d.InPlanMode}, {"Skill proposal availability", d.ProposalAvailable},
-		{"disabled Tools", d.DisabledTools}, {"installed MCP restoration", d.RestoreInstalledMCP},
+		{"disabled Tools", d.DisabledTools}, {"Tools of a plugin release", d.ReleaseTools}, {"Tools of an MCP server", d.ServerTools},
 		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"exit_plan_mode without a plan", d.UnplannedExit}, {"set_plan", d.Plan},
 		{"read_tool_result", d.ToolResult}, {"script engine resolver", d.ResolveScript}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
 	} {
@@ -183,11 +188,12 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 			{tool: d.GoalGet, audience: audienceRoot, placement: rootTail},
 			{tool: d.GoalReport, audience: audienceRoot, placement: rootTail, availability: goalRunsOnly},
 		},
-		codeIntel:           d.CodeIntel,
-		readTracker:         d.ReadTracker,
-		pathLocker:          keylock.NewSet(),
-		disabledTools:       d.DisabledTools,
-		restoreInstalledMCP: d.RestoreInstalledMCP,
+		codeIntel:     d.CodeIntel,
+		readTracker:   d.ReadTracker,
+		pathLocker:    keylock.NewSet(),
+		disabledTools: d.DisabledTools,
+		releaseTools:  d.ReleaseTools,
+		serverTools:   d.ServerTools,
 
 		codingWorkspaceTools: d.CodingWorkspaceTools,
 	}
@@ -351,7 +357,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if codingWorkspaceTools {
 		tools.direct(localTools.edit, localTools.applyPatch)
 	}
-	if err := r.resolveMCPTools(ctx, retained, &tools); err != nil {
+	if err := r.resolveSourcedTools(ctx, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
 	if retained != nil && retained.ShellBackend != "" && retained.ShellBackend != r.shellBackend {

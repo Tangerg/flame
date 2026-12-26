@@ -16,12 +16,12 @@ type mcpScreens struct {
 	pendingAuthorizationStarts map[string]mcpAuthorizationStart
 }
 
-func (m *mcpScreens) server(ctx context.Context, label string) (protocol.MCPServer, error) {
+func (m *mcpScreens) server(ctx context.Context, name string) (protocol.MCPServer, error) {
 	servers, err := m.service.Servers(ctx)
 	if err != nil {
 		return protocol.MCPServer{}, err
 	}
-	return mcp.Resolve(servers, label)
+	return mcp.Named(servers, name)
 }
 
 func didNotConnect(server string, problem *protocol.FailureData) string {
@@ -39,28 +39,24 @@ func (m *mcpScreens) OpenMCPProbeForm() error {
 }
 
 func (m *mcpScreens) EditMCPServer(argument string) error {
-	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
+	return m.loadMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
 		m.openMCPServerForm(mcpFormUpdate, server)
 	})
 }
 
-func (m *mcpScreens) loadEditableMCPServer(label string, apply func(protocol.MCPServer)) error {
+func (m *mcpScreens) loadMCPServer(name string, apply func(protocol.MCPServer)) error {
 	presentation := m.session.context
-	started := m.tasks.announcing(m, "loading the MCP server "+label).application(mcpOperation,
+	started := m.tasks.announcing(m, "loading the MCP server "+name).application(mcpOperation,
 		func(ctx context.Context) (protocol.MCPServer, error) {
-			return m.server(ctx, label)
+			return m.server(ctx, name)
 		},
 		func(server protocol.MCPServer, err error) {
 			if err != nil {
-				warnFailed(m, "load the MCP server "+label, err)
+				warnFailed(m, "load the MCP server "+name, err)
 				return
 			}
 			if !m.session.context.current(presentation) {
 				m.warn(repeatInSession)
-				return
-			}
-			if !server.Editable {
-				m.warn("a plugin provides this server, change it with flame plugins configure")
 				return
 			}
 			apply(server)
@@ -73,23 +69,21 @@ func (m *mcpScreens) loadEditableMCPServer(label string, apply func(protocol.MCP
 }
 
 func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
-	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
-		target := mcp.Target(server)
-		label := mcp.ServerLabel(server)
-		m.confirm("Delete this MCP server and its live connection?", "Delete permanently", label, func() {
-			server := "the MCP server " + label
-			m.runMCPChange(wording{doing: "deleting " + server, done: "deleted " + server, do: "delete " + server}, func(ctx context.Context) error {
-				return m.service.DeleteServer(ctx, target)
+	return m.loadMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
+		m.confirm("Delete this MCP server and its live connection?", "Delete permanently", server.Name, func() {
+			named := "the MCP server " + server.Name
+			m.runMCPChange(wording{doing: "deleting " + named, done: "deleted " + named, do: "delete " + named}, func(ctx context.Context) error {
+				return m.service.DeleteServer(ctx, mcp.Target(server))
 			})
 		})
 	})
 }
 
 func (m *mcpScreens) ReconnectMCPServer(argument string) error {
-	label := strings.TrimSpace(argument)
-	named := "the MCP server " + label
+	name := strings.TrimSpace(argument)
+	named := "the MCP server " + name
 	m.runMCPChange(wording{doing: "asking " + named + " to reconnect", done: named + " is reconnecting", do: "reconnect " + named}, func(ctx context.Context) error {
-		server, err := m.server(ctx, label)
+		server, err := m.server(ctx, name)
 		if err != nil {
 			return err
 		}

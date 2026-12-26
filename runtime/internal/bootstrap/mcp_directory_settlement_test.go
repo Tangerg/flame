@@ -31,7 +31,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 		t.Helper()
 		page := host.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
 		for _, entry := range page.Data {
-			if entry.Origin == protocol.MCPOriginUser && entry.Name == name {
+			if entry.Name == name {
 				return true
 			}
 		}
@@ -104,13 +104,13 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			cfg := testRuntimeConfig(t)
 			runtime := poMCPOpen(t, cfg)
 			installExternalConnector(runtime)
-			serverID := runtime.createUserServer(protocol.MCPServerDraft{
+			serverName := runtime.createUserServer(protocol.MCPServerDraft{
 				Name: "grant-cleanup-failure", Enabled: true,
 				Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
 				HandshakeMS: 5000,
 			}, "create-before-withdrawal")
-			runtime.awaitTools(serverID, toolCount(1))
-			request := scenario.request(runtime.serverTarget(serverID))
+			runtime.awaitTools(serverName, toolCount(1))
+			request := scenario.request(runtime.serverTarget(serverName))
 			questionCrashDatabase(t, cfg.stores.DataDirectory, scenario.trigger)
 
 			options := protocol.CommandOptions{
@@ -122,7 +122,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			catalog := runtime.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
 			found := false
 			for _, stored := range catalog.Data {
-				if stored.ID == serverID {
+				if stored.Name == serverName {
 					found = true
 					if stored.State != protocol.MCPServerDisabled {
 						t.Fatalf("the connector did not commit the disable: %+v", stored)
@@ -132,7 +132,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			if found == scenario.removed {
 				t.Fatalf("stored server present = %t after %s", found, scenario.method)
 			}
-			if tools := runtime.toolsFrom(serverID); len(tools) != 0 {
+			if tools := runtime.toolsFrom(serverName); len(tools) != 0 {
 				t.Errorf("withdrawn MCP server still advertises %d tools", len(tools))
 			}
 
@@ -143,10 +143,10 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			}
 			if scenario.removed {
 				removed, ok := result.Value.(*protocol.Removed)
-				if !ok || removed.ID != serverID || removed.RemovedAt.IsZero() {
+				if !ok || removed.ID != serverName || removed.RemovedAt.IsZero() {
 					t.Fatalf("invalid removal receipt: %+v", result.Value)
 				}
-			} else if server, ok := result.Value.(*protocol.MCPServer); !ok || server.ID != serverID || server.Enabled || server.State != protocol.MCPServerDisabled || server.Version != runtime.serverTarget(serverID).Version {
+			} else if server, ok := result.Value.(*protocol.MCPServer); !ok || server.Name != serverName || server.Enabled || server.State != protocol.MCPServerDisabled || server.Version != runtime.serverTarget(serverName).Version {
 				t.Fatalf("original withdrawal after settlement resumed = %+v, %v", result.Value, result.Failure)
 			}
 		})

@@ -112,21 +112,13 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	connector := installExternalConnector(r)
-	installation, err := identity.ParseInstallation(connector.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, err := mcpserver.ConnectorSource(installation)
-	if err != nil {
-		t.Fatal(err)
-	}
 	candidate := protocol.MCPServerDraft{
 		Name: "probe-recipient", Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL + resource},
 		HandshakeMS: 5000,
 	}
 	server := r.createUserServer(candidate, "configure-probe-recipient")
-	target := mcpserver.OAuthTarget{Source: source, Name: testsupport.ServerName(candidate.Name), URL: candidate.Connection.URL}
+	target := mcpserver.OAuthTarget{Connector: testsupport.Must(identity.ParseInstallation(connector.ID)), Name: testsupport.ServerName(candidate.Name), URL: candidate.Connection.URL}
 	credentials := cfg.stores.MCPAuthorization()
 	claim, err := credentials.BeginOAuthExchange(ctx, target)
 	if err != nil {
@@ -134,7 +126,7 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	}
 	payload := fmt.Appendf(nil, `{"config":{"clientId":"fixture","authUrl":%q,"tokenUrl":%q,"redirectUrl":%q},"token":{"accessToken":%q,"tokenType":"Bearer"}}`,
 		upstream.URL+"/authorize", upstream.URL+"/token", upstream.URL+"/callback", accessToken)
-	if _, err := credentials.CommitOAuthGrant(ctx, target.ID(), claim, payload); err != nil {
+	if _, err := credentials.CommitOAuthGrant(ctx, target.Name, claim, payload); err != nil {
 		t.Fatal(err)
 	}
 	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "connect-with-issued-grant")

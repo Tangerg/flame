@@ -45,16 +45,11 @@ func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest)
 	if !retained || metadata.Receipt == nil {
 		return toolCallCapture{}, nil, nil
 	}
-	proof := *metadata.Receipt
-	owner := deployments.observedTools[request.ProgramRef()][metadata.Start.Source]
-	if request.ID() != proof.EffectID || !owner.matchesReceipt(proof) {
+	owner := deployments.observedTools[request.ProgramRef()][metadata.Start.Tool]
+	if owner == nil || request.ID() != *metadata.Receipt {
 		return toolCallCapture{}, nil, errors.New("execution: Tool receipt source differs from the captured Tool")
 	}
 	return metadata.toolCallCapture, owner, nil
-}
-
-func (o *observedInteractionTool) matchesReceipt(proof toolReceiptEvidence) bool {
-	return o != nil && o.receiptRelease != nil && *o.receiptRelease == proof.Release && o.sourceFingerprint == proof.Authority
 }
 
 func (i *interactionSession) investigateToolReceipt(ctx context.Context, request scoperun.EffectRequest) error {
@@ -62,9 +57,8 @@ func (i *interactionSession) investigateToolReceipt(ctx context.Context, request
 	if err != nil || owner == nil {
 		return err
 	}
-	proof := *metadata.Receipt
 	queryCtx, stop := context.WithTimeout(ctx, auxiliaryOperationTimeout)
-	result, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Source, proof.Release, proof.Authority, metadata.Start.CallID, metadata.Start.Input.Arguments())
+	result, queryErr := i.toolResults.OriginalToolResult(queryCtx, metadata.Start.Tool, metadata.Start.CallID, metadata.Start.Input.Arguments())
 	stop()
 	if err := ctx.Err(); err != nil {
 		return err
