@@ -17,6 +17,5 @@ export function refusalText(
   { code, message }: { readonly code: string; readonly message: string },
   t: Translate,
 ): string {
-  if (OVERTAKEN.has(code)) return t("refused.overtaken");
-  return code === "receipt_capacity" ? t("log.full") : message;
+  return OVERTAKEN.has(code) ? t("refused.overtaken") : message;
 }

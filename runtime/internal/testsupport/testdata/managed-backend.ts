@@ -22,8 +22,10 @@ const contract = new Capability(
 const backend = new Backend();
 backend.contribute("probe", contract);
 let runtime: RuntimeClient | undefined;
+// This fixture retains nothing, so a lost answer leaves the call unknown.
 backend.onSetup((context) => {
   runtime = context.runtime;
+  return { read: () => ({}), refuse() {} };
 });
 function host(): RuntimeClient {
   if (!runtime) throw new Error("fixture: the Runtime import is required");
@@ -41,8 +43,6 @@ backend.implement(
     });
   },
 );
-// This fixture retains nothing, so a lost answer leaves the call unknown.
-backend.receipts(() => ({}));
 backend.commandTool(
   {
     name: "usage_probe",
@@ -66,7 +66,6 @@ async function capturedOwner(context: CallContext): Promise<string> {
   const command = originalCommand(context);
   if (
     !command.id ||
-    command.kind !== "tool" ||
     command.method !== "usage_probe" ||
     command.input !== "{}" ||
     command.inputDigest !== createHash("sha256").update("{}").digest("hex")

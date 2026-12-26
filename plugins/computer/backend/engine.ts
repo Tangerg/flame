@@ -36,12 +36,11 @@ import {
 } from "../contracts/tools";
 import manifest from "../package/plugin.json";
 import {
-  CALL_MS,
+  callMilliseconds,
   CLEANUP_MS,
   CONNECT_MS,
   ExecutionDeadline,
   MAX_TIMER_MS,
-  RESULT_MARGIN_MS,
 } from "./engineDeadline";
 
 export type { EngineConfig } from "./engineProcess";
@@ -66,8 +65,7 @@ export interface EngineCallScope {
   sessionId: string;
   turnId: string;
   callId: string;
-  signal: AbortSignal;
-  // Called once, before the engine receives anything of the operation.
+  // Called once, right before the engine receives anything of the operation.
   onDispatch(): void;
 }
 
@@ -323,7 +321,6 @@ export class Engine {
     scope: EngineCallScope,
   ): Promise<EngineResult> {
     this.#lifetime.signal.throwIfAborted();
-    scope.signal.throwIfAborted();
     if (!this.#surface || this.#active)
       throw new Error(
         "computer: engine already has an active control operation",
@@ -338,21 +335,10 @@ export class Engine {
     const input = freezeJSON(args);
     if (!isJSONObject(input))
       throw new Error("computer: tool arguments must be an object");
-    const requested =
-      tool === "js" && typeof input.timeout_ms === "number"
-        ? input.timeout_ms
-        : 0;
-    if (
-      !Number.isFinite(requested) ||
-      requested > MAX_TIMER_MS - RESULT_MARGIN_MS
-    )
-      throw new Error("computer: engine timeout exceeds timer capacity");
+    const milliseconds = callMilliseconds(tool, input);
     scope.onDispatch();
     this.#process.beginTurn(scope);
-    const deadline = new ExecutionDeadline(
-      Math.max(CALL_MS, requested + RESULT_MARGIN_MS),
-      AbortSignal.any([scope.signal, this.#lifetime.signal]),
-    );
+    const deadline = new ExecutionDeadline(milliseconds, this.#lifetime.signal);
     const completion = Promise.withResolvers<EngineResult>();
     const active: ActiveCall = {
       scope: { ...scope },
@@ -393,7 +379,7 @@ export class Engine {
         Buffer.byteLength(stringifyJSON(received)) >
         LIMITS.maxResultBytes - 1024
       )
-        throw new Error("computer: engine result exceeds receipt capacity");
+        throw new Error("computer: engine result exceeds its bound");
       result = received;
     } catch (cause) {
       failure = new Error("computer: engine action outcome is unconfirmed", {
@@ -420,12 +406,6 @@ export class Engine {
           );
         else failure = cleanupFailure;
       }
-      if (active.scope.signal.aborted && !this.#lifetime.signal.aborted)
-        this.#retire(
-          new Error("computer: control operation was canceled", {
-            cause: active.scope.signal.reason,
-          }),
-        );
       if (this.#lifetime.signal.aborted) {
         try {
           await this.#stopProcess();
@@ -490,11 +470,7 @@ export class Engine {
           name: TURN_ENDED_TOOL,
           arguments: {
             hook_event_name:
-              observed &&
-              !active.scope.signal.aborted &&
-              !this.#lifetime.signal.aborted
-                ? "Stop"
-                : "Interrupt",
+              observed && !this.#lifetime.signal.aborted ? "Stop" : "Interrupt",
             session_id: active.scope.sessionId,
             turn_id: active.scope.turnId,
           },

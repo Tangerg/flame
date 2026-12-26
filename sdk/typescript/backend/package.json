@@ -4,7 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sqlite": "./src/sqlite.ts",
+    "./sqlite": "./src/sqlite/index.ts",
     "./start": "./src/start.ts",
     "./protocol": "./src/protocol.generated.json",
     "./build": "./build.mjs"

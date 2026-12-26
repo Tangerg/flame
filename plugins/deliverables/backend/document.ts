@@ -78,7 +78,7 @@ export class Document {
   readonly #header: Header;
 
   constructor(value: Header) {
-    this.#header = Object.freeze(schemas.header.parse(value));
+    this.#header = value;
   }
 
   static create(title: string, initial: Revision, project?: string): Document {
@@ -100,7 +100,7 @@ export class Document {
   }
 
   snapshot(): Header {
-    return { ...this.#header };
+    return this.#header;
   }
 
   requireHead(expected: string): void {

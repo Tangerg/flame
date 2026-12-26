@@ -16,14 +16,10 @@ import type {
   Snapshot,
   Surface,
 } from "../../../../plugins/computer/component/types";
-import { LIMITS } from "../../../../plugins/computer/contracts/limits";
-import {
-  receiptCapacity,
-  type ReceiptEvidence,
-} from "../../../../plugins/computer/backend/receiptEvidence";
 import { COMPUTER_FIXTURE_VARIANTS, type ComputerFixtureState } from "./computerFixtureStates";
 import { COMPUTER_IMAGE_SAMPLES, createComputerFixtureImage } from "./computerFixtureImages";
 import { METHODS as COMPUTER_METHODS } from "../../../../plugins/computer/contracts/methods";
+import { MODEL_TOOLS } from "../../../../plugins/computer/contracts/tools";
 
 const modules = import.meta.glob("../../../../plugins/computer/package/**/components/component.js");
 const installationId = "55667788-1234-4234-9234-123456789abc";
@@ -47,39 +43,33 @@ function ConsoleFixture({
   return <Computer context={context} locale={useLocale()} />;
 }
 
-type Receipt = ReceiptEvidence & {
-  readonly kind: "tool" | "command";
-  dispatched: boolean;
+interface Operation {
+  readonly id: string;
+  readonly method: string;
+  readonly input: string;
+  readonly invocation: string;
+  readonly admittedAt: string;
   outcome?: string;
-};
+}
 
 function frame(value: unknown) {
   return `event: rpc\ndata: ${JSON.stringify(value)}\n\n`;
 }
 
-async function digestJSON(value: unknown) {
-  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(canonicalJSON(value)));
-  return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function original(
+function original(
   id: string,
-  kind: Receipt["kind"],
   method: string,
   input: unknown,
   origin: "human" | "model",
   target: CallPluginRequest["target"],
   admittedAt = new Date(Date.now()).toISOString(),
-): Promise<Receipt> {
+): Operation {
   return {
     id,
-    kind,
     method,
     input: canonicalJSON(input),
-    inputDigest: await digestJSON(input),
     invocation: canonicalJSON({ id, origin, target }),
     admittedAt,
-    dispatched: false,
   };
 }
 
@@ -99,29 +89,27 @@ const engineInput = (args: Record<string, unknown>) => ({
   arguments: args,
 });
 
-async function recorded(
+function recorded(
   id: string,
   code: string,
   result?: unknown,
   admittedAt = minutesAgo(3),
-): Promise<Receipt> {
+): Operation {
   return {
-    ...(await original(id, "tool", "js", engineInput({ code }), "model", target, admittedAt)),
-    dispatched: true,
+    ...original(id, MODEL_TOOLS.js, engineInput({ code }), "model", target, admittedAt),
     ...(result !== undefined && { outcome: canonicalJSON({ value: result }) }),
   };
 }
 
-async function commanded(
+function commanded(
   id: string,
   method: string,
   input: unknown,
   outcome: { value: unknown } | { failure: { code: string; message: string } },
   admittedAt: string,
-): Promise<Receipt> {
+): Operation {
   return {
-    ...(await original(id, "command", method, input, "human", target, admittedAt)),
-    dispatched: "value" in outcome,
+    ...original(id, method, input, "human", target, admittedAt),
     outcome: canonicalJSON(outcome),
   };
 }
@@ -174,12 +162,12 @@ const REQUESTS = {
 };
 
 /** What the control was doing when the scene begins. */
-async function scene(state: ComputerFixtureState): Promise<{
+function scene(state: ComputerFixtureState): {
   readonly session?: Snapshot["session"];
-  readonly receipts: readonly Receipt[];
-}> {
+  readonly operations: readonly Operation[];
+} {
   const lease = { openedAt: minutesAgo(4), expiresAt: minutesAgo(-11) };
-  const opened = await commanded(
+  const opened = commanded(
     "recorded-open",
     COMPUTER_METHODS.open,
     { leaseSeconds: 900 },
@@ -189,7 +177,7 @@ async function scene(state: ComputerFixtureState): Promise<{
   switch (state) {
     case "form":
     case "url": {
-      const running = await recorded("recorded-export", EXPORT_CODE, undefined, minutesAgo(1));
+      const running = recorded("recorded-export", EXPORT_CODE, undefined, minutesAgo(1));
       return {
         session: {
           ...control,
@@ -203,7 +191,7 @@ async function scene(state: ComputerFixtureState): Promise<{
             requestJSON: JSON.stringify(REQUESTS[state]),
           },
         },
-        receipts: [opened, running],
+        operations: [opened, running],
       };
     }
     case "stuck":
@@ -215,38 +203,46 @@ async function scene(state: ComputerFixtureState): Promise<{
           state: "faulted",
           reason: "cleanup",
         },
-        receipts: [
-          opened,
-          await recorded("recorded-export", EXPORT_CODE, undefined, minutesAgo(1)),
-        ],
+        operations: [opened, recorded("recorded-export", EXPORT_CODE, undefined, minutesAgo(1))],
       };
     case "history": {
       const text = (value: string, isError = false) => ({
         content: [{ type: "text", text: value }],
         ...(isError && { isError }),
       });
-      const older = await Promise.all(
-        Array.from({ length: 56 }, (_, index) =>
-          recorded(
-            `recorded-${index}`,
-            `await computer.wait(${index + 1});`,
-            text(`Waited ${index + 1} ms.`),
-            minutesAgo(60 * 26 - index * 20),
-          ),
+      const older = Array.from({ length: 56 }, (_, index) =>
+        recorded(
+          `recorded-${index}`,
+          `await computer.wait(${index + 1});`,
+          text(`Waited ${index + 1} ms.`),
+          minutesAgo(60 * 26 - index * 20),
         ),
       );
       return {
         session: { ...control, ...lease, state: "ready" },
-        receipts: [
+        operations: [
           ...older,
+          commanded(
+            "recorded-refusal",
+            COMPUTER_METHODS.open,
+            { leaseSeconds: 900 },
+            {
+              failure: {
+                code: "engine_unavailable",
+                message:
+                  "computer: engine connection could not be established (initialize the selected CUA application for this account before opening computer control)",
+              },
+            },
+            minutesAgo(5),
+          ),
           opened,
-          await recorded("recorded-lost", EXPORT_CODE, undefined, minutesAgo(3.5)),
-          await recorded(
+          recorded("recorded-lost", EXPORT_CODE, undefined, minutesAgo(3.5)),
+          recorded(
             "recorded-error",
             EXPORT_CODE,
             text("Error: the menu item “Export…” is disabled\n    at menu (kernel:12:9)", true),
           ),
-          await commanded(
+          commanded(
             "recorded-reply",
             COMPUTER_METHODS.reply,
             {
@@ -261,47 +257,33 @@ async function scene(state: ComputerFixtureState): Promise<{
             { value: true },
             minutesAgo(2),
           ),
-          await commanded(
-            "recorded-refusal",
-            COMPUTER_METHODS.execute,
-            {
-              sessionId: control.id,
-              workerId: "worker-before-reset",
-              surfaceDigest: digest,
-              tool: "js",
-              argumentsJSON: JSON.stringify({ code: EXPORT_CODE }),
-            },
-            {
-              failure: {
-                code: "worker_replaced",
-                message: "read the current computer context before using this worker",
-              },
-            },
-            minutesAgo(1),
-          ),
         ],
       };
     }
     default:
-      return { receipts: [] };
+      return { operations: [] };
   }
 }
 
-function record(receipt: Receipt): OperationRecord {
+function record({
+  id,
+  method,
+  admittedAt,
+  input,
+  invocation,
+  outcome,
+}: Operation): OperationRecord {
   return {
-    id: receipt.id,
-    kind: receipt.kind,
-    method: receipt.method,
-    admittedAt: receipt.admittedAt,
-    dispatched: receipt.dispatched,
-    settled: receipt.outcome !== undefined,
-    inputJSON: receipt.input,
-    invocationJSON: receipt.invocation,
-    ...(receipt.outcome !== undefined ? { outcomeJSON: receipt.outcome } : {}),
+    id,
+    method,
+    admittedAt,
+    inputJSON: input,
+    invocationJSON: invocation,
+    ...(outcome !== undefined && { outcomeJSON: outcome }),
   };
 }
 
-function commandDecision(entry: Receipt, scope: string) {
+function commandDecision(entry: Operation, scope: string) {
   const receipt = {
     scope,
     key: entry.id,
@@ -354,13 +336,13 @@ export async function createComputerConsoleFixture(requestedState: string | null
   const Computer = published.Computer;
   const owner = new AbortController();
   const subscribers = new Map<ReadableStreamDefaultController<Uint8Array>, number>();
-  const { session, receipts } = await scene(state);
-  let current: Omit<Snapshot, "receipts"> = {
+  const { session, operations } = scene(state);
+  let current: Snapshot = {
     host,
     configured: state !== "unconfigured",
     ...(session && { session }),
   };
-  const seeded: (Receipt | Promise<Receipt>)[] = [...receipts];
+  const seeded = [...operations];
   const capturedImage = createComputerFixtureImage(COMPUTER_IMAGE_SAMPLES[0]);
   if (state === "images") {
     for (const sample of COMPUTER_IMAGE_SAMPLES) {
@@ -450,52 +432,41 @@ export async function createComputerConsoleFixture(requestedState: string | null
       }),
     );
   }
-  // Retained original evidence is the only receipt owner; capacity, history and
-  // results are projected from it.
-  const evidence = new Map(
-    (await Promise.all(seeded)).map((receipt) => [receipt.id, receipt] as const),
-  );
+  // The log in the order of its operations.
+  const log = new Map(seeded.map((operation) => [operation.id, operation]));
 
   // An operation of the agent has nobody here who waits for its answer.
-  let pending: { key: string; answer?(entry: Receipt): void } | undefined = session?.operation && {
-    key: session.operation.id,
-  };
+  let pending: { key: string; answer?(entry: Operation): void } | undefined =
+    session?.operation && {
+      key: session.operation.id,
+    };
 
-  function snapshot(): Snapshot {
-    const usage = receiptCapacity(evidence.values(), LIMITS);
-    return {
-      ...current,
-      receipts: state === "full" ? { ...usage, records: LIMITS.maxRecords - 2 } : usage,
-    };
-  }
   function settle(id: string, outcome: unknown) {
-    evidence.get(id)!.outcome = canonicalJSON(outcome);
+    log.get(id)!.outcome = canonicalJSON(outcome);
   }
-  function history(input: Record<string, unknown>): HistoryPage {
-    const receipts = [...evidence.values()].reverse();
-    const start = input.before ? receipts.findIndex(({ id }) => id === input.before) + 1 : 0;
-    if (start === 0 && input.before) throw new Error("computer fixture cursor is unknown");
-    const page = receipts.slice(start, start + Number(input.limit));
+  function history({ before, limit }: Record<string, unknown>): HistoryPage {
+    const end = before === undefined ? log.size : Number(before);
+    const start = Math.max(0, end - Number(limit));
     return {
-      entries: page.map((receipt) => {
-        const {
-          inputJSON: _input,
-          invocationJSON: _invocation,
-          outcomeJSON: _outcome,
-          ...entry
-        } = record(receipt);
-        return entry;
-      }),
-      ...(start + page.length < receipts.length ? { next: page.at(-1)!.id } : {}),
+      entries: [...log.values()]
+        .slice(start, end)
+        .reverse()
+        .map(({ id, method, admittedAt, outcome }) => ({
+          id,
+          method,
+          admittedAt,
+          settled: outcome !== undefined,
+        })),
+      ...(start > 0 && { next: String(start).padStart(16, "0") }),
     };
   }
-  function publish(next: Omit<Snapshot, "receipts">) {
+  function publish(next: Snapshot) {
     current = next;
     for (const [subscriber, next] of subscribers) {
       const notification = frame({
         jsonrpc: "2.0",
         method: PLUGIN_CHUNK,
-        params: { seq: String(next), data: snapshot() },
+        params: { seq: String(next), data: current },
       });
       subscriber.enqueue(encoder.encode(notification));
       subscribers.set(subscriber, next + 1);
@@ -519,12 +490,12 @@ export async function createComputerConsoleFixture(requestedState: string | null
   }
   // The recorded owner answers each read from the fixture's current state.
   const queries: Record<string, ((input: Record<string, unknown>) => unknown) | undefined> = {
-    [COMPUTER_METHODS.read]: () => snapshot(),
+    [COMPUTER_METHODS.read]: () => current,
     [COMPUTER_METHODS.context]: () => surface(),
     [COMPUTER_METHODS.history]: (input) => history(input),
     [COMPUTER_METHODS.result]: (input) => {
-      const receipt = evidence.get(input.id as string);
-      return receipt && record(receipt);
+      const operation = log.get(input.id as string);
+      return operation && record(operation);
     },
   };
   let interrupted = false;
@@ -581,11 +552,11 @@ export async function createComputerConsoleFixture(requestedState: string | null
         new Response(stringifyJSON({ jsonrpc: "2.0", id: request.id, result }), {
           headers: { ...identityHeaders, "Content-Type": "application/json" },
         });
-      const commandResponse = (entry: Receipt) => success(commandDecision(entry, scope));
+      const commandResponse = (entry: Operation) => success(commandDecision(entry, scope));
       if (request.method === "commands.get") {
         const { key } = params as unknown as { key: string };
-        const entry = evidence.get(key);
-        if (entry?.kind !== "command") return success({ key, state: "absent" });
+        const entry = log.get(key);
+        if (!entry) return success({ key, state: "absent" });
         const decision = commandDecision(entry, scope);
         return success({
           key,
@@ -605,13 +576,12 @@ export async function createComputerConsoleFixture(requestedState: string | null
       const query = queries[method];
       if (query) return success({ output: query(input) });
       if (!key) throw new Error("fixture command omitted its identity");
-      const admitted = await original(key, "command", method, params.input, "human", params.target);
-      const previous = evidence.get(key);
+      const previous = log.get(key);
       if (previous) return commandResponse(previous);
-      evidence.set(key, admitted);
+      const admitted = original(key, method, params.input, "human", params.target);
+      log.set(key, admitted);
       let result: unknown;
       if (method === COMPUTER_METHODS.open) {
-        admitted.dispatched = true;
         publish({
           host,
           configured: true,
@@ -624,7 +594,6 @@ export async function createComputerConsoleFixture(requestedState: string | null
         });
         result = current.session;
       } else if (method === COMPUTER_METHODS.execute) {
-        admitted.dispatched = true;
         publish({
           ...current,
           session: {
@@ -659,17 +628,18 @@ export async function createComputerConsoleFixture(requestedState: string | null
         });
       } else if (method === COMPUTER_METHODS.reply) {
         if (!pending || input.requestId !== current.session?.approval?.id) {
-          const refusal = {
-            failure: {
-              code: "permission_retired",
-              message: "the original permission request ended",
-            },
-          };
-          settle(key, refusal);
-          publish(current);
-          return commandResponse(admitted);
+          // A refused command did nothing, so the log does not hold it.
+          log.delete(key);
+          return commandResponse({
+            ...admitted,
+            outcome: canonicalJSON({
+              failure: {
+                code: "permission_retired",
+                message: "the original permission request ended",
+              },
+            }),
+          });
         }
-        admitted.dispatched = true;
         const { key: operation, answer } = pending;
         pending = undefined;
         const done = {
@@ -678,10 +648,10 @@ export async function createComputerConsoleFixture(requestedState: string | null
             { type: "image", mimeType: "image/png", data: capturedImage },
           ],
         };
-        const waiting = evidence.get(operation)!;
+        const waiting = log.get(operation)!;
         settle(operation, {
           value:
-            waiting.kind === "tool"
+            waiting.method === MODEL_TOOLS.js
               ? done
               : { commandId: operation, result: done, cleanup: "ended" },
         });
@@ -690,7 +660,6 @@ export async function createComputerConsoleFixture(requestedState: string | null
         answer?.(waiting);
         result = true;
       } else if (method === COMPUTER_METHODS.close || method === COMPUTER_METHODS.stop) {
-        admitted.dispatched = true;
         const {
           operation: _operation,
           approval: _approval,
@@ -698,8 +667,8 @@ export async function createComputerConsoleFixture(requestedState: string | null
           ...session
         } = current.session!;
         publish({ ...current, session: { ...session, state: "closed", reason: "user" } });
-        // An interrupted execution keeps its pending original evidence.
-        pending?.answer?.(evidence.get(pending.key)!);
+        // The log keeps an interrupted operation without an outcome.
+        pending?.answer?.(log.get(pending.key)!);
         pending = undefined;
         result = current.session;
       } else throw new Error("unsupported computer fixture method");

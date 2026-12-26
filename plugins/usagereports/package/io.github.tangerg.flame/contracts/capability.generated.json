@@ -61,8 +61,8 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "maxLength": 64,
-            "minLength": 64,
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -78,8 +78,8 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "maxLength": 64,
-            "minLength": 64,
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -97,8 +97,8 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "maxLength": 64,
-            "minLength": 64,
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },

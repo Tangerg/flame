@@ -1,14 +1,27 @@
 import { performance } from "node:perf_hooks";
+import type { EngineTool } from "../contracts/tools";
 
 export const CONNECT_MS = 120_000;
 
 export const CLEANUP_MS = 120_000;
 
-export const CALL_MS = 120_000;
-
-export const RESULT_MARGIN_MS = 30_000;
-
 export const MAX_TIMER_MS = 2 ** 31 - 1;
+
+const CALL_MS = 120_000;
+
+const RESULT_MARGIN_MS = 30_000;
+
+// How long the engine may take for a call. js can ask for more time.
+export function callMilliseconds(
+  tool: EngineTool,
+  { timeout_ms: requested }: Record<string, unknown>,
+): number {
+  if (tool !== "js" || typeof requested !== "number") return CALL_MS;
+  const milliseconds = Math.max(CALL_MS, requested + RESULT_MARGIN_MS);
+  if (!(milliseconds <= MAX_TIMER_MS))
+    throw new Error("timeout_ms is longer than a timer can wait");
+  return milliseconds;
+}
 
 export class ExecutionDeadline {
   readonly controller = new AbortController();

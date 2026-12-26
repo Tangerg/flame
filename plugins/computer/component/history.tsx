@@ -14,14 +14,15 @@ import {
   SkeletonList,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
+import { MODEL_TOOLS } from "../contracts/tools";
 import { isControlled } from "./control";
 import { OperationDetails } from "./result";
 import type { HistoryEntry, HistoryPage, Session } from "./types";
 import type { View } from "./useComputer";
 
 const ACTIONS: Record<string, string> = {
-  js: "action.js",
-  reset: "action.reset",
+  [MODEL_TOOLS.js]: "action.js",
+  [MODEL_TOOLS.js_reset]: "action.reset",
   [METHODS.open]: "action.open",
   [METHODS.close]: "action.close",
   [METHODS.stop]: "action.stop",

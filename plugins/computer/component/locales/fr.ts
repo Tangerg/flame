@@ -16,7 +16,7 @@ export const fr = {
   "ended.cleanup":
     "La dernière opération ne s’est pas complètement arrêtée et le contrôle est terminé",
   "ended.startup": "Le moteur de contrôle n’a pas pu démarrer",
-  "ended.canceled": "Le démarrage du contrôle a été annulé",
+  "ended.canceled": "L’opération a été annulée et le contrôle est terminé",
   "ended.shutdown": "Le plugin s’est arrêté et le contrôle est terminé",
   ends: "Se termine {{time}}",
   setup:
@@ -97,21 +97,11 @@ export const fr = {
   "guide.instructions": "Instructions",
   "guide.tools": "Définitions des outils",
   "guide.engine": "Moteur",
-  "log.full":
-    "Le journal des opérations est plein : aucune nouvelle opération ne peut s’exécuter.",
-  "log.limited":
-    "Le journal des opérations est presque plein. De nouvelles opérations risquent d’être refusées.",
-  "log.records": "Opérations enregistrées",
-  "log.size": "Taille du journal",
-  "log.pending": "Sans résultat",
-  "log.help":
-    "Les enregistrements ne sont jamais supprimés. Une fois le journal plein, vous pouvez encore mettre fin au contrôle, mais aucune nouvelle opération ne peut s’exécuter.",
   "tech.operation": "ID de l’opération",
   "tech.request": "ID de la demande",
   "tech.requestData": "Demande",
   "tech.method": "Méthode",
   "tech.time": "Heure",
-  "tech.dispatched": "Transmise au moteur",
   "tech.input": "Entrée",
   "tech.caller": "Appelant",
   "tech.outcome": "Résultat enregistré",

@@ -41,7 +41,7 @@ features must also be advertised by the engine.
 
 1. Open **Computer use** from the workspace resources. It names the target
    computer and says whether the agent can use it. **Technical details** shows
-   the host platform and how much its log has recorded.
+   the host platform and the identities of the current control.
 2. Keep the operator console outside the controlled desktop, account and browser
    surface. Use a separate operator device or an isolated target desktop.
 3. Choose how long and press **Allow control**. Only a captured human invocation
@@ -59,11 +59,12 @@ features must also be advertised by the engine.
    running. Closing the workspace page only stops that page's observations; it
    does not close an independently authorized lease.
 
-The console lists the operations by day. Each one shows what was asked, returned
-and recorded, also after a lost connection. The console restores its connection
-by itself and looks up an answer that got lost instead of sending the command
-again. **Run code manually** uses the engine as the agent does. Check the current
-surface before acting on an earlier observation.
+The console lists by day what reached the computer, whoever asked for it. Each
+operation shows what was asked and returned, also after a lost connection. The
+console restores its connection by itself and looks up an answer that got lost
+instead of sending the command again. **Run code manually** uses the engine as
+the agent does. Check the current surface before acting on an earlier
+observation.
 
 When the end of the engine cannot be confirmed, the console offers no new
 control. Follow [recovery and storage](#recovery-and-storage), then disable and
@@ -84,9 +85,10 @@ define the typed operations. Model Tools use the same execution owner.
   operation, Session, schema and offered persistence scopes. Only a human can
   answer, stop or close. A pending request pauses the execution deadline while
   the lease continues to expire. Closing the lease cancels pending requests.
-- Reset changes the worker identity. Stop, expiry or engine failure retires the
-  connection. There is no automatic script replay. Review the original result
-  before deciding whether further work is safe.
+- Reset changes the worker identity. The engine cannot continue after an
+  operation that was cut short, so stopping it, stopping the agent's Run, expiry
+  or an engine failure ends control. There is no automatic script replay. Review
+  the original result before deciding whether further work is safe.
 
 ## Host and process boundaries
 
@@ -107,14 +109,21 @@ known if later cleanup fails, but the connection retires.
 
 ## Recovery and storage
 
-[Receipts](backend/receipts.ts) in `PLUGIN_DATA/computer.db` record the exact
-command, invocation and admitted input before dispatch. The original reply
-distinguishes a local refusal from a failed engine result. Reusing the ID reads
-that evidence. An operation can end without a result, for example when it is
-stopped. Once its turn and the engine process have ended, the reply is a failed
-result that asks the model to inspect the current state. If that end cannot be
-confirmed, the outcome stays unconfirmed and a later screenshot cannot resolve
-it.
+The [log](backend/operations.ts) in `PLUGIN_DATA/computer.db` records an
+operation with its caller and input right before it reaches the computer. A
+command that ended earlier did nothing and is not in the log. Repeating a command
+returns its original answer and never runs it again.
+
+An operation can end without a result, for example when it is stopped. Once its
+turn and the engine process have ended, the reply is a failed result that asks
+the model to inspect the current state. If that end cannot be confirmed, the
+outcome stays unconfirmed and a later screenshot cannot resolve it.
+
+The log keeps the newest operations [up to a size](contracts/limits.ts) and drops
+the oldest ones. A command whose answer was dropped has an unknown outcome when
+it is repeated. A release with another format refuses the log at start, and
+`plugins.log` names the file. Keep it with its release and start with a new one,
+as the [data policy](../../DEVELOPMENT.md#pre-release-data-policy) says.
 
 Tool results must be deliverable through the Scope content contract before
 settlement. The engine uses MCP 2025-11-25. A completed reply must carry
@@ -126,15 +135,7 @@ Inline media uses `base64` and `media-type`. Pending input,
 an invalid URI or citation, a malformed MIME parameter or a link size that
 cannot be represented as an exact integer makes a result unreadable, and the
 reply is a failed result that says so. An explicit engine failure with empty
-output remains a failure with empty output. Replay applies the same checks to
-stored engine results and never resends the operation to repair a receipt. When
-upgrading, retain the original database and reconcile an unreadable receipt with
-its external owner before deciding whether a new operation is appropriate.
-
-[Storage limits](contracts/limits.ts) reserve room for a human to stop the
-current operation or close the current lease. A full archive can refuse new
-work while its receipts remain readable. It never expires unknown outcomes
-to admit another command.
+output remains a failure with empty output.
 
 The [ownership marker](backend/engineOwnership.ts) at
 `PLUGIN_DATA/engine-ownership.json` records the engine process group and

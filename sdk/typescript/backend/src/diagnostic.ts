@@ -1,4 +1,5 @@
 import { types } from "node:util";
+import { Refusal } from "@frame/sdk";
 import wire from "./protocol.generated.json";
 
 const maximumDiagnosticBytes = 8 << 10;
@@ -33,7 +34,8 @@ function sourceFrames(error: Error): string[] {
 }
 
 // Exception text and arbitrary properties can contain requests or credentials.
-// Only error categories, codes and source locations cross this log boundary.
+// Only a refusal, whose message is public, and the category, code and source
+// location of any other error cross this log boundary.
 export function failureDiagnostic(summary: string, failure: unknown): string {
   const lines: string[] = [];
   const seen = new Set<Error>();
@@ -96,16 +98,27 @@ export function failureDiagnostic(summary: string, failure: unknown): string {
   return lines.join("");
 }
 
+// Tells the log what went wrong behind an answer that cannot say it.
+export function reportFailure(summary: string, cause: unknown): void {
+  process.stderr.write(failureDiagnostic(summary, cause));
+}
+
 function errorCategory(value: Error): string {
+  if (value instanceof Refusal)
+    return `${value.code}: ${value.message.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")}`;
   const name =
     typeof value.name === "string" &&
     /^(?:Error|[A-Za-z][A-Za-z0-9]{0,58}Error)$/.test(value.name)
       ? value.name
       : "Error";
   const code: unknown = Object.getOwnPropertyDescriptor(value, "code")?.value;
-  const category =
-    typeof code === "string" && /^(?:ERR_|SQLITE_|E)[A-Z0-9_]{1,64}$/.test(code)
-      ? `${name} [${code}]`
-      : name;
-  return category;
+  if (typeof code !== "string" || !/^(?:ERR_|E)[A-Z0-9_]{1,64}$/.test(code))
+    return name;
+  // SQLite describes the code, not the statement or its values.
+  const description: unknown =
+    code === "ERR_SQLITE_ERROR" &&
+    Object.getOwnPropertyDescriptor(value, "errstr")?.value;
+  return typeof description === "string"
+    ? `${name} [${code}: ${description}]`
+    : `${name} [${code}]`;
 }

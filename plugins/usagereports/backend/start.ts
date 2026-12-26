@@ -1,24 +1,30 @@
-import { METHODS } from "../contracts/methods";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import {
   Backend,
   Capability,
+  dataDirectory,
+  originalCommand,
+  packageDirectory,
   parseJSON,
+  type CallContext,
   type RuntimeClient,
 } from "@flame/backend-sdk";
-import { Archive, type Capture } from "./archive";
+import type { MethodInputs } from "../component/methods.generated";
+import { METHODS } from "../contracts/methods";
+import { Archive, type Report } from "./archive";
 
-const root = process.env.PLUGIN_ROOT;
-const data = process.env.PLUGIN_DATA;
-if (!root || !isAbsolute(root) || !data || !isAbsolute(data))
-  throw new Error(
-    "usage reports: absolute plugin resource and data directories are required",
-  );
+type Period = MethodInputs[typeof METHODS.capture]["period"];
+
+const DAYS: Record<Period, number> = { daily: 1, weekly: 7 };
+
 const contract = new Capability(
   parseJSON(
     readFileSync(
-      join(root, "io.github.tangerg.flame/contracts/capability.generated.json"),
+      join(
+        packageDirectory(),
+        "io.github.tangerg.flame/contracts/capability.generated.json",
+      ),
       "utf8",
     ),
   ),
@@ -28,28 +34,42 @@ backend.contribute("usage-reports", contract);
 let archive: Archive;
 let runtime: RuntimeClient | undefined;
 backend.onSetup((context) => {
-  archive = new Archive(join(data, "reports.db"), contract);
+  archive = new Archive(join(dataDirectory(), "reports.db"), contract);
   context.defer(() => archive.close());
   runtime = context.runtime;
+  return archive.commands;
 });
+
+function readUsage(
+  { signal, invocation }: CallContext,
+  period: Period,
+): Promise<Report["summary"]> {
+  if (!runtime)
+    throw new Error("usage reports: Runtime accounting is unavailable");
+  const until = new Date();
+  const from = new Date(until.getTime() - DAYS[period] * 86_400_000);
+  return runtime["usage.report"]!(
+    { from: from.toISOString(), until: until.toISOString(), groupBy: ["day"] },
+    { signal, invocation },
+  ) as Promise<Report["summary"]>;
+}
+
 backend.implement(
   contract.portable.method(METHODS.capture),
-  (value) => value as Capture,
-  (context, input) =>
-    archive.capture(context, input, async (days) => {
-      if (!runtime)
-        throw new Error("usage reports: Runtime accounting is unavailable");
-      const until = new Date();
-      const from = new Date(until.getTime() - days * 86_400_000);
-      return runtime["usage.report"]!(
-        {
-          from: from.toISOString(),
-          until: until.toISOString(),
-          groupBy: ["day"],
-        },
-        { signal: context.signal, invocation: context.invocation },
-      );
-    }),
+  (value) => value as MethodInputs[typeof METHODS.capture],
+  (context, { period }) =>
+    archive.commands.invokeAfter(
+      context,
+      () => readUsage(context, period),
+      (summary) =>
+        archive.add({
+          id: originalCommand(context).id,
+          period,
+          observedAt: summary.observedAt,
+          since: summary.from,
+          summary,
+        }),
+    ),
 );
 backend.implement(
   contract.portable.method(METHODS.list),
@@ -58,13 +78,13 @@ backend.implement(
 );
 backend.implement(
   contract.portable.method(METHODS.get),
-  (value) => value as { id: string },
-  (_context, input) => archive.read(input.id),
+  (value) => value as MethodInputs[typeof METHODS.get],
+  (_context, { id }) => archive.read(id),
 );
 backend.implement(
   contract.portable.method(METHODS.delete),
-  (value) => value as { id: string },
-  (context, input) => archive.remove(context, input),
+  (value) => value as MethodInputs[typeof METHODS.delete],
+  (context, { id }) =>
+    archive.commands.invoke(context, () => archive.remove(id)),
 );
-backend.receipts((request) => archive.receipt(request));
 export default backend;

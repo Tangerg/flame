@@ -4,7 +4,6 @@ import {
   OperationFailure,
   type Translate,
 } from "@flame/component-sdk";
-import { projectNumber } from "@frame/sdk/json";
 import { Monitor } from "@flame/icons/react";
 import {
   bequeathFocus,
@@ -17,7 +16,7 @@ import {
   Select,
   type Tone,
 } from "@flame/ui";
-import { LIMITS, remainingReceiptBudget } from "../contracts/limits";
+import { LIMITS } from "../contracts/limits";
 import { refusalText } from "./refusal";
 import type { Session, Snapshot } from "./types";
 import type { View } from "./useComputer";
@@ -120,25 +119,6 @@ function Action({ children }: { children: ReactNode }) {
   );
 }
 
-function LogNotice({ log, t }: { log: Snapshot["receipts"]; t: Translate }) {
-  const { records, inputBytes } = remainingReceiptBudget(
-    {
-      ...LIMITS,
-      maxRecords: projectNumber(log.maxRecords),
-      maxBytes: projectNumber(log.maxBytes),
-    },
-    {
-      records: BigInt(projectNumber(log.records)),
-      bytes: BigInt(projectNumber(log.bytes)),
-    },
-  );
-  if (records > 1n && inputBytes >= BigInt(LIMITS.maxInputBytes)) return null;
-  const full = records <= 0n || inputBytes <= 0n;
-  return (
-    <Notice status="warning">{t(full ? "log.full" : "log.limited")}</Notice>
-  );
-}
-
 /** Who can use which computer, for how long, and the one command to change that. */
 export function ControlState({
   snapshot,
@@ -161,7 +141,7 @@ export function ControlState({
   children?: ReactNode;
   view: View;
 }) {
-  const { host, configured, receipts, session } = snapshot;
+  const { host, configured, session } = snapshot;
   const [duration, setDuration] = useState<number>(LIMITS.defaultLeaseSeconds);
   const controlled = isControlled(session);
   // The next session needs the backend to have let go of this one.
@@ -230,7 +210,6 @@ export function ControlState({
       {stuck && <Notice status="danger">{t("stuck")}</Notice>}
       {!configured && <Notice>{t("setup")}</Notice>}
       {available && <Metadata>{t("open.help")}</Metadata>}
-      <LogNotice log={receipts} t={t} />
     </PanelSection>
   );
 }

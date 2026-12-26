@@ -1255,11 +1255,6 @@
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
-        "length": {
-          "maximum": 196608,
-          "minimum": 1,
-          "type": "integer"
-        },
         "offset": {
           "maximum": 100663296,
           "minimum": 0,
@@ -1268,8 +1263,7 @@
       },
       "required": [
         "assetId",
-        "offset",
-        "length"
+        "offset"
       ],
       "type": "object"
     },
@@ -1837,7 +1831,7 @@
       "additionalProperties": false,
       "properties": {
         "before": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         },
         "id": {
@@ -2178,7 +2172,7 @@
           "type": "array"
         },
         "next": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         }
       },
@@ -2597,7 +2591,7 @@
       "additionalProperties": false,
       "properties": {
         "before": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         },
         "limit": {
@@ -2681,7 +2675,7 @@
           "type": "array"
         },
         "next": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         }
       },
@@ -5087,7 +5081,7 @@
       "additionalProperties": false,
       "properties": {
         "before": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         },
         "id": {
@@ -5303,7 +5297,7 @@
           "type": "array"
         },
         "next": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         }
       },
@@ -5316,7 +5310,7 @@
       "additionalProperties": false,
       "properties": {
         "before": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         },
         "id": {
@@ -5474,7 +5468,7 @@
           "type": "array"
         },
         "next": {
-          "pattern": "^[a-f0-9]{64}$",
+          "pattern": "^[0-9]{16}$",
           "type": "string"
         }
       },

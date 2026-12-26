@@ -29,6 +29,7 @@ import {
   RecordMeta,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
+import { MODEL_TOOLS } from "../contracts/tools";
 import { formatMinutes } from "./control";
 import { refusalText } from "./refusal";
 import type { OperationRecord } from "./types";
@@ -269,11 +270,16 @@ interface EngineResult {
   readonly structuredContent?: unknown;
 }
 
-function engineResultOf({ kind, method }: OperationRecord, value: unknown) {
-  if (kind === "tool") return { result: value as EngineResult };
-  if (method === METHODS.execute)
-    return value as { result: EngineResult; cleanup: string };
-  return undefined;
+function engineResultOf({ method }: OperationRecord, value: unknown) {
+  switch (method) {
+    case MODEL_TOOLS.js:
+    case MODEL_TOOLS.js_reset:
+      return { result: value as EngineResult };
+    case METHODS.execute:
+      return value as { result: EngineResult; cleanup: string };
+    default:
+      return undefined;
+  }
 }
 
 function parsed(source: unknown): Record<string, unknown> {
@@ -386,10 +392,6 @@ function OperationRecordView({
               <time key="time" dateTime={record.admittedAt}>
                 {formatMoment(locale, record.admittedAt, "second")}
               </time>,
-            ],
-            [
-              t("tech.dispatched"),
-              t(record.dispatched ? "approval.yes" : "approval.no"),
             ],
           ]}
         />

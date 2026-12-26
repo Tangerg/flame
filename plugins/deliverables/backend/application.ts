@@ -1,36 +1,36 @@
-import { ASSET_MIME } from "../contracts/media";
 import {
   canonicalJSON,
-  Refusal,
-  originalCommand,
   InvocationOrigin,
+  Refusal,
   type CallContext,
 } from "@flame/backend-sdk";
+import { projectNumbers } from "@frame/sdk/json";
 import { z } from "zod";
 import {
   schemas,
   type METHODS,
   type DocumentRead,
   type PendingSuggestion,
+  type Revision,
   type ThreadMessage,
 } from "../contracts/capability";
+import type { AdoptedEdit, Inspection } from "../contracts/content";
+import { engineCatalogSchema } from "../contracts/evidence";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
-import { inspectionSchema, type Inspection } from "../contracts/content";
-import { projectNumbers } from "@frame/sdk/json";
-import {
-  engineCatalogSchema,
-  renderReportSchema,
-  reviewReportSchema,
-} from "../contracts/evidence";
-import { Archive, retainedJSON } from "./archive";
+import { ASSET_MIME } from "../contracts/media";
+import type { Archive } from "./archive";
+import { assessmentEntry, assessmentValue } from "./assessment";
+import { commandOf, type Command } from "./command";
 import { digest } from "./document";
-import { Engine } from "./engine";
+import type { Engine } from "./engine";
 import { catalog, hasPNGSignature } from "./formats";
 import { MAIN_PARTS } from "./formats/archive";
 import { parseTextRunId } from "./formats/inspection";
-import { Formats } from "./format-process";
+import type { Formats } from "./format-process";
+import { reportText } from "./report";
 import { RevisionPreparation } from "./revision-preparation";
 import { refusal } from "./refusal";
+import { operationsOf, Suggestion } from "./suggestion";
 import { Thread } from "./thread";
 
 type Input = Record<string, unknown>;
@@ -86,18 +86,33 @@ function base64(value: string): Uint8Array {
   return result;
 }
 
-// Comments and suggestions annotate a document without changing a revision.
-const ANNOTATIONS = [
-  "comment",
-  "reply",
-  "resolve",
-  "reopen",
-  "suggest",
-  "settle",
-] as const;
-type Annotation = (typeof ANNOTATIONS)[number];
-const isAnnotation = (operation: Operation): operation is Annotation =>
-  (ANNOTATIONS as readonly string[]).includes(operation);
+function message(
+  command: Command,
+  body: string,
+  revision?: string,
+): ThreadMessage {
+  return {
+    id: digest(`message:${command.id}`),
+    author: command.author,
+    body,
+    createdAt: command.at,
+    ...(revision ? { revision } : {}),
+  };
+}
+
+// A reference can outlive the deliverable that it names.
+function ifRetained<T>(read: () => T): T | { available: false } {
+  try {
+    return read();
+  } catch (cause) {
+    if (
+      cause instanceof Refusal &&
+      ["document_not_found", "revision_not_found"].includes(cause.code)
+    )
+      return { available: false };
+    throw cause;
+  }
+}
 
 export class Application {
   readonly #archive: Archive;
@@ -122,45 +137,34 @@ export class Application {
     });
   }
 
-  read(input: z.infer<typeof schemas.readInput>): DocumentRead {
-    const header = this.#archive.document(input.id).snapshot();
-    const source = this.#archive.revision(
-      input.id,
-      input.revision ?? header.head,
-    );
-    return schemas.read.parse({
-      document: header,
-      revision: source.metadata,
-      inspectionJSON: retainedJSON(source.inspection),
-      ...(source.processing === undefined
-        ? {}
-        : { processingJSON: retainedJSON(source.processing) }),
-      assessments: this.#archive
-        .assessments(input.id, source.metadata.id)
-        .map(({ reportJSON, ...header }) => {
-          if (header.kind !== "review") return header;
-          const report = reviewReportSchema.parse(JSON.parse(reportJSON));
-          if (
-            report.sourceRevision !== source.metadata.id ||
-            report.sourceSha256 !== source.metadata.sha256
-          )
-            throw new Error("deliverables: review belongs to another revision");
-          const { renderId, pages, verdict, reviewer } = report;
-          return { ...header, review: { renderId, pages, verdict, reviewer } };
-        }),
-    });
+  // Omitting the revision selects the current one.
+  #select({ id, revision }: z.infer<typeof schemas.readInput>) {
+    const document = this.#archive.document(id).snapshot();
+    return {
+      document,
+      revision: this.#archive.revision(id, revision ?? document.head),
+    };
   }
 
-  describe(input: z.infer<typeof schemas.selected>) {
-    const document = this.#archive.document(input.id).snapshot();
-    const inspection = inspectionSchema.parse(
-      this.#archive.revisionInspection(input.id, input.revision),
-    );
-    if (inspection.format !== document.format)
-      throw new Error(
-        "deliverables: inspection format differs from its document",
-      );
-    const text = revisionExcerpt(inspection, document.title);
+  read(input: z.infer<typeof schemas.readInput>): DocumentRead {
+    const { document, revision } = this.#select(input);
+    const { inspection, processing } = this.#archive.evidence(revision);
+    return {
+      document,
+      revision,
+      inspectionJSON: reportText(inspection),
+      ...(processing ? { processingJSON: reportText(processing) } : {}),
+      assessments: this.#archive.assessments(revision).map(assessmentEntry),
+    };
+  }
+
+  describe(
+    input: z.infer<typeof schemas.selected>,
+  ): z.infer<typeof schemas.description> {
+    const { document, revision } = this.#select(input);
+    const { title, format } = document;
+    const { inspection } = this.#archive.evidence(revision);
+    const text = revisionExcerpt(inspection, title);
     const preview =
       text && text.length > FIELD_LIMITS.resultPreview
         ? `${text
@@ -168,34 +172,21 @@ export class Application {
             .toWellFormed()
             .trimEnd()}…`
         : text;
-    return schemas.description.parse({
-      title: document.title,
-      format: document.format,
-      ...(preview ? { preview } : {}),
-    });
+    return { title, format, ...(preview ? { preview } : {}) };
   }
 
   researchEvidence(input: { project: string; id: string; revision: string }) {
-    const unavailable = { available: false };
-    try {
-      const header = this.#archive.document(input.id).snapshot();
-      if (header.project !== input.project) return unavailable;
-      const source = this.#archive.revision(input.id, input.revision);
+    return ifRetained(() => {
+      const { document, revision } = this.#select(input);
+      if (document.project !== input.project) return { available: false };
       return {
         available: true,
-        title: header.title,
-        format: header.format,
-        acceptedSha256: source.metadata.sha256,
-        head: header.head,
+        title: document.title,
+        format: document.format,
+        acceptedSha256: revision.sha256,
+        head: document.head,
       };
-    } catch (cause) {
-      if (
-        cause instanceof Refusal &&
-        ["document_not_found", "revision_not_found"].includes(cause.code)
-      )
-        return unavailable;
-      throw cause;
-    }
+    });
   }
 
   researchExtraction(input: {
@@ -204,20 +195,21 @@ export class Application {
     revision: string;
     render: string;
   }) {
-    const unavailable = { available: false };
-    try {
-      const header = this.#archive.document(input.id).snapshot();
-      if (header.project !== input.project || header.format !== "pdf")
-        return unavailable;
-      this.#archive.revision(input.id, input.revision);
+    return ifRetained(() => {
+      const { document, revision } = this.#select(input);
       const render = this.#archive
-        .assessments(input.id, input.revision)
-        .find((entry) => entry.kind === "render" && entry.id === input.render);
-      if (!render) return unavailable;
-      const report = renderReportSchema.parse(JSON.parse(render.reportJSON));
-      const gaps = report.pages
+        .assessments(revision)
+        .find(({ id }) => id === input.render);
+      if (
+        document.project !== input.project ||
+        document.format !== "pdf" ||
+        render?.kind !== "render"
+      )
+        return { available: false };
+      const { extractedText, pages, checks } = render.report;
+      const gaps = pages
         .filter(({ number }) =>
-          report.checks.some(
+          checks.some(
             (check) =>
               check.location === `page:${number}` &&
               ["ocr_empty", "ocr_failed", "ocr_unavailable"].includes(
@@ -228,22 +220,13 @@ export class Application {
         .map(({ number }) => number);
       return {
         available: true,
-        title: header.title,
-        text: report.extractedText,
-        pages: report.pages.length,
+        title: document.title,
+        text: extractedText,
+        pages: pages.length,
         gaps,
-        truncated: report.checks.some(
-          (check) => check.code === "text_truncated",
-        ),
+        truncated: checks.some((check) => check.code === "text_truncated"),
       };
-    } catch (cause) {
-      if (
-        cause instanceof Refusal &&
-        ["document_not_found", "revision_not_found"].includes(cause.code)
-      )
-        return unavailable;
-      throw cause;
-    }
+    });
   }
 
   async query(
@@ -255,8 +238,8 @@ export class Application {
       case "catalog":
         return this.catalog();
       case "list": {
-        const value = schemas.listInput.parse(input);
-        return this.#archive.list(value.before, value.limit, value.project);
+        const { project, ...page } = schemas.listInput.parse(input);
+        return this.#archive.documents(project, page);
       }
       case "read":
         return this.read(schemas.readInput.parse(input));
@@ -264,75 +247,57 @@ export class Application {
         return this.describe(schemas.selected.parse(input));
       case "assessment": {
         const value = schemas.assessmentInput.parse(input);
-        this.#archive.revision(value.id, value.revision);
         const result = this.#archive
-          .assessments(value.id, value.revision)
+          .assessments(this.#archive.revision(value.id, value.revision))
           .find((entry) => entry.id === value.assessmentId);
         if (!result)
           throw refusal(
             "assessment_not_found",
             "assessment was not found for the exact native revision",
           );
-        return result;
+        return assessmentValue(result);
       }
       case "history": {
-        const value = schemas.historyInput.parse(input);
-        return this.#archive.history(value.id, value.before, value.limit);
+        const { id, ...page } = schemas.historyInput.parse(input);
+        this.#archive.document(id);
+        return this.#archive.revisions(id, page);
       }
       case "suggestions": {
-        const value = schemas.suggestionsInput.parse(input);
-        return this.#archive.suggestions(
-          value.id,
-          value.status,
-          value.before,
-          value.limit,
-        );
+        const { id, status, ...page } = schemas.suggestionsInput.parse(input);
+        this.#archive.document(id);
+        return this.#archive.suggestions.page(id, status, page);
       }
       case "threads": {
-        const value = schemas.threadsInput.parse(input);
-        return this.#archive.threads(
-          value.id,
-          value.status,
-          value.before,
-          value.limit,
-        );
+        const { id, status, ...page } = schemas.threadsInput.parse(input);
+        this.#archive.document(id);
+        return this.#archive.threads.page(id, status, page);
       }
       case "slides":
-        return schemas.slides.parse(
-          await this.#projection(input, "pptx", "slide", (bytes) =>
-            this.#formats.slides(bytes, signal),
-          ),
+        return this.#projection(input, "pptx", "slide", (bytes) =>
+          this.#formats.slides(bytes, signal),
         );
       case "sheets":
-        return schemas.sheets.parse(
-          await this.#projection(input, "xlsx", "sheet", (bytes) =>
-            this.#formats.sheets(bytes, signal),
-          ),
+        return this.#projection(input, "xlsx", "sheet", (bytes) =>
+          this.#formats.sheets(bytes, signal),
         );
       case "blocks":
-        return schemas.blocks.parse(
-          await this.#projection(input, "docx", "block", (bytes) =>
-            this.#formats.blocks(bytes, signal),
-          ),
+        return this.#projection(input, "docx", "block", (bytes) =>
+          this.#formats.blocks(bytes, signal),
         );
       case "uploads":
-        return this.#archive.uploads();
+        return this.#archive.uploads.list();
       case "download": {
-        const value = schemas.download.parse(input);
-        const file = this.#archive.chunk(
-          value.assetId,
-          value.offset,
-          value.length,
-        );
-        const chunk = file.bytes;
-        const next = value.offset + chunk.byteLength;
-        return schemas.chunk.parse({
-          asset: file.metadata,
-          offset: value.offset,
-          base64: Buffer.from(chunk).toString("base64"),
+        const { assetId, offset } = schemas.download.parse(input);
+        const asset = this.#archive.asset(assetId);
+        const bytes = this.#archive.chunk(asset, offset);
+        const next = offset + bytes.byteLength;
+        return {
+          asset,
+          offset,
+          base64: Buffer.from(bytes).toString("base64"),
           next,
-          done: next === file.metadata.size,
-        });
+          done: next === asset.size,
+        };
       }
       default:
         throw new Error("deliverables: operation is not a query");
@@ -340,258 +305,157 @@ export class Application {
   }
 
   page(assetId: string) {
-    const file = this.#archive.asset(assetId);
-    if (
-      file.metadata.mime !== ASSET_MIME.png ||
-      file.metadata.size > LIMITS.previewFileBytes ||
-      !hasPNGSignature(file.bytes)
-    )
+    const asset = this.#archive.asset(assetId);
+    const bytes =
+      asset.mime === ASSET_MIME.png && asset.size <= LIMITS.previewFileBytes
+        ? this.#archive.bytes(asset)
+        : undefined;
+    if (!bytes || !hasPNGSignature(bytes))
       throw refusal(
         "invalid_page",
         "preview requires a retained PNG page of at most 4 MiB",
       );
-    return {
-      metadata: file.metadata,
-      base64: Buffer.from(file.bytes).toString("base64"),
-    };
+    return { asset, base64: Buffer.from(bytes).toString("base64") };
   }
 
-  async command(
+  command(
     context: CallContext,
     operation: Operation,
     input: Input,
   ): Promise<unknown> {
-    if (!context.invocation)
-      throw new Error("deliverables: trusted invocation is required");
-    return this.#archive.command(
-      { ...originalCommand(context), invocation: context.invocation },
-      context.signal,
-      (command) => this.#prepare(context, operation, input, command),
-      operation === "remove" || operation === "discard"
-        ? "reclaim"
-        : "ordinary",
+    return this.#archive.commands.invokeAfter(
+      context,
+      () => this.#prepare(commandOf(context), operation, input),
+      (publish) => this.#archive.change(publish),
     );
   }
 
+  // Does the slow work of a command and returns the change that publishes it.
   async #prepare(
-    context: CallContext,
+    command: Command,
     operation: Operation,
     input: Input,
-    command: string,
   ): Promise<() => unknown> {
-    const now = new Date().toISOString();
-    if (isAnnotation(operation))
-      return this.#annotate(context, operation, input, command, now);
     switch (operation) {
       case "create":
         return this.#preparation.prepareCreate(
-          context,
-          schemas.create.parse(input),
           command,
-          now,
+          schemas.create.parse(input),
         );
       case "upload": {
-        const value = schemas.upload.parse(input);
+        const { size, sha256 } = schemas.upload.parse(input);
         return () =>
-          this.#archive.beginUpload(
-            digest(`upload:${command}`),
-            value.size,
-            value.sha256,
+          this.#archive.uploads.begin(
+            digest(`upload:${command.id}`),
+            size,
+            sha256,
           );
       }
       case "append": {
         const value = schemas.append.parse(input);
         const bytes = base64(value.base64);
         return () =>
-          this.#archive.appendUpload(value.uploadId, value.offset, bytes);
+          this.#archive.uploads.append(value.uploadId, value.offset, bytes);
       }
       case "discard": {
-        const value = schemas.uploadId.parse(input);
-        return () => this.#archive.discardUpload(value.uploadId);
+        const { uploadId } = schemas.uploadId.parse(input);
+        return () => this.#archive.uploads.discard(uploadId);
       }
       case "copy":
         return this.#preparation.prepareCopy(
-          context,
-          schemas.copy.parse(input),
           command,
-          now,
+          schemas.copy.parse(input),
         );
       case "import":
         return this.#preparation.prepareImport(
-          context,
-          schemas.import.parse(input),
           command,
-          now,
+          schemas.import.parse(input),
         );
       case "updateCells":
         return this.#preparation.prepareCellUpdate(
-          context,
-          schemas.updateCells.parse(input),
           command,
-          now,
+          schemas.updateCells.parse(input),
         );
       case "edit": {
         const value = schemas.edit.parse(input);
-        if (
-          value.adopted &&
-          context.invocation?.origin !== InvocationOrigin.Human
-        )
+        const { adopted, operationsJSON, provenance } = value;
+        if (adopted && command.author.origin !== InvocationOrigin.Human)
           throw refusal(
             "invalid_suggestion",
             "only a person can save adopted edits",
           );
         const publish = await this.#preparation.prepareRevision(
-          context,
-          value,
           command,
-          now,
-          (source) =>
-            this.#formats
-              .edit(
-                source.format,
-                source.bytes,
-                value.operationsJSON,
-                context.signal,
-              )
-              .then((bytes) => ({ bytes, provenance: value.provenance })),
+          value,
+          async ({ revision, bytes }) => ({
+            bytes: await this.#formats.edit(
+              revision.format,
+              bytes,
+              operationsJSON,
+              command.signal,
+            ),
+            provenance,
+          }),
         );
         return () => {
           const revision = publish();
-          if (value.adopted)
-            this.#archive.recordPublication(
-              revision,
-              value.operationsJSON,
-              value.adopted,
-            );
+          if (adopted) this.#publishAdopted(revision, operationsJSON, adopted);
           return revision;
         };
       }
       case "recalculate":
-        return this.#preparation.prepareRevision(
-          context,
-          schemas.expected.parse(input),
+        return this.#preparation.prepareRecalculation(
           command,
-          now,
-          (source) => this.#preparation.recalculate(source, context.signal),
-          { operation: "recalculate" },
+          schemas.expected.parse(input),
         );
       case "restore":
         return this.#preparation.prepareRestore(
-          context,
-          schemas.restore.parse(input),
           command,
-          now,
+          schemas.restore.parse(input),
         );
       case "render":
         return this.#preparation.prepareRender(
-          context,
-          schemas.selected.parse(input),
           command,
-          now,
+          schemas.selected.parse(input),
         );
       case "review":
         return this.#preparation.prepareReview(
-          context,
-          schemas.review.parse(input),
           command,
-          now,
+          schemas.review.parse(input),
         );
       case "export":
         return this.#preparation.prepareExport(
-          context,
-          schemas.export.parse(input),
           command,
-          now,
+          schemas.export.parse(input),
         );
       case "remove": {
         const value = schemas.expected.parse(input);
         return () => this.#archive.remove(value.id, value.expectedRevision);
       }
-      default:
-        throw new Error("deliverables: operation is not a command");
-    }
-  }
-
-  async #suggest(
-    context: CallContext,
-    value: z.infer<typeof schemas.suggest>,
-    command: string,
-    now: string,
-  ): Promise<() => unknown> {
-    const source = this.#archive.revision(value.id, value.revision);
-    const format = source.metadata.format;
-    if (format === "pdf")
-      throw refusal(
-        "invalid_format",
-        "suggestions require a PPTX, XLSX or DOCX revision",
-      );
-    await this.#formats.validateSuggestion(
-      format,
-      source.bytes,
-      value.operationsJSON,
-      context.signal,
-    );
-    const suggestion: PendingSuggestion = {
-      id: digest(`suggestion:${command}`),
-      documentId: value.id,
-      revision: value.revision,
-      note: value.note,
-      operationsJSON: value.operationsJSON,
-      author: {
-        origin: context.invocation!.origin,
-        invocationId: context.invocation!.id,
-      },
-      createdAt: now,
-      status: "pending",
-    };
-    return () => this.#archive.addSuggestion(suggestion);
-  }
-
-  // Each transition applies to the thread as the publication transaction reads
-  // it, so concurrent replies append instead of replacing each other.
-  async #annotate(
-    context: CallContext,
-    operation: Annotation,
-    input: Input,
-    command: string,
-    now: string,
-  ): Promise<() => unknown> {
-    const author = {
-      origin: context.invocation!.origin,
-      invocationId: context.invocation!.id,
-    };
-    const message = (body: string, revision?: string): ThreadMessage => ({
-      id: digest(`message:${command}`),
-      author,
-      body,
-      createdAt: now,
-      ...(revision ? { revision } : {}),
-    });
-    switch (operation) {
       case "suggest":
-        return this.#suggest(
-          context,
-          schemas.suggest.parse(input),
-          command,
-          now,
-        );
+        return this.#prepareSuggestion(command, schemas.suggest.parse(input));
       case "settle": {
         const value = schemas.settle.parse(input);
         return () =>
-          this.#archive.settleSuggestion(
-            value.id,
-            value.suggestion,
-            value.outcome,
-            value.chosen,
-            now,
+          this.#archive.suggestions.save(
+            this.#suggestion(value.id, value.suggestion).settle(
+              value.outcome,
+              value.chosen,
+              command.at,
+            ),
           );
       }
       case "comment": {
         const { id, body, ...anchor } = schemas.comment.parse(input);
         return () => {
           this.#archive.revision(id, anchor.revision);
-          return this.#archive.openThread(
-            Thread.open(digest(`thread:${command}`), id, anchor, message(body)),
+          return this.#archive.threads.add(
+            Thread.open(
+              digest(`thread:${command.id}`),
+              id,
+              anchor,
+              message(command, body),
+            ).snapshot(),
           );
         };
       }
@@ -599,25 +463,94 @@ export class Application {
         const value = schemas.reply.parse(input);
         return () => {
           if (value.revision) this.#archive.revision(value.id, value.revision);
-          return this.#archive.saveThread(
-            this.#archive
-              .thread(value.id, value.thread)
-              .reply(message(value.body, value.revision)),
+          return this.#changeThread(value, (thread) =>
+            thread.reply(message(command, value.body, value.revision)),
           );
         };
       }
-      default: {
+      case "resolve":
+      case "reopen": {
         const value = schemas.changeStatus.parse(input);
-        return () => {
-          const thread = this.#archive.thread(value.id, value.thread);
-          return this.#archive.saveThread(
-            operation === "resolve"
-              ? thread.resolve(value.expectedVersion, now)
-              : thread.reopen(value.expectedVersion, now),
+        return () =>
+          this.#changeThread(value, (thread) =>
+            thread[operation](value.expectedVersion, command.at),
           );
-        };
       }
+      default:
+        throw new Error("deliverables: operation is not a command");
     }
+  }
+
+  async #prepareSuggestion(
+    command: Command,
+    { id, revision, note, operationsJSON }: z.infer<typeof schemas.suggest>,
+  ): Promise<() => PendingSuggestion> {
+    const source = this.#archive.revision(id, revision);
+    if (source.format === "pdf")
+      throw refusal(
+        "invalid_format",
+        "suggestions require a PPTX, XLSX or DOCX revision",
+      );
+    await this.#formats.validateSuggestion(
+      source.format,
+      this.#archive.bytes(source.native),
+      operationsJSON,
+      command.signal,
+    );
+    return () => {
+      this.#archive.revision(id, revision);
+      return this.#archive.suggestions.add({
+        id: digest(`suggestion:${command.id}`),
+        documentId: id,
+        revision,
+        note,
+        operationsJSON,
+        author: command.author,
+        createdAt: command.at,
+        status: "pending",
+      });
+    };
+  }
+
+  #suggestion(documentId: string, id: string): Suggestion {
+    return new Suggestion(this.#archive.suggestions.get(documentId, id));
+  }
+
+  // Tells the suggestions which revision holds the edits that a person took
+  // over from them.
+  #publishAdopted(
+    revision: Revision,
+    operationsJSON: string,
+    adopted: readonly AdoptedEdit[],
+  ): void {
+    const positions = new Set(adopted.map(({ position }) => position));
+    if (positions.size !== adopted.length)
+      throw refusal(
+        "invalid_suggestion",
+        "a saved edit belongs to one suggestion only",
+      );
+    const edits = operationsOf(operationsJSON);
+    for (const [id, links] of Map.groupBy(
+      adopted,
+      ({ suggestion }) => suggestion,
+    ))
+      this.#archive.suggestions.save(
+        this.#suggestion(revision.documentId, id).publish(
+          revision,
+          edits,
+          links,
+        ),
+      );
+  }
+
+  // The transaction that saves a thread also reads it, so concurrent replies
+  // append instead of replacing each other.
+  #changeThread(
+    { id, thread }: { id: string; thread: string },
+    change: (thread: Thread) => Thread,
+  ) {
+    const { threads } = this.#archive;
+    return threads.save(change(new Thread(threads.get(id, thread))).snapshot());
   }
 
   // Projections derive from one native revision on each read and are never stored.
@@ -627,28 +560,18 @@ export class Application {
     noun: string,
     project: (bytes: Uint8Array) => Promise<unknown>,
   ) {
-    const value = schemas.readInput.parse(input);
-    const header = this.#archive.document(value.id).snapshot();
-    const source = this.#archive.revision(
-      value.id,
-      value.revision ?? header.head,
-    );
-    if (source.metadata.format !== format)
+    const { document, revision } = this.#select(schemas.readInput.parse(input));
+    if (revision.format !== format)
       throw refusal(
         "invalid_format",
         `${noun} projection requires a native ${format.toUpperCase()} revision`,
       );
-    const layoutJSON = canonicalJSON(await project(source.bytes));
-    if (Buffer.byteLength(layoutJSON) > LIMITS.reportBytes)
-      throw refusal(
-        "report_capacity",
-        `${noun} projection exceeds its report capacity`,
-      );
+    const layout = await project(this.#archive.bytes(revision.native));
     return {
-      document: header,
-      revision: source.metadata.id,
-      sourceSha256: source.metadata.sha256,
-      layoutJSON,
+      document,
+      revision: revision.id,
+      sourceSha256: revision.sha256,
+      layoutJSON: reportText(layout),
     };
   }
 }

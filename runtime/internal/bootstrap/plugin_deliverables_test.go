@@ -164,7 +164,7 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		Base64 string `json:"base64"`
 		Done   bool   `json:"done"`
 	}
-	d.nativeCall("download", map[string]any{"assetId": second.ID, "offset": 0, "length": 192 * 1024}, "", &transfer)
+	d.nativeCall("download", map[string]any{"assetId": second.ID, "offset": 0}, "", &transfer)
 	bytes, err := base64.StdEncoding.DecodeString(transfer.Base64)
 	if err != nil {
 		t.Fatal(err)

@@ -342,7 +342,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	var retained struct {
 		Base64 string `json:"base64"`
 	}
-	study.nativeCall("download", map[string]any{"assetId": basis["revision"], "offset": 0, "length": len(source)}, "", &retained)
+	study.nativeCall("download", map[string]any{"assetId": basis["revision"], "offset": 0}, "", &retained)
 	if retained.Base64 != base64.StdEncoding.EncodeToString(source) {
 		t.Fatal("correcting the extraction modified the original PDF")
 	}
@@ -386,7 +386,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		var chunk struct {
 			Base64 string `json:"base64"`
 		}
-		study.nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
+		study.nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0}, "", &chunk)
 		native, err := base64.StdEncoding.DecodeString(chunk.Base64)
 		if err != nil {
 			t.Fatal(err)

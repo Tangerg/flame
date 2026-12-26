@@ -1,62 +1,68 @@
-import { transferable } from "../contracts/layouts";
-import { ASSET_MIME } from "../contracts/media";
-import { canonicalJSON, type CallContext } from "@flame/backend-sdk";
-import { z } from "zod";
+import { canonicalJSON } from "@flame/backend-sdk";
+import type { z } from "zod";
 import {
   schemas,
   type Asset,
-  type Assessment,
   type Provenance,
+  type Revision,
 } from "../contracts/capability";
+import type { Format } from "../contracts/content";
+import { renderReportSchema, type Processing } from "../contracts/evidence";
+import { transferable } from "../contracts/layouts";
 import { LIMITS } from "../contracts/limits";
-import { renderReportSchema, reviewReportSchema } from "../contracts/evidence";
-import { Archive, retainedJSON } from "./archive";
+import { ASSET_MIME } from "../contracts/media";
+import type { Archive, AssetFile, Evidence } from "./archive";
+import { assessmentValue, type RecordedAssessment } from "./assessment";
+import type { Command } from "./command";
 import { digest, filename, revision, type Origin } from "./document";
-import { Engine } from "./engine";
-import { encodeArchive, type Format } from "./formats";
-import { Formats } from "./format-process";
+import type { Engine } from "./engine";
+import { encodeArchive } from "./formats";
+import type { Formats } from "./format-process";
+import { reportText } from "./report";
 import { refusal } from "./refusal";
 
-export function asset(
-  command: string,
+function file(
+  command: Command,
   name: string,
   mime: string,
   bytes: Uint8Array,
-): Asset {
-  return schemas.asset.parse({
-    id: digest(canonicalJSON({ command, name, sha256: digest(bytes) })),
-    filename: name,
-    mime,
-    size: bytes.byteLength,
-    sha256: digest(bytes),
-  });
+): AssetFile {
+  const sha256 = digest(bytes);
+  return {
+    asset: schemas.asset.parse({
+      id: digest(canonicalJSON({ command: command.id, name, sha256 })),
+      filename: name,
+      mime,
+      size: bytes.byteLength,
+      sha256,
+    }),
+    bytes,
+  };
 }
 
 interface InitialSource {
   title: string;
   format: Format;
-  project?: string;
+  project?: string | undefined;
   provenance: Provenance;
   operation: "create" | "import" | "copy";
   bytes: Uint8Array;
-  processing?: unknown;
+  processing?: Processing;
 }
 
 interface RevisionSource {
-  id: string;
-  sha256: string;
-  format: Format;
+  revision: Revision;
   bytes: Uint8Array;
 }
 
 interface Derived {
   bytes: Uint8Array;
-  processing?: unknown;
-  provenance?: Provenance;
+  processing?: Processing;
+  provenance?: Provenance | undefined;
 }
 
-// Builds each revision's bytes and evidence before the archive commits it; the
-// returned publication runs inside the archive's command transaction.
+// Does the slow work for the changes of a deliverable. Each method returns the
+// publication, which runs in the transaction of its command.
 export class RevisionPreparation {
   readonly #archive: Archive;
   readonly #engine: Engine;
@@ -68,131 +74,119 @@ export class RevisionPreparation {
     this.#formats = formats;
   }
 
-  async #initial(
-    context: CallContext,
-    command: string,
-    now: string,
-    source: InitialSource,
-  ) {
+  // Refuses evidence that could not be read again.
+  async #evidence(
+    command: Command,
+    format: Format,
+    { bytes, processing }: Derived,
+  ): Promise<Evidence> {
     const inspection = await this.#formats.inspect(
-      source.format,
-      source.bytes,
-      context.signal,
+      format,
+      bytes,
+      command.signal,
     );
-    const metadata = revision({
-      command,
-      documentId: digest(`document:${command}`),
-      title: source.title,
-      format: source.format,
-      operation: source.operation,
-      createdAt: now,
-      bytes: source.bytes,
-      provenance: source.provenance,
-    });
-    const prepared = {
-      metadata,
-      bytes: source.bytes,
-      inspection,
-      processing: source.processing,
-    };
-    return () =>
-      this.#archive.createDocument(prepared, source.title, source.project);
+    if (!processing) return { inspection };
+    reportText(processing);
+    return { inspection, processing };
   }
 
-  async prepareCreate(
-    context: CallContext,
-    value: z.infer<typeof schemas.create>,
-    command: string,
-    now: string,
-  ) {
+  #source(id: string, revision: string): RevisionSource {
+    const source = this.#archive.revision(id, revision);
+    return { revision: source, bytes: this.#archive.bytes(source.native) };
+  }
+
+  async #initial(command: Command, source: InitialSource) {
+    const { title, format, project, provenance, operation, bytes } = source;
+    const prepared = {
+      revision: revision({
+        command: command.id,
+        documentId: digest(`document:${command.id}`),
+        title,
+        format,
+        operation,
+        createdAt: command.at,
+        bytes,
+        provenance,
+      }),
+      bytes,
+      evidence: await this.#evidence(command, format, source),
+    };
+    return () => this.#archive.create(prepared, title, project);
+  }
+
+  async prepareCreate(command: Command, value: z.infer<typeof schemas.create>) {
     const bytes = await this.#formats.create(
       value.format,
       value.contentJSON,
-      context.signal,
+      command.signal,
     );
-    return this.#initial(context, command, now, {
-      ...value,
-      operation: "create",
-      bytes,
-    });
+    return this.#initial(command, { ...value, operation: "create", bytes });
   }
 
-  async prepareImport(
-    context: CallContext,
-    value: z.infer<typeof schemas.import>,
-    command: string,
-    now: string,
-  ) {
-    const staged = this.#archive.upload(value.uploadId);
-    if (
-      staged.metadata.received !== staged.metadata.size ||
-      digest(staged.bytes) !== staged.metadata.sha256
-    )
+  async prepareImport(command: Command, value: z.infer<typeof schemas.import>) {
+    const { uploads } = this.#archive;
+    const upload = uploads.get(value.uploadId);
+    const bytes = uploads.bytes(value.uploadId);
+    if (upload.received !== upload.size || digest(bytes) !== upload.sha256)
       throw refusal(
         "incomplete_upload",
         "native upload is incomplete or differs from its declared SHA-256",
       );
-    const publish = await this.#initial(context, command, now, {
+    const publish = await this.#initial(command, {
       ...value,
       operation: "import",
-      bytes: staged.bytes,
+      bytes,
     });
     return () => {
-      this.#archive.discardUpload(value.uploadId);
+      uploads.discard(value.uploadId);
       return publish();
     };
   }
 
-  // A copy keeps the source's provenance with its content and records the
-  // exact source it started from as processing evidence.
-  async prepareCopy(
-    context: CallContext,
-    value: z.infer<typeof schemas.copy>,
-    command: string,
-    now: string,
-  ) {
-    const source = this.#archive.revision(value.id, value.revision);
-    return this.#initial(context, command, now, {
+  // A copy keeps the provenance of its content and names the exact revision it
+  // started from.
+  async prepareCopy(command: Command, value: z.infer<typeof schemas.copy>) {
+    const { revision, bytes } = this.#source(value.id, value.revision);
+    return this.#initial(command, {
       title: value.title,
-      format: source.metadata.format,
-      ...(value.project ? { project: value.project } : {}),
-      provenance: source.metadata.provenance,
+      format: revision.format,
+      project: value.project,
+      provenance: revision.provenance,
       operation: "copy",
-      bytes: source.bytes,
+      bytes,
       processing: {
         copiedDocument: value.id,
         copiedRevision: value.revision,
-        sourceSha256: source.metadata.sha256,
       },
     });
   }
 
-  async recalculate(
-    source: RevisionSource,
-    signal: AbortSignal,
-  ): Promise<Derived> {
-    if (source.format !== "xlsx")
-      throw refusal(
-        "invalid_format",
-        "recalculation requires a native XLSX revision",
-      );
-    const result = await this.#engine.recalculate(source.bytes, signal);
-    return {
-      bytes: result.bytes,
-      processing: {
-        sourceRevision: source.id,
-        sourceSha256: source.sha256,
-        outputSha256: digest(result.bytes),
-        observation: result.report,
+  prepareRecalculation(
+    command: Command,
+    value: z.infer<typeof schemas.expected>,
+  ) {
+    return this.prepareRevision(
+      command,
+      value,
+      async ({ revision, bytes }) => {
+        if (revision.format !== "xlsx")
+          throw refusal(
+            "invalid_format",
+            "recalculation requires a native XLSX revision",
+          );
+        const { bytes: recalculated, report } = await this.#engine.recalculate(
+          bytes,
+          command.signal,
+        );
+        return { bytes: recalculated, processing: report };
       },
-    };
+      { operation: "recalculate" },
+    );
   }
 
   async prepareCellUpdate(
-    context: CallContext,
+    command: Command,
     value: z.infer<typeof schemas.updateCells>,
-    command: string,
-    now: string,
   ) {
     const target = this.#archive.document(value.id).snapshot();
     const source = this.#archive.document(value.source.id);
@@ -208,8 +202,8 @@ export class RevisionPreparation {
         "choose another workbook in this project",
       );
     source.requireHead(value.source.revision);
-    const revision = this.#archive.revision(header.id, header.head);
-    const layout = await this.#formats.sheets(revision.bytes, context.signal);
+    const { revision, bytes } = this.#source(header.id, header.head);
+    const layout = await this.#formats.sheets(bytes, command.signal);
     const inputs = new Map(
       layout.sheets.flatMap((sheet) =>
         sheet.cells.map((cell) => [sheet.id + "!" + cell.ref, cell] as const),
@@ -218,11 +212,7 @@ export class RevisionPreparation {
     const occupied = new Set<string>();
     const operations = value.cells.map(({ from, to, expect }) => {
       const cell = inputs.get(from);
-      if (
-        !cell ||
-        occupied.has(to) ||
-        !transferable(cell, revision.metadata.operation)
-      )
+      if (!cell || occupied.has(to) || !transferable(cell, revision.operation))
         throw refusal(
           "invalid_projection",
           "choose distinct destinations and available workbook values",
@@ -231,21 +221,19 @@ export class RevisionPreparation {
       return { type: "setCell", id: to, expect, value: cell.shown };
     });
     const publish = await this.prepareRevision(
-      context,
-      value,
       command,
-      now,
+      value,
       async (base) => ({
         bytes: await this.#formats.edit(
           "xlsx",
           base.bytes,
           canonicalJSON({ operations }),
-          context.signal,
+          command.signal,
         ),
         processing: {
           sourceWorkbook: {
             ...value.source,
-            sha256: revision.metadata.sha256,
+            sha256: revision.sha256,
             title: header.title,
           },
           cells: value.cells.map(({ from, to }) => ({ from, to })),
@@ -260,59 +248,43 @@ export class RevisionPreparation {
   }
 
   async prepareRevision(
-    context: CallContext,
+    command: Command,
     value: z.infer<typeof schemas.expected>,
-    command: string,
-    now: string,
     derive: (source: RevisionSource) => Promise<Derived>,
     origin: Origin = { operation: "edit" },
   ) {
-    const base = this.#archive.document(value.id);
-    base.requireHead(value.expectedRevision);
-    const header = base.snapshot();
-    const source = this.#archive.revision(value.id, value.expectedRevision);
-    const { bytes, processing, provenance } = await derive({
-      id: source.metadata.id,
-      sha256: source.metadata.sha256,
-      format: header.format,
-      bytes: source.bytes,
-    });
-    const inspection = await this.#formats.inspect(
-      header.format,
-      bytes,
-      context.signal,
-    );
-    const metadata = revision({
-      command,
-      documentId: header.id,
-      title: header.title,
-      format: header.format,
-      parent: source.metadata.id,
-      ...origin,
-      createdAt: now,
-      bytes,
-      provenance: provenance ?? source.metadata.provenance,
-    });
-    const prepared = { metadata, bytes, inspection, processing };
-    return () => this.#archive.reviseDocument(prepared);
+    const document = this.#archive.document(value.id);
+    document.requireHead(value.expectedRevision);
+    const { id, title, format } = document.snapshot();
+    const source = this.#source(id, value.expectedRevision);
+    const derived = await derive(source);
+    const prepared = {
+      revision: revision({
+        command: command.id,
+        documentId: id,
+        title,
+        format,
+        parent: source.revision.id,
+        ...origin,
+        createdAt: command.at,
+        bytes: derived.bytes,
+        provenance: derived.provenance ?? source.revision.provenance,
+      }),
+      bytes: derived.bytes,
+      evidence: await this.#evidence(command, format, derived),
+    };
+    return () => this.#archive.revise(prepared);
   }
 
   // Restoring publishes the earlier revision's exact bytes on top of the
   // current one, so history keeps every revision in between.
-  prepareRestore(
-    context: CallContext,
-    value: z.infer<typeof schemas.restore>,
-    command: string,
-    now: string,
-  ) {
+  prepareRestore(command: Command, value: z.infer<typeof schemas.restore>) {
     return this.prepareRevision(
-      context,
-      value,
       command,
-      now,
-      async (source) => {
-        const restored = this.#archive.revision(value.id, value.revision);
-        if (restored.metadata.sha256 === source.sha256)
+      value,
+      async ({ revision }) => {
+        const restored = this.#source(value.id, value.revision);
+        if (restored.revision.sha256 === revision.sha256)
           throw refusal(
             "invalid_restore",
             "the revision's content is already current",
@@ -323,26 +295,37 @@ export class RevisionPreparation {
     );
   }
 
-  async prepareRender(
-    context: CallContext,
-    value: z.infer<typeof schemas.selected>,
-    command: string,
-    now: string,
+  // The revision can be removed while the assessment is prepared.
+  #assess(
+    { id, revision }: z.infer<typeof schemas.selected>,
+    assessment: RecordedAssessment,
+    files: readonly AssetFile[],
   ) {
-    const source = this.#archive.revision(value.id, value.revision);
+    return () => {
+      this.#archive.revision(id, revision);
+      this.#archive.assess(assessment, files);
+      return assessmentValue(assessment);
+    };
+  }
+
+  async prepareRender(
+    command: Command,
+    value: z.infer<typeof schemas.selected>,
+  ) {
+    const { revision, bytes } = this.#source(value.id, value.revision);
     const rendered = await this.#engine.render(
-      source.metadata.format,
-      source.bytes,
-      context.signal,
+      revision.format,
+      bytes,
+      command.signal,
     );
-    const files = rendered.files.map((file) => ({
-      metadata: asset(command, file.filename, file.mime, file.bytes),
-      bytes: file.bytes,
-    }));
-    const pdfs = files.filter((file) => file.metadata.mime === ASSET_MIME.pdf);
+    const files = rendered.files.map(({ filename, mime, bytes }) =>
+      file(command, filename, mime, bytes),
+    );
+    const assets = files.map(({ asset }) => asset);
+    const pdfs = assets.filter(({ mime }) => mime === ASSET_MIME.pdf);
     if (
       pdfs.length !== 1 ||
-      new Set(files.map((file) => file.metadata.filename)).size !== files.length
+      new Set(assets.map((asset) => asset.filename)).size !== assets.length
     )
       throw new Error(
         "deliverables: renderer requires one exact PDF and unique derivative filenames",
@@ -350,20 +333,19 @@ export class RevisionPreparation {
     const report = renderReportSchema.parse({
       ...rendered.report,
       sourceRevision: value.revision,
-      sourceSha256: source.metadata.sha256,
-      pdfSha256: pdfs[0]!.metadata.sha256,
+      sourceSha256: revision.sha256,
+      pdfSha256: pdfs[0]!.sha256,
       pages: rendered.report.pages.map((page) => {
-        const file = files.find(
-          (file) =>
-            file.metadata.filename === page.filename &&
-            file.metadata.mime === ASSET_MIME.png,
+        const image = assets.find(
+          ({ filename, mime }) =>
+            filename === page.filename && mime === ASSET_MIME.png,
         );
-        if (!file)
+        if (!image)
           throw new Error("deliverables: rendered page lacks its exact PNG");
         return {
           number: page.number,
-          assetId: file.metadata.id,
-          sha256: file.metadata.sha256,
+          assetId: image.id,
+          sha256: image.sha256,
         };
       }),
     });
@@ -372,110 +354,91 @@ export class RevisionPreparation {
       report.pages.some((page, index) => page.number !== index + 1)
     )
       throw new Error("deliverables: rendered page sequence is incomplete");
-    const observation: Assessment = {
-      id: digest(`assessment:${command}`),
-      revision: value.revision,
-      sourceSha256: source.metadata.sha256,
-      createdAt: now,
-      kind: "render",
-      reportJSON: retainedJSON(report),
-      assets: files.map((file) => file.metadata),
-    };
-    return () => this.#archive.assess(value.id, observation, files);
+    return this.#assess(
+      value,
+      {
+        id: digest(`assessment:${command.id}`),
+        revision: value.revision,
+        sourceSha256: revision.sha256,
+        createdAt: command.at,
+        kind: "render",
+        report,
+        assets,
+      },
+      files,
+    );
   }
 
-  async prepareReview(
-    context: CallContext,
-    value: z.infer<typeof schemas.review>,
-    command: string,
-    now: string,
-  ) {
-    const source = this.#archive.revision(value.id, value.revision);
+  async prepareReview(command: Command, value: z.infer<typeof schemas.review>) {
+    const { id, sha256 } = this.#archive.revision(value.id, value.revision);
     const rendered = this.#archive
-      .assessments(value.id, value.revision)
-      .find(
-        (assessment) =>
-          assessment.id === value.renderId && assessment.kind === "render",
-      );
-    if (!rendered)
+      .assessments({ id })
+      .find((assessment) => assessment.id === value.renderId);
+    if (rendered?.kind !== "render")
       throw refusal(
         "render_not_found",
         "visual review requires an exact retained render for this revision",
       );
-    const report = renderReportSchema.parse(JSON.parse(rendered.reportJSON));
+    const { renderId, pages, verdict, notes } = value;
+    const numbers = new Set(rendered.report.pages.map(({ number }) => number));
     if (
-      new Set(value.pages).size !== value.pages.length ||
-      value.pages.some(
-        (page) => !report.pages.some((entry) => entry.number === page),
-      )
+      new Set(pages).size !== pages.length ||
+      pages.some((page) => !numbers.has(page))
     )
       throw refusal(
         "invalid_review",
         "review pages must be unique and belong to the exact render",
       );
-    const evidence = reviewReportSchema.parse({
-      sourceRevision: value.revision,
-      sourceSha256: source.metadata.sha256,
-      renderId: value.renderId,
-      pages: value.pages,
-      verdict: value.verdict,
-      notes: value.notes,
-      reviewer: {
-        origin: context.invocation!.origin,
-        invocationId: context.invocation!.id,
+    return this.#assess(
+      value,
+      {
+        id: digest(`assessment:${command.id}`),
+        revision: id,
+        sourceSha256: sha256,
+        createdAt: command.at,
+        kind: "review",
+        report: {
+          sourceRevision: id,
+          sourceSha256: sha256,
+          renderId,
+          pages,
+          verdict,
+          notes,
+          reviewer: command.author,
+        },
+        assets: [],
       },
-    });
-    const observation: Assessment = {
-      id: digest(`assessment:${command}`),
-      revision: value.revision,
-      sourceSha256: source.metadata.sha256,
-      createdAt: now,
-      kind: "review",
-      reportJSON: retainedJSON(evidence),
-      assets: [],
-    };
-    return () => this.#archive.assess(value.id, observation, []);
+      [],
+    );
   }
 
   // The derivative is attached only if its source revision is still retained
   // when the command commits.
-  #attach(
-    value: z.infer<typeof schemas.selected>,
-    metadata: Asset,
-    bytes: Uint8Array,
-  ) {
-    return () => {
-      this.#archive.revision(value.id, value.revision);
-      return this.#archive.addAsset(value.id, value.revision, metadata, bytes);
+  #attach({ id, revision }: z.infer<typeof schemas.selected>, file: AssetFile) {
+    return (): Asset => {
+      this.#archive.revision(id, revision);
+      return this.#archive.attach(revision, file);
     };
   }
 
-  async prepareExport(
-    context: CallContext,
-    value: z.infer<typeof schemas.export>,
-    command: string,
-    now: string,
-  ) {
+  async prepareExport(command: Command, value: z.infer<typeof schemas.export>) {
     const header = this.#archive.document(value.id).snapshot();
-    const source = this.#archive.revision(value.id, value.revision);
+    const revision = this.#archive.revision(value.id, value.revision);
     if (value.kind === "csv") {
-      if (source.metadata.format !== "xlsx" || !value.sheetPart)
+      if (revision.format !== "xlsx" || !value.sheetPart)
         throw refusal(
           "invalid_csv_source",
           "CSV export requires an XLSX revision and its inspected sheetPart",
         );
       const bytes = await this.#formats.csv(
-        source.bytes,
+        this.#archive.bytes(revision.native),
         value.sheetPart,
-        context.signal,
+        command.signal,
       );
-      const metadata = asset(
-        command,
-        filename(header.title, "csv"),
-        ASSET_MIME.csv,
-        bytes,
+      return this.#attach(
+        value,
+        file(command, filename(header.title, "csv"), ASSET_MIME.csv, bytes),
       );
-      return this.#attach(value, metadata, bytes);
     }
     if (value.sheetPart !== undefined)
       throw refusal(
@@ -483,49 +446,52 @@ export class RevisionPreparation {
         "sheetPart is only meaningful for CSV export",
       );
     const native = () =>
-      this.#archive.revision(value.id, value.revision).metadata.native;
+      this.#archive.revision(value.id, value.revision).native;
     if (value.kind === "native") return native;
-    const assessments = this.#archive.assessments(value.id, value.revision);
-    const render = assessments.findLast(
-      (observation) => observation.kind === "render",
-    );
+    const assessments = this.#archive.assessments(revision);
+    const render = assessments.findLast(({ kind }) => kind === "render");
     if (value.kind === "pdf") {
-      if (source.metadata.format === "pdf") return native;
-      const pdf = render?.assets.find((file) => file.mime === ASSET_MIME.pdf);
+      if (revision.format === "pdf") return native;
+      const pdf = render?.assets.find(({ mime }) => mime === ASSET_MIME.pdf);
       if (!pdf)
         throw refusal(
           "render_required",
           "render this exact native revision before exporting its PDF",
         );
-      return () => this.#archive.asset(pdf.id).metadata;
+      return () => this.#archive.asset(pdf.id);
     }
+    const { inspection, processing } = this.#archive.evidence(revision);
     const entries = new Map<string, Uint8Array>([
-      [`native/${source.metadata.native.filename}`, source.bytes],
+      [
+        `native/${revision.native.filename}`,
+        this.#archive.bytes(revision.native),
+      ],
+      [
+        "evidence.json",
+        Buffer.from(
+          canonicalJSON({
+            document: header,
+            revision,
+            inspection,
+            processing: processing ?? null,
+            assessments,
+            exportedAt: command.at,
+            meaning:
+              "Native bytes are authoritative. Checks, renderings and attributed reviews apply only to the recorded revision. Author provenance is not independent verification.",
+          }),
+        ),
+      ],
     ]);
-    const manifest = {
-      document: header,
-      revision: source.metadata,
-      inspection: source.inspection,
-      processing: source.processing ?? null,
-      assessments,
-      exportedAt: now,
-      meaning:
-        "Native bytes are authoritative. Checks, renderings and attributed reviews apply only to the recorded revision. Author provenance is not independent verification.",
-    };
-    entries.set("evidence.json", Buffer.from(canonicalJSON(manifest)));
-    if (render)
-      for (const derivative of render.assets)
-        entries.set(
-          `render/${derivative.filename}`,
-          this.#archive.asset(derivative.id).bytes,
-        );
-    const bytes = encodeArchive(entries, LIMITS.renderBytes);
-    const metadata = asset(
-      command,
-      filename(header.title, "zip"),
-      ASSET_MIME.zip,
-      bytes,
+    for (const asset of render?.assets ?? [])
+      entries.set(`render/${asset.filename}`, this.#archive.bytes(asset));
+    return this.#attach(
+      value,
+      file(
+        command,
+        filename(header.title, "zip"),
+        ASSET_MIME.zip,
+        encodeArchive(entries, LIMITS.renderBytes),
+      ),
     );
-    return this.#attach(value, metadata, bytes);
   }
 }

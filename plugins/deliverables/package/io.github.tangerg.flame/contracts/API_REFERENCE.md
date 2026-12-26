@@ -1,6 +1,6 @@
 # `flame.deliverables.v1`
 
-Contract digest: `852052d090343862cf631d6e5e23896e09a561850a60357517dff7fcee9bde43`
+Contract digest: `4dad13c26becbabafb50a1b3a7cd11071936c07db2e1d25738bf7a8ad5454c6a`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Contract digest: `852052d090343862cf631d6e5e23896e09a561850a60357517dff7fcee9bde
 | `flame.deliverables/create.v1` | command | installation | Create an editable DOCX, XLSX or PPTX from the catalog's content schema. Author provenance is not independently verified evidence. Formula results require explicit recalculation. |
 | `flame.deliverables/describe.v1` | query | installation | Read the title, format and a short excerpt from one exact deliverable revision. |
 | `flame.deliverables/discard.v1` | command | installation | Discard the specified staging upload. This does not remove a published deliverable. |
-| `flame.deliverables/download.v1` | query | installation | Read bounded bytes from an exact immutable asset. Verify the complete size and SHA-256 before saving; file saving is a separate host operation. |
+| `flame.deliverables/download.v1` | query | installation | Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation. |
 | `flame.deliverables/edit.v1` | command | installation | Apply catalog-defined local native edits to the exact current revision. Unaffected package parts are preserved; stale revisions are refused. A new revision has no inherited render or review. |
 | `flame.deliverables/export.v1` | command | installation | Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a delivery ZIP with native source, current derivatives and evidence manifest. CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file. |
 | `flame.deliverables/history.v1` | query | installation | Read immutable revision history; previous previews and reviews do not apply to later revisions. |

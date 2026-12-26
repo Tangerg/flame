@@ -34,13 +34,12 @@ const BASE64 =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 
 // A chunk belongs to the captured asset at the requested offset and advances
-// the transfer contiguously by at most the requested length.
+// the transfer contiguously.
 function admittedChunk(
   chunk: Awaited<ReturnType<Download>>,
   asset: Asset,
   size: number,
   offset: number,
-  length: number,
 ): { binary: string; next: number } {
   if (
     chunk.asset.id !== asset.id ||
@@ -49,7 +48,7 @@ function admittedChunk(
     chunk.asset.mime !== asset.mime ||
     boundedInteger(chunk.asset.size, LIMITS.renderBytes) !== size ||
     boundedInteger(chunk.offset, size) !== offset ||
-    chunk.base64.length > Math.ceil(length / 3) * 4 ||
+    chunk.base64.length > Math.ceil(LIMITS.chunkBytes / 3) * 4 ||
     !BASE64.test(chunk.base64)
   )
     throw new Error(
@@ -59,7 +58,6 @@ function admittedChunk(
   const next = boundedInteger(chunk.next, size);
   if (
     !binary.length ||
-    binary.length > length ||
     next !== offset + binary.length ||
     chunk.done !== (next === size)
   )
@@ -83,10 +81,9 @@ export async function downloadAsset(
   let offset = 0;
   while (offset < size) {
     signal.throwIfAborted();
-    const length = Math.min(LIMITS.chunkBytes, size - offset);
-    const chunk = await download({ assetId: asset.id, offset, length }, signal);
+    const chunk = await download({ assetId: asset.id, offset }, signal);
     signal.throwIfAborted();
-    const { binary, next } = admittedChunk(chunk, asset, size, offset, length);
+    const { binary, next } = admittedChunk(chunk, asset, size, offset);
     for (let index = 0; index < binary.length; index++)
       bytes[offset + index] = binary.charCodeAt(index);
     offset = next;

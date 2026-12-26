@@ -27,6 +27,7 @@ import {
 import type { Format, OfficeFormat } from "../contracts/content";
 import { confinedPlan, type PrivateDirectory } from "./confinement";
 import { runProcess, UnconfirmedProcessExit } from "./process";
+import { reportText } from "./report";
 import { refusal } from "./refusal";
 
 type Request =
@@ -365,13 +366,7 @@ export class Formats {
       throw new Error(
         "deliverables: format inspection returned a different source format",
       );
-    if (
-      Buffer.byteLength(JSON.stringify(result.inspection)) > LIMITS.reportBytes
-    )
-      throw refusal(
-        "report_capacity",
-        "format inspection exceeds its evidence budget",
-      );
+    reportText(result.inspection);
     return result.inspection;
   }
 

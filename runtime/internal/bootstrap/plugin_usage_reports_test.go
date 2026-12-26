@@ -3,36 +3,18 @@ package bootstrap
 import (
 	json "encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func usageReportsPackageWithBackendFixture(t *testing.T, fixture string) string {
-	t.Helper()
-	source := filepath.Join(t.TempDir(), "usage-reports")
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, "usagereports"))); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(source, "backend")); err != nil {
-		t.Fatal(err)
-	}
-	entry := filepath.Join("../testsupport/testdata", fixture)
-	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs", filepath.Join(source, "backend"), entry)
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build usage reports fixture: %s: %v", output, err)
-	}
-	authorPluginPackage(t, source)
-	return source
-}
-
 func TestUsageReportsAnswersACommandWhoseReplyWasLost(t *testing.T) {
-	source := usageReportsPackageWithBackendFixture(t, "usage-reply-loss.ts")
+	source := packageWithBackendFixture(t, "usagereports", "usage-reply-loss.ts")
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -75,7 +57,7 @@ func TestUsageReportsAnswersACommandWhoseReplyWasLost(t *testing.T) {
 }
 
 func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
-	source := usageReportsPackageWithBackendFixture(t, "usage-capture-interruption.ts")
+	source := packageWithBackendFixture(t, "usagereports", "usage-capture-interruption.ts")
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
@@ -87,22 +69,14 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 		t.Helper()
 		return pluginOutput[testsupport.UsageReportsListV2Output](r, list, "").Reports
 	}
-	for _, scenario := range []struct {
-		cutpoint string
-		period   testsupport.UsageReportsCaptureV1InputPeriod
-		code     string
-	}{
-		{"exit", "daily", "interrupted"},
-		{"reject", "weekly", "accounting_unavailable"},
-		{"cancel", "daily", "interrupted"},
-	} {
+	for _, cutpoint := range []string{"exit", "fail", "cancel"} {
 		before := reports()
-		if err := os.WriteFile(marker, []byte(scenario.cutpoint), 0o600); err != nil {
+		if err := os.WriteFile(marker, []byte(cutpoint), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		request := makeRequest(testsupport.UsageReportsCaptureV1Method, testsupport.UsageReportsCaptureV1Input{Period: scenario.period})
-		key := fixtureCommandKey("interrupted-" + scenario.cutpoint)
-		if scenario.cutpoint == "exit" {
+		request := makeRequest(testsupport.UsageReportsCaptureV1Method, testsupport.UsageReportsCaptureV1Input{Period: "daily"})
+		key := fixtureCommandKey("interrupted-" + cutpoint)
+		if cutpoint == "exit" {
 			if first := r.invoke(delivery.PluginsCall, request, key); first.Failure == nil {
 				t.Fatalf("capture survived the loss of its backend: %+v", first.Value)
 			}
@@ -110,20 +84,19 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 			r.awaitBackend(installed.ID, protocol.BackendRunning)
 		} else {
 			first := r.pluginRefusal(request, key)
-			if first.Code != scenario.code {
-				t.Fatalf("%s: original refusal = %+v, want %s", scenario.cutpoint, first, scenario.code)
+			if first.Code != plugin.FailedCode {
+				t.Fatalf("%s: original refusal = %+v", cutpoint, first)
 			}
 		}
-		recovered := r.pluginRefusal(request, key)
-		if recovered.Code != scenario.code {
-			t.Fatalf("%s: recovered refusal = %+v, want %s", scenario.cutpoint, recovered, scenario.code)
+		if recovered := r.pluginRefusal(request, key); recovered.Code != plugin.FailedCode {
+			t.Fatalf("%s: recovered refusal = %+v", cutpoint, recovered)
 		}
 		if after := reports(); after == nil || !reflect.DeepEqual(after, before) {
-			t.Fatalf("%s: interrupted command changed the archive: %+v", scenario.cutpoint, after)
+			t.Fatalf("%s: interrupted command changed the archive: %+v", cutpoint, after)
 		}
-		fresh := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, request, fixtureCommandKey("fresh-"+scenario.cutpoint))
+		fresh := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, request, fixtureCommandKey("fresh-"+cutpoint))
 		if after := reports(); fresh.Id == "" || len(after) != len(before)+1 || after[0].Id != fresh.Id || !reflect.DeepEqual(after[1:], before) {
-			t.Fatalf("%s: new capture did not add exactly one report: %+v", scenario.cutpoint, after)
+			t.Fatalf("%s: new capture did not add exactly one report: %+v", cutpoint, after)
 		}
 	}
 }

@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { ASSET_MIME } from "../contracts/media";
 import { LIMITS } from "../contracts/limits";
 import { FORMATS, type Format } from "../contracts/content";
-import type { Check, EngineRenderReport } from "../contracts/evidence";
+import type {
+  Check,
+  EngineRenderReport,
+  Recalculation,
+} from "../contracts/evidence";
 import {
   confinedPlan,
   SYSTEM_ROOTS,
@@ -20,7 +24,6 @@ import {
 } from "./engine-installation";
 import {
   type RenderFile,
-  digest,
   pageCount,
   pdf,
   png,
@@ -175,7 +178,7 @@ export class RenderInvocation {
 
   async recalculate(): Promise<{
     bytes: Uint8Array;
-    report: Record<string, unknown>;
+    report: Recalculation;
   }> {
     const { input, directory } = this;
     const office = await this.#office();
@@ -194,8 +197,6 @@ export class RenderInvocation {
       report: {
         platform: this.platform,
         engines: [engine],
-        sourceSha256: digest(input),
-        outputSha256: digest(output),
         recalculation: office.recalculation,
         externalLinks: "disabled",
         checks: [

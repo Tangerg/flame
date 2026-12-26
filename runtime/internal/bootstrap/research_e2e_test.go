@@ -210,7 +210,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		Base64 string `json:"base64"`
 		Done   bool   `json:"done"`
 	}
-	study.nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0, "length": 196608}, "", &chunk)
+	study.nativeCall("download", map[string]any{"assetId": exported.ID, "offset": 0}, "", &chunk)
 	native, err := base64.StdEncoding.DecodeString(chunk.Base64)
 	if err != nil || !chunk.Done {
 		t.Fatalf("native chart export incomplete: %v", err)

@@ -89,6 +89,26 @@ func copyProjectPackage(ctx context.Context, project, destination string) error 
 	return nil
 }
 
+// packageWithBackendFixture is the package of a first-party plugin whose Node
+// backend was built from another entry.
+func packageWithBackendFixture(t *testing.T, plugin, entry string) string {
+	t.Helper()
+	source := filepath.Join(t.TempDir(), plugin)
+	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, plugin))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(source, "backend")); err != nil {
+		t.Fatal(err)
+	}
+	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs",
+		filepath.Join(source, "backend"), filepath.Join("../testsupport/testdata", entry))
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build the backend of %s: %s: %v", plugin, output, err)
+	}
+	authorPluginPackage(t, source)
+	return source
+}
+
 const (
 	testManifestPath    = "plugin.json"
 	testDeclarationPath = "io.github.tangerg.flame/declaration.json"

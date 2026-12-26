@@ -16,7 +16,7 @@ export const ja = {
   "ended.cleanup":
     "直前の操作が完全に停止しなかったため、操作の許可は終了しました",
   "ended.startup": "制御エンジンを起動できませんでした",
-  "ended.canceled": "操作の許可はキャンセルされました",
+  "ended.canceled": "操作がキャンセルされたため、操作の許可は終了しました",
   "ended.shutdown": "プラグインが停止したため、操作の許可は終了しました",
   ends: "{{time}}に自動終了",
   setup:
@@ -97,20 +97,11 @@ export const ja = {
   "guide.instructions": "使い方",
   "guide.tools": "ツールの定義",
   "guide.engine": "エンジン",
-  "log.full": "操作の記録がいっぱいのため、新しい操作は実行できません。",
-  "log.limited":
-    "操作の記録がまもなくいっぱいになります。新しい操作は拒否される可能性があります。",
-  "log.records": "記録された操作",
-  "log.size": "記録のサイズ",
-  "log.pending": "結果のない操作",
-  "log.help":
-    "操作の記録が削除されることはありません。いっぱいになっても許可は終了できますが、新しい操作は実行できません。",
   "tech.operation": "操作 ID",
   "tech.request": "要求 ID",
   "tech.requestData": "要求の内容",
   "tech.method": "メソッド",
   "tech.time": "時刻",
-  "tech.dispatched": "エンジンへの引き渡し",
   "tech.input": "入力",
   "tech.caller": "呼び出し元",
   "tech.outcome": "記録された結果",

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { z } from "zod/v4";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -24,6 +23,7 @@ import {
   type SheetView,
   type WorkbookLayout,
 } from "../contracts/layouts";
+import type { Processing, WorkbookTransfer } from "../contracts/evidence";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";
 import type { DocumentRead, Header, Revision } from "./types";
@@ -40,15 +40,13 @@ import {
   type Point,
 } from "./sheets-grid";
 
-const evidence = z.object({
-  sourceWorkbook: z.object({
-    id: z.string(),
-    revision: z.string(),
-    sha256: z.string(),
-    title: z.string(),
-  }),
-  cells: z.array(z.object({ from: z.string(), to: z.string() })),
-});
+function transferOf({
+  processingJSON,
+}: DocumentRead): WorkbookTransfer | undefined {
+  if (!processingJSON) return undefined;
+  const processing = JSON.parse(processingJSON) as Processing;
+  return "sourceWorkbook" in processing ? processing : undefined;
+}
 
 function Choice({
   label,
@@ -124,7 +122,7 @@ function preview(
   source: ReturnType<typeof workbookCells>,
   operation: Revision["operation"],
   target: ReturnType<typeof workbookCells>,
-  mapping: z.infer<typeof evidence>["cells"],
+  mapping: WorkbookTransfer["cells"],
 ) {
   const changes = [];
   for (const { from, to } of mapping) {
@@ -176,13 +174,7 @@ export function WorkbookResults({
   disabled: boolean;
   t: Translate;
 }) {
-  const previous = useMemo(
-    () =>
-      document.processingJSON
-        ? evidence.safeParse(JSON.parse(document.processingJSON)).data
-        : undefined,
-    [document.processingJSON],
-  );
+  const previous = useMemo(() => transferOf(document), [document]);
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Header[]>();
   const [selected, setSelected] = useState(previous?.sourceWorkbook.id ?? "");

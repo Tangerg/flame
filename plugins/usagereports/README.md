@@ -5,10 +5,6 @@ or terminal view to capture a daily or weekly report, inspect a saved report
 or confirm deletion. Both views use the same report IDs. The package exposes
 no model Tool.
 
-This release stores the Runtime `usage.report` contract in a new archive
-format. Start with a fresh plugin directory. Keep older captures with the
-matching distribution for inspection.
-
 ## Interpret a report
 
 The period is a rolling one or seven days over the recorded model calls. The archive fixes the UTC bounds before asking Runtime for its observation time, the usage of each day and the totals in one `usage.report` response. Later writes do not revise a saved report.
@@ -20,19 +16,17 @@ last accepted report visible and reports the error.
 
 ## Save, recover and delete
 
-- A capture reserves its original command before requesting accounting.
-  The backend commits the immutable report and receipt together in
-  `PLUGIN_DATA/reports.db`. A failed query settles as `accounting_unavailable`.
-  Cancellation before publication and captures still pending on exclusive
-  reopen settle as `interrupted`.
-- Reconcile an uncertain command before starting another. A new observation
-  requires a new command. The [archive limits](contracts/limits.ts) apply
-  to report count and canonical accounting bytes. A full archive refuses
-  new captures until a report is removed.
-- Deletion removes the saved payload and records its exact ID. Replaying
-  the original capture cannot recreate it. A previous deletion cannot
-  remove a later capture. Keep the original deployment for historical
-  receipts under the [development data policy](../../DEVELOPMENT.md#pre-release-data-policy).
+- A capture reads the usage first and then saves the report together with its
+  receipt in `PLUGIN_DATA/reports.db`. One that failed, was canceled or was
+  interrupted saved nothing.
+- Repeating a command returns its original answer. A new observation requires
+  a new command. A [full archive](contracts/limits.ts) refuses new captures
+  until a report is deleted.
+- Deletion removes the saved report. Repeating its capture does not bring it
+  back.
+- A release with another report format refuses the archive at start, and
+  `plugins.log` names the file. Keep it with its release and start with a new
+  one, as the [data policy](../../DEVELOPMENT.md#pre-release-data-policy) says.
 
 ## Build
 

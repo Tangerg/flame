@@ -3,12 +3,11 @@ import { hostname } from "node:os";
 import {
   InvocationOrigin,
   InvocationScope,
-  Refusal,
   canonicalJSON,
-  decodeReply,
   digestJSON,
-  parseJSON,
   originalCommand,
+  parseJSON,
+  reportFailure,
   type CallContext,
   type Invocation,
 } from "@flame/backend-sdk";
@@ -18,16 +17,13 @@ import type {
   ElicitRequestParams,
   ElicitResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import {
-  schemas,
-  type Approval,
-  type ControlSession,
-  type ExecuteInput,
-  type ExecutionResult,
-  type HistoryPage,
-  type OperationRecord,
-  type ReplyInput,
-  type Snapshot,
+import type {
+  Approval,
+  ControlSession,
+  ExecuteInput,
+  ExecutionResult,
+  ReplyInput,
+  Snapshot,
 } from "../contracts/capability";
 import { InvalidPermission, PermissionRequest } from "../contracts/elicitation";
 import { LIMITS } from "../contracts/limits";
@@ -38,10 +34,10 @@ import {
   type EngineResult,
   type EngineSurface,
 } from "./engine";
-import { Receipts, type ReceiptRecord } from "./receipts";
+import { callMilliseconds } from "./engineDeadline";
+import type { Operations } from "./operations";
 import { Session } from "./session";
 import type { Configuration } from "./configuration";
-import { Cua } from "./cua";
 import { refusal } from "./refusal";
 import { deliverable, type OriginalToolResult } from "./tool-result";
 
@@ -101,7 +97,7 @@ function humanCaller(context: CallContext): Invocation {
 
 export class Control {
   readonly #config?: Configuration;
-  readonly #receipts: Receipts;
+  readonly #operations: Operations;
   readonly #signal: AbortSignal;
   readonly #connect: ConnectEngine;
   readonly #host = {
@@ -116,12 +112,12 @@ export class Control {
 
   constructor(
     config: Configuration | undefined,
-    receipts: Receipts,
+    operations: Operations,
     signal: AbortSignal,
-    connect: ConnectEngine = Cua.connect,
+    connect: ConnectEngine,
   ) {
     this.#config = config;
-    this.#receipts = receipts;
+    this.#operations = operations;
     this.#signal = signal;
     this.#connect = connect;
     signal.throwIfAborted();
@@ -143,7 +139,6 @@ export class Control {
     return {
       host: { ...this.#host },
       configured: this.#config !== undefined,
-      receipts: this.#receipts.capacity(),
       ...(resource
         ? {
             session: {
@@ -236,84 +231,32 @@ export class Control {
     };
   }
 
+  // Observers read the log again when an operation begins and when it ends.
   async #command<T>(
     context: CallContext,
-    action: (id: string) => T | Promise<T>,
-    admission: "ordinary" | "reserved" = "ordinary",
+    run: (admit: () => void) => Promise<T>,
   ): Promise<T> {
-    context.signal.throwIfAborted();
-    const original = {
-      ...originalCommand(context),
-      invocation: capturedCaller(context),
-      admittedAt: new Date().toISOString(),
-    };
-    const admitted = this.#receipts.admit(original, admission);
-    if (!admitted.fresh) {
-      if (!admitted.record.reply)
-        throw new Error(
-          "computer: original command outcome remains unconfirmed",
-        );
-      return decodeReply(admitted.record.reply) as T;
-    }
+    capturedCaller(context);
     try {
-      let value: T;
-      try {
-        value = await action(original.id);
-      } catch (cause) {
-        const refused = this.#refused(original.id, cause, context.signal);
-        if (refused) {
-          const { code, message } = refused;
-          this.#receipts.settle(original, { failure: { code, message } });
-        }
-        throw cause;
-      }
-      this.#receipts.settle(original, { value });
-      return value;
+      return await this.#operations.perform(context, (admit) =>
+        run(() => {
+          admit();
+          this.#changed();
+        }),
+      );
     } finally {
       this.#changed();
     }
   }
 
-  // An operation that was never dispatched left the desktop unchanged. The
-  // outcome of any other one is unknown.
-  #refused(
-    id: string,
-    cause: unknown,
-    signal: AbortSignal,
-  ): Refusal | undefined {
-    if (cause instanceof Refusal) return cause;
-    if (cause instanceof EngineStartupFailure && cause.cleanup === "closed")
-      return refusal("engine_unavailable", cause.message);
-    if (this.#receipts.read(id)?.dispatched) return undefined;
-    return signal.aborted
-      ? refusal("canceled", "computer operation canceled before dispatch")
-      : refusal(
-          "operation_failed",
-          "computer operation failed before dispatch",
-        );
-  }
-
-  #revocationAdmission(
-    context: CallContext,
-    sessionId: string,
-    operationId?: string,
-  ): "ordinary" | "reserved" {
-    const resource = this.#resource;
-    return context.invocation?.origin === InvocationOrigin.Human &&
-      resource &&
-      !resource.disposal &&
-      resource.session.canRevoke(sessionId, operationId)
-      ? "reserved"
-      : "ordinary";
-  }
-
   open(context: CallContext, leaseSeconds: number): Promise<ControlSession> {
-    return this.#command(context, async (id) => {
+    return this.#command(context, async (admit) => {
       humanCaller(context);
       this.#signal.throwIfAborted();
       if (this.#closing)
         throw refusal("computer_closed", "computer backend is closing");
-      if (!this.#config)
+      const config = this.#config;
+      if (!config)
         throw refusal(
           "engine_unconfigured",
           "select an installed CUA application on the Runtime host first",
@@ -326,11 +269,6 @@ export class Control {
           "session_active",
           "close the current computer-control session before opening another",
         );
-      if (!schemas.open.safeParse({ leaseSeconds }).success)
-        throw refusal(
-          "invalid_lease",
-          "computer lease is outside its declared bound",
-        );
       const now = Date.now();
       const session = new Session(
         randomUUID(),
@@ -340,7 +278,7 @@ export class Control {
       );
       const lifetime = new AbortController();
       const opening = Promise.withResolvers<EngineConnection>();
-      this.#receipts.markDispatched(id);
+      admit();
       const resource: Resource = {
         session,
         lifetime,
@@ -356,11 +294,15 @@ export class Control {
       context.signal.addEventListener("abort", abort, { once: true });
       void Promise.resolve()
         .then(() =>
-          this.#connect(this.#config!, {
+          this.#connect(config, {
             signal: lifetime.signal,
             onElicitation: (params, call) =>
               this.#permission(resource, params, call.signal),
-            onRetired: () => this.#retire(resource, "engine"),
+            onRetired: (cause) => {
+              if (resource.engine && !resource.disposal)
+                reportFailure("the control engine stopped", cause);
+              this.#retire(resource, resource.engine ? "engine" : "startup");
+            },
           }),
         )
         .then(opening.resolve, opening.reject);
@@ -381,14 +323,19 @@ export class Control {
         this.#changed();
         return session.snapshot();
       } catch (cause) {
-        this.#retire(
-          resource,
-          lifetime.signal.aborted ? "canceled" : "startup",
-        );
+        this.#retire(resource, "startup");
         await resource.disposal;
-        throw cause instanceof EngineStartupFailure
-          ? cause
-          : new EngineStartupFailure("closed", cause);
+        if (session.snapshot().reason !== "startup")
+          throw refusal(
+            "engine_unavailable",
+            "computer control ended before its engine was ready",
+          );
+        const failure =
+          cause instanceof EngineStartupFailure
+            ? cause
+            : new EngineStartupFailure("closed", cause);
+        reportFailure("the control engine did not start", failure);
+        throw refusal("engine_unavailable", failure.message);
       } finally {
         context.signal.removeEventListener("abort", abort);
       }
@@ -433,18 +380,10 @@ export class Control {
     context: CallContext,
     sessionId: string,
   ): Promise<ControlSession> {
-    return this.#command(
-      context,
-      async (id) => {
-        humanCaller(context);
-        const resource = this.#current(sessionId);
-        this.#receipts.markDispatched(id);
-        this.#retire(resource, "user");
-        await resource.disposal;
-        return resource.session.snapshot();
-      },
-      this.#revocationAdmission(context, sessionId),
-    );
+    return this.#command(context, async (admit) => {
+      humanCaller(context);
+      return this.#end(this.#current(sessionId), admit);
+    });
   }
 
   stop(
@@ -452,19 +391,21 @@ export class Control {
     sessionId: string,
     operationId: string,
   ): Promise<ControlSession> {
-    return this.#command(
-      context,
-      async (id) => {
-        humanCaller(context);
-        const resource = this.#current(sessionId);
-        resource.session.assertOperation(operationId);
-        this.#receipts.markDispatched(id);
-        this.#retire(resource, "user");
-        await resource.disposal;
-        return resource.session.snapshot();
-      },
-      this.#revocationAdmission(context, sessionId, operationId),
-    );
+    return this.#command(context, async (admit) => {
+      humanCaller(context);
+      const resource = this.#current(sessionId);
+      resource.session.assertOperation(operationId);
+      return this.#end(resource, admit);
+    });
+  }
+
+  // Control ends before the log records it, so that not even a full disk keeps
+  // a person from ending it.
+  async #end(resource: Resource, admit: () => void): Promise<ControlSession> {
+    this.#retire(resource, "user");
+    admit();
+    await resource.disposal;
+    return resource.session.snapshot();
   }
 
   async #permission(
@@ -513,7 +454,7 @@ export class Control {
   }
 
   reply(context: CallContext, input: ReplyInput): Promise<boolean> {
-    return this.#command(context, (id) => {
+    return this.#command(context, async (admit) => {
       humanCaller(context);
       const resource = this.#current(input.sessionId);
       const pending = resource.permission;
@@ -533,10 +474,9 @@ export class Control {
         if (!(cause instanceof InvalidPermission)) throw cause;
         throw refusal("invalid_permission", cause.message);
       }
-      this.#receipts.markDispatched(id);
+      admit();
       resource.permission = undefined;
       pending.answer(response);
-      this.#changed();
       return true;
     });
   }
@@ -544,20 +484,22 @@ export class Control {
   async #execute(
     context: CallContext,
     input: ExecuteInput | ToolInput,
-    id: string,
+    admit: () => void,
   ): Promise<EngineResult> {
     const resource = this.#current(input.sessionId);
-    const engine = resource.engine;
+    const { engine, inputs } = resource;
+    if (!engine || !inputs || resource.lifetime.signal.aborted)
+      throw refusal("computer_unavailable", "computer engine is not available");
+    const { id, input: recorded } = originalCommand(context);
+    if (recorded.length > LIMITS.maxInputBytes)
+      throw refusal("invalid_arguments", "computer arguments are too large");
     let args: Record<string, unknown>;
     try {
       const exact =
         "arguments" in input ? input.arguments : parseJSON(input.argumentsJSON);
-      const admitInput = resource.inputs?.get(input.tool);
-      if (!admitInput)
-        throw new Error("computer: unavailable original tool schema");
-      const projected = projectNumbers(admitInput(exact));
-      if (!isJSONObject(projected))
-        throw new Error("computer: upstream tool arguments must be an object");
+      const projected = projectNumbers(inputs.get(input.tool)!(exact));
+      if (!isJSONObject(projected)) throw new Error("they must be an object");
+      callMilliseconds(input.tool, projected);
       args = projected;
     } catch (cause) {
       const reason = cause instanceof Error ? `: ${cause.message}` : "";
@@ -566,8 +508,6 @@ export class Control {
         `computer arguments must match the current ${input.tool} input schema${reason}`,
       );
     }
-    if (!engine || resource.lifetime.signal.aborted)
-      throw refusal("computer_unavailable", "computer engine is not available");
     context.signal.throwIfAborted();
     resource.session.begin(input, {
       id,
@@ -575,6 +515,8 @@ export class Control {
       startedAt: new Date().toISOString(),
     });
     this.#changed();
+    let dispatched = false;
+    const canceled = () => this.#retire(resource, "canceled");
     const work = Promise.resolve().then(() => {
       if (resource.session.expired(Date.now())) {
         this.#retire(resource, "expired");
@@ -589,8 +531,11 @@ export class Control {
         sessionId: resource.session.id,
         turnId: randomUUID(),
         callId: id,
-        signal: AbortSignal.any([context.signal, resource.lifetime.signal]),
-        onDispatch: () => this.#receipts.markDispatched(id),
+        onDispatch() {
+          admit();
+          dispatched = true;
+          context.signal.addEventListener("abort", canceled, { once: true });
+        },
       });
     });
     resource.work = work;
@@ -606,53 +551,27 @@ export class Control {
         );
       return result;
     } catch (cause) {
-      this.#retire(resource, "engine");
+      // An operation that never reached the engine left it as it was.
+      if (dispatched) this.#retire(resource, "engine");
+      else resource.session.complete(id);
       throw cause;
     } finally {
+      context.signal.removeEventListener("abort", canceled);
       this.#changed();
     }
   }
 
   execute(context: CallContext, input: ExecuteInput): Promise<ExecutionResult> {
-    return this.#command(context, async (id) => {
-      const result = await this.#execute(context, input, id);
-      return { commandId: id, ...result };
-    });
+    return this.#command(context, async (admit) => ({
+      commandId: originalCommand(context).id,
+      ...(await this.#execute(context, input, admit)),
+    }));
   }
 
   tool(context: CallContext, input: ToolInput): Promise<OriginalToolResult> {
-    return this.#command(context, async (id) =>
-      deliverable((await this.#execute(context, input, id)).result),
+    return this.#command(context, async (admit) =>
+      deliverable((await this.#execute(context, input, admit)).result),
     );
-  }
-
-  history(before: string | undefined, limit: number): HistoryPage {
-    const { records, nextCursor } = this.#receipts.list({ before, limit });
-    return {
-      entries: records,
-      ...(nextCursor ? { next: nextCursor } : {}),
-    };
-  }
-
-  result(id: string): OperationRecord {
-    const record = this.#receipts.read(id);
-    if (!record)
-      throw refusal("operation_not_found", "computer operation was not found");
-    return this.#record(record);
-  }
-
-  #record(record: ReceiptRecord): OperationRecord {
-    return schemas.record.parse({
-      id: record.id,
-      kind: record.kind,
-      method: record.method,
-      admittedAt: record.admittedAt,
-      dispatched: record.dispatched,
-      settled: record.reply !== undefined,
-      inputJSON: record.input,
-      invocationJSON: canonicalJSON(record.invocation),
-      ...(record.reply ? { outcomeJSON: canonicalJSON(record.reply) } : {}),
-    });
   }
 
   close(): Promise<void> {

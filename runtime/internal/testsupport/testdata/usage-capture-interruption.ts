@@ -1,25 +1,40 @@
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { Archive } from "../../../../plugins/usagereports/backend/archive";
+import { dataDirectory, type CallContext } from "@flame/backend-sdk";
+import { Commands } from "@flame/backend-sdk/sqlite";
 
-const marker = join(process.env.PLUGIN_DATA!, "interrupt-capture");
-const capture = Archive.prototype.capture;
-Archive.prototype.capture = function (context, input, read) {
-  if (!existsSync(marker)) return capture.call(this, context, input, read);
-  const controller = new AbortController();
-  const signal = AbortSignal.any([context.signal, controller.signal]);
-  return capture.call(this, { ...context, signal }, input, async (days) => {
-    const cut = readFileSync(marker, "utf8");
-    unlinkSync(marker);
-    // Exercise the real Runtime import with a rejected accounting period.
-    if (cut === "reject") return read(0);
-    const accounting = await read(days);
-    if (cut === "exit") process.exit(0);
-    if (cut !== "cancel") throw new Error("unexpected accounting cutpoint");
-    controller.abort();
-    return accounting;
-  });
+type InvokeAfter = (
+  this: Commands,
+  context: CallContext,
+  work: () => Promise<unknown>,
+  apply: (done: unknown) => unknown,
+) => Promise<unknown>;
+
+const marker = join(dataDirectory(), "interrupt-capture");
+const original = Commands.prototype.invokeAfter as InvokeAfter;
+
+// Cuts one capture off after it has read the usage and before it saves it.
+const interrupted: InvokeAfter = function (context, work, apply) {
+  if (!existsSync(marker)) return original.call(this, context, work, apply);
+  const cut = readFileSync(marker, "utf8");
+  unlinkSync(marker);
+  const canceled = new AbortController();
+  const signal = AbortSignal.any([context.signal, canceled.signal]);
+  return original.call(
+    this,
+    { ...context, signal },
+    async () => {
+      const done = await work();
+      if (cut === "exit") process.exit(0);
+      if (cut === "fail") throw new Error("the fixture lost what it read");
+      if (cut !== "cancel") throw new Error("unexpected cut");
+      canceled.abort();
+      return done;
+    },
+    apply,
+  );
 };
+Commands.prototype.invokeAfter = interrupted as Commands["invokeAfter"];
 
 const { default: backend } =
   await import("../../../../plugins/usagereports/backend/start");

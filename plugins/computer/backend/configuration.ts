@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path";
 import { z } from "zod";
-import { parseJSON } from "@flame/backend-sdk";
+import { dataDirectory, packageDirectory, parseJSON } from "@flame/backend-sdk";
+
 const desktopVariables = [
   "DISPLAY",
   "XAUTHORITY",
@@ -84,7 +85,6 @@ function desktopSelection(
 
 export function configuration(
   environment: NodeJS.ProcessEnv,
-  data: string,
 ): Configuration | undefined {
   const application = environment.FLAME_COMPUTER_APPLICATION;
   const browser = enabled(environment.FLAME_COMPUTER_BROWSER, "browser");
@@ -100,8 +100,8 @@ export function configuration(
   );
   return Object.freeze({
     application: absolute(application, "CUA application"),
-    packageRoot: absolute(environment.PLUGIN_ROOT, "plugin root"),
-    data: absolute(data, "plugin data"),
+    packageRoot: absolute(packageDirectory(), "plugin root"),
+    data: absolute(dataDirectory(), "plugin data"),
     browser,
     audio,
     environment: Object.freeze(selected),

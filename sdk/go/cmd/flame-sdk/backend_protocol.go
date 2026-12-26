@@ -31,6 +31,8 @@ type backendProtocolConstants struct {
 	ToolsExport      string `json:"toolsExport"`
 	FailedCode       string `json:"failedCode"`
 	NameVariable     string `json:"nameVariable"`
+	RootVariable     string `json:"rootVariable"`
+	DataVariable     string `json:"dataVariable"`
 }
 
 func runBackendProtocol(args []string) error {
@@ -72,6 +74,8 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		ToolsExport:      backend.ToolsExport,
 		FailedCode:       plugin.FailedCode,
 		NameVariable:     process.NameVariable,
+		RootVariable:     process.RootVariable,
+		DataVariable:     process.DataVariable,
 	}
 	imports, importErr := backend.FixedImports()
 	exports, exportErr := backend.FixedExports()

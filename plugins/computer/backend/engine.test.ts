@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import { rolldown } from "rolldown";
 import { canonicalJSON } from "@frame/sdk/json";
-import { Engine, type EngineCallScope, type EngineHooks } from "./engine";
+import { Engine, type EngineCallScope } from "./engine";
 
 const fixture = fileURLToPath(
   new URL("./fixtures/engine.mjs", import.meta.url),
@@ -15,88 +15,48 @@ const fixture = fileURLToPath(
 const cleanups: Array<() => Promise<unknown>> = [];
 
 afterEach(async () => {
-  vi.useRealTimers();
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
   vi.unstubAllEnvs();
 });
 
-interface RecordEntry {
-  kind: string;
-  name?: string;
-  pid?: number;
-  args?: Record<string, unknown>;
-  meta?: Record<string, unknown>;
-}
-
-async function open(
-  options: {
-    mode?: string;
-    onElicitation?: EngineHooks["onElicitation"];
-    env?: Record<string, string>;
-    ownershipPath?: string;
-  } = {},
-) {
+async function open({
+  mode,
+  env,
+  ownershipPath,
+}: {
+  mode?: string;
+  env?: Record<string, string>;
+  ownershipPath?: string;
+} = {}): Promise<Engine> {
   const directory = await mkdtemp(join(tmpdir(), "flame-computer-engine-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
-  const file = join(directory, "calls.jsonl");
-  const cleanupRelease = join(directory, "release-cleanup");
-  const releaseCleanup = () => writeFile(cleanupRelease, "");
-  const ownershipPath =
-    options.ownershipPath ?? join(directory, "engine-ownership.json");
-  const lease = new AbortController();
-  const retired = vi.fn();
   const engine = await Engine.connect(
     {
       command: process.execPath,
       args: [fixture],
-      ownershipPath,
-      env: {
-        COMPUTER_FIXTURE_LOG: file,
-        COMPUTER_FIXTURE_CLEANUP_RELEASE: cleanupRelease,
-        ...(options.mode ? { COMPUTER_FIXTURE_MODE: options.mode } : {}),
-        ...options.env,
-      },
+      ownershipPath: ownershipPath ?? join(directory, "engine-ownership.json"),
+      env: { ...(mode && { COMPUTER_FIXTURE_MODE: mode }), ...env },
     },
     {
-      signal: lease.signal,
-      onElicitation:
-        options.onElicitation ?? (async () => ({ action: "cancel" })),
-      onRetired: retired,
+      signal: new AbortController().signal,
+      onElicitation: async () => ({ action: "cancel" }),
+      onRetired() {},
     },
   );
   cleanups.push(() => engine.close());
-  cleanups.push(releaseCleanup);
-  return {
-    engine,
-    lease,
-    retired,
-    ownershipPath,
-    releaseCleanup,
-    async records(): Promise<RecordEntry[]> {
-      return (await readFile(file, "utf8"))
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as RecordEntry);
-    },
-  };
+  return engine;
 }
 
-function scope(
-  signal = new AbortController().signal,
-  turnId = "control-turn-1",
-): EngineCallScope {
-  return {
-    sessionId: "control-session-1",
-    turnId,
-    callId: "original-call-1",
-    signal,
-    onDispatch() {},
-  };
-}
+const scope: EngineCallScope = {
+  sessionId: "control-session-1",
+  turnId: "control-turn-1",
+  callId: "original-call-1",
+  onDispatch() {},
+};
 
 it("keeps exact JSON from the engine through protocol admission", async () => {
-  const { engine } = await open();
-  const { result } = await engine.call("js", { code: "exact-result" }, scope());
+  const engine = await open();
+  const { result } = await engine.call("js", { code: "exact-result" }, scope);
   expect(canonicalJSON(result.structuredContent)).toBe(
     '{"decimal":1.0000000000000001,"exponent":1e1000,"wide":9007199254740993}',
   );
@@ -108,11 +68,11 @@ it("keeps exact JSON from the engine through protocol admission", async () => {
 it("uses only the selected process environment without ambient desktop state or credentials", async () => {
   vi.stubEnv("DISPLAY", ":fixture");
   vi.stubEnv("COMPUTER_AMBIENT_SECRET", "private");
-  const { engine } = await open({
+  const engine = await open({
     env: { DISPLAY: ":selected", COMPUTER_CONFIGURED: "explicit" },
   });
   expect(
-    (await engine.call("js", { code: "environment" }, scope())).result.content,
+    (await engine.call("js", { code: "environment" }, scope)).result.content,
   ).toEqual([
     {
       type: "text",
@@ -143,15 +103,16 @@ it("rejects a shell command string and does not expose child stderr payloads", a
       message: expect.stringContaining("absolute executable"),
     }),
   });
-  await expect(open({ mode: "stderr-missing-instructions" })).rejects.toThrow(
-    "engine connection could not be established",
-  );
+  await expect(open({ mode: "missing-instructions" })).rejects.toMatchObject({
+    message:
+      "computer: engine connection could not be established (other, permission)",
+  });
 });
 
 it("stops its owned POSIX worker group before releasing durable ownership", async () => {
   if (process.platform === "win32") return;
-  const { engine } = await open();
-  const result = await engine.call("js", { code: "worker" }, scope());
+  const engine = await open();
+  const result = await engine.call("js", { code: "worker" }, scope);
   const pid = Number((result.result.content[0] as { text: string }).text);
   expect(pid).toBeGreaterThan(0);
   await engine.close();

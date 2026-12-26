@@ -2,7 +2,11 @@ import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { LIMITS } from "../contracts/limits";
 import type { Format } from "../contracts/content";
-import type { EngineCatalog, EngineRenderReport } from "../contracts/evidence";
+import type {
+  EngineCatalog,
+  EngineRenderReport,
+  Recalculation,
+} from "../contracts/evidence";
 import {
   SYSTEM_FILES,
   SYSTEM_ROOTS,
@@ -94,7 +98,7 @@ export class Engine {
   recalculate(
     bytes: Uint8Array,
     signal: AbortSignal,
-  ): Promise<{ bytes: Uint8Array; report: Record<string, unknown> }> {
+  ): Promise<{ bytes: Uint8Array; report: Recalculation }> {
     return this.#admit(bytes, signal, (invocation) => invocation.recalculate());
   }
 

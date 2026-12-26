@@ -1,10 +1,12 @@
 import { ASSET_MIME } from "../contracts/media";
-import { mkdirSync, lstatSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   Backend,
   Capability,
   canonicalJSON,
+  dataDirectory,
+  packageDirectory,
   parseJSON,
   type CallContext,
 } from "@flame/backend-sdk";
@@ -48,12 +50,6 @@ export function createBackend(
   environment: NodeJS.ProcessEnv,
   formatEntry: string,
 ): Backend {
-  const root = environment.PLUGIN_ROOT;
-  const data = environment.PLUGIN_DATA;
-  if (!root || !isAbsolute(root) || !data || !isAbsolute(data))
-    throw new Error(
-      "deliverables: absolute plugin resource and data directories are required",
-    );
   const backend = new Backend({
     toolSummary:
       "Create documents, spreadsheets and presentations, or import, edit and export office files and PDFs.",
@@ -65,7 +61,7 @@ export function createBackend(
     parseJSON(
       readFileSync(
         join(
-          root,
+          packageDirectory(),
           "io.github.tangerg.flame/research-artifact/research-artifact.generated.json",
         ),
         "utf8",
@@ -74,20 +70,10 @@ export function createBackend(
   );
   backend.contribute("deliverables", contract);
   backend.contribute("research-artifact", artifact);
-  let archive: Archive;
   let application: Application;
   backend.onSetup((context) => {
-    mkdirSync(data, { recursive: true, mode: 0o700 });
-    const info = lstatSync(data);
-    if (
-      !info.isDirectory() ||
-      realpathSync(data) !== data ||
-      (info.mode & 0o022) !== 0
-    )
-      throw new Error(
-        "deliverables: plugin data must be a canonical private directory",
-      );
-    archive = new Archive(join(data, "deliverables.db"));
+    const data = dataDirectory();
+    const archive = new Archive(join(data, "deliverables.db"));
     context.defer(() => archive.close());
     const engine = new Engine(environment, data);
     const formats = new Formats(formatEntry);
@@ -106,6 +92,7 @@ export function createBackend(
           "deliverables: process shutdown is unconfirmed",
         );
     });
+    return archive.commands;
   });
   for (const definition of definitions) {
     const { operation, input, audience } = definition;
@@ -168,7 +155,7 @@ export function createBackend(
       return {
         output: {
           content: [
-            { kind: "text", text: canonicalJSON(snakeKeys(result.metadata)) },
+            { kind: "text", text: canonicalJSON(snakeKeys(result.asset)) },
             {
               kind: "media",
               media: {
@@ -177,12 +164,11 @@ export function createBackend(
               },
             },
           ],
-          details: result.metadata,
+          details: result.asset,
         },
       };
     },
   );
-  backend.receipts((request) => archive.receipt(request));
   const artifactInput = z.strictObject({
     project: z.string().min(1).max(256),
     id: schemas.header.shape.id,

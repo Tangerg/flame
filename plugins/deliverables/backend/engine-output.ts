@@ -1,6 +1,5 @@
 import { constants } from "node:fs";
 import { lstat, mkdir, open, realpath } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import { LIMITS } from "../contracts/limits";
 import type { Check } from "../contracts/evidence";
 import { hasErrorCode } from "./engine-installation";
@@ -117,10 +116,6 @@ export function png(bytes: Uint8Array): void {
       "engine_preview_limit",
       "The page preview exceeds its admitted pixel dimensions.",
     );
-}
-
-export function digest(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
 }
 
 export function pageCount(pdfinfo: string): number {

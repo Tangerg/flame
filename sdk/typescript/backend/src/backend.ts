@@ -10,7 +10,6 @@ import {
 import { freezeJSON } from "@frame/sdk/json";
 import {
   Capability as PortableCapability,
-  admitCallerInvocation,
   collection,
   compileSchema,
   identifyJSON,
@@ -22,7 +21,7 @@ import {
   type Provider,
 } from "@frame/sdk/node";
 import type { Capability, Method } from "./contract.ts";
-import { failureDiagnostic } from "./diagnostic.ts";
+import { reportFailure } from "./diagnostic.ts";
 import { decodeReply, type RetainedCommand } from "./reply.ts";
 import type {
   CallOutputCitation,
@@ -55,10 +54,6 @@ function flameInvocation(invocation: FrameInvocation): Invocation {
   if (!invocationOrigins.has(invocation.origin))
     throw new Error("plugin: unknown invocation origin");
   return invocation as Invocation;
-}
-
-export function admitInvocation(value: unknown): Invocation {
-  return flameInvocation(admitCallerInvocation(value));
 }
 
 export const InvocationScope = {
@@ -113,7 +108,6 @@ export interface CallContext {
 }
 
 export interface CommandEvidence extends ReceiptRequest {
-  readonly kind: "command" | "tool";
   readonly input: string;
 }
 
@@ -127,10 +121,13 @@ function receiptRequest(input: unknown): ReceiptRequest {
   return request;
 }
 
-// Returns undefined for a command the backend never admitted.
-type ReceiptReader = (
-  request: ReceiptRequest,
-) => Awaitable<RetainedCommand | undefined>;
+// Keeps how the commands of a backend ended.
+export interface ReceiptStore {
+  // Returns undefined for a command the backend never admitted.
+  read(request: ReceiptRequest): Awaitable<RetainedCommand | undefined>;
+  // Keeps the refusal of a command unless the store already knows the command.
+  refuse(command: ReceiptRequest, refusal: Refusal): Awaitable<void>;
+}
 
 const neverAdmitted: RetainedCommand = {
   reply: {
@@ -245,7 +242,6 @@ function callContext(
   const { canonical, digest } = identifyJSON(input);
   const command: CommandEvidence = Object.freeze({
     id,
-    kind: execution ? "tool" : "command",
     method,
     input: canonical,
     inputDigest: digest,
@@ -270,12 +266,6 @@ function refusedTool({ code, message }: Refusal): ToolResult {
   return code === wire.constants.failedCode
     ? toolFailure("failed", message)
     : toolFailure("rejected", code + ": " + message);
-}
-
-// Only a refusal's message is public. The log names the category and location
-// of an error the caller cannot read.
-function report(summary: string, cause: unknown): void {
-  process.stderr.write(failureDiagnostic(summary, cause));
 }
 
 // A host that gives up a start closes the connection without a request, so an
@@ -310,7 +300,7 @@ async function commandResult(
   try {
     return await admitResult(tool, tool.command.result(value));
   } catch (cause) {
-    report(`tool "${tool.name}" returned an unreadable result`, cause);
+    reportFailure(`tool "${tool.name}" returned an unreadable result`, cause);
     return toolFailure(
       "failed",
       `tool "${tool.name}" took effect, but its result is unreadable`,
@@ -330,8 +320,8 @@ export class Backend {
   // Frame answers a canceled caller before the command has ended, so a call
   // and a receipt of one command take turns.
   readonly #turns = new Map<string, Promise<void>>();
-  #receipts?: ReceiptReader;
-  #setup?: (context: SetupContext) => Awaitable<void>;
+  #receipts?: ReceiptStore;
+  #setup?: (context: SetupContext) => Awaitable<ReceiptStore | void>;
   #served = false;
 
   // The summary is the first thing a model reads about the Tools.
@@ -446,15 +436,12 @@ export class Backend {
     });
   }
 
-  // Reads what the backend retains for a command, including a command Tool.
-  // Without it, the outcome of a command that failed stays unknown.
-  receipts(read: ReceiptReader): void {
-    this.#assertOpen();
-    this.#receipts = read;
-  }
-
-  // Setup runs before any call; cleanups it defers run when the unit closes.
-  onSetup(handler: (context: SetupContext) => Awaitable<void>): void {
+  // Setup runs before any call; cleanups it defers run when the unit closes. The
+  // store it returns covers every command, including a command Tool. Without
+  // one, the outcome of a command that failed stays unknown.
+  onSetup(
+    handler: (context: SetupContext) => Awaitable<ReceiptStore | void>,
+  ): void {
     this.#assertOpen();
     if (this.#setup) throw new Error("plugin: setup is already registered");
     this.#setup = handler;
@@ -505,8 +492,10 @@ export class Backend {
       try {
         return await run();
       } catch (cause) {
+        if (cause instanceof Refusal)
+          await this.#receipts?.refuse(command, cause);
         const retained = await this.#retained(command);
-        // Nothing but the refusal tells why a command was not admitted.
+        // The store knows another command under this identity.
         if (!retained && cause instanceof Refusal) throw cause;
         const { reply } = retained ?? neverAdmitted;
         if (!reply) throw cause;
@@ -515,7 +504,7 @@ export class Backend {
           "failure" in reply &&
           reply.failure.code === cause.code;
         if (!answered && !context.signal.aborted)
-          report(`command "${method}" failed`, cause);
+          reportFailure(`command "${method}" failed`, cause);
         return decodeReply(reply);
       }
     });
@@ -536,7 +525,7 @@ export class Backend {
   async #retained(
     request: ReceiptRequest,
   ): Promise<RetainedCommand | undefined> {
-    return this.#receipts ? this.#receipts(request) : {};
+    return this.#receipts ? this.#receipts.read(request) : {};
   }
 
   // A caller asks for a receipt after its call returned. Frame has then aborted
@@ -589,7 +578,8 @@ export class Backend {
       return await admitResult(tool, tool.query(context, admitted));
     } catch (cause) {
       if (cause instanceof Refusal) return refusedTool(cause);
-      if (!context.signal.aborted) report(`tool "${tool.name}" failed`, cause);
+      if (!context.signal.aborted)
+        reportFailure(`tool "${tool.name}" failed`, cause);
       return toolFailure("failed", `tool "${tool.name}" failed`);
     }
   }
@@ -657,16 +647,15 @@ export class Backend {
               (slot) => [slot, bound[slot]!] as const,
             ),
           );
-          await this.#setup?.(
-            Object.freeze({
-              signal: lifetime.signal,
-              lifetime,
-              runtime,
-              requirements: Object.freeze(requirements),
-              defer: (cleanup: () => Awaitable<void | Release>) =>
-                lifetime.cleanup(cleanup),
-            }),
-          );
+          const context: SetupContext = Object.freeze({
+            signal: lifetime.signal,
+            lifetime,
+            runtime,
+            requirements: Object.freeze(requirements),
+            defer: (cleanup: () => Awaitable<void | Release>) =>
+              lifetime.cleanup(cleanup),
+          });
+          this.#receipts = (await this.#setup?.(context)) ?? undefined;
           const handlers: Record<string, Handlers<PortableCapability>> = {
             [wire.constants.receiptsExport]: this.#receiptHandlers(),
             [wire.constants.toolsExport]: this.#toolHandlers(),
@@ -676,7 +665,7 @@ export class Backend {
           return handlers;
         },
       },
-      { ...options, log: report },
+      { ...options, log: reportFailure },
     ).catch(endedByHost);
   }
 }

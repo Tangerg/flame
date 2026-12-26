@@ -1,9 +1,5 @@
 import { LIMITS } from "../contracts/limits";
-import {
-  schemas,
-  type ThreadMessage,
-  type ThreadValue,
-} from "../contracts/capability";
+import type { ThreadMessage, ThreadValue } from "../contracts/capability";
 import { refusal } from "./refusal";
 
 // A comment thread owns its anchor, messages and status. Replies never change
@@ -11,8 +7,8 @@ import { refusal } from "./refusal";
 export class Thread {
   readonly #value: ThreadValue;
 
-  constructor(value: unknown) {
-    this.#value = Object.freeze(schemas.thread.parse(value));
+  constructor(value: ThreadValue) {
+    this.#value = value;
   }
 
   static open(
@@ -34,20 +30,21 @@ export class Thread {
   }
 
   snapshot(): ThreadValue {
-    return structuredClone(this.#value);
+    return this.#value;
   }
 
   reply(message: ThreadMessage): Thread {
-    if (this.#value.messages.length >= LIMITS.threadMessages)
+    const { version, messages } = this.#value;
+    if (messages.length >= LIMITS.threadMessages)
       throw refusal(
         "thread_capacity",
         "the comment thread holds its maximum number of messages",
       );
     return new Thread({
-      ...this.snapshot(),
-      version: this.#value.version + 1,
+      ...this.#value,
+      version: version + 1,
       updatedAt: message.createdAt,
-      messages: [...this.#value.messages, message],
+      messages: [...messages, message],
     });
   }
 
@@ -73,7 +70,7 @@ export class Thread {
     if (this.#value.status !== from)
       throw refusal("thread_state", `the comment thread is already ${to}`);
     return new Thread({
-      ...this.snapshot(),
+      ...this.#value,
       version: expected + 1,
       status: to,
       updatedAt: at,

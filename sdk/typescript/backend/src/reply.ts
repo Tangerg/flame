@@ -12,6 +12,10 @@ export interface RetainedCommand {
   readonly reply?: CommandReply;
 }
 
+export function failureReply({ code, message }: Refusal): CommandReply {
+  return { failure: { code, message } };
+}
+
 export function admitReply(reply: unknown): CommandReply {
   if (reply === null || typeof reply !== "object")
     throw new Error("plugin: invalid operation reply");

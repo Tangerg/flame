@@ -14,6 +14,7 @@ export const authorSchema = z.strictObject({
   origin: z.enum(INVOCATION_ORIGINS),
   invocationId: z.string(),
 });
+export type Author = z.infer<typeof authorSchema>;
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const checkSchema = z.strictObject({
@@ -28,12 +29,13 @@ export const engineCatalogSchema = z.strictObject({
   configuration: z.record(z.string(), z.string()),
   limitations: z.array(z.string()),
 });
+const engineSchema = z.strictObject({ name: z.string(), version: z.string() });
 export const renderReportSchema = z.strictObject({
   sourceRevision: hash,
   sourceSha256: hash,
   pdfSha256: hash,
   platform: z.string(),
-  engines: z.array(z.strictObject({ name: z.string(), version: z.string() })),
+  engines: z.array(engineSchema),
   pages: z
     .array(
       z.strictObject({
@@ -59,13 +61,42 @@ export const reviewReportSchema = z.strictObject({
   notes: z.string().min(1).max(FIELD_LIMITS.reviewNotes),
   reviewer: authorSchema,
 });
+const copySchema = z.strictObject({
+  copiedDocument: hash,
+  copiedRevision: hash,
+});
+const recalculationSchema = z.strictObject({
+  platform: z.string(),
+  engines: z.array(engineSchema),
+  recalculation: z.string(),
+  externalLinks: z.literal("disabled"),
+  checks: z.array(checkSchema),
+});
+const workbookTransferSchema = z.strictObject({
+  sourceWorkbook: z.strictObject({
+    id: hash,
+    revision: hash,
+    sha256: hash,
+    title: z.string(),
+  }),
+  cells: z.array(z.strictObject({ from: z.string(), to: z.string() })),
+});
+// Where the content of a revision comes from when its author did not write it.
+export const processingSchema = z.union([
+  copySchema,
+  recalculationSchema,
+  workbookTransferSchema,
+]);
 export type Check = z.infer<typeof checkSchema>;
+export type Recalculation = z.infer<typeof recalculationSchema>;
+export type WorkbookTransfer = z.infer<typeof workbookTransferSchema>;
+export type Processing = z.infer<typeof processingSchema>;
 export type RenderReport = z.infer<typeof renderReportSchema>;
 export type EngineCatalog = z.infer<typeof engineCatalogSchema>;
 
 export interface EngineRenderReport {
   platform: string;
-  engines: Array<{ name: string; version: string }>;
+  engines: Array<z.infer<typeof engineSchema>>;
   pages: Array<{ number: number; filename: string }>;
   checks: Check[];
   extractedText: string;

@@ -17,7 +17,8 @@ export const de = {
   "ended.cleanup":
     "Die letzte Aktion wurde nicht vollständig gestoppt und die Steuerung ist beendet",
   "ended.startup": "Die Steuerungs-Engine konnte nicht starten",
-  "ended.canceled": "Der Start der Steuerung wurde abgebrochen",
+  "ended.canceled":
+    "Die Aktion wurde abgebrochen und die Steuerung ist beendet",
   "ended.shutdown": "Das Plugin wurde gestoppt und die Steuerung ist beendet",
   ends: "Endet {{time}}",
   setup:
@@ -98,21 +99,11 @@ export const de = {
   "guide.instructions": "Anweisungen",
   "guide.tools": "Tool-Definitionen",
   "guide.engine": "Engine",
-  "log.full":
-    "Das Aktionsprotokoll ist voll, neue Aktionen können nicht ausgeführt werden.",
-  "log.limited":
-    "Das Aktionsprotokoll ist fast voll. Neue Aktionen werden möglicherweise abgelehnt.",
-  "log.records": "Protokollierte Aktionen",
-  "log.size": "Größe des Protokolls",
-  "log.pending": "Ohne Ergebnis",
-  "log.help":
-    "Einträge werden nie gelöscht. Ist das Protokoll voll, lässt sich die Steuerung noch beenden, aber keine neue Aktion mehr ausführen.",
   "tech.operation": "Aktions-ID",
   "tech.request": "Anfrage-ID",
   "tech.requestData": "Anfrage",
   "tech.method": "Methode",
   "tech.time": "Zeit",
-  "tech.dispatched": "An die Engine übergeben",
   "tech.input": "Eingabe",
   "tech.caller": "Aufrufer",
   "tech.outcome": "Gespeichertes Ergebnis",

@@ -133,12 +133,14 @@ PDF or a ZIP with available derivatives and an evidence manifest. A browser
 download request, a confirmed native save and user cancellation are distinct
 results of `WorkbenchContext.saveFile`.
 
-The [archive](backend/archive.ts) in `PLUGIN_DATA/deliverables.db` publishes
-the revision, head and command receipt in one transaction. Look up the original
-command after a lost reply. An unconfirmed rollback fences the connection
-until reopen. On exclusive startup, abandoned admissions without a committed
-change settle as `interrupted`. A deliberate new attempt needs a new identity.
-Preserve incompatible archives separately and start with fresh development data.
+The [archive](backend/archive.ts) in `PLUGIN_DATA/deliverables.db` commits a
+change together with the receipt of its command. A command that failed, was
+canceled or was interrupted changed nothing, and repeating one returns its
+original answer. Files are stored and downloaded in parts. A
+[full archive](contracts/limits.ts) refuses changes until documents or uploads
+are removed. A release with another format refuses the archive at start, and
+`plugins.log` names the file. Keep it with its release and start with a new one,
+as the [data policy](../../DEVELOPMENT.md#pre-release-data-policy) says.
 
 ## Development
 

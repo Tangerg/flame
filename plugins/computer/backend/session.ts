@@ -68,16 +68,6 @@ export class Session {
     return now >= Date.parse(this.#expiresAt);
   }
 
-  canRevoke(id: string, operationId?: string): boolean {
-    return (
-      id === this.id &&
-      ["opening", "ready", "executing"].includes(this.#phase.state) &&
-      (operationId === undefined ||
-        (this.#phase.state === "executing" &&
-          this.#phase.operation.id === operationId))
-    );
-  }
-
   begin(
     input: Pick<ExecuteInput, "sessionId" | "workerId" | "surfaceDigest">,
     operation: Operation,
@@ -116,8 +106,7 @@ export class Session {
     this.#phase = { state: "ready", surfaceDigest: this.#phase.surfaceDigest };
   }
 
-  stopping(reason: Reason, operationId?: string): void {
-    if (operationId) this.assertOperation(operationId);
+  stopping(reason: Reason): void {
     if (this.#phase.state === "closed" || this.#phase.state === "stopping")
       return;
     this.#phase = {

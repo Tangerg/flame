@@ -17,7 +17,7 @@ export const es = {
   "ended.cleanup":
     "La última operación no se detuvo del todo y el control ha terminado",
   "ended.startup": "No se pudo iniciar el motor de control",
-  "ended.canceled": "Se canceló el inicio del control",
+  "ended.canceled": "La operación se canceló y el control ha terminado",
   "ended.shutdown": "El plugin se detuvo y el control ha terminado",
   ends: "Termina {{time}}",
   setup:
@@ -98,21 +98,11 @@ export const es = {
   "guide.instructions": "Instrucciones",
   "guide.tools": "Definiciones de herramientas",
   "guide.engine": "Motor",
-  "log.full":
-    "El registro de operaciones está lleno y no se pueden ejecutar operaciones nuevas.",
-  "log.limited":
-    "El registro de operaciones está casi lleno. Es posible que se rechacen operaciones nuevas.",
-  "log.records": "Operaciones registradas",
-  "log.size": "Tamaño del registro",
-  "log.pending": "Sin resultado",
-  "log.help":
-    "Los registros nunca se eliminan. Cuando el registro está lleno, aún se puede terminar el control, pero no ejecutar operaciones nuevas.",
   "tech.operation": "ID de la operación",
   "tech.request": "ID de la solicitud",
   "tech.requestData": "Solicitud",
   "tech.method": "Método",
   "tech.time": "Hora",
-  "tech.dispatched": "Entregada al motor",
   "tech.input": "Entrada",
   "tech.caller": "Origen de la llamada",
   "tech.outcome": "Resultado registrado",

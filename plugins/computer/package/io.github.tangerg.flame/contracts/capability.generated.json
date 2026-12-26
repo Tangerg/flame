@@ -226,7 +226,7 @@
       "target": "installation"
     },
     {
-      "description": "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is durable; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
+      "description": "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is recorded; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -303,14 +303,13 @@
       "target": "installation"
     },
     {
-      "description": "Read original operation headers in admission order, newest first. This is a projection of durable receipts, not an execution log with a second owner.",
+      "description": "Read the operations that reached the computer, newest first. The oldest ones are dropped when the log needs their room.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "before": {
-            "maxLength": 256,
-            "minLength": 1,
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           },
           "limit": {
@@ -338,19 +337,9 @@
                   "format": "date-time",
                   "type": "string"
                 },
-                "dispatched": {
-                  "type": "boolean"
-                },
                 "id": {
                   "maxLength": 256,
                   "minLength": 1,
-                  "type": "string"
-                },
-                "kind": {
-                  "enum": [
-                    "tool",
-                    "command"
-                  ],
                   "type": "string"
                 },
                 "method": {
@@ -364,10 +353,8 @@
               },
               "required": [
                 "id",
-                "kind",
                 "method",
                 "admittedAt",
-                "dispatched",
                 "settled"
               ],
               "type": "object"
@@ -376,8 +363,7 @@
             "type": "array"
           },
           "next": {
-            "maxLength": 256,
-            "minLength": 1,
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           }
         },
@@ -527,7 +513,7 @@
       "target": "installation"
     },
     {
-      "description": "Read the actual Runtime host, current computer-control session and original receipt capacity including reserved outcome bytes. This does not start an engine or authorize computer access.",
+      "description": "Read the Runtime host and the current computer-control session. This does not start an engine or authorize computer access.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -566,44 +552,6 @@
               "hostname",
               "platform",
               "arch"
-            ],
-            "type": "object"
-          },
-          "receipts": {
-            "additionalProperties": false,
-            "properties": {
-              "bytes": {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "maxBytes": {
-                "maximum": 9007199254740991,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "maxRecords": {
-                "maximum": 9007199254740991,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "pending": {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "records": {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "records",
-              "bytes",
-              "pending",
-              "maxRecords",
-              "maxBytes"
             ],
             "type": "object"
           },
@@ -726,8 +674,7 @@
         },
         "required": [
           "host",
-          "configured",
-          "receipts"
+          "configured"
         ],
         "type": "object"
       },
@@ -771,7 +718,7 @@
       "target": "installation"
     },
     {
-      "description": "Read original input, identity and the one observed outcome. An absent outcome means unconfirmed; this method never executes or infers desktop effects.",
+      "description": "Read what one operation was asked, who asked and how it ended. An absent outcome means that it still runs or that its end is unconfirmed.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -797,9 +744,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "dispatched": {
-            "type": "boolean"
-          },
           "id": {
             "maxLength": 256,
             "minLength": 1,
@@ -813,13 +757,6 @@
             "maxLength": 262144,
             "type": "string"
           },
-          "kind": {
-            "enum": [
-              "tool",
-              "command"
-            ],
-            "type": "string"
-          },
           "method": {
             "maxLength": 256,
             "minLength": 1,
@@ -828,18 +765,12 @@
           "outcomeJSON": {
             "maxLength": 16777216,
             "type": "string"
-          },
-          "settled": {
-            "type": "boolean"
           }
         },
         "required": [
           "id",
-          "kind",
           "method",
           "admittedAt",
-          "dispatched",
-          "settled",
           "inputJSON",
           "invocationJSON"
         ],
@@ -1038,44 +969,6 @@
             ],
             "type": "object"
           },
-          "receipts": {
-            "additionalProperties": false,
-            "properties": {
-              "bytes": {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "maxBytes": {
-                "maximum": 9007199254740991,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "maxRecords": {
-                "maximum": 9007199254740991,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "pending": {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "records": {
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "records",
-              "bytes",
-              "pending",
-              "maxRecords",
-              "maxBytes"
-            ],
-            "type": "object"
-          },
           "session": {
             "additionalProperties": false,
             "properties": {
@@ -1195,8 +1088,7 @@
         },
         "required": [
           "host",
-          "configured",
-          "receipts"
+          "configured"
         ],
         "type": "object"
       },

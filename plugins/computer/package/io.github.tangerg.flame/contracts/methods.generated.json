@@ -19,7 +19,7 @@
     "name": "flame.computer/execute.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is durable; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
+    "description": "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is recorded; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
     "input": "schema.json#/$defs/ExecuteV1Input",
     "output": "schema.json#/$defs/ExecuteV1Output"
   },
@@ -27,7 +27,7 @@
     "name": "flame.computer/history.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read original operation headers in admission order, newest first. This is a projection of durable receipts, not an execution log with a second owner.",
+    "description": "Read the operations that reached the computer, newest first. The oldest ones are dropped when the log needs their room.",
     "input": "schema.json#/$defs/HistoryV1Input",
     "output": "schema.json#/$defs/HistoryV1Output"
   },
@@ -43,7 +43,7 @@
     "name": "flame.computer/read.v2",
     "kind": "query",
     "target": "installation",
-    "description": "Read the actual Runtime host, current computer-control session and original receipt capacity including reserved outcome bytes. This does not start an engine or authorize computer access.",
+    "description": "Read the Runtime host and the current computer-control session. This does not start an engine or authorize computer access.",
     "input": "schema.json#/$defs/ReadV2Input",
     "output": "schema.json#/$defs/ReadV2Output"
   },
@@ -59,7 +59,7 @@
     "name": "flame.computer/result.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read original input, identity and the one observed outcome. An absent outcome means unconfirmed; this method never executes or infers desktop effects.",
+    "description": "Read what one operation was asked, who asked and how it ended. An absent outcome means that it still runs or that its end is unconfirmed.",
     "input": "schema.json#/$defs/ResultV1Input",
     "output": "schema.json#/$defs/ResultV1Output"
   },

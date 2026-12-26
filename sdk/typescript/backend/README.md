@@ -45,8 +45,8 @@ Setup failures begin closing the resources acquired for that activation;
 register cleanup with `defer`.
 
 A model Tool is a query or a command. Register one that changes nothing with
-`backend.queryTool` and any other with `backend.commandTool`, which needs
-`receipts`. The descriptor requires a stable `name`, a short action `title`
+`backend.queryTool` and any other with `backend.commandTool`, which needs a
+receipt store. The descriptor requires a stable `name`, a short action `title`
 for people, a `description` whose first line explains when to use it, and an
 object `inputSchema`. Use `toolSummary` on the backend for the directory's
 one-sentence overview.
@@ -58,31 +58,30 @@ data.
 
 The decoder receives the admitted input value. Commands and Tool calls also
 receive frozen evidence in `context.command`. Use `originalCommand(context)`
-to require it. Its `id`, `kind`, published `method`, canonical `input` and
-`inputDigest` identify the request before application decoding or argument
-rewrites. Queries never acquire command evidence.
+to require it. Its `id`, published `method`, canonical `input` and `inputDigest`
+identify the request before application decoding or argument rewrites. Queries
+never acquire command evidence.
 
-A command ends with a value, with a `Refusal`, or interrupted. Register one
-`receipts` reader so that a caller whose answer was lost still learns the end.
-It covers contribution commands and command Tools and returns what the backend
-retains for a request:
+A command ends with a value, with a `Refusal`, or interrupted. The store that
+`onSetup` returns keeps these ends, so that a caller whose answer was lost still
+learns the end. It covers contribution commands and command Tools. `read` finds
+a command by its identity, method and input digest:
 
-| `receipts` returns | How the command ended                               |
-| ------------------ | --------------------------------------------------- |
-| `{ reply }`        | As the retained value or refusal states             |
-| `undefined`        | As a failure without an effect: never admitted      |
-| `{}`               | Interrupted: it was admitted and may have an effect |
+| `read` returns | The command                                   |
+| -------------- | --------------------------------------------- |
+| `{ reply }`    | Ended as the retained value or refusal states |
+| `{}`           | Was interrupted and may have taken effect     |
+| `undefined`    | Never took effect                             |
 
-Only a refusal's message is public. After every error of a command, the SDK asks
-the same reader how the command ended, and its caller gets that answer. Settle
-the receipt before throwing, and throw the original error. If the answer does not
-tell the same refusal, stderr receives the category and source location of the
-error. Return `undefined` only for a command the backend never admitted. The
-caller of such a command still gets the refusal that was thrown. Settle a command
-even when its call was canceled: Frame answers a canceled caller at once, and the
-SDK lets a call and a receipt of one command take turns. Use `admitReply` at the
-storage boundary and `decodeReply` to return the value or throw the retained
-refusal.
+`refuse` keeps a refusal as the end of a command that the store has not
+admitted. The SDK calls it for every refusal, also for one that the backend gave
+before any work began. It then answers the failed command as `read` states, so
+the caller and every later reader learn the same end. Frame answers a canceled
+caller at once, so the SDK lets a call and a receipt of one command take turns.
+
+Only a refusal's message is public. Of any other error, `plugins.log` receives
+the category and the source location. Use `reportFailure` to log a cause that an
+answer cannot tell.
 
 A command Tool has two parts. `execute` returns the command's value, which is
 what the receipt retains, and `result` shows a value to the model. A retained
@@ -108,19 +107,45 @@ feedback belongs in the output. A failed engine with no feedback returns
 media. A media source contains bytes, an absolute URI or an owner-defined
 reference (`{ kind: "reference", ref }`).
 
-`@flame/backend-sdk/sqlite` supplies `Database` for synchronous private SQLite
-transactions. A file receives the declared objects it lacks, in the same
-exclusive transaction that admits it, so a newer plugin can add a table and keep
-existing data; an object the file already holds must be declared with exactly
-the same statement, and a changed or unknown object refuses the file. Changing
-an existing object needs a new object and an explicit data move. Admit the
-plugin's schema first, then transfer the original idle `node:sqlite` connection
-to this owner and register `close` with the setup Lifetime. External I/O must
-finish outside `transaction`; its callback cannot return a promise. A failed
-mutation rolls back before another operation is admitted. If rollback cannot be
-confirmed, the owner fences all new statements and transactions before closing
-the original connection. Reopening and reading the original durable evidence
-establishes whether a lost commit succeeded.
+`@flame/backend-sdk/sqlite` keeps the data of a plugin and the ends of its
+commands in one SQLite file:
+
+```ts
+backend.onSetup(({ defer }) => {
+  const db = Database.open(join(dataDirectory(), "notes.db"), [
+    Commands.schema,
+    "CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL)",
+  ]);
+  defer(() => db.close());
+  notes = new Notes(db, new Commands(db));
+  return notes.commands;
+});
+```
+
+An empty file receives the schema. A file with any other schema is refused, and
+`plugins.log` names it. The backend owns the file alone until its process ends.
+Statements are synchronous, and a `transaction` cannot return a promise.
+
+`Commands` runs a command once and keeps its end. Choose by what it does:
+
+| Method        | The command                                                         |
+| ------------- | ------------------------------------------------------------------- |
+| `invoke`      | Changes only the database                                           |
+| `invokeAfter` | First needs slow work without an effect, which a repeated one skips |
+| `perform`     | Has an effect that the database cannot undo                         |
+
+A command of the first two kinds commits together with its receipt. One that
+failed or was interrupted never took effect. `perform` hands `admit` to the
+command, which calls it right before its effect can begin. From then on only a
+value or a `Refusal` tells how the command ended.
+
+`JSONColumn` keeps the documents of one schema. Their form is part of the table's
+definition, so a file whose documents have another form is refused when it is
+opened, not when one of them is read. `readPage` reads a list newest first. Its
+cursors match `CURSOR_PATTERN` and stay valid when an entry is removed.
+
+`dataDirectory()` is where Runtime keeps the data of the installation, and
+`packageDirectory()` holds its installed files.
 
 List streaming queries that start each subscription with a full snapshot
 in the descriptor's `snapshotStreams`. This promise participates in identity.
@@ -150,9 +175,8 @@ all of them from the same host into a single client, so a call such as
 The same admitted Tool descriptor supplies the request and result types in
 `src/tools.generated.ts`. Rebuild providers after descriptor changes.
 A changed contribution contract digest requires a new explicit choice.
-Use `admitInvocation` to recover persisted caller evidence before interpreting
-it. Frame checks the wire shape and the backend SDK checks the Runtime origin.
-The receiving backend still enforces the target scope and access policy.
+Frame checks the wire shape of a caller's evidence and the backend SDK its Runtime
+origin. The receiving backend still enforces the target scope and access policy.
 
 Use `compileSchema` from
 `@frame/sdk/node` to validate standalone Tool inputs and outputs.
@@ -172,8 +196,8 @@ The Flame declaration names the packaged entry:
 The package builder maps the entry to author source and bundles the complete
 module graph. Installation does not run npm or a compiler. Runtime selects its
 managed Node executable and leases the release. See
-[Usage Reports](../../../plugins/usagereports/README.md) for a consumer with
-durable business receipts.
+[Usage Reports](../../../plugins/usagereports/README.md) for a small backend
+with a database.
 
 The authoring tool generates Flame capability projections with
 `flame-sdk feature --feature descriptor.json --out package/contracts --ts component`.

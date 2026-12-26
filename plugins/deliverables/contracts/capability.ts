@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
+import { CURSOR_PATTERN } from "@flame/backend-sdk/sqlite";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import {
   adoptedEditSchema,
@@ -107,7 +108,6 @@ const threadMessage = z.strictObject({
   revision: id.optional(),
 });
 const threadStatus = z.enum(["open", "resolved"]);
-export const THREAD_STATUSES = threadStatus.options;
 const thread = z.strictObject({
   id,
   documentId: id,
@@ -138,10 +138,10 @@ const suggestionFields = z.strictObject({
 });
 const pendingStatus = z.literal("pending");
 const suggestionOutcome = z.enum(["adopted", "dismissed"]);
-export const SUGGESTION_STATUSES = [
+const suggestionStatus = z.enum([
   pendingStatus.value,
   ...suggestionOutcome.options,
-] as const;
+]);
 const pendingSuggestion = suggestionFields.extend({ status: pendingStatus });
 const settledSuggestion = suggestionFields.extend({
   status: suggestionOutcome,
@@ -162,8 +162,10 @@ const projection = z.strictObject({
   sourceSha256: id,
   layoutJSON: z.string().max(LIMITS.reportBytes),
 });
+// The place after which a list continues. It stays valid when its entry is gone.
+const cursor = z.string().regex(CURSOR_PATTERN);
 const page = z.strictObject({
-  before: id.optional(),
+  before: cursor.optional(),
   limit: z.number().int().min(1).max(LIMITS.pageSize),
 });
 const listInput = page.extend({ project: project.optional() });
@@ -203,7 +205,7 @@ export const schemas = Object.freeze({
         }),
       )
       .max(LIMITS.pageSize),
-    next: id.optional(),
+    next: cursor.optional(),
   }),
   readInput: z.strictObject({ id, revision: id.optional() }),
   read: z.strictObject({
@@ -225,7 +227,7 @@ export const schemas = Object.freeze({
   historyInput: page.extend({ id }),
   history: z.strictObject({
     entries: z.array(revision).max(LIMITS.pageSize),
-    next: id.optional(),
+    next: cursor.optional(),
   }),
   create: z.strictObject({
     title,
@@ -287,18 +289,18 @@ export const schemas = Object.freeze({
   }),
   threads: z.strictObject({
     entries: z.array(thread).max(LIMITS.pageSize),
-    next: id.optional(),
+    next: cursor.optional(),
   }),
   comment: anchor.extend({ id, body: comment }),
   suggestion,
   settledSuggestion,
   suggestionsInput: page.extend({
     id,
-    status: z.enum(SUGGESTION_STATUSES).optional(),
+    status: suggestionStatus.optional(),
   }),
   suggestions: z.strictObject({
     entries: z.array(suggestion).max(LIMITS.pageSize),
-    next: id.optional(),
+    next: cursor.optional(),
   }),
   suggest: z.strictObject({
     id,
@@ -329,7 +331,6 @@ export const schemas = Object.freeze({
   download: z.strictObject({
     assetId: id,
     offset: z.number().int().min(0).max(LIMITS.renderBytes),
-    length: z.number().int().min(1).max(LIMITS.chunkBytes),
   }),
   chunk: z.strictObject({
     asset: asset,
@@ -551,7 +552,7 @@ export const definitions = [
   method(
     "download",
     "query",
-    "Read bounded bytes from an exact immutable asset. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
+    "Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
     schemas.download,
     schemas.chunk,
     "host",

@@ -1,16 +1,17 @@
 import { METHODS } from "./methods";
 import { z } from "zod";
 import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
+import { CURSOR_PATTERN } from "@flame/backend-sdk/sqlite";
 import { portableSchema } from "./schema";
 import { LIMITS } from "./limits";
 import { ENGINE_TOOLS } from "./tools";
 
 const token = z.string().min(1).max(256);
+const cursor = z.string().regex(CURSOR_PATTERN);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const timestamp = z.iso.datetime();
 const empty = z.strictObject({});
 const sessionInput = z.strictObject({ sessionId: token });
-const resultJSON = z.string().max(LIMITS.maxResultBytes);
 const approval = z.strictObject({
   id: token,
   sessionId: token,
@@ -56,17 +57,9 @@ const host = z.strictObject({
   platform: z.string().min(1).max(32),
   arch: z.string().min(1).max(32),
 });
-const receiptCapacity = z.strictObject({
-  records: z.number().int().min(0),
-  bytes: z.number().int().min(0),
-  pending: z.number().int().min(0),
-  maxRecords: z.number().int().min(1),
-  maxBytes: z.number().int().min(1),
-});
 const snapshot = z.strictObject({
   host,
   configured: z.boolean(),
-  receipts: receiptCapacity,
   session: session.optional(),
 });
 const surface = z.strictObject({
@@ -96,18 +89,16 @@ const reply = z.strictObject({
   requestId: token,
   responseJSON: z.string().min(2).max(LIMITS.maxApprovalBytes),
 });
-const summary = z.strictObject({
+const operationHeader = z.strictObject({
   id: token,
-  kind: z.enum(["tool", "command"]),
   method: token,
   admittedAt: timestamp,
-  dispatched: z.boolean(),
-  settled: z.boolean(),
 });
-const record = summary.extend({
+const summary = operationHeader.extend({ settled: z.boolean() });
+const record = operationHeader.extend({
   inputJSON: z.string().max(LIMITS.maxInputBytes),
   invocationJSON: z.string().max(LIMITS.maxInputBytes),
-  outcomeJSON: resultJSON.optional(),
+  outcomeJSON: z.string().max(LIMITS.maxResultBytes).optional(),
 });
 
 export const schemas = Object.freeze({
@@ -119,7 +110,6 @@ export const schemas = Object.freeze({
   executionResult,
   reply,
   record,
-  summary,
   open: z.strictObject({
     leaseSeconds: z
       .number()
@@ -130,12 +120,12 @@ export const schemas = Object.freeze({
   sessionInput,
   stop: z.strictObject({ sessionId: token, operationId: token }),
   history: z.strictObject({
-    before: token.optional(),
+    before: cursor.optional(),
     limit: z.number().int().min(1).max(LIMITS.maxHistoryPage),
   }),
   historyPage: z.strictObject({
     entries: z.array(summary).max(LIMITS.maxHistoryPage),
-    next: token.optional(),
+    next: cursor.optional(),
   }),
   resultInput: z.strictObject({ id: token }),
 });
@@ -179,7 +169,7 @@ const descriptor: CapabilityDescriptor = {
     method(
       METHODS.read,
       "query",
-      "Read the actual Runtime host, current computer-control session and original receipt capacity including reserved outcome bytes. This does not start an engine or authorize computer access.",
+      "Read the Runtime host and the current computer-control session. This does not start an engine or authorize computer access.",
       empty,
       snapshot,
     ),
@@ -215,7 +205,7 @@ const descriptor: CapabilityDescriptor = {
     method(
       METHODS.execute,
       "command",
-      "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is durable; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
+      "Execute js or js_reset on the exact accepted worker and surface. Arguments follow the captured upstream schema. An observed result is recorded; transport loss never authorizes replay. Reset discards the original JavaScript heap.",
       execute,
       executionResult,
     ),
@@ -236,14 +226,14 @@ const descriptor: CapabilityDescriptor = {
     method(
       METHODS.history,
       "query",
-      "Read original operation headers in admission order, newest first. This is a projection of durable receipts, not an execution log with a second owner.",
+      "Read the operations that reached the computer, newest first. The oldest ones are dropped when the log needs their room.",
       schemas.history,
       schemas.historyPage,
     ),
     method(
       METHODS.result,
       "query",
-      "Read original input, identity and the one observed outcome. An absent outcome means unconfirmed; this method never executes or infers desktop effects.",
+      "Read what one operation was asked, who asked and how it ended. An absent outcome means that it still runs or that its end is unconfirmed.",
       schemas.resultInput,
       record,
     ),

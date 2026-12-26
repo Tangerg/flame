@@ -27,7 +27,6 @@ await engine.call(
     sessionId: "crashing-control-session",
     turnId: "crashing-control-turn",
     callId: "crashing-call",
-    signal: new AbortController().signal,
     onDispatch() {},
   },
 );

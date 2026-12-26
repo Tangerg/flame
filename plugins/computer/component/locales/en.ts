@@ -16,7 +16,7 @@ export const en = {
   "ended.cleanup":
     "The last operation didn’t stop cleanly, and control has ended",
   "ended.startup": "The control engine couldn’t start",
-  "ended.canceled": "Starting control was canceled",
+  "ended.canceled": "The operation was canceled, and control has ended",
   "ended.shutdown": "The plugin stopped, and control has ended",
   ends: "Ends {{time}}",
   setup:
@@ -96,20 +96,11 @@ export const en = {
   "guide.instructions": "Instructions",
   "guide.tools": "Tool definitions",
   "guide.engine": "Engine",
-  "log.full": "The log of operations is full, so no new operations can run.",
-  "log.limited":
-    "The log of operations is almost full. New operations may be refused.",
-  "log.records": "Recorded operations",
-  "log.size": "Size of the log",
-  "log.pending": "Without a result",
-  "log.help":
-    "Records are never deleted. Once the log is full, control can still be ended, but no new operations can run.",
   "tech.operation": "Operation ID",
   "tech.request": "Request ID",
   "tech.requestData": "Request",
   "tech.method": "Method",
   "tech.time": "Time",
-  "tech.dispatched": "Handed to the engine",
   "tech.input": "Input",
   "tech.caller": "Caller",
   "tech.outcome": "Recorded result",

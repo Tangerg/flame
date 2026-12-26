@@ -1321,7 +1321,7 @@
       "target": "installation"
     },
     {
-      "description": "Read bounded bytes from an exact immutable asset. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
+      "description": "Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -1329,11 +1329,6 @@
           "assetId": {
             "pattern": "^[a-f0-9]{64}$",
             "type": "string"
-          },
-          "length": {
-            "maximum": 196608,
-            "minimum": 1,
-            "type": "integer"
           },
           "offset": {
             "maximum": 100663296,
@@ -1343,8 +1338,7 @@
         },
         "required": [
           "assetId",
-          "offset",
-          "length"
+          "offset"
         ],
         "type": "object"
       },
@@ -1936,7 +1930,7 @@
         "additionalProperties": false,
         "properties": {
           "before": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           },
           "id": {
@@ -2280,7 +2274,7 @@
             "type": "array"
           },
           "next": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           }
         },
@@ -2712,7 +2706,7 @@
         "additionalProperties": false,
         "properties": {
           "before": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           },
           "limit": {
@@ -2799,7 +2793,7 @@
             "type": "array"
           },
           "next": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           }
         },
@@ -5314,7 +5308,7 @@
         "additionalProperties": false,
         "properties": {
           "before": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           },
           "id": {
@@ -5533,7 +5527,7 @@
             "type": "array"
           },
           "next": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           }
         },
@@ -5551,7 +5545,7 @@
         "additionalProperties": false,
         "properties": {
           "before": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           },
           "id": {
@@ -5712,7 +5706,7 @@
             "type": "array"
           },
           "next": {
-            "pattern": "^[a-f0-9]{64}$",
+            "pattern": "^[0-9]{16}$",
             "type": "string"
           }
         },

@@ -69,8 +69,8 @@ export function useProjections(
       let partial: MethodOutputs[K] | undefined;
       try {
         let value = await operations.query(method, input, lifetime);
-        // Annotations have a bounded lifetime count and an immutable insertion
-        // order. Refresh the whole chain before replacing a visible list.
+        // Annotations keep the order in which they were added. Read the whole
+        // chain before replacing a visible list.
         if (PER_DOCUMENT.has(method)) {
           while ("next" in value && value.next) {
             lifetime.throwIfAborted();

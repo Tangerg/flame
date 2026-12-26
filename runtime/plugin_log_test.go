@@ -2,14 +2,19 @@ package runtime
 
 import (
 	"bytes"
+	"database/sql"
 	"errors"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -31,11 +36,31 @@ func TestPluginLogHoldsOnlyWhatWentWrong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	askPlugin := func() error {
+	installed, err := rt.ListPlugins(t.Context(), protocol.ListPluginsRequest{PageQuery: protocol.PageQuery{Limit: new(100)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := slices.IndexFunc(installed.Data, func(installation protocol.PluginInstallation) bool {
+		return installation.Selected.Name == "flame.usagereports"
+	})
+	reports, err := rt.GetPluginRelease(t.Context(), protocol.ReleaseID{
+		InstallationID: installed.Data[index].ID, Release: installed.Data[index].Selected.Digest,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	askSkills := func() error {
 		_, err := rt.ListSkillProposals(t.Context(), protocol.ListSkillProposalsRequest{WorkspaceID: workspace.ID, Status: protocol.ProposalOpen})
 		return err
 	}
-	if err := askPlugin(); err != nil {
+	askReports := func() error {
+		_, err := rt.CallPlugin(t.Context(), protocol.CallPluginRequest{InvocationTarget: protocol.InvocationTarget{
+			Source: reports.Contributions[0].Source, Operation: testsupport.UsageReportsListV2Method,
+			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: reports.InstallationID},
+		}, Input: []byte("{}")}, protocol.CommandOptions{})
+		return err
+	}
+	if err := errors.Join(askSkills(), askReports()); err != nil {
 		t.Fatal(err)
 	}
 	if err := rt.Close(); err != nil {
@@ -44,22 +69,47 @@ func TestPluginLogHoldsOnlyWhatWentWrong(t *testing.T) {
 	if log := pluginLog(); log != "" {
 		t.Fatalf("nothing went wrong, but the plugin log has: %s", log)
 	}
-	database, err := filepath.Glob(filepath.Join(config.DataDirectory, "plugins", "data", "*", "skills.db*"))
-	if err != nil || len(database) == 0 {
-		t.Fatalf("want the database of the Skills plugin, got %v, %v", database, err)
+	databases := func(name string) []string {
+		t.Helper()
+		files, err := filepath.Glob(filepath.Join(config.DataDirectory, "plugins", "data", "*", name+"*"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("want the database %s, got %v, %v", name, files, err)
+		}
+		return files
 	}
-	for _, file := range database {
+	for _, file := range databases("skills.db") {
 		if err := os.WriteFile(file, []byte("This file was damaged by something else."), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, file := range databases("reports.db") {
+		db, err := sql.Open("sqlite", file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(t.Context(), "DROP TABLE reports; CREATE TABLE reports (id TEXT PRIMARY KEY)"); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	rt = openTestRuntime(t, config)
-	if err := askPlugin(); !errors.Is(err, protocol.ErrPluginUnavailable) {
+	if err := askSkills(); !errors.Is(err, protocol.ErrPluginUnavailable) {
 		t.Fatalf("a plugin with a damaged database answered %v", err)
 	}
-	if log := pluginLog(); !strings.Contains(log, "plugin=flame.skills") || !strings.Contains(log, "file is not a database") {
-		t.Fatalf("the plugin log has no reason: %s", log)
+	if err := askReports(); !errors.Is(err, protocol.ErrPluginUnavailable) {
+		t.Fatalf("a plugin with the database of another release answered %v", err)
+	}
+	log := pluginLog()
+	for _, reason := range []string{
+		"plugin=flame.skills", "file is not a database",
+		"flame.usagereports: ", "reports.db was created with another schema; use a new file",
+	} {
+		if !strings.Contains(log, reason) {
+			t.Fatalf("the plugin log does not say %q: %s", reason, log)
+		}
 	}
 }
 

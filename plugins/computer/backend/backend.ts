@@ -1,7 +1,10 @@
-import { METHODS } from "../contracts/methods";
-import { mkdirSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
-import { Backend, Capability, canonicalJSON } from "@flame/backend-sdk";
+import { join } from "node:path";
+import {
+  Backend,
+  Capability,
+  canonicalJSON,
+  dataDirectory,
+} from "@flame/backend-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import { z } from "zod";
 import descriptor, {
@@ -9,33 +12,29 @@ import descriptor, {
   type Snapshot,
   type Surface,
 } from "../contracts/capability";
-import { LIMITS } from "../contracts/limits";
+import { METHODS } from "../contracts/methods";
+import { MODEL_TOOLS } from "../contracts/tools";
 import { configuration } from "./configuration";
 import { Control, type ConnectEngine } from "./control";
-import { Receipts } from "./receipts";
+import { Cua } from "./cua";
+import { Operations } from "./operations";
 import { toolResult } from "./tool-result";
 
-export function createBackend(
-  environment: NodeJS.ProcessEnv = process.env,
-  connect?: ConnectEngine,
-): Backend {
-  const data = environment.PLUGIN_DATA;
-  if (!data || !isAbsolute(data))
-    throw new Error("computer: absolute plugin data directory is required");
-  const config = configuration(environment, data);
+export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
+  const config = configuration(process.env);
   const contract = new Capability(descriptor);
   const backend = new Backend({
     toolSummary:
       "Operate desktop apps and browsers in a computer session opened by the user.",
   });
   let control: Control;
-  let receipts: Receipts;
+  let operations: Operations;
   backend.onSetup((context) => {
-    mkdirSync(data, { recursive: true, mode: 0o700 });
-    receipts = new Receipts(join(data, "computer.db"), LIMITS);
-    context.defer(() => receipts.close());
-    control = new Control(config, receipts, context.signal, connect);
+    operations = new Operations(join(dataDirectory(), "computer.db"));
+    context.defer(() => operations.close());
+    control = new Control(config, operations, context.signal, connect);
     context.defer(() => control.close());
+    return operations.commands;
   });
   backend.implement(
     contract.portable.method(METHODS.read),
@@ -98,15 +97,14 @@ export function createBackend(
         ...(value as object),
         limit: projectNumber((value as { limit: unknown }).limit),
       }),
-    (_context, input) => control.history(input.before, input.limit),
+    (_context, input) => operations.page(input),
   );
   backend.implement(
     contract.portable.method(METHODS.result),
     (value) => schemas.resultInput.parse(value),
-    (_context, input) => control.result(input.id),
+    (_context, input) => operations.read(input.id),
   );
   backend.contribute("computer-control", contract);
-  backend.receipts((request) => receipts.receipt(request));
 
   backend.queryTool(
     {
@@ -152,7 +150,7 @@ export function createBackend(
   };
   for (const { name, tool, title, description, args } of [
     {
-      name: "computer_js",
+      name: MODEL_TOOLS.js,
       tool: "js",
       title: "Control the computer",
       description:
@@ -166,7 +164,7 @@ export function createBackend(
         ),
     },
     {
-      name: "computer_reset",
+      name: MODEL_TOOLS.js_reset,
       tool: "js_reset",
       title: "Reset the JavaScript worker",
       description:

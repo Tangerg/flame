@@ -75,7 +75,7 @@
     "name": "flame.deliverables/download.v1",
     "kind": "query",
     "target": "installation",
-    "description": "Read bounded bytes from an exact immutable asset. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
+    "description": "Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation.",
     "input": "schema.json#/$defs/DownloadV1Input",
     "output": "schema.json#/$defs/DownloadV1Output"
   },

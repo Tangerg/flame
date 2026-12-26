@@ -1,6 +1,5 @@
 export {
   Backend,
-  admitInvocation,
   InvocationOrigin,
   InvocationScope,
   requirementSlot,
@@ -10,6 +9,7 @@ export {
   type Invocation,
   type Provider,
   type ReceiptRequest,
+  type ReceiptStore,
   type RuntimeClient,
   type SetupContext,
   type StreamFrame,
@@ -29,12 +29,9 @@ export {
   type Method,
   type MethodDescriptor,
 } from "./contract.ts";
-export {
-  admitReply,
-  decodeReply,
-  type CommandReply,
-  type RetainedCommand,
-} from "./reply.ts";
+export { reportFailure } from "./diagnostic.ts";
+export { dataDirectory, packageDirectory } from "./directories.ts";
+export type { CommandReply, RetainedCommand } from "./reply.ts";
 export { Refusal, validName } from "@frame/sdk";
 export { digestJSON, identifyJSON, validCommandID } from "@frame/sdk/node";
 export {
