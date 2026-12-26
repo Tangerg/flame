@@ -71,6 +71,7 @@ import {
 import {
   VISUAL_FILE_WATCH_BINDING,
   VISUAL_MEMORY_BINDING,
+  VISUAL_CONSOLE_BINDING,
   VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
   VISUAL_ARTIFACT_BINDING,
@@ -459,6 +460,7 @@ export function createVisualRuntimeTransport(
     workInbox?: boolean;
     research?: VisualResearchState;
     documents?: VisualDocumentState;
+    consoleUnavailable?: string;
     background?: VisualBackgroundState;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
@@ -551,6 +553,17 @@ export function createVisualRuntimeTransport(
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
     [VISUAL_PULL_REQUESTS_BINDING.installationId, pullRequests],
     [VISUAL_NATIVE_SESSIONS_BINDING.installationId, nativeSessions],
+    [
+      VISUAL_CONSOLE_BINDING.installationId,
+      {
+        call() {
+          throw new VisualRefusal(
+            "plugin_unavailable",
+            configuration.consoleUnavailable ?? "Lab cannot start local processes.",
+          );
+        },
+      },
+    ],
     [VISUAL_DOCUMENTS_BINDING.installationId, new VisualDocuments(configuration.documents)],
     [VISUAL_RESEARCH_BINDING.installationId, research],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],

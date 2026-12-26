@@ -22,6 +22,11 @@ import { ACPSessions } from "../../../../plugins/acp/component/component";
 import acpDeclaration from "../../../../plugins/acp/package/io.github.tangerg.flame/declaration.json";
 import { GitHubReviews } from "../../../../plugins/github/component/component";
 import gitHubDeclaration from "../../../../plugins/github/package/io.github.tangerg.flame/declaration.json";
+import {
+  TerminalView,
+  BrowserView,
+} from "../../../../plugins/workspace-console/component/component";
+import consoleDeclaration from "../../../../plugins/workspace-console/package/io.github.tangerg.flame/declaration.json";
 import { Deliverables } from "../../../../plugins/deliverables/component/component";
 import documentsDeclaration from "../../../../plugins/deliverables/package/io.github.tangerg.flame/declaration.json";
 import { ProjectResearch, WorkInbox } from "../../../../plugins/knowledgebase/component/component";
@@ -104,6 +109,7 @@ import {
   VISUAL_MEMORY_BINDING,
   VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
+  VISUAL_CONSOLE_BINDING,
   VISUAL_DOCUMENTS_BINDING,
   VISUAL_RESEARCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
@@ -155,6 +161,8 @@ const VIEW_BINDINGS: Readonly<Record<string, Source>> = {
   "github-reviews": VISUAL_PULL_REQUESTS_BINDING,
   "project-research": VISUAL_RESEARCH_BINDING,
   "work-inbox": VISUAL_RESEARCH_BINDING,
+  terminal: VISUAL_CONSOLE_BINDING,
+  browser: VISUAL_CONSOLE_BINDING,
   deliverables: VISUAL_DOCUMENTS_BINDING,
   "acp-sessions": VISUAL_NATIVE_SESSIONS_BINDING,
 };
@@ -195,6 +203,8 @@ const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
   "dock-schedules": viewId("schedules"),
   "dock-schedules-models": viewId("schedules"),
   "dock-work-inbox": viewId("work-inbox"),
+  "dock-terminal": viewId("terminal"),
+  "dock-browser": viewId("browser"),
   "dock-documents": viewId("deliverables"),
   "dock-acp": viewId("acp-sessions"),
   "dock-file-watch": viewId("filewatch"),
@@ -687,6 +697,8 @@ function workspaceDataPlugin(
       addView(gitHubDeclaration, "github-reviews", () => GitHubReviews);
       addView(researchDeclaration, "project-research", () => ProjectResearch);
       addView(researchDeclaration, "work-inbox", () => WorkInbox);
+      addView(consoleDeclaration, "terminal", () => TerminalView);
+      addView(consoleDeclaration, "browser", () => BrowserView);
       addView(documentsDeclaration, "deliverables", () => Deliverables);
       addView(acpDeclaration, "acp-sessions", () => ACPSessions);
       addView(backgroundDeclaration, "background", () => ProjectBackground);
@@ -849,6 +861,8 @@ const OPENED_BY_ITS_OWN_STATE = new Set([
   viewId("skills"),
   viewId("tasks"),
   viewId("work-inbox"),
+  viewId("terminal"),
+  viewId("browser"),
   viewId("deliverables"),
   viewId("filewatch"),
 ]);

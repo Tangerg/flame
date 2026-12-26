@@ -22,6 +22,9 @@ captured link:
   question, failed runs and project reviews. Open a run and return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
+- `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
+  split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
+  to open the address from the terminal. Lab cannot start a shell or browser.
 - `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
   their editors. Open the annual report, change previews, type a page number and
   return with Escape. The presentation includes a chart and an earlier revision.

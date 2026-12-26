@@ -340,7 +340,10 @@ export function useConsoleChannel(
                   setState((previous) => ({
                     ...previous,
                     phase: events.ready ? "ready" : "closed",
-                    error: value.message,
+                    error:
+                      value.code === "stale_document"
+                        ? t("pageChanged")
+                        : value.message,
                   }));
                   break;
                 case "exit":
@@ -393,5 +396,9 @@ export function useConsoleChannel(
       });
   }
 
-  return { state, open, close, send };
+  function dismissError() {
+    setState((current) => current && { ...current, error: undefined });
+  }
+
+  return { state, open, close, send, dismissError };
 }

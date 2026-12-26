@@ -47,8 +47,10 @@ const styles = stylex.create({
     outline: "none",
   },
   count: {
-    display: "flex",
+    textOverflow: "ellipsis",
     flexShrink: 0,
+    maxWidth: "40%",
+    overflow: "hidden",
     paddingInline: space.s1,
     color: color.muted,
     fontVariantNumeric: "tabular-nums",
@@ -79,20 +81,21 @@ export function BarField({
   );
 }
 
-export interface FindBarProps {
+export type FindBarProps = {
   ref?: Ref<HTMLDivElement>;
   inputRef?: Ref<HTMLInputElement>;
-  labels: { find: string; previous: string; next: string; close: string };
+  labels: { find: string; previous?: string; next: string; close: string };
   query: string;
   onQueryChange(query: string): void;
-  /** The match that is shown, counted from 1, or 0 while none is. */
-  current: number;
-  total: number;
   /** Says that there is nothing to search yet. */
   pending?: string;
   onMove(direction: "previous" | "next"): void;
   onClose(): void;
-}
+} & (
+  | { current: number; total: number; status?: never }
+  /** A search engine that only reports whether it found anything. */
+  | { status: string; current?: never; total?: never }
+);
 
 /** Finds text on a page. The page places the bar over its top corner. */
 export function FindBar({
@@ -103,10 +106,12 @@ export function FindBar({
   onQueryChange,
   current,
   total,
+  status,
   pending,
   onMove,
   onClose,
 }: FindBarProps) {
+  const disabled = total === undefined ? !query : total === 0;
   return (
     <div
       ref={ref}
@@ -135,35 +140,41 @@ export function FindBar({
         onKeyDown={(event) => {
           if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
           event.preventDefault();
-          onMove(event.shiftKey ? "previous" : "next");
+          onMove(event.shiftKey && labels.previous ? "previous" : "next");
         }}
       />
-      <span role="status" {...stylex.props(styles.count, type.uiSm)}>
+      <span
+        role="status"
+        title={status || undefined}
+        {...stylex.props(styles.count, type.uiSm)}
+      >
         {pending ? (
           <Spinner size="sm" aria-label={pending} />
         ) : (
-          query && `${current}/${total}`
+          query && (status ?? `${current}/${total}`)
         )}
       </span>
-      <Tooltip.Button
-        aria-label={labels.previous}
-        shortcut="⇧⏎"
-        variant="ghost"
-        size="sm"
-        isIconOnly
-        disabled={total === 0}
-        focusableWhenDisabled
-        onClick={() => onMove("previous")}
-      >
-        <Icon glyph={ChevronUp} />
-      </Tooltip.Button>
+      {labels.previous && (
+        <Tooltip.Button
+          aria-label={labels.previous}
+          shortcut="⇧⏎"
+          variant="ghost"
+          size="sm"
+          isIconOnly
+          disabled={disabled}
+          focusableWhenDisabled
+          onClick={() => onMove("previous")}
+        >
+          <Icon glyph={ChevronUp} />
+        </Tooltip.Button>
+      )}
       <Tooltip.Button
         aria-label={labels.next}
         shortcut="⏎"
         variant="ghost"
         size="sm"
         isIconOnly
-        disabled={total === 0}
+        disabled={disabled}
         focusableWhenDisabled
         onClick={() => onMove("next")}
       >

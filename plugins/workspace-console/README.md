@@ -8,6 +8,8 @@ workspace, and choose either view from the Dock's add menu.
 The terminal starts the Runtime account's interactive shell on a real
 pseudoterminal in the captured workspace or worktree.
 
+Enter a page address before choosing an engine, or start with a blank page.
+An address opened from Terminal can be edited before launching the browser.
 On a local macOS Desktop, **Open WebKit** creates an isolated native view.
 It supports normal text input and selection, in-page search, screenshots and
 Command+L to return to the address bar. It never shares live page data.
@@ -33,8 +35,13 @@ A WebSocket handshake claims the ticket. The first message must be `ready` or
 an error. The component's opening deadline covers starting the process and
 preparing the surface. Only a ready terminal supplies a resume token.
 
-The Dock retains hidden views. Terminals can be named, split and searched.
-Each has its own PTY. A terminal can detach and reconnect for one minute
+The Dock retains hidden views. **Open terminal** starts the first shell.
+Each new terminal has its own PTY. Use the menu next to the tabs to rename
+or close the selected tab. Use the menu in a pane to change its text size,
+detach or stop its process. Splitting shows two terminals side by side or one
+above the other. Search the current pane with Command+F or Ctrl+Shift+F.
+Enter and Shift+Enter move between matches. Escape returns to the shell.
+A terminal can detach and reconnect for one minute
 while the view is retained. The process survives a broken socket for the same
 interval. Reconnection uses a private in-memory token plus a new ticket and
 checks the original Session, origin, Project and physical directory. It does not
@@ -62,15 +69,16 @@ only completion and exit status. Cancel it in the pane. Disconnecting also
 cancels it. No command, URL or directory goes into the notification, and no
 Run starts.
 
-Choose **Share live output** in Terminal or **Share live page text** in Chrome to create an opaque live reference
-and add it to the current Composer draft. Send the draft with the task. The
+Choose **Share live output** in Terminal or **Share live page text** in Chrome.
+Confirm what the Agent can read to add a live reference to the current draft.
+Send the draft with the task. The
 Agent tool `workspace_console_read_terminal` reads a bounded output tail;
 `workspace_console_read_browser_page` reads the current page's URL, title and
 rendered body text, including offscreen text. Main-frame navigation revokes
 the grant, including reloads, fragment changes and History API navigation
 inside the same document. Each tool checks the share, captured Session, Project and
 physical workspace.
-Stop sharing or close the view to revoke the original reference. Any content
+Choose **Stop sharing** or close the view to revoke the original reference. Any content
 already returned to a Run remains subject to its ordinary history policy. These
 tools have read-only access. Agent commands still run through Flame's Shell tool.
 

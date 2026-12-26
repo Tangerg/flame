@@ -203,6 +203,10 @@ record that has several with the `view` of what is `opened`. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
+A `FindBar` shows the current match and the total. For an engine that can only
+say whether it found anything, pass that message in `status` instead. Leave out
+`labels.previous` when the engine can only search forward.
+
 In a history, `DaySections` lists the records under the days they happened on.
 A `RecordSummary` takes the `time` and shows it at the end of the title's line;
 with the day said, that is the clock alone. Elsewhere `formatMoment` says when
