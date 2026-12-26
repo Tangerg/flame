@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
@@ -46,7 +45,7 @@ func (t memoryTools) search(ctx context.Context, input searchMemoryArgs) (memory
 	if err != nil {
 		return memoryResults{}, err
 	}
-	project, err := coordination.ProjectTarget(t.roots, location)
+	project, err := location.ProjectTarget()
 	if err != nil {
 		return memoryResults{}, err
 	}

@@ -6,13 +6,11 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
@@ -90,70 +88,65 @@ func (a authored) label() plugin.Label {
 // read, or of an imported package, which Frame has captured and verified.
 type packageFiles struct {
 	fs.FS
-	openRegular func(string, int64) (fs.File, error)
+	readRegular func(ctx context.Context, name string, limit int64) ([]byte, error)
 }
 
 func authoredFiles(root *os.Root) packageFiles {
-	return packageFiles{FS: root.FS(), openRegular: func(name string, limit int64) (fs.File, error) {
-		file, _, err := filesystem.OpenFileAt(root, name, limit)
-		return file, err
+	return packageFiles{FS: root.FS(), readRegular: func(ctx context.Context, name string, limit int64) ([]byte, error) {
+		return filesystem.In(root, name).Read(ctx, limit)
 	}}
 }
 
 func capturedFiles(files fs.FS) packageFiles {
-	return packageFiles{FS: files, openRegular: func(name string, limit int64) (fs.File, error) {
-		info, err := fs.Stat(files, name)
-		if err != nil {
+	return packageFiles{FS: files, readRegular: func(_ context.Context, name string, limit int64) ([]byte, error) {
+		if err := checkRegular(files, name, limit); err != nil {
 			return nil, err
 		}
-		if !info.Mode().IsRegular() {
-			return nil, filesystem.ErrNotRegular
-		}
-		if info.Size() > limit {
-			return nil, filesystem.FileSizeLimitError{Size: info.Size(), Limit: limit}
-		}
-		return files.Open(name)
+		return fs.ReadFile(files, name)
 	}}
+}
+
+func checkRegular(files fs.FS, name string, limit int64) error {
+	info, err := fs.Stat(files, name)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return filesystem.ErrNotRegular
+	}
+	if info.Size() > limit {
+		return filesystem.FileSizeLimitError{Size: info.Size(), Limit: limit}
+	}
+	return nil
 }
 
 // errUnreadable is a failure of the host, not of the package.
 var errUnreadable = errors.New("pluginpackage: a file of the package cannot be read")
 
-func (f packageFiles) open(ctx context.Context, name string, limit int64) (fs.File, error) {
+func (f packageFiles) read(ctx context.Context, name string, limit int64) ([]byte, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, err
 	}
-	file, err := f.openRegular(name, limit)
-	switch {
-	case err == nil:
-		return file, nil
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, fmt.Errorf("file %q: %w", name, fs.ErrNotExist)
-	case errors.Is(err, filesystem.ErrNotRegular), errors.Is(err, filesystem.ErrFileTooLarge):
-		return nil, fmt.Errorf("file %q: %w", name, err)
-	default:
-		return nil, fmt.Errorf("%w: %w", errUnreadable, err)
-	}
+	body, err := f.readRegular(ctx, name, limit)
+	return body, fileFault(name, err)
 }
 
-func (f packageFiles) read(ctx context.Context, name string, limit int64) (_ []byte, err error) {
-	file, err := f.open(ctx, name, limit)
-	if err != nil {
-		return nil, err
+// check refuses the file that read would refuse.
+func (f packageFiles) check(name string, limit int64) error {
+	return fileFault(name, checkRegular(f.FS, name, limit))
+}
+
+func fileFault(name string, err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("file %q: %w", name, fs.ErrNotExist)
+	case errors.Is(err, filesystem.ErrNotRegular), errors.Is(err, filesystem.ErrFileTooLarge):
+		return fmt.Errorf("file %q: %w", name, err)
+	default:
+		return fmt.Errorf("%w: %w", errUnreadable, err)
 	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	reader, err := capture.NewReader(ctx, file)
-	if err != nil {
-		return nil, err
-	}
-	body, err := io.ReadAll(io.LimitReader(reader, limit+1))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errUnreadable, err)
-	}
-	if size := int64(len(body)); size > limit {
-		return nil, fmt.Errorf("file %q: %w", name, filesystem.FileSizeLimitError{Size: size, Limit: limit})
-	}
-	return body, nil
 }
 
 // readDeclared reads a document that the declaration names.

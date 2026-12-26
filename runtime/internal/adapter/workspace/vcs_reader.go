@@ -7,7 +7,7 @@ import (
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
@@ -19,7 +19,7 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout,
 	if err != nil || checkout == nil {
 		return nil, vcsError(err)
 	}
-	id, err := repository.DirectoryID(checkout.Root)
+	id, err := directoryid.Of(checkout.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout,
 }
 
 func (v VCS) Upstream(ctx context.Context, checkout workspaceapp.Checkout) (branch, url string, err error) {
-	id, err := repository.DirectoryID(checkout.Root)
+	id, err := directoryid.Of(checkout.Root)
 	if err != nil {
 		return "", "", err
 	}

@@ -1,16 +1,12 @@
-//go:build !darwin && !dragonfly && !freebsd && !linux && !netbsd && !openbsd
+//go:build !unix
 
 package workspace
 
 import (
 	"os"
 	"os/exec"
-
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
-func retainTaskWriterDirectory(*exec.Cmd, string) (*os.File, error) {
-	return nil, filesystem.ErrLockUnsupported
-}
+func detachTaskWriter(*exec.Cmd) {}
 
 func inheritedTaskWriterDirectory() *os.File { return nil }

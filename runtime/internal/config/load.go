@@ -3,10 +3,10 @@ package config
 import (
 	"bytes"
 	"cmp"
+	"context"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,7 +25,7 @@ const (
 	maximumRuntimeConfigBytes int64 = 256 << 10
 )
 
-func Load(configDirectories []string, trustedDirectory string) (Settings, error) {
+func Load(ctx context.Context, configDirectories []string, trustedDirectory string) (Settings, error) {
 	v := viper.New()
 	v.SetConfigType("yaml")
 
@@ -42,7 +42,7 @@ func Load(configDirectories []string, trustedDirectory string) (Settings, error)
 		v.MustBindEnv(key)
 	}
 
-	configPath, content, err := readConfigFile(configDirectories)
+	configPath, content, err := readConfigFile(ctx, configDirectories)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -95,7 +95,7 @@ func Load(configDirectories []string, trustedDirectory string) (Settings, error)
 		}
 		catalogs[entry.ID] = url
 	}
-	registry, err := loadManagedSecrets(trustedDirectory)
+	registry, err := loadManagedSecrets(ctx, trustedDirectory)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -120,7 +120,7 @@ func Load(configDirectories []string, trustedDirectory string) (Settings, error)
 	return settings, nil
 }
 
-func readConfigFile(configDirectories []string) (string, []byte, error) {
+func readConfigFile(ctx context.Context, configDirectories []string) (string, []byte, error) {
 	paths := make([]string, len(configDirectories))
 	for index, directory := range configDirectories {
 		if !filepath.IsAbs(directory) {
@@ -129,44 +129,24 @@ func readConfigFile(configDirectories []string) (string, []byte, error) {
 		paths[index] = filepath.Join(filepath.Clean(directory), configFile)
 	}
 	for _, path := range paths {
-		expected, err := os.Stat(path)
+		content, err := filesystem.At(path).Read(ctx, maximumRuntimeConfigBytes)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return "", nil, fmt.Errorf("config: inspect config file %q: %w", path, err)
-		}
-		content, err := readConfigBytes(path, expected)
-		if err != nil {
-			return "", nil, err
+			return "", nil, fmt.Errorf("config: read %q: %w", path, err)
 		}
 		return path, content, nil
 	}
 	return "", nil, nil
 }
 
-func readConfigBytes(path string, expected os.FileInfo) ([]byte, error) {
-	file, opened, err := filesystem.OpenFileExpected(path, expected, maximumRuntimeConfigBytes)
-	if err != nil {
-		return nil, fmt.Errorf("config: open %q: %w", path, err)
-	}
-	content, readErr := io.ReadAll(io.LimitReader(file, maximumRuntimeConfigBytes+1))
-	err = errors.Join(readErr, filesystem.VerifyPathVersion(file, opened, path), file.Close())
-	if err != nil {
-		return nil, fmt.Errorf("config: read %q: %w", path, err)
-	}
-	if int64(len(content)) > maximumRuntimeConfigBytes {
-		return nil, filesystem.ErrFileTooLarge
-	}
-	return content, nil
-}
-
-func loadManagedSecrets(directory string) (secret.Registry, error) {
+func loadManagedSecrets(ctx context.Context, directory string) (secret.Registry, error) {
 	if !filepath.IsAbs(directory) {
 		return secret.Registry{}, nil
 	}
-	path := filepath.Join(directory, "managed-secrets.json")
-	info, err := os.Lstat(path)
+	location := filesystem.At(filepath.Join(directory, "managed-secrets.json"))
+	info, err := location.Lstat()
 	if errors.Is(err, os.ErrNotExist) {
 		return secret.Registry{}, nil
 	}
@@ -176,9 +156,9 @@ func loadManagedSecrets(directory string) (secret.Registry, error) {
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 		return secret.Registry{}, errors.New("config: managed-secrets.json must be a private regular file")
 	}
-	content, err := readConfigBytes(path, info)
+	content, err := location.Expect(info).Read(ctx, maximumRuntimeConfigBytes)
 	if err != nil {
-		return secret.Registry{}, err
+		return secret.Registry{}, fmt.Errorf("config: read managed-secrets.json: %w", err)
 	}
 	var grants []secret.Grant
 	if err := json.Unmarshal(content, &grants, json.RejectUnknownMembers(true)); err != nil {

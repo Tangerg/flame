@@ -115,7 +115,6 @@ type reviewMemoryArgs struct {
 type memoryTools struct {
 	coordinator *coordination.Coordinator
 	read        *coordination.ReadModel
-	roots       coordination.RootResolver
 }
 
 func buildMemoryTools(t memoryTools, db framesqlite.Database) ([]pluginsdk.Tool, error) {

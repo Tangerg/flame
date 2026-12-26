@@ -33,7 +33,7 @@ type Resolver struct {
 }
 
 func New(root string) (*Resolver, error) {
-	canonical, err := filesystem.DirectoryResolver{}.ResolveExistingDir(root)
+	canonical, err := filesystem.CanonicalDirectory(root)
 	if err != nil {
 		return nil, fmt.Errorf("could not use the folder %s: %w", root, localfile.Unusable(err))
 	}
@@ -63,7 +63,7 @@ func (r *Resolver) inspect(input string) (string, fs.FileInfo, []byte, error) {
 	if err != nil {
 		return "", nil, nil, err
 	}
-	file, info, err := filesystem.OpenFile(canonical, r.maxBytes)
+	file, err := filesystem.At(canonical).Open(r.maxBytes)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -72,10 +72,10 @@ func (r *Resolver) inspect(input string) (string, fs.FileInfo, []byte, error) {
 	if err != nil {
 		return "", nil, nil, err
 	}
-	if err := filesystem.VerifyPathVersion(file, info, canonical); err != nil {
+	if err := file.Verify(); err != nil {
 		return "", nil, nil, err
 	}
-	return canonical, info, header, nil
+	return canonical, file.Info(), header, nil
 }
 
 // http.DetectContentType considers at most this many leading bytes.
@@ -166,7 +166,7 @@ func (r *Resolver) Names(ctx context.Context) (_ workspace.FileNames, err error)
 			return workspace.FileNames{}, err
 		}
 		folder := pending[0]
-		entries, more, err := readFolder(root, folder, left)
+		entries, more, err := filesystem.In(root, folder).List(left)
 		if err != nil && folder != "." {
 			continue
 		}
@@ -184,20 +184,6 @@ func (r *Resolver) Names(ctx context.Context) (_ workspace.FileNames, err error)
 		}
 	}
 	return names, nil
-}
-
-func readFolder(root *os.Root, name string, limit int) (_ []fs.DirEntry, more bool, err error) {
-	folder, _, err := filesystem.OpenDirectoryAt(root, name)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { err = errors.Join(err, folder.Close()) }()
-	entries, err := folder.ReadDir(limit + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, false, err
-	}
-	shown := min(len(entries), limit)
-	return entries[:shown], shown < len(entries), nil
 }
 
 func (r *Resolver) canonicalPath(input string) (string, error) {

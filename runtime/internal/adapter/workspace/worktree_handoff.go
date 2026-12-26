@@ -13,7 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
@@ -51,7 +51,7 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 		return reviewedHandoff{}, work.ErrTaskNotReady
 	}
 	source := t.record.Source
-	sourceID, err := repository.DirectoryID(source)
+	sourceID, err := directoryid.Of(source)
 	if err != nil || sourceID != t.record.SourceID {
 		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
 	}
@@ -147,7 +147,7 @@ func (w handoffWrite) run(ctx context.Context, host taskWriteHost) ([]byte, erro
 }
 
 func (w handoffWrite) apply(ctx context.Context, git taskGit, scratch string, progress *taskProgress) error {
-	id, err := repository.DirectoryID(w.Destination)
+	id, err := directoryid.Of(w.Destination)
 	if err != nil || id != w.SourceID {
 		return work.ErrTaskWorktreeChanged
 	}

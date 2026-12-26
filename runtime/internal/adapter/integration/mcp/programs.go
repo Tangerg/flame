@@ -5,14 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io"
-	"math"
 	"path/filepath"
 	"runtime"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -23,15 +21,15 @@ func (p *Pool) Programs(ctx context.Context) ([]mcpapp.Program, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		programs = append(programs, hostProgram(path))
+		programs = append(programs, hostProgram(ctx, path))
 	}
 	return programs, nil
 }
 
-func hostProgram(path string) mcpapp.Program {
+func hostProgram(ctx context.Context, path string) mcpapp.Program {
 	id := identity.DigestStrings("mcp-executable", path).String()
 	program := mcpapp.Program{Program: mcpserver.Program{ID: id, Label: filepath.Base(path), Version: identity.DigestStrings(id, "unavailable").String()}, Path: path}
-	version, err := programVersion(path)
+	version, err := programVersion(ctx, path)
 	if err == nil {
 		program.Enabled = true
 		program.Version = version
@@ -39,24 +37,21 @@ func hostProgram(path string) mcpapp.Program {
 	return program
 }
 
-func programVersion(path string) (version string, err error) {
-	file, info, err := filesystem.OpenFile(path, math.MaxInt64)
+func programVersion(ctx context.Context, path string) (version string, err error) {
+	file, err := filesystem.At(path).Open(filesystem.AnySize)
 	if err != nil {
 		return "", err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	if runtime.GOOS != "windows" && info.Mode().Perm()&0111 == 0 {
+	if runtime.GOOS != "windows" && file.Info().Mode().Perm()&0111 == 0 {
 		return "", mcpserver.ErrLaunchForbidden
 	}
-	id, err := filesystem.FileID(file)
+	id, err := file.ID()
 	if err != nil {
 		return "", err
 	}
 	digest := sha256.New()
-	if _, err := io.CopyN(digest, file, info.Size()); err != nil {
-		return "", err
-	}
-	if err := filesystem.VerifyPathVersion(file, info, path); err != nil {
+	if err := file.CopyTo(ctx, digest); err != nil {
 		return "", err
 	}
 	return identity.DigestStrings(id, hex.EncodeToString(digest.Sum(nil))).String(), nil
@@ -76,12 +71,12 @@ func (p *Pool) CheckLaunch(ctx context.Context, server mcpserver.Server) error {
 		if path != process.Command {
 			continue
 		}
-		current := hostProgram(path)
+		current := hostProgram(ctx, path)
 		if !current.Enabled || current.Program != process.Program {
 			return mcpserver.ErrLaunchForbidden
 		}
 		if process.WorkspaceID != "" || process.Dir != "" {
-			id, err := repository.DirectoryID(process.Dir)
+			id, err := directoryid.Of(process.Dir)
 			if err != nil || id != process.WorkspaceID {
 				return mcpserver.ErrLaunchForbidden
 			}

@@ -4,12 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -32,7 +29,7 @@ func (s *Store) ensureRepo(ctx context.Context, sessionID, cwd string) (string, 
 		return "", err
 	}
 	if present {
-		matches, err := repositoryMatchesWorkspace(gitDir, cwd)
+		matches, err := repositoryMatchesWorkspace(ctx, gitDir, cwd)
 		if err != nil {
 			return "", err
 		}
@@ -80,33 +77,12 @@ func (s *Store) ensureRepo(ctx context.Context, sessionID, cwd string) (string, 
 	return gitDir, nil
 }
 
-func repositoryMatchesWorkspace(gitDir, cwd string) (bool, error) {
-	path := filepath.Join(gitDir, workspaceIdentityFile)
-	file, opened, err := filesystem.OpenFile(path, maxWorkspaceIdentityBytes)
+func repositoryMatchesWorkspace(ctx context.Context, gitDir, cwd string) (bool, error) {
+	data, err := filesystem.At(filepath.Join(gitDir, workspaceIdentityFile)).Read(ctx, maxWorkspaceIdentityBytes)
 	if err != nil {
-		return false, fmt.Errorf("checkpoint: open workspace identity: %w", err)
-	}
-	data, readErr := readWorkspaceIdentity(file)
-	verifyErr := filesystem.VerifyPathVersion(file, opened, path)
-	closeErr := file.Close()
-	if err := errors.Join(readErr, verifyErr, closeErr); err != nil {
 		return false, fmt.Errorf("checkpoint: read workspace identity: %w", err)
 	}
 	return string(data) == cwd, nil
-}
-
-func readWorkspaceIdentity(source io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(source, maxWorkspaceIdentityBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > maxWorkspaceIdentityBytes {
-		return nil, fmt.Errorf(
-			"%w: workspace identity exceeds %d bytes",
-			errSnapshotTooLarge, maxWorkspaceIdentityBytes,
-		)
-	}
-	return data, nil
 }
 
 // The staging directory is a sibling of dst so the rename cannot cross
@@ -245,47 +221,15 @@ func (seed sourceRepositorySeed) writeAlternates(alternates []string) error {
 	return nil
 }
 
-func readSourceAlternates(ctx context.Context, path string) (data []byte, err error) {
-	if err := frame.ContextError(ctx); err != nil {
-		return nil, err
-	}
-	file, opened, err := filesystem.OpenFile(path, maxSourceAlternatesBytes)
-	if errors.Is(err, os.ErrNotExist) {
+func readSourceAlternates(ctx context.Context, path string) ([]byte, error) {
+	data, err := filesystem.At(path).Read(ctx, maxSourceAlternatesBytes)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		return nil, frame.ContextError(ctx)
+	case errors.Is(err, filesystem.ErrFileTooLarge):
+		return nil, fmt.Errorf("%w: %w", errSnapshotTooLarge, err)
 	}
-	if err != nil {
-		return nil, errors.Join(checkpointSourceError(err), frame.ContextError(ctx))
-	}
-	defer func() {
-		err = errors.Join(err, file.Close())
-		if err != nil {
-			data = nil
-		}
-	}()
-	contextReader, err := capture.NewReader(ctx, file)
-	if err != nil {
-		return nil, err
-	}
-	data, readErr := io.ReadAll(io.LimitReader(contextReader, maxSourceAlternatesBytes+1))
-	var capacityErr error
-	if len(data) > maxSourceAlternatesBytes {
-		capacityErr = fmt.Errorf(
-			"%w: source alternates exceed %d bytes",
-			errSnapshotTooLarge, maxSourceAlternatesBytes,
-		)
-	}
-	verifyErr := filesystem.VerifyPathVersion(file, opened, path)
-	if err := errors.Join(readErr, capacityErr, verifyErr, frame.ContextError(ctx)); err != nil {
-		return nil, err
-	}
-	return data, nil
-}
-
-func checkpointSourceError(err error) error {
-	if errors.Is(err, filesystem.ErrFileTooLarge) {
-		return fmt.Errorf("%w: %w", errSnapshotTooLarge, err)
-	}
-	return err
+	return data, err
 }
 
 func repoExists(gitDir string) (bool, error) {

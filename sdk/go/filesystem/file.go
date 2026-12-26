@@ -1,13 +1,18 @@
-// An open admits a path only when the opened descriptor still identifies the
-// exact unchanged file observed before the open (SameVersion, not merely the
-// same inode), so an in-place rewrite between stat and open is rejected here
-// rather than deferred to the post-read VerifyPathVersion guard.
+// Package filesystem reads files of which another program can change the content
+// or the name at any time.
 package filesystem
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"slices"
+	"strings"
+
+	"github.com/Tangerg/flame/sdk/go/capture"
 )
 
 var (
@@ -22,167 +27,91 @@ type FileSizeLimitError struct {
 	Limit int64
 }
 
-var errRootRequired = errors.New("file input: root is required")
-
 func (s FileSizeLimitError) Error() string {
 	return fmt.Sprintf("file input: source uses %d bytes; limit is %d", s.Size, s.Limit)
 }
 
 func (s FileSizeLimitError) Unwrap() error { return ErrFileTooLarge }
 
-// FileID identifies the opened filesystem object independently of its pathname.
-func FileID(file *os.File) (string, error) {
-	device, inode, err := fileIdentity(file)
+// File is the version of a file or directory that was at a location when it was
+// opened. What was read from it is of that version only once Verify succeeds.
+type File struct {
+	*os.File
+	info     os.FileInfo
+	location Location
+	limit    int64
+}
+
+// Info describes the version that was opened.
+func (f *File) Info() os.FileInfo { return f.info }
+
+// ID names the opened object independently of where it is.
+func (f *File) ID() (string, error) {
+	device, inode, err := fileIdentity(f.File)
 	if err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("%x:%x", device, inode), nil
 }
 
-func OpenFile(path string, maximumBytes int64) (*os.File, os.FileInfo, error) {
-	return open(
-		func() (os.FileInfo, error) { return os.Stat(path) },
-		func() (*os.File, error) { return openPath(path) },
-		maximumBytes,
-	)
-}
-
-func OpenFileExpected(path string, expected os.FileInfo, maximumBytes int64) (*os.File, os.FileInfo, error) {
-	return openExpected(expected, func() (*os.File, error) { return openPath(path) }, maximumBytes)
-}
-
-func OpenFileAt(root *os.Root, name string, maximumBytes int64) (*os.File, os.FileInfo, error) {
-	if root == nil {
-		return nil, nil, errRootRequired
-	}
-	return open(
-		func() (os.FileInfo, error) { return root.Stat(name) },
-		func() (*os.File, error) { return openRootPath(root, name) },
-		maximumBytes,
-	)
-}
-
-func OpenFileAtExpected(
-	root *os.Root,
-	name string,
-	expected os.FileInfo,
-	maximumBytes int64,
-) (*os.File, os.FileInfo, error) {
-	if root == nil {
-		return nil, nil, errRootRequired
-	}
-	return openExpected(expected, func() (*os.File, error) { return openRootPath(root, name) }, maximumBytes)
-}
-
-func open(
-	inspect func() (os.FileInfo, error),
-	openFile func() (*os.File, error),
-	maximumBytes int64,
-) (_ *os.File, _ os.FileInfo, err error) {
-	if maximumBytes < 0 {
-		return nil, nil, errors.New("file input: byte limit must not be negative")
-	}
-	source, err := inspect()
+// Verify fails with [ErrChanged] once the file was written to or something else
+// is at its location.
+func (f *File) Verify() error {
+	opened, err := f.Stat()
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	return openExpected(source, openFile, maximumBytes)
-}
-
-func openExpected(
-	source os.FileInfo,
-	openFile func() (*os.File, error),
-	maximumBytes int64,
-) (_ *os.File, _ os.FileInfo, err error) {
-	if maximumBytes < 0 {
-		return nil, nil, errors.New("file input: byte limit must not be negative")
-	}
-	if err := validate(source, maximumBytes); err != nil {
-		return nil, nil, err
-	}
-	file, err := openFile()
+	current, err := f.location.Stat()
 	if err != nil {
-		return nil, nil, err
+		return lost(err)
 	}
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, file.Close())
-		}
-	}()
-	opened, err := file.Stat()
-	if err != nil {
-		return nil, nil, err
-	}
-	if !SameVersion(source, opened) {
-		return nil, nil, ErrChanged
-	}
-	if err := validate(opened, maximumBytes); err != nil {
-		return nil, nil, err
-	}
-	return file, opened, nil
-}
-
-func validate(info os.FileInfo, maximumBytes int64) error {
-	if info == nil {
-		return errors.New("file input: expected source information is required")
-	}
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%w: mode %s", ErrNotRegular, info.Mode().Type())
-	}
-	if maximumBytes > 0 && info.Size() > maximumBytes {
-		return FileSizeLimitError{Size: info.Size(), Limit: maximumBytes}
+	if !SameVersion(f.info, opened) || !SameVersion(opened, current) {
+		return ErrChanged
 	}
 	return nil
 }
 
-// Stricter than os.SameFile because content readers also depend on size, mode and
-// modification time remaining stable.
+// CopyTo writes the complete content of the version that was opened.
+func (f *File) CopyTo(ctx context.Context, destination io.Writer) error {
+	// Some systems report no size for a file that has content.
+	size, err := io.Copy(destination, io.LimitReader(capture.NewReader(ctx, f), min(f.limit, AnySize-1)+1))
+	if err := errors.Join(err, f.Verify()); err != nil {
+		return err
+	}
+	if size > f.limit {
+		return FileSizeLimitError{Size: size, Limit: f.limit}
+	}
+	return nil
+}
+
+// ReadAll returns what CopyTo writes.
+func (f *File) ReadAll(ctx context.Context) ([]byte, error) {
+	content := bytes.NewBuffer(make([]byte, 0, f.info.Size()+bytes.MinRead))
+	if err := f.CopyTo(ctx, content); err != nil {
+		return nil, err
+	}
+	return content.Bytes(), nil
+}
+
+// List returns at most limit entries of the directory ordered by name, and
+// whether it has more.
+func (f *File) List(limit int) (_ []os.DirEntry, more bool, _ error) {
+	entries, err := f.ReadDir(limit + 1)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, false, err
+	}
+	more = len(entries) > limit
+	entries = entries[:min(len(entries), limit)]
+	slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	return entries, more, nil
+}
+
+// SameVersion is stricter than [os.SameFile] because content readers also depend
+// on size, mode and modification time.
 func SameVersion(left, right os.FileInfo) bool {
 	return left != nil && right != nil &&
 		os.SameFile(left, right) &&
 		left.Size() == right.Size() &&
 		left.Mode() == right.Mode() &&
 		left.ModTime().Equal(right.ModTime())
-}
-
-// Call it after consuming a complete value so an in-place mutation or path
-// replacement cannot publish a torn snapshot.
-func VerifyPathVersion(file *os.File, opened os.FileInfo, path string) error {
-	return verifyVersion(file, opened, func() (os.FileInfo, error) {
-		return os.Stat(path)
-	})
-}
-
-func VerifyAtVersion(file *os.File, opened os.FileInfo, root *os.Root, name string) error {
-	if root == nil {
-		return errRootRequired
-	}
-	return verifyVersion(file, opened, func() (os.FileInfo, error) {
-		return root.Stat(name)
-	})
-}
-
-func verifyVersion(
-	file *os.File,
-	opened os.FileInfo,
-	inspect func() (os.FileInfo, error),
-) error {
-	if file == nil {
-		return errors.New("file input: opened file is required")
-	}
-	if opened == nil {
-		return errors.New("file input: opened source information is required")
-	}
-	after, err := file.Stat()
-	if err != nil {
-		return fmt.Errorf("file input: inspect opened source after read: %w", err)
-	}
-	current, err := inspect()
-	if err != nil {
-		return fmt.Errorf("%w: inspect current source: %w", ErrChanged, err)
-	}
-	if !SameVersion(opened, after) || !SameVersion(after, current) {
-		return ErrChanged
-	}
-	return nil
 }

@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 )
@@ -85,17 +85,14 @@ func readDistribution(ctx context.Context, directory string, preset distribution
 	if preset.Packages == nil {
 		return plugins.Distribution{}, nil
 	}
-	root, err := os.Open(directory)
+	// The preset stands beside the packages.
+	const maximumEntries = plugin.MaxInstallations + 1
+	entries, more, err := filesystem.At(directory).List(maximumEntries)
 	if err != nil {
-		return plugins.Distribution{}, fmt.Errorf("runtime: open plugin distribution: %w", err)
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	entries, readErr := root.ReadDir(plugin.MaxInstallations + 2)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	if err := errors.Join(readErr, frame.ContextError(ctx)); err != nil {
 		return plugins.Distribution{}, fmt.Errorf("runtime: read plugin distribution: %w", err)
+	}
+	if more {
+		return plugins.Distribution{}, fmt.Errorf("runtime: plugin distribution contains more than %d entries", maximumEntries)
 	}
 	distribution := plugins.Distribution{Packages: make([]plugins.DistributionPackage, 0, len(preset.Packages)), Providers: preset.Providers}
 	for _, entry := range entries {

@@ -264,7 +264,7 @@ func (g taskGit) commonDirectory(ctx context.Context, path string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	return (filesystem.DirectoryResolver{}).ResolveExistingDir(common)
+	return filesystem.CanonicalDirectory(common)
 }
 
 func (g taskGit) value(ctx context.Context, path string, args ...string) (string, error) {

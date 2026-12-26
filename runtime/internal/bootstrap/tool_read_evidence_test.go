@@ -40,7 +40,7 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
 	const stalePatch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-missing\n+finished\n"
 	script.steps = []readEvidenceStep{
-		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "unsupported file mode"},
+		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "not a regular file"},
 		{call: chat.ToolCall{ID: "read_before", Name: "read", Arguments: `{"path":"notes.txt"}`}},
 		{call: chat.ToolCall{ID: "first_edit", Name: "edit", Arguments: fmt.Sprintf(`{"path":%q,"old_string":"before","new_string":"applied"}`, filepath.Join(testWorkspace(t, runtime.api, session.WorkspaceID).Root.HostPath, "notes.txt"))}},
 		{call: chat.ToolCall{ID: "unread_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"overwritten"}`}, refusal: "before changing it"},

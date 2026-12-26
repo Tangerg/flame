@@ -74,15 +74,9 @@ func (s *Store) openLeasedRoot(ctx context.Context, operation string) (*os.Root,
 	if err != nil {
 		return nil, nil, err
 	}
-	lease, err := filesystem.AcquireDirectoryLease(ctx, s.root)
+	lease, err := s.lease(ctx, root)
 	if err != nil {
-		_ = root.Close()
-		return nil, nil, fmt.Errorf("skillauthoring: %s: acquire library lease: %w", operation, err)
-	}
-	actual, actualErr := root.Stat(".")
-	path, pathErr := os.Stat(s.root)
-	if err := errors.Join(actualErr, pathErr); err != nil || !os.SameFile(actual, path) {
-		return nil, nil, errors.Join(skills.ErrConflict, err, lease.Release(), root.Close())
+		return nil, nil, errors.Join(fmt.Errorf("skillauthoring: %s: acquire library lease: %w", operation, err), root.Close())
 	}
 	cleanup := func() {
 		if err := errors.Join(lease.Release(), root.Close()); err != nil {
@@ -91,6 +85,18 @@ func (s *Store) openLeasedRoot(ctx context.Context, operation string) (*os.Root,
 		}
 	}
 	return root, cleanup, nil
+}
+
+func (s *Store) lease(ctx context.Context, root *os.Root) (*filesystem.Lease, error) {
+	found, err := root.Stat(".")
+	if err != nil {
+		return nil, err
+	}
+	lease, err := filesystem.At(s.root).Expect(found).Lease(ctx)
+	if errors.Is(err, filesystem.ErrChanged) {
+		return nil, fmt.Errorf("%w: %w", skills.ErrConflict, err)
+	}
+	return lease, err
 }
 
 func (s *Store) openWritableRoot(ctx context.Context, operation string) (*os.Root, func(), error) {

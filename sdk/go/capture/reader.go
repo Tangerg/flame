@@ -8,19 +8,17 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 )
 
+// Reader ends with its context. That stops the next read, but cannot interrupt a
+// source that is already blocking.
 type Reader struct {
 	context context.Context
 	source  io.Reader
 }
 
-func NewReader(ctx context.Context, source io.Reader) (*Reader, error) {
-	if ctx == nil || source == nil {
-		return nil, errors.New("capture: context and source are required")
-	}
-	return &Reader{context: ctx, source: source}, nil
+func NewReader(ctx context.Context, source io.Reader) *Reader {
+	return &Reader{context: ctx, source: source}
 }
 
-// Cancellation stops the next read; it cannot interrupt an already blocking source.
 func (r *Reader) Read(buffer []byte) (int, error) {
 	if err := frame.ContextError(r.context); err != nil {
 		return 0, err

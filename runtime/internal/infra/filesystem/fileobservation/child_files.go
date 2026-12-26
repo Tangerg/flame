@@ -7,6 +7,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type ChildFileTarget struct {
@@ -85,7 +87,7 @@ func scanChildFiles(candidate childFileTarget, roots *observationRoots, paths ma
 	if !inside {
 		return childFileSnapshot{}, nil
 	}
-	info, err := observed.stat()
+	info, err := observed.Stat()
 	if errors.Is(err, os.ErrNotExist) {
 		return childFileSnapshot{}, nil
 	}
@@ -101,17 +103,17 @@ func scanChildFiles(candidate childFileTarget, roots *observationRoots, paths ma
 func scanChildFileDirectory(
 	candidate childFileTarget,
 	physical string,
-	directory observedName,
+	directory filesystem.Location,
 	info os.FileInfo,
 	roots *observationRoots,
 	paths map[string]struct{},
 ) (childFileSnapshot, error) {
-	entries, err := directory.readDirectory(info, candidate.maxEntries)
+	entries, more, err := listDirectory(directory, info, candidate.maxEntries)
 	if err != nil {
 		return childFileSnapshot{}, fmt.Errorf("observe child files: scan %q: %w", physical, err)
 	}
 	paths[physical] = struct{}{}
-	if len(entries) > candidate.maxEntries {
+	if more {
 		return childFileSnapshot{overflow: true}, nil
 	}
 	snapshot := childFileSnapshot{files: make(map[string]fingerprint)}
@@ -121,7 +123,7 @@ func scanChildFileDirectory(
 		}
 		paths[filepath.Join(physical, entry.Name())] = struct{}{}
 		relative := filepath.Join(entry.Name(), candidate.fileName)
-		logical, observed, present, err := observeImmediateChildFile(candidate, physical, directory.child(relative), relative, roots, paths)
+		logical, observed, present, err := observeImmediateChildFile(candidate, physical, directory.Join(relative), relative, roots, paths)
 		if err != nil {
 			return childFileSnapshot{}, err
 		}
@@ -136,13 +138,13 @@ func scanChildFileDirectory(
 func observeImmediateChildFile(
 	candidate childFileTarget,
 	directory string,
-	match observedName,
+	match filesystem.Location,
 	relative string,
 	roots *observationRoots,
 	paths map[string]struct{},
 ) (string, fingerprint, bool, error) {
 	path := filepath.Join(directory, relative)
-	matched, err := match.lstat()
+	matched, err := match.Lstat()
 	if errors.Is(err, os.ErrNotExist) {
 		return "", fingerprint{}, false, nil
 	}
@@ -182,7 +184,7 @@ func fingerprintChildFile(
 	encoder := newFingerprintEncoder()
 	encoder.field(fingerprintFieldLogicalPath, logical)
 	encoder.field(fingerprintFieldPhysicalPath, resolved)
-	info, err := observed.stat()
+	info, err := observed.Stat()
 	if errors.Is(err, os.ErrNotExist) {
 		encoder.state(fingerprintStateMissingTarget)
 		return encoder.sum(), nil

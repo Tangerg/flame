@@ -31,7 +31,7 @@ func Open(ctx context.Context, dir string, backend git.Workspace) (*Store, error
 	if err := os.MkdirAll(dir, filesystem.SharedDirectoryMode); err != nil {
 		return nil, fmt.Errorf("checkpoint: create storage: %w", err)
 	}
-	lease, err := filesystem.AcquireDirectoryLease(ctx, dir)
+	lease, err := filesystem.At(dir).Lease(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: join earlier commands: %w", err)
 	}

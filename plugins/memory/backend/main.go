@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
@@ -18,7 +17,7 @@ func run(ctx context.Context, data string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	unit, err := newUnit(db, sqlite.NewAgentMemoryStore(db), filesystem.DirectoryResolver{})
+	unit, err := newUnit(db, sqlite.NewAgentMemoryStore(db))
 	if err != nil {
 		return err
 	}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
 	"github.com/google/uuid"
@@ -36,7 +36,7 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, path, id string) (work.
 	if source != path {
 		return work.WorktreeFork{}, work.ErrTaskWorktreeInput
 	}
-	sourceID, err := repository.DirectoryID(source)
+	sourceID, err := directoryid.Of(source)
 	if err != nil {
 		return work.WorktreeFork{}, err
 	}

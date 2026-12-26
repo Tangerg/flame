@@ -5,22 +5,15 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
-
-const readBufferBytes = 64 << 10
 
 type trackedReader struct {
 	next    fs.Reader
@@ -33,7 +26,7 @@ func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOut
 	if err != nil {
 		return fs.ReadOutput{}, fmt.Errorf("track read path: %w", err)
 	}
-	before, err := statReadableFile(r.root, path)
+	before, err := r.root.Stat(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fs.ReadOutput{}, fmt.Errorf("track read %s: %w", input.Path, err)
 	}
@@ -123,7 +116,7 @@ func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRo
 		}
 		target := filepath.Join(root.identity, relative)
 		observation, exists, err := observeFile(ctx, root, relative)
-		if errors.Is(err, errRuntimeReadFileTooLarge) {
+		if errors.Is(err, filesystem.ErrFileTooLarge) {
 			return nil, unreadableMutationMessage(path), nil
 		}
 		if err != nil {
@@ -162,73 +155,18 @@ type fingerprintObservation struct {
 	info        os.FileInfo
 }
 
-func statReadableFile(root *filesystemRoot, path string) (os.FileInfo, error) {
-	info, err := root.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("unsupported file mode %s", info.Mode().Type())
-	}
-	if info.Size() > maxRuntimeReadFileBytes {
-		return nil, fmt.Errorf("%w: file uses %d bytes", errRuntimeReadFileTooLarge, info.Size())
-	}
-	return info, nil
-}
-
 func observeFile(ctx context.Context, root *filesystemRoot, path string) (_ fingerprintObservation, exists bool, err error) {
-	if cause := frame.ContextError(ctx); cause != nil {
-		return fingerprintObservation{}, false, cause
-	}
-	preflight, err := statReadableFile(root, path)
+	file, err := filesystem.In(root.Root, path).Open(maxRuntimeReadFileBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return fingerprintObservation{}, false, nil
 	}
 	if err != nil {
 		return fingerprintObservation{}, false, err
 	}
-	file, before, err := filesystem.OpenFileAtExpected(root.Root, path, preflight, maxRuntimeReadFileBytes)
-	if err != nil {
-		if errors.Is(err, filesystem.ErrFileTooLarge) {
-			return fingerprintObservation{}, false, fmt.Errorf("%w: file grew while opening: %w", errRuntimeReadFileTooLarge, err)
-		}
-		return fingerprintObservation{}, false, err
-	}
-	defer func() {
-		err = errors.Join(err, file.Close())
-	}()
-	fingerprint, err := fingerprintContent(ctx, file)
-	if err != nil {
-		return fingerprintObservation{}, false, err
-	}
-	after, err := file.Stat()
-	if err != nil {
-		return fingerprintObservation{}, false, err
-	}
-	current, err := root.Stat(path)
-	if err != nil {
-		return fingerprintObservation{}, false, fmt.Errorf("file changed while fingerprinting: %w", err)
-	}
-	if !filesystem.SameVersion(before, after) || !filesystem.SameVersion(after, current) {
-		return fingerprintObservation{}, false, errors.New("file changed while fingerprinting")
-	}
-	return fingerprintObservation{fingerprint: fingerprint, info: current}, true, nil
-}
-
-func fingerprintContent(ctx context.Context, file io.Reader) (contentFingerprint, error) {
+	defer func() { err = errors.Join(err, file.Close()) }()
 	hash := sha256.New()
-	contextReader, err := capture.NewReader(ctx, file)
-	if err != nil {
-		return contentFingerprint{}, err
+	if err := file.CopyTo(ctx, hash); err != nil {
+		return fingerprintObservation{}, false, err
 	}
-	written, err := io.CopyBuffer(hash, io.LimitReader(contextReader, maxRuntimeReadFileBytes+1), make([]byte, readBufferBytes))
-	if err != nil {
-		return contentFingerprint{}, err
-	}
-	if written > maxRuntimeReadFileBytes {
-		return contentFingerprint{}, fmt.Errorf("%w: file grew while fingerprinting", errRuntimeReadFileTooLarge)
-	}
-	var fingerprint contentFingerprint
-	copy(fingerprint[:], hash.Sum(nil))
-	return fingerprint, nil
+	return fingerprintObservation{fingerprint: contentFingerprint(hash.Sum(nil)), info: file.Info()}, true, nil
 }

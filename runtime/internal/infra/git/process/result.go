@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/environment"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/Tangerg/frame/sdk/go"
 )
@@ -114,11 +115,14 @@ func (g Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) 
 		return Result{}, err
 	}
 	if g.lease != "" {
-		lease, err := HoldLease(command, g.lease)
-		if err != nil {
-			return Result{}, fmt.Errorf("process: hold command lease: %w", err)
+		lease, err := filesystem.At(g.lease).LeaseTo(command)
+		switch {
+		case err == nil:
+			defer lease.Release()
+		// A system without inherited leases ends the command with its caller.
+		case !errors.Is(err, errors.ErrUnsupported):
+			return Result{}, fmt.Errorf("process: lease %q to the command: %w", g.lease, err)
 		}
-		defer lease.Close()
 	}
 	stdout, stdoutWriter, err := os.Pipe()
 	if err != nil {
@@ -198,11 +202,7 @@ func (g Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) 
 }
 
 func readOutput(ctx context.Context, source io.Reader) ([]byte, error) {
-	contextReader, err := capture.NewReader(ctx, source)
-	if err != nil {
-		return nil, err
-	}
-	output, err := io.ReadAll(io.LimitReader(contextReader, maxOutputBytes+1))
+	output, err := io.ReadAll(io.LimitReader(capture.NewReader(ctx, source), maxOutputBytes+1))
 	if err != nil {
 		err = fmt.Errorf("process: read stdout: %w", err)
 	}

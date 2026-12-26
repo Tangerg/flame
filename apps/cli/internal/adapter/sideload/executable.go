@@ -2,48 +2,51 @@ package sideload
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type executableSource struct {
-	path     string
-	identity os.FileInfo
-	digest   []byte
+	path    string
+	version os.FileInfo
+	digest  []byte
 }
 
-func captureExecutable(directory, relative string) (executableSource, error) {
+func captureExecutable(ctx context.Context, directory, relative string) (executableSource, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return executableSource{}, err
 	}
 	defer func() { _ = root.Close() }()
 	path := filepath.Join(directory, relative)
-	file, identity, err := filesystem.OpenFileAt(root, relative, 0)
+	file, err := filesystem.In(root, relative).Open(filesystem.AnySize)
 	if err != nil {
-		return executableSource{}, err
+		return executableSource{}, fmt.Errorf("could not open the program %s: %w", path, localfile.Unusable(err))
 	}
 	defer func() { _ = file.Close() }()
-	if err := validateExecutable(path, identity); err != nil {
-		return executableSource{}, err
+	if runtime.GOOS != "windows" && file.Info().Mode().Perm()&filesystem.ExecutableBits == 0 {
+		return executableSource{}, fmt.Errorf("entry %q is not executable", path)
 	}
 	hash := sha256.New()
-	if _, err := io.CopyN(hash, file, identity.Size()); err != nil {
-		return executableSource{}, fmt.Errorf("read executable: %w", err)
+	if err := file.CopyTo(ctx, hash); err != nil {
+		return executableSource{}, fmt.Errorf("could not read the program %s: %w", path, localfile.Unusable(err))
 	}
-	return executableSource{path: path, identity: identity, digest: hash.Sum(nil)}, nil
+	return executableSource{path: path, version: file.Info(), digest: hash.Sum(nil)}, nil
 }
 
 // Executing the source path would reopen it after admission. The private copy
 // pins the exact bytes for both native images and interpreter-backed scripts.
-func (s executableSource) stage(directory string) (string, error) {
-	source, _, err := filesystem.OpenFileExpected(s.path, s.identity, 0)
+func (s executableSource) stage(ctx context.Context, directory string) (string, error) {
+	source, err := filesystem.At(s.path).Expect(s.version).Open(filesystem.AnySize)
 	if errors.Is(err, filesystem.ErrChanged) {
 		return "", fmt.Errorf("entry changed since discovery: %w", err)
 	}
@@ -57,8 +60,7 @@ func (s executableSource) stage(directory string) (string, error) {
 		return "", err
 	}
 	hash := sha256.New()
-	_, copyErr := io.CopyN(io.MultiWriter(target, hash), source, s.identity.Size())
-	if err := errors.Join(copyErr, target.Close()); err != nil {
+	if err := errors.Join(source.CopyTo(ctx, io.MultiWriter(target, hash)), target.Close()); err != nil {
 		return "", fmt.Errorf("stage executable: %w", err)
 	}
 	if !bytes.Equal(s.digest, hash.Sum(nil)) {

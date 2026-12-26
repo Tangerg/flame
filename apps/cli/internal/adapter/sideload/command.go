@@ -74,7 +74,7 @@ func (e executableCommand) Execute(ctx context.Context, request extensions.Comma
 		return extensions.CommandResult{}, fmt.Errorf("create private command directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(privateDir) }()
-	entry, err := e.source.stage(privateDir)
+	entry, err := e.source.stage(ctx, privateDir)
 	if err != nil {
 		return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s: %w", e.pluginID, e.command, err)
 	}

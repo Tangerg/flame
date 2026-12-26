@@ -6,12 +6,10 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
@@ -109,7 +107,10 @@ func (h hookWire) rule() hook.Hook {
 }
 
 func loadRules(ctx context.Context, path string) ([]hook.Hook, error) {
-	data, err := readConfiguration(ctx, path)
+	data, err := filesystem.At(path).Read(ctx, hook.MaxConfigurationFileBytes)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -139,29 +140,4 @@ func loadRules(ctx context.Context, path string) ([]hook.Hook, error) {
 		}
 	}
 	return rules, nil
-}
-
-// readConfiguration returns no bytes when the file does not exist.
-func readConfiguration(ctx context.Context, path string) (_ []byte, returned error) {
-	handle, opened, err := filesystem.OpenFile(path, hook.MaxConfigurationFileBytes)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { returned = errors.Join(returned, handle.Close()) }()
-	reader, err := capture.NewReader(ctx, handle)
-	if err != nil {
-		return nil, err
-	}
-	data, err := io.ReadAll(io.LimitReader(reader, hook.MaxConfigurationFileBytes+1))
-	if err := errors.Join(
-		err,
-		hook.ValidateConfigurationFileSize(int64(len(data))),
-		filesystem.VerifyPathVersion(handle, opened, path),
-	); err != nil {
-		return nil, err
-	}
-	return data, nil
 }

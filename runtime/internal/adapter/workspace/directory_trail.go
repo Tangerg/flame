@@ -3,12 +3,12 @@ package workspace
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"strings"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 // directoryTrail keeps the directories open that led to the last entry.
@@ -82,10 +82,7 @@ func (d *directoryTrail) Close() error {
 }
 
 // read returns at most limit entries and whether there are more.
-func (d *directoryTrail) read(directory string, limit int) (_ []fs.DirEntry, more bool, err error) {
-	if limit < 0 {
-		return nil, false, errors.New("workspace: directory entry limit must not be negative")
-	}
+func (d *directoryTrail) read(directory string, limit int) ([]fs.DirEntry, bool, error) {
 	handle, exists, err := d.enter(directory)
 	if err != nil {
 		return nil, false, fmt.Errorf("list %q: %w", directory, err)
@@ -93,23 +90,9 @@ func (d *directoryTrail) read(directory string, limit int) (_ []fs.DirEntry, mor
 	if !exists {
 		return nil, false, fmt.Errorf("%w: directory %q is gone", workspaceapp.ErrWorkspaceChanged, directory)
 	}
-	source, err := handle.Open(".")
+	children, more, err := filesystem.In(handle, ".").List(limit)
 	if err != nil {
 		return nil, false, fmt.Errorf("list %q: %w", directory, err)
 	}
-	defer func() {
-		if closeErr := source.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close listing directory %q: %w", directory, closeErr))
-		}
-	}()
-
-	// Read one sentinel entry beyond the contract limit. os.ReadDir(directory)
-	// would materialize an unbounded directory before the safety policy had a
-	// chance to reject it.
-	children, err := source.ReadDir(limit + 1)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, false, fmt.Errorf("list %q: %w", directory, err)
-	}
-	shown := min(len(children), limit)
-	return children[:shown], shown < len(children), nil
+	return children, more, nil
 }

@@ -1,15 +1,15 @@
 package fileobservation
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"hash"
-	"io"
-	"math"
 	"os"
 	"strconv"
+
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type fingerprint [sha256.Size]byte
@@ -59,27 +59,15 @@ func (e *fingerprintEncoder) fileInfo(scope fingerprintField, info os.FileInfo) 
 	e.frame([]byte(strconv.FormatInt(info.ModTime().UnixNano(), 10)))
 }
 
-func (e *fingerprintEncoder) fileContent(target observedName, info os.FileInfo, maxBytes int64) (err error) {
-	file, opened, err := target.openFile(info, maxBytes)
+func (e *fingerprintEncoder) fileContent(target filesystem.Location, info os.FileInfo, maxBytes int64) (err error) {
+	file, err := target.Expect(info).Open(maxBytes)
 	if err != nil {
 		return e.versionConflict(err)
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-
-	size := opened.Size()
-	if size < 0 || size == math.MaxInt64 {
-		return fmt.Errorf("invalid observed content size %d", size)
-	}
 	digest := sha256.New()
-	n, err := io.Copy(digest, io.LimitReader(file, size+1))
-	if err != nil {
-		return err
-	}
-	if err := target.verifyFile(file, opened); err != nil {
+	if err := file.CopyTo(context.Background(), digest); err != nil {
 		return e.versionConflict(err)
-	}
-	if n != size {
-		return fmt.Errorf("observed content size differs: read %d bytes, expected %d", n, size)
 	}
 	e.frame([]byte(fingerprintFieldContent))
 	e.frame(digest.Sum(nil))

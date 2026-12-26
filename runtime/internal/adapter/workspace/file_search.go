@@ -153,7 +153,7 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 	if info.Size() > search.remainingSource {
 		return false, nil
 	}
-	file, opened, err := filesystem.OpenFileAtExpected(found.directory, found.name(), info, workspaceapp.MaxGrepFileBytes)
+	file, err := filesystem.In(found.directory, found.name()).Expect(info).Open(workspaceapp.MaxGrepFileBytes)
 	if errors.Is(err, fs.ErrPermission) {
 		search.result.Coverage.SkippedFiles++
 		return true, nil
@@ -175,7 +175,7 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 		matchLimit,
 		resultBytes,
 	)
-	verifyErr := filesystem.VerifyAtVersion(file, opened, found.directory, found.name())
+	verifyErr := file.Verify()
 	if verifyErr != nil {
 		verifyErr = fmt.Errorf("workspace: verify search file %q after reading: %w", path, verifyErr)
 	}

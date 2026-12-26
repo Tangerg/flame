@@ -61,7 +61,7 @@ func (p publication) commit(ctx context.Context, journal string) (err error) {
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	receipt, binding := publicationReceipt{root: root, review: p.review}, p.binding()
-	record, found, err := receipt.load()
+	record, found, err := receipt.load(ctx)
 	if err != nil {
 		return err
 	}

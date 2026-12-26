@@ -3,11 +3,9 @@ package fileobservation
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -94,122 +92,59 @@ func openObservationRoots(boundaries []string) (_ *observationRoots, err error) 
 	return roots, nil
 }
 
-type observedName struct {
-	root *os.Root
-	name string
-}
-
-func (n observedName) stat() (os.FileInfo, error) {
-	if n.root != nil {
-		return n.root.Stat(n.name)
-	}
-	return os.Stat(n.name)
-}
-
-func (n observedName) lstat() (os.FileInfo, error) {
-	if n.root != nil {
-		return n.root.Lstat(n.name)
-	}
-	return os.Lstat(n.name)
-}
-
-func (n observedName) openFile(expected os.FileInfo, maxBytes int64) (*os.File, os.FileInfo, error) {
-	if n.root != nil {
-		return filesystem.OpenFileAtExpected(n.root, n.name, expected, maxBytes)
-	}
-	return filesystem.OpenFileExpected(n.name, expected, maxBytes)
-}
-
-func (n observedName) verifyFile(file *os.File, opened os.FileInfo) error {
-	if n.root != nil {
-		return filesystem.VerifyAtVersion(file, opened, n.root, n.name)
-	}
-	return filesystem.VerifyPathVersion(file, opened, n.name)
-}
-
-func (n observedName) openDirectory(expected os.FileInfo) (*os.File, os.FileInfo, error) {
-	if n.root != nil {
-		return filesystem.OpenDirectoryAtExpected(n.root, n.name, expected)
-	}
-	return filesystem.OpenDirectoryExpected(n.name, expected)
-}
-
-// A name can disappear or point to a new version between stat and open.
-// Verification can also wrap a failed stat in ErrChanged. Preserve the cause
-// when the underlying error is more than a missing name.
 func changedDuringObservation(err error) bool {
-	if pathErr, ok := errors.AsType[*os.PathError](err); ok {
-		return errors.Is(pathErr, os.ErrNotExist)
-	}
-	return errors.Is(err, filesystem.ErrChanged)
+	return errors.Is(err, filesystem.ErrChanged) || errors.Is(err, os.ErrNotExist)
 }
 
-func (n observedName) readDirectory(info os.FileInfo, limit int) ([]os.DirEntry, error) {
-	directory, _, err := n.openDirectory(info)
-	if err != nil {
-		if changedDuringObservation(err) {
-			// The old directory no longer has children at this name.
-			return nil, nil
-		}
-		return nil, err
+// listDirectory finds no entries when the directory that was inspected is gone.
+func listDirectory(directory filesystem.Location, inspected os.FileInfo, limit int) ([]os.DirEntry, bool, error) {
+	entries, more, err := directory.Expect(inspected).List(limit)
+	if changedDuringObservation(err) {
+		return nil, false, nil
 	}
-	entries, readErr := directory.ReadDir(limit + 1)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	if err := errors.Join(readErr, directory.Close()); err != nil {
-		return nil, err
-	}
-	if len(entries) <= limit {
-		slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
-	}
-	return entries, nil
+	return entries, more, err
 }
 
-func (n observedName) child(entry string) observedName {
-	return observedName{root: n.root, name: filepath.Join(n.name, entry)}
-}
-
-func (r *observationRoots) access(boundary, physical string) (observedName, bool, error) {
+func (r *observationRoots) access(boundary, physical string) (filesystem.Location, bool, error) {
 	if boundary == "" {
-		return observedName{name: physical}, true, nil
+		return filesystem.At(physical), true, nil
 	}
 	root := r.byBoundary[boundary]
 	if root != nil {
 		named, err := os.Stat(boundary)
 		if errors.Is(err, os.ErrNotExist) {
-			return observedName{}, false, nil
+			return filesystem.Location{}, false, nil
 		}
 		if err != nil {
-			return observedName{}, false, fmt.Errorf("inspect observation boundary %q: %w", boundary, err)
+			return filesystem.Location{}, false, fmt.Errorf("inspect observation boundary %q: %w", boundary, err)
 		}
 		pinned, err := root.Stat(".")
 		if err != nil {
-			return observedName{}, false, fmt.Errorf("inspect pinned observation boundary %q: %w", boundary, err)
+			return filesystem.Location{}, false, fmt.Errorf("inspect pinned observation boundary %q: %w", boundary, err)
 		}
 		if !os.SameFile(named, pinned) {
-			return observedName{}, false, fmt.Errorf("%w: %q", ErrBoundaryReplaced, boundary)
+			return filesystem.Location{}, false, fmt.Errorf("%w: %q", ErrBoundaryReplaced, boundary)
 		}
 	}
 	inside, err := filesystem.ContainsPath(boundary, physical)
 	if err != nil || !inside {
-		return observedName{}, false, err
+		return filesystem.Location{}, false, err
 	}
 	name, err := filepath.Rel(boundary, physical)
 	if err != nil {
-		return observedName{}, false, err
+		return filesystem.Location{}, false, err
 	}
 	if root == nil {
 		root, err = os.OpenRoot(boundary)
 		if errors.Is(err, os.ErrNotExist) {
-			return observedName{}, false, nil
+			return filesystem.Location{}, false, nil
 		}
 		if err != nil {
-			return observedName{}, false, fmt.Errorf("open observation boundary %q: %w", boundary, err)
+			return filesystem.Location{}, false, fmt.Errorf("open observation boundary %q: %w", boundary, err)
 		}
 		r.byBoundary[boundary] = root
 	}
-	return observedName{root: root, name: name}, true, nil
+	return filesystem.In(root, name), true, nil
 }
 
 func (r *observationRoots) Close() error {

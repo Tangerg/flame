@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
@@ -54,7 +54,7 @@ func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycl
 	if err != nil {
 		return err
 	}
-	rootID, err := repository.DirectoryID(root.Name())
+	rootID, err := directoryid.OfRoot(root)
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func readMoveSource(ctx context.Context, root *os.Root, name, source string) (st
 	if err != nil {
 		return "", "", err
 	}
-	content, found, err := readSkill(root, source)
+	content, found, err := readSkill(ctx, root, source)
 	if err != nil {
 		return "", "", err
 	}
@@ -173,7 +173,7 @@ func (m LifecycleMove) apply(ctx context.Context, root *os.Root, source, destina
 	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, skills.ErrConflict) {
 		return err
 	}
-	if sourceErr := m.verifySource(root, source); sourceErr != nil {
+	if sourceErr := m.verifySource(ctx, root, source); sourceErr != nil {
 		return sourceErr
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
@@ -194,7 +194,7 @@ func (m LifecycleMove) apply(ctx context.Context, root *os.Root, source, destina
 	return m.finishArchive(ctx, root, usage)
 }
 
-func (m LifecycleMove) verifySource(root *os.Root, source string) error {
+func (m LifecycleMove) verifySource(ctx context.Context, root *os.Root, source string) error {
 	directory, err := moveDirectoryID(root, source)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, skills.ErrConflict) {
 		return err
@@ -202,7 +202,7 @@ func (m LifecycleMove) verifySource(root *os.Root, source string) error {
 	if directory != m.DirectoryID {
 		return fmt.Errorf("%w: original directory for %q", skills.ErrNotFound, m.Name)
 	}
-	content, found, err := readSkill(root, source)
+	content, found, err := readSkill(ctx, root, source)
 	if err != nil {
 		return err
 	}

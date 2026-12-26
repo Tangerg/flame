@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type Target struct {
@@ -103,7 +105,7 @@ func fingerprintOf(candidate target, roots *observationRoots, paths map[string]s
 		encoder.state(fingerprintStateOutsideBoundary)
 		return encoder.sum(), nil
 	}
-	physicalInfo, err := observed.stat()
+	physicalInfo, err := observed.Stat()
 	if errors.Is(err, os.ErrNotExist) {
 		encoder.state(fingerprintStateMissingTarget)
 		return encoder.sum(), nil
@@ -129,17 +131,17 @@ func fingerprintOf(candidate target, roots *observationRoots, paths map[string]s
 	return encoder.sum(), nil
 }
 
-func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, physical string, info os.FileInfo, limit int, paths map[string]struct{}) error {
-	entries, err := observed.readDirectory(info, limit)
+func fingerprintDirectory(encoder *fingerprintEncoder, observed filesystem.Location, physical string, info os.FileInfo, limit int, paths map[string]struct{}) error {
+	entries, more, err := listDirectory(observed, info, limit)
 	if err != nil {
 		return fmt.Errorf("observe files: read directory %q: %w", physical, err)
 	}
-	if len(entries) > limit {
+	if more {
 		return fmt.Errorf("observe files: directory exceeds %d immediate entries", limit)
 	}
 	paths[physical] = struct{}{}
 	for _, entry := range entries {
-		info, err := observed.child(entry.Name()).lstat()
+		info, err := observed.Join(entry.Name()).Lstat()
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}

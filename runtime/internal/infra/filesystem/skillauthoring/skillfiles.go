@@ -1,10 +1,10 @@
 package skillauthoring
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,44 +14,15 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-func readSkill(root *os.Root, dir string) ([]byte, bool, error) {
-	path := filepath.Join(dir, skillspec.SkillFile)
-	content, found, err := readBoundedFile(root, path)
-	if err != nil {
-		return nil, false, fmt.Errorf("skillauthoring: read %q: %w", dir, err)
-	}
-	return content, found, nil
-}
-
-func readBoundedFile(root *os.Root, path string) ([]byte, bool, error) {
-	file, opened, err := filesystem.OpenFileAt(root, path, skills.MaxAuthoredSkillDocumentBytes)
-	if errors.Is(err, fs.ErrNotExist) {
+func readSkill(ctx context.Context, root *os.Root, dir string) (_ []byte, found bool, _ error) {
+	content, err := filesystem.In(root, filepath.Join(dir, skillspec.SkillFile)).Read(ctx, skills.MaxAuthoredSkillDocumentBytes)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return nil, false, nil
-	}
-	if errors.Is(err, filesystem.ErrNotRegular) {
-		return nil, false, fmt.Errorf("skill document admission: %w", err)
-	}
-	if errors.Is(err, filesystem.ErrFileTooLarge) {
-		return nil, false, fmt.Errorf("%w: document admission: %w", skills.ErrDocumentTooLarge, err)
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	content, readErr := io.ReadAll(io.LimitReader(file, skills.MaxAuthoredSkillDocumentBytes+1))
-	verifyErr := filesystem.VerifyAtVersion(file, opened, root, path)
-	closeErr := file.Close()
-	if readErr != nil || closeErr != nil {
-		return nil, false, errors.Join(readErr, verifyErr, closeErr)
-	}
-	if len(content) > skills.MaxAuthoredSkillDocumentBytes {
-		return nil, false, fmt.Errorf(
-			"%w: exceeds %d bytes",
-			skills.ErrDocumentTooLarge,
-			skills.MaxAuthoredSkillDocumentBytes,
-		)
-	}
-	if verifyErr != nil {
-		return nil, false, verifyErr
+	case errors.Is(err, filesystem.ErrFileTooLarge):
+		return nil, false, fmt.Errorf("skillauthoring: read %q: %w: %w", dir, skills.ErrDocumentTooLarge, err)
+	case err != nil:
+		return nil, false, fmt.Errorf("skillauthoring: read %q: %w", dir, err)
 	}
 	return content, true, nil
 }

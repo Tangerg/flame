@@ -14,7 +14,7 @@ import (
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
@@ -496,12 +496,8 @@ func openBoundRoot(workspace session.Workspace) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	directory, err := handle.Open(".")
+	id, err := directoryid.OfRoot(handle)
 	if err != nil {
-		return nil, errors.Join(err, handle.Close())
-	}
-	id, err := repository.OpenedDirectoryID(workspace.Path(), directory)
-	if err = errors.Join(err, directory.Close()); err != nil {
 		return nil, errors.Join(err, handle.Close())
 	}
 	if id != workspace.ID() {

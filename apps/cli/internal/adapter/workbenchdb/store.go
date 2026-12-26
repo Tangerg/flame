@@ -27,9 +27,8 @@ const createRecords = `CREATE TABLE IF NOT EXISTS authoring_records (
 
 type Store struct {
 	database  *sql.DB
-	lease     *filesystem.DirectoryLease
+	lease     *filesystem.Lease
 	directory string
-	identity  os.FileInfo
 }
 
 var errInUse = errors.New("another flame terminal or command is working with this Runtime, finish it first")
@@ -66,29 +65,22 @@ func open(directory string) (_ *Store, err error) {
 		return nil, err
 	}
 	defer root.Close()
-	identity, err := root.Stat(".")
+	found, err := root.Stat(".")
 	if err != nil {
 		return nil, err
 	}
-	lease, err := filesystem.TryDirectoryLease(directory)
-	if err != nil {
-		return nil, err
-	}
-	if lease == nil {
+	lease, err := filesystem.At(directory).Expect(found).TryLease()
+	if errors.Is(err, filesystem.ErrLeased) {
 		return nil, errInUse
+	}
+	if err != nil {
+		return nil, err
 	}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, lease.Release())
 		}
 	}()
-	current, err := os.Stat(directory)
-	if err != nil {
-		return nil, err
-	}
-	if !os.SameFile(identity, current) {
-		return nil, filesystem.ErrChanged
-	}
 	if err := prepareDatabaseFile(root); err != nil {
 		return nil, err
 	}
@@ -108,7 +100,7 @@ func open(directory string) (_ *Store, err error) {
 	if _, err := database.Exec(createRecords); err != nil {
 		return nil, errors.Join(err, database.Close())
 	}
-	return &Store{database: database, lease: lease, directory: directory, identity: identity}, nil
+	return &Store{database: database, lease: lease, directory: directory}, nil
 }
 
 func prepareDatabaseFile(root *os.Root) error {
@@ -134,14 +126,14 @@ func (s *Store) Close() error {
 }
 
 func (s *Store) verifyDirectory() error {
-	current, err := os.Stat(s.directory)
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(s.identity, current) {
+	err := s.lease.Verify()
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return errors.New(s.directory + " does not exist any more")
+	case errors.Is(err, filesystem.ErrChanged):
 		return errors.New("another folder has taken the place of " + s.directory)
 	}
-	return nil
+	return err
 }
 
 const selectRecord = `SELECT key, length(body), CASE WHEN length(body) <= ? THEN body END FROM authoring_records`

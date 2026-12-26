@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -96,7 +95,7 @@ func loadConfig(v *viper.Viper, cmd *cobra.Command) error {
 	}
 	known := v.AllKeys()
 	if source != nil {
-		content, err := readConfigFile(source.path)
+		content, err := filesystem.At(source.path).Read(cmd.Context(), maximumCLIConfigBytes)
 		if err != nil {
 			return fmt.Errorf("could not read the configuration %s: %w", source.path, localfile.Unusable(err))
 		}
@@ -243,31 +242,6 @@ func selectConfigSource(cmd *cobra.Command, explicitPath string) (*selectedConfi
 	default:
 		return nil, fmt.Errorf("inspect user configuration: %w", err)
 	}
-}
-
-func readConfigFile(path string) ([]byte, error) {
-	file, opened, err := filesystem.OpenFile(path, maximumCLIConfigBytes)
-	if err != nil {
-		return nil, err
-	}
-	content, readErr := io.ReadAll(io.LimitReader(file, maximumCLIConfigBytes+1))
-	verifyErr := filesystem.VerifyPathVersion(file, opened, path)
-	closeErr := file.Close()
-	if readErr != nil {
-		return nil, readErr
-	}
-	if verifyErr != nil {
-		return nil, verifyErr
-	}
-	if closeErr != nil {
-		return nil, closeErr
-	}
-	if int64(len(content)) > maximumCLIConfigBytes {
-		return nil, filesystem.FileSizeLimitError{
-			Size: int64(len(content)), Limit: maximumCLIConfigBytes,
-		}
-	}
-	return content, nil
 }
 
 func readSettings(v *viper.Viper) (settings.Config, error) {

@@ -45,7 +45,7 @@ func (c *Confiner) Confine(root, executable string, args []string) (Command, err
 	if !filepath.IsAbs(executable) {
 		return Command{}, errors.New("sandbox: executable must be absolute")
 	}
-	realRoot, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(root)
+	realRoot, err := filesystem.CanonicalDirectory(root)
 	if err != nil {
 		return Command{}, fmt.Errorf("sandbox: resolve root: %w", err)
 	}

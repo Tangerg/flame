@@ -81,11 +81,11 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	}
 	cfg.DataDirectory = directory.directory
 
-	buildID, err := buildIDFromFile(executable)
+	buildID, err := buildIDFromFile(ctx, executable)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
-	settings, err := config.Load(cfg.ConfigDirectories, cfg.DataDirectory)
+	settings, err := config.Load(ctx, cfg.ConfigDirectories, cfg.DataDirectory)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}

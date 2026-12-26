@@ -4,7 +4,6 @@ package localfile
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -16,36 +15,17 @@ import (
 
 // Read returns the content of one version of the regular file at a resolved
 // path. A link that took its place in the meantime is not followed.
-func Read(ctx context.Context, path string, maximumBytes int64) (_ []byte, err error) {
-	source, err := os.Lstat(path)
+func Read(ctx context.Context, path string, maximumBytes int64) ([]byte, error) {
+	location := filesystem.At(path)
+	found, err := location.Lstat()
 	if err != nil {
 		return nil, Unusable(err)
 	}
-	file, opened, err := filesystem.OpenFileExpected(path, source, maximumBytes)
-	if err != nil {
-		return nil, Unusable(err)
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	content, err := io.ReadAll(io.LimitReader(cancelableReader{ctx, file}, maximumBytes+1))
-	if err == nil {
-		err = filesystem.VerifyPathVersion(file, opened, path)
-	}
+	content, err := location.Expect(found).Read(ctx, maximumBytes)
 	if err != nil {
 		return nil, Unusable(err)
 	}
 	return content, nil
-}
-
-type cancelableReader struct {
-	context.Context
-	io.Reader
-}
-
-func (r cancelableReader) Read(buffer []byte) (int, error) {
-	if err := context.Cause(r.Context); err != nil {
-		return 0, err
-	}
-	return r.Reader.Read(buffer)
 }
 
 // Unusable says why a file or folder cannot be used. Whoever reports it names it

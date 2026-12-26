@@ -14,8 +14,7 @@ var errDataDirectoryInUse = errors.New("runtime data directory is already in use
 
 type dataDirectory struct {
 	directory string
-	lease     *filesystem.DirectoryLease
-	identity  os.FileInfo
+	lease     *filesystem.Lease
 }
 
 func openDataDirectory(ctx context.Context, directory string) (*dataDirectory, error) {
@@ -35,24 +34,16 @@ func openDataDirectory(ctx context.Context, directory string) (*dataDirectory, e
 	if err := os.MkdirAll(cleaned, filesystem.PrivateDirectoryMode); err != nil {
 		return nil, fmt.Errorf("runtime ownership: create data directory %q: %w", cleaned, err)
 	}
-	canonical, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(cleaned)
+	canonical, err := filesystem.CanonicalDirectory(cleaned)
 	if err != nil {
 		return nil, fmt.Errorf("runtime ownership: resolve data directory %q: %w", cleaned, err)
 	}
-	identity, err := os.Stat(canonical)
-	if err != nil {
-		return nil, err
-	}
-	lease, err := filesystem.TryDirectoryLease(canonical)
-	if err != nil {
-		return nil, fmt.Errorf("runtime ownership: acquire data directory %q: %w", canonical, err)
-	}
-	if lease == nil {
+	lease, err := filesystem.At(canonical).TryLease()
+	if errors.Is(err, filesystem.ErrLeased) {
 		return nil, fmt.Errorf("%w: %q", errDataDirectoryInUse, canonical)
 	}
-	opened, err := os.Stat(canonical)
-	if err != nil || !os.SameFile(identity, opened) {
-		return nil, errors.Join(errors.New("runtime ownership: data directory changed during acquisition"), err, lease.Release())
+	if err != nil {
+		return nil, fmt.Errorf("runtime ownership: acquire data directory %q: %w", canonical, err)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, errors.Join(err, lease.Release())
@@ -60,16 +51,12 @@ func openDataDirectory(ctx context.Context, directory string) (*dataDirectory, e
 	if err := os.Chmod(canonical, filesystem.PrivateDirectoryMode); err != nil {
 		return nil, errors.Join(fmt.Errorf("runtime ownership: protect data directory %q: %w", canonical, err), lease.Release())
 	}
-	return &dataDirectory{directory: canonical, lease: lease, identity: identity}, nil
+	return &dataDirectory{directory: canonical, lease: lease}, nil
 }
 
 func (d *dataDirectory) validate() error {
-	current, err := os.Stat(d.directory)
-	if err != nil {
-		return fmt.Errorf("runtime ownership: inspect data directory: %w", err)
-	}
-	if !os.SameFile(d.identity, current) {
-		return errors.New("runtime ownership: data directory changed while Runtime owns it")
+	if err := d.lease.Verify(); err != nil {
+		return fmt.Errorf("runtime ownership: data directory %q: %w", d.directory, err)
 	}
 	return nil
 }

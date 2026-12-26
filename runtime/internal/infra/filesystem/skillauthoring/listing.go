@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
@@ -48,7 +47,7 @@ func managedEntries(ctx context.Context, root *os.Root, directory string, names 
 	if len(names) == 0 {
 		return out, nil
 	}
-	rootID, err := repository.DirectoryID(root.Name())
+	rootID, err := directoryid.OfRoot(root)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +60,7 @@ func managedEntries(ctx context.Context, root *os.Root, directory string, names 
 		if err != nil {
 			return nil, err
 		}
-		content, found, err := readSkill(root, source)
+		content, found, err := readSkill(ctx, root, source)
 		if err != nil {
 			return nil, fmt.Errorf("skillauthoring: list %s skill %q: %w", lifecycle, name, err)
 		}
@@ -116,22 +115,14 @@ func managedSkillNames(root *os.Root) ([]string, []string, error) {
 }
 
 func managedSkillNamesAt(root *os.Root, path string) ([]string, error) {
-	directory, _, err := filesystem.OpenDirectoryAt(root, path)
+	entries, more, err := filesystem.In(root, path).List(skills.MaxSkillDirectoryEntries)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("skillauthoring: list managed skills at %q: %w", path, err)
 	}
-	entries, readErr := directory.ReadDir(skills.MaxSkillDirectoryEntries + 1)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	closeErr := directory.Close()
-	if readErr != nil || closeErr != nil {
-		return nil, fmt.Errorf("skillauthoring: list managed skills at %q: %w", path, errors.Join(readErr, closeErr))
-	}
-	if len(entries) > skills.MaxSkillDirectoryEntries {
+	if more {
 		return nil, fmt.Errorf(
 			"%w: %q contains more than %d directory entries",
 			skills.ErrLibraryCapacity,

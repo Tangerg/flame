@@ -8,7 +8,6 @@ import (
 
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -29,7 +28,7 @@ func openMemoryBackend(t *testing.T, path string) memoryBackend {
 		t.Fatal(err)
 	}
 	store := sqlite.NewAgentMemoryStore(db)
-	unit, err := newUnit(db, store, filesystem.DirectoryResolver{})
+	unit, err := newUnit(db, store)
 	if err != nil {
 		t.Fatal(err)
 	}

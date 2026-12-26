@@ -32,13 +32,13 @@ const (
 	maintenanceContribution = "memory-maintenance"
 )
 
-func newUnit(db framesqlite.Database, store store, roots coordination.RootResolver) (backend.Unit, error) {
+func newUnit(db framesqlite.Database, store store) (backend.Unit, error) {
 	contracts, contractsErr := rpc.NewContracts()
 	runContext, runContextErr := pluginsdk.RunContextContract()
 	afterRun, afterRunErr := runmaintenance.Contract()
 	contribute, contributeErr := pluginsdk.RunContextMethod()
 	complete, completeErr := runmaintenance.CompleteMethod()
-	coordinator, coordinatorErr := coordination.New(coordination.Config{Store: store, Roots: roots})
+	coordinator, coordinatorErr := coordination.New(coordination.Config{Store: store})
 	if err := errors.Join(contractsErr, runContextErr, afterRunErr, contributeErr, completeErr, coordinatorErr); err != nil {
 		return backend.Unit{}, err
 	}
@@ -55,13 +55,13 @@ func newUnit(db framesqlite.Database, store store, roots coordination.RootResolv
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			tools, err := buildMemoryTools(memoryTools{coordinator: coordinator, read: read, roots: roots}, db)
+			tools, err := buildMemoryTools(memoryTools{coordinator: coordinator, read: read}, db)
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			learning := learner{db: db, store: store, roots: roots, setup: setup, operations: setup.Source(operationsContribution, contracts.Capability)}
+			learning := learner{db: db, store: store, setup: setup, operations: setup.Source(operationsContribution, contracts.Capability)}
 			list, listErr := contracts.List.ImplementQuery(listItems(coordinator))
-			recall, recallErr := contribute.ImplementQuery(recaller{read: read, roots: roots}.contribute)
+			recall, recallErr := contribute.ImplementQuery(recaller{read: read}.contribute)
 			learn, learnErr := complete.ImplementInvocation(learning.complete)
 			if err := errors.Join(listErr, recallErr, learnErr); err != nil {
 				return backend.Prepared{}, err

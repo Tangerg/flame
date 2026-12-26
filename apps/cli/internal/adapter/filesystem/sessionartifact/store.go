@@ -107,7 +107,7 @@ func (Store) Load(ctx context.Context, workspace, selectedPath string) (session.
 }
 
 func existingDirectory(path string) (string, error) {
-	root, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(path)
+	root, err := filesystem.CanonicalDirectory(path)
 	if err != nil {
 		return "", fmt.Errorf("could not use the folder %s: %w", path, localfile.Unusable(err))
 	}
@@ -208,16 +208,16 @@ func stage(root string, body []byte) (path string, err error) {
 }
 
 func confirmPublication(path string) error {
-	file, info, err := filesystem.OpenFile(path, int64(session.MaximumDocumentBytes))
+	file, err := filesystem.At(path).Open(session.MaximumDocumentBytes)
 	if err != nil {
 		return err
 	}
 	// An identical existing destination may have been selected instead of the
 	// staged inode, so confirm the actual published bytes as well as its name.
-	if err := errors.Join(file.Sync(), filesystem.VerifyPathVersion(file, info, path), file.Close()); err != nil {
+	if err := errors.Join(file.Sync(), file.Verify(), file.Close()); err != nil {
 		return err
 	}
-	directory, _, err := filesystem.OpenDirectory(filepath.Dir(path))
+	directory, err := filesystem.At(filepath.Dir(path)).OpenDirectory()
 	if err != nil {
 		return err
 	}

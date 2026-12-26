@@ -26,7 +26,7 @@ func (s *Store) Admit(ctx context.Context, proposal skills.Proposal) error {
 		return err
 	}
 	defer release()
-	content, exists, err := readSkill(root, s.activeDir(proposal.Name))
+	content, exists, err := readSkill(ctx, root, s.activeDir(proposal.Name))
 	if err != nil {
 		return err
 	}

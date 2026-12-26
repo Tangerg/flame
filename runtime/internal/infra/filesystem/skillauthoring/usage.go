@@ -7,11 +7,8 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"time"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
@@ -89,7 +86,7 @@ func (s *Store) ArchiveIdle(ctx context.Context, now time.Time, inactiveSince ti
 	}
 	var archived []string
 	for _, name := range names {
-		content, found, err := readSkill(root, name)
+		content, found, err := readSkill(ctx, root, name)
 		if err != nil {
 			return archived, err
 		}
@@ -134,47 +131,15 @@ func activeSkillNames(ctx context.Context, root *os.Root) ([]string, error) {
 	return active, err
 }
 
-func readUsageFile(ctx context.Context, root *os.Root) ([]byte, bool, error) {
-	file, opened, err := filesystem.OpenFileAt(root, usageFile, maxUsageMetadataBytes)
+func readUsage(ctx context.Context, root *os.Root) (map[string]usageRecord, error) {
+	data, err := filesystem.In(root, usageFile).Read(ctx, maxUsageMetadataBytes)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return nil, false, nil
-	case errors.Is(err, filesystem.ErrNotRegular):
-		return nil, false, fmt.Errorf("skillauthoring: usage metadata admission: %w", err)
-	case errors.Is(err, filesystem.ErrFileTooLarge):
-		return nil, false, fmt.Errorf("%w: metadata admission: %w", skills.ErrUsageTooLarge, err)
-	case err != nil:
-		return nil, false, fmt.Errorf("skillauthoring: open usage: %w", err)
-	}
-	contextReader, err := capture.NewReader(ctx, file)
-	if err != nil {
-		return nil, false, errors.Join(err, file.Close())
-	}
-	data, readErr := io.ReadAll(io.LimitReader(contextReader, maxUsageMetadataBytes+1))
-	verifyErr := filesystem.VerifyAtVersion(file, opened, root, usageFile)
-	closeErr := file.Close()
-	if readErr != nil || closeErr != nil {
-		return nil, false, fmt.Errorf("skillauthoring: read usage: %w", errors.Join(readErr, verifyErr, closeErr))
-	}
-	if len(data) > maxUsageMetadataBytes {
-		return nil, false, fmt.Errorf("%w: exceeds %d bytes", skills.ErrUsageTooLarge, maxUsageMetadataBytes)
-	}
-	if verifyErr != nil {
-		return nil, false, fmt.Errorf("skillauthoring: read usage: %w", verifyErr)
-	}
-	return data, true, nil
-}
-
-func readUsage(ctx context.Context, root *os.Root) (map[string]usageRecord, error) {
-	if err := contextError(ctx, "read skill usage"); err != nil {
-		return nil, err
-	}
-	data, present, err := readUsageFile(ctx, root)
-	if err != nil {
-		return nil, err
-	}
-	if !present {
 		return map[string]usageRecord{}, nil
+	case errors.Is(err, filesystem.ErrFileTooLarge):
+		return nil, fmt.Errorf("%w: %w", skills.ErrUsageTooLarge, err)
+	case err != nil:
+		return nil, fmt.Errorf("skillauthoring: read usage: %w", err)
 	}
 	var usage map[string]usageRecord
 	if err := json.Unmarshal(data, &usage, json.RejectUnknownMembers(true)); err != nil {

@@ -9,6 +9,8 @@ import (
 	"syscall"
 )
 
+var ErrAbsolutePathRequired = errors.New("filesystem: absolute path required")
+
 const resolveOperation = "resolve"
 
 // MaxSymlinks matches Linux MAXSYMLINKS so in-process resolution refuses
@@ -33,6 +35,29 @@ func absolute(root, path string) (string, error) {
 	}
 	// Cleaning before following symlinks changes what a subsequent .. names.
 	return root + string(filepath.Separator) + path, nil
+}
+
+// CanonicalPath is the physical spelling of an absolute path.
+func CanonicalPath(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", ErrAbsolutePathRequired
+	}
+	return ResolvePath("", path)
+}
+
+// CanonicalDirectory is the physical path of a directory that exists.
+func CanonicalDirectory(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", ErrAbsolutePathRequired
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", ErrNotDirectory
+	}
+	return CanonicalPath(path)
 }
 
 func ResolvePath(root, path string) (string, error) {

@@ -17,7 +17,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -55,7 +55,7 @@ func openTaskWriter(ctx context.Context, dataDirectory, executable string, git t
 }
 
 func joinLease(ctx context.Context, directory string) error {
-	lease, err := filesystem.AcquireDirectoryLease(ctx, directory)
+	lease, err := filesystem.At(directory).Lease(ctx)
 	if err != nil {
 		return err
 	}
@@ -96,11 +96,12 @@ func (w *taskWriter) run(ctx context.Context, request taskWriteRequest) (err err
 	}
 	command := exec.Command(w.executable, w.directory, w.git.Command.Path())
 	command.Env = w.git.Command.Environment()
-	lease, err := retainTaskWriterDirectory(command, w.directory)
+	detachTaskWriter(command)
+	lease, err := filesystem.At(w.directory).LeaseTo(command)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, lease.Close()) }()
+	defer func() { err = errors.Join(err, lease.Release()) }()
 	input, err := command.StdinPipe()
 	if err != nil {
 		return err
@@ -376,7 +377,7 @@ func (r checkoutRemoval) requireClean(ctx context.Context, git taskGit) error {
 	} else if err != nil {
 		return err
 	}
-	id, err := repository.DirectoryID(r.Checkout)
+	id, err := directoryid.Of(r.Checkout)
 	if err != nil || id != r.WorkspaceID {
 		return work.ErrTaskWorktreeChanged
 	}

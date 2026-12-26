@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/frame/sdk/go"
@@ -180,7 +181,7 @@ func (a *agentDocScan) admit(root, path, content string, size int, scope workspa
 	}
 	a.seen[path] = struct{}{}
 	a.rawBytes += size
-	id, err := repository.DirectoryID(root)
+	id, err := directoryid.Of(root)
 	if err != nil {
 		return err
 	}

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -36,16 +35,16 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, 
 	scope.directories = &directoryTrail{root: handle}
 	defer func() { err = errors.Join(err, scope.directories.Close()) }()
 	name := rootPath(scope.physical)
-	directory, info, err := filesystem.OpenDirectoryAt(handle, name)
+	directory, err := filesystem.In(handle, name).OpenDirectory()
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory page: %w", err)
 	}
 	defer func() { err = errors.Join(err, directory.Close()) }()
-	result, err := scope.readPage(ctx, b.repository(ctx), directory, plan, fileVersion(name, info))
+	result, err := scope.readPage(ctx, b.repository(ctx), directory, plan, fileVersion(name, directory.Info()))
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
-	if err := filesystem.VerifyAtVersion(directory, info, handle, name); err != nil {
+	if err := directory.Verify(); err != nil {
 		if errors.Is(err, filesystem.ErrChanged) {
 			return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %w", workspaceapp.ErrWorkspaceChanged, err)
 		}
@@ -60,7 +59,7 @@ const (
 	directoryScanPerItem = 4
 )
 
-func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, stamp string) (workspaceapp.DirectoryPage, error) {
+func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *filesystem.File, plan workspaceapp.DirectoryListPlan, stamp string) (workspaceapp.DirectoryPage, error) {
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
 	digest := sha256.New()
 	digest.Write([]byte(stamp))
@@ -144,7 +143,7 @@ func compareDirectoryChildren(left, right directoryChild) int {
 	return cmp.Compare(left.name, right.name)
 }
 
-func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory *os.File, position *workspaceapp.DirectoryPosition, size int, digest io.Writer) ([]directoryChild, error) {
+func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory *filesystem.File, position *workspaceapp.DirectoryPosition, size int, digest io.Writer) ([]directoryChild, error) {
 	var after directoryChild
 	if position != nil {
 		after = newDirectoryChild(position.Name, position.Directory)

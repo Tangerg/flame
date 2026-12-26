@@ -296,7 +296,7 @@ func resolveLocalDirectory(cmd *cobra.Command) (string, error) {
 	}
 	directory, err := canonicalWorkspacePath(cwd)
 	if err == nil {
-		directory, err = (filesystem.DirectoryResolver{}).ResolveExistingDir(directory)
+		directory, err = filesystem.CanonicalDirectory(directory)
 	}
 	if err != nil {
 		return "", fmt.Errorf("could not use the folder %s: %w", cwd, localfile.Unusable(err))

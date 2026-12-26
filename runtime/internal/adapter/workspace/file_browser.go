@@ -104,11 +104,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	if !filepath.IsLocal(relative) || insideGitMetadata(filepath.ToSlash(relative)) {
 		return workspaceapp.FileReadResult{}, workspaceapp.ErrPathOutsideRoot
 	}
-	file, opened, err := filesystem.OpenFileAt(
-		rootHandle,
-		relative,
-		workspaceapp.MaxFileReadSourceBytes,
-	)
+	file, err := filesystem.In(rootHandle, relative).Open(workspaceapp.MaxFileReadSourceBytes)
 	if err != nil {
 		return workspaceapp.FileReadResult{}, openFailure(err)
 	}
@@ -117,21 +113,17 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	}()
 
 	name := filepath.ToSlash(relative)
-	version := fileVersion(name, opened)
+	version := fileVersion(name, file.Info())
 	if input.Version != "" && input.Version != version {
 		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
 	}
-	result := workspaceapp.FileReadResult{Path: name, Size: opened.Size(), Version: version}
+	result := workspaceapp.FileReadResult{Path: name, Size: file.Info().Size(), Version: version}
 	switch input.Mode {
 	case workspaceapp.ReadRaw:
-		result.Raw = make([]byte, opened.Size())
-		if _, err := io.ReadFull(file, result.Raw); err != nil {
-			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
-			}
-			return workspaceapp.FileReadResult{}, err
+		if result.Raw, err = file.ReadAll(ctx); err != nil {
+			return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: read %s: %w", input.Path, err)
 		}
-		result.End = opened.Size()
+		result.End = int64(len(result.Raw))
 	case workspaceapp.ReadText:
 		digest := sha256.New()
 		err := scanFileWindow(ctx, io.TeeReader(file, digest), input, &result)
@@ -146,7 +138,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	if err := ctx.Err(); err != nil {
 		return workspaceapp.FileReadResult{}, err
 	}
-	if err := filesystem.VerifyAtVersion(file, opened, rootHandle, relative); err != nil {
+	if err := file.Verify(); err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
 	}
 	verified, err := filepath.EvalSymlinks(path)

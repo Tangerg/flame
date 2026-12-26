@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/management"
 	"github.com/Tangerg/flame/sdk/go/errkind"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/samber/lo"
@@ -16,10 +17,6 @@ import (
 var ErrWorkspaceUnavailable = errkind.New("memory: workspace is unavailable")
 
 var ErrInvalidInput = errkind.New("memory: invalid input")
-
-type RootResolver interface {
-	ResolveExistingDir(cwd string) (string, error)
-}
 
 type Store interface {
 	Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error)
@@ -32,13 +29,11 @@ type Store interface {
 
 type Config struct {
 	Store Store
-	Roots RootResolver
 	Now   func() time.Time
 }
 
 type Coordinator struct {
 	store Store
-	roots RootResolver
 	now   func() time.Time
 }
 
@@ -46,14 +41,11 @@ func New(cfg Config) (*Coordinator, error) {
 	if lo.IsNil(cfg.Store) {
 		return nil, errors.New("agentmemory: review store is required")
 	}
-	if lo.IsNil(cfg.Roots) {
-		return nil, errors.New("agentmemory: workspace resolver is required")
-	}
 	now := cfg.Now
 	if now == nil {
 		now = time.Now
 	}
-	return &Coordinator{store: cfg.Store, roots: cfg.Roots, now: now}, nil
+	return &Coordinator{store: cfg.Store, now: now}, nil
 }
 
 func (c *Coordinator) Item(ctx context.Context, scope agentmemory.Scope, location Location, id string) (agentmemory.Item, error) {
@@ -129,7 +121,7 @@ func (c *Coordinator) project(scope agentmemory.Scope, location Location) (strin
 	if scope == agentmemory.ScopeUser {
 		return "", nil
 	}
-	project, err := ProjectTarget(c.roots, location)
+	project, err := location.ProjectTarget()
 	if err != nil {
 		return "", err
 	}
@@ -148,14 +140,14 @@ type Location struct {
 
 // ProjectTarget keys project-scoped memory by the Flame Project when present, so a
 // directory's memories never reach a Project that happens to share it.
-func ProjectTarget(roots RootResolver, location Location) (string, error) {
-	if location.Project != "" {
-		if _, err := identity.ParseProject(location.Project); err != nil {
+func (l Location) ProjectTarget() (string, error) {
+	if l.Project != "" {
+		if _, err := identity.ParseProject(l.Project); err != nil {
 			return "", ErrInvalidInput.Wrap(err)
 		}
-		return location.Project, nil
+		return l.Project, nil
 	}
-	project, err := roots.ResolveExistingDir(location.CWD)
+	project, err := filesystem.CanonicalDirectory(l.CWD)
 	if err != nil {
 		return "", ErrWorkspaceUnavailable.Wrap(err)
 	}

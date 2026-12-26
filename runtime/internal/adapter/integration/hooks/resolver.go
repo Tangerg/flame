@@ -9,6 +9,7 @@ import (
 
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
@@ -102,11 +103,11 @@ func (r *Resolver) repository(ctx context.Context, cwd string) (apphooks.Inspect
 	if err != nil {
 		return empty, fmt.Errorf("hooks: locate repository root: %w", err)
 	}
-	rootID, err := repository.DirectoryID(root)
+	rootID, err := directoryid.Of(root)
 	if err != nil {
 		return empty, err
 	}
-	id, err := repository.DirectoryID(cwd)
+	id, err := directoryid.Of(cwd)
 	if err != nil {
 		return empty, err
 	}
@@ -159,6 +160,10 @@ func (r *Resolver) discover(ctx context.Context, cwd string, provider Provider, 
 }
 
 func sourceVersion(root, path string) (string, error) {
+	found, err := filesystem.At(path).Stat()
+	if err != nil {
+		return "", err
+	}
 	canonical, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", err
@@ -167,17 +172,14 @@ func sourceVersion(root, path string) (string, error) {
 	if err != nil || !filepath.IsLocal(relative) {
 		return "", apphooks.ErrNoAuthority
 	}
-	handle, opened, err := filesystem.OpenFile(canonical, hook.MaxConfigurationFileBytes)
+	file, err := filesystem.At(canonical).Expect(found).Open(hook.MaxConfigurationFileBytes)
 	if err != nil {
 		return "", err
 	}
-	defer handle.Close()
-	id, err := filesystem.FileID(handle)
+	defer file.Close()
+	id, err := file.ID()
 	if err != nil {
 		return "", err
 	}
-	if err := filesystem.VerifyPathVersion(handle, opened, path); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%q:%s:%d:%d", canonical, id, opened.ModTime().UnixNano(), opened.Size()), nil
+	return fmt.Sprintf("%q:%s:%d:%d", canonical, id, file.Info().ModTime().UnixNano(), file.Info().Size()), nil
 }

@@ -6,7 +6,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
@@ -48,7 +48,7 @@ func Discover(ctx context.Context, directories []string) (Discovery, error) {
 		if err := context.Cause(ctx); err != nil {
 			return Discovery{}, err
 		}
-		scan.scanRoot(directory)
+		scan.scanRoot(ctx, directory)
 	}
 	if err := context.Cause(ctx); err != nil {
 		return Discovery{}, err
@@ -62,7 +62,7 @@ type directoryDiscovery struct {
 	seenPlugins  map[string]struct{}
 }
 
-func (d *directoryDiscovery) scanRoot(configured string) {
+func (d *directoryDiscovery) scanRoot(ctx context.Context, configured string) {
 	root, err := canonicalDirectory(configured)
 	if errors.Is(err, fs.ErrNotExist) {
 		return
@@ -76,44 +76,21 @@ func (d *directoryDiscovery) scanRoot(configured string) {
 		return
 	}
 	d.scannedRoots[rootKey] = struct{}{}
-	entries, err := readDirectoryEntries(root)
+	entries, more, err := filesystem.At(root).List(maxPluginDirectoryEntries)
+	if err == nil && more {
+		err = fmt.Errorf("it has more than %d entries", maxPluginDirectoryEntries)
+	}
 	if err != nil {
-		d.result.Issues = append(d.result.Issues, err)
+		d.result.Issues = append(d.result.Issues, fmt.Errorf("could not list the plugin folder %s: %w", root, localfile.Unusable(err)))
 		return
 	}
-	d.discover(root)
+	d.discover(ctx, root)
 	for _, entry := range entries {
-		d.discoverChild(root, entry)
+		d.discoverChild(ctx, root, entry)
 	}
 }
 
-func readDirectoryEntries(root string) (_ []os.DirEntry, err error) {
-	directory, _, err := filesystem.OpenDirectory(root)
-	if err != nil {
-		return nil, fmt.Errorf("open plugin directory %q: %w", root, err)
-	}
-	defer func() {
-		if closeErr := directory.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close plugin directory %q: %w", root, closeErr))
-		}
-	}()
-	entries, err := directory.ReadDir(maxPluginDirectoryEntries + 1)
-	if errors.Is(err, io.EOF) {
-		err = nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read plugin directory %q: %w", root, err)
-	}
-	if len(entries) > maxPluginDirectoryEntries {
-		return nil, fmt.Errorf("plugin directory %q has more than %d entries", root, maxPluginDirectoryEntries)
-	}
-	slices.SortFunc(entries, func(left, right os.DirEntry) int {
-		return strings.Compare(left.Name(), right.Name())
-	})
-	return entries, nil
-}
-
-func (d *directoryDiscovery) discoverChild(root string, entry os.DirEntry) {
+func (d *directoryDiscovery) discoverChild(ctx context.Context, root string, entry os.DirEntry) {
 	if !entry.IsDir() && entry.Type()&os.ModeSymlink == 0 {
 		return
 	}
@@ -123,16 +100,16 @@ func (d *directoryDiscovery) discoverChild(root string, entry os.DirEntry) {
 		d.result.Issues = append(d.result.Issues, fmt.Errorf("resolve plugin directory %q: %w", path, err))
 		return
 	}
-	d.discover(directory)
+	d.discover(ctx, directory)
 }
 
-func (d *directoryDiscovery) discover(directory string) {
+func (d *directoryDiscovery) discover(ctx context.Context, directory string) {
 	key := pathKey(directory)
 	if _, duplicate := d.seenPlugins[key]; duplicate {
 		return
 	}
 	d.seenPlugins[key] = struct{}{}
-	plugin, ok, err := readPlugin(directory)
+	plugin, ok, err := readPlugin(ctx, directory)
 	if err != nil {
 		d.result.Issues = append(d.result.Issues, err)
 		return
@@ -155,7 +132,7 @@ func canonicalDirectory(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return (filesystem.DirectoryResolver{}).ResolveExistingDir(canonical)
+	return filesystem.CanonicalDirectory(canonical)
 }
 
 func pathKey(path string) string {
@@ -198,47 +175,14 @@ func commandTimeout(name string, value jsontext.Value) (time.Duration, error) {
 	return time.Duration(seconds) * time.Second, nil
 }
 
-func readPlugin(directory string) (extensions.Plugin, bool, error) {
+func readPlugin(ctx context.Context, directory string) (extensions.Plugin, bool, error) {
 	path := filepath.Join(directory, packagefile.ManifestName)
-	source, err := os.Stat(path)
+	encoded, err := filesystem.At(path).Read(ctx, maxManifestBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return extensions.Plugin{}, false, nil
 	}
 	if err != nil {
-		return extensions.Plugin{}, false, fmt.Errorf("inspect plugin manifest %q: %w", path, err)
-	}
-	if err := validateManifestSource(path, source); err != nil {
-		return extensions.Plugin{}, false, err
-	}
-	file, info, err := filesystem.OpenFileExpected(path, source, maxManifestBytes)
-	if err != nil {
-		switch {
-		case errors.Is(err, filesystem.ErrChanged):
-			return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q changed while it was being opened", path)
-		case errors.Is(err, filesystem.ErrNotRegular):
-			return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q is not a regular file", path)
-		case errors.Is(err, filesystem.ErrFileTooLarge):
-			return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q exceeds %d bytes", path, maxManifestBytes)
-		default:
-			return extensions.Plugin{}, false, fmt.Errorf("open plugin manifest %q: %w", path, err)
-		}
-	}
-	defer func() { _ = file.Close() }()
-	if err := validateManifestSource(path, info); err != nil {
-		return extensions.Plugin{}, false, err
-	}
-	encoded, err := io.ReadAll(io.LimitReader(file, maxManifestBytes+1))
-	if err != nil {
-		return extensions.Plugin{}, false, fmt.Errorf("read plugin manifest %q: %w", path, err)
-	}
-	if len(encoded) > maxManifestBytes {
-		return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q exceeds %d bytes", path, maxManifestBytes)
-	}
-	if err := filesystem.VerifyPathVersion(file, info, path); err != nil {
-		if errors.Is(err, filesystem.ErrChanged) {
-			return extensions.Plugin{}, false, fmt.Errorf("plugin manifest %q changed while it was being read", path)
-		}
-		return extensions.Plugin{}, false, fmt.Errorf("verify plugin manifest %q after reading: %w", path, err)
+		return extensions.Plugin{}, false, fmt.Errorf("could not read %s: %w", path, localfile.Unusable(err))
 	}
 	manifest, err := packagefile.ParseManifest(encoded)
 	if err != nil {
@@ -252,31 +196,21 @@ func readPlugin(directory string) (extensions.Plugin, bool, error) {
 	if err := json.Unmarshal(raw, &declared, json.RejectUnknownMembers(true)); err != nil {
 		return extensions.Plugin{}, false, fmt.Errorf("decode CLI extension in %q: %w", path, err)
 	}
-	plugin, err := compilePlugin(directory, path, manifest, declared)
+	plugin, err := compilePlugin(ctx, directory, path, manifest, declared)
 	if err != nil {
 		return extensions.Plugin{}, false, fmt.Errorf("validate CLI extension in %q: %w", path, err)
 	}
 	return plugin, true, nil
 }
 
-func validateManifestSource(path string, info os.FileInfo) error {
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("plugin manifest %q is not a regular file", path)
-	}
-	if info.Size() > maxManifestBytes {
-		return fmt.Errorf("plugin manifest %q exceeds %d bytes", path, maxManifestBytes)
-	}
-	return nil
-}
-
-func compilePlugin(directory, manifestPath string, manifest packagefile.Manifest, declared commandDeclaration) (extensions.Plugin, error) {
+func compilePlugin(ctx context.Context, directory, manifestPath string, manifest packagefile.Manifest, declared commandDeclaration) (extensions.Plugin, error) {
 	if declared.Protocol != commandProtocolVersion {
 		return extensions.Plugin{}, fmt.Errorf("CLI command protocol %d, want %d", declared.Protocol, commandProtocolVersion)
 	}
 	if len(declared.Commands) == 0 {
 		return extensions.Plugin{}, errors.New("commands must contain at least one command")
 	}
-	executable, workingDirectory, err := resolveEntry(directory, declared.Entry)
+	executable, workingDirectory, err := resolveEntry(ctx, directory, declared.Entry)
 	if err != nil {
 		return extensions.Plugin{}, err
 	}
@@ -290,7 +224,7 @@ func compilePlugin(directory, manifestPath string, manifest packagefile.Manifest
 	}, nil
 }
 
-func resolveEntry(directory, entry string) (executableSource, string, error) {
+func resolveEntry(ctx context.Context, directory, entry string) (executableSource, string, error) {
 	entry, expected, err := validateEntryPath(directory, entry)
 	if err != nil {
 		return executableSource{}, "", err
@@ -307,7 +241,7 @@ func resolveEntry(directory, entry string) (executableSource, string, error) {
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return executableSource{}, "", fmt.Errorf("entry %q escapes its plugin directory", entry)
 	}
-	source, err := captureExecutable(realDirectory, relative)
+	source, err := captureExecutable(ctx, realDirectory, relative)
 	if err != nil {
 		return executableSource{}, "", err
 	}
@@ -324,16 +258,6 @@ func validateEntryPath(directory, entry string) (string, string, error) {
 		return "", "", fmt.Errorf("entry %q contains unsafe path segments", entry)
 	}
 	return entry, expected, nil
-}
-
-func validateExecutable(entry string, info os.FileInfo) error {
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("entry %q is not a regular file", entry)
-	}
-	if runtime.GOOS != "windows" && info.Mode().Perm()&filesystem.ExecutableBits == 0 {
-		return fmt.Errorf("entry %q is not executable", entry)
-	}
-	return nil
 }
 
 func compileCommands(

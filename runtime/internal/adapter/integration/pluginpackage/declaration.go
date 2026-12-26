@@ -179,11 +179,7 @@ func readContract[T any](ctx context.Context, files packageFiles, name string, p
 // programs of the components are there.
 func checkFiles(ctx context.Context, files packageFiles, declaration plugin.Declaration) error {
 	if declaration.Backend != nil {
-		entry, err := files.open(ctx, declaration.Backend.Entry, maxPackageBytes)
-		if err == nil {
-			err = entry.Close()
-		}
-		if err != nil {
+		if err := files.check(declaration.Backend.Entry, maxPackageBytes); err != nil {
 			return fmt.Errorf("backend: %w", err)
 		}
 	}

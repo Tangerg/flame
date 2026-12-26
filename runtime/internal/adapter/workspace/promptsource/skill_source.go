@@ -5,14 +5,11 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -208,17 +205,10 @@ func (r *SkillSource) document(ctx context.Context, name string) (*skillspec.Ski
 	if err := skillSourceContextError(ctx, skillSourceLoad); err != nil {
 		return nil, nil, err
 	}
-	source, err := r.openSkillDocument(name)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			_, lookupErr := r.Lookup(ctx, name)
-			return nil, nil, errors.Join(err, lookupErr)
-		}
-		return nil, nil, err
-	}
-	content, err := readSkillDocument(ctx, name, source)
-	if cancelErr := skillSourceContextError(ctx, skillSourceLoad); cancelErr != nil {
-		return nil, nil, errors.Join(err, cancelErr)
+	content, err := r.readDocument(ctx, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		_, lookupErr := r.Lookup(ctx, name)
+		return nil, nil, errors.Join(err, lookupErr)
 	}
 	if err != nil {
 		return nil, nil, err
@@ -227,73 +217,20 @@ func (r *SkillSource) document(ctx context.Context, name string) (*skillspec.Ski
 	return skill, content, err
 }
 
-type openedSkillDocument struct {
-	root *os.Root
-	file *os.File
-	info os.FileInfo
-	path string
-}
-
-func (o *openedSkillDocument) close() error {
-	return errors.Join(o.file.Close(), o.root.Close())
-}
-
-func (r *SkillSource) openSkillDocument(name string) (*openedSkillDocument, error) {
+func (r *SkillSource) readDocument(ctx context.Context, name string) (_ []byte, err error) {
 	root, err := r.openRoot()
 	if err != nil {
 		return nil, fmt.Errorf("runtime skill source: open %q: %w", r.root, err)
 	}
-	path := filepath.Join(name, skillspec.SkillFile)
-	file, info, openErr := filesystem.OpenFileAt(root, path, domainskills.MaxAuthoredSkillDocumentBytes)
-	if openErr != nil {
-		if closeErr := root.Close(); closeErr != nil {
-			return nil, fmt.Errorf("runtime skill source: open %q: %w", name, errors.Join(openErr, closeErr))
-		}
-		switch {
-		case errors.Is(openErr, filesystem.ErrNotRegular):
-			return nil, fmt.Errorf("%w %q: document admission: %w", skillspec.ErrInvalidSkill, name, openErr)
-		case errors.Is(openErr, filesystem.ErrFileTooLarge):
-			return nil, fmt.Errorf(
-				"%w: %q document admission: %w",
-				domainskills.ErrDocumentTooLarge,
-				name,
-				openErr,
-			)
-		default:
-			return nil, fmt.Errorf("runtime skill source: open %q: %w", name, openErr)
-		}
-	}
-	return &openedSkillDocument{root: root, file: file, info: info, path: path}, nil
-}
-
-func readSkillDocument(ctx context.Context, name string, source *openedSkillDocument) ([]byte, error) {
-	contextReader, err := capture.NewReader(ctx, source.file)
-	if err != nil {
-		return nil, errors.Join(err, source.close())
-	}
-	content, readErr := io.ReadAll(io.LimitReader(
-		contextReader,
-		domainskills.MaxAuthoredSkillDocumentBytes+1,
-	))
-	verifyErr := filesystem.VerifyAtVersion(source.file, source.info, source.root, source.path)
-	closeErr := source.close()
-	if readErr != nil || closeErr != nil {
-		return nil, fmt.Errorf(
-			"runtime skill source: read %q: %w",
-			name,
-			errors.Join(readErr, verifyErr, closeErr),
-		)
-	}
-	if len(content) > domainskills.MaxAuthoredSkillDocumentBytes {
-		return nil, fmt.Errorf(
-			"%w: %q exceeds %d bytes",
-			domainskills.ErrDocumentTooLarge,
-			name,
-			domainskills.MaxAuthoredSkillDocumentBytes,
-		)
-	}
-	if verifyErr != nil {
-		return nil, fmt.Errorf("runtime skill source: read %q: %w", name, verifyErr)
+	defer func() { err = errors.Join(err, root.Close()) }()
+	content, err := filesystem.In(root, filepath.Join(name, skillspec.SkillFile)).Read(ctx, domainskills.MaxAuthoredSkillDocumentBytes)
+	switch {
+	case errors.Is(err, filesystem.ErrNotRegular):
+		return nil, fmt.Errorf("%w %q: %w", skillspec.ErrInvalidSkill, name, err)
+	case errors.Is(err, filesystem.ErrFileTooLarge):
+		return nil, fmt.Errorf("%w: %q: %w", domainskills.ErrDocumentTooLarge, name, err)
+	case err != nil:
+		return nil, fmt.Errorf("runtime skill source: read %q: %w", name, err)
 	}
 	return content, nil
 }
@@ -344,19 +281,11 @@ func (r *SkillSource) directoryEntries(ctx context.Context) ([]fs.DirEntry, erro
 	if err != nil {
 		return nil, fmt.Errorf("runtime skill source: open %q: %w", r.root, err)
 	}
-	directory, _, err := filesystem.OpenDirectoryAt(root, ".")
-	if err != nil {
-		return nil, errors.Join(err, root.Close())
+	entries, more, err := filesystem.In(root, ".").List(domainskills.MaxSkillDirectoryEntries)
+	if err := errors.Join(err, root.Close()); err != nil {
+		return nil, fmt.Errorf("runtime skill source: list %q: %w", r.root, err)
 	}
-	entries, readErr := directory.ReadDir(domainskills.MaxSkillDirectoryEntries + 1)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	closeErr := errors.Join(directory.Close(), root.Close())
-	if readErr != nil || closeErr != nil {
-		return nil, fmt.Errorf("runtime skill source: list %q: %w", r.root, errors.Join(readErr, closeErr))
-	}
-	if len(entries) > domainskills.MaxSkillDirectoryEntries {
+	if more {
 		return nil, fmt.Errorf(
 			"%w: source %q contains more than %d directory entries",
 			domainskills.ErrLibraryCapacity,

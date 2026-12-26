@@ -18,13 +18,10 @@ const (
 	recalledHeading = "Saved memories that may be relevant to this message. They can be out of date; the conversation and workspace take precedence."
 )
 
-type recaller struct {
-	read  *coordination.ReadModel
-	roots coordination.RootResolver
-}
+type recaller struct{ read *coordination.ReadModel }
 
 func (r recaller) contribute(ctx context.Context, request pluginsdk.RunContextRequest) (pluginsdk.RunContext, error) {
-	project, err := coordination.ProjectTarget(r.roots, coordination.Location{CWD: request.Workspace, Project: request.Project})
+	project, err := coordination.Location{CWD: request.Workspace, Project: request.Project}.ProjectTarget()
 	if err != nil {
 		return pluginsdk.RunContext{}, pluginsdk.Refuse(err, classify)
 	}

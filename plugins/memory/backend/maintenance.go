@@ -22,7 +22,6 @@ import (
 type learner struct {
 	db         framesqlite.Database
 	store      store
-	roots      coordination.RootResolver
 	setup      backend.Setup
 	operations protocol.Source
 }
@@ -50,7 +49,7 @@ func (l learner) learn(ctx context.Context, sessionID string) error {
 	if err != nil || !found {
 		return err
 	}
-	project, err := coordination.ProjectTarget(l.roots, location)
+	project, err := location.ProjectTarget()
 	if err != nil {
 		return err
 	}

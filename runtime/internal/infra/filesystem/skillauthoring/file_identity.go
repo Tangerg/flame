@@ -18,11 +18,7 @@ func moveDirectoryID(root *os.Root, path string) (string, error) {
 	if !info.IsDir() {
 		return "", fmt.Errorf("%w: %q is not a directory", skills.ErrConflict, path)
 	}
-	directory, _, err := filesystem.OpenDirectoryAtExpected(root, path, info)
-	if err != nil {
-		return "", err
-	}
-	return closeWithFileID(directory)
+	return openedID(filesystem.In(root, path).Expect(info).OpenDirectory())
 }
 
 func documentFileID(root *os.Root, path string) (string, error) {
@@ -33,17 +29,13 @@ func documentFileID(root *os.Root, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	file, _, err := filesystem.OpenFileAtExpected(root, path, info, 0)
+	return openedID(filesystem.In(root, path).Expect(info).Open(filesystem.AnySize))
+}
+
+func openedID(file *filesystem.File, err error) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return closeWithFileID(file)
-}
-
-func closeWithFileID(file *os.File) (string, error) {
-	id, err := filesystem.FileID(file)
-	if err := errors.Join(err, file.Close()); err != nil {
-		return "", err
-	}
-	return id, nil
+	id, err := file.ID()
+	return id, errors.Join(err, file.Close())
 }

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -36,7 +36,7 @@ func (g taskGit) addCheckout(ctx context.Context, path string, record taskRecord
 		err = g.stampCustody(ctx, path, record.ID)
 	}
 	if err == nil {
-		record.WorkspaceID, err = repository.DirectoryID(path)
+		record.WorkspaceID, err = directoryid.Of(path)
 	}
 	if err != nil {
 		_, removeErr := g.value(ctx, record.CommonDir, "worktree", "remove", "--force", "--force", "--", path)
@@ -161,7 +161,7 @@ func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistrat
 	if err != nil {
 		return nil, err
 	}
-	id, err := repository.DirectoryID(t.path)
+	id, err := directoryid.Of(t.path)
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,3 @@
-//go:build aix || darwin || dragonfly || freebsd || linux || netbsd || openbsd || solaris || windows
-
 package filesystem_test
 
 import (
@@ -12,9 +10,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
-func TestDirectoryLeaseWaitReportsOriginalCancellation(t *testing.T) {
-	directory := t.TempDir()
-	owner, err := filesystem.TryDirectoryLease(directory)
+func TestLeaseWaitReportsOriginalCancellation(t *testing.T) {
+	directory := filesystem.At(t.TempDir())
+	owner, err := directory.TryLease()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +34,7 @@ func TestDirectoryLeaseWaitReportsOriginalCancellation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeoutCause(t.Context(), waitBudget, test.cause)
 			defer cancel()
-			borrowed, err := filesystem.AcquireDirectoryLease(ctx, directory)
+			borrowed, err := directory.Lease(ctx)
 			if borrowed != nil {
 				t.Fatal(errors.Join(errors.New("the waiter acquired the directory held by its owner"), borrowed.Release()))
 			}

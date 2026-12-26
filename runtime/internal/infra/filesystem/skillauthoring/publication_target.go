@@ -21,9 +21,9 @@ func (p publication) activeDocument() string {
 	return filepath.Join(p.proposal.Name, skillspec.SkillFile)
 }
 
-func (p publication) preimage() ([]byte, error) {
+func (p publication) preimage(ctx context.Context) ([]byte, error) {
 	name := p.proposal.Name
-	active, exists, err := readSkill(p.root, name)
+	active, exists, err := readSkill(ctx, p.root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (p publication) render(ctx context.Context, original []byte) ([]byte, fs.Fi
 }
 
 func (p publication) prepare(ctx context.Context) (publicationProof, error) {
-	original, err := p.preimage()
+	original, err := p.preimage(ctx)
 	if err != nil {
 		return publicationProof{}, err
 	}
@@ -116,10 +116,10 @@ func (p publication) placed(proof publicationProof) (bool, error) {
 }
 
 func (p publication) place(ctx context.Context, proof publicationProof) error {
-	if err := p.verifyStage(proof); err != nil {
+	if err := p.verifyStage(ctx, proof); err != nil {
 		return err
 	}
-	if _, err := p.preimage(); err != nil {
+	if _, err := p.preimage(ctx); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -135,7 +135,7 @@ func (p publication) place(ctx context.Context, proof publicationProof) error {
 	return nil
 }
 
-func (p publication) verifyStage(proof publicationProof) error {
+func (p publication) verifyStage(ctx context.Context, proof publicationProof) error {
 	directory := p.stagedDirectory()
 	id, err := documentFileID(p.root, filepath.Join(directory, skillspec.SkillFile))
 	if err != nil {
@@ -144,7 +144,7 @@ func (p publication) verifyStage(proof publicationProof) error {
 	if id != proof.FileID {
 		return skills.ErrPublicationUnconfirmed
 	}
-	content, found, err := readSkill(p.root, directory)
+	content, found, err := readSkill(ctx, p.root, directory)
 	if err != nil {
 		return err
 	}

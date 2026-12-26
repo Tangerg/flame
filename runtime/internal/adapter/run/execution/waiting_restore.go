@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"os"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -136,7 +136,7 @@ func validateRestoreWorkspace(continuation runs.ExecutionContinuation) error {
 		return fmt.Errorf("%w: isolated workspaces are not restorable after executor loss", runs.ErrExecutorStateLost)
 	}
 	path := continuation.Session.Workspace().Path()
-	id, err := repository.DirectoryID(path)
+	id, err := directoryid.Of(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("%w: restore workspace %q: %w", runs.ErrExecutorStateLost, path, err)

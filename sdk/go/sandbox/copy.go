@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -26,7 +23,6 @@ const (
 	maxWorkspaceCopyBytes     = 512 << 20
 	maxWorkspaceCopyFileBytes = 128 << 20
 	maxWorkspaceCopyEntries   = 100_000
-	workspaceCopyBufferBytes  = 64 << 10
 )
 
 func copyTree(ctx context.Context, source, destination string) error {
@@ -66,12 +62,7 @@ func copyTree(ctx context.Context, source, destination string) error {
 	}
 	defer func() { _ = destinationRoot.Close() }()
 
-	copier := treeCopier{
-		source:      sourceRoot,
-		destination: destinationRoot,
-		buffer:      make([]byte, workspaceCopyBufferBytes),
-		maxEntries:  maxWorkspaceCopyEntries,
-	}
+	copier := treeCopier{source: sourceRoot, destination: destinationRoot}
 	if err := copier.copyDirectory(ctx, ".", sourceInfo); err != nil {
 		return err
 	}
@@ -123,71 +114,38 @@ type directoryMode struct {
 type treeCopier struct {
 	source      *os.Root
 	destination *os.Root
-	buffer      []byte
 	directories []directoryMode
-	maxEntries  int
 	entries     int
 	totalBytes  int64
 }
 
-func (t *treeCopier) copyDirectory(ctx context.Context, name string, expected fs.FileInfo) error {
+func (t *treeCopier) copyDirectory(ctx context.Context, name string, expected fs.FileInfo) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	entries, opened, err := t.readSourceDirectory(name, expected)
+	portableName := filepath.ToSlash(name)
+	directory, err := filesystem.In(t.source, name).Expect(expected).OpenDirectory()
 	if err != nil {
-		return err
+		return fmt.Errorf("open source directory %q: %w", portableName, err)
 	}
+	defer func() { err = errors.Join(err, directory.Close()) }()
+	entries, more, err := directory.List(maxWorkspaceCopyEntries - t.entries)
+	if err != nil {
+		return fmt.Errorf("read source directory %q: %w", portableName, err)
+	}
+	if more {
+		return fmt.Errorf("workspace has more than %d entries", maxWorkspaceCopyEntries)
+	}
+	t.entries += len(entries)
 	for _, entry := range entries {
 		if err := t.copyEntry(ctx, filepath.Join(name, entry.Name()), entry); err != nil {
 			return err
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return err
+	if err := directory.Verify(); err != nil {
+		return fmt.Errorf("copy source directory %q: %w", portableName, err)
 	}
-	return t.verifySourceDirectory(name, opened)
-}
-
-func (t *treeCopier) readSourceDirectory(
-	name string,
-	expected fs.FileInfo,
-) (_ []os.DirEntry, _ os.FileInfo, err error) {
-	remaining := t.maxEntries - t.entries
-	if remaining < 0 {
-		return nil, nil, fmt.Errorf("workspace has more than %d entries", t.maxEntries)
-	}
-	directory, opened, err := filesystem.OpenDirectoryAtExpected(t.source, name, expected)
-	if err != nil {
-		return nil, nil, fmt.Errorf("open source directory %q: %w", filepath.ToSlash(name), err)
-	}
-	defer func() {
-		if closeErr := directory.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close source directory %q: %w", filepath.ToSlash(name), closeErr))
-		}
-	}()
-	entries, readErr := directory.ReadDir(remaining + 1)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	if readErr != nil {
-		return nil, nil, fmt.Errorf("read source directory %q: %w", filepath.ToSlash(name), readErr)
-	}
-	if len(entries) > remaining {
-		return nil, nil, fmt.Errorf("workspace has more than %d entries", t.maxEntries)
-	}
-	after, err := directory.Stat()
-	if err != nil {
-		return nil, nil, fmt.Errorf("stat source directory %q after reading: %w", filepath.ToSlash(name), err)
-	}
-	if !filesystem.SameVersion(opened, after) {
-		return nil, nil, fmt.Errorf("source directory %q changed while it was being read", filepath.ToSlash(name))
-	}
-	t.entries += len(entries)
-	slices.SortFunc(entries, func(left, right os.DirEntry) int {
-		return strings.Compare(left.Name(), right.Name())
-	})
-	return entries, after, nil
+	return nil
 }
 
 func (t *treeCopier) copyEntry(ctx context.Context, name string, entry fs.DirEntry) error {
@@ -222,14 +180,9 @@ func (t *treeCopier) copyEntry(ctx context.Context, name string, entry fs.DirEnt
 	}
 }
 
-func (t *treeCopier) copyFile(
-	ctx context.Context,
-	portableName string,
-	localName string,
-	info fs.FileInfo,
-) error {
+func (t *treeCopier) copyFile(ctx context.Context, portableName, localName string, info fs.FileInfo) (err error) {
 	size := info.Size()
-	if size < 0 || size > maxWorkspaceCopyFileBytes {
+	if size > maxWorkspaceCopyFileBytes {
 		return fmt.Errorf("file %q is %d bytes; limit is %d", portableName, size, maxWorkspaceCopyFileBytes)
 	}
 	if size > maxWorkspaceCopyBytes-t.totalBytes {
@@ -237,58 +190,19 @@ func (t *treeCopier) copyFile(
 	}
 	t.totalBytes += size
 
-	source, openedInfo, err := filesystem.OpenFileAtExpected(t.source, localName, info, maxWorkspaceCopyFileBytes)
+	source, err := filesystem.In(t.source, localName).Expect(info).Open(maxWorkspaceCopyFileBytes)
 	if err != nil {
-		if errors.Is(err, filesystem.ErrChanged) || errors.Is(err, filesystem.ErrNotRegular) || errors.Is(err, filesystem.ErrFileTooLarge) {
-			return fmt.Errorf("source file %q changed before copy: %w", portableName, err)
-		}
 		return fmt.Errorf("open source file %q: %w", portableName, err)
 	}
-	if openedInfo.Size() != size {
-		closeErr := source.Close()
-		return fmt.Errorf(
-			"source file %q changed before copy: %w",
-			portableName,
-			errors.Join(errors.New("identity or size changed"), closeErr),
-		)
-	}
-	destination, err := t.destination.OpenFile(
-		localName,
-		os.O_WRONLY|os.O_CREATE|os.O_EXCL,
-		info.Mode().Perm(),
-	)
+	defer func() { err = errors.Join(err, source.Close()) }()
+	destination, err := t.destination.OpenFile(localName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 	if err != nil {
-		return fmt.Errorf("create destination file %q: %w", portableName, errors.Join(err, source.Close()))
+		return fmt.Errorf("create destination file %q: %w", portableName, err)
 	}
-
-	contextReader, err := capture.NewReader(ctx, source)
-	if err != nil {
-		return errors.Join(err, source.Close(), destination.Close())
-	}
-	reader := io.LimitReader(contextReader, size+1)
-	written, copyErr := io.CopyBuffer(writeOnly{writer: destination}, reader, t.buffer)
-	verifyErr := filesystem.VerifyAtVersion(source, openedInfo, t.source, localName)
-	closeErr := errors.Join(destination.Close(), source.Close())
-	if copyErr != nil || verifyErr != nil || closeErr != nil {
-		return fmt.Errorf(
-			"copy file %q: %w",
-			portableName,
-			errors.Join(copyErr, verifyErr, closeErr),
-		)
-	}
-	if written != size {
-		return fmt.Errorf("source file %q changed during copy: copied %d bytes, expected %d", portableName, written, size)
+	if err := errors.Join(source.CopyTo(ctx, destination), destination.Close()); err != nil {
+		return fmt.Errorf("copy file %q: %w", portableName, err)
 	}
 	return nil
-}
-
-// writeOnly hides the destination's io.ReaderFrom, which io.CopyBuffer would
-// otherwise use instead of the bounded buffer that caps this copy's memory and
-// keeps the cancelable reader observing the context between chunks.
-type writeOnly struct{ writer io.Writer }
-
-func (w writeOnly) Write(buffer []byte) (int, error) {
-	return w.writer.Write(buffer)
 }
 
 func (t *treeCopier) copySymlink(portableName, localName string, expected fs.FileInfo) error {
@@ -315,17 +229,6 @@ func (t *treeCopier) copySymlink(portableName, localName string, expected fs.Fil
 	}
 	if err := t.destination.Symlink(filepath.FromSlash(portableTarget), localName); err != nil {
 		return fmt.Errorf("create symlink %q: %w", portableName, err)
-	}
-	return nil
-}
-
-func (t *treeCopier) verifySourceDirectory(name string, expected fs.FileInfo) error {
-	current, err := t.source.Lstat(name)
-	if err != nil {
-		return fmt.Errorf("stat source directory %q after copy: %w", filepath.ToSlash(name), err)
-	}
-	if !filesystem.SameVersion(expected, current) {
-		return fmt.Errorf("source directory %q changed during copy", filepath.ToSlash(name))
 	}
 	return nil
 }

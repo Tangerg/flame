@@ -1,10 +1,12 @@
 package skillauthoring
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -43,16 +45,21 @@ func (r publicationRecord) validate() error {
 	return errors.New("skill publication: invalid retained publication record")
 }
 
+const maxReceiptBytes = 4 << 10
+
 type publicationReceipt struct {
 	root   *os.Root
 	review string
 }
 
-func (r publicationReceipt) load() (publicationRecord, bool, error) {
+func (r publicationReceipt) load(ctx context.Context) (publicationRecord, bool, error) {
 	var record publicationRecord
-	data, found, err := readBoundedFile(r.root, r.review)
-	if err != nil || !found {
-		return record, found, err
+	data, err := filesystem.In(r.root, r.review).Read(ctx, maxReceiptBytes)
+	if errors.Is(err, fs.ErrNotExist) {
+		return record, false, nil
+	}
+	if err != nil {
+		return record, false, fmt.Errorf("skill publication: read receipt: %w", err)
 	}
 	if err := json.Unmarshal(data, &record, json.RejectUnknownMembers(true)); err != nil {
 		return publicationRecord{}, false, fmt.Errorf("skill publication: decode receipt: %w", err)

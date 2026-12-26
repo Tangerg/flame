@@ -10,7 +10,7 @@ import (
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -26,7 +26,7 @@ func (Resolver) CanonicalPath(path string) (string, error) {
 }
 
 func (Resolver) ResolveExistingDir(path string) (string, error) {
-	resolved, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(path)
+	resolved, err := filesystem.CanonicalDirectory(path)
 	if err != nil {
 		return "", unavailableWorkspace(path, err)
 	}
@@ -123,7 +123,7 @@ func (r Resolver) Resolve(path string) (workspaceapp.Info, error) {
 		return workspace, nil
 	}
 
-	workspace.ID, err = repository.DirectoryID(cwd)
+	workspace.ID, err = directoryid.Of(cwd)
 	if err != nil {
 		return workspaceapp.Info{}, unavailableWorkspace(path, err)
 	}
@@ -135,7 +135,7 @@ func (r Resolver) Resolve(path string) (workspaceapp.Info, error) {
 		return workspace, nil
 	}
 	workspace.RepositoryRoot = filepath.Dir(marker)
-	workspace.RepositoryID, err = repository.DirectoryID(workspace.RepositoryRoot)
+	workspace.RepositoryID, err = directoryid.Of(workspace.RepositoryRoot)
 	if err != nil {
 		return workspaceapp.Info{}, unavailableWorkspace(workspace.RepositoryRoot, err)
 	}
@@ -147,7 +147,7 @@ func (r Resolver) Bind(path string) (session.Workspace, error) {
 	if err != nil {
 		return session.Workspace{}, err
 	}
-	id, err := repository.DirectoryID(resolved)
+	id, err := directoryid.Of(resolved)
 	if err != nil {
 		return session.Workspace{}, unavailableWorkspace(path, err)
 	}

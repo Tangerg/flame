@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
@@ -40,7 +40,7 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup str
 	if source != path {
 		return nil, work.ErrTaskWorktreeInput
 	}
-	sourceID, err := repository.DirectoryID(source)
+	sourceID, err := directoryid.Of(source)
 	if err != nil {
 		return nil, err
 	}

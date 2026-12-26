@@ -48,7 +48,7 @@ func (w Workspace) WorktreeRoot(ctx context.Context, dir string) (string, error)
 	if err != nil || worktree == nil {
 		return "", err
 	}
-	return (filesystem.DirectoryResolver{}).ResolveExistingDir(worktree.Root)
+	return filesystem.CanonicalDirectory(worktree.Root)
 }
 
 func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
@@ -70,7 +70,7 @@ func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) 
 	if listErr != nil {
 		return nil, listErr
 	}
-	root, err := (filesystem.DirectoryResolver{}).ResolveExistingDir(worktree.Root)
+	root, err := filesystem.CanonicalDirectory(worktree.Root)
 	if err != nil {
 		return nil, err
 	}

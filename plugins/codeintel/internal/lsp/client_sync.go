@@ -6,15 +6,12 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/frame/sdk/go"
@@ -156,10 +153,7 @@ func documentEnd(text []byte) Position {
 	return end
 }
 
-func readDocument(ctx context.Context, root *os.Root, path string) (_ []byte, err error) {
-	if cause := context.Cause(ctx); cause != nil {
-		return nil, cause
-	}
+func readDocument(ctx context.Context, root *os.Root, path string) ([]byte, error) {
 	if root == nil {
 		return nil, errors.New("lsp: workspace root is closed")
 	}
@@ -167,33 +161,14 @@ func readDocument(ctx context.Context, root *os.Root, path string) (_ []byte, er
 	if err != nil {
 		return nil, err
 	}
-	file, opened, err := filesystem.OpenFileAt(root, name, maxDocumentBytes)
-	if err != nil {
-		switch {
-		case errors.Is(err, filesystem.ErrNotRegular):
-			return nil, fmt.Errorf("%w: %w", errUnsupportedDocument, err)
-		case errors.Is(err, filesystem.ErrFileTooLarge):
-			return nil, fmt.Errorf("%w: %w", errDocumentTooLarge, err)
-		default:
-			return nil, err
-		}
-	}
-	defer func() {
-		err = errors.Join(err, file.Close())
-	}()
-	contextReader, err := capture.NewReader(ctx, file)
-	if err != nil {
+	content, err := filesystem.In(root, name).Read(ctx, maxDocumentBytes)
+	switch {
+	case errors.Is(err, filesystem.ErrNotRegular):
+		return nil, fmt.Errorf("%w: %w", errUnsupportedDocument, err)
+	case errors.Is(err, filesystem.ErrFileTooLarge):
+		return nil, fmt.Errorf("%w: %w", errDocumentTooLarge, err)
+	case err != nil:
 		return nil, err
-	}
-	content, err := io.ReadAll(io.LimitReader(contextReader, maxDocumentBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(content) > int(maxDocumentBytes) {
-		return nil, fmt.Errorf("%w: file grew while reading", errDocumentTooLarge)
-	}
-	if err := filesystem.VerifyAtVersion(file, opened, root, name); err != nil {
-		return nil, fmt.Errorf("lsp: verify document after reading: %w", err)
 	}
 	if !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0 {
 		return nil, errUnsupportedDocument

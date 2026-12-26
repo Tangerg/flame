@@ -104,18 +104,6 @@ var errCommandInputTooLarge = errors.New("hooks: command input too large")
 
 var errInvalidCommandInput = errors.New("hooks: invalid command input")
 
-func ValidateConfigurationFileSize(size int64) error {
-	if size < 0 || size > MaxConfigurationFileBytes {
-		return fmt.Errorf(
-			"%w: file uses %d bytes, maximum %d",
-			ErrConfigurationTooLarge,
-			size,
-			MaxConfigurationFileBytes,
-		)
-	}
-	return nil
-}
-
 func ValidateHooksPerFile(count int) error {
 	if count < 0 || count > maxHooksPerFile {
 		return fmt.Errorf(

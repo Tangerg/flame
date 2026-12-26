@@ -113,7 +113,7 @@ func (s *Store) requireBoundary(ctx context.Context, gitDir, cwd, runID string) 
 	if !present {
 		return ErrUnavailable
 	}
-	matches, err := repositoryMatchesWorkspace(gitDir, cwd)
+	matches, err := repositoryMatchesWorkspace(ctx, gitDir, cwd)
 	if err != nil {
 		return err
 	}

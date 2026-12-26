@@ -31,7 +31,7 @@ func run(ctx context.Context, data string, serve func(context.Context, string) e
 	if !filepath.IsAbs(data) {
 		return fmt.Errorf("backend: %s must be absolute", process.DataVariable)
 	}
-	lease, err := filesystem.AcquireDirectoryLease(ctx, data)
+	lease, err := filesystem.At(data).Lease(ctx)
 	if err != nil {
 		return err
 	}
