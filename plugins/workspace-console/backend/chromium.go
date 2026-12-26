@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/go-rod/rod/lib/cdp"
 	"github.com/go-rod/rod/lib/proto"
 )
@@ -134,7 +135,7 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 		"--no-first-run", "--no-default-browser-check", "--disable-background-networking",
 		"--disable-extensions", "--disable-sync", "--no-startup-window",
 	)
-	cmd.Env = childEnvironment()
+	cmd.Env = environment.Account(os.Environ())
 	cmd.ExtraFiles = []*os.File{commands, replies}
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Join(fmt.Errorf("start Chrome: %w", err), reader.Close(), input.Close())

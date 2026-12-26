@@ -11,7 +11,9 @@ plugin and is managed on the Plugins page.
 
 - A server's name and kind of connection are chosen once, when it is added.
 - Arguments are ordered and passed exactly as written, an empty one included.
-  Environment variables and HTTP headers are name/value sets.
+  Environment variables and HTTP headers are name/value sets. A program finds
+  its variables beside those of the user's account, such as `PATH`, the home
+  directory and the proxies. It sees no other variable of Runtime.
 - A stored value is never shown again. Each one stays until it is replaced or
   removed, and only for the exact recipient it was entered for: the same URL,
   or an unchanged launch. The arguments of a saved launch are not shown either,

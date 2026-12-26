@@ -31,6 +31,8 @@ application directory, such as `/Applications/ChatGPT.app` on macOS or
 | `desktop-environment` | Secret JSON object of selected display, D-Bus, XDG and locale variables; arbitrary environment overrides are refused. |
 
 The [launcher](backend/configuration.ts) builds a restricted child environment.
+A desktop variable that `desktop-environment` does not name comes from the login
+session of Runtime.
 Keep authentication in the selected account. Raw child diagnostics and secret
 configuration stay out of console output. For browser access, set up the
 official extension and native connector through the application first. The

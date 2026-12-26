@@ -13,6 +13,7 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
@@ -89,20 +90,13 @@ func placement(release plugin.Release, directory, data string) []string {
 	}
 }
 
-func environment(installation plugin.Installation, release plugin.Release, directory, data string) ([]string, error) {
+// environmentOf is sorted because a change of the order starts another process.
+func (r *Releases) environmentOf(installation plugin.Installation, release plugin.Release, directory, data string) ([]string, error) {
 	configured, err := installation.Environment(release)
 	if err != nil {
 		return nil, err
 	}
-	entries := placement(release, directory, data)
-	pathed := false
-	for key, value := range configured {
-		pathed = pathed || strings.EqualFold(key, "PATH")
-		entries = append(entries, key+"="+value)
-	}
-	if !pathed {
-		entries = append(entries, "PATH="+os.Getenv("PATH"))
-	}
+	entries := environment.With(environment.With(r.environment, configured...), placement(release, directory, data)...)
 	slices.Sort(entries)
 	return entries, nil
 }

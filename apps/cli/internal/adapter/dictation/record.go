@@ -15,12 +15,14 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 )
 
 const (
 	HelperArgument  = "--internal-dictation"
 	commandVariable = "FLAME_VOICE_COMMAND"
+	localeVariable  = "FLAME_VOICE_LOCALE"
 	recordingLimit  = 2 * time.Minute
 	finishLimit     = 15 * time.Second
 )
@@ -53,11 +55,9 @@ func Record(parent context.Context, finish <-chan struct{}, progress func(string
 	cmd.Cancel = func() error { return procgroup.Stop(cmd) }
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = filepath.Dir(path)
-	cmd.Env = []string{}
-	for _, key := range []string{"HOME", "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP", "SystemRoot", "USERPROFILE", "XDG_RUNTIME_DIR", "PULSE_SERVER", "FLAME_VOICE_LOCALE"} {
-		if value, ok := os.LookupEnv(key); ok {
-			cmd.Env = append(cmd.Env, key+"="+value)
-		}
+	cmd.Env = environment.Account(os.Environ())
+	if locale, chosen := os.LookupEnv(localeVariable); chosen {
+		cmd.Env = append(cmd.Env, localeVariable+"="+locale)
 	}
 	output := capture.NewWriter(authoring.MaxMessageTextBytes)
 	updates := recognitionUpdates{result: output, progress: progress}

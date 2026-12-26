@@ -3,7 +3,8 @@
 Enable the `flame.acp` plugin to open the **ACP sessions** workspace view. The
 OpenCode profile uses the absolute executable in the plugin settings or the
 OpenCode on the Runtime's PATH. Each agent uses its own provider configuration
-on the Runtime machine.
+on the Runtime machine. It sees the variables of the user's account, but no
+key that is set only in the environment of Runtime.
 
 For another ACP agent, install its executable on the Runtime machine and set
 the plugin's optional `agents` input. For example, install the pinned Pi

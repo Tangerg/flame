@@ -184,9 +184,7 @@ func TestCrashDuringACommandHelper(t *testing.T) {
 	cfg := testRuntimeConfigAt(t, home, os.Getenv(crashedCommandRunner))
 	cfg.approvalMode, cfg.defaultWorkspacePath = approval.ModeYolo, os.Getenv(crashedCommandWorkspace)
 	f := connectCallingModel(t, cfg, shellCall("printf reached > started; sleep 60", false))
-	f.session = f.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, f.api, f.workspace()), Title: "Interrupted command",
-	}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	f.openSession()
 	started := f.reached("started")
 	f.start()
 	started()

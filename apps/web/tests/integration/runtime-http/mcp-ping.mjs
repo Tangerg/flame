@@ -8,6 +8,8 @@ if (evidence?.startsWith("--record-launch=")) {
     evidence.slice("--record-launch=".length),
     JSON.stringify({
       args: process.argv.slice(3),
+      home: process.env.HOME,
+      key: process.env.FLAME_APIKEY,
       old: process.env.OLD_NAME,
       value: process.env.NEW_NAME,
       empty: process.env.EMPTY_NAME,

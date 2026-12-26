@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
@@ -55,6 +56,7 @@ func runHookCommand(ctx context.Context, req commandRequest) commandResult {
 	cctx, cancel := context.WithTimeout(ctx, req.Timeout)
 	defer cancel()
 	cmd := hookShellCommand(cctx, req.Command)
+	cmd.Env = environment.Account(os.Environ())
 	cmd.Stdin = bytes.NewReader(stdin)
 	if req.CWD != "" {
 		cmd.Dir = req.CWD

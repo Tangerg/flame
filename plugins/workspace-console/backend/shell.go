@@ -1,10 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+
+	"github.com/Tangerg/flame/sdk/go/environment"
 )
 
 // Restore the user's startup paths before loading their interactive profile.
@@ -42,10 +46,23 @@ else
 fi
 `
 
+func shellEnvironment() []string {
+	entries := environment.With(environment.Account(os.Environ()), "TERM=xterm-256color", "COLORTERM=truecolor")
+	if cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_CTYPE"), os.Getenv("LANG")) != "" {
+		return entries
+	}
+	// A service starts without a locale, but the screen reads UTF-8.
+	locale := "C.UTF-8"
+	if runtime.GOOS == "darwin" {
+		locale = "UTF-8"
+	}
+	return append(entries, "LC_CTYPE="+locale)
+}
+
 func shellCommand(shell, directory string) (*exec.Cmd, string, error) {
 	cmd := exec.Command(shell, "-i")
 	cmd.Dir = directory
-	cmd.Env = append(childEnvironment(), "TERM=xterm-256color", "COLORTERM=truecolor")
+	cmd.Env = shellEnvironment()
 	kind := filepath.Base(shell)
 	if kind != "zsh" && kind != "bash" {
 		return cmd, "", nil

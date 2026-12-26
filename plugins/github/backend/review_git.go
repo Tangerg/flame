@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 )
 
@@ -192,10 +193,10 @@ func runReviewGit(ctx context.Context, directory, authorization string, args ...
 	options := []string{"--literal-pathspecs", "-c", "core.hooksPath=" + os.DevNull, "-c", "http.followRedirects=false", "-c", "credential.helper=", "-c", "protocol.ext.allow=never", "-c", "core.quotePath=true"}
 	command := exec.CommandContext(ctx, "git", append(options, args...)...)
 	command.Dir = directory
-	command.Env = []string{
-		"PATH=" + os.Getenv("PATH"), "LC_ALL=C",
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_TERMINAL_PROMPT=0",
-	}
+	command.Env = environment.With(environment.Network(os.Environ()),
+		"PATH="+os.Getenv("PATH"), "LC_ALL=C",
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0",
+	)
 	if authorization != "" {
 		command.Env = append(command.Env, "GIT_CONFIG_COUNT=1",
 			"GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader", "GIT_CONFIG_VALUE_0="+authorization)

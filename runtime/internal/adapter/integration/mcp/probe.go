@@ -22,12 +22,12 @@ func (c *connections) probe(ctx context.Context, server mcpserver.Server) (mcpse
 		oauth = reusableOAuth(current.config, server, current.oauth)
 	}
 	c.mu.Unlock()
-	return probe(ctx, server, oauth)
+	return probe(ctx, server, c.environment, oauth)
 }
 
 // probe connects to a server as its own connection would and ends the session
 // again. An error means that the server was not asked.
-func probe(ctx context.Context, cfg mcpserver.Server, oauth auth.OAuthHandler) (mcpserver.ConnectionStatus, error) {
+func probe(ctx context.Context, cfg mcpserver.Server, host []string, oauth auth.OAuthHandler) (mcpserver.ConnectionStatus, error) {
 	ctx, span := tracer.Start(ctx, "mcp.probe",
 		trace.WithAttributes(telemetry.MCPServerKey.String(cfg.Name.String())))
 	defer span.End()
@@ -36,7 +36,7 @@ func probe(ctx context.Context, cfg mcpserver.Server, oauth auth.OAuthHandler) (
 
 	status := mcpserver.ConnectionStatus{Server: cfg.Name, State: mcpserver.ConnectionConnected}
 	step := mcpserver.FailureConnection
-	session, cleanupSession, err := dial(connecting, ctx, newClient(nil), cfg, oauth)
+	session, cleanupSession, err := dial(connecting, ctx, newClient(nil), cfg, host, oauth)
 	if err == nil {
 		defer func() {
 			if err := retireSession(session, cleanupSession); err != nil {

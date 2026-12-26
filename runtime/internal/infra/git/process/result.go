@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/Tangerg/frame/sdk/go"
 )
@@ -29,11 +30,14 @@ var (
 )
 
 type Executable struct {
-	path  string
-	lease string
+	path        string
+	environment []string
+	lease       string
 }
 
-func Resolve(ctx context.Context, name string) (Executable, error) {
+// Resolve finds Git. Its commands see the environment and what each of them
+// adds.
+func Resolve(ctx context.Context, name string, environment []string) (Executable, error) {
 	if name == "" {
 		return Executable{}, nil
 	}
@@ -48,17 +52,19 @@ func Resolve(ctx context.Context, name string) (Executable, error) {
 		return Executable{}, errors.New("git: executable must resolve to an absolute path")
 	}
 	if runtime.GOOS == "darwin" && path == appleGit {
-		path = developerGit(ctx)
+		path = developerGit(ctx, environment)
 	}
-	return Executable{path: path}, nil
+	return Executable{path: path, environment: withoutGit(environment)}, nil
 }
 
 const appleGit = "/usr/bin/git"
 
 // Apple's Git only starts the one of the selected developer tools. That takes
 // longer than most answers read here, and every comparison asks for many.
-func developerGit(ctx context.Context) string {
-	selected, err := exec.CommandContext(ctx, "/usr/bin/xcode-select", "--print-path").Output()
+func developerGit(ctx context.Context, environment []string) string {
+	command := exec.CommandContext(ctx, "/usr/bin/xcode-select", "--print-path")
+	command.Env = environment
+	selected, err := command.Output()
 	if err != nil {
 		return appleGit
 	}
@@ -70,6 +76,8 @@ func developerGit(ctx context.Context) string {
 }
 
 func (g Executable) Path() string { return g.path }
+
+func (g Executable) Environment() []string { return g.environment }
 
 // Leased returns Git whose commands each hold a lease of the directory.
 func (g Executable) Leased(directory string) Executable {
@@ -94,7 +102,7 @@ func (g Executable) Run(ctx context.Context, overrides []string, input io.Reader
 
 func (g Executable) gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, g.path, args...)
-	command.Env = environment(overrides...)
+	command.Env = environment.With(g.environment, overrides...)
 	command.WaitDelay = processWaitDelay
 	procgroup.Prepare(command)
 	command.Cancel = func() error { return procgroup.Stop(command) }

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/sourcegraph/jsonrpc2"
 )
@@ -35,6 +36,7 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	// CommandContext would kill a healthy server when the handshake ctx ends.
 	cmd := exec.Command(spec.Command, spec.Args...) //nolint:noctx
 	cmd.Dir = root
+	cmd.Env = environment.Account(os.Environ())
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
 	procgroup.Prepare(cmd)

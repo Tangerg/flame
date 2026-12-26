@@ -41,12 +41,12 @@ func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
 		Name: testsupport.ServerName("catalog"), Enabled: true, HandshakeMS: 5000,
 		Connection: mcpserver.HTTPConnection{URL: endpoint.URL},
 	}
-	status, err := probe(t.Context(), cfg, nil)
+	status, err := probe(t.Context(), cfg, nil, nil)
 	if err != nil || status.State != mcpserver.ConnectionFailed || status.Failure != mcpserver.FailureToolDiscovery || pages.Load() != 1 {
 		t.Fatalf("oversized catalog: pages = %d, status = %+v, error = %v", pages.Load(), status, err)
 	}
 	server.RemoveTools("tool0", "tool1")
-	if status, err := probe(t.Context(), cfg, nil); err != nil || status.State != mcpserver.ConnectionConnected || status.ToolCount != limit {
+	if status, err := probe(t.Context(), cfg, nil, nil); err != nil || status.State != mcpserver.ConnectionConnected || status.ToolCount != limit {
 		t.Fatalf("catalog at the limit: %+v, %v", status, err)
 	}
 }
@@ -70,7 +70,7 @@ func TestExternalToolCannotReissueAnIncompleteCall(t *testing.T) {
 				Connection: mcpserver.HTTPConnection{URL: endpoint.URL},
 			}
 			ctx := t.Context()
-			session, cleanup, err := dial(ctx, ctx, newClient(nil), cfg, nil)
+			session, cleanup, err := dial(ctx, ctx, newClient(nil), cfg, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

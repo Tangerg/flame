@@ -71,7 +71,7 @@ func TestCanceledProbeLeavesSharedOAuthRotationRunning(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	connect := func(ctx context.Context, ended chan<- error) {
-		status, err := probe(ctx, cfg, handler)
+		status, err := probe(ctx, cfg, nil, handler)
 		if err == nil && status.State != mcpserver.ConnectionConnected {
 			err = fmt.Errorf("probe ended as %+v", status)
 		}

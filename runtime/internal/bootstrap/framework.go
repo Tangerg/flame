@@ -108,7 +108,10 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime, publish 
 		return nil, err
 	}
 	lifetime.resources = append(lifetime.resources, content.Close)
-	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment, delivery.Contract().HasUnaryQuery, publish)
+	return pluginpackage.New(pluginpackage.Config{
+		Content: content, DataDirectory: filepath.Join(pluginsDirectory, "data"), Catalog: cfg.stores.PluginReleases, Deployment: cfg.deployment,
+		Environment: cfg.accountEnvironment(), HasQuery: delivery.Contract().HasUnaryQuery, Publish: publish,
+	})
 }
 
 func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.Bundle, registry *plugins.Registry, publish invalidation.Publish) (*framebrowser.Bridge, *browseradapter.Service, error) {

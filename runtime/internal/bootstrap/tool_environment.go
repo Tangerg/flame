@@ -118,7 +118,8 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	cfg := deps.config
 	admission := cfg.stores.Admission
 	commands := deps.framework.commands
-	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, cfg.stores.MCPAuthorization(), deps.framework.connector, cfg.mcpExecutables, deps.publish)
+	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, cfg.stores.MCPAuthorization(), deps.framework.connector,
+		mcp.Host{Programs: cfg.mcpExecutables, Environment: cfg.accountEnvironment()}, deps.publish)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: open MCP connections: %w", err)
 	}
@@ -186,6 +187,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		SandboxShell:         cfg.sandboxShell,
 		SandboxReadOnlyPaths: cfg.sandboxReadOnlyPaths,
 		ShellProgram:         cfg.distribution.Shell,
+		ShellEnvironment:     cfg.userEnvironment(),
 		ShellChanges:         environment.shellChanges.publish,
 		ShellBackend:         shellBackend,
 		Files:                deps.workspace.files,

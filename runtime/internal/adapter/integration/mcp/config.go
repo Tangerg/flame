@@ -10,6 +10,7 @@ import (
 	"os/exec"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/go-sdk/auth"
@@ -29,6 +30,7 @@ func dial(
 	lifetime context.Context,
 	client *sdk.Client,
 	server mcpserver.Server,
+	host []string,
 	oauth auth.OAuthHandler,
 ) (*sdk.ClientSession, sessionCleanup, error) {
 	if err := server.Validate(); err != nil {
@@ -39,7 +41,7 @@ func dial(
 			return nil, nil, fmt.Errorf("mcp server %q: OAuth requires HTTP transport without static authorization", server.Name)
 		}
 	}
-	connection := &dialedConnection{client: client, server: server, oauth: oauth}
+	connection := &dialedConnection{client: client, server: server, host: host, oauth: oauth}
 	session, cancelLifetime, err := connectSession(ctx, lifetime, connection.connect)
 	cleanup := connection.cleanup(cancelLifetime)
 	if err != nil {
@@ -51,6 +53,7 @@ func dial(
 type dialedConnection struct {
 	client  *sdk.Client
 	server  mcpserver.Server
+	host    []string
 	oauth   auth.OAuthHandler
 	command *exec.Cmd
 }
@@ -73,11 +76,11 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		return session, authorizationFailure(cfg, err)
 	case mcpserver.StdioConnection:
 		cmd := exec.CommandContext(ctx, connection.Command, connection.Args...)
-		env, err := connection.Environment(cfg.Connector, cfg.Name)
+		configured, err := connection.Environment(cfg.Connector, cfg.Name)
 		if err != nil {
 			return nil, err
 		}
-		cmd.Env = env
+		cmd.Env = environment.With(d.host, configured...)
 		cmd.Dir = connection.Dir
 		procgroup.Prepare(cmd)
 		cmd.Cancel = func() error { return procgroup.Stop(cmd) }

@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/frame/runtime/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -150,7 +151,10 @@ func testReleases(t *testing.T) *Releases {
 			t.Error(err)
 		}
 	})
-	releases, err := New(content, filepath.Join(directory, "data"), db.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery, func(invalidation.Notice) {})
+	releases, err := New(Config{
+		Content: content, DataDirectory: filepath.Join(directory, "data"), Catalog: db.PluginReleases, Deployment: testsupport.CurrentDistribution(t),
+		Environment: environment.Account(os.Environ()), HasQuery: delivery.Contract().HasUnaryQuery, Publish: func(invalidation.Notice) {},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

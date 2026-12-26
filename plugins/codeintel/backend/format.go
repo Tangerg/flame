@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -108,6 +109,7 @@ func runFormatter(ctx context.Context, input []byte, directory, name string, arg
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = directory
+	cmd.Env = environment.Account(os.Environ())
 	stdout := capture.NewWriter(int(codeintel.MaxDocumentBytes))
 	stderr := capture.NewWriter(codeintel.MaxSummaryBytes)
 	cmd.Stdin = bytes.NewReader(input)

@@ -32,8 +32,7 @@ type StdioConnection struct {
 	WorkspaceID string
 	Command     string
 	Args        []string
-	// nil inherits the parent environment; an empty map supplies none. Values are
-	// sensitive.
+	// Env adds to the environment of the user's account. Values are sensitive.
 	Env Slots
 	Dir string
 }
@@ -72,9 +71,6 @@ func (slots Slots) literals() map[string]string {
 }
 
 func (c StdioConnection) Environment(connector identity.InstallationID, name Name) ([]string, error) {
-	if c.Env == nil {
-		return nil, nil
-	}
 	target := secret.Recipient{InstallationID: connector.String(), Server: name.String(),
 		ExecutableID: c.Program.ID, ExecutableVersion: c.Program.Version, Args: c.Args, WorkspaceID: c.WorkspaceID}
 	entries := make([]string, 0, len(c.Env))
@@ -161,7 +157,7 @@ func (c HTTPConnection) authorityFields() []string { return []string{c.URL} }
 func (c StdioConnection) sameAs(other Connection) bool {
 	o, ok := other.(StdioConnection)
 	return ok && c.Program == o.Program && c.WorkspaceID == o.WorkspaceID && c.Command == o.Command && c.Dir == o.Dir &&
-		slices.Equal(c.Args, o.Args) && (c.Env == nil) == (o.Env == nil) && maps.Equal(c.Env, o.Env)
+		slices.Equal(c.Args, o.Args) && maps.Equal(c.Env, o.Env)
 }
 
 func (c HTTPConnection) sameAs(other Connection) bool {

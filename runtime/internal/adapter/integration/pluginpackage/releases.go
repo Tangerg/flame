@@ -30,11 +30,23 @@ type releaseCatalog interface {
 	Get(context.Context, framevalue.Digest) (plugin.Release, error)
 }
 
+type Config struct {
+	Content       distribution.Store
+	DataDirectory string
+	Catalog       releaseCatalog
+	Deployment    localruntime.Distribution
+	// Environment is what a backend sees beside its own settings.
+	Environment []string
+	HasQuery    func(string) bool
+	Publish     invalidation.Publish
+}
+
 type Releases struct {
 	content       distribution.Store
 	dataDirectory string
 	catalog       releaseCatalog
 	deployment    localruntime.Distribution
+	environment   []string
 	hasQuery      func(string) bool
 	publish       invalidation.Publish
 
@@ -43,13 +55,14 @@ type Releases struct {
 	damaged map[framevalue.Digest]struct{}
 }
 
-func New(content distribution.Store, dataDirectory string, catalog releaseCatalog, deployment localruntime.Distribution, hasQuery func(string) bool, publish invalidation.Publish) (*Releases, error) {
-	if !content.Valid() || lo.IsNil(catalog) || !filepath.IsAbs(dataDirectory) || hasQuery == nil || publish == nil {
+func New(config Config) (*Releases, error) {
+	if !config.Content.Valid() || lo.IsNil(config.Catalog) || !filepath.IsAbs(config.DataDirectory) || config.HasQuery == nil || config.Publish == nil {
 		return nil, errors.New("pluginpackage: content store, absolute data directory, release catalog, Runtime query registry and invalidations are required")
 	}
-	if deployment.Directory() == "" {
+	if config.Deployment.Directory() == "" {
 		return nil, errors.New("pluginpackage: runtime distribution is required")
 	}
+	dataDirectory := config.DataDirectory
 	for len(dataDirectory) > 0 && os.IsPathSeparator(dataDirectory[len(dataDirectory)-1]) {
 		dataDirectory = dataDirectory[:len(dataDirectory)-1]
 	}
@@ -64,8 +77,8 @@ func New(content distribution.Store, dataDirectory string, catalog releaseCatalo
 		return nil, fmt.Errorf("pluginpackage: resolve data directory parent: %w", err)
 	}
 	return &Releases{
-		content: content, dataDirectory: filepath.Join(parent, namespace), catalog: catalog, deployment: deployment,
-		hasQuery: hasQuery, publish: publish, damaged: make(map[framevalue.Digest]struct{}),
+		content: config.Content, dataDirectory: filepath.Join(parent, namespace), catalog: config.Catalog, deployment: config.Deployment,
+		environment: config.Environment, hasQuery: config.HasQuery, publish: config.Publish, damaged: make(map[framevalue.Digest]struct{}),
 	}, nil
 }
 

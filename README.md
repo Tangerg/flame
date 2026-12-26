@@ -39,7 +39,9 @@ Use `make dev-web` or `make dev-desktop` for the shared UI.
    `${FLAME_HOME:-$HOME/.flame}/runtime/config.yaml`. Keep the distribution
    at its installed path. Before replacing it, stop the LaunchAgent with
    `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime`, then
-   rerun the installer.
+   rerun the installer. The service keeps the `PATH`, language, time zone and
+   proxies of the shell that installed it. Repeat both steps after one of them
+   changed.
 3. Run `make build-cli` for the command-line client or open the server in
    a browser. `make dev-cli` opens the CLI and starts the built Runtime for
    that session when none is serving.

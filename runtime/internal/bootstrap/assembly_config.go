@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/frame/runtime/managed"
@@ -64,11 +65,24 @@ type assemblyConfig struct {
 
 	checkpointDir string
 
-	userHome string
+	// environment is what this process was started with.
+	environment []string
+	userHome    string
 
 	defaultWorkspacePath string
 
 	toolResultOffloadThreshold *int
+}
+
+// userEnvironment is what the user's own commands see. The configured home is
+// theirs, also where this process was started with another one.
+func (c assemblyConfig) userEnvironment() []string {
+	return environment.With(environment.WithoutFlame(c.environment), "HOME="+c.userHome)
+}
+
+// accountEnvironment is what the programs of plugins and MCP servers see.
+func (c assemblyConfig) accountEnvironment() []string {
+	return environment.Account(c.userEnvironment())
 }
 
 func validateAssemblyConfig(c assemblyConfig) error {

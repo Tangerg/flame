@@ -71,6 +71,11 @@ contribution ID. `Requirements` declares a requirement slot named by
 `RequirementSlot(contribution, requirement)`; its planned providers arrive in
 `Setup.Requirements`.
 
+The process sees the variables of the user's account and its configured inputs.
+Start another program with `environment.Account(os.Environ())` from
+`github.com/Tangerg/flame/sdk/go/environment`, so that it does not learn the
+inputs.
+
 Every unit imports `host` and one `runtime.<namespace>` per Runtime method
 namespace, and exports `receipts` and `tools` alongside its contributions.
 `Setup.Runtime` exposes all methods through a single client. The imports must

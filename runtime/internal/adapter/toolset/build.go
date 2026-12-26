@@ -48,6 +48,7 @@ type BuildConfig struct {
 	SandboxShell         bool
 	SandboxReadOnlyPaths []string
 	ShellProgram         string
+	ShellEnvironment     []string
 	ShellBackend         string
 	ShellChanges         func(string)
 	Files                workspace.FileBrowser
@@ -73,7 +74,10 @@ func Build(config BuildConfig) (_ Built, err error) {
 	tracker := newReadTracker()
 
 	confiner, confErr := sandbox.NewConfiner(config.UserHome, config.SandboxReadOnlyPaths)
-	shells, err := shell.NewRegistry(config.ShellProgram, confiner, confErr, config.SandboxShell, config.ShellChanges)
+	shells, err := shell.NewRegistry(shell.Config{
+		Program: config.ShellProgram, Environment: config.ShellEnvironment,
+		Confiner: confiner, Unconfinable: confErr, AlwaysJail: config.SandboxShell, Changed: config.ShellChanges,
+	})
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build shells: %w", err)
 	}

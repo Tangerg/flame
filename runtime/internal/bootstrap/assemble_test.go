@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	"os"
 	"testing"
 	"time"
 
@@ -45,6 +46,7 @@ func testRuntimeConfigAt(t *testing.T, dataDirectory, runnerDirectory string) as
 		stores:           stores,
 		defaultSelection: testsupport.MustModelSelection("anthropic", "claude-test"),
 		approvalMode:     approval.ModeSafe,
+		environment:      os.Environ(),
 		userHome:         t.TempDir(), defaultWorkspacePath: workspace,
 		skillsUserDir:  t.TempDir(),
 		modelProviders: testChatResolver(client),

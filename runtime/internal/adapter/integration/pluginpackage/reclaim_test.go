@@ -56,7 +56,10 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	releases, err := New(content, stores.DataDirectory, stores.PluginReleases, testsupport.CurrentDistribution(t), delivery.Contract().HasUnaryQuery, func(invalidation.Notice) {})
+	releases, err := New(Config{
+		Content: content, DataDirectory: stores.DataDirectory, Catalog: stores.PluginReleases, Deployment: testsupport.CurrentDistribution(t),
+		HasQuery: delivery.Contract().HasUnaryQuery, Publish: func(invalidation.Notice) {},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -283,7 +283,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     }
   }, 30_000);
 
-  it("keeps argument boundaries and changes saved environment values explicitly", async () => {
+  it("starts a program with exact arguments, the user's account and its own variables", async () => {
     const name = "http-e2e-configuration-rows";
     const client = fixture.client;
     const lifetime = new AbortController();
@@ -344,6 +344,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       });
       expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({
         args: values,
+        home: fixture.runtimeHome,
         value: "new value",
         empty: "",
         space: "  ",
@@ -357,7 +358,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       await expect(client.mcp.test(directoryTarget(updated))).resolves.toMatchObject({
         state: "ready",
       });
-      expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({ args: values });
+      expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({
+        args: values,
+        home: fixture.runtimeHome,
+      });
     } finally {
       lifetime.abort();
       await deleteMCPServers(client, name);

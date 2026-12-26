@@ -58,15 +58,15 @@ func (r Release) Backend() (Backend, bool) {
 }
 
 // Environment holds what the plugin's settings pass to its backend.
-func (i Installation) Environment(release Release) (map[string]string, error) {
+func (i Installation) Environment(release Release) ([]string, error) {
 	if err := i.bound(release); err != nil {
 		return nil, err
 	}
-	env := make(map[string]string)
+	var entries []string
 	for _, input := range release.declaration.Inputs {
 		if value, configured := i.record.Values[input.ID]; configured {
-			env[input.Key] = value
+			entries = append(entries, input.Key+"="+value)
 		}
 	}
-	return env, nil
+	return entries, nil
 }

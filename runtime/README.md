@@ -27,6 +27,17 @@ Runtime logs to its standard error, also why a request failed with `internal`.
 Plugins log to `plugins.log` in the data directory, also why one of them did not
 start. A start of Runtime empties that file once it holds more than 8 MiB.
 
+What Runtime starts sees a part of the environment that Runtime was started
+with:
+
+- The commands of the agent's Shell and Git see all of it except the `FLAME_*`
+  settings, which can hold a provider key.
+- A plugin and an MCP server see the variables of the
+  [user's account](../sdk/go/environment/environment.go), such as the home
+  directory, `PATH`, the language and the proxies, and what they were
+  configured with.
+- An isolated plugin and a confined command get a private home directory.
+
 `FLAME_HOME` selects an absolute product root. The default is `~/.flame`.
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns
 that physical directory until shutdown completes. Use a fresh absolute

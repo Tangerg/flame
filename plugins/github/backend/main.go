@@ -58,6 +58,7 @@ const (
 
 func newGitHubTransport() *http.Transport {
 	return &http.Transport{
+		Proxy:                  http.ProxyFromEnvironment,
 		DialContext:            (&net.Dialer{Timeout: gitHubDialTimeout, KeepAlive: gitHubKeepAlive}).DialContext,
 		ForceAttemptHTTP2:      true,
 		MaxIdleConns:           gitHubIdleConnections,

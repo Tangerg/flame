@@ -95,6 +95,7 @@ func (w *taskWriter) run(ctx context.Context, request taskWriteRequest) (err err
 		return err
 	}
 	command := exec.Command(w.executable, w.directory, w.git.Command.Path())
+	command.Env = w.git.Command.Environment()
 	lease, err := retainTaskWriterDirectory(command, w.directory)
 	if err != nil {
 		return err
@@ -213,7 +214,7 @@ func (p taskWritePlan) decode() (taskWrite, error) {
 }
 
 func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encode func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
-	command, err := process.Resolve(ctx, gitExecutable)
+	command, err := process.Resolve(ctx, gitExecutable, os.Environ())
 	if err != nil {
 		return err
 	}

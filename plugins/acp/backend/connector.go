@@ -16,6 +16,7 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -123,6 +124,7 @@ func (c *connector) connect(ctx context.Context, target agentTarget, program age
 	}
 	cmd := exec.Command(program.path, program.Args...)
 	cmd.Dir = target.cwd
+	cmd.Env = environment.Account(os.Environ())
 	cmd.Stderr = os.Stderr
 	ready, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

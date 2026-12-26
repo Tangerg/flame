@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -47,12 +46,12 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 	config := mcpserver.Server{
 		Name:        testsupport.ServerName("process-owner-test"),
 		HandshakeMS: 2000,
-		Connection: mcpserver.StdioConnection{Command: os.Args[0], Env: mcpserver.PlainSlots(stdioProcessEnvironment(map[string]string{
+		Connection: mcpserver.StdioConnection{Command: os.Args[0], Env: mcpserver.PlainSlots(map[string]string{
 			stdioProcessRoleEnv: "server",
 			stdioDescendantPID:  pidFile,
-		}))},
+		})},
 	}
-	session, cleanup, err := dial(t.Context(), t.Context(), client, config, nil)
+	session, cleanup, err := dial(t.Context(), t.Context(), client, config, os.Environ(), nil)
 	if err != nil {
 		t.Fatalf("dial helper server: %v", err)
 	}
@@ -138,16 +137,4 @@ func waitForStdioProcessExit(pid int, timeout time.Duration) bool {
 		time.Sleep(10 * time.Millisecond)
 	}
 	return false
-}
-
-func stdioProcessEnvironment(replacements map[string]string) map[string]string {
-	environment := make(map[string]string)
-	for _, entry := range os.Environ() {
-		key, value, _ := strings.Cut(entry, "=")
-		environment[key] = value
-	}
-	for key, value := range replacements {
-		environment[key] = value
-	}
-	return environment
 }

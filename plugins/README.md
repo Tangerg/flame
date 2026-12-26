@@ -31,6 +31,10 @@ locale. Each of its `inputs` takes the same `title`, `description` and
 translations: name the setting, then say what it is for and what to enter.
 Clients show these words before any code loads, and fall back to the package
 name and the input's ID. New wording does not make an input a different one.
+The backend finds a configured input in the environment variable that its `key`
+names. Beside these it sees only the variables of the user's account, so an input
+that is not configured stays absent when Runtime was started with a variable of
+its name.
 
 Declare dependencies by local contract path, name, and optionality. Setup
 receives the installed bindings. An absent optional collaborator is an empty

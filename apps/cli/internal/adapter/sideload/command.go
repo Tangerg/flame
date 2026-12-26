@@ -9,13 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -85,7 +85,11 @@ func (e executableCommand) Execute(ctx context.Context, request extensions.Comma
 	process.Cancel = func() error { return procgroup.Stop(process) }
 	process.WaitDelay = processWaitDelay
 	process.Dir = e.directory
-	process.Env = commandEnvironment(e.pluginID, e.command)
+	process.Env = environment.With(environment.Account(os.Environ()),
+		"FLAME_PLUGIN_PROTOCOL="+strconv.Itoa(commandProtocolVersion),
+		"FLAME_PLUGIN_ID="+e.pluginID,
+		"FLAME_PLUGIN_COMMAND="+e.command,
+	)
 	process.Stdin = bytes.NewReader(append(payload, '\n'))
 	stdout, stderr := capture.NewWriter(maxCommandOutputBytes), capture.NewWriter(maxCommandOutputBytes)
 	process.Stdout, process.Stderr = stdout, stderr
@@ -122,33 +126,6 @@ func validateCommandRequest(request extensions.CommandRequest) error {
 		}
 	}
 	return nil
-}
-
-func commandEnvironment(pluginID, command string) []string {
-	keys := []string{"PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP"}
-	if runtime.GOOS == "windows" {
-		keys = append(keys, "SystemRoot", "ComSpec", "PATHEXT", "USERPROFILE")
-	}
-	environment := make([]string, 0, len(keys))
-	seen := make(map[string]struct{}, len(keys))
-	for _, key := range keys {
-		lookup := key
-		if runtime.GOOS == "windows" {
-			lookup = strings.ToUpper(key)
-		}
-		if _, duplicate := seen[lookup]; duplicate {
-			continue
-		}
-		seen[lookup] = struct{}{}
-		if value, ok := os.LookupEnv(key); ok {
-			environment = append(environment, key+"="+value)
-		}
-	}
-	return append(environment,
-		"FLAME_PLUGIN_PROTOCOL="+strconv.Itoa(commandProtocolVersion),
-		"FLAME_PLUGIN_ID="+pluginID,
-		"FLAME_PLUGIN_COMMAND="+command,
-	)
 }
 
 func decodeCommandResponse(pluginID, command string, output []byte) (extensions.CommandResult, error) {

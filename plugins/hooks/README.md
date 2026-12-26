@@ -16,10 +16,11 @@ A mistake in a global or trusted file stops new Runs until it is corrected.
 Discovery refuses with `invalid_configuration` and names the file, the place
 and the reason, which Runtime reports as `hooks_invalid`.
 
-Trust permits shell execution. Commands inherit the installed process's
-environment and launch PATH. Set any other required variables in the trusted
-command. If a trust change loses its reply, reconcile the original command
-before making another change. A failed refresh keeps the last accepted rules.
+Trust permits shell execution. Commands see the variables of the user's
+account, such as the home directory, `PATH`, the language and the proxies. Set
+any other required variable in the trusted command. If a trust change loses its
+reply, reconcile the original command before making another change. A failed
+refresh keeps the last accepted rules.
 
 ## Choose a failure policy
 

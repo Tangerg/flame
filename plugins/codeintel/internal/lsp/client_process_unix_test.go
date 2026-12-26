@@ -25,7 +25,6 @@ func TestFailedInitializationReclaimsServerDescendants(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
 			pidFile := filepath.Join(root, "descendant.pid")
-			t.Setenv("FLAME_LSP_DESCENDANT_PID", pidFile)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			servers, err := NewServers(ctx, nil)
@@ -37,7 +36,7 @@ func TestFailedInitializationReclaimsServerDescendants(t *testing.T) {
 			go func() {
 				_, err := servers.clientFor(t.Context(), root, ServerSpec{
 					Name: "process-test", Command: "/bin/sh",
-					Args: []string{"-c", `sleep 30 & echo $! > "$FLAME_LSP_DESCENDANT_PID"; ` + test.end},
+					Args: []string{"-c", `sleep 30 & echo $! > "$0"; ` + test.end, pidFile},
 				})
 				result <- err
 			}()

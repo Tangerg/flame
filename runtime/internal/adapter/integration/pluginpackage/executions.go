@@ -53,7 +53,7 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 		program, err = r.isolatedProgram(command, args, release, directory, data)
 	} else {
 		program = managed.Program{Command: command, ExecutableDigest: expected, Args: args, Directory: directory}
-		program.Env, err = environment(installation, release, directory, data)
+		program.Env, err = r.environmentOf(installation, release, directory, data)
 	}
 	if err != nil {
 		return program, err

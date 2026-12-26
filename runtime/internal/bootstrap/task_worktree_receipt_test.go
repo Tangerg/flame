@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -311,8 +312,10 @@ func prepareTaskGitBoundary(t *testing.T, cfg *assemblyConfig) func(taskGitBound
 		t.Fatal(err)
 	}
 	control := t.TempDir()
-	entered, proceed := filepath.Join(control, "entered"), filepath.Join(control, "proceed")
-	const wrapper = `#!/bin/sh
+	entered, proceed, armed := filepath.Join(control, "entered"), filepath.Join(control, "proceed"), filepath.Join(control, "boundary")
+	const wrapper = `
+boundary=
+if [ -f "$control/boundary" ]; then boundary=$(cat "$control/boundary"); fi
 operation=
 previous=
 for argument do
@@ -328,33 +331,32 @@ for argument do
   esac
   previous=$argument
 done
-if [ -z "$FLAME_TEST_GIT_BOUNDARY" ] || [ "$operation" != "${FLAME_TEST_GIT_BOUNDARY#*-}" ]; then
-  exec "$FLAME_TEST_REAL_GIT" "$@"
+if [ -z "$boundary" ] || [ "$operation" != "${boundary#*-}" ]; then
+  exec "$git" "$@"
 fi
-case "$FLAME_TEST_GIT_BOUNDARY" in
+case "$boundary" in
 after-*)
-  "$FLAME_TEST_REAL_GIT" "$@" || exit
+  "$git" "$@" || exit
   ;;
 esac
-: > "$FLAME_TEST_GIT_ENTERED" || exit
-while [ ! -f "$FLAME_TEST_GIT_PROCEED" ]; do sleep 0.02 || exit; done
-case "$FLAME_TEST_GIT_BOUNDARY" in
+: > "$control/entered" || exit
+while [ ! -f "$control/proceed" ]; do sleep 0.02 || exit; done
+case "$boundary" in
 before-*)
-  exec "$FLAME_TEST_REAL_GIT" "$@"
+  exec "$git" "$@"
   ;;
 esac
 `
 	executable := filepath.Join(control, "git")
-	if err := os.WriteFile(executable, []byte(wrapper), 0o700); err != nil {
+	script := fmt.Sprintf("#!/bin/sh\ngit='%s'\ncontrol='%s'\n%s", realGit, control, wrapper)
+	if err := os.WriteFile(executable, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg.distribution.WorkspaceGit.Executable = executable
-	t.Setenv("FLAME_TEST_REAL_GIT", realGit)
-	t.Setenv("FLAME_TEST_GIT_BOUNDARY", "")
-	t.Setenv("FLAME_TEST_GIT_ENTERED", entered)
-	t.Setenv("FLAME_TEST_GIT_PROCEED", proceed)
 	return func(boundary taskGitBoundary) (string, string) {
-		t.Setenv("FLAME_TEST_GIT_BOUNDARY", string(boundary))
+		if err := os.WriteFile(armed, []byte(boundary), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		return entered, proceed
 	}
 }

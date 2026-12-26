@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
@@ -44,10 +45,24 @@ type Registry struct {
 	closeErr      error
 	retainedBytes atomic.Int64
 	program       string
+	environment   []string
 	confiner      *sandbox.Confiner
 	unconfinable  error
 	alwaysJail    bool
 	changed       func(string)
+}
+
+type Config struct {
+	// Program runs the commands. Without one, no command starts.
+	Program string
+	// Environment is what a command sees that is not confined.
+	Environment []string
+	// Confiner confines a command, or Unconfinable says why nothing can.
+	Confiner     *sandbox.Confiner
+	Unconfinable error
+	AlwaysJail   bool
+	// Changed learns the Session whose retained commands changed.
+	Changed func(sessionID string)
 }
 
 var (
@@ -57,29 +72,30 @@ var (
 	errShellUnavailable       = errors.New("shell: no provider is selected")
 )
 
-func NewRegistry(program string, confiner *sandbox.Confiner, unconfinable error, alwaysJail bool, changed func(string)) (*Registry, error) {
-	if program != "" {
-		if !filepath.IsAbs(program) {
+func NewRegistry(config Config) (*Registry, error) {
+	if config.Program != "" {
+		if !filepath.IsAbs(config.Program) {
 			return nil, errors.New("shell: provider must be an absolute executable path")
 		}
-		if _, err := exec.LookPath(program); err != nil {
+		if _, err := exec.LookPath(config.Program); err != nil {
 			return nil, fmt.Errorf("shell: locate provider: %w", err)
 		}
 	}
-	if (confiner == nil) == (unconfinable == nil) {
+	if (config.Confiner == nil) == (config.Unconfinable == nil) {
 		return nil, errors.New("shell: a confiner or the reason it is unavailable is required")
 	}
-	if program != "" && alwaysJail && confiner == nil {
-		return nil, fmt.Errorf("shell: confine every command: %w", unconfinable)
+	if config.Program != "" && config.AlwaysJail && config.Confiner == nil {
+		return nil, fmt.Errorf("shell: confine every command: %w", config.Unconfinable)
 	}
 	return &Registry{
 		epoch:        rand.Text(),
 		shells:       make(map[string]*Shell),
-		program:      program,
-		confiner:     confiner,
-		unconfinable: unconfinable,
-		alwaysJail:   alwaysJail,
-		changed:      changed,
+		program:      config.Program,
+		environment:  config.Environment,
+		confiner:     config.Confiner,
+		unconfinable: config.Unconfinable,
+		alwaysJail:   config.AlwaysJail,
+		changed:      config.Changed,
 	}, nil
 }
 
@@ -88,7 +104,7 @@ func (s *Registry) command(cwd, command string, isolated bool) (name string, arg
 		return "", nil, nil, errShellUnavailable
 	}
 	if !s.alwaysJail && !isolated {
-		return s.program, []string{"-c", command}, nil, nil
+		return s.program, []string{"-c", command}, environment.With(s.environment, "PWD="+cwd), nil
 	}
 	if s.confiner == nil {
 		return "", nil, nil, fmt.Errorf("shell: confine isolated command: %w", s.unconfinable)

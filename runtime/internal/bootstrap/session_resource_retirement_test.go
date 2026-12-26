@@ -492,7 +492,7 @@ func (acceptedModelSelections) AdmitSelection(context.Context, flamemodel.Select
 
 func retirementGit(t *testing.T) git.Workspace {
 	t.Helper()
-	executable, err := gitprocess.Resolve(t.Context(), "git")
+	executable, err := gitprocess.Resolve(t.Context(), "git", os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,8 +26,6 @@ type httpGrant struct {
 	Headers       grantSlots `json:"headers"`
 }
 
-// Without Env a process inherits the parent environment, and an empty one
-// supplies none.
 type stdioGrant struct {
 	Program     mcpserver.Program `json:"program"`
 	WorkspaceID string            `json:"workspaceId"`

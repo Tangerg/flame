@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"time"
@@ -112,6 +113,7 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	assembly.initializeDistribution = true
 	// Persistence and its Frame resources can finish only while this directory is leased.
 	assembly.resources = append([]io.Closer{directory, pluginLog}, assembly.resources...)
+	assembly.environment = os.Environ()
 	assembly.userHome = cfg.UserHome
 	assembly.defaultWorkspacePath = cfg.DefaultWorkspacePath
 	return assembly, settings, nil

@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -49,14 +50,15 @@ func openCallingRuntime(t *testing.T, mode approval.Mode, calls ...chat.ToolCall
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = mode
 	f := connectCallingModel(t, cfg, calls...)
-	var err error
-	f.session, err = f.api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, f.api, f.workspace()), Title: "Tool outcomes",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	f.openSession()
 	return f
+}
+
+func (f *callingRuntime) openSession() {
+	f.t.Helper()
+	f.session = f.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(f.t, f.api, f.workspace()), Title: "Tool calls",
+	}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 }
 
 func connectCallingModel(t *testing.T, cfg assemblyConfig, calls ...chat.ToolCall) *callingRuntime {

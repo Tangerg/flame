@@ -114,6 +114,7 @@ type ownedSession struct {
 
 type connections struct {
 	authorizationReady func(mcpserver.Name)
+	environment        []string
 	lifetime           context.Context
 	mu                 sync.Mutex
 	servers            []*server

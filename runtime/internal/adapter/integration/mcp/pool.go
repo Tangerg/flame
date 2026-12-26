@@ -15,6 +15,13 @@ import (
 	"github.com/samber/lo"
 )
 
+// Host is what a server may start on this machine, and the environment that its
+// program finds beside its own settings.
+type Host struct {
+	Programs    []string
+	Environment []string
+}
+
 // Pool connects the servers of the directory.
 type Pool struct {
 	activityMu     sync.Mutex
@@ -31,17 +38,18 @@ var _ mcpapp.Connections = (*Pool)(nil)
 func Open(
 	ctx context.Context,
 	lifetime context.Context,
-	oauthSessions oauthSessionStore, directory directory, programs []string,
+	oauthSessions oauthSessionStore, directory directory, host Host,
 	publish invalidation.Publish,
 ) (*Pool, error) {
 	if lo.IsNil(directory) || publish == nil {
 		return nil, errors.New("mcp connection: server directory and invalidation publisher are required")
 	}
-	pool := &Pool{activity: make(map[mcpserver.Name]serverActivity), programs: programs, directory: directory, publish: publish}
+	pool := &Pool{activity: make(map[mcpserver.Name]serverActivity), programs: host.Programs, directory: directory, publish: publish}
 	inner, err := newConnections(ctx, lifetime, oauthSessions)
 	if err != nil {
 		return nil, err
 	}
+	inner.environment = host.Environment
 	inner.authorizationReady = func(name mcpserver.Name) { publish.Notify(invalidation.ForMCP(name)) }
 	pool.inner = inner
 	return pool, nil

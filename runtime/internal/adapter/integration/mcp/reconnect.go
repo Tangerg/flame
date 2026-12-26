@@ -89,7 +89,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 }
 
 func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch) (*sdk.ClientSession, *ownedSession, uint64, error) {
-	session, cleanupSession, err := dial(ctx, c.lifetime, c.client, prepared.server, prepared.oauth)
+	session, cleanupSession, err := dial(ctx, c.lifetime, c.client, prepared.server, c.environment, prepared.oauth)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	err = errors.Join(err, c.ownSessionLocked(session, cleanupSession))

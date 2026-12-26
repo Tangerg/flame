@@ -39,19 +39,6 @@ type terminal struct {
 	sequence uint64
 }
 
-func childEnvironment() []string {
-	env := make([]string, 0, 12)
-	for _, entry := range os.Environ() {
-		name, _, _ := strings.Cut(entry, "=")
-		switch {
-		case name == "HOME", name == "USER", name == "LOGNAME", name == "SHELL", name == "PATH",
-			name == "LANG", name == "TMPDIR", strings.HasPrefix(name, "LC_"):
-			env = append(env, entry)
-		}
-	}
-	return env
-}
-
 func openTerminal(directory string, first packet) (*terminal, error) {
 	shell := os.Getenv("SHELL")
 	if !filepath.IsAbs(shell) {
