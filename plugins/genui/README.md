@@ -102,12 +102,16 @@ command subscription. Rendering and replay never invoke actions.
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
   Groups cannot recursively validate themselves. Reset clears unfinished edits.
+- A filterable ChoicePicker keeps its selection while narrowing the list.
+  It names the selected options outside the results. Search is local to the
+  control and only the selected values enter the draft.
 - A number TextField holds a string. A Slider holds a number in a finite
   range with a positive span. Its steps count divisions. NumberField
   edits a bounded whole-number count through the shared Base UI control.
   Clearing a count removes the bound A2UI draft value so dependent estimates
   become unavailable. An out-of-range edit stays local until corrected or
-  discarded with Escape. Both states fail any group check naming the field.
+  discarded with Escape. Focus stays in the field after a correction.
+  Both states fail any group check naming the field.
   `adjustValue` preserves the field type. For DateTimeInput specify both flags and enable
   at least one. Generated controls cannot request passwords.
 - Button content is Text or a labeled Icon. Results, inputs and copy
@@ -306,7 +310,7 @@ task aliases are installed.
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
-[UI lab](../../apps/web/lab/README.md). Start with `signed`, `inspection`, `shares`, `allocation`,
+[UI lab](../../apps/web/lab/README.md). Start with `choices`, `budget`, `signed`, `inspection`, `shares`, `allocation`,
 `routes`, `plans` and the invalid-input scenarios. Check focus, native selection and IME in
 the actual Host under production CSP. See the
 [model evaluation guide](../../tooling/genui/README.md) for opt-in comparisons.

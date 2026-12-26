@@ -15,6 +15,8 @@ import { fieldErrorVariants } from "./field-error.styles";
 import { refusedControl, submitFromAnywhere } from "./form-attempt";
 import { Metadata } from "./panel";
 import { useSharedRef } from "./shared-ref";
+import { Slider } from "./slider";
+import { Input, type InputProps } from "./text-field";
 import { color, layout, space, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({
@@ -50,6 +52,21 @@ const styles = stylex.create({
     fontWeight: weight.medium,
   },
   fieldAction: { gridColumn: "2", gridRow: "2" },
+  rangeLine: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s2,
+    overflowWrap: "anywhere",
+    fontVariantNumeric: "tabular-nums",
+  },
+  rangeInput: {
+    width: "min(45%, 8em)",
+    flexShrink: 0,
+    textAlign: "end",
+    fontVariantNumeric: "tabular-nums",
+  },
+  rangeEnd: { color: color.muted, maxWidth: "25%", flexShrink: 0 },
   // Starts under the label, not under the control's own padding.
   fieldMessage: { margin: 0, padding: 0 },
   form: {
@@ -465,6 +482,76 @@ export function FormGroup({
         {children}
         {group.message}
       </div>
+    </div>
+  );
+}
+
+export interface RangeFieldProps {
+  label: string;
+  formatValue(value: number): string;
+  min: number;
+  max: number;
+  step: number;
+  value: number | undefined;
+  onValueChange(value: number): void;
+  disabled?: boolean;
+  error?: ReactNode;
+  input: Pick<InputProps, "ref" | "onChange" | "onKeyDown"> & {
+    label: string;
+    edit?: string;
+    step: number | "any";
+  };
+}
+
+export function RangeField({
+  label,
+  formatValue,
+  min,
+  max,
+  step,
+  value,
+  onValueChange,
+  disabled,
+  error,
+  input: { label: exact, edit, ...input },
+}: RangeFieldProps) {
+  const group = useGroupMessages(error, Boolean(error));
+  const bounds = { min, max, disabled };
+  return (
+    <div {...group.root} {...stylex.props(styles.field)}>
+      <div {...stylex.props(styles.rangeLine)}>
+        <span {...group.label} {...stylex.props(styles.fieldLabel, type.uiSm)}>
+          {label}
+        </span>
+        <Input
+          {...bounds}
+          {...input}
+          type="number"
+          required
+          value={edit ?? value ?? ""}
+          aria-label={exact}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={group.root["aria-describedby"]}
+          {...stylex.props(styles.rangeInput)}
+        />
+      </div>
+      <div {...stylex.props(styles.rangeLine)}>
+        <span aria-hidden {...stylex.props(styles.rangeEnd, type.uiSm)}>
+          {formatValue(min)}
+        </span>
+        <Slider
+          {...bounds}
+          aria-labelledby={group.label.id}
+          aria-describedby={group.root["aria-describedby"]}
+          step={step}
+          value={value ?? min}
+          onValueChange={onValueChange}
+        />
+        <span aria-hidden {...stylex.props(styles.rangeEnd, type.uiSm)}>
+          {formatValue(max)}
+        </span>
+      </div>
+      {group.message}
     </div>
   );
 }

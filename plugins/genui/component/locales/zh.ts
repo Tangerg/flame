@@ -42,7 +42,8 @@ export const zh: Record<string, string> = {
   "number.decrease": "减少{{label}}",
   "number.increase": "增加{{label}}",
   "choice.label": "选项",
-  "choice.filter": "筛选选项",
+  "choice.filter": "筛选{{label}}",
+  "choice.hidden": "仍选中{{labels}}",
   "date.label": "日期或时间",
   "data.hiddenSelection": "已选中的行不在当前视图中。",
   "data.selectRow": "选择第 {{number}} 行",
@@ -80,5 +81,5 @@ export const zh: Record<string, string> = {
   "slider.label": "参数值",
   "slider.exact": "精确数值：{{label}}",
   "slider.invalid.range": "请输入 {{min}} 到 {{max}} 之间的数值。",
-  "slider.invalid.step": "请输入与滑杆步长匹配的数值。",
+  "slider.invalid.step": "最接近的可用值是 {{lower}} 和 {{upper}}。",
 };

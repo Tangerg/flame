@@ -24,7 +24,7 @@ import {
   X,
 } from "@flame/icons/react";
 import {
-  Alert,
+  Notice,
   Button,
   ButtonGroup,
   Card,
@@ -191,16 +191,12 @@ const components = createReactComponents(trustedComponentApis, {
       !!props.expanded,
     );
     return (
-      <Disclosure open={expanded} onOpenChange={change}>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {text(props.label)}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>{buildChild(props.child)}</Disclosure.Body>
-        </Disclosure.Content>
+      <Disclosure
+        summary={text(props.label)}
+        open={expanded}
+        onOpenChange={change}
+      >
+        {buildChild(props.child)}
       </Disclosure>
     );
   },
@@ -249,13 +245,9 @@ const components = createReactComponents(trustedComponentApis, {
     </span>
   ),
   banner: ({ props }) => (
-    <Alert status={props.tone}>
-      <Alert.Indicator />
-      <Alert.Content>
-        {props.title && <Alert.Title>{text(props.title)}</Alert.Title>}
-        <Alert.Description>{text(props.text)}</Alert.Description>
-      </Alert.Content>
-    </Alert>
+    <Notice status={props.tone} title={props.title && text(props.title)}>
+      {text(props.text)}
+    </Notice>
   ),
   buttonGroup: ({ props, buildChild }) => (
     <ButtonGroup
@@ -321,6 +313,7 @@ const components = createReactComponents(trustedComponentApis, {
   ),
   list: ({ props, buildChild }) => (
     <div
+      tabIndex={-1}
       style={{
         display: "flex",
         flexDirection: props.direction === "horizontal" ? "row" : "column",

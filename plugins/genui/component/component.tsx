@@ -100,31 +100,21 @@ export const GenUIBlock = defineComponent<
                 : "block.incomplete",
             )}
           </p>
-          <Disclosure>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                {t("block.source")}
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                {visible.failure && (
-                  <Metadata>
-                    <code>
-                      {visible.failure.kind} · {visible.failure.detail}
-                    </code>
-                  </Metadata>
-                )}
-                <CodeBlock
-                  caption={input.language}
-                  label={input.language}
-                  labels={codeLabels(t)}
-                >
-                  {input.text}
-                </CodeBlock>
-              </Disclosure.Body>
-            </Disclosure.Content>
+          <Disclosure summary={t("block.source")}>
+            {visible.failure && (
+              <Metadata>
+                <code>
+                  {visible.failure.kind} · {visible.failure.detail}
+                </code>
+              </Metadata>
+            )}
+            <CodeBlock
+              caption={input.language}
+              label={input.language}
+              labels={codeLabels(t)}
+            >
+              {input.text}
+            </CodeBlock>
           </Disclosure>
         </RecordGroup>
       );

@@ -80,10 +80,12 @@ promise settles.
 | Choose a value                                 | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Find an item                                   | `SearchField` with a catalog or list                                                                  | Controlled query, filtering and empty state                                             |
+| Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name      | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
 | Adjust a quantity                              | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
+| Adjust a value with a slider and exact input   | `RangeField`                                                                                          | Bounds, increments, number formatting and any unaccepted edit                           |
 | Write what is often the same                   | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                 | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Take a file from the disk                      | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
@@ -127,6 +129,14 @@ aligns controls when a label wraps and
 stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
+
+`ChoiceField` labels its own options. Pass `compact` for short choices.
+Filtering keeps all selections and names those outside the results through
+`search.hiddenSelection`. A `NumberField` reports the displayed text through
+`onInputValueChange`, including unfinished input and formatting on blur.
+In a `RangeField`, keep `value` at the last accepted number and supply
+`input.edit` while the reader corrects a rejected value. Use the same
+`formatValue` for bounds and corrections.
 
 In a list of settings that apply at once, a `SettingField` puts the name and
 what the setting is for beside its control. A `SettingGroup` does so for

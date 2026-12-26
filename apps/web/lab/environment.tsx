@@ -12,11 +12,11 @@ import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { loadPluginsForTest, resetKernelForTest } from "@/test/kernel";
 import { visualLocalePackages } from "./scenarios/localePackages";
-import type { LabLocale, LabMotion } from "./story";
+import type { LabMotion } from "./story";
 
 interface LabAppearance {
   readonly theme: Scheme;
-  readonly locale: LabLocale;
+  readonly locale: string;
   readonly motion: LabMotion;
   readonly fontSize: number;
 }
@@ -34,7 +34,7 @@ export async function createLabEnvironment(initial: LabAppearance) {
 
   async function update(next: LabAppearance) {
     if (disposed) return;
-    const locale = lookupExtensionByKey(LOCALE, next.locale === "zh-CN" ? "zh" : "en");
+    const locale = lookupExtensionByKey(LOCALE, next.locale === "zh-CN" ? "zh" : next.locale);
     if (!locale) throw new Error(`Lab locale is unavailable: ${next.locale}`);
     theme.store.setState({
       theme: next.theme,

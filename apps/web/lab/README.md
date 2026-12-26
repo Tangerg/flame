@@ -73,6 +73,11 @@ captured link:
   threshold must leave **Send review** usable. In `validation` it must
   disable submission until corrected or reset. In `scopes`, check a hidden
   tab's required note and edit each row independently.
+- In `choices`, filter City by `montreal`, tab to Montréal and press Space.
+  Search for `bike cargo` under Transport. Select the result and submit.
+  Check that the captured payload includes both the train and the bike.
+  Try `&locale=de&font-size=17` on a narrow screen. The standalone A2UI
+  page accepts the same eight locale tags as the workspace fixture.
 - In `numbers`, add one and check that submission captures a string.
   Empty input and division by zero must show a dash. Zero and the empty
   count remain visible. Check the larger of two adjacent exact integers.
@@ -134,7 +139,10 @@ captured link:
 - In `budget` edit monthly costs and durations, add an item and compare
   each share with the weighted total. Set all costs to zero and check for
   missing percentages. Check the top two monthly costs. Try moving a row during an
-  unfinished number edit. In `tasks` edit two labels to match, tick one,
+  unfinished number edit. Enter 40 months, try removing the item, return to
+  the field and press Escape. Both errors clear and focus stays in the field.
+  After deletion, Tab should enter the remaining list or reach Add item.
+  In `tasks` edit two labels to match, tick one,
   reorder, remove it, add another, filter the summaries and reset.
   Keep the edited record and focus distinct across changes in both themes.
   The `invalid`, `invalid-list`, `invalid-keys`, `invalid-action`, `invalid-template`,

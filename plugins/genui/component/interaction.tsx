@@ -144,34 +144,21 @@ function InteractionConfirmation({
         exact
       )}
       {(flat || command) && (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("common.technicalDetails")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              {command && (
-                <Facts
-                  layout="rows"
-                  values={[
-                    [t("interaction.release"), review.binding.source.release],
-                    [
-                      t("interaction.contribution"),
-                      review.binding.source.contributionId,
-                    ],
-                    [
-                      t("interaction.digest"),
-                      review.binding.source.contractDigest,
-                    ],
-                  ]}
-                />
-              )}
-              {flat && exact}
-            </Disclosure.Body>
-          </Disclosure.Content>
+        <Disclosure summary={t("common.technicalDetails")}>
+          {command && (
+            <Facts
+              layout="rows"
+              values={[
+                [t("interaction.release"), review.binding.source.release],
+                [
+                  t("interaction.contribution"),
+                  review.binding.source.contributionId,
+                ],
+                [t("interaction.digest"), review.binding.source.contractDigest],
+              ]}
+            />
+          )}
+          {flat && exact}
         </Disclosure>
       )}
     </ConfirmDialog>

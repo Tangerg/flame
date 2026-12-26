@@ -54,7 +54,8 @@ export const fr: Record<string, string> = {
   "number.decrease": "Diminuer {{label}}",
   "number.increase": "Augmenter {{label}}",
   "choice.label": "Options",
-  "choice.filter": "Filtrer les options",
+  "choice.filter": "Filtrer {{label}}",
+  "choice.hidden": "Sélection conservée pour {{labels}}",
   "date.label": "Date ou heure",
   "data.hiddenSelection": "La ligne sélectionnée est masquée dans cette vue.",
   "data.selectRow": "Sélectionner la ligne {{number}}",
@@ -94,5 +95,6 @@ export const fr: Record<string, string> = {
   "slider.label": "Valeur du paramètre",
   "slider.exact": "Valeur exacte : {{label}}",
   "slider.invalid.range": "Saisissez un nombre entre {{min}} et {{max}}.",
-  "slider.invalid.step": "Saisissez une valeur qui respecte le pas du curseur.",
+  "slider.invalid.step":
+    "Les valeurs les plus proches sont {{lower}} et {{upper}}.",
 };

@@ -49,7 +49,8 @@ export const ja: Record<string, string> = {
   "number.decrease": "{{label}}を減らす",
   "number.increase": "{{label}}を増やす",
   "choice.label": "選択肢",
-  "choice.filter": "選択肢を絞り込む",
+  "choice.filter": "{{label}}を絞り込む",
+  "choice.hidden": "{{labels}}は選択済みです",
   "date.label": "日付または時刻",
   "data.hiddenSelection": "選択した行は現在の表示範囲外です。",
   "data.selectRow": "{{number}} 行目を選択",
@@ -88,5 +89,5 @@ export const ja: Record<string, string> = {
   "slider.label": "パラメーター値",
   "slider.exact": "正確な値：{{label}}",
   "slider.invalid.range": "{{min}} から {{max}} までの数値を入力してください。",
-  "slider.invalid.step": "スライダーの刻みに合う数値を入力してください。",
+  "slider.invalid.step": "最も近い値は {{lower}} と {{upper}} です。",
 };

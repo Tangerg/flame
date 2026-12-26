@@ -136,6 +136,7 @@ export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
 export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
+export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export { ChoiceList, ChoiceOption } from "./choice-list";
 export { searchWithWordSegmentation } from "./search-words";
 export { InlineAutocomplete } from "./inline-autocomplete";
@@ -196,6 +197,8 @@ export {
   SettingField,
   SettingGroup,
   FormGroup,
+  RangeField,
+  type RangeFieldProps,
 } from "./form";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {

@@ -2,35 +2,32 @@ import {
   useEffectEvent,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import type { ComponentContext } from "@a2ui/web_core";
+import { effect, type ComponentContext } from "@a2ui/web_core";
 import {
+  bequeathFocus,
   Button,
   Checkbox,
-  ChoiceList,
-  ChoiceOption,
+  ChoiceField,
   FormField,
-  FormGroup,
   Input,
   isImeKey,
-  Label,
+  Notice,
   NumberField,
   SearchField,
-  Slider,
+  RangeField,
   Switch,
   TextArea,
-  SegmentedControl,
-  ToggleButton,
-  ToggleButtonGroup,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { DiagramHandle } from "./diagram";
 import { handleTrack, sliderRange } from "../contracts/slider";
 import { Playback } from "./playback";
-import { rejectEdit } from "../contracts/validation";
+import { rejectEdit, hasUnfinishedEdit } from "../contracts/validation";
 import { text, useDisplay, useInteractions, type Renderers } from "./display";
 import {
   BUILTIN_ACTIONS,
@@ -44,7 +41,6 @@ const placement = {
   overflowWrap: "anywhere",
 } as const;
 
-/** A generated field with whatever its checks found wrong. */
 function Field({
   weight,
   width,
@@ -68,30 +64,12 @@ function Field({
   );
 }
 
-function useInputValidity(
+function useRejectedEdit(
   context: ComponentContext,
-  validate: (input: HTMLInputElement) => string | undefined = (input) =>
-    input.validity.valid ? undefined : input.validationMessage,
-  discard?: (input: HTMLInputElement | null) => void,
+  invalid: boolean,
+  discard: () => void,
 ) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [issue, setIssue] = useState<string>();
-  const invalid = issue !== undefined;
-  const reset = useEffectEvent(() => {
-    // Reset also drops incomplete native input when the accepted value did not change.
-    if (ref.current?.validity.badInput) ref.current.value = "";
-    discard?.(ref.current);
-    setIssue(undefined);
-  });
-  function check(input: HTMLInputElement) {
-    const message = validate(input);
-    setIssue(message);
-    return message === undefined;
-  }
-  // Bounds and disabled state can change through bindings without an input event.
-  useLayoutEffect(() => {
-    if (ref.current) check(ref.current);
-  });
+  const reset = useEffectEvent(discard);
   useLayoutEffect(() => {
     if (!invalid) return;
     const clear = rejectEdit(context);
@@ -105,6 +83,31 @@ function useInputValidity(
       clear();
     };
   }, [context, invalid]);
+}
+
+function useInputValidity(
+  context: ComponentContext,
+  validate: (input: HTMLInputElement) => string | undefined = (input) =>
+    input.validity.valid ? undefined : input.validationMessage,
+  discard?: () => void,
+) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [issue, setIssue] = useState<string>();
+  useRejectedEdit(context, issue !== undefined, () => {
+    // Reset also drops incomplete native input when the accepted value did not change.
+    if (ref.current?.validity.badInput) ref.current.value = "";
+    discard?.();
+    setIssue(undefined);
+  });
+  function check(input: HTMLInputElement) {
+    const message = validate(input);
+    setIssue(message);
+    return message === undefined;
+  }
+  // Bounds and disabled state can change through bindings without an input event.
+  useLayoutEffect(() => {
+    if (ref.current) check(ref.current);
+  });
   return { ref, issue, check };
 }
 
@@ -112,14 +115,19 @@ export const controls = {
   button: ({ props, buildChild, context }) => {
     const { action } = context.componentModel.properties;
     const external = externalAction(action) !== undefined;
-    const remove = listAction(action) === "remove";
+    const list = listAction(action);
+    const remove = list === "remove";
     const controller = useInteractions(external);
     const { t } = useDisplay();
-    const [failure, setFailure] = useState<string>();
+    const [failure, setFailure] = useState<"failed" | { list: string }>();
     const id = useId();
     const model = context.dataContext.dataModel;
     useLayoutEffect(() => {
       if (!failure) return;
+      if (failure !== "failed")
+        return effect(() => {
+          if (!hasUnfinishedEdit(model, failure.list)) setFailure(undefined);
+        });
       const subscription = model.subscribe("/", () => setFailure(undefined));
       return () => subscription.unsubscribe();
     }, [failure, model]);
@@ -131,13 +139,8 @@ export const controls = {
           error.code !== "EXECUTION_ERROR"
         )
           return;
-        setFailure(
-          t(
-            error.details?.unfinished
-              ? "list.unfinished"
-              : "interaction.failed",
-          ),
-        );
+        const list = error.details?.unfinishedList;
+        setFailure(typeof list === "string" ? { list } : "failed");
       });
       // Only argument evaluation and local writes report errors here.
       // The interaction controller owns asynchronous operation failures.
@@ -150,6 +153,7 @@ export const controls = {
     return (
       <>
         <Button
+          ref={remove || list === "move" ? bequeathFocus : undefined}
           disabled={
             props.disabled ||
             (external && (!controller || controller.blocked)) ||
@@ -172,17 +176,9 @@ export const controls = {
           {buildChild(props.child)}
         </Button>
         {failure && (
-          <span
-            id={id}
-            role="alert"
-            style={{
-              ...placement,
-              color: token.color.dangerSoftForeground,
-              fontSize: token.fontSize.uiSm,
-            }}
-          >
-            {failure}
-          </span>
+          <Notice id={id} status="danger">
+            {t(failure === "failed" ? "interaction.failed" : "list.unfinished")}
+          </Notice>
         )}
       </>
     );
@@ -291,94 +287,37 @@ export const controls = {
     );
   },
   choicePicker: ({ props }) => {
-    const { t, preview } = useDisplay();
-    const [search, setSearch] = useState("");
-    const multiple = props.variant === "multipleSelection";
-    const value = props.value ?? [];
+    const { t, preview, locale } = useDisplay();
     const label = props.label ?? t("choice.label");
-    const matches = props.options.filter((option) =>
-      text(option.label)
-        .toLocaleLowerCase()
-        .includes(search.trim().toLocaleLowerCase()),
-    );
     return (
       <div style={{ ...placement, flexGrow: props.weight }}>
-        <FormGroup
+        <ChoiceField
           label={label}
+          options={props.options.map((option) => ({
+            value: option.value,
+            label: text(option.label),
+          }))}
+          value={props.value ?? []}
+          onValueChange={props.setValue}
+          multiple={props.variant === "multipleSelection"}
+          compact={props.displayStyle === "chips"}
+          disabled={props.disabled}
           error={preview ? undefined : props.validationErrors?.join(" ")}
-        >
-          {props.filterable && (
-            <SearchField
-              aria-label={t("choice.filter")}
-              clearLabel={t("common.clearSearch")}
-              disabled={props.disabled}
-              value={search}
-              onValueChange={setSearch}
-            />
-          )}
-          {!matches.length ? (
-            t("data.empty")
-          ) : props.displayStyle === "chips" && !multiple ? (
-            <SegmentedControl
-              aria-label={label}
-              value={value[0] ?? null}
-              onValueChange={(next) =>
-                props.setValue(next === null ? [] : [next])
-              }
-              disabled={props.disabled}
-              size="sm"
-            >
-              {matches.map((option) => (
-                <SegmentedControl.Item key={option.value} value={option.value}>
-                  {text(option.label)}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
-          ) : props.displayStyle === "chips" ? (
-            <ToggleButtonGroup
-              aria-label={label}
-              value={value}
-              multiple
-              onValueChange={props.setValue}
-              disabled={props.disabled}
-              isDetached
-              size="sm"
-              style={{
-                flexWrap: "wrap",
-                justifyContent: "start",
-                maxWidth: "100%",
-              }}
-            >
-              {matches.map((option) => (
-                <ToggleButton key={option.value} value={option.value}>
-                  {text(option.label)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          ) : (
-            <ChoiceList
-              bleed={false}
-              aria-label={label}
-              value={value}
-              values={props.options.map((option) => option.value)}
-              multiple={multiple}
-              onValueChange={props.setValue}
-              disabled={props.disabled}
-            >
-              {matches.map((option) => (
-                <ChoiceOption
-                  key={option.value}
-                  value={option.value}
-                  label={text(option.label)}
-                  multiple={multiple}
-                  selected={value.includes(option.value)}
-                >
-                  {text(option.label)}
-                </ChoiceOption>
-              ))}
-            </ChoiceList>
-          )}
-        </FormGroup>
+          empty={t("data.empty")}
+          search={
+            props.filterable
+              ? {
+                  label: t("choice.filter", { label }),
+                  clearLabel: t("common.clearSearch"),
+                  empty: t("common.noMatches"),
+                  hiddenSelection: (labels) =>
+                    t("choice.hidden", {
+                      labels: new Intl.ListFormat(locale).format(labels),
+                    }),
+                }
+              : undefined
+          }
+        />
       </div>
     );
   },
@@ -391,26 +330,25 @@ export const controls = {
     useLayoutEffect(() => setRejected(undefined), [count]);
     const allowed = (value: number) =>
       Number.isSafeInteger(value) && value >= min && value <= max;
-    function discard(input: HTMLInputElement | null) {
-      // Base UI keeps the raw text authoritative until editing ends.
-      input?.blur();
+    const ref = useRef<HTMLInputElement>(null);
+    const [partial, setPartial] = useState(false);
+    const invalid =
+      !props.disabled &&
+      (partial || rejected !== undefined || count === null || !allowed(count));
+    function discard() {
+      // Base UI keeps raw input until the end of the edit.
+      ref.current?.blur();
       setRejected(undefined);
     }
-    const { ref, issue, check } = useInputValidity(
-      context,
-      (input) =>
-        input.disabled ||
-        (/^[0-9]+$/.test(input.value) && allowed(Number(input.value)))
-          ? undefined
-          : t("number.range", { min, max }),
-      discard,
-    );
+    useRejectedEdit(context, invalid, discard);
     return (
       <Field
         weight={props.weight}
         width="min(100%, 16rem)"
         label={label}
-        errors={issue ? [issue] : props.validationErrors}
+        errors={
+          invalid ? [t("number.range", { min, max })] : props.validationErrors
+        }
       >
         <NumberField
           ref={ref}
@@ -438,19 +376,20 @@ export const controls = {
               value,
             );
           }}
-          onChange={(event) => {
-            check(event.currentTarget);
-          }}
+          onInputValueChange={(raw) =>
+            setPartial(raw.length > 0 && !/^[0-9]+$/.test(raw))
+          }
           onKeyDown={(event) => {
             if (
-              rejected === undefined ||
+              (!partial && rejected === undefined) ||
               event.key !== "Escape" ||
               isImeKey(event.nativeEvent)
             )
               return;
             event.preventDefault();
             event.stopPropagation();
-            discard(event.currentTarget);
+            discard();
+            event.currentTarget.focus({ preventScroll: true });
           }}
           onPaste={(event) => event.preventBaseUIHandler()}
         />
@@ -458,26 +397,43 @@ export const controls = {
     );
   },
   slider: ({ props, context, buildChild }) => {
-    const { t, preview } = useDisplay();
+    const { t, preview, locale } = useDisplay();
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const range = sliderRange(min, props.max, props.steps);
     const handle = props.handle;
     const label =
       props.label === undefined ? t("slider.label") : text(props.label);
+    const format = useMemo(
+      () =>
+        new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }).format,
+      [locale],
+    );
     const [edit, setEdit] = useState<string>();
     useLayoutEffect(() => setEdit(undefined), [value]);
     const { ref, issue, check } = useInputValidity(
       context,
-      (input) =>
-        input.validity.valid
-          ? undefined
-          : t(
-              input.validity.stepMismatch
-                ? "slider.invalid.step"
-                : "slider.invalid.range",
-              { min, max: props.max },
-            ),
+      (input) => {
+        if (input.validity.valid) return;
+        const typed = input.valueAsNumber;
+        if (
+          range &&
+          input.validity.stepMismatch &&
+          typed > min &&
+          typed < range.max
+        ) {
+          const nearest = range.index(typed);
+          const lower = range.at(nearest) > typed ? nearest - 1 : nearest;
+          return t("slider.invalid.step", {
+            lower: format(range.at(lower)),
+            upper: format(range.at(lower + 1)),
+          });
+        }
+        return t("slider.invalid.range", {
+          min: format(min),
+          max: format(props.max),
+        });
+      },
       () => setEdit(undefined),
     );
     const errors = issue ? [issue] : props.validationErrors;
@@ -521,67 +477,46 @@ export const controls = {
             {buildChild(props.diagram)}
           </DiagramHandle>
         )}
-        <FormGroup label={label} error={error}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "minmax(0, 1fr) clamp(min(40%, 6em), 30%, 9em)",
-              gap: token.space.s2,
-              alignItems: "center",
-            }}
-          >
-            <Slider
-              aria-label={label}
-              min={min}
-              max={props.max}
-              step={range.step}
-              value={value}
-              disabled={props.disabled}
-              onValueChange={move}
-            />
-            <Input
-              ref={ref}
-              disabled={props.disabled}
-              type="number"
-              aria-label={t("slider.exact", { label })}
-              min={min}
-              max={props.max}
-              step={props.steps ? range.step : "any"}
-              required
-              value={edit ?? props.value ?? ""}
-              style={{
-                width: "100%",
-                textAlign: "end",
-                fontVariantNumeric: "tabular-nums",
-              }}
-              onChange={(event) => {
-                const input = event.currentTarget;
-                if (!check(input)) {
-                  setEdit(input.value);
-                  return;
-                }
-                if (props.steps) move(input.valueAsNumber);
-                else {
-                  props.setValue(input.valueAsNumber);
-                  setEdit(undefined);
-                }
-              }}
-              onKeyDown={(event) => {
-                if (
-                  edit === undefined ||
-                  event.key !== "Escape" ||
-                  isImeKey(event.nativeEvent)
-                )
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
+        <RangeField
+          label={label}
+          formatValue={format}
+          min={min}
+          max={props.max}
+          step={range.step}
+          value={props.value}
+          disabled={props.disabled}
+          onValueChange={move}
+          error={error}
+          input={{
+            ref,
+            label: t("slider.exact", { label }),
+            step: props.steps ? range.step : "any",
+            edit,
+            onChange(event) {
+              const input = event.currentTarget;
+              if (!check(input)) {
+                setEdit(input.value);
+                return;
+              }
+              if (props.steps) move(input.valueAsNumber);
+              else {
+                props.setValue(input.valueAsNumber);
                 setEdit(undefined);
-              }}
-              aria-invalid={Boolean(error) || undefined}
-            />
-          </div>
-        </FormGroup>
+              }
+            },
+            onKeyDown(event) {
+              if (
+                edit === undefined ||
+                event.key !== "Escape" ||
+                isImeKey(event.nativeEvent)
+              )
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              setEdit(undefined);
+            },
+          }}
+        />
         {props.playback && props.steps && (
           <Playback
             mode={props.playback}
