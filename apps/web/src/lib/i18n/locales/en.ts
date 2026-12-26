@@ -166,6 +166,7 @@ export const en = {
   "dock.action.show": "Show side panel",
   "dock.action.resize": "Resize side panel",
   "dock.tabs.label": "Side panel",
+  "dock.tabs.switch": "Switch tabs",
   "dock.tabs.close": "Close {{title}}",
   "dock.tabs.closeAll": "Close all",
   "dock.tabs.closeOthers": "Close others",

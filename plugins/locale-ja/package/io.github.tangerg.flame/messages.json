@@ -135,6 +135,7 @@
   "dock.action.show": "サイドパネルを表示",
   "dock.action.resize": "サイドパネルの幅を変更",
   "dock.tabs.label": "サイドパネル",
+  "dock.tabs.switch": "タブを切り替える",
   "dock.tabs.close": "{{title}}ビューを閉じる",
   "dock.tabs.closeAll": "すべて閉じる",
   "dock.tabs.closeOthers": "ほかを閉じる",

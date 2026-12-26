@@ -18,6 +18,14 @@ captured link:
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+  Select some draft text. Switch to the last tab through the overflow menu,
+  scroll it out of sight and choose it again. Check the selection and the
+  full active label. Drag a background tab across the strip and cancel at
+  the edge. Try the context menu from the draft, then with Shift+F10 on
+  the tab. After Escape, typing and arrow keys should resume where they left
+  off. Reorder with the keyboard grip. Widen the Dock until the menu disappears,
+  then narrow it just enough to bring the menu back. Press Delete on the
+  rightmost tab and check that the remaining tabs fit without the menu.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the

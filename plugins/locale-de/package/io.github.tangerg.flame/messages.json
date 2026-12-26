@@ -135,6 +135,7 @@
   "dock.action.show": "Seitenbereich einblenden",
   "dock.action.resize": "Breite des Seitenbereichs ändern",
   "dock.tabs.label": "Seitenbereich",
+  "dock.tabs.switch": "Tab wechseln",
   "dock.tabs.close": "{{title}}-Ansicht schließen",
   "dock.tabs.closeAll": "Alle schließen",
   "dock.tabs.closeOthers": "Andere schließen",

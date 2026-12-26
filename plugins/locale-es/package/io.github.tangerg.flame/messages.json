@@ -135,6 +135,7 @@
   "dock.action.show": "Mostrar el panel lateral",
   "dock.action.resize": "Cambiar el ancho del panel lateral",
   "dock.tabs.label": "Panel lateral",
+  "dock.tabs.switch": "Cambiar de pestaña",
   "dock.tabs.close": "Cerrar la vista {{title}}",
   "dock.tabs.closeAll": "Cerrar todo",
   "dock.tabs.closeOthers": "Cerrar los demás",

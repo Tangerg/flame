@@ -135,6 +135,7 @@
   "dock.action.show": "Afficher le panneau latéral",
   "dock.action.resize": "Redimensionner le panneau latéral",
   "dock.tabs.label": "Panneau latéral",
+  "dock.tabs.switch": "Changer d’onglet",
   "dock.tabs.close": "Fermer la vue {{title}}",
   "dock.tabs.closeAll": "Tout fermer",
   "dock.tabs.closeOthers": "Fermer les autres",

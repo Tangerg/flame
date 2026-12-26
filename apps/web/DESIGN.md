@@ -78,8 +78,11 @@ measure. An icon-only action needs an accessible name on its control.
   message or, for a goal, at the top of the page.
 - Head the Dock with its tabs, and follow the last one with the button that
   opens another view. An empty Dock lists the views people open every day and
-  keeps the others behind one row. Long tab names give way before the strip
-  scrolls. Enlarging the Dock leaves its tabs and controls in their places.
+  keeps the others behind one row. Shorten long names before scrolling, keeping
+  the directory visible when two files share a name. When the tabs overflow,
+  offer every open tab in order, with the current one marked. Choosing it
+  brings it back into view. Enlarging the Dock leaves its tabs and controls in
+  their places.
   Closing the last tab closes the Dock. A Session comes back with its Dock as
   it was left.
 - Say in the task overview what waits, what runs and where the work stands, one
@@ -109,6 +112,8 @@ measure. An icon-only action needs an accessible name on its control.
   of Escape. Return to the captured origin when possible and respect a newer
   focus choice. Preserve the Dock tab when returning from full-width reading.
   Closing, moving or pinning a background tab keeps the current panel in view.
+  Drag from the label and switch on click. Cancelling a drag restores the
+  strip's position as well as the order.
   Give keyboard users the same resize, pin and close operations as pointer users.
 
 ## Reading a conversation
