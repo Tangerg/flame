@@ -152,17 +152,13 @@ func (a *app) hintPanel() scene.Element {
 				entry  *transcriptEntry
 			}
 			target, _ := event.Read(&hints, func(shown promptHints) hintTarget {
-				target := hintTarget{action: controlAt(shown.controls, mouse.Pos)}
-				if target.action != "" && target.action != showShortcuts {
-					target.entry = shown.entry
-				}
-				return target
+				return hintTarget{action: controlAt(shown.controls, mouse.Pos), entry: shown.entry}
 			})
 			switch t := a.transcript; {
 			case target.action == "":
 				return event.Result(false)
-			case target.action == showShortcuts:
-				a.ShowShortcuts()
+			case target.action == showShortcuts || target.action == showDashboard:
+				a.handleSessionAction(target.action)
 			case t.Focused() && target.entry == t.entries[t.selectedID()]:
 				a.handleTranscriptAction(target.action)
 			}

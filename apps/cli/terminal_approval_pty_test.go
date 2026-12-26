@@ -164,6 +164,14 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 waiting")
 	writeTerminalInput(t, session, "\x0echeck the notes\x13")
 	waitForVisibleTerminalText(t, session, "❯ check the notes", "input received", "tab read", "ctrl+\\ 1 session waiting")
+	writeTerminalInput(t, session, "keep this!\x1b[D")
+	waiting := waitForVisibleTerminalText(t, session, "❯ keep this!", "1 session waiting")
+	clickTerminalLabel(t, session, waiting, "1 session waiting")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 waiting")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "❯ keep this!", "1 session waiting")
+	writeTerminalInput(t, session, " draft")
+	waitForVisibleTerminalText(t, session, "❯ keep this draft!")
 	if waiting, err := connection.GetSession(t.Context(), asked.ID); err != nil || len(waiting.Interrupts) != 1 {
 		t.Fatalf("leaving the session settled its question: %+v, %v", waiting.Interrupts, err)
 	}
