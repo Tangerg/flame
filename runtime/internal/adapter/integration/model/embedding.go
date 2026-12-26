@@ -6,108 +6,104 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	"github.com/Tangerg/scope/core/embedding"
 	corevector "github.com/Tangerg/scope/core/vector"
 	"github.com/samber/lo"
 )
 
-// Construction is uncached so credential generations do not accumulate for the
-// process lifetime.
-type EmbeddingResolver struct {
-	providers credentialLookup
-	clients   embeddingFactory
-	journal   *CallJournal
+// ErrNoEmbeddingModel reports that the user has chosen no model for embeddings.
+var ErrNoEmbeddingModel = errors.New("model: no embedding model is chosen")
+
+// EmbeddingModels are the embedding models of the installed providers.
+type EmbeddingModels interface {
+	// ResolveEmbedding reads what is published about a model. Whether its provider
+	// can be reached is up to each call.
+	ResolveEmbedding(context.Context, flamemodel.Selection) (Embedding, error)
 }
 
-type embeddingFactory interface {
-	OpenEmbedding(context.Context, flamemodel.Selection, provider.Provider) (ResolvedEmbedding, error)
+// Embedding is a selected embedding model with what its provider publishes about
+// it.
+type Embedding struct {
+	Profile modelprovider.Profile
+	// Exchange answers a request with its vectors and names their space.
+	Exchange func(context.Context, *embedding.Request) (*embedding.Response, string, error)
 }
 
-func NewEmbeddingResolver(providers credentialLookup, clients embeddingFactory, journal *CallJournal) (*EmbeddingResolver, error) {
-	if lo.IsNil(providers) || lo.IsNil(clients) {
-		return nil, errors.New("model: embedding provider credentials and installed adapter are required")
-	}
-	if journal == nil {
-		return nil, errors.New("model: embedding call journal is required")
-	}
-	return &EmbeddingResolver{providers: providers, clients: clients, journal: journal}, nil
+type roleSource interface {
+	Read(context.Context) (modelref.RoleSetting, error)
 }
 
-func (e *EmbeddingResolver) Resolve(ctx context.Context, selection flamemodel.Selection) (*Embedder, error) {
-	if err := selection.ValidateExact(); err != nil {
-		return nil, fmt.Errorf("model: embedding selection: %w", err)
-	}
-	connection, err := resolveConnection(ctx, e.providers, selection)
-	if err != nil {
-		return nil, err
-	}
-	resolved, err := e.clients.OpenEmbedding(ctx, selection, connection)
-	if err != nil {
-		return nil, err
-	}
-	return &Embedder{
-		id: resolved.space, model: resolved.model, close: resolved.close,
-		calls: journaledModel{journal: e.journal, use: flamemodel.Utility, selection: selection, pricing: resolved.pricing},
-	}, nil
-}
-
-func (e *EmbeddingResolver) ValidateEmbeddingModel(ctx context.Context, selection flamemodel.Selection) error {
-	return validateByOpening(ctx, selection, e.Resolve)
-}
-
+// Embedder embeds texts with the model that the user has chosen for it.
 type Embedder struct {
-	id    string
-	model embedding.Model
-	calls journaledModel
-	close func(context.Context) error
+	role    roleSource
+	models  EmbeddingModels
+	journal *CallJournal
 }
 
-func (e *Embedder) ID() string { return e.id }
+func NewEmbedder(role roleSource, models EmbeddingModels, journal *CallJournal) (*Embedder, error) {
+	if lo.IsNil(role) || lo.IsNil(models) || journal == nil {
+		return nil, errors.New("model: embedding role, models and call journal are required")
+	}
+	return &Embedder{role: role, models: models, journal: journal}, nil
+}
 
-func (e *Embedder) Close(ctx context.Context) error { return e.close(ctx) }
-
-func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+func (e *Embedder) Embed(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
+	role, err := e.role.Read(ctx)
+	if err != nil {
+		return pluginsdk.TextEmbeddings{}, fmt.Errorf("model: read embedding role: %w", err)
+	}
+	selection := role.Selection
+	if !selection.Configured() {
+		return pluginsdk.TextEmbeddings{}, ErrNoEmbeddingModel
+	}
+	chosen, err := e.models.ResolveEmbedding(ctx, selection)
+	if err != nil {
+		return pluginsdk.TextEmbeddings{}, err
+	}
 	request, err := embedding.NewRequest(texts)
 	if err != nil {
-		return nil, err
+		return pluginsdk.TextEmbeddings{}, err
 	}
-	request.Options.Model = e.calls.selection.Model()
+	request.Options.Model = selection.Model()
 	sent, err := modelcall.EmbeddingRequest(request)
 	if err != nil {
-		return nil, err
+		return pluginsdk.TextEmbeddings{}, err
 	}
-	call, err := e.calls.begin(ctx, sent)
+	calls := journaledModel{journal: e.journal, use: flamemodel.Utility, selection: selection, profile: chosen.Profile}
+	call, err := calls.begin(ctx, sent)
 	if err != nil {
-		return nil, err
+		return pluginsdk.TextEmbeddings{}, err
 	}
-	answered, vectors, err := e.ask(ctx, request)
-	if err := e.calls.end(ctx, call, answered, nil, err); err != nil {
-		return nil, err
+	answered, embeddings, err := chosen.embed(ctx, request)
+	if err := calls.end(ctx, call, answered, nil, err); err != nil {
+		return pluginsdk.TextEmbeddings{}, err
 	}
-	return vectors, nil
+	return embeddings, nil
 }
 
-func (e *Embedder) ask(ctx context.Context, request *embedding.Request) (*modelcall.Response, [][]float32, error) {
-	response, err := e.model.Call(ctx, request.Clone())
+func (e Embedding) embed(ctx context.Context, request *embedding.Request) (*modelcall.Response, pluginsdk.TextEmbeddings, error) {
+	response, space, err := e.Exchange(ctx, request.Clone())
 	if response == nil {
-		return nil, nil, cmp.Or(err, errors.New("model: embedding returned no response"))
+		return nil, pluginsdk.TextEmbeddings{}, cmp.Or(err, errors.New("model: embedding returned no response"))
 	}
 	answered, captureErr := modelcall.EmbeddingResponse(response)
 	if captureErr != nil {
-		return nil, nil, errors.Join(err, captureErr)
+		return nil, pluginsdk.TextEmbeddings{}, errors.Join(err, captureErr)
 	}
 	if err == nil {
 		err = response.ValidateFor(request)
 	}
 	if err != nil {
-		return &answered, nil, err
+		return &answered, pluginsdk.TextEmbeddings{}, err
 	}
 	vectors, err := projectEmbeddingVectors(response)
-	return &answered, vectors, err
+	return &answered, pluginsdk.TextEmbeddings{Space: space, Vectors: vectors}, err
 }
 
 func projectEmbeddingVectors(response *embedding.Response) ([][]float32, error) {

@@ -35,7 +35,6 @@ type observedContinuation struct {
 	request   framevalue.JSON
 	id        string
 	state     continuationState
-	response  *chat.Response
 	failure   error
 	violation error
 	pending   *observedChunk
@@ -53,24 +52,14 @@ func (a *observedContinuation) enter(id string, request chat.Request) error {
 	return nil
 }
 
-func (a *observedContinuation) finish(response *chat.Response, failure error) {
-	if response != nil {
-		if err := response.Validate(); err != nil {
-			failure = errors.Join(failure, err)
-			response = nil
-		}
-	}
-	if response == nil && failure == nil {
-		failure = errors.New("model observer continuation returned no response")
-	}
+func (a *observedContinuation) finish(failure error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.response = response.Clone()
 	a.failure = failure
 	a.state = settledContinuation
 }
 
-func (a *observedContinuation) outcome(observerErr error) (*chat.Response, error) {
+func (a *observedContinuation) outcome(observerErr error) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	observerErr = errors.Join(observerErr, a.violation)
@@ -79,19 +68,18 @@ func (a *observedContinuation) outcome(observerErr error) (*chat.Response, error
 		if observerErr == nil {
 			observerErr = errors.New("model observer omitted its captured continuation")
 		}
-		return nil, notExecuted(observerErr)
+		return notExecuted(observerErr)
 	case settledContinuation:
-		response := a.response.Clone()
 		if observerErr == nil {
-			return response, a.failure
+			return a.failure
 		}
 		kind := coreinvocation.ClassifyFailure(a.failure)
 		if kind == coreinvocation.FailureNone {
 			kind = coreinvocation.FailureFailed
 		}
-		return response, &coreinvocation.Failure{Kind: kind, Cause: errors.Join(a.failure, observerErr)}
+		return &coreinvocation.Failure{Kind: kind, Cause: errors.Join(a.failure, observerErr)}
 	default:
-		return nil, errors.Join(errors.New("model observer continuation did not settle"), observerErr)
+		return errors.Join(errors.New("model observer continuation did not settle"), observerErr)
 	}
 }
 
@@ -102,13 +90,7 @@ func notExecuted(cause error) error {
 func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat.ResponseDelta, error], yield func(*chat.ResponseDelta, error) bool) {
 	var accumulated chat.ResponseAccumulator
 	failure := errStreamUnconfirmed
-	defer func() {
-		response, err := accumulated.Response()
-		if failure == nil {
-			failure = err
-		}
-		a.finish(response, failure)
-	}()
+	defer func() { a.finish(failure) }()
 	if stream == nil {
 		failure = chat.ErrNilStream
 		yield(nil, failure)
@@ -139,7 +121,7 @@ func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat
 			return
 		}
 	}
-	failure = nil
+	_, failure = accumulated.Response()
 }
 
 func (a *observedContinuation) captureChunk(delta *chat.ResponseDelta) (*observedChunk, error) {

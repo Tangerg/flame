@@ -31,14 +31,12 @@ func (i *InteractionExecutor) heldReleases(ctx context.Context, id frame.Install
 	return releases, nil
 }
 
-// pluginReleases are the releases that the execution was given.
+// pluginReleases are the releases that the execution was given. The provider of
+// its model is none of them: each call finds the current one.
 func (i *interactionSession) pluginReleases() []plugin.Dependency {
 	var releases []plugin.Dependency
 	for _, source := range i.composition.sources() {
 		releases = append(releases, source.Dependency())
-	}
-	if provider, found := i.selectedChat.Capture(); found {
-		releases = append(releases, provider.Source.Dependency())
 	}
 	i.state.mu.Lock()
 	deployments := i.state.deployments

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"iter"
 	"math"
 	"net"
 	"net/http"
@@ -20,51 +21,61 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 )
 
-// exchange retains nothing. Runtime names a model exchange once, never sends it
-// again and keeps the conversation itself.
-func exchange[P interface{ Validate() error }, R any](run func(context.Context, P) (R, error)) func(context.Context, string, P) (R, error) {
-	return func(ctx context.Context, _ string, request P) (R, error) {
-		if err := validRequest(request); err != nil {
-			var zero R
-			return zero, err
-		}
-		return run(ctx, request)
-	}
+// gateway answers each request with a client built from the connection that the
+// request brings, and keeps nothing of it. Runtime names an exchange once, never
+// sends it again and keeps the conversation itself.
+type gateway struct {
+	http        *http.Client
+	deployments azureDeployments
 }
 
-func validRequest(request interface{ Validate() error }) error {
-	if err := request.Validate(); err != nil {
-		return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid request"}
+func (g gateway) admit(request interface{ Validate() error }, connection modelprovider.Connection) (providerProfile, target, error) {
+	if request.Validate() != nil {
+		return providerProfile{}, target{}, invalidInput("model provider: invalid request")
 	}
-	return nil
+	profile, known := providers.lookup(connection.Provider)
+	if !known || profile.metadata.Admit(connection) != nil {
+		return providerProfile{}, target{}, invalidInput("model provider: invalid connection")
+	}
+	return profile, target{Connection: connection, http: g.http}, nil
 }
 
-func (s *store) call(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.ChatResult, error) {
-	entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
+func invalidInput(message string) error {
+	return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: message}
+}
+
+func exchange(ctx context.Context, client chat.Streamer, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+	return client.Stream(httpguard.WithEventStream(ctx), request)
+}
+
+func (g gateway) stream(ctx context.Context, _ string, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
+	profile, to, err := g.admit(request, request.Connection)
 	if err != nil {
-		return modelprovider.ChatResult{Failure: notExecuted(err)}, nil
+		return modelprovider.StreamReceipt{}, err
 	}
-	defer leave()
-	if request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID {
-		return modelprovider.ChatResult{Failure: notExecuted(errors.New("model provider: captured model cannot change"))}, nil
+	client, err := profile.chat(ctx, to)
+	if err != nil {
+		return modelprovider.NewStreamReceipt(nil, failure(err))
 	}
-	response, err := entry.chat.Call(ctx, request.Request.Clone())
-	if err == nil && response == nil {
-		err = errors.New("model provider: missing response")
-	}
-	return modelprovider.ChatResult{Response: response, Failure: failure(err)}, nil
+	return pluginsdk.ForwardModelStream(ctx, exchange(ctx, client, &request.Request), send, func(response *chat.Response, cause error) (modelprovider.StreamReceipt, error) {
+		return modelprovider.NewStreamReceipt(response, failure(cause))
+	})
 }
 
-func (s *store) count(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.TokenCount, error) {
-	entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
+func (g gateway) count(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.TokenCount, error) {
+	profile, to, err := g.admit(request, request.Connection)
 	if err != nil {
-		return modelprovider.TokenCount{Failure: notExecuted(err)}, nil
+		return modelprovider.TokenCount{}, err
 	}
-	defer leave()
-	if entry.count == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
-		return modelprovider.TokenCount{Failure: notExecuted(errors.New("model provider: captured counter is unavailable"))}, nil
+	client, err := profile.chat(ctx, to)
+	if err != nil {
+		return modelprovider.TokenCount{Failure: failure(err)}, nil
 	}
-	count, err := entry.count.CountInputTokens(ctx, request.Request.Clone())
+	counter, offered := client.(inputTokenCounter)
+	if !offered {
+		return modelprovider.TokenCount{}, invalidInput("model provider: token counting is not offered")
+	}
+	count, err := counter.CountInputTokens(ctx, &request.Request)
 	if err == nil && count < 0 {
 		err = errors.New("model provider: negative input count")
 	}
@@ -74,44 +85,26 @@ func (s *store) count(ctx context.Context, request modelprovider.ChatRequest) (m
 	return modelprovider.TokenCount{Count: &count}, nil
 }
 
-func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, error) {
-	entry, leave, err := s.acquire(ctx, request.Handle, embeddingClient)
+func (g gateway) embed(ctx context.Context, _ string, request modelprovider.EmbeddingRequest) (modelprovider.EmbeddingResult, error) {
+	profile, to, err := g.admit(request, request.Connection)
 	if err != nil {
-		return modelprovider.EmbeddingResult{Failure: notExecuted(err)}, nil
+		return modelprovider.EmbeddingResult{}, err
 	}
-	defer leave()
-	if request.Request.Options.Model != entry.modelID {
-		return modelprovider.EmbeddingResult{Failure: notExecuted(errors.New("model provider: captured model cannot change"))}, nil
+	if profile.embedding == nil {
+		return modelprovider.EmbeddingResult{}, invalidInput("model provider: embeddings are not offered")
 	}
-	response, err := entry.embed.Call(ctx, request.Request.Clone())
+	client, err := profile.embedding(ctx, to)
+	if err != nil {
+		return modelprovider.EmbeddingResult{Failure: failure(err)}, nil
+	}
+	response, err := client.Call(ctx, &request.Request)
 	if err == nil && response == nil {
 		err = errors.New("model provider: missing embedding response")
 	}
-	return modelprovider.EmbeddingResult{Response: response, Failure: failure(err)}, nil
-}
-
-func (s *store) stream(ctx context.Context, _ string, request modelprovider.ChatRequest, send frame.Send[chat.ResponseDelta]) (modelprovider.StreamReceipt, error) {
-	if err := validRequest(request); err != nil {
-		return modelprovider.StreamReceipt{}, err
-	}
-	entry, leave, err := s.acquire(ctx, request.Handle, chatClient)
 	if err != nil {
-		return modelprovider.StreamReceipt{Failure: notExecuted(err)}, nil
+		return modelprovider.EmbeddingResult{Failure: failure(err)}, nil
 	}
-	defer leave()
-	if entry.stream == nil || (request.Request.Options.Model != "" && request.Request.Options.Model != entry.modelID) {
-		return modelprovider.StreamReceipt{Failure: notExecuted(errors.New("model provider: captured stream is unavailable"))}, nil
-	}
-	sequence := entry.stream.Stream(httpguard.WithEventStream(ctx), request.Request.Clone())
-	return pluginsdk.ForwardModelStream(ctx, sequence, send, func(response *chat.Response, cause error) (modelprovider.StreamReceipt, error) {
-		return modelprovider.NewStreamReceipt(response, failure(cause))
-	})
-}
-
-func notExecuted(err error) *modelprovider.Failure {
-	result := failure(err)
-	result.Execution = coreinvocation.FailureNotExecuted
-	return result
+	return modelprovider.EmbeddingResult{Response: response, Space: embeddingSpaceID(to.Provider, request.Request.Options.Model, to.BaseURL)}, nil
 }
 
 func failure(err error) *modelprovider.Failure {

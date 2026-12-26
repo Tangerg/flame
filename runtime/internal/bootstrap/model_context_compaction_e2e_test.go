@@ -23,7 +23,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/Tangerg/scope/models/catalog"
 )
 
@@ -206,16 +205,12 @@ func activateContinuityCompaction(t *testing.T, host *Instance) {
 func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	stores := openProtocolStores(t)
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatalf("build chat client: %v; close: %v", err, stores.Close())
-	}
-	resolver := staticTestChatResolver{client: &client, pricing: testsupport.Unpriced(), metadata: &catalog.Model{
+	providers := scriptedProviders{model: model, facts: &catalog.Model{
 		ID: "claude-test", ToolCall: true, Limits: catalog.Limits{ContextWindow: 100_000},
 		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
 	}}
 	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), disttest.TempDirectory(t))
-	cfg := protocolHostConfig(t, stores, resolver, runner)
+	cfg := protocolHostConfig(t, stores, providers, runner)
 	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
 	return host, api, stores
 }

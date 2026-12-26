@@ -3,33 +3,25 @@ package model
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/models/catalog"
 	"github.com/samber/lo"
 )
 
-func Pricing(providerID string, models []catalog.Model) modelcall.Pricing {
-	owned := slices.Clone(models)
-	for index, model := range owned {
-		owned[index] = model.Clone()
+func publishedCost(profile modelprovider.Profile, served string, usage chat.Usage) (modelcall.Cost, error) {
+	facts, published := profile.Model(served)
+	if !published {
+		return modelcall.Cost{}, nil
 	}
-	return func(provider, servedModel string, usage *chat.Usage) (modelcall.Cost, error) {
-		if usage == nil || provider != providerID {
-			return modelcall.Cost{}, nil
-		}
-		index := slices.IndexFunc(owned, func(model catalog.Model) bool { return model.ID == servedModel })
-		if index < 0 {
-			return modelcall.Cost{}, nil
-		}
-		cost, err := catalogCost(owned[index].Pricing, *usage)
-		if err != nil {
-			return modelcall.Cost{}, fmt.Errorf("model: price %q/%q: %w", provider, servedModel, err)
-		}
-		return cost, nil
+	cost, err := catalogCost(facts.Pricing, usage)
+	if err != nil {
+		return modelcall.Cost{}, fmt.Errorf("model: price %q/%q: %w", profile.ID, served, err)
 	}
+	return cost, nil
 }
 
 func catalogCost(pricing catalog.PricingSchedule, usage chat.Usage) (modelcall.Cost, error) {

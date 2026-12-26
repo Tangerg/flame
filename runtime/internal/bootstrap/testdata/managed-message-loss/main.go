@@ -19,10 +19,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	framewire "github.com/Tangerg/frame/sdk/go/wire"
-	"github.com/google/uuid"
 )
 
 // faultMode is how the probe disturbs the stdio stream between Runtime and
@@ -30,11 +28,10 @@ import (
 type faultMode string
 
 const (
-	withholdRequest      faultMode = "request"
-	withholdResponse     faultMode = "response"
-	durableCut           faultMode = "durable"
-	replaceResponse      faultMode = "replace-response"
-	mismatchChatOriginal faultMode = "mismatch-chat-original"
+	withholdRequest  faultMode = "request"
+	withholdResponse faultMode = "response"
+	durableCut       faultMode = "durable"
+	replaceResponse  faultMode = "replace-response"
 )
 
 // stage is the durable cut the test selects in the "<evidence>.phase" file
@@ -116,12 +113,11 @@ func run() (err error) {
 }
 
 type probe struct {
-	evidence         string
-	backend          string
-	method           string
-	tool             string
-	mode             faultMode
-	modelCloseMethod string
+	evidence string
+	backend  string
+	method   string
+	tool     string
+	mode     faultMode
 	// retained holds each matched request line until its response arrives.
 	retained sync.Map
 }
@@ -132,19 +128,11 @@ func newProbe(args []string) (*probe, error) {
 	}
 	mode := faultMode(args[4])
 	switch mode {
-	case withholdRequest, withholdResponse, durableCut, replaceResponse, mismatchChatOriginal:
+	case withholdRequest, withholdResponse, durableCut, replaceResponse:
 	default:
 		return nil, errUsage
 	}
-	p := &probe{evidence: args[0], backend: args[1], method: args[2], tool: args[3], mode: mode}
-	if mode == mismatchChatOriginal {
-		closeMethod, err := modelprovider.CloseMethod()
-		if err != nil {
-			return nil, err
-		}
-		p.modelCloseMethod = closeMethod.Method().Name()
-	}
-	return p, nil
+	return &probe{evidence: args[0], backend: args[1], method: args[2], tool: args[3], mode: mode}, nil
 }
 
 type request struct {
@@ -176,26 +164,6 @@ func (r request) toolName() string {
 
 func (p *probe) matches(r request) bool {
 	return r.semantic() == p.method && (p.tool == "" || r.toolName() == p.tool)
-}
-
-// answer is the backend's reply to one Host call: exactly one member is set.
-type answer struct {
-	Result  jsontext.Value `json:"result"`
-	Refusal jsontext.Value `json:"refusal"`
-	Error   jsontext.Value `json:"error"`
-}
-
-func decodeResult[T any](line []byte) (T, error) {
-	var zero T
-	var reply answer
-	if err := json.Unmarshal(line, &reply); err != nil {
-		return zero, err
-	}
-	if reply.Result == nil {
-		return zero, fmt.Errorf("message loss probe: call did not succeed: %s", line)
-	}
-	err := json.Unmarshal(reply.Result, &zero)
-	return zero, err
 }
 
 func (p *probe) forwardRequests(backend io.WriteCloser) error {
@@ -231,7 +199,7 @@ func (p *probe) forward(backend io.Writer, line []byte) error {
 			p.retained.Store(string(message.ID), jsontext.Value(line))
 		}
 	default:
-		if p.matches(message) || p.mode == mismatchChatOriginal && message.semantic() == p.modelCloseMethod {
+		if p.matches(message) {
 			p.retained.Store(string(message.ID), jsontext.Value(line))
 		}
 	}
@@ -280,8 +248,6 @@ func (p *probe) relay(ctx context.Context, line []byte) ([]byte, error) {
 			return nil, err
 		}
 		return replaceReply(line, replacement)
-	case mismatchChatOriginal:
-		return p.observeModelHandle(original, line)
 	default:
 		withheld, err := p.withhold(original, line)
 		if err != nil {
@@ -292,36 +258,6 @@ func (p *probe) relay(ctx context.Context, line []byte) ([]byte, error) {
 		}
 		return line, nil
 	}
-}
-
-func (p *probe) observeModelHandle(original jsontext.Value, line []byte) ([]byte, error) {
-	var incoming request
-	if err := json.Unmarshal(original, &incoming); err != nil {
-		return nil, err
-	}
-	if incoming.semantic() == p.modelCloseMethod {
-		if _, err := decodeResult[struct{}](line); err != nil {
-			return nil, err
-		}
-		return line, os.WriteFile(p.evidence+".closed", incoming.Params.Input, 0600)
-	}
-	opened, err := decodeResult[modelprovider.Chat](line)
-	if err != nil {
-		return nil, err
-	}
-	handle, err := json.Marshal(opened.Handle)
-	if err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(p.evidence+".opened", handle, 0600); err != nil {
-		return nil, err
-	}
-	opened.Original = pluginsdk.CommandID(uuid.NewString())
-	modified, err := json.Marshal(opened)
-	if err != nil {
-		return nil, err
-	}
-	return replaceReply(line, modified)
 }
 
 // cut records the exchange at the selected stage. A halting stage then parks

@@ -230,10 +230,12 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err := selected.ValidateExact(); err != nil {
 		return StartResult{}, err
 	}
-	if err := c.AdmitSelection(ctx, selected); err != nil {
-		return StartResult{}, err
+	if selected != draft.ModelSelection {
+		if err := c.AdmitSelection(ctx, selected); err != nil {
+			return StartResult{}, err
+		}
+		draft.ModelSelection = selected
 	}
-	draft.ModelSelection = selected
 	ref, err := c.rootStarts.StageRoot(ctx, draft)
 	if err != nil {
 		return StartResult{}, err
@@ -373,12 +375,6 @@ func (c *Openings) resolveSessionSelection(
 	ctx context.Context,
 	cmd StartCommand,
 ) (session.Session, flamemodel.Selection, error) {
-	requested := cmd.ModelSelection
-	if requested.Configured() {
-		if err := c.AdmitSelection(ctx, requested); err != nil {
-			return session.Session{}, flamemodel.Selection{}, err
-		}
-	}
 	sess, err := c.resolveSession(ctx, cmd)
 	if err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
@@ -386,17 +382,15 @@ func (c *Openings) resolveSessionSelection(
 	if err := c.sessionCreator.CheckProjectWork(ctx, sess.Project()); err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
-	effective := requested
+	effective := cmd.ModelSelection
 	if !effective.Configured() {
 		effective = sess.Defaults().EffectiveModel(c.sessionCreator.DefaultModelSelection())
 	}
 	if err := effective.ValidateExact(); err != nil {
 		return session.Session{}, flamemodel.Selection{}, fmt.Errorf("runs: effective model selection: %w", err)
 	}
-	if effective != requested {
-		if err := c.AdmitSelection(ctx, effective); err != nil {
-			return session.Session{}, flamemodel.Selection{}, err
-		}
+	if err := c.AdmitSelection(ctx, effective); err != nil {
+		return session.Session{}, flamemodel.Selection{}, err
 	}
 	return sess, effective, nil
 }

@@ -189,14 +189,10 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 		i.executor.config.ModelContextCompactor, i.executor.config.ModelContextState,
 		i.session, i.start, i.instructions, bound.manifest, i.counter,
 	)
-	model := interaction.CallModel(i.model)
-	if i.executor.config.StreamModelResponses && i.model.Streams() {
-		model = interaction.StreamModel(interaction.StreamModelConfig{Streamer: i.model})
-	}
 	config := interaction.Config{
 		Name: definitionName, Description: definitionDescription,
 		Revision: i.executor.buildID.String() + ":" + scoperun.ComputeDigest(configuration).String(),
-		Model:    model, ContextPreparer: contextPreparer, Tools: tools,
+		Model:    interaction.StreamModel(interaction.StreamModelConfig{Streamer: i.model}), ContextPreparer: contextPreparer, Tools: tools,
 		CompletionValidator: validateConversationOutput,
 	}
 	build := i.session.engine.Build()

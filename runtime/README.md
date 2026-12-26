@@ -356,8 +356,12 @@ error data and the original command identity. See
 `providers.list` reports saved configurations and known provider roles. A null
 `profile` means the Runtime could not obtain an active implementation for that
 provider. Saved configuration remains visible and can be disabled or cleared.
-`models.list` reports `catalog_unavailable` for such a provider. An unknown
+`models.list` reports `plugin_unavailable` for such a provider. An unknown
 identifier instead has no matching provider and is invalid for model lookup.
+
+Every request of a Run uses the connection saved at that moment, also after the
+Run waited or Runtime restarted. If the provider is turned off or has no key by
+then, the Run ends with `model_unavailable`.
 
 Provider and MCP credential edits accept `set` with a value, `clear` without
 one, or `reference` with a grant ID. Reads expose state only.

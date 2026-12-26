@@ -56,16 +56,10 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 
-	unary, err := pluginsdk.ModelObserverCallMethod()
-	if err != nil {
-		t.Fatal(err)
-	}
-	unaryName := unary.Method().Name()
-	var before, after, unaryObservations atomic.Int32
+	var before, after atomic.Int32
 	trace := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		var observed struct {
-			Phase  string `json:"phase"`
-			Method string `json:"method"`
+			Phase string `json:"phase"`
 		}
 		if err := json.UnmarshalRead(request.Body, &observed); err != nil {
 			t.Error(err)
@@ -75,9 +69,6 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		switch observed.Phase {
 		case beforeCall:
 			before.Add(1)
-			if observed.Method == unaryName {
-				unaryObservations.Add(1)
-			}
 		case afterCall:
 			after.Add(1)
 		default:
@@ -160,7 +151,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			}
 		})
 	}
-	t.Run("unary title uses the captured response", func(t *testing.T) {
+	t.Run("title call observed", func(t *testing.T) {
 		activateSessionTitles(runtime)
 		active.Store(new(scenario))
 		ctx := t.Context()
@@ -183,8 +174,8 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		if err != nil || titled.Title != providerAnswer {
 			t.Fatalf("generated Session title = %+v, %v, want %q", titled, err, providerAnswer)
 		}
-		if unaryObservations.Load() != 1 || generations.Load() != 2 || before.Load() != 2 || after.Load() != 2 {
-			t.Fatalf("observed title: unary observers=%d provider generations=%d before=%d after=%d", unaryObservations.Load(), generations.Load(), before.Load(), after.Load())
+		if generations.Load() != 2 || before.Load() != 2 || after.Load() != 2 {
+			t.Fatalf("observed title: provider generations=%d before=%d after=%d", generations.Load(), before.Load(), after.Load())
 		}
 	})
 }

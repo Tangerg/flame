@@ -6,17 +6,14 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
-func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
-	if store == nil || !store.db.Valid() {
-		return backend.Unit{}, errors.New("model provider: private store is required")
-	}
+const contribution = "model-provider"
+
+func newUnit(endpoints gateway) (backend.Unit, error) {
 	contract, err := modelprovider.Contract()
 	if err != nil {
 		return backend.Unit{}, err
@@ -25,18 +22,12 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 	profiles := lookupMethod(modelprovider.ProfilesMethod, &errs)
 	remote := lookupMethod(modelprovider.RemoteModelsMethod, &errs)
 	verify := lookupMethod(modelprovider.VerifyMethod, &errs)
-	openChat := lookupMethod(modelprovider.OpenChatMethod, &errs)
-	openEmbedding := lookupMethod(modelprovider.OpenEmbeddingMethod, &errs)
-	reopen := lookupMethod(modelprovider.ReopenChatMethod, &errs)
-	release := lookupMethod(modelprovider.CloseMethod, &errs)
-	call := lookupMethod(modelprovider.CallMethod, &errs)
+	stream := lookupMethod(modelprovider.StreamMethod, &errs)
 	count := lookupMethod(modelprovider.CountMethod, &errs)
 	embed := lookupMethod(modelprovider.EmbedMethod, &errs)
-	stream := lookupMethod(modelprovider.StreamMethod, &errs)
 	if err := errors.Join(errs...); err != nil {
 		return backend.Unit{}, err
 	}
-	found := discovery{deployments: deployments}
 	implement := func(implementation frame.Implementation, err error) frame.Implementation {
 		errs = append(errs, err)
 		return implementation
@@ -45,24 +36,11 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 		implement(profiles.ImplementQuery(func(_ context.Context, request modelprovider.ProfilesRequest) ([]modelprovider.Profile, error) {
 			return providers.published(request.Providers), nil
 		})),
-		implement(remote.ImplementQuery(found.remoteModels)),
-		implement(verify.ImplementQuery(found.verify)),
-		implement(openChat.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Open) (modelprovider.Chat, error) {
-			return openClient(ctx, store, chatClient, invocation, input, func(handle modelprovider.Handle, client *client) modelprovider.Chat {
-				return chatProjection(handle, client, input, pluginsdk.CommandID(invocation.CommandID()))
-			})
-		})),
-		implement(reopen.ImplementInvocation(store.reopenChat)),
-		implement(openEmbedding.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input modelprovider.Open) (modelprovider.Embedder, error) {
-			return openClient(ctx, store, embeddingClient, invocation, input, func(handle modelprovider.Handle, _ *client) modelprovider.Embedder {
-				return modelprovider.Embedder{Handle: handle, Provider: input.Connection.Provider, Model: input.Model, Space: embeddingSpaceID(input.Connection.Provider, input.Model, input.Connection.BaseURL)}
-			})
-		})),
-		implement(release.ImplementInvocation(store.closeClient)),
-		implement(call.ImplementCommand(exchange(store.call))),
-		implement(count.ImplementCommand(exchange(store.count))),
-		implement(embed.ImplementCommand(exchange(store.embed))),
-		implement(stream.ImplementCommand(store.stream)),
+		implement(remote.ImplementQuery(endpoints.remoteModels)),
+		implement(verify.ImplementQuery(endpoints.verify)),
+		implement(stream.ImplementCommand(endpoints.stream)),
+		implement(count.ImplementQuery(endpoints.count)),
+		implement(embed.ImplementCommand(endpoints.embed)),
 	}
 	if err := errors.Join(errs...); err != nil {
 		return backend.Unit{}, err
@@ -70,17 +48,10 @@ func newUnit(store *store, deployments azureDeployments) (backend.Unit, error) {
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-			return backend.Prepared{
-				Contributions: map[string][]frame.Implementation{contribution: implementations},
-				Receipts: receipts{ReceiptStore: pluginstorage.Receipts(store.db), exchanges: []string{
-					call.Method().Name(), count.Method().Name(), embed.Method().Name(), stream.Method().Name(),
-				}},
-			}, nil
+			return backend.Prepared{Contributions: map[string][]frame.Implementation{contribution: implementations}}, nil
 		},
 	}, nil
 }
-
-const contribution = "model-provider"
 
 func lookupMethod[M any](resolve func() (M, error), errs *[]error) M {
 	method, err := resolve()
@@ -88,33 +59,4 @@ func lookupMethod[M any](resolve func() (M, error), errs *[]error) M {
 		*errs = append(*errs, err)
 	}
 	return method
-}
-
-type discovery struct{ deployments azureDeployments }
-
-func (d discovery) remoteModels(ctx context.Context, connection modelprovider.Connection) ([]string, error) {
-	spec, err := newClientSpec(connection)
-	if err != nil {
-		return nil, invalidConnection()
-	}
-	values, err := spec.listModels(ctx, d.deployments)
-	if err != nil {
-		return nil, &frame.Refusal{Code: string(failure(err).Kind), Message: "model provider: model discovery failed"}
-	}
-	return values, nil
-}
-
-func (d discovery) verify(ctx context.Context, connection modelprovider.Connection) (struct{}, error) {
-	spec, err := newClientSpec(connection)
-	if err != nil {
-		return struct{}{}, invalidConnection()
-	}
-	if err := spec.verify(ctx); err != nil {
-		return struct{}{}, &frame.Refusal{Code: string(failure(err).Kind), Message: "model provider: connection verification failed"}
-	}
-	return struct{}{}, nil
-}
-
-func invalidConnection() error {
-	return &frame.Refusal{Code: pluginsdk.InvalidInputCode, Message: "model provider: invalid connection"}
 }

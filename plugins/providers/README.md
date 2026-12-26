@@ -1,9 +1,9 @@
 # Installed Scope model adapters
 
 This backend supplies `flame.model-provider.v1` through Scope. Each provider
-profile owns its endpoints, catalog and implementation of chat, streaming,
-token counting and embeddings. Runtime owns selection, trust, request
-admission, accounting and execution recovery.
+profile owns its endpoints, catalog and implementation of chat, token counting
+and embeddings. Runtime owns selection, trust, request admission, accounting,
+telemetry and execution recovery.
 
 The Runtime requests the selected provider IDs through
 `flame.model-provider/profiles.v1`. Each adapter returns each requested
@@ -38,8 +38,8 @@ once. Verification reads its `/openai/v1/models` endpoint.
 
 Saving a connection tests it. **Test connection** repeats the test of what is
 saved. It uses model discovery when supported. A successful empty
-catalog confirms reachability. Stream-only profiles such as DeepSeek perform
-a model exchange using the default model.
+catalog confirms reachability. Profiles without discovery, such as DeepSeek,
+perform a model exchange using the default model.
 Removing a saved connection clears its endpoint and API key in one command.
 
 ## Request options
@@ -51,12 +51,13 @@ caching. Explicit `anthropic/request` options replace that namespace.
 Gateways accept request extensions through
 `anthropic-compatible/anthropic_request` and `openai-compatible/openai_request`.
 
-## Handle lifetime and recovery
+## Requests and recovery
 
-Opening a model keeps how it was constructed, with its credentials. A restart
-constructs the same model again. Rotating a credential cannot retarget
-an open handle. Embedding space identity uses the exact provider, model
-and endpoint and excludes credential rotation.
+Each request brings the connection that Runtime holds at that moment, and the
+backend keeps neither. A changed key or base URL applies from the next request
+of every Run, including one that waited or outlived a restart. Embedding space
+identity uses the exact provider, model and endpoint and excludes credential
+rotation.
 
 The transport can prove a failed dial never sent a request when it observed
 one connection acquisition and obtained no connection. A response from
@@ -65,17 +66,13 @@ A final client-error response such as a rejected model name records a
 failed attempt. The Session can accept another request. Timeouts, redirects,
 server errors and interrupted exchanges leave the outcome unconfirmed.
 Runtime sends an exchange once and the backend refuses redirects on POST.
-The backend retains neither the request nor the response, because Runtime
-owns the conversation. A stream ends with the final response digest and any
-observed failure. Runtime verifies the digest before delivering the ending
-delta. Keep private storage protected because constructions contain secrets.
+A stream ends with the final response digest and any observed failure. Runtime
+verifies the digest before delivering the ending delta.
 
-Closing stops new handle use, joins admitted exchanges and removes the handle.
-The construction of an embedding model goes with it. That of a chat stays,
-because a waiting Run opens the chat again under a new handle. Opening and
-closing keep a receipt, so a backend that exits on the way does not leave its
-Run undecided. A waiting Run still needs the release that constructed its chat.
-A disabled or missing adapter fails explicitly. Finish waiting work with its matching deployment before upgrading.
+A Run holds no release of this plugin while it waits. If the provider is turned
+off, has no key or is served by no plugin when the Run needs it, the Run ends
+there with `model_unavailable`. After a restart without such a plugin, a waiting
+Run refuses answers and keeps waiting until one serves its provider.
 
 Run `go generate ./plugins/providers/backend` from the repository root after
 changing the registry. Rebuild and select the new package digest.

@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -24,36 +22,24 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
-type providerBackend struct {
-	service frame.Service
-	stop    func()
-}
-
-// openProvider prepares the production unit in this process over the private
-// store under data.
-func openProvider(t *testing.T, data string) providerBackend {
+// openProvider prepares the production unit in this process.
+func openProvider(t *testing.T) frame.Service {
 	t.Helper()
-	store, err := openStore(t.Context(), filepath.Join(data, "providers.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	unit, err := newUnit(store, nil)
+	unit, err := newUnit(gateway{http: newModelHTTPClient()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	lifetime := frame.NewLifetime(t.Context())
-	stop := sync.OnceFunc(func() {
-		_, closeErr := lifetime.Close(context.Background())
-		if err := errors.Join(closeErr, store.Close()); err != nil {
+	t.Cleanup(func() {
+		if _, err := lifetime.Close(context.Background()); err != nil {
 			t.Error(err)
 		}
 	})
-	t.Cleanup(stop)
 	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return providerBackend{service: prepared.Exports[contribution], stop: stop}
+	return prepared.Exports[contribution]
 }
 
 func providerContext(t *testing.T) context.Context {
@@ -65,21 +51,41 @@ func providerContext(t *testing.T) context.Context {
 	return ctx
 }
 
-func openChat(t *testing.T, b providerBackend, provider, endpoint string) modelprovider.Chat {
-	t.Helper()
-	method, err := modelprovider.OpenChatMethod()
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := method.Command(providerContext(t), b.service, "open", modelprovider.Open{Connection: modelprovider.Connection{Provider: provider, APIKey: "captured-key", BaseURL: endpoint}, Model: "model-test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return value
+func providerConnection(provider, endpoint string) modelprovider.Connection {
+	return modelprovider.Connection{Provider: provider, APIKey: "test-key", BaseURL: endpoint}
 }
 
-func providerRequest(handle modelprovider.Handle) modelprovider.ChatRequest {
-	return modelprovider.ChatRequest{Handle: handle, Request: chat.Request{Messages: []chat.Message{chat.NewUserMessage(chat.NewTextPart("question"))}, Options: chat.Options{MaxOutputTokens: new(int64(32))}}}
+func providerRequest(provider, endpoint string) modelprovider.ChatRequest {
+	return modelprovider.ChatRequest{Connection: providerConnection(provider, endpoint), Request: chat.Request{
+		Messages: []chat.Message{chat.NewUserMessage(chat.NewTextPart("question"))},
+		Options:  chat.Options{Model: "model-test", MaxOutputTokens: new(int64(32))},
+	}}
+}
+
+// answer runs one exchange and holds the response against its receipt.
+func answer(t *testing.T, service frame.Service, id string, request modelprovider.ChatRequest) (*chat.Response, *modelprovider.Failure) {
+	t.Helper()
+	method, err := modelprovider.StreamMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var received chat.ResponseAccumulator
+	receipt, err := method.Command(providerContext(t), service, id, request, func(_ context.Context, delta chat.ResponseDelta) error {
+		return received.Add(&delta)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var response *chat.Response
+	if receipt.Failure == nil {
+		if response, err = received.Response(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := receipt.VerifyResponse(response); err != nil {
+		t.Fatal(err)
+	}
+	return response, receipt.Failure
 }
 
 func writeChatReply(w http.ResponseWriter) {
@@ -89,13 +95,13 @@ func writeChatReply(w http.ResponseWriter) {
 }
 
 func TestProfilesOnlyPublishRequestedProviders(t *testing.T) {
-	b := openProvider(t, t.TempDir())
+	service := openProvider(t)
 	method, err := modelprovider.ProfilesMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := string(providerOpenAICompatible)
-	profiles, err := method.Query(providerContext(t), b.service, modelprovider.ProfilesRequest{Providers: []string{id, "unknown", id}})
+	profiles, err := method.Query(providerContext(t), service, modelprovider.ProfilesRequest{Providers: []string{id, "unknown", id}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +110,7 @@ func TestProfilesOnlyPublishRequestedProviders(t *testing.T) {
 	}
 }
 
-func TestCredentialSnapshotSurvivesRestartAndALostReplyStaysUnknown(t *testing.T) {
+func TestALostReplyStaysUnknown(t *testing.T) {
 	for _, exchange := range []struct {
 		name string
 		// replyLost drops the connection after the upstream accepted the request.
@@ -114,8 +120,8 @@ func TestCredentialSnapshotSurvivesRestartAndALostReplyStaysUnknown(t *testing.T
 			var calls atomic.Int32
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
-				if r.Header.Get("Authorization") != "Bearer captured-key" {
-					t.Error("captured credential changed")
+				if r.Header.Get("Authorization") != "Bearer test-key" {
+					t.Error("the exchange used another credential")
 				}
 				if exchange.replyLost {
 					connection, _, err := w.(http.Hijacker).Hijack()
@@ -126,34 +132,19 @@ func TestCredentialSnapshotSurvivesRestartAndALostReplyStaysUnknown(t *testing.T
 					_ = connection.Close()
 					return
 				}
-				w.Header().Set("Content-Type", "application/json")
 				writeChatReply(w)
 			}))
 			defer upstream.Close()
-			data := t.TempDir()
-			owner := openProvider(t, data)
-			opened := openChat(t, owner, "openai-compatible", upstream.URL)
-			if !opened.Streaming || opened.TokenCounting {
-				t.Fatal("compatible provider invented or lost an optional capability")
-			}
-			owner.stop()
-			owner = openProvider(t, data)
-			method, err := modelprovider.CallMethod()
-			if err != nil {
-				t.Fatal(err)
-			}
-			request := providerRequest(opened.Handle)
-			result, err := method.Command(providerContext(t), owner.service, "exchange", request)
-			initialCalls := calls.Load()
-			if err != nil || result.Validate() != nil || initialCalls == 0 || (!exchange.replyLost && initialCalls != 1) {
-				t.Fatalf("provider exchange = %+v %v, calls=%d", result, err, calls.Load())
+			response, failure := answer(t, openProvider(t), "exchange", providerRequest("openai-compatible", upstream.URL))
+			if initial := calls.Load(); initial == 0 || !exchange.replyLost && initial != 1 {
+				t.Fatalf("the provider received %d requests", initial)
 			}
 			if !exchange.replyLost {
-				if result.Failure != nil || result.Response.Metadata.Usage.InputTokens != 7 || result.Response.Metadata.Model != "served-model" {
-					t.Fatalf("provider evidence lost: %+v", result)
+				if failure != nil || response.Metadata.Usage.InputTokens != 7 || response.Metadata.Model != "served-model" {
+					t.Fatalf("provider evidence lost: %+v, %+v", response, failure)
 				}
-			} else if result.Failure == nil || result.Failure.Execution != coreinvocation.FailureUnknown {
-				t.Fatalf("lost exchange became confirmed: %+v", result)
+			} else if failure == nil || failure.Execution != coreinvocation.FailureUnknown {
+				t.Fatalf("lost exchange became confirmed: %+v", failure)
 			}
 		})
 	}
@@ -166,20 +157,13 @@ func TestDeepSeekRequestRefusalDoesNotReachProvider(t *testing.T) {
 		writeChatReply(w)
 	}))
 	defer upstream.Close()
-	owner := openProvider(t, t.TempDir())
-	handle := openChat(t, owner, "deepseek", upstream.URL)
-	method, err := modelprovider.CallMethod()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	request := providerRequest(handle.Handle)
+	request := providerRequest("deepseek", upstream.URL)
 	// DeepSeek ignores a temperature while it thinks, so Scope refuses the request.
 	request.Request.Options.Temperature = new(0.7)
-	reply, err := method.Command(providerContext(t), owner.service, "unsupported-options", request)
-	if err != nil || calls.Load() != 0 || reply.Failure == nil ||
-		reply.Failure.Kind != modelprovider.ProviderRejected || reply.Failure.Execution != coreinvocation.FailureNotExecuted {
-		t.Fatalf("request refusal: calls=%d failure=%+v err=%v", calls.Load(), reply.Failure, err)
+	_, failure := answer(t, openProvider(t), "unsupported-options", request)
+	if calls.Load() != 0 || failure == nil ||
+		failure.Kind != modelprovider.ProviderRejected || failure.Execution != coreinvocation.FailureNotExecuted {
+		t.Fatalf("request refusal: calls=%d failure=%+v", calls.Load(), failure)
 	}
 }
 
@@ -191,6 +175,7 @@ func TestAModelExchangeMakesExactlyOneHTTPAttempt(t *testing.T) {
 		{"anthropic", false}, {"anthropic-compatible", false}, {"openai", false},
 		{"deepseek", false}, {"perplexity", false}, {"openai-compatible", false},
 		{"azureopenai", false}, {"openai", true}, {"azureopenai", true},
+		{"google", false}, {"google", true}, {"mistral", false}, {"mistral", true},
 		{"moonshot", false}, {"alibaba", false}, {"alibaba", true}, {"fireworks", false},
 		{"groq", false}, {"huggingface", false}, {"minimax", false}, {"openrouter", false},
 		{"together", false}, {"xai", false}, {"xiaomi", false}, {"zhipu", false}, {"zhipu", true},
@@ -218,51 +203,35 @@ func TestAModelExchangeMakesExactlyOneHTTPAttempt(t *testing.T) {
 				_, _ = fmt.Fprint(w, `{"error":{"type":"overloaded_error","message":"try again"}}`)
 			}))
 			defer upstream.Close()
-			owner := openProvider(t, t.TempDir())
+			service := openProvider(t)
 			endpoint := upstream.URL
 			if binding.provider == "azureopenai" {
 				endpoint += azureAPIPath
 			}
-			ctx := providerContext(t)
-			var exchange func(string) (*modelprovider.Failure, error)
+			exchange := func(id string) *modelprovider.Failure {
+				_, failure := answer(t, service, id, providerRequest(binding.provider, endpoint))
+				return failure
+			}
 			if binding.embedding {
-				open, err := modelprovider.OpenEmbeddingMethod()
-				if err != nil {
-					t.Fatal(err)
-				}
-				handle, err := open.Command(ctx, owner.service, "open", modelprovider.Open{
-					Connection: modelprovider.Connection{Provider: binding.provider, APIKey: "test-key", BaseURL: endpoint},
-					Model:      "model-test",
-				})
-				if err != nil {
-					t.Fatal(err)
-				}
 				method, err := modelprovider.EmbedMethod()
 				if err != nil {
 					t.Fatal(err)
 				}
 				input := embedding.Request{Texts: []string{"hello"}, Options: embedding.Options{Model: "model-test"}}
-				exchange = func(id string) (*modelprovider.Failure, error) {
-					reply, err := method.Command(ctx, owner.service, id, modelprovider.EmbeddingRequest{Handle: handle.Handle, Request: input})
-					if err == nil && reply.Failure == nil {
-						if err := reply.Response.ValidateFor(&input); err != nil {
+				exchange = func(id string) *modelprovider.Failure {
+					reply, err := method.Command(providerContext(t), service, id, modelprovider.EmbeddingRequest{Connection: providerConnection(binding.provider, endpoint), Request: input})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if reply.Failure == nil {
+						if err := errors.Join(reply.Validate(), reply.Response.ValidateFor(&input)); err != nil {
 							t.Fatal(err)
 						}
 						if !slices.Equal(reply.Response.Outputs[0].Embedding, []float64{1, 0}) {
 							t.Fatalf("%s: unexpected embedding %v", id, reply.Response.Outputs[0].Embedding)
 						}
 					}
-					return reply.Failure, err
-				}
-			} else {
-				handle := openChat(t, owner, binding.provider, endpoint)
-				method, err := modelprovider.CallMethod()
-				if err != nil {
-					t.Fatal(err)
-				}
-				exchange = func(id string) (*modelprovider.Failure, error) {
-					reply, err := method.Command(ctx, owner.service, id, providerRequest(handle.Handle))
-					return reply.Failure, err
+					return reply.Failure
 				}
 			}
 			for _, outcome := range []struct {
@@ -282,11 +251,11 @@ func TestAModelExchangeMakesExactlyOneHTTPAttempt(t *testing.T) {
 			} {
 				status.Store(outcome.status)
 				before := calls.Load()
-				first, err := exchange(outcome.id)
-				if err != nil || calls.Load() != before+1 ||
-					(outcome.failure == "" && first != nil) || (outcome.failure != "" && (first == nil ||
-					first.Kind != outcome.failure || first.Execution != outcome.execution)) {
-					t.Fatalf("%s: %d requests, failure=%+v, error=%v", outcome.id, calls.Load()-before, first, err)
+				failure := exchange(outcome.id)
+				if calls.Load() != before+1 ||
+					(outcome.failure == "" && failure != nil) || (outcome.failure != "" && (failure == nil ||
+					failure.Kind != outcome.failure || failure.Execution != outcome.execution)) {
+					t.Fatalf("%s: %d requests, failure=%+v", outcome.id, calls.Load()-before, failure)
 				}
 			}
 		})
@@ -295,6 +264,12 @@ func TestAModelExchangeMakesExactlyOneHTTPAttempt(t *testing.T) {
 
 func writeProviderSuccess(w http.ResponseWriter, path string) {
 	switch {
+	case strings.HasSuffix(path, ":streamGenerateContent"):
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: "+`{"responseId":"reply","modelVersion":"model-test","candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"answer"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":1,"totalTokenCount":2}}`+"\n\n")
+	case strings.HasSuffix(path, ":batchEmbedContents"):
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"embeddings":[{"values":[1,0]}]}`)
 	case strings.HasSuffix(path, "/embeddings"):
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, `{"model":"model-test","object":"list","data":[{"index":0,"object":"embedding","embedding":[1,0]}],"usage":{"prompt_tokens":1,"total_tokens":1}}`)

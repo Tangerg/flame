@@ -42,7 +42,7 @@ func terminalWithFault(t *testing.T, intercept func(http.Handler, http.ResponseW
 
 func terminalProxy(t *testing.T, provider string, intercept func(http.Handler, http.ResponseWriter, *http.Request)) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
-	return openTerminalThrough(t, provider, func(endpoint string) string {
+	connection, session := openTerminalThrough(t, provider, func(endpoint string) string {
 		target, err := url.Parse(endpoint)
 		if err != nil {
 			t.Fatal(err)
@@ -54,6 +54,8 @@ func terminalProxy(t *testing.T, provider string, intercept func(http.Handler, h
 		t.Cleanup(server.Close)
 		return server.URL
 	})
+	awaitProviderProgram(t, connection)
+	return connection, session
 }
 
 // loseReply lets the Runtime carry out a request whose reply never arrives.

@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
 	anthropicprotocol "github.com/Tangerg/scope/models/protocol/anthropic"
 	openaiprotocol "github.com/Tangerg/scope/models/protocol/openai"
@@ -16,17 +15,11 @@ import (
 func TestCompatibleProvidersUseTheirOwnWireDialects(t *testing.T) {
 	call := func(t *testing.T, provider Provider, endpoint string, customize func(*chat.Request)) {
 		t.Helper()
-		owner := openProvider(t, t.TempDir())
-		opened := openChat(t, owner, string(provider), endpoint)
-		request := providerRequest(opened.Handle)
+		request := providerRequest(string(provider), endpoint)
 		customize(&request.Request)
-		method, err := modelprovider.CallMethod()
-		if err != nil {
-			t.Fatal(err)
-		}
-		response, err := method.Command(providerContext(t), owner.service, "gateway-call", request)
-		if err != nil || response.Failure != nil || response.Response == nil || response.Response.Text() != "answer" {
-			t.Fatalf("compatible exchange = %+v, %v", response, err)
+		response, failure := answer(t, openProvider(t), "gateway-call", request)
+		if failure != nil || response == nil || response.Text() != "answer" {
+			t.Fatalf("compatible exchange = %+v, %+v", response, failure)
 		}
 	}
 

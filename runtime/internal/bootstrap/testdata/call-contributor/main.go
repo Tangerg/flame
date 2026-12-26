@@ -284,46 +284,32 @@ type observer struct {
 	host  frame.Service
 }
 
-func (o observer) mark(ctx context.Context, id, phase, method string) error {
+func (o observer) mark(ctx context.Context, id, phase string) error {
 	owner, found := framecall.InvocationFrom(ctx)
 	if !found || owner.ID != id || owner.Target.Reference != id {
 		return errors.New("observer: original model identity was replaced")
 	}
-	return record(ctx, o.trace, map[string]string{"layer": string(o.layer), "phase": phase, "method": method, "id": id})
+	return record(ctx, o.trace, map[string]string{"layer": string(o.layer), "phase": phase, "id": id})
 }
 
 func (o observer) implement() ([]frame.Implementation, error) {
 	if !o.host.Valid() {
 		return nil, errors.New("observer: the model continuation requires host services")
 	}
-	call, err := pluginsdk.ModelObserverCallMethod()
-	if err != nil {
-		return nil, err
-	}
 	stream, err := pluginsdk.ModelObserverStreamMethod()
 	if err != nil {
 		return nil, err
 	}
-	callName, streamName := call.Method().Name(), stream.Method().Name()
-	observed, callErr := call.ImplementCommand(func(ctx context.Context, id string, request chat.Request) (struct{}, error) {
-		if err := o.mark(ctx, id, "before", callName); err != nil {
-			return struct{}{}, err
-		}
-		if _, err := pluginsdk.CallModel(ctx, o.host, id, &request); !modelSettled(err) {
-			return struct{}{}, err
-		}
-		return struct{}{}, o.mark(ctx, id, "after", callName)
-	})
-	streamed, streamErr := stream.ImplementCommand(func(ctx context.Context, id string, request chat.Request, send frame.Send[chat.ResponseDelta]) (struct{}, error) {
-		if err := o.mark(ctx, id, "before", streamName); err != nil {
+	observed, err := stream.ImplementCommand(func(ctx context.Context, id string, request chat.Request, send frame.Send[chat.ResponseDelta]) (struct{}, error) {
+		if err := o.mark(ctx, id, "before"); err != nil {
 			return struct{}{}, err
 		}
 		if _, err := pluginsdk.StreamModel(ctx, o.host, id, &request, send); !modelSettled(err) {
 			return struct{}{}, err
 		}
-		return struct{}{}, o.mark(ctx, id, "after", streamName)
+		return struct{}{}, o.mark(ctx, id, "after")
 	})
-	return []frame.Implementation{observed, streamed}, errors.Join(callErr, streamErr)
+	return []frame.Implementation{observed}, err
 }
 
 // A model failure is the continuation's settled outcome, which Runtime keeps;

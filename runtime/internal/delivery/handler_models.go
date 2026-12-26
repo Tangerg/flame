@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/scope/models/catalog"
@@ -108,60 +109,35 @@ func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *pr
 // choice or a change to its provider helps.
 func modelSelectionProblem(err error) error {
 	refused, ok := errors.AsType[*modelapp.SelectionError](err)
-	if !ok {
+	if !ok || refused.Reason() == "" {
 		return nil
 	}
-	provider := refused.Selection.Provider()
-	var reason string
-	switch {
-	case errors.Is(refused, modelapp.ErrProviderDisabled):
-		reason = provider + " is turned off"
-	case errors.Is(refused, modelapp.ErrProviderUnconfigured):
-		reason = provider + " has no API key"
-	case errors.Is(refused, modelapp.ErrProviderBaseURLRequired):
-		reason = provider + " has no base URL"
-	case errors.Is(refused, modelapp.ErrProviderUnsupported):
-		reason = "no enabled plugin offers " + provider
-	case errors.Is(refused, plugin.ErrUnavailable):
-		return missingPlugin(protocol.ErrPluginUnavailable, err)
-	case errors.Is(refused, modelapp.ErrProviderContract):
-		reason = "the plugin that offers " + provider + " did not open the model"
-	case errors.Is(refused, modelapp.ErrEmbeddingUnsupported):
-		reason = provider + " has no embedding models"
-	case errors.Is(refused, flamemodel.ErrUnsupported):
-		reason = refused.Selection.Model() + " does not offer the reasoning effort " + refused.Selection.ReasoningEffort()
-	default:
-		return nil
+	kind := protocol.ErrModelUnavailable
+	if errors.Is(refused, plugin.ErrUnavailable) && !errors.Is(refused, modelapp.ErrProviderUnsupported) {
+		kind = protocol.ErrPluginUnavailable
 	}
-	return protocol.NewFailure(protocol.ErrModelUnavailable, reason, err)
+	return protocol.NewFailure(kind, refused.Reason(), err)
 }
 
 func mapModelError(err error) error {
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, modelapp.ErrProviderChanged) {
+	switch {
+	case errors.Is(err, modelapp.ErrProviderChanged):
 		return protocol.ErrSourceChanged
-	}
-	if errors.Is(err, modelapp.ErrProviderBaseURLRequired) || errors.Is(err, flamemodel.ErrEndpointOverride) {
-		return protocol.ErrEndpointForbidden
-	}
-	if errors.Is(err, modelref.ErrRoleChanged) {
+	case errors.Is(err, modelref.ErrRoleChanged):
 		return protocol.ErrVersionConflict
-	}
-	if errors.Is(err, modelapp.ErrUnknownRole) {
+	case errors.Is(err, modelapp.ErrUnknownRole):
 		return protocol.ErrInvalidParams
-	}
-	if errors.Is(err, modelapp.ErrModelDiscoveryFailed) {
+	case errors.Is(err, plugin.ErrUnavailable):
+		return err
+	case errors.Is(err, modelapp.ErrModelDiscoveryFailed):
 		return protocol.NewFailure(protocol.ErrCatalogUnavailable, "the provider could not supply a valid model catalog; check its configuration and availability", err)
-	}
-	if errors.Is(err, modelapp.ErrProviderUnsupported) ||
-		errors.Is(err, modelapp.ErrProviderUnconfigured) ||
-		errors.Is(err, modelapp.ErrProviderUpdateRequired) ||
-		flamemodel.IsInvalid(err) {
+	case errors.Is(err, modelapp.ErrProviderUnsupported), errors.Is(err, modelapp.ErrProviderUpdateRequired),
+		errors.Is(err, modelprovider.ErrKeyRequired), errors.Is(err, modelprovider.ErrEndpointRequired), errors.Is(err, flamemodel.ErrEndpointOverride),
+		flamemodel.IsInvalid(err):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+	default:
+		return err
 	}
-	return err
 }
 
 func presentModel(provider string, model catalog.Model, enabled bool) protocol.ModelInfo {

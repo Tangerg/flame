@@ -43,7 +43,7 @@ type interactionSession struct {
 	start              runs.RootExecutionStart
 	modelFailures      interactionModelFailures
 	composition        interactionComposition
-	selectedChat       modeladapter.SelectedChat
+	selectedChat       modeladapter.Chat
 	callComposition    interactionCallComposition
 	segmentClock       interactionSegmentClock
 	telemetry          *otelagent.Observer
@@ -381,5 +381,5 @@ func (i *interactionSession) release(ctx context.Context) error {
 	i.state.mu.Lock()
 	deployments := i.state.deployments
 	i.state.mu.Unlock()
-	return errors.Join(deployments.close(), i.selectedChat.Close(ctx))
+	return deployments.close()
 }

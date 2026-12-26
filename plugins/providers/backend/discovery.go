@@ -2,14 +2,16 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
 
+	"github.com/Tangerg/scope/core/chat"
+
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-	"github.com/Tangerg/scope/core/chat"
 )
 
 const (
@@ -23,54 +25,74 @@ type modelLister interface {
 	ListModels(context.Context, int, int64) ([]string, error)
 }
 
-func (s clientSpec) listModels(ctx context.Context, deployments azureDeployments) ([]string, error) {
-	if s.profile.metadata.ID == string(providerAzureOpenAI) {
-		return deployments.forEndpoint(s.baseURL)
-	}
-	if s.profile.metadata.ModelSource != modelprovider.EndpointModels {
-		return nil, errors.New("model: provider uses the published model catalog")
-	}
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
-	defer cancel()
-	model, err := s.profile.chatBuilder(ctx, s, chat.Options{})
+func (g gateway) remoteModels(ctx context.Context, connection modelprovider.Connection) ([]string, error) {
+	profile, to, err := g.admit(connection, connection)
 	if err != nil {
 		return nil, err
 	}
-	discovery, ok := model.(modelLister)
-	if !ok {
-		return nil, fmt.Errorf("model: provider %q has no model discovery capability", s.profile.metadata.ID)
+	ids, err := g.advertisedModels(ctx, profile, to)
+	if err != nil {
+		return nil, &frame.Refusal{Code: string(failure(err).Kind), Message: "model provider: model discovery failed"}
 	}
-	return advertisedModels(ctx, discovery)
+	return ids, nil
+}
+
+func (g gateway) advertisedModels(ctx context.Context, profile providerProfile, to target) ([]string, error) {
+	if profile.metadata.ID == string(providerAzureOpenAI) {
+		return g.deployments.forEndpoint(to.BaseURL)
+	}
+	client, err := profile.chat(ctx, to)
+	if err != nil {
+		return nil, err
+	}
+	lister, offered := client.(modelLister)
+	if !offered {
+		return nil, fmt.Errorf("model provider: %s does not list its models", profile.metadata.ID)
+	}
+	return listModels(ctx, lister)
+}
+
+func (g gateway) verify(ctx context.Context, connection modelprovider.Connection) (struct{}, error) {
+	profile, to, err := g.admit(connection, connection)
+	if err != nil {
+		return struct{}{}, err
+	}
+	if err := prove(ctx, profile, to); err != nil {
+		return struct{}{}, &frame.Refusal{Code: string(failure(err).Kind), Message: "model provider: connection verification failed"}
+	}
+	return struct{}{}, nil
 }
 
 // A capped generation is refused by reasoning models whose minimum output exceeds
-// the cap, so a model listing proves the connection where the binding has one.
-func (s clientSpec) verify(ctx context.Context) error {
-	model, err := s.profile.chatBuilder(ctx, s, chat.Options{Model: s.profile.metadata.DefaultModel})
+// the cap, so a model listing proves the connection where the client has one.
+func prove(ctx context.Context, profile providerProfile, to target) error {
+	client, err := profile.chat(ctx, to)
 	if err != nil {
 		return err
 	}
-	discovery, ok := model.(modelLister)
-	if !ok {
-		ctx, cancel := context.WithTimeout(ctx, verificationExchangeTimeout)
-		defer cancel()
-		_, err := model.Call(ctx, &chat.Request{Messages: []chat.Message{chat.NewUserMessage(chat.NewTextPart("ping"))}})
+	if lister, offered := client.(modelLister); offered {
+		_, err = listModels(ctx, lister)
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, verificationExchangeTimeout)
 	defer cancel()
-	_, err = advertisedModels(ctx, discovery)
+	_, err = chat.Collect(exchange(ctx, client, &chat.Request{
+		Messages: []chat.Message{chat.NewUserMessage(chat.NewTextPart("ping"))},
+		Options:  chat.Options{Model: profile.metadata.DefaultModel},
+	}))
 	return err
 }
 
-func advertisedModels(ctx context.Context, discovery modelLister) ([]string, error) {
-	ids, err := discovery.ListModels(ctx, maximumRemoteModelCount, maximumModelProbeResponseBytes)
+func listModels(ctx context.Context, lister modelLister) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	ids, err := lister.ListModels(ctx, maximumRemoteModelCount, maximumModelProbeResponseBytes)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
 		if _, err := flamemodel.NewModelIdentity(id); err != nil {
-			return nil, fmt.Errorf("model: advertised model identity %q: %w", id, err)
+			return nil, fmt.Errorf("model provider: advertised model identity %q: %w", id, err)
 		}
 	}
 	slices.Sort(ids)

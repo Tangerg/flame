@@ -55,12 +55,10 @@ func enabledContributions(installed iter.Seq[plugin.Snapshot], contract *pluginc
 	return sources
 }
 
-// RoleResolution carries a Source only while it is Available. Distributed
-// reports that the distribution supplied the selected release.
+// RoleResolution carries a Source only while it is Available.
 type RoleResolution struct {
 	Source       plugin.ContributionSource
 	Availability plugin.Availability
-	Distributed  bool
 	// name is what an error calls the plugin or its absence.
 	name string
 }
@@ -123,7 +121,6 @@ func resolveSelection(ctx context.Context, store Store, required *plugincontract
 	case plugin.Incompatible:
 		return RoleResolution{}, state.Require(resolved.name)
 	case plugin.Available:
-		resolved.Distributed = snapshot.Installation.DistributionEntry() != ""
 		resolved.Source = plugin.SourceOf(snapshot.Installation.ID(), snapshot.Selected, declaration)
 	}
 	return resolved, nil

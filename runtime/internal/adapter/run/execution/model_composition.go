@@ -20,7 +20,7 @@ type interactionCallComposition interface {
 	ResolveToolProposals(context.Context) ([]plugin.ContributionSource, error)
 	Reach(context.Context, []plugin.ContributionSource) error
 	Pending([]plugin.Dependency) error
-	Bind(chat.Model, chat.Streamer, []plugin.ContributionSource) (chat.Model, chat.Streamer)
+	Bind(chat.Streamer, []plugin.ContributionSource) chat.Streamer
 	PrepareInput(context.Context, []plugin.ContributionSource, flamemodel.Selection, *chat.Request) (*chat.Request, error)
 	PrepareToolProposal(context.Context, []plugin.ContributionSource, chat.ToolCall) (chat.ToolCall, error)
 	HeldDependencies() []plugin.Dependency

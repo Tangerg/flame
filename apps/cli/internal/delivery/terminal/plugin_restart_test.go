@@ -1,9 +1,12 @@
 package terminal
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -24,10 +27,20 @@ func TestTerminalRestartsAPluginWhoseProgramCannotRun(t *testing.T) {
 	}
 	const tools, tool, fault = "/tools schedules", "schedules_create", "its program is not running"
 	const restart = "/plugin-restart flame.schedules"
+	schedules := terminalActionInstallation(t, connection, "flame.schedules")
+	ready := func() {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		waitForTerminalState(t, ctx, "the program of schedules", func() (bool, error) {
+			programs, err := connection.ListBackends(ctx)
+			return slices.Contains(programs, protocol.BackendStatus{InstallationID: schedules.ID, State: protocol.BackendRunning}), err
+		})
+	}
+	ready()
 	invokeTerminalAction(t, host, tools)
 	host.Shows(t, tool)
 
-	schedules := terminalActionInstallation(t, connection, "flame.schedules")
 	target := protocol.SetPluginEnablementRequest{ReleaseID: schedules.Release.ReleaseID, Version: schedules.Version}
 	disabled, err := connection.SetPluginEnablement(t.Context(), target)
 	if err != nil {
@@ -54,6 +67,7 @@ func TestTerminalRestartsAPluginWhoseProgramCannotRun(t *testing.T) {
 	}
 	invokeTerminalAction(t, host, restart)
 	host.Shows(t, "is restarting")
+	ready()
 	invokeTerminalAction(t, host, tools)
 	host.Shows(t, tool)
 	host.Hides(t, fault)

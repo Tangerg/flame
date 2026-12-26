@@ -24,7 +24,6 @@ import (
 	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/runtime/managed"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
@@ -61,14 +60,10 @@ func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.
 
 func protocolRuntimeConfigWithRunner(t *testing.T, stores *persistence.Bundle, model chat.Model, runner *managed.Supervisor) assemblyConfig {
 	t.Helper()
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatalf("build chat client: %v; close: %v", err, stores.Close())
-	}
-	return protocolHostConfig(t, stores, testChatResolver(client), runner)
+	return protocolHostConfig(t, stores, testChatResolver(model), runner)
 }
 
-func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers modelProviderAdapters, runner *managed.Supervisor) assemblyConfig {
+func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers modelProviders, runner *managed.Supervisor) assemblyConfig {
 	t.Helper()
 	cfg := composeConfig(
 		config.Settings{DefaultSelection: testsupport.MustModelSelection("anthropic", "claude-test")},

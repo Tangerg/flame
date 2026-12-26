@@ -34,8 +34,9 @@ const (
 )
 
 type InteractionChatResolver interface {
-	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.ResolvedChat, error)
-	RestoreChat(context.Context, flamemodel.Use, flamemodel.Selection, *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error)
+	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.Chat, error)
+	// Pending names the plugin that a call to the model would have to wait for.
+	Pending(context.Context, flamemodel.Selection) error
 }
 
 type executionJournal interface {
@@ -57,7 +58,6 @@ type InteractionExecutorConfig struct {
 	BuildID                string
 	ChatResolver           InteractionChatResolver
 	CallComposition        interactionCallComposition
-	StreamModelResponses   bool
 	DeltaBufferCapacity    *int
 	ToolResolver           interactionToolResolver
 	ToolAuthorizer         interactionToolAuthorizer
@@ -297,23 +297,6 @@ func (i *InteractionExecutor) RequestRootCancellation(
 		return fmt.Errorf("execution: submit Interaction cancellation intent: %w", err)
 	}
 	return nil
-}
-
-func (i *InteractionExecutor) resolveChat(
-	ctx context.Context,
-	selection flamemodel.Selection,
-) (modeladapter.ResolvedChat, error) {
-	if err := selection.ValidateExact(); err != nil {
-		return modeladapter.ResolvedChat{}, fmt.Errorf("execution: Interaction: %w", err)
-	}
-	resolved, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, selection)
-	if err != nil {
-		return modeladapter.ResolvedChat{}, fmt.Errorf("execution: resolve Interaction chat: %w", err)
-	}
-	if lo.IsNil(resolved.Model()) {
-		return modeladapter.ResolvedChat{}, errors.New("execution: Interaction chat resolver returned an invalid result")
-	}
-	return resolved, nil
 }
 
 func (i *InteractionExecutor) session(ref runs.ExecutorRef) (*interactionSession, error) {

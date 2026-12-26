@@ -17,6 +17,7 @@ const (
 	ProblemInvalidCredentials  = "invalid_credentials"
 	ProblemInsufficientBalance = "insufficient_balance"
 	ProblemTimeout             = "timeout"
+	ProblemModelUnavailable    = "model_unavailable"
 	ProblemProviderUnavailable = "provider_unavailable"
 	ProblemProviderRejected    = "provider_rejected"
 	ProblemReplyInterrupted    = "reply_interrupted"
@@ -115,7 +116,7 @@ const (
 	ErrMaintenancePending    = ProblemKind("maintenance_pending")
 	ErrMediaUnsupported      = ProblemKind("media_unsupported")
 	ErrModeForbidden         = ProblemKind("mode_forbidden")
-	ErrModelUnavailable      = ProblemKind("model_unavailable")
+	ErrModelUnavailable      = ProblemKind(ProblemModelUnavailable)
 	ErrNotResumable          = ProblemKind("not_resumable")
 	ErrOffsetInvalid         = ProblemKind("offset_invalid")
 	ErrOperationUnknown      = ProblemKind("operation_unknown")

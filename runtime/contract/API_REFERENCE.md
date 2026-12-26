@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.011259f34aa2eafe92336fad51652c770b8dccff76181c49e02fa1dd49287c25` · 134 methods
+Protocol `flame.rpc.4412eb8101857d32203d6d6ccd594822264e0e15e722c3f63ec4df5e13972da8` · 134 methods
 
 ## Methods
 
@@ -136,11 +136,11 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `goals.stop` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `plugin_refused`, `capability_unavailable`, `version_conflict` |
 | `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `plugin_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `not_resumable`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
 | `providers.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `providers.update` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
-| `providers.test` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
+| `providers.update` | command | unary | ownerRuntime | none | — | — | `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
+| `providers.test` | command | unary | ownerRuntime | none | — | — | `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
 | `models.list` | query | unary | none | cursor | — | — | `catalog_unavailable`, `source_changed`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `models.role` | query | unary | none | none | — | — | — |
-| `models.setRole` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `model_unavailable`, `embedding_incompatible`, `version_conflict` |
+| `models.setRole` | command | unary | ownerRuntime | none | — | — | `model_unavailable`, `embedding_incompatible`, `version_conflict` |
 | `tools.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `tools.setEnabled` | command | unary | ownerRuntime | none | — | — | `source_changed` |
 | `tools.inspect` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden`, `source_changed`, `diagnostic_forbidden` |

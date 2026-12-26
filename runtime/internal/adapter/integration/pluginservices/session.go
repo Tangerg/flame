@@ -16,7 +16,6 @@ import (
 )
 
 var (
-	errUseClosed          = errors.New("managed plugin: call use has closed")
 	errStreamUnconfirmed  = errors.New("managed plugin: stream ended without a confirmed result")
 	errInvocationRequired = errors.New("managed plugin: the caller's invocation is required")
 )

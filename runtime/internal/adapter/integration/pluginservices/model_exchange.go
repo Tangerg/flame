@@ -21,7 +21,7 @@ type heldExchange struct {
 
 // exchange performs one model call that belongs to no conversation, with the
 // input transforms and observers installed now.
-func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.SelectedChat, request *chat.Request) (*chat.Response, error) {
+func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.Chat, request *chat.Request) (*chat.Response, error) {
 	held, err := o.hold(ctx)
 	if err != nil {
 		return nil, err
@@ -38,8 +38,7 @@ func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.Se
 	if err := selected.AdmitRequest(ctx, sent); err != nil {
 		return nil, err
 	}
-	model, _ := o.Bind(selected.Model(), nil, held.observers)
-	return model.Call(ctx, sent)
+	return chat.Collect(o.Bind(selected.Streamer(), held.observers).Stream(ctx, sent))
 }
 
 func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {

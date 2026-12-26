@@ -10,18 +10,22 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 // admitRecovery decides whether recovery restores an execution now. A backend
 // that could not start is left to its next use: each attempt wakes recovery, which
 // would try forever.
-func (i *InteractionExecutor) admitRecovery(ctx context.Context, releases []plugin.Dependency) error {
+func (i *InteractionExecutor) admitRecovery(ctx context.Context, releases []plugin.Dependency, selection flamemodel.Selection) error {
 	if err := i.config.Admission.Admit(ctx, func(ctx context.Context) error {
 		return i.config.RequirePlugins(ctx, releases)
 	}); err != nil {
 		return restorationError(err)
 	}
-	return restorationError(i.config.CallComposition.Pending(releases))
+	if err := i.config.CallComposition.Pending(releases); err != nil {
+		return restorationError(err)
+	}
+	return restorationError(i.config.ChatResolver.Pending(ctx, selection))
 }
 
 func lostWaiting(
@@ -85,7 +89,7 @@ func (i *InteractionExecutor) WaitingLoss(ctx context.Context, continuation runs
 }
 
 func (i *InteractionExecutor) probeWaiting(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (err error) {
-	if err := i.admitRecovery(ctx, checkpoint.plugins); err != nil {
+	if err := i.admitRecovery(ctx, checkpoint.plugins, continuation.RootModelSelection()); err != nil {
 		return err
 	}
 	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}

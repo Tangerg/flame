@@ -6,11 +6,11 @@ import {
   createFlameClient,
   createHttpTransport,
 } from "@flame/runtime-client";
+import type { WireMethodName } from "@flame/runtime-client/methods";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { ProviderEdit } from "../../../../../plugins/providers/component/edit";
 import { ProviderSettings, testOf } from "../../../../../plugins/providers/component/settings";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
-import { readFile } from "node:fs/promises";
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { createProviderGate, type ModelCatalogFault } from "./fakeProvider";
 import {
@@ -149,7 +149,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     expect(await providerTarget(fixture.client, "openai-compatible")).toEqual(target);
   });
 
-  it("retains saved configuration and isolates catalog failures across provider selections", async () => {
+  it("retains a saved connection while no plugin serves its provider", async () => {
     const { providers, bindings, models } = fixture.client;
     const provider = "openai-compatible";
     const role = "flame.model-provider.v1/" + provider;
@@ -171,7 +171,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       });
       expect(unavailable.version).not.toBe(original.version);
       await expect(models.list({ provider })).rejects.toMatchObject({
-        data: { code: "catalog_unavailable" },
+        data: { code: "plugin_unavailable" },
       });
       await expect(models.list({ provider: "missing-provider" })).rejects.toMatchObject({
         data: { code: "invalid_params" },
@@ -187,7 +187,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     await expect(read()).resolves.toEqual(original);
   });
 
-  it("distinguishes rejected configuration from an admitted probe and preserves both across recovery", async () => {
+  it("takes a command again that its missing plugin refused, and keeps the answer of an admitted probe", async () => {
     const { providers, plugins, models, commands, sessions } = fixture.client;
     const provider = "openai-compatible";
     const model = { provider, model: "e2e-model" };
@@ -195,50 +195,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     const disabled = await plugins.setEnabled({ ...installationTarget(adapter), enabled: false });
     const fresh = await providerTarget(fixture.client, provider);
     const role = await models.role({ role: "utility" });
-    const scenarios = [
-      { method: "providers.update", input: { ...fresh, enabled: true }, key: crypto.randomUUID() },
-      { method: "models.setRole", input: { ...role, model }, key: crypto.randomUUID() },
-      { method: "providers.test", input: fresh, key: crypto.randomUUID() },
-    ] as const;
-    const catalogProblem = { code: "catalog_unavailable", recovery: "wait" };
-    const check = async () => {
-      for (const { method, input, key } of scenarios) {
+    const command = (method: WireMethodName, input: object) => {
+      const key = crypto.randomUUID();
+      return async () => {
         const response = await fixture.postRPC(method, {
           ...input,
           _command: { key, waitMs: fixture.discovery.limits.waitMs },
         });
-        const reply: unknown = await response.json();
-        const original = await commands.get({ key });
-        if (method === "providers.test") {
-          const decision = { state: "failed", failure: catalogProblem, receipt: { method, key } };
-          expect(reply).toMatchObject({ result: decision });
-          expect(original).toMatchObject({ state: "accepted", outcome: "failed", decision });
-        } else {
-          const refusal = { ...catalogProblem, recorded: true };
-          expect(reply).toMatchObject({ error: { data: refusal } });
-          expect(original).toMatchObject({ state: "rejected", rejection: refusal });
-        }
-      }
+        return { reply: (await response.json()) as unknown, record: await commands.get({ key }) };
+      };
+    };
+    const update = command("providers.update", { ...fresh, enabled: true });
+    const select = command("models.setRole", { ...role, model });
+    const probe = command("providers.test", fresh);
+    const problem = { code: "plugin_unavailable", recovery: "wait" };
+    const failed = { state: "failed", failure: problem, receipt: { method: "providers.test" } };
+    const answered = {
+      reply: { result: failed },
+      record: { state: "accepted", outcome: "failed", decision: failed },
     };
     try {
-      await check();
-      const schema = JSON.parse(
-        await readFile(
-          new URL("../../../../../runtime/contract/openrpc.json", import.meta.url),
-          "utf8",
-        ),
-      ) as { methods: { name: string; errors?: { message: string }[] }[] };
-      for (const { method } of scenarios)
-        expect(schema.methods.find((entry) => entry.name === method)?.errors).toContainEqual(
-          expect.objectContaining({
-            message: catalogProblem.code,
-            "x-flame-recovery": catalogProblem.recovery,
-          }),
-        );
+      for (const refused of [update, select])
+        await expect(refused()).resolves.toMatchObject({
+          reply: { error: { data: { ...problem, recorded: false } } },
+          record: { state: "absent" },
+        });
+      await expect(probe()).resolves.toMatchObject(answered);
     } finally {
       await plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
     }
-    await check();
+    await expect(probe()).resolves.toMatchObject(answered);
     const { events } = await watchCatalog(fixture.client, {
       topics: [{ name: "models" }, { name: "settings" }, { name: "sessions" }],
     });
@@ -248,14 +234,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     };
     await providers.update({ ...(await providerTarget(fixture.client, provider)), enabled: true });
     expect(await changedCatalogs()).toEqual(["models"]);
-    const selected = await models.setRole({ ...role, model });
+    const selected = await select();
     try {
+      expect(selected).toMatchObject({
+        reply: { result: { state: "done", value: { model } } },
+        record: { state: "accepted", outcome: "done" },
+      });
       expect(await changedCatalogs()).toEqual(["models"]);
       await expect(
         providers.test(await providerTarget(fixture.client, provider)),
       ).resolves.toMatchObject({ state: "reachable" });
     } finally {
-      await models.setRole({ ...role, version: selected.version });
+      const { version } = await models.role({ role: "utility" });
+      await models.setRole({ ...role, version });
     }
   }, 30_000);
 

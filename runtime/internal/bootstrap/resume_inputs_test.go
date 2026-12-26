@@ -9,17 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
@@ -41,20 +36,12 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		dispatched: dispatched, releaseDispatch: releaseDispatch,
 	}.Call)}
 	ctx := t.Context()
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	open := func() (*Instance, *protocolFixture) {
 		stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg := protocolRuntimeConfig(t, stores, model)
-		cfg.modelProviders = queuedInputResolver{
-			staticTestChatResolver: staticTestChatResolver{client: &client, pricing: testsupport.Unpriced()},
-		}
-		return buildProtocolRuntime(t, cfg, home)
+		return buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	}
 	host, api := open()
 	t.Cleanup(func() {
@@ -167,19 +154,6 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	if !slices.Equal(applied, expectedInputs) {
 		t.Fatalf("durable conversation retained queued inputs %v", applied)
 	}
-}
-
-type queuedInputResolver struct {
-	staticTestChatResolver
-}
-
-func (r queuedInputResolver) OpenChat(_ context.Context, selection flamemodel.Selection, _ provider.Provider) (modeladapter.ResolvedChat, error) {
-	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
-		func(context.Context) error { return nil })
-}
-
-func (r queuedInputResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
-	return r.OpenChat(ctx, selection, provider.Provider{})
 }
 
 // queuedInputsScript is the root and child model of the queued inputs scenario:

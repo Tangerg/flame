@@ -161,5 +161,3 @@ func (c Cost) add(price Cost) (Cost, error) {
 	}
 	return Cost{nanoUSD: c.nanoUSD + price.nanoUSD, known: true}, nil
 }
-
-type Pricing func(provider, model string, usage *chat.Usage) (Cost, error)

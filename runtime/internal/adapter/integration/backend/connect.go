@@ -26,9 +26,11 @@ type instance struct {
 	plan    framehost.BindingPlan
 	root    frame.UnitRef
 	release plugin.Release
-	actor   operation.Actor
-	tools   []Tool
-	answers []invalidation.Resource
+	// distributed says that the distribution supplied the release.
+	distributed bool
+	actor       operation.Actor
+	tools       []Tool
+	answers     []invalidation.Resource
 	// lifetime ends with the process.
 	lifetime frame.Lifetime
 }
@@ -167,7 +169,10 @@ func (a *attempt) connect() (live *instance, err error) {
 	if err != nil {
 		return nil, err
 	}
-	started := &instance{root: a.graph.Unit(), release: release, actor: actor, answers: b.answersOf(release)}
+	started := &instance{
+		root: a.graph.Unit(), release: release, actor: actor, answers: b.answersOf(release),
+		distributed: a.graph.Installation().Installation.DistributionEntry() != "",
+	}
 	if started.plan, err = a.activate(ctx); err != nil {
 		return nil, err
 	}

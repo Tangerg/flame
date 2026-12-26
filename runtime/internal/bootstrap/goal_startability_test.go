@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -68,9 +68,9 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := &goalAdmissionCatalog{
-		modelProviderAdapters: testChatResolver(client),
-		entered:               make(chan struct{}),
-		proceed:               make(chan struct{}),
+		modelProviders: testChatResolver(client),
+		entered:        make(chan struct{}),
+		proceed:        make(chan struct{}),
 	}
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = catalog
@@ -130,19 +130,19 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 type goalAdmissionKey struct{}
 
 type goalAdmissionCatalog struct {
-	modelProviderAdapters
+	modelProviders
 	entered, proceed chan struct{}
 	paused           atomic.Bool
 }
 
-func (c *goalAdmissionCatalog) Profile(ctx context.Context, id string) (modeladapter.BoundProfile, error) {
+func (c *goalAdmissionCatalog) Offers(ctx context.Context, id string) (map[string]models.Offer, error) {
 	if ctx.Value(goalAdmissionKey{}) != nil && c.paused.CompareAndSwap(false, true) {
 		close(c.entered)
 		select {
 		case <-c.proceed:
 		case <-ctx.Done():
-			return modeladapter.BoundProfile{}, ctx.Err()
+			return nil, ctx.Err()
 		}
 	}
-	return c.modelProviderAdapters.Profile(ctx, id)
+	return c.modelProviders.Offers(ctx, id)
 }

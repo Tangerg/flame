@@ -1,1714 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "CallV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "handle": {
-          "$ref": "#/$defs/CallV1InputHandle"
-        },
-        "request": {
-          "$ref": "#/$defs/CallV1InputRequest"
-        }
-      },
-      "required": [
-        "handle",
-        "request"
-      ],
-      "type": "object"
-    },
-    "CallV1InputBlock": {
-      "$ref": "#/$defs/CallV1InputWireBlock",
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "text"
-                },
-                "media": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "media"
-                },
-                "text": false
-              },
-              "required": [
-                "kind",
-                "media"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "CallV1InputCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "quote": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1InputCitationSource"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1InputCitationSource": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "uri"
-                },
-                "value": {
-                  "format": "resource-uri"
-                }
-              },
-              "required": [
-                "kind",
-                "value"
-              ]
-            },
-            {
-              "properties": {
-                "kind": {
-                  "const": "reference"
-                }
-              },
-              "required": [
-                "kind",
-                "value"
-              ]
-            }
-          ]
-        }
-      ],
-      "properties": {
-        "kind": {
-          "enum": [
-            "uri",
-            "reference"
-          ],
-          "type": "string"
-        },
-        "value": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "value"
-      ],
-      "type": "object"
-    },
-    "CallV1InputDefinition": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "effect": {
-          "enum": [
-            "",
-            "idempotent",
-            "safe"
-          ],
-          "type": "string"
-        },
-        "input_schema": {
-          "oneOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object"
-            }
-          ]
-        },
-        "name": {
-          "type": "string"
-        },
-        "output_schema": {
-          "oneOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object"
-            }
-          ]
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "input_schema"
-      ],
-      "type": "object"
-    },
-    "CallV1InputExtensions": {
-      "$ref": "#/$defs/CallV1InputMap"
-    },
-    "CallV1InputHandle": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "CallV1InputMap": {
-      "anyOf": [
-        {
-          "type": "object"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "CallV1InputMedia": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMap"
-        },
-        "mime": {
-          "format": "media-type",
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1InputSource"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1InputMessage": {
-      "additionalProperties": false,
-      "properties": {
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMap"
-        },
-        "parts": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputPart"
-          },
-          "type": "array"
-        },
-        "role": {
-          "enum": [
-            "system",
-            "user",
-            "assistant",
-            "tool"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "role",
-        "parts"
-      ],
-      "type": "object"
-    },
-    "CallV1InputOptions": {
-      "$ref": "#/$defs/CallV1InputWireOptions",
-      "allOf": [
-        {
-          "properties": {
-            "frequency_penalty": {
-              "maximum": 2,
-              "minimum": -2
-            },
-            "presence_penalty": {
-              "maximum": 2,
-              "minimum": -2
-            },
-            "temperature": {
-              "maximum": 2,
-              "minimum": 0
-            },
-            "top_p": {
-              "maximum": 1,
-              "minimum": 0
-            }
-          }
-        }
-      ]
-    },
-    "CallV1InputOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputBlock"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
-      "type": "object"
-    },
-    "CallV1InputOutputFormat": {
-      "$ref": "#/$defs/CallV1InputWireOutputFormat",
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "description": false,
-                "name": false,
-                "schema": false,
-                "type": {
-                  "const": "text"
-                }
-              },
-              "required": [
-                "type"
-              ]
-            },
-            {
-              "properties": {
-                "description": false,
-                "name": false,
-                "schema": false,
-                "type": {
-                  "const": "json"
-                }
-              },
-              "required": [
-                "type"
-              ]
-            },
-            {
-              "properties": {
-                "type": {
-                  "const": "json_schema"
-                }
-              },
-              "required": [
-                "type",
-                "name",
-                "schema"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "CallV1InputPart": {
-      "$ref": "#/$defs/CallV1InputWirePart",
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "text"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "media"
-                },
-                "reasoning_state": false,
-                "text": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "media"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "reasoning"
-                },
-                "media": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "reasoning"
-                },
-                "media": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "reasoning_state"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "tool_call"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "text": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "tool_call"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "tool_result"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "text": false,
-                "tool_call": false,
-                "tool_discovery": false
-              },
-              "required": [
-                "kind",
-                "tool_result"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "tool_discovery"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "text": false,
-                "tool_call": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "tool_discovery"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "refusal"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "CallV1InputRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "messages": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputMessage"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
-        "options": {
-          "$ref": "#/$defs/CallV1InputOptions"
-        },
-        "tool_choice": {
-          "$ref": "#/$defs/CallV1InputToolChoice"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1InputToolDiscovery"
-        },
-        "tools": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputDefinition"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "messages"
-      ],
-      "type": "object"
-    },
-    "CallV1InputSource": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "bytes"
-                },
-                "ref": false,
-                "uri": false
-              },
-              "required": [
-                "kind",
-                "bytes"
-              ]
-            },
-            {
-              "properties": {
-                "bytes": false,
-                "kind": {
-                  "const": "uri"
-                },
-                "ref": false,
-                "uri": {
-                  "format": "resource-uri"
-                }
-              },
-              "required": [
-                "kind",
-                "uri"
-              ]
-            },
-            {
-              "properties": {
-                "bytes": false,
-                "kind": {
-                  "const": "reference"
-                },
-                "uri": false
-              },
-              "required": [
-                "kind",
-                "ref"
-              ]
-            }
-          ]
-        }
-      ],
-      "properties": {
-        "bytes": {
-          "contentEncoding": "base64",
-          "format": "base64",
-          "minLength": 1,
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "bytes",
-            "uri",
-            "reference"
-          ],
-          "type": "string"
-        },
-        "ref": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "uri": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1InputToolCall": {
-      "additionalProperties": false,
-      "properties": {
-        "arguments": {
-          "type": "string"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "name": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name"
-      ],
-      "type": "object"
-    },
-    "CallV1InputToolChoice": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "mode": {
-                  "const": "auto"
-                },
-                "name": false
-              },
-              "required": [
-                "mode"
-              ]
-            },
-            {
-              "properties": {
-                "mode": {
-                  "const": "none"
-                },
-                "name": false,
-                "parallelism": false
-              },
-              "required": [
-                "mode"
-              ]
-            },
-            {
-              "properties": {
-                "mode": {
-                  "const": "required"
-                },
-                "name": false
-              },
-              "required": [
-                "mode"
-              ]
-            },
-            {
-              "properties": {
-                "mode": {
-                  "const": "named"
-                }
-              },
-              "required": [
-                "mode",
-                "name"
-              ]
-            }
-          ]
-        }
-      ],
-      "properties": {
-        "mode": {
-          "enum": [
-            "auto",
-            "none",
-            "required",
-            "named"
-          ],
-          "type": "string"
-        },
-        "name": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "parallelism": {
-          "enum": [
-            "",
-            "allow",
-            "single"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "mode"
-      ],
-      "type": "object"
-    },
-    "CallV1InputToolDiscovery": {
-      "additionalProperties": false,
-      "properties": {
-        "deferred": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputDefinition"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
-        "groups": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputToolGroup"
-          },
-          "type": "array"
-        },
-        "mode": {
-          "enum": [
-            "hosted",
-            "client"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "mode",
-        "deferred"
-      ],
-      "type": "object"
-    },
-    "CallV1InputToolDiscoveryItem": {
-      "additionalProperties": false,
-      "properties": {
-        "is_error": {
-          "type": "boolean"
-        },
-        "kind": {
-          "enum": [
-            "call",
-            "output"
-          ],
-          "type": "string"
-        },
-        "loaded": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "wire": true
-      },
-      "required": [
-        "provider",
-        "kind",
-        "wire"
-      ],
-      "type": "object"
-    },
-    "CallV1InputToolDiscoveryResult": {
-      "additionalProperties": false,
-      "properties": {
-        "loaded": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1InputToolGroup": {
-      "additionalProperties": false,
-      "properties": {
-        "aliases": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "description": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "tools": {
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "type": "array"
-        }
-      },
-      "required": [
-        "name",
-        "description",
-        "tools"
-      ],
-      "type": "object"
-    },
-    "CallV1InputToolResult": {
-      "additionalProperties": false,
-      "properties": {
-        "discovery": {
-          "$ref": "#/$defs/CallV1InputToolDiscoveryResult"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "is_error": {
-          "type": "boolean"
-        },
-        "name": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "output": {
-          "$ref": "#/$defs/CallV1InputOutput"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "output"
-      ],
-      "type": "object"
-    },
-    "CallV1InputWireBlock": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMap"
-        },
-        "text": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1InputWireOptions": {
-      "additionalProperties": false,
-      "properties": {
-        "extensions": {
-          "$ref": "#/$defs/CallV1InputExtensions"
-        },
-        "frequency_penalty": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "type": "number"
-        },
-        "max_output_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "model": {
-          "type": "string"
-        },
-        "output_format": {
-          "$ref": "#/$defs/CallV1InputOutputFormat"
-        },
-        "presence_penalty": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "type": "number"
-        },
-        "reasoning_effort": {
-          "type": "string"
-        },
-        "stop": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "temperature": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "type": "number"
-        },
-        "top_k": {
-          "maximum": 9223372036854775807,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "top_p": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1InputWireOutputFormat": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "name": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "schema": {
-          "oneOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object"
-            }
-          ]
-        },
-        "type": {
-          "enum": [
-            "text",
-            "json",
-            "json_schema"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
-    },
-    "CallV1InputWirePart": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_result",
-            "tool_discovery",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1InputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "format": "base64",
-          "minLength": 1,
-          "type": "string"
-        },
-        "text": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CallV1InputToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1InputToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CallV1InputToolResult"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "failure": {
-          "$ref": "#/$defs/CallV1OutputFailure"
-        },
-        "response": {
-          "$ref": "#/$defs/CallV1OutputResponse"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1OutputBlock": {
-      "$ref": "#/$defs/CallV1OutputWireBlock",
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "text"
-                },
-                "media": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "media"
-                },
-                "text": false
-              },
-              "required": [
-                "kind",
-                "media"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "CallV1OutputCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "quote": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1OutputCitationSource"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputCitationSource": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "uri"
-                },
-                "value": {
-                  "format": "resource-uri"
-                }
-              },
-              "required": [
-                "kind",
-                "value"
-              ]
-            },
-            {
-              "properties": {
-                "kind": {
-                  "const": "reference"
-                }
-              },
-              "required": [
-                "kind",
-                "value"
-              ]
-            }
-          ]
-        }
-      ],
-      "properties": {
-        "kind": {
-          "enum": [
-            "uri",
-            "reference"
-          ],
-          "type": "string"
-        },
-        "value": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "value"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputFailure": {
-      "additionalProperties": false,
-      "properties": {
-        "execution": {
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "internal",
-            "canceled",
-            "timeout",
-            "invalid_credentials",
-            "insufficient_balance",
-            "rate_limited",
-            "provider_rejected",
-            "provider_unavailable"
-          ],
-          "type": "string"
-        },
-        "retryAfterMillis": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "kind",
-        "execution"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputMap": {
-      "anyOf": [
-        {
-          "type": "object"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "CallV1OutputMedia": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "mime": {
-          "format": "media-type",
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1OutputSource"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputMessage": {
-      "additionalProperties": false,
-      "properties": {
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "parts": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputPart"
-          },
-          "type": "array"
-        },
-        "role": {
-          "enum": [
-            "system",
-            "user",
-            "assistant",
-            "tool"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "role",
-        "parts"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputBlock"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
-      "type": "object"
-    },
-    "CallV1OutputPart": {
-      "$ref": "#/$defs/CallV1OutputWirePart",
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "text"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "media"
-                },
-                "reasoning_state": false,
-                "text": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "media"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "reasoning"
-                },
-                "media": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "reasoning"
-                },
-                "media": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "reasoning_state"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "tool_call"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "text": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "tool_call"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "tool_result"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "text": false,
-                "tool_call": false,
-                "tool_discovery": false
-              },
-              "required": [
-                "kind",
-                "tool_result"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "tool_discovery"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "text": false,
-                "tool_call": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "tool_discovery"
-              ]
-            },
-            {
-              "properties": {
-                "citations": false,
-                "kind": {
-                  "const": "refusal"
-                },
-                "media": false,
-                "reasoning_state": false,
-                "tool_call": false,
-                "tool_discovery": false,
-                "tool_result": false
-              },
-              "required": [
-                "kind",
-                "text"
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "CallV1OutputResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "finish_reason": {
-          "enum": [
-            "stop",
-            "length",
-            "tool_calls",
-            "content_filter",
-            "refusal",
-            "other"
-          ],
-          "type": "string"
-        },
-        "message": {
-          "$ref": "#/$defs/CallV1OutputMessage"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputResponseMetadata"
-        }
-      },
-      "required": [
-        "finish_reason"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputResponseMetadata": {
-      "additionalProperties": false,
-      "properties": {
-        "created_at": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "extra": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "id": {
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "native_finish_reason": {
-          "type": "string"
-        },
-        "usage": {
-          "$ref": "#/$defs/CallV1OutputUsage"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1OutputSource": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "kind": {
-                  "const": "bytes"
-                },
-                "ref": false,
-                "uri": false
-              },
-              "required": [
-                "kind",
-                "bytes"
-              ]
-            },
-            {
-              "properties": {
-                "bytes": false,
-                "kind": {
-                  "const": "uri"
-                },
-                "ref": false,
-                "uri": {
-                  "format": "resource-uri"
-                }
-              },
-              "required": [
-                "kind",
-                "uri"
-              ]
-            },
-            {
-              "properties": {
-                "bytes": false,
-                "kind": {
-                  "const": "reference"
-                },
-                "uri": false
-              },
-              "required": [
-                "kind",
-                "ref"
-              ]
-            }
-          ]
-        }
-      ],
-      "properties": {
-        "bytes": {
-          "contentEncoding": "base64",
-          "format": "base64",
-          "minLength": 1,
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "bytes",
-            "uri",
-            "reference"
-          ],
-          "type": "string"
-        },
-        "ref": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "uri": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputToolCall": {
-      "additionalProperties": false,
-      "properties": {
-        "arguments": {
-          "type": "string"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "name": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputToolDiscoveryItem": {
-      "additionalProperties": false,
-      "properties": {
-        "is_error": {
-          "type": "boolean"
-        },
-        "kind": {
-          "enum": [
-            "call",
-            "output"
-          ],
-          "type": "string"
-        },
-        "loaded": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "wire": true
-      },
-      "required": [
-        "provider",
-        "kind",
-        "wire"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputToolDiscoveryResult": {
-      "additionalProperties": false,
-      "properties": {
-        "loaded": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1OutputToolResult": {
-      "additionalProperties": false,
-      "properties": {
-        "discovery": {
-          "$ref": "#/$defs/CallV1OutputToolDiscoveryResult"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "is_error": {
-          "type": "boolean"
-        },
-        "name": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "output": {
-          "$ref": "#/$defs/CallV1OutputOutput"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "output"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputUsage": {
-      "additionalProperties": false,
-      "properties": {
-        "cache_read_input_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "cache_write_input_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "input_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "output_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "reasoning_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1OutputWireBlock": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1OutputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "text": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputWirePart": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "media",
-            "reasoning",
-            "tool_call",
-            "tool_result",
-            "tool_discovery",
-            "refusal"
-          ],
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1OutputMedia"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMap"
-        },
-        "reasoning_state": {
-          "contentEncoding": "base64",
-          "format": "base64",
-          "minLength": 1,
-          "type": "string"
-        },
-        "text": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CallV1OutputToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1OutputToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CallV1OutputToolResult"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CloseV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "CloseV1Output": {
-      "additionalProperties": false,
-      "properties": {},
-      "type": "object"
-    },
     "CoordinatesFloat64": {
       "items": {
         "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
@@ -1721,15 +13,15 @@
     "CountV1Input": {
       "additionalProperties": false,
       "properties": {
-        "handle": {
-          "$ref": "#/$defs/CountV1InputHandle"
+        "connection": {
+          "$ref": "#/$defs/CountV1InputConnection"
         },
         "request": {
           "$ref": "#/$defs/CountV1InputRequest"
         }
       },
       "required": [
-        "handle",
+        "connection",
         "request"
       ],
       "type": "object"
@@ -1838,6 +130,24 @@
       ],
       "type": "object"
     },
+    "CountV1InputConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
     "CountV1InputDefinition": {
       "additionalProperties": false,
       "properties": {
@@ -1887,19 +197,6 @@
     },
     "CountV1InputExtensions": {
       "$ref": "#/$defs/CountV1InputMap"
-    },
-    "CountV1InputHandle": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
     },
     "CountV1InputMap": {
       "anyOf": [
@@ -2758,34 +1055,39 @@
     "EmbedV1Input": {
       "additionalProperties": false,
       "properties": {
-        "handle": {
-          "$ref": "#/$defs/EmbedV1InputHandle"
+        "connection": {
+          "$ref": "#/$defs/EmbedV1InputConnection"
         },
         "request": {
           "$ref": "#/$defs/EmbedV1InputRequest"
         }
       },
       "required": [
-        "handle",
+        "connection",
         "request"
+      ],
+      "type": "object"
+    },
+    "EmbedV1InputConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
       ],
       "type": "object"
     },
     "EmbedV1InputExtensions": {
       "$ref": "#/$defs/EmbedV1InputMap"
-    },
-    "EmbedV1InputHandle": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
     },
     "EmbedV1InputMap": {
       "anyOf": [
@@ -2840,7 +1142,10 @@
           "$ref": "#/$defs/EmbedV1OutputFailure"
         },
         "response": {
-          "$ref": "#/$defs/EmbedV1OutputResponse"
+          "$ref": "#/$defs/Response"
+        },
+        "space": {
+          "type": "string"
         }
       },
       "type": "object"
@@ -2898,25 +1203,6 @@
       },
       "required": [
         "embedding"
-      ],
-      "type": "object"
-    },
-    "EmbedV1OutputResponse": {
-      "additionalProperties": false,
-      "properties": {
-        "metadata": {
-          "$ref": "#/$defs/EmbedV1OutputResponseMetadata"
-        },
-        "outputs": {
-          "items": {
-            "$ref": "#/$defs/EmbedV1OutputOutput"
-          },
-          "minItems": 1,
-          "type": "array"
-        }
-      },
-      "required": [
-        "outputs"
       ],
       "type": "object"
     },
@@ -2983,79 +1269,7 @@
       ],
       "type": "object"
     },
-    "OpenChatV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "connection": {
-          "$ref": "#/$defs/OpenChatV1InputConnection"
-        },
-        "model": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "connection",
-        "model"
-      ],
-      "type": "object"
-    },
-    "OpenChatV1InputConnection": {
-      "additionalProperties": false,
-      "properties": {
-        "apiKey": {
-          "type": "string"
-        },
-        "baseUrl": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "provider"
-      ],
-      "type": "object"
-    },
-    "OpenChatV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/OpenChatV1OutputModel"
-        },
-        "model": {
-          "type": "string"
-        },
-        "original": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "streaming": {
-          "type": "boolean"
-        },
-        "tokenCounting": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "original",
-        "provider",
-        "model",
-        "streaming",
-        "tokenCounting"
-      ],
-      "type": "object"
-    },
-    "OpenChatV1OutputLimits": {
+    "Limits": {
       "additionalProperties": false,
       "properties": {
         "context_window": {
@@ -3076,7 +1290,7 @@
       },
       "type": "object"
     },
-    "OpenChatV1OutputModalities": {
+    "Modalities": {
       "additionalProperties": false,
       "properties": {
         "input": {
@@ -3108,7 +1322,7 @@
       },
       "type": "object"
     },
-    "OpenChatV1OutputModel": {
+    "Model": {
       "additionalProperties": false,
       "properties": {
         "deprecated": {
@@ -3130,16 +1344,16 @@
           "type": "string"
         },
         "limits": {
-          "$ref": "#/$defs/OpenChatV1OutputLimits"
+          "$ref": "#/$defs/Limits"
         },
         "modalities": {
-          "$ref": "#/$defs/OpenChatV1OutputModalities"
+          "$ref": "#/$defs/Modalities"
         },
         "pricing": {
-          "$ref": "#/$defs/OpenChatV1OutputPricingSchedule"
+          "$ref": "#/$defs/PricingSchedule"
         },
         "reasoning": {
-          "$ref": "#/$defs/OpenChatV1OutputReasoning"
+          "$ref": "#/$defs/Reasoning"
         },
         "release_date": {
           "format": "date-time",
@@ -3154,125 +1368,6 @@
       },
       "required": [
         "id"
-      ],
-      "type": "object"
-    },
-    "OpenChatV1OutputPricing": {
-      "additionalProperties": false,
-      "properties": {
-        "cache_read_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "cache_write_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "input_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "output_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "threshold": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "input_per_1m",
-        "output_per_1m"
-      ],
-      "type": "object"
-    },
-    "OpenChatV1OutputPricingSchedule": {
-      "items": {
-        "$ref": "#/$defs/OpenChatV1OutputPricing"
-      },
-      "type": "array"
-    },
-    "OpenChatV1OutputReasoning": {
-      "additionalProperties": false,
-      "properties": {
-        "default_level": {
-          "type": "string"
-        },
-        "levels": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "supported": {
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "OpenEmbeddingV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "connection": {
-          "$ref": "#/$defs/OpenEmbeddingV1InputConnection"
-        },
-        "model": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "connection",
-        "model"
-      ],
-      "type": "object"
-    },
-    "OpenEmbeddingV1InputConnection": {
-      "additionalProperties": false,
-      "properties": {
-        "apiKey": {
-          "type": "string"
-        },
-        "baseUrl": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "provider"
-      ],
-      "type": "object"
-    },
-    "OpenEmbeddingV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "space": {
-          "pattern": "\\S",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "provider",
-        "model",
-        "space"
       ],
       "type": "object"
     },
@@ -3411,178 +1506,7 @@
         }
       ]
     },
-    "Profile": {
-      "additionalProperties": false,
-      "properties": {
-        "authentication": {
-          "enum": [
-            "keyRequired",
-            "keyOptional"
-          ],
-          "type": "string"
-        },
-        "defaultModel": {
-          "type": "string"
-        },
-        "embedding": {
-          "$ref": "#/$defs/EmbeddingProfile"
-        },
-        "endpoint": {
-          "$ref": "#/$defs/EndpointPolicy"
-        },
-        "endpointRequired": {
-          "type": "boolean"
-        },
-        "id": {
-          "type": "string"
-        },
-        "modelSource": {
-          "enum": [
-            "bundled",
-            "endpoint"
-          ],
-          "type": "string"
-        },
-        "models": {
-          "items": {
-            "$ref": "#/$defs/ProfilesV1OutputModel"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "id",
-        "authentication",
-        "endpointRequired",
-        "modelSource",
-        "models"
-      ],
-      "type": "object"
-    },
-    "ProfilesV1Input": {
-      "additionalProperties": false,
-      "properties": {
-        "providers": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "providers"
-      ],
-      "type": "object"
-    },
-    "ProfilesV1Output": {
-      "items": {
-        "$ref": "#/$defs/Profile"
-      },
-      "type": "array"
-    },
-    "ProfilesV1OutputLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "context_window": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "max_input_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "max_output_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "ProfilesV1OutputModalities": {
-      "additionalProperties": false,
-      "properties": {
-        "input": {
-          "items": {
-            "enum": [
-              "text",
-              "image",
-              "audio",
-              "video",
-              "pdf"
-            ],
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "output": {
-          "items": {
-            "enum": [
-              "text",
-              "image",
-              "audio",
-              "video",
-              "pdf"
-            ],
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "ProfilesV1OutputModel": {
-      "additionalProperties": false,
-      "properties": {
-        "deprecated": {
-          "type": "boolean"
-        },
-        "display_name": {
-          "type": "string"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "knowledge_cutoff": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "last_updated": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "limits": {
-          "$ref": "#/$defs/ProfilesV1OutputLimits"
-        },
-        "modalities": {
-          "$ref": "#/$defs/ProfilesV1OutputModalities"
-        },
-        "pricing": {
-          "$ref": "#/$defs/ProfilesV1OutputPricingSchedule"
-        },
-        "reasoning": {
-          "$ref": "#/$defs/ProfilesV1OutputReasoning"
-        },
-        "release_date": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "structured_output": {
-          "type": "boolean"
-        },
-        "tool_call": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "ProfilesV1OutputPricing": {
+    "Pricing": {
       "additionalProperties": false,
       "properties": {
         "cache_read_per_1m": {
@@ -3617,13 +1541,86 @@
       ],
       "type": "object"
     },
-    "ProfilesV1OutputPricingSchedule": {
+    "PricingSchedule": {
       "items": {
-        "$ref": "#/$defs/ProfilesV1OutputPricing"
+        "$ref": "#/$defs/Pricing"
       },
       "type": "array"
     },
-    "ProfilesV1OutputReasoning": {
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "authentication": {
+          "enum": [
+            "keyRequired",
+            "keyOptional"
+          ],
+          "type": "string"
+        },
+        "defaultModel": {
+          "type": "string"
+        },
+        "embedding": {
+          "$ref": "#/$defs/EmbeddingProfile"
+        },
+        "endpoint": {
+          "$ref": "#/$defs/EndpointPolicy"
+        },
+        "endpointRequired": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "modelSource": {
+          "enum": [
+            "bundled",
+            "endpoint"
+          ],
+          "type": "string"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/Model"
+          },
+          "type": "array"
+        },
+        "tokenCounting": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "authentication",
+        "endpointRequired",
+        "modelSource",
+        "tokenCounting",
+        "models"
+      ],
+      "type": "object"
+    },
+    "ProfilesV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "providers"
+      ],
+      "type": "object"
+    },
+    "ProfilesV1Output": {
+      "items": {
+        "$ref": "#/$defs/Profile"
+      },
+      "type": "array"
+    },
+    "Reasoning": {
       "additionalProperties": false,
       "properties": {
         "default_level": {
@@ -3665,217 +1662,23 @@
       },
       "type": "array"
     },
-    "ReopenChatV1Input": {
+    "Response": {
       "additionalProperties": false,
       "properties": {
-        "original": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "original"
-      ],
-      "type": "object"
-    },
-    "ReopenChatV1Output": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        },
         "metadata": {
-          "$ref": "#/$defs/ReopenChatV1OutputModel"
+          "$ref": "#/$defs/EmbedV1OutputResponseMetadata"
         },
-        "model": {
-          "type": "string"
-        },
-        "original": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "streaming": {
-          "type": "boolean"
-        },
-        "tokenCounting": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "original",
-        "provider",
-        "model",
-        "streaming",
-        "tokenCounting"
-      ],
-      "type": "object"
-    },
-    "ReopenChatV1OutputLimits": {
-      "additionalProperties": false,
-      "properties": {
-        "context_window": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "max_input_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "max_output_tokens": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "ReopenChatV1OutputModalities": {
-      "additionalProperties": false,
-      "properties": {
-        "input": {
+        "outputs": {
           "items": {
-            "enum": [
-              "text",
-              "image",
-              "audio",
-              "video",
-              "pdf"
-            ],
-            "type": "string"
+            "$ref": "#/$defs/EmbedV1OutputOutput"
           },
-          "type": "array"
-        },
-        "output": {
-          "items": {
-            "enum": [
-              "text",
-              "image",
-              "audio",
-              "video",
-              "pdf"
-            ],
-            "type": "string"
-          },
+          "minItems": 1,
           "type": "array"
         }
       },
-      "type": "object"
-    },
-    "ReopenChatV1OutputModel": {
-      "additionalProperties": false,
-      "properties": {
-        "deprecated": {
-          "type": "boolean"
-        },
-        "display_name": {
-          "type": "string"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "knowledge_cutoff": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "last_updated": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "limits": {
-          "$ref": "#/$defs/ReopenChatV1OutputLimits"
-        },
-        "modalities": {
-          "$ref": "#/$defs/ReopenChatV1OutputModalities"
-        },
-        "pricing": {
-          "$ref": "#/$defs/ReopenChatV1OutputPricingSchedule"
-        },
-        "reasoning": {
-          "$ref": "#/$defs/ReopenChatV1OutputReasoning"
-        },
-        "release_date": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "structured_output": {
-          "type": "boolean"
-        },
-        "tool_call": {
-          "type": "boolean"
-        }
-      },
       "required": [
-        "id"
+        "outputs"
       ],
-      "type": "object"
-    },
-    "ReopenChatV1OutputPricing": {
-      "additionalProperties": false,
-      "properties": {
-        "cache_read_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "cache_write_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "input_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "output_per_1m": {
-          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
-          "minimum": 0,
-          "type": "number"
-        },
-        "threshold": {
-          "maximum": 9223372036854775807,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "input_per_1m",
-        "output_per_1m"
-      ],
-      "type": "object"
-    },
-    "ReopenChatV1OutputPricingSchedule": {
-      "items": {
-        "$ref": "#/$defs/ReopenChatV1OutputPricing"
-      },
-      "type": "array"
-    },
-    "ReopenChatV1OutputReasoning": {
-      "additionalProperties": false,
-      "properties": {
-        "default_level": {
-          "type": "string"
-        },
-        "levels": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "supported": {
-          "type": "boolean"
-        }
-      },
       "type": "object"
     },
     "StreamV1Chunk": {
@@ -4181,15 +1984,15 @@
     "StreamV1Input": {
       "additionalProperties": false,
       "properties": {
-        "handle": {
-          "$ref": "#/$defs/StreamV1InputHandle"
+        "connection": {
+          "$ref": "#/$defs/StreamV1InputConnection"
         },
         "request": {
           "$ref": "#/$defs/StreamV1InputRequest"
         }
       },
       "required": [
-        "handle",
+        "connection",
         "request"
       ],
       "type": "object"
@@ -4298,6 +2101,24 @@
       ],
       "type": "object"
     },
+    "StreamV1InputConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
     "StreamV1InputDefinition": {
       "additionalProperties": false,
       "properties": {
@@ -4347,19 +2168,6 @@
     },
     "StreamV1InputExtensions": {
       "$ref": "#/$defs/StreamV1InputMap"
-    },
-    "StreamV1InputHandle": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
     },
     "StreamV1InputMap": {
       "anyOf": [

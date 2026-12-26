@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"iter"
 	"log/slog"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
@@ -19,13 +17,11 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 	corechat "github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
-	"github.com/samber/lo"
 )
 
 type observedInteractionModel struct {
-	model    corechat.Model
-	streamer corechat.Streamer
-	session  *interactionSession
+	next    corechat.Streamer
+	session *interactionSession
 }
 
 type modelDispatch struct {
@@ -64,32 +60,6 @@ func (o *observedInteractionModel) admit(ctx context.Context, sent *corechat.Req
 	return calling, dispatch, nil
 }
 
-func (o *observedInteractionModel) Call(
-	ctx context.Context,
-	sent *corechat.Request,
-) (*corechat.Response, error) {
-	ctx, dispatch, err := o.admit(ctx, sent)
-	if err != nil {
-		return nil, err
-	}
-	response, err := o.model.Call(ctx, sent)
-	if response == nil {
-		err = cmp.Or(err, errors.New("execution: model returned no response"))
-		return nil, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, err)
-	}
-	if invalid := response.Validate(); invalid != nil {
-		return response, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, errors.Join(err, invalid))
-	}
-	if err != nil {
-		var shown runs.ModelObservation
-		if response.Message != nil {
-			shown = runs.ObserveModelOutput(slices.Values(response.Message.Parts))
-		}
-		return response, o.finishFailedCall(ctx, dispatch, shown, err)
-	}
-	return response, o.complete(ctx, dispatch, response)
-}
-
 func (o *observedInteractionModel) Stream(
 	ctx context.Context,
 	sent *corechat.Request,
@@ -101,7 +71,7 @@ func (o *observedInteractionModel) Stream(
 			return
 		}
 		var answer corechat.ResponseAccumulator
-		sequence := o.streamer.Stream(callCtx, sent)
+		sequence := o.next.Stream(callCtx, sent)
 		if sequence == nil {
 			yield(nil, o.finishFailedCall(callCtx, dispatch, runs.ModelObservation{},
 				errors.New("execution: model streamer returned a nil sequence")))
@@ -186,7 +156,7 @@ func (o *observedInteractionModel) begin(
 	process := invocation.effect.Process
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, o.session.rememberModelFailure(process, &run.FailureError{Kind: run.FailureInternal, Err: err}))
+			err = errors.Join(err, o.session.rememberModelFailure(process, err))
 			err = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 		}
 	}()
@@ -247,16 +217,3 @@ func (o *observedInteractionModel) complete(ctx context.Context, dispatch modelD
 	}
 	return nil
 }
-
-func newObservedInteractionModel(
-	model corechat.Model,
-	streamer corechat.Streamer,
-	session *interactionSession,
-) (*observedInteractionModel, error) {
-	if lo.IsNil(model) {
-		return nil, errors.New("execution: Interaction model is required")
-	}
-	return &observedInteractionModel{model: model, streamer: streamer, session: session}, nil
-}
-
-func (o *observedInteractionModel) Streams() bool { return !lo.IsNil(o.streamer) }

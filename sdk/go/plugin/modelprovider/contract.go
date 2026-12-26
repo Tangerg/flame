@@ -1,23 +1,17 @@
 package modelprovider
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
-
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -59,6 +53,11 @@ type ProfilesRequest struct {
 	Providers []string `json:"providers"`
 }
 
+var (
+	ErrKeyRequired      = errors.New("model provider: an API key is required")
+	ErrEndpointRequired = errors.New("model provider: a base URL is required")
+)
+
 type Profile struct {
 	ID               string                    `json:"id"`
 	Authentication   Authentication            `json:"authentication"`
@@ -66,8 +65,49 @@ type Profile struct {
 	EndpointRequired bool                      `json:"endpointRequired"`
 	ModelSource      ModelSource               `json:"modelSource"`
 	DefaultModel     string                    `json:"defaultModel,omitempty"`
+	TokenCounting    bool                      `json:"tokenCounting"`
 	Embedding        *EmbeddingProfile         `json:"embedding,omitzero"`
-	Models           []catalog.Model           `json:"models"`
+	// Models are the published facts of models. With EndpointModels the endpoint
+	// alone decides which models exist.
+	Models []catalog.Model `json:"models"`
+}
+
+func (p Profile) Model(id string) (catalog.Model, bool) {
+	index := slices.IndexFunc(p.Models, func(model catalog.Model) bool { return model.ID == id })
+	if index < 0 {
+		return catalog.Model{}, false
+	}
+	return p.Models[index], true
+}
+
+// Admit refuses a connection that the provider cannot be called with. Runtime and
+// the provider judge with this one rule.
+func (p Profile) Admit(connection Connection) error {
+	if err := connection.Validate(); err != nil {
+		return err
+	}
+	if connection.Provider != p.ID {
+		return fmt.Errorf("model provider: %q cannot use a connection of %q", p.ID, connection.Provider)
+	}
+	if err := p.AdmitEndpoint(connection.BaseURL); err != nil {
+		return err
+	}
+	if p.Authentication == KeyRequired && connection.APIKey == "" {
+		return ErrKeyRequired
+	}
+	return nil
+}
+
+// AdmitEndpoint judges a base URL. An empty one stands for the provider's own.
+func (p Profile) AdmitEndpoint(baseURL string) error {
+	switch {
+	case baseURL == "" && p.EndpointRequired:
+		return ErrEndpointRequired
+	case baseURL != "" && !p.EndpointRequired && p.Endpoint == (flamemodel.EndpointPolicy{}):
+		return flamemodel.ErrEndpointOverride
+	default:
+		return p.Endpoint.ValidateOverride(baseURL)
+	}
 }
 
 func (p Profile) Validate() error {
@@ -150,143 +190,26 @@ func (c Connection) Validate() error {
 	return nil
 }
 
-type Open struct {
-	Connection Connection `json:"connection"`
-	Model      string     `json:"model"`
-}
-
-func (o Open) Validate() error {
-	if err := o.Connection.Validate(); err != nil {
-		return err
-	}
-	_, err := flamemodel.NewModelIdentity(o.Model)
-	return err
-}
-
-var handleExpression = regexp.MustCompile(`^[a-f0-9]{64}$`)
-
-type HandleID string
-
-func NewHandleID() (HandleID, error) {
-	var token [32]byte
-	if _, err := rand.Read(token[:]); err != nil {
-		return "", err
-	}
-	return HandleID(hex.EncodeToString(token[:])), nil
-}
-
-func (id HandleID) Validate() error {
-	if !handleExpression.MatchString(string(id)) {
-		return errors.New("model provider: invalid model handle")
-	}
-	return nil
-}
-
-func (HandleID) JSONSchemaPattern() string { return handleExpression.String() }
-
-type Handle struct {
-	ID HandleID `json:"id"`
-}
-
-func (h Handle) Validate() error { return h.ID.Validate() }
-
-type Chat struct {
-	Handle
-	Original      pluginsdk.CommandID `json:"original"`
-	Provider      string              `json:"provider"`
-	Model         string              `json:"model"`
-	Streaming     bool                `json:"streaming"`
-	TokenCounting bool                `json:"tokenCounting"`
-	Metadata      *catalog.Model      `json:"metadata,omitzero"`
-}
-
-func (c Chat) Validate() error {
-	if _, err := flamemodel.NewProviderIdentity(c.Provider); err != nil {
-		return err
-	}
-	if _, err := flamemodel.NewModelIdentity(c.Model); err != nil {
-		return err
-	}
-	if err := errors.Join(c.Handle.Validate(), c.Original.Validate()); err != nil {
-		return err
-	}
-	if c.Metadata != nil {
-		if err := c.Metadata.Validate(); err != nil {
-			return err
-		}
-		if c.Metadata.ID != c.Model {
-			return errors.New("model provider: metadata belongs to another model")
-		}
-	}
-	return nil
-}
-
-// Reopening may replace the process handle. Every other published fact
-// belongs to the original construction, including optional catalog metadata.
-func (c Chat) ValidateReopen(reopened Chat) error {
-	if err := reopened.Validate(); err != nil {
-		return err
-	}
-	c.Handle = reopened.Handle
-	expected, err := framevalue.EncodeJSON(c)
-	if err != nil {
-		return err
-	}
-	actual, err := framevalue.EncodeJSON(reopened)
-	if err != nil {
-		return err
-	}
-	if expected != actual {
-		return errors.New("model provider: original construction facts changed")
-	}
-	return nil
-}
-
-type Reopen struct {
-	Original pluginsdk.CommandID `json:"original"`
-}
-
-func (r Reopen) Validate() error { return r.Original.Validate() }
-
-type Embedder struct {
-	Handle
-	Provider string `json:"provider"`
-	Model    string `json:"model"`
-	Space    string `json:"space" jsonschema:"pattern=\\S"`
-}
-
-func (e Embedder) Validate() error {
-	if err := e.Handle.Validate(); err != nil {
-		return err
-	}
-	if _, err := flamemodel.NewProviderIdentity(e.Provider); err != nil {
-		return err
-	}
-	if _, err := flamemodel.NewModelIdentity(e.Model); err != nil {
-		return err
-	}
-	if strings.TrimSpace(e.Space) == "" {
-		return errors.New("model provider: vector space is required")
-	}
-	return nil
-}
-
+// ChatRequest names its model in the options of the request.
 type ChatRequest struct {
-	Handle  Handle       `json:"handle"`
-	Request chat.Request `json:"request"`
+	Connection Connection   `json:"connection"`
+	Request    chat.Request `json:"request"`
 }
 
 func (r ChatRequest) Validate() error {
-	return errors.Join(r.Handle.Validate(), r.Request.Validate())
+	_, err := flamemodel.NewModelIdentity(r.Request.Options.Model)
+	return errors.Join(r.Connection.Validate(), err, r.Request.Validate())
 }
 
+// EmbeddingRequest names its model in the options of the request.
 type EmbeddingRequest struct {
-	Handle  Handle            `json:"handle"`
-	Request embedding.Request `json:"request"`
+	Connection Connection        `json:"connection"`
+	Request    embedding.Request `json:"request"`
 }
 
 func (r EmbeddingRequest) Validate() error {
-	return errors.Join(r.Handle.Validate(), r.Request.Validate())
+	_, err := flamemodel.NewModelIdentity(r.Request.Options.Model)
+	return errors.Join(r.Connection.Validate(), err, r.Request.Validate())
 }
 
 type FailureKind string
@@ -319,14 +242,12 @@ func (f Failure) Validate() error {
 	return nil
 }
 
-type ChatResult struct {
-	Response *chat.Response `json:"response,omitzero"`
-	Failure  *Failure       `json:"failure,omitzero"`
-}
-
 type EmbeddingResult struct {
 	Response *embedding.Response `json:"response,omitzero"`
-	Failure  *Failure            `json:"failure,omitzero"`
+	// Space names the vector space of a response. Only vectors of one space can be
+	// compared.
+	Space   string   `json:"space,omitzero"`
+	Failure *Failure `json:"failure,omitzero"`
 }
 
 type TokenCount struct {
@@ -334,29 +255,20 @@ type TokenCount struct {
 	Failure *Failure `json:"failure,omitzero"`
 }
 
-func (r ChatResult) Validate() error {
+func (r EmbeddingResult) Validate() error {
 	if r.Failure != nil {
+		if r.Response != nil || r.Space != "" {
+			return errors.New("model provider: conflicting embedding outcomes")
+		}
 		return r.Failure.Validate()
 	}
 	if r.Response == nil {
-		return errors.New("model provider: missing chat outcome")
-	}
-	return r.Response.Validate()
-}
-
-func (r EmbeddingResult) Validate() error {
-	if r.Failure == nil && r.Response == nil {
 		return errors.New("model provider: missing embedding outcome")
 	}
-	if r.Failure != nil {
-		if err := r.Failure.Validate(); err != nil {
-			return err
-		}
+	if strings.TrimSpace(r.Space) == "" {
+		return errors.New("model provider: vector space is required")
 	}
-	if r.Response != nil {
-		return r.Response.Validate()
-	}
-	return nil
+	return r.Response.Validate()
 }
 
 func (r TokenCount) Validate() error {
@@ -386,44 +298,24 @@ var verifyMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Connection,
 
 func VerifyMethod() (frame.TypedMethod[Connection, struct{}], error) { return verifyMethod() }
 
-var openChatMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Open, Chat], frame.MethodConfig{Name: "flame.model-provider/open-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture one immutable provider client shared by chat, streaming and optional token counting."})
-
-func OpenChatMethod() (frame.TypedMethod[Open, Chat], error) { return openChatMethod() }
-
-var openEmbeddingMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Open, Embedder], frame.MethodConfig{Name: "flame.model-provider/open-embedding.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture an immutable embedding client and its vector-space identity."})
-
-func OpenEmbeddingMethod() (frame.TypedMethod[Open, Embedder], error) { return openEmbeddingMethod() }
-
-var reopenChatMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Reopen, Chat], frame.MethodConfig{Name: "flame.model-provider/reopen-chat.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation."})
-
-func ReopenChatMethod() (frame.TypedMethod[Reopen, Chat], error) { return reopenChatMethod() }
-
-var closeMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Handle, struct{}], frame.MethodConfig{Name: "flame.model-provider/close.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Retire the captured client after its accepted calls have joined."})
-
-func CloseMethod() (frame.TypedMethod[Handle, struct{}], error) { return closeMethod() }
-
-var callMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ChatRequest, ChatResult], frame.MethodConfig{Name: "flame.model-provider/call.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original provider exchange using the captured client and preserve its complete outcome."})
-
-func CallMethod() (frame.TypedMethod[ChatRequest, ChatResult], error) { return callMethod() }
-
-var streamMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
+var streamMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Answer one chat request with the provider's own deltas, and bind their complete response to the final receipt."})
 
 func StreamMethod() (frame.TypedStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], error) {
 	return streamMethod()
 }
 
-var countMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ChatRequest, TokenCount], frame.MethodConfig{Name: "flame.model-provider/count.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Count the complete request using the same captured provider instance, only when that capability was advertised."})
+var countMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ChatRequest, TokenCount], frame.MethodConfig{Name: "flame.model-provider/count.v1", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Count the input tokens of one complete chat request, only for a provider whose profile offers token counting."})
 
 func CountMethod() (frame.TypedMethod[ChatRequest, TokenCount], error) { return countMethod() }
 
-var embedMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[EmbeddingRequest, EmbeddingResult], frame.MethodConfig{Name: "flame.model-provider/embed.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one original embedding exchange and preserve the complete provider response."})
+var embedMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[EmbeddingRequest, EmbeddingResult], frame.MethodConfig{Name: "flame.model-provider/embed.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one embedding exchange and preserve the complete provider response with its vector space."})
 
 func EmbedMethod() (frame.TypedMethod[EmbeddingRequest, EmbeddingResult], error) {
 	return embedMethod()
 }
 
 var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: Reference, Composition: plugincontract.Selection, Scope: extension.ScopeInstallation},
-	profilesMethod, remoteModelsMethod, verifyMethod, openChatMethod, openEmbeddingMethod, reopenChatMethod, closeMethod, callMethod, streamMethod, countMethod, embedMethod,
+	profilesMethod, remoteModelsMethod, verifyMethod, streamMethod, countMethod, embedMethod,
 )
 
 func Contract() (*plugincontract.Capability, error) { return published() }

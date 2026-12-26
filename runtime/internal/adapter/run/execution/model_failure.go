@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cause error) error {
@@ -19,8 +20,20 @@ func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cau
 	if err != nil {
 		return err
 	}
-	i.modelFailures.record(owner, cause)
+	i.modelFailures.record(owner, modelFailure(cause))
 	return nil
+}
+
+// modelFailure is how a failed model call ends its Run. Whether the call ran is
+// recorded with the call and is no part of the reason.
+func modelFailure(cause error) run.Failure {
+	if classified, ok := errors.AsType[*run.FailureError](cause); ok {
+		return run.Failure{Kind: classified.Kind, Detail: run.Diagnostic(classified), RetryAfter: classified.RetryAfter}
+	}
+	if call, ok := errors.AsType[*coreinvocation.Failure](cause); ok {
+		cause = call.Cause
+	}
+	return run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(cause)}
 }
 
 type interactionModelFailures struct {
@@ -32,40 +45,13 @@ func newInteractionModelFailures() interactionModelFailures {
 	return interactionModelFailures{byProcess: make(map[scoperun.ProcessID]run.Failure)}
 }
 
-func (i *interactionModelFailures) record(processID scoperun.ProcessID, cause error) {
-	if i == nil || !processID.Valid() || cause == nil {
-		return
-	}
-	failure := run.Failure{
-		Kind:   run.FailureProviderUnavailable,
-		Detail: run.Diagnostic(cause),
-	}
-	if classified, ok := errors.AsType[*run.FailureError](cause); ok {
-		delay := classified.RetryAfter
-		if delay < 0 || !classified.Kind.AllowsRetryAfter() {
-			delay = 0
-		}
-		candidate := run.Failure{
-			Kind:       classified.Kind,
-			Detail:     failure.Detail,
-			RetryAfter: delay,
-		}
-		if candidate.Validate() == nil {
-			failure = candidate
-		}
-	}
-	if failure.Detail == "" {
-		failure.Detail = "model provider failed"
-	}
+func (i *interactionModelFailures) record(processID scoperun.ProcessID, failure run.Failure) {
 	i.mu.Lock()
+	defer i.mu.Unlock()
 	i.byProcess[processID] = failure
-	i.mu.Unlock()
 }
 
 func (i *interactionModelFailures) lookup(processID scoperun.ProcessID) (run.Failure, bool) {
-	if i == nil || !processID.Valid() {
-		return run.Failure{}, false
-	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	failure, found := i.byProcess[processID]

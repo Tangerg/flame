@@ -77,7 +77,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	if err := validateRestoreWorkspace(continuation); err != nil {
 		return uncertainRecoveryPlan{}, false, err
 	}
-	if err := i.admitRecovery(ctx, checkpoint.plugins); err != nil {
+	if err := i.admitRecovery(ctx, checkpoint.plugins, root.ModelSelection()); err != nil {
 		return uncertainRecoveryPlan{}, false, err
 	}
 	if err := i.reachOriginalSources(ctx, checkpoint, proofs); err != nil {

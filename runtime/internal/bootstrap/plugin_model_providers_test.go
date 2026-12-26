@@ -1,9 +1,10 @@
 package bootstrap
 
 import (
+	"bytes"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -61,74 +62,125 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "enabled again"}}, "with-reenabled-provider")
 }
 
-func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpoint(t *testing.T) {
-	var calls atomic.Int32
-	original := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Authorization") != "Bearer original-key" {
-			t.Error("waiting model changed its credential snapshot")
-		}
-		if !strings.HasSuffix(request.URL.Path, "/chat/completions") {
-			http.NotFound(w, request)
-			return
-		}
-		var input struct {
-			Model string `json:"model"`
-		}
-		if err := json.UnmarshalRead(request.Body, &input); err != nil || input.Model != "frozen-model" {
-			t.Errorf("captured identity changed: %s %v", input.Model, err)
-		}
-		delta := map[string]any{"role": "assistant", "content": "finished with original provider"}
-		finish := "stop"
-		if calls.Add(1) == 1 {
-			delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "original-question", "type": "function", "function": map[string]string{"name": "ask_user", "arguments": `{"questions":[{"question":"Continue with the original model?"}]}`}}}}
-			finish = "tool_calls"
-		}
-		frame := map[string]any{"id": "original-response", "model": "served-frozen-model", "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}, "usage": map[string]int{"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7}}
-		encoded, err := json.Marshal(frame)
-		if err != nil {
-			t.Error(err)
+const (
+	compatibleProvider = "openai-compatible"
+	askingDelta        = `{"role":"assistant","tool_calls":[{"index":0,"id":"question","type":"function","function":{"name":"ask_user","arguments":"{\"questions\":[{\"question\":\"Continue?\"}]}"}}]}`
+	finishingDelta     = `{"role":"assistant","content":"done"}`
+)
+
+type compatibleUpstream struct {
+	*httptest.Server
+	key   string
+	calls atomic.Int32
+}
+
+// serveCompatibleModel gives every request that carries its key the same reply.
+func serveCompatibleModel(t *testing.T, key, delta, finish string) *compatibleUpstream {
+	t.Helper()
+	upstream := &compatibleUpstream{key: key}
+	upstream.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		upstream.calls.Add(1)
+		if request.Header.Get("Authorization") != "Bearer "+key {
+			http.Error(w, "unknown key", http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", encoded)
+		_, _ = fmt.Fprintf(w, "data: {\"id\":\"reply\",\"model\":\"model-test\",\"choices\":[{\"index\":0,\"delta\":%s,\"finish_reason\":%q}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7}}\n\ndata: [DONE]\n\n", delta, finish)
 	}))
-	t.Cleanup(original.Close)
-	var replacementCalls atomic.Int32
-	replacement := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		replacementCalls.Add(1)
-		http.Error(w, "unexpected replacement provider", 500)
-	}))
-	t.Cleanup(replacement.Close)
+	t.Cleanup(upstream.Close)
+	return upstream
+}
+
+func (r *poMCPRuntime) connectCompatibleModel(upstream *compatibleUpstream, label string) {
+	r.t.Helper()
+	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, compatibleProvider).Version,
+		Provider:   compatibleProvider,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: &upstream.key},
+		BaseURL:    protocol.Set(upstream.URL),
+	}, fixtureCommandKey(label))
+}
+
+func compatibleModelConfig(t *testing.T) assemblyConfig {
+	t.Helper()
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
-	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "frozen-model")
+	cfg.defaultSelection = testsupport.MustModelSelection(compatibleProvider, "model-test")
 	cfg.approvalMode = approval.ModeYolo
+	return cfg
+}
+
+func TestWaitingRunReachesItsProviderAsItIsNow(t *testing.T) {
+	asks := serveCompatibleModel(t, "first-key", askingDelta, "tool_calls")
+	finishes := serveCompatibleModel(t, "second-key", finishingDelta, "stop")
+	cfg := compatibleModelConfig(t)
 	r := poMCPOpen(t, cfg)
-	installed := activateModelProviders(r)
-	configure := func(endpoint, key, command string) {
-		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, "openai-compatible").Version, Provider: "openai-compatible", BaseURL: protocol.Set(endpoint), Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: &key}}, command)
-	}
-	configure(original.URL, "original-key", fixtureCommandKey("configure-original"))
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "original provider"}}, fixtureCommandKey("create-original")).(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "ask before continuing", fixtureCommandKey("start-original"))
-	waiting := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
-	if waiting.Status != protocol.RunStatusWaiting || calls.Load() != 1 {
-		t.Fatalf("run did not retain its original wait: %+v calls=%d", waiting, calls.Load())
-	}
-	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, r.uninstall(installed.ID), protocol.CommandOptions{IdempotencyKey: "remove-captured-provider"})
-	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
-		t.Fatalf("waiting provider was not retained: %v", blocked.Failure)
-	}
-	configure(replacement.URL, "replacement-key", "change-current-provider")
+	first := activateModelProviders(r)
+	r.connectCompatibleModel(asks, "connect-first")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "outlive the first provider"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Ask before continuing.", fixtureCommandKey("start"))
+	r.pendingRequest(runID, protocol.RequestQuestion)
+
+	r.connectCompatibleModel(finishes, "connect-second")
+	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("disable-first"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(first.ID), fixtureCommandKey("uninstall-first"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	if _, err := r.application.delivery.Models.ListProviders(t.Context(), ""); err != nil {
+	answer := replyTo(r.pendingRequest(runID, protocol.RequestQuestion), "Yes")
+	r.mustFail(delivery.RunsRespond, answer, fixtureCommandKey("answer-without-provider"), protocol.ErrPluginUnavailable)
+
+	second := r.installAndInspect(filepath.Join(firstPartyPackages, "providers"), fixtureCommandKey("install-second"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("enable-second"))
+	r.must(delivery.BindingsChoose, r.choose(extension.ModelProviderRole(compatibleProvider), second.ID, "model-provider"), fixtureCommandKey("choose-second"))
+	r.respond(answer, fixtureCommandKey("answer"))
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || asks.calls.Load() != 1 || finishes.calls.Load() != 1 {
+		t.Fatalf("answered Run = %+v, calls to the first provider = %d, to the second = %d", finished, asks.calls.Load(), finishes.calls.Load())
+	}
+
+	kept := os.DirFS(filepath.Join(cfg.stores.DataDirectory, "plugins", "data"))
+	if err := fs.WalkDir(kept, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(kept, path)
+		if err == nil && (bytes.Contains(data, []byte(asks.key)) || bytes.Contains(data, []byte(finishes.key))) {
+			t.Errorf("%s holds an API key", path)
+		}
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
-	pending := r.pendingRequest(runID, protocol.RequestQuestion)
-	r.respond(replyTo(pending, "Yes"), fixtureCommandKey("resume-original"))
-	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || calls.Load() != 2 || replacementCalls.Load() != 0 {
-		t.Fatalf("original provider was replaced or repeated: %+v original=%d replacement=%d", finished, calls.Load(), replacementCalls.Load())
+}
+
+func TestRunEndsAtTheRequestItsProviderCanNoLongerTake(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		turned func(*poMCPRuntime, *installedFixture)
+		reason string
+	}{
+		{name: "provider turned off", reason: compatibleProvider + " is turned off", turned: func(r *poMCPRuntime, _ *installedFixture) {
+			r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, compatibleProvider).Version, Provider: compatibleProvider, Enabled: new(false)}, fixtureCommandKey("turn-provider-off"))
+		}},
+		{name: "plugin turned off", reason: "Model providers is turned off", turned: func(r *poMCPRuntime, installed *installedFixture) {
+			r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("turn-plugin-off"))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			asks := serveCompatibleModel(t, "test-key", askingDelta, "tool_calls")
+			r := poMCPOpen(t, compatibleModelConfig(t))
+			installed := activateModelProviders(r)
+			r.connectCompatibleModel(asks, "connect")
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+			runID := r.runText(session.ID, "Ask before continuing.", fixtureCommandKey("start"))
+			answer := replyTo(r.pendingRequest(runID, protocol.RequestQuestion), "Yes")
+
+			test.turned(r, installed)
+			r.respond(answer, fixtureCommandKey("answer"))
+			ended := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+			if ended.Outcome == nil || ended.Outcome.Kind != runoutcome.Failed || ended.Outcome.Problem == nil ||
+				ended.Outcome.Problem.Code != protocol.ProblemModelUnavailable || ended.Outcome.Problem.Message != "model "+compatibleProvider+"/model-test is not usable: "+test.reason || asks.calls.Load() != 1 {
+				t.Fatalf("answered Run = %+v, problem = %+v, provider calls = %d", ended, ended.Outcome.Problem, asks.calls.Load())
+			}
+		})
 	}
 }
 
@@ -367,58 +419,5 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	}
 	if calls[0].State != protocol.ModelCallUnknown || calls[0].Response != nil {
 		t.Fatalf("model call accepted unconfirmed output: %+v", calls[0])
-	}
-}
-
-func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
-	const providerID = "openai-compatible"
-	open, err := modelprovider.OpenChatMethod()
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, evidence := probeFirstParty(t, "providers", messageFault{method: open.Method().Name(), mode: "mismatch-chat-original"})
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("a rejected model construction reached the upstream API")
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	t.Cleanup(upstream.Close)
-	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = nil
-	cfg.defaultSelection = testsupport.MustModelSelection(providerID, "model-test")
-	r := poMCPOpen(t, cfg)
-	installed := r.installAndInspect(source, fixtureCommandKey("install-provider"))
-	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-provider"))
-	r.must(delivery.BindingsChoose, r.choose(extension.ModelProviderRole(providerID), installed.ID, "model-provider"), fixtureCommandKey("select-provider"))
-	r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, providerID).Version,
-		Provider:   providerID,
-		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
-		BaseURL:    protocol.Set(upstream.URL),
-	}, fixtureCommandKey("configure-provider"))
-	ctx := t.Context()
-	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Rejected provider construction"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, err = r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start with the selected provider."}}, nil)
-	if !errors.Is(err, protocol.ErrModelUnavailable) {
-		t.Fatalf("opening accepted the changed construction identity: %v", err)
-	}
-	readHandle := func(suffix string) modelprovider.Handle {
-		t.Helper()
-		data, err := os.ReadFile(evidence + suffix)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var handle modelprovider.Handle
-		if err := json.Unmarshal(data, &handle); err != nil {
-			t.Fatal(err)
-		}
-		if err := handle.Validate(); err != nil {
-			t.Fatal(err)
-		}
-		return handle
-	}
-	if opened, closed := readHandle(".opened"), readHandle(".closed"); opened != closed {
-		t.Fatalf("provider closed handle %q, want the rejected construction's handle %q", closed.ID, opened.ID)
 	}
 }

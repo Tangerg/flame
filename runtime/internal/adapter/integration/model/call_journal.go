@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -50,12 +51,12 @@ func (j *CallJournal) committed(call modelcall.Call, err error) error {
 
 var errCallerRequired = errors.New("model: the calling owner's invocation is required")
 
-// journaledModel is an opened model whose every call has a record.
+// journaledModel is a selected model whose every call has a record.
 type journaledModel struct {
 	journal   *CallJournal
 	use       flamemodel.Use
 	selection flamemodel.Selection
-	pricing   modelcall.Pricing
+	profile   modelprovider.Profile
 }
 
 func (m journaledModel) begin(ctx context.Context, request modelcall.Request) (modelcall.Call, error) {
@@ -84,7 +85,7 @@ func (m journaledModel) end(ctx context.Context, call modelcall.Call, response *
 	}
 	if response != nil && response.Usage() != nil {
 		served := cmp.Or(response.ServedModel(), call.Selection.Model())
-		cost, err := m.pricing(call.Selection.Provider(), served, response.Usage())
+		cost, err := publishedCost(m.profile, served, *response.Usage())
 		outcome.Cost, cause = cost, errors.Join(cause, err)
 	}
 	outcome.Failure = run.Diagnostic(cause)

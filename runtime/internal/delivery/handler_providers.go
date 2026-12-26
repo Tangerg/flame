@@ -7,6 +7,8 @@ import (
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -20,11 +22,7 @@ func (s *Handler) ListProviders(ctx context.Context, in protocol.ListProvidersRe
 		if in.Enabled != nil && *in.Enabled != provider.Enabled {
 			continue
 		}
-		wire, err := presentProvider(provider)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, wire)
+		out = append(out, presentProvider(provider))
 	}
 	enabled := ""
 	if in.Enabled != nil {
@@ -35,11 +33,7 @@ func (s *Handler) ListProviders(ctx context.Context, in protocol.ListProvidersRe
 
 func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdateProviderRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(configured modelapp.ProviderSummary) ([]byte, error) {
-		out, err := presentProvider(configured)
-		if err != nil {
-			return nil, err
-		}
-		return encodeAtomicResult(outcome.method, &out)
+		return encodeAtomicResult(outcome.method, new(presentProvider(configured)))
 	})
 	patch, err := s.connectionPatch(in.BaseURL, in.Credential)
 	if err != nil {
@@ -90,10 +84,14 @@ func (s *Handler) connectionPatch(address protocol.PatchValue[string], credentia
 }
 
 func providerProblem(err error) error {
-	if errors.Is(err, provider.ErrCredentialDestination) {
+	switch {
+	case errors.Is(err, provider.ErrCredentialDestination):
 		return protocol.ErrSecretInvalid
+	case errors.Is(err, modelprovider.ErrEndpointRequired), errors.Is(err, flamemodel.ErrEndpointOverride):
+		return protocol.ErrEndpointForbidden
+	default:
+		return mapModelError(err)
 	}
-	return mapModelError(err)
 }
 
 var providerStates = wireVocabulary[modelapp.ProviderTestOutcome, protocol.ProbeState]{
@@ -113,9 +111,5 @@ func (s *Handler) testProvider(ctx context.Context, in protocol.TestProviderRequ
 	if err != nil {
 		return nil, providerProblem(err)
 	}
-	state, ok := providerStates.wire(result)
-	if !ok {
-		return nil, protocol.ErrInternal
-	}
-	return &protocol.Probe{State: state}, nil
+	return &protocol.Probe{State: providerStates.mustWire(result)}, nil
 }

@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/embedding"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/Tangerg/scope/models/catalog"
 )
 
@@ -38,13 +42,18 @@ const (
 )
 
 type providerProfile struct {
-	metadata         modelprovider.Profile
-	chatBuilder      buildFunc
-	embeddingBuilder embeddingBuildFunc
+	metadata  modelprovider.Profile
+	chat      build[chat.Streamer]
+	embedding build[embedding.Model]
 }
 
-func bundledProvider(id Provider, endpoint flamemodel.EndpointPolicy, defaultModel string, builder buildFunc) providerProfile {
-	return providerProfile{metadata: modelprovider.Profile{ID: string(id), Endpoint: endpoint, Authentication: modelprovider.KeyRequired, ModelSource: modelprovider.BundledModels, DefaultModel: defaultModel, Models: catalog.Models(string(id))}, chatBuilder: builder}
+type inputTokenCounter interface {
+	CountInputTokens(context.Context, *chat.Request) (int64, error)
+}
+
+// bundledProvider describes a provider whose models are the published ones.
+func bundledProvider[Client chat.Streamer](id Provider, endpoint flamemodel.EndpointPolicy, defaultModel string, open build[Client]) providerProfile {
+	return newProfile(modelprovider.Profile{ID: string(id), Endpoint: endpoint, ModelSource: modelprovider.BundledModels, DefaultModel: defaultModel}, open)
 }
 
 type endpointSupply uint8
@@ -54,14 +63,37 @@ const (
 	userEndpoint
 )
 
-func endpointProvider(id Provider, endpoint flamemodel.EndpointPolicy, supply endpointSupply, builder buildFunc) providerProfile {
-	return providerProfile{metadata: modelprovider.Profile{ID: string(id), Endpoint: endpoint, Authentication: modelprovider.KeyRequired, EndpointRequired: supply == userEndpoint, ModelSource: modelprovider.EndpointModels, Models: []catalog.Model{}}, chatBuilder: builder}
+// endpointProvider describes a provider whose endpoint decides which models exist.
+func endpointProvider[Client chat.Streamer](id Provider, endpoint flamemodel.EndpointPolicy, supply endpointSupply, open build[Client]) providerProfile {
+	return newProfile(modelprovider.Profile{ID: string(id), Endpoint: endpoint, EndpointRequired: supply == userEndpoint, ModelSource: modelprovider.EndpointModels}, open)
 }
 
-func (p providerProfile) withEmbedding(defaultModel string, builder embeddingBuildFunc) providerProfile {
+func newProfile[Client chat.Streamer](metadata modelprovider.Profile, open build[Client]) providerProfile {
+	var client Client
+	_, metadata.TokenCounting = any(client).(inputTokenCounter)
+	metadata.Authentication = modelprovider.KeyRequired
+	metadata.Models = append([]catalog.Model{}, catalog.Models(metadata.ID)...)
+	return providerProfile{metadata: metadata, chat: func(ctx context.Context, to target) (chat.Streamer, error) {
+		client, err := open(ctx, to)
+		return client, notSent(err)
+	}}
+}
+
+func (p providerProfile) withEmbedding[Client embedding.Model](defaultModel string, open build[Client]) providerProfile {
 	p.metadata.Embedding = &modelprovider.EmbeddingProfile{DefaultModel: defaultModel}
-	p.embeddingBuilder = builder
+	p.embedding = func(ctx context.Context, to target) (embedding.Model, error) {
+		client, err := open(ctx, to)
+		return client, notSent(err)
+	}
 	return p
+}
+
+// notSent marks what kept a client from being built, so nothing reached a provider.
+func notSent(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 }
 
 type providerCatalog struct{ profiles []providerProfile }
@@ -72,16 +104,16 @@ func mustProviderCatalog(profiles ...providerProfile) providerCatalog {
 		if err := p.metadata.Validate(); err != nil {
 			panic(fmt.Errorf("model provider: %s: %w", p.metadata.ID, err))
 		}
-		if seen[p.metadata.ID] || p.chatBuilder == nil || (p.metadata.Embedding != nil && p.embeddingBuilder == nil) {
-			panic("model provider: invalid profile construction")
+		if seen[p.metadata.ID] {
+			panic("model provider: repeated profile " + p.metadata.ID)
 		}
 		seen[p.metadata.ID] = true
 	}
 	return providerCatalog{profiles: profiles}
 }
 
-func (c providerCatalog) lookup(id Provider) (providerProfile, bool) {
-	i := slices.IndexFunc(c.profiles, func(p providerProfile) bool { return p.metadata.ID == string(id) })
+func (c providerCatalog) lookup(id string) (providerProfile, bool) {
+	i := slices.IndexFunc(c.profiles, func(p providerProfile) bool { return p.metadata.ID == id })
 	if i < 0 {
 		return providerProfile{}, false
 	}

@@ -130,7 +130,7 @@ func assembleRuns(
 		Releases:           execution.executor,
 		Conversation:       execution.conversation.messages,
 		WorkingContexts:    execution.workingContexts,
-		Models:             execution.models.capabilities,
+		Models:             execution.models.coordinator,
 		ModelSelector:      execution.tools.callComposition,
 		Sessions:           foundation.sessions,
 		SessionCreator:     foundation.sessions,

@@ -14,8 +14,8 @@ import {
 } from "./observation";
 
 import { readComponentModule, openComponentRealm } from "./componentRealm";
-import { chmod, cp, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { chmod, cp, readFile, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
@@ -133,22 +133,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       (await client.providers.list({ provider: "openai-compatible" })).items[0]?.profile ?? null;
     expect(await profile()).not.toBeNull();
     const installed = await fixture.packageNamed("flame.providers");
-    const files = await readdir(dirname(fixture.runtimeStore), {
-      recursive: true,
-      withFileTypes: true,
-    });
-    const database = files.find(
-      ({ name, parentPath }) => name === "providers.db" && parentPath.includes(installed.id),
-    );
-    if (!database) throw new Error("the providers backend keeps no database");
-    const path = join(database.parentPath, database.name);
+    const directory = join(fixture.runtimeStore, "plugins", "data", installed.id);
+    const { mode } = await stat(directory);
 
     const backends = await watchCatalog(client, { topics: [{ name: "backends" }] });
     const disabled = await client.plugins.setEnabled({
       ...installationTarget(installed),
       enabled: false,
     });
-    await chmod(path, 0);
+    await chmod(directory, 0);
     try {
       await client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
       await observeInvalidation(
@@ -164,7 +157,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       );
       expect(await profile()).toBeNull();
       const models = await watchCatalog(client, { topics: [{ name: "models" }] });
-      await chmod(path, 0o600);
+      await chmod(directory, mode);
       await client.backends.restart({ installationId: installed.id });
       await observeInvalidation(
         models.events,
@@ -173,7 +166,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
         processStartupMilliseconds,
       );
     } finally {
-      await chmod(path, 0o600);
+      await chmod(directory, mode);
     }
   }, 30_000);
 });

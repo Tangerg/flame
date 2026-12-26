@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -109,10 +109,10 @@ func (p Provider) Source() ConnectionSource {
 	}
 }
 
-// Implementation is the installed contribution that serves a provider and
-// receives its key. Distributed reports that the distribution supplied its release.
+// Implementation is the contribution that serves a provider and receives its
+// key. Distributed reports that the distribution supplied its release.
 type Implementation struct {
-	Source      extension.ContributionSource
+	Source      plugin.ContributionSource
 	Distributed bool
 }
 
@@ -124,7 +124,7 @@ func (p Provider) KeyFor(implementation Implementation) (string, error) {
 	if !connection.key.managed() {
 		return slot.Literal(), nil
 	}
-	source := implementation.Source
+	source := implementation.Source.Member()
 	recipient := secret.Recipient{
 		InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution,
 		Provider: p.ID(), BaseURL: connection.baseURL.String(),

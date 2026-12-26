@@ -2,17 +2,15 @@ package pluginservices
 
 import (
 	"context"
-	"errors"
 	"iter"
+	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -25,133 +23,64 @@ func (o *CallComposition) Resolve(ctx context.Context) ([]plugin.ContributionSou
 	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
 }
 
-func (o *CallComposition) Bind(model chat.Model, streamer chat.Streamer, sources []plugin.ContributionSource) (chat.Model, chat.Streamer) {
-	for index := len(sources) - 1; index >= 0; index-- {
-		layer := &observedModel{owner: o, source: sources[index], next: model, nextStream: streamer}
-		model = layer
-		if streamer != nil {
-			streaming := &streamedObservedModel{observedModel: layer}
-			model, streamer = streaming, streaming
-		}
+// Bind lets each observer see every exchange with next, the first one outermost.
+func (o *CallComposition) Bind(next chat.Streamer, sources []plugin.ContributionSource) chat.Streamer {
+	for _, source := range slices.Backward(sources) {
+		next = &observedModel{owner: o, source: source, next: next}
 	}
-	return model, streamer
+	return next
 }
 
 type observedModel struct {
-	owner      *CallComposition
-	source     plugin.ContributionSource
-	next       chat.Model
-	nextStream chat.Streamer
+	owner  *CallComposition
+	source plugin.ContributionSource
+	next   chat.Streamer
 }
 
-type streamedObservedModel struct{ *observedModel }
+func (o *observedModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+	frozen := request.Clone()
+	return func(yield func(*chat.ResponseDelta, error) bool) {
+		sender := &modelStreamSender{yield: yield}
+		defer sender.finish()
+		sender.fail(o.observe(ctx, frozen, sender))
+	}
+}
 
-func (o *observedModel) prepare(ctx context.Context, request *chat.Request) (*backend.Lease, framecall.Invocation, error) {
-	if err := request.Validate(); err != nil {
-		return nil, framecall.Invocation{}, err
+func (o *observedModel) observe(ctx context.Context, frozen *chat.Request, sender *modelStreamSender) error {
+	method, err := pluginsdk.ModelObserverStreamMethod()
+	if err != nil {
+		return notExecuted(err)
 	}
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found {
-		return nil, framecall.Invocation{}, errInvocationRequired
+		return notExecuted(errInvocationRequired)
 	}
-	borrowed, err := borrowContribution(ctx, o.owner.calls.backends, o.source)
-	if err != nil {
-		return nil, framecall.Invocation{}, err
-	}
-	return borrowed, invocation, nil
-}
-
-func (o *observedModel) Call(ctx context.Context, request *chat.Request) (_ *chat.Response, returned error) {
-	method, err := pluginsdk.ModelObserverCallMethod()
-	if err != nil {
-		return nil, notExecuted(err)
-	}
-	ctx, err = enterContributionPhase(ctx, o.source)
-	if err != nil {
-		return nil, notExecuted(err)
-	}
-	borrowed, invocation, err := o.prepare(ctx, request)
-	if err != nil {
-		return nil, notExecuted(err)
-	}
-	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
-	frozen := request.Clone()
 	input, err := framevalue.EncodeJSON(frozen)
 	if err != nil {
-		return nil, notExecuted(err)
+		return notExecuted(err)
+	}
+	observed, err := frame.NewCommandInvocation(invocation.ID, method.Method().Name(), input)
+	if err != nil {
+		return notExecuted(err)
+	}
+	calling, err := enterContributionPhase(ctx, o.source)
+	if err != nil {
+		return notExecuted(err)
 	}
 	admission := &observedContinuation{request: input, id: invocation.ID}
-	next, err := pluginsdk.ModelCallImplementation(func(requestCtx context.Context, id string, request chat.Request) (*chat.Response, error) {
-		if err := admission.enter(id, request); err != nil {
-			return nil, err
-		}
-		calling, release := modelContinuationContext(ctx, requestCtx)
-		defer release()
-		if err := frame.ContextError(calling); err != nil {
-			failure := notExecuted(err)
-			admission.finish(nil, failure)
-			return nil, failure
-		}
-		response, err := o.next.Call(calling, frozen.Clone())
-		admission.finish(response, err)
-		return response, err
-	})
+	next, err := pluginsdk.ModelStreamImplementation(o.continuation(calling, frozen, admission))
 	if err != nil {
-		return nil, notExecuted(err)
+		return notExecuted(err)
 	}
-	observerErr := borrowed.Call(ctx, o.source.Contribution.String(), func(ctx context.Context, service frame.Service) error {
-		_, err := method.Command(ctx, service, admission.id, *frozen)
-		return err
-	}, next)
-	return admission.outcome(observerErr)
+	lease, err := borrowContribution(calling, o.owner.calls.backends, o.source)
+	if err != nil {
+		return notExecuted(err)
+	}
+	defer lease.Release(ctx)
+	return admission.outcome(admission.forward(calling, lease, o.source.Contribution.String(), observed, next, sender))
 }
 
-func (o *streamedObservedModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	frozen := request.Clone()
-	return func(yield func(*chat.ResponseDelta, error) bool) {
-		method, err := pluginsdk.ModelObserverStreamMethod()
-		if err != nil {
-			yield(nil, notExecuted(err))
-			return
-		}
-		calling, err := enterContributionPhase(ctx, o.source)
-		if err != nil {
-			yield(nil, notExecuted(err))
-			return
-		}
-		borrowed, invocation, err := o.prepare(calling, frozen)
-		if err != nil {
-			yield(nil, notExecuted(err))
-			return
-		}
-		sender := &modelStreamSender{yield: yield}
-		defer sender.finish()
-		defer func() { sender.fail(borrowed.Close()) }()
-		input, err := framevalue.EncodeJSON(frozen)
-		if err != nil {
-			sender.fail(notExecuted(err))
-			return
-		}
-		admission := &observedContinuation{request: input, id: invocation.ID}
-		next, err := pluginsdk.ModelStreamImplementation(o.continuation(calling, frozen, admission))
-		if err != nil {
-			sender.fail(notExecuted(err))
-			return
-		}
-		observed, err := frame.NewCommandInvocation(admission.id, method.Method().Name(), input)
-		if err != nil {
-			sender.fail(notExecuted(err))
-			return
-		}
-		observerErr := admission.forward(calling, borrowed, o.source.Contribution.String(), observed, next, sender)
-		if !sender.stopped {
-			_, err := admission.outcome(observerErr)
-			sender.fail(err)
-		}
-	}
-}
-
-func (o *streamedObservedModel) continuation(calling context.Context, frozen *chat.Request, admission *observedContinuation) func(context.Context, string, chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+func (o *observedModel) continuation(calling context.Context, frozen *chat.Request, admission *observedContinuation) func(context.Context, string, chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	return func(requestCtx context.Context, id string, request chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 		return func(yield func(*chat.ResponseDelta, error) bool) {
 			if err := admission.enter(id, request); err != nil {
@@ -162,11 +91,11 @@ func (o *streamedObservedModel) continuation(calling context.Context, frozen *ch
 			defer release()
 			if err := frame.ContextError(continuation); err != nil {
 				failure := notExecuted(err)
-				admission.finish(nil, failure)
+				admission.finish(failure)
 				yield(nil, failure)
 				return
 			}
-			admission.relay(continuation, o.nextStream.Stream(continuation, frozen.Clone()), yield)
+			admission.relay(continuation, o.next.Stream(continuation, frozen.Clone()), yield)
 		}
 	}
 }

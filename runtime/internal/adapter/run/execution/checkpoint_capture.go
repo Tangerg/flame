@@ -64,9 +64,6 @@ func (i *interactionSession) captureCheckpointPayload(
 	if i.start.RestrictedTools != nil {
 		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())
 	}
-	if capture, found := i.selectedChat.Capture(); found {
-		wire.ModelProvider = &capture
-	}
 	wire.Contexts, err = encodeInteractionModelContexts(i.calibrations.checkpoint(), handoff.Processes)
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction model contexts: %w", err)

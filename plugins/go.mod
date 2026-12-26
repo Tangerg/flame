@@ -7,6 +7,7 @@ require (
 	cloud.google.com/go/auth v0.24.8 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
+	github.com/Tangerg/scope/otel v0.87.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.15 // indirect
@@ -46,7 +47,9 @@ require (
 	github.com/ysmood/gson v0.7.3 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0 // indirect
+	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
+	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
@@ -94,7 +97,6 @@ require (
 	github.com/Tangerg/scope/models/xai v0.87.0
 	github.com/Tangerg/scope/models/xiaomi v0.87.0
 	github.com/Tangerg/scope/models/zhipu v0.87.0
-	github.com/Tangerg/scope/otel v0.87.0
 	github.com/Tangerg/scope/skills v0.87.0
 	github.com/Tangerg/scope/tools v0.87.0
 	github.com/Tangerg/scope/tools/web/jina v0.87.0
@@ -107,8 +109,6 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/samber/lo v1.53.0
 	github.com/sourcegraph/jsonrpc2 v0.2.5
-	go.opentelemetry.io/otel v1.48.0
-	go.opentelemetry.io/otel/metric v1.48.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
 	modernc.org/quickjs v0.28.0

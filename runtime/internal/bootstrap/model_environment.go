@@ -1,56 +1,48 @@
 package bootstrap
 
 import (
+	"fmt"
+
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 )
 
-type modelEnvironment struct {
-	registry          models.ProviderRegistry
-	utilityRole       models.RoleStore
-	chats             *modeladapter.ChatResolver
-	journaledChats    *modeladapter.JournaledResolver
-	utilityModel      *modeladapter.UtilityWriter
-	embeddingResolver *modeladapter.EmbeddingResolver
-	liveEmbedder      *modeladapter.RoleEmbedder
-	capabilities      *modeladapter.Capabilities
+// modelProviders are the providers that serve every model of a Runtime.
+type modelProviders interface {
+	models.Implementations
+	modeladapter.ChatModels
+	modeladapter.EmbeddingModels
 }
 
-func buildModelEnvironment(cfg assemblyConfig, providers modelProviderAdapters, publish invalidation.Publish) (modelEnvironment, error) {
-	registry := modeladapter.WithLaunchConnections(cfg.stores.Providers, cfg.connections)
-	chats, err := modeladapter.NewChatResolver(registry, providers)
-	if err != nil {
-		return modelEnvironment{}, err
-	}
+type modelEnvironment struct {
+	coordinator  *models.Coordinator
+	chats        *modeladapter.JournaledChats
+	embedder     *modeladapter.Embedder
+	utilityRole  models.RoleStore
+	utilityModel *modeladapter.UtilityWriter
+}
+
+func buildModelEnvironment(cfg assemblyConfig, registry models.ProviderRegistry, providers modelProviders, publish invalidation.Publish) (modelEnvironment, error) {
 	journal, err := modeladapter.NewCallJournal(cfg.stores.ModelCalls, publish)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
-	journaledChats, err := modeladapter.NewJournaledResolver(chats, journal)
+	chats, err := modeladapter.NewJournaledChats(providers, journal)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
-	embeddingResolver, err := modeladapter.NewEmbeddingResolver(registry, providers, journal)
+	embedder, err := modeladapter.NewEmbedder(cfg.stores.EmbeddingRole, providers, journal)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
-	liveEmbedder, err := modeladapter.NewRoleEmbedder(embeddingResolver, cfg.stores.EmbeddingRole)
+	utilityRole := modeladapter.WithLaunchModel(cfg.stores.UtilityRole, cfg.utilityModel)
+	coordinator, err := models.New(models.Config{
+		Providers: registry, Implementations: providers,
+		UtilityRole: utilityRole, EmbeddingRole: cfg.stores.EmbeddingRole, Invalidations: publish,
+	})
 	if err != nil {
-		return modelEnvironment{}, err
+		return modelEnvironment{}, fmt.Errorf("runtime: construct model coordinator: %w", err)
 	}
-
-	capabilities, err := modeladapter.NewCapabilities(providers, registry)
-	if err != nil {
-		return modelEnvironment{}, err
-	}
-	return modelEnvironment{
-		registry:          registry,
-		utilityRole:       modeladapter.WithLaunchModel(cfg.stores.UtilityRole, cfg.utilityModel),
-		chats:             chats,
-		journaledChats:    journaledChats,
-		embeddingResolver: embeddingResolver,
-		liveEmbedder:      liveEmbedder,
-		capabilities:      capabilities,
-	}, nil
+	return modelEnvironment{coordinator: coordinator, chats: chats, embedder: embedder, utilityRole: utilityRole}, nil
 }

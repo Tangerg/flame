@@ -50,13 +50,14 @@ type Patch struct {
 
 func (p Patch) Empty() bool { return p.Enabled == nil && p.APIKey.Empty() && p.BaseURL.Empty() }
 
-// Removing a saved destination or disabling it needs no live adapter.
-func (p Patch) RequiresProfile() bool {
-	return p.APIKey.kind == changeSet || p.BaseURL.kind == changeSet || p.Enabled != nil && *p.Enabled
-}
+func (p Patch) SetsKey() bool { return p.APIKey.kind == changeSet }
 
-func (p Patch) ClearsConnection() bool {
-	return p.APIKey.kind == changeClear && p.BaseURL.kind == changeClear
+func (p Patch) SetsConnection() bool { return p.SetsKey() || p.BaseURL.kind == changeSet }
+
+// RequiresProfile reports whether the plugin of the provider has a say in the
+// change. Removing a connection and turning the provider off need none.
+func (p Patch) RequiresProfile() bool {
+	return p.SetsConnection() || p.Enabled != nil && *p.Enabled
 }
 
 // Apply saves a changed connection as a whole. One that says nothing else than

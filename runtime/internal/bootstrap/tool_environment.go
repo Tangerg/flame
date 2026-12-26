@@ -52,21 +52,21 @@ type toolEnvironmentDependencies struct {
 
 type toolEnvironmentBuilder func(context.Context, toolEnvironmentDependencies) (toolEnvironment, error)
 
-func (environment *toolEnvironment) composeModels(ctx context.Context, deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls) error {
+func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls) error {
 	cfg := deps.config
-	providerAdapters := cfg.modelProviders
-	if providerAdapters == nil {
+	registry := modeladapter.WithLaunchConnections(cfg.stores.Providers, cfg.connections)
+	providers := cfg.modelProviders
+	if providers == nil {
 		installed, err := pluginservices.NewModelProviders(pluginservices.ModelProvidersConfig{
-			Lifetime: deps.lifetime.context, Framework: deps.framework.host, Admission: environment.admission, Installations: cfg.stores.Installations,
-			Selections: cfg.stores.ProviderSelections, Backends: deps.framework.backends,
+			Framework: deps.framework.host, Admission: environment.admission, Installations: cfg.stores.Installations,
+			Selections: cfg.stores.ProviderSelections, Backends: deps.framework.backends, Connections: registry,
 		})
 		if err != nil {
 			return err
 		}
-		deps.lifetime.resources = append(deps.lifetime.resources, installed.Close)
-		providerAdapters = installed
+		providers = installed
 	}
-	modelServices, err := buildModelEnvironment(cfg, providerAdapters, deps.publish)
+	modelServices, err := buildModelEnvironment(cfg, registry, providers, deps.publish)
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	if err != nil {
 		return err
 	}
-	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.journaledChats, modelServices.utilityRole, cfg.defaultSelection)
+	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chats, modelServices.utilityRole, cfg.defaultSelection)
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	}
 	environment.models = modelServices
 	generation, generationErr := independent.Implementation()
-	embedding, embeddingErr := pluginservices.EmbeddingRoleImplementation(modelServices.liveEmbedder.Resolve)
+	embedding, embeddingErr := pluginservices.EmbeddingRoleImplementation(modelServices.embedder.Embed)
 	conversation, conversationErr := pluginservices.ConversationImplementation(cfg.stores.Conversations)
 	environment.publishedServices = append(environment.publishedServices, generation, embedding, conversation)
 	return errors.Join(generationErr, embeddingErr, conversationErr)
@@ -148,7 +148,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		return environment, err
 	}
 	environment.pluginCalls = commandCalls
-	if err := environment.composeModels(ctx, deps, commandCalls); err != nil {
+	if err := environment.composeModels(deps, commandCalls); err != nil {
 		return environment, err
 	}
 	reviews, err := pluginservices.NewSkillGovernance(commandCalls, deps.workspace.skillLibraries)

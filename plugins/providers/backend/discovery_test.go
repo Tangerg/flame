@@ -8,12 +8,9 @@ import (
 	"testing"
 
 	"github.com/Tangerg/scope/httpguard"
-)
 
-func probeModels(t *testing.T, baseURL, apiKey string, provider Provider) ([]string, error) {
-	t.Helper()
-	return mustClientSpec(t, provider, apiKey, baseURL).listModels(t.Context(), nil)
-}
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+)
 
 func TestListRemoteModelsBlocksCredentialRedirectAcrossOrigins(t *testing.T) {
 	var targetHit atomic.Bool
@@ -29,8 +26,13 @@ func TestListRemoteModelsBlocksCredentialRedirectAcrossOrigins(t *testing.T) {
 	}))
 	t.Cleanup(source.Close)
 
-	_, err := probeModels(t, source.URL, "test-key", providerAnthropicCompatible)
-	if !errors.Is(err, httpguard.ErrOriginNotAllowed) {
+	endpoints := gateway{http: newModelHTTPClient()}
+	connection := modelprovider.Connection{Provider: string(providerAnthropicCompatible), APIKey: "test-key", BaseURL: source.URL}
+	profile, to, err := endpoints.admit(connection, connection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := endpoints.advertisedModels(t.Context(), profile, to); !errors.Is(err, httpguard.ErrOriginNotAllowed) {
 		t.Fatalf("ListRemoteModels error = %v, want Scope origin refusal", err)
 	}
 	if targetHit.Load() {

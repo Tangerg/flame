@@ -8,14 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -27,9 +23,7 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := protocolRuntimeConfig(t, stores, incompleteObservationModel{})
-	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, incompleteObservationModel{}), home)
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
@@ -120,14 +114,4 @@ func (incompleteObservationModel) Stream(context.Context, *chat.Request) iter.Se
 		}
 		yield(nil, errors.New("provider stream interrupted"))
 	}
-}
-
-type observationResolver struct{ modelProviderAdapters }
-
-func (observationResolver) OpenChat(context.Context, flamemodel.Selection, provider.Provider) (modeladapter.ResolvedChat, error) {
-	return testsupport.OfflineChat(incompleteObservationModel{}, nil, nil, testsupport.Unpriced())
-}
-
-func (r observationResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
-	return r.OpenChat(ctx, selection, provider.Provider{})
 }

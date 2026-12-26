@@ -7,166 +7,156 @@ import (
 	"iter"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
-	"github.com/google/uuid"
+	otelchat "github.com/Tangerg/scope/otel/chat"
 )
 
-func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel.Selection, entry provider.Provider) (_ modeladapter.ResolvedEmbedding, returned error) {
-	use, profile, connection, err := p.openUse(ctx, entry)
+func (p *ModelProviders) ResolveChat(ctx context.Context, selection flamemodel.Selection) (modeladapter.Chat, error) {
+	exchange, err := p.exchangeWith(ctx, selection)
 	if err != nil {
-		return modeladapter.ResolvedEmbedding{}, err
+		return modeladapter.Chat{}, err
 	}
-	defer func() {
-		if returned != nil {
-			returned = errors.Join(returned, use.Close(ctx))
-		}
-	}()
-	ctx, leave, err := use.enter(ctx)
+	streamer, err := exchange.streamer()
 	if err != nil {
-		return modeladapter.ResolvedEmbedding{}, err
+		return modeladapter.Chat{}, err
 	}
-	defer leave()
-	if profile.Embedding == nil {
-		return modeladapter.ResolvedEmbedding{}, modelapp.ErrEmbeddingUnsupported
+	config := modeladapter.ChatConfig{Selection: selection, Profile: exchange.profile, Streamer: streamer}
+	if exchange.profile.TokenCounting {
+		config.Counter = exchange
 	}
-	method, err := modelprovider.OpenEmbeddingMethod()
-	if err != nil {
-		return modeladapter.ResolvedEmbedding{}, err
-	}
-	opened, err := openProvider(ctx, use, method, uuid.NewString(), modelprovider.Open{Connection: connection, Model: selection.Model()})
-	if err != nil {
-		return modeladapter.ResolvedEmbedding{}, err
-	}
-	use.handle = opened.Handle
-	if err := opened.Validate(); err != nil || opened.Provider != selection.Provider() || opened.Model != selection.Model() {
-		return modeladapter.ResolvedEmbedding{}, errors.New("model providers: invalid embedding construction")
-	}
-	return modeladapter.NewResolvedEmbedding(&providerEmbedding{use: use}, opened.Space, modeladapter.Pricing(profile.ID, profile.Models), use.Close)
+	return modeladapter.NewChat(config)
 }
 
-func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.ContributionSource, entry provider.Provider) (_ []string, returned error) {
-	use, profile, connection, err := p.openUse(ctx, entry)
+func (p *ModelProviders) ResolveEmbedding(ctx context.Context, selection flamemodel.Selection) (modeladapter.Embedding, error) {
+	exchange, err := p.exchangeWith(ctx, selection)
 	if err != nil {
-		return nil, err
+		return modeladapter.Embedding{}, err
 	}
-	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
-	if use.source.Member() != source {
-		return nil, modelapp.ErrProviderChanged
+	if exchange.profile.Embedding == nil {
+		return modeladapter.Embedding{}, &modelapp.SelectionError{Selection: selection, Cause: modelapp.ErrEmbeddingUnsupported}
 	}
-	if profile.ModelSource != modelprovider.EndpointModels {
-		return nil, errors.New("model providers: provider uses its published model catalog")
-	}
-	method, err := modelprovider.RemoteModelsMethod()
-	if err != nil {
-		return nil, err
-	}
-	return providerMethod(ctx, use, method, connection)
+	return modeladapter.Embedding{Profile: exchange.profile, Exchange: exchange.embed}, nil
 }
 
-func (p *ModelProviders) Verify(ctx context.Context, source extension.ContributionSource, entry provider.Provider) (returned error) {
-	use, _, connection, err := p.openUse(ctx, entry)
+func (p *ModelProviders) Pending(ctx context.Context, selection flamemodel.Selection) error {
+	source, err := p.current(ctx, selection.Provider())
 	if err != nil {
 		return err
 	}
-	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
-	if use.source.Member() != source {
-		return modelapp.ErrProviderChanged
-	}
-	method, err := modelprovider.VerifyMethod()
-	if err != nil {
-		return err
-	}
-	_, err = providerMethod(ctx, use, method, connection)
-	return err
+	return p.config.Backends.Pending([]plugin.Dependency{source.Dependency()})
 }
 
-type providerChat struct{ use *providerUse }
-
-func (p *providerChat) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-	if err := request.Validate(); err != nil {
-		return nil, notExecuted(err)
+func (p *ModelProviders) exchangeWith(ctx context.Context, selection flamemodel.Selection) (modelExchange, error) {
+	if err := selection.ValidateExact(); err != nil {
+		return modelExchange{}, err
 	}
-	method, err := modelprovider.CallMethod()
+	source, err := p.current(ctx, selection.Provider())
 	if err != nil {
-		return nil, notExecuted(err)
+		return modelExchange{}, &modelapp.SelectionError{Selection: selection, Cause: err}
 	}
-	result, err := providerMethod(ctx, p.use, method, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
+	profiles, err := p.profiles(ctx, source, []string{selection.Provider()})
 	if err != nil {
-		return nil, exchangeFailure(err)
+		return modelExchange{}, &modelapp.SelectionError{Selection: selection, Cause: err}
 	}
-	if err := result.Validate(); err != nil {
-		return result.Response, unconfirmedProvider(err)
-	}
-	return result.Response, providerFailure(result.Failure)
+	return modelExchange{providers: p, selection: selection, profile: profiles[selection.Provider()].Profile}, nil
 }
 
-type streamingProviderChat struct{ *providerChat }
+// modelExchange sends the requests to a selected model.
+type modelExchange struct {
+	providers *ModelProviders
+	selection flamemodel.Selection
+	profile   modelprovider.Profile
+}
 
-func (p *streamingProviderChat) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	request = request.Clone()
+type providerCall struct {
+	lease        *backend.Lease
+	contribution plugin.ContributionID
+	connection   modelprovider.Connection
+}
+
+// perform runs one exchange. Nothing has reached the provider before call runs.
+func (e modelExchange) perform(ctx context.Context, call func(context.Context, providerCall) error) error {
+	source, err := e.providers.current(ctx, e.selection.Provider())
+	if err != nil {
+		return e.unreached(err)
+	}
+	source, lease, err := e.providers.config.Backends.BorrowContribution(ctx, source)
+	if err != nil {
+		return e.unreached(err)
+	}
+	defer lease.Release(ctx)
+	entry, err := e.providers.config.Connections.Get(ctx, e.selection.Provider())
+	if err != nil {
+		return e.unreached(err)
+	}
+	connection, err := modelapp.ProviderProfile{Profile: e.profile, Implementation: implementationOf(source, lease)}.Reach(entry)
+	if err != nil {
+		return e.unreached(err)
+	}
+	calling, err := providerContext(ctx, source)
+	if err != nil {
+		return e.unreached(err)
+	}
+	return exchangeFailure(call(calling, providerCall{lease: lease, contribution: source.Contribution, connection: connection}))
+}
+
+func (e modelExchange) unreached(cause error) error {
+	return notExecuted(modeladapter.SelectionFailure(e.selection, cause))
+}
+
+func (e modelExchange) named(request *chat.Request) *chat.Request {
+	named := request.Clone()
+	named.Options.Model = e.selection.Model()
+	return named
+}
+
+// streamer names the model before the telemetry reads the request.
+func (e modelExchange) streamer() (chat.Streamer, error) {
+	telemetry, err := otelchat.NewMiddleware(otelchat.MiddlewareConfig{Provider: e.selection.Provider()})
+	if err != nil {
+		return nil, err
+	}
+	observed := telemetry.Stream(chat.StreamerFunc(e.stream))
+	return chat.StreamerFunc(func(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+		return observed.Stream(ctx, e.named(request))
+	}), nil
+}
+
+func (e modelExchange) stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	return func(yield func(*chat.ResponseDelta, error) bool) {
 		sender := &modelStreamSender{yield: yield}
 		defer sender.finish()
-		p.stream(ctx, request, sender)
-	}
-}
-
-func (p *streamingProviderChat) stream(ctx context.Context, request *chat.Request, sender *modelStreamSender) {
-	if err := request.Validate(); err != nil {
-		sender.fail(notExecuted(err))
-		return
-	}
-	method, err := modelprovider.StreamMethod()
-	if err != nil {
-		sender.fail(notExecuted(err))
-		return
-	}
-	calling, leave, err := p.use.enter(ctx)
-	if err != nil {
-		sender.fail(notExecuted(err))
-		return
-	}
-	defer leave()
-	id := uuid.NewString()
-	calling, err = providerContext(calling, p.use.source, id)
-	if err != nil {
-		sender.fail(notExecuted(err))
-		return
-	}
-	borrowed, err := borrowContribution(calling, p.use.owner.config.Backends, p.use.source)
-	if err != nil {
-		sender.fail(notExecuted(err))
-		return
-	}
-	defer func() {
-		if err := borrowed.Close(); err != nil {
-			sender.fail(err)
+		method, err := modelprovider.StreamMethod()
+		if err != nil {
+			sender.fail(notExecuted(err))
+			return
 		}
-	}()
-	relay := providerRelay{sender: sender}
-	var receipt modelprovider.StreamReceipt
-	err = borrowed.Call(calling, p.use.source.Contribution.String(), func(ctx context.Context, service frame.Service) error {
-		var err error
-		receipt, err = method.Command(ctx, service, id, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request}, relay.chunk)
-		return err
-	})
-	switch {
-	case sender.stopped:
-		return
-	case err != nil:
-		sender.fail(exchangeFailure(err))
-	default:
+		relay := providerRelay{sender: sender}
+		var receipt modelprovider.StreamReceipt
+		err = e.perform(ctx, func(ctx context.Context, call providerCall) error {
+			return call.lease.Call(ctx, call.contribution.String(), func(ctx context.Context, service frame.Service) error {
+				invocation, _ := framecall.InvocationFrom(ctx)
+				var err error
+				receipt, err = method.Command(ctx, service, invocation.ID, modelprovider.ChatRequest{Connection: call.connection, Request: *request}, relay.chunk)
+				return err
+			})
+		})
+		if err != nil {
+			sender.fail(err)
+			return
+		}
 		relay.settle(receipt)
 	}
 }
@@ -213,48 +203,47 @@ func (r *providerRelay) settle(receipt modelprovider.StreamReceipt) {
 	r.sender.fail(providerFailure(receipt.Failure))
 }
 
-type providerCounter struct{ use *providerUse }
-
-func (p *providerCounter) CountInputTokens(ctx context.Context, request *chat.Request) (int64, error) {
-	if err := request.Validate(); err != nil {
-		return 0, notExecuted(err)
-	}
+func (e modelExchange) CountInputTokens(ctx context.Context, request *chat.Request) (int64, error) {
 	method, err := modelprovider.CountMethod()
 	if err != nil {
 		return 0, notExecuted(err)
 	}
-	result, err := providerMethod(ctx, p.use, method, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
+	var counted modelprovider.TokenCount
+	err = e.perform(ctx, func(ctx context.Context, call providerCall) error {
+		var err error
+		counted, err = backend.Invoke(ctx, call.lease, call.contribution, method, modelprovider.ChatRequest{Connection: call.connection, Request: *e.named(request)})
+		return err
+	})
 	if err != nil {
-		return 0, exchangeFailure(err)
-	}
-	if err := result.Validate(); err != nil {
-		return 0, unconfirmedProvider(err)
-	}
-	if err := providerFailure(result.Failure); err != nil {
 		return 0, err
 	}
-	return *result.Count, nil
+	if err := counted.Validate(); err != nil {
+		return 0, notExecuted(err)
+	}
+	if err := providerFailure(counted.Failure); err != nil {
+		return 0, err
+	}
+	return *counted.Count, nil
 }
 
-type providerEmbedding struct{ use *providerUse }
-
-func (p *providerEmbedding) Call(ctx context.Context, request *embedding.Request) (*embedding.Response, error) {
-	if err := request.Validate(); err != nil {
-		return nil, notExecuted(err)
-	}
+func (e modelExchange) embed(ctx context.Context, request *embedding.Request) (*embedding.Response, string, error) {
 	method, err := modelprovider.EmbedMethod()
 	if err != nil {
-		return nil, err
+		return nil, "", notExecuted(err)
 	}
-	input := modelprovider.EmbeddingRequest{Handle: p.use.handle, Request: *request.Clone()}
-	result, err := providerMethod(ctx, p.use, method, input)
+	var answered modelprovider.EmbeddingResult
+	err = e.perform(ctx, func(ctx context.Context, call providerCall) error {
+		var err error
+		answered, err = backend.Invoke(ctx, call.lease, call.contribution, method, modelprovider.EmbeddingRequest{Connection: call.connection, Request: *request})
+		return err
+	})
 	if err != nil {
-		return nil, exchangeFailure(err)
+		return nil, "", err
 	}
-	if err := result.Validate(); err != nil {
-		return nil, unconfirmedProvider(err)
+	if err := answered.Validate(); err != nil {
+		return nil, "", unconfirmedProvider(err)
 	}
-	return result.Response, providerFailure(result.Failure)
+	return answered.Response, answered.Space, providerFailure(answered.Failure)
 }
 
 func providerFailure(failure *modelprovider.Failure) error {
@@ -296,10 +285,14 @@ func providerFailure(failure *modelprovider.Failure) error {
 // Frame marks every failure that may follow dispatch as an unknown outcome;
 // any other failure, a provider refusal included, never ran the exchange.
 func exchangeFailure(err error) error {
-	if errors.Is(err, frame.ErrOutcomeUnknown) {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, frame.ErrOutcomeUnknown):
 		return unconfirmedProvider(err)
+	default:
+		return notExecuted(err)
 	}
-	return notExecuted(err)
 }
 
 func unconfirmedProvider(err error) error {

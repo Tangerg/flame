@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"github.com/Tangerg/scope/models/catalog"
 	"iter"
 	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -27,8 +27,9 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 	}
 	model := &knownThenUnknownModel{}
 	cfg := protocolRuntimeConfig(t, stores, model)
-	cfg.modelProviders = staticTestChatResolver{client: cfg.modelProviders.(staticTestChatResolver).client, pricing: func(string, string, *chat.Usage) (modelcall.Cost, error) {
-		return modelcall.NewCost(.25)
+	cfg.modelProviders = scriptedProviders{model: model, facts: &catalog.Model{
+		ID: cfg.defaultSelection.Model(), ToolCall: true, Pricing: catalog.PricingSchedule{{OutputPer1M: 125_000}},
+		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
 	}}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	ctx := t.Context()

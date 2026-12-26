@@ -1,25 +1,9 @@
 [
   {
-    "name": "flame.model-provider/call.v1",
-    "kind": "command",
-    "target": "installation",
-    "description": "Execute one original provider exchange using the captured client and preserve its complete outcome.",
-    "input": "schema.json#/$defs/CallV1Input",
-    "output": "schema.json#/$defs/CallV1Output"
-  },
-  {
-    "name": "flame.model-provider/close.v1",
-    "kind": "command",
-    "target": "installation",
-    "description": "Retire the captured client after its accepted calls have joined.",
-    "input": "schema.json#/$defs/CloseV1Input",
-    "output": "schema.json#/$defs/CloseV1Output"
-  },
-  {
     "name": "flame.model-provider/count.v1",
-    "kind": "command",
+    "kind": "query",
     "target": "installation",
-    "description": "Count the complete request using the same captured provider instance, only when that capability was advertised.",
+    "description": "Count the input tokens of one complete chat request, only for a provider whose profile offers token counting.",
     "input": "schema.json#/$defs/CountV1Input",
     "output": "schema.json#/$defs/CountV1Output"
   },
@@ -27,25 +11,9 @@
     "name": "flame.model-provider/embed.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Execute one original embedding exchange and preserve the complete provider response.",
+    "description": "Execute one embedding exchange and preserve the complete provider response with its vector space.",
     "input": "schema.json#/$defs/EmbedV1Input",
     "output": "schema.json#/$defs/EmbedV1Output"
-  },
-  {
-    "name": "flame.model-provider/open-chat.v1",
-    "kind": "command",
-    "target": "installation",
-    "description": "Capture one immutable provider client shared by chat, streaming and optional token counting.",
-    "input": "schema.json#/$defs/OpenChatV1Input",
-    "output": "schema.json#/$defs/OpenChatV1Output"
-  },
-  {
-    "name": "flame.model-provider/open-embedding.v1",
-    "kind": "command",
-    "target": "installation",
-    "description": "Capture an immutable embedding client and its vector-space identity.",
-    "input": "schema.json#/$defs/OpenEmbeddingV1Input",
-    "output": "schema.json#/$defs/OpenEmbeddingV1Output"
   },
   {
     "name": "flame.model-provider/profiles.v1",
@@ -64,18 +32,10 @@
     "output": "schema.json#/$defs/RemoteModelsV1Output"
   },
   {
-    "name": "flame.model-provider/reopen-chat.v1",
-    "kind": "command",
-    "target": "installation",
-    "description": "Reconstruct a fresh client from the original confirmed open receipt, without reading current credentials or authorizing generation.",
-    "input": "schema.json#/$defs/ReopenChatV1Input",
-    "output": "schema.json#/$defs/ReopenChatV1Output"
-  },
-  {
     "name": "flame.model-provider/stream.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Stream the original provider deltas and bind their complete response to the final receipt.",
+    "description": "Answer one chat request with the provider's own deltas, and bind their complete response to the final receipt.",
     "input": "schema.json#/$defs/StreamV1Input",
     "output": "schema.json#/$defs/StreamV1Output",
     "stream": "schema.json#/$defs/StreamV1Chunk"

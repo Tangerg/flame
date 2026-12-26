@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/tools"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -81,10 +80,6 @@ func buildAssemblyCore(
 		return nil, fmt.Errorf("runtime: Goal Run settler: %w", err)
 	}
 	sessionParts, err := assembleSessions(cfg, policy, workspaceServices, execution)
-	if err != nil {
-		return nil, err
-	}
-	modelCoordinator, err := assembleModels(cfg, policy, execution)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +171,7 @@ func buildAssemblyCore(
 				PluginCalls:            execution.tools.pluginCalls,
 				PluginBrowser:          policy.framework.browser,
 				Approvals:              policy.approvals,
-				Models:                 modelCoordinator,
+				Models:                 execution.models.coordinator,
 				Tools:                  toolCatalog,
 				Runs:                   runCoordinator,
 				RunOpenings:            runUseCases.openings,
@@ -273,7 +268,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 		ExecutionReleaser:     execution.executor,
 		Paths:                 workspacePaths,
 		Projects:              cfg.stores.Projects,
-		Models:                execution.models.capabilities,
+		Models:                execution.models.coordinator,
 		DefaultModelSelection: cfg.defaultSelection,
 		Checkpoints:           workspaceServices.checkpoints,
 		Admissions:            admissionGate,
@@ -297,25 +292,6 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 		return sessionAssembly{}, fmt.Errorf("runtime: construct Session coordinator: %w", err)
 	}
 	return sessionAssembly{retirer: retirer, admissions: admissionGate, stores: sessionStores, coordinator: sessionCoordinator, goalMutations: goalMutations}, nil
-}
-
-func assembleModels(cfg assemblyConfig, policy policyComposition, execution executionComposition) (*models.Coordinator, error) {
-	modelCapabilities := execution.models.capabilities
-	modelCoordinator, err := models.New(models.Config{
-		Providers:          execution.models.registry,
-		Catalog:            modelCapabilities,
-		Prober:             modelCapabilities,
-		Lister:             modelCapabilities,
-		UtilityRole:        execution.models.utilityRole,
-		UtilityValidator:   execution.models.chats,
-		EmbeddingRole:      cfg.stores.EmbeddingRole,
-		EmbeddingValidator: execution.models.embeddingResolver,
-		Invalidations:      policy.invalidations.publish,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("runtime: construct model coordinator: %w", err)
-	}
-	return modelCoordinator, nil
 }
 
 type integrationAssembly struct {

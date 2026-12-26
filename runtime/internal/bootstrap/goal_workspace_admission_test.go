@@ -8,21 +8,12 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chatclient"
-	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
 func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 	observer := &admissionWaitObserver{waiting: make(chan struct{}, 1)}
-	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(observer))
-	previous := otel.GetTracerProvider()
-	otel.SetTracerProvider(tracer)
-	t.Cleanup(func() {
-		otel.SetTracerProvider(previous)
-		if err := tracer.Shutdown(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
+	observeSpans(t, observer)
 
 	model := newLifecycleModel()
 	client, err := chatclient.New(model)

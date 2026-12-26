@@ -31,7 +31,7 @@ func (i *InteractionExecutor) ValidateAcceptedContinuation(ctx context.Context, 
 	if _, err := i.session(ref); !errors.Is(err, runs.ErrExecutorNotLive) {
 		return err
 	}
-	return i.admitRecovery(ctx, continuation.Checkpoint.Plugins)
+	return i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.RootModelSelection())
 }
 
 func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {

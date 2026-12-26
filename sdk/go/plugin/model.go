@@ -7,8 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/scope/core/chat"
@@ -40,53 +38,6 @@ func (f *ModelFailure) Error() string { return fmt.Sprintf("model call %s: %s", 
 
 func (f *ModelFailure) Is(target error) bool {
 	return f.Code == ModelCanceled && target == context.Canceled || f.Code == ModelDeadlineExceeded && target == context.DeadlineExceeded
-}
-
-var modelMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[chat.Request, ModelResult], frame.MethodConfig{
-	Name: "flame.model/call.v1", Kind: frame.Command, Target: extension.ScopeCall,
-	Description: "Perform one complete exchange with the model captured by this call.",
-})
-
-func ModelMethod() (frame.TypedMethod[chat.Request, ModelResult], error) { return modelMethod() }
-
-func CallModel(ctx context.Context, host frame.Service, id string, request *chat.Request) (*chat.Response, error) {
-	if err := request.Validate(); err != nil {
-		return nil, err
-	}
-	method, err := ModelMethod()
-	if err != nil {
-		return nil, err
-	}
-	result, err := method.Command(ctx, host, id, *request.Clone())
-	if err != nil {
-		return nil, err
-	}
-	return modelOutcome(result)
-}
-
-func ModelCallImplementation(call func(context.Context, string, chat.Request) (*chat.Response, error)) (frame.Implementation, error) {
-	if call == nil {
-		return frame.Implementation{}, errors.New("plugin: model call owner is required")
-	}
-	method, err := ModelMethod()
-	if err != nil {
-		return frame.Implementation{}, err
-	}
-	return method.ImplementCommand(func(ctx context.Context, id string, request chat.Request) (ModelResult, error) {
-		if err := request.Validate(); err != nil {
-			return ModelResult{}, err
-		}
-		request = *request.Clone()
-		ctx, err := modelCallContext(ctx, id)
-		if err != nil {
-			return ModelResult{}, err
-		}
-		response, err := call(ctx, id, request)
-		if refusal, known := frame.RefusalOf(err); known && response == nil {
-			return ModelResult{}, refusal
-		}
-		return modelResult(response, err)
-	})
 }
 
 func modelCallContext(ctx context.Context, id string) (context.Context, error) {

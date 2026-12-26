@@ -77,6 +77,7 @@ var remedies = map[string]string{
 	protocol.ProblemInvalidCredentials:  "Set a new one with /providers.",
 	protocol.ProblemInsufficientBalance: "Add credit, then send this again.",
 	protocol.ProblemTimeout:             "Check your connection and try again.",
+	protocol.ProblemModelUnavailable:    "Choose another one with /model.",
 	protocol.ProblemProviderUnavailable: "Try again in a moment.",
 	protocol.ProblemProviderRejected:    "Check your account balance and the model's settings.",
 	protocol.ProblemIncompleteOutput:    "Try asking for a shorter reply.",

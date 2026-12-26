@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/Tangerg/scope/models/catalog"
 )
 
@@ -37,14 +36,10 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 	cfg := testRuntimeConfig(t)
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = staticTestChatResolver{client: &client, metadata: &catalog.Model{
+	cfg.modelProviders = scriptedProviders{model: model, facts: &catalog.Model{
 		ID: limitedModelID, ToolCall: true, Limits: catalog.Limits{MaxInputTokens: limitedModelInput},
 		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
-	}, pricing: testsupport.Unpriced()}
+	}}
 	cfg.approvalMode = approval.ModeYolo
 	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("read-only fixture"), 0600); err != nil {
 		t.Fatal(err)

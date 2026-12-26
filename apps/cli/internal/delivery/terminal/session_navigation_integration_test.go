@@ -238,7 +238,7 @@ func (s delayedSessionNotifications) Subscribe(ctx context.Context, subscription
 
 func openSessionNavigationRuntime(t *testing.T, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
-	return openTerminalIntegrationRuntime(t, uncalledProvider(t), executables...)
+	return openTerminalThrough(t, uncalledProvider(t), nil, executables...)
 }
 
 func uncalledProvider(t *testing.T) string {
@@ -253,7 +253,18 @@ func uncalledProvider(t *testing.T) string {
 
 func openTerminalIntegrationRuntime(t *testing.T, providerURL string, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
-	return openTerminalThrough(t, providerURL, nil, executables...)
+	connection, session := openTerminalThrough(t, providerURL, nil, executables...)
+	awaitProviderProgram(t, connection)
+	return connection, session
+}
+
+// awaitProviderProgram keeps the time that the system takes to check a new
+// program out of the turn under test.
+func awaitProviderProgram(t *testing.T, connection *runtimebinding.Connection) {
+	t.Helper()
+	if _, err := connection.ListModels(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func openTerminalThrough(t *testing.T, providerURL string, route func(string) string, executables ...string) (*runtimebinding.Connection, conversation.Session) {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -21,7 +20,6 @@ import (
 
 type interactionCheckpointPayloadWire struct {
 	RestrictedTools *[]builtin.Name                                    `json:"restrictedTools,omitzero"`
-	ModelProvider   *modeladapter.ProviderCapture                      `json:"modelProvider,omitzero"`
 	Composition     interactionComposition                             `json:"composition"`
 	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
 	Options         *corechat.Options                                  `json:"options"`
@@ -56,7 +54,6 @@ type interactionSteerCommandWire struct {
 
 type interactionCheckpointState struct {
 	restrictedTools  *domaintool.Restrictions
-	modelProvider    *modeladapter.ProviderCapture
 	plugins          []plugin.Dependency
 	composition      interactionComposition
 	toolGroups       map[domaintool.Group]toolset.Capture
@@ -149,11 +146,6 @@ func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointSt
 }
 
 func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointState, error) {
-	if wire.ModelProvider != nil {
-		if err := wire.ModelProvider.Validate(); err != nil {
-			return interactionCheckpointState{}, err
-		}
-	}
 	if err := wire.Composition.validate(); err != nil {
 		return interactionCheckpointState{}, err
 	}
@@ -183,7 +175,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		return interactionCheckpointState{}, err
 	}
 	state := interactionCheckpointState{
-		modelProvider: wire.ModelProvider, composition: wire.Composition, toolGroups: wire.ToolGroups, handoff: handoff,
+		composition: wire.Composition, toolGroups: wire.ToolGroups, handoff: handoff,
 		contextByProcess: contextByProcess, instructions: wire.Instructions, options: wire.Options.Clone(),
 		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
 	}

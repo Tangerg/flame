@@ -9,7 +9,6 @@ import (
 	"time"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
@@ -21,13 +20,6 @@ import (
 	"github.com/Tangerg/frame/runtime/managed"
 	"github.com/samber/lo"
 )
-
-type modelProviderAdapters interface {
-	modeladapter.ProviderCapabilities
-	OpenChat(context.Context, flamemodel.Selection, provider.Provider) (modeladapter.ResolvedChat, error)
-	RestoreChat(context.Context, flamemodel.Selection, *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error)
-	OpenEmbedding(context.Context, flamemodel.Selection, provider.Provider) (modeladapter.ResolvedEmbedding, error)
-}
 
 type assemblyConfig struct {
 	managedSecrets     secret.Registry
@@ -44,7 +36,7 @@ type assemblyConfig struct {
 
 	buildID string
 
-	modelProviders modelProviderAdapters
+	modelProviders modelProviders
 
 	skillsUserDir string
 

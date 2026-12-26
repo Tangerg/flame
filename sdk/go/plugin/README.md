@@ -237,9 +237,9 @@ acknowledgement is not proof that no model work occurred.
   fit one model request.
 - `ReadDocumentRangeMethod` reads a published Session document in bounded
   ranges.
-- `CallModel` and `StreamModel` continue the call that a model observer received.
-  A valid response observed before an outer failure is kept alongside a
-  `ModelFailure`.
+- `StreamModel` continues the call that a model observer received and returns its
+  complete response. A valid response observed before an outer failure is kept
+  alongside a `ModelFailure`.
 - `skillprovider.Library` serves the user's skill library to the chosen Skills
   provider, and `codemode` the Tools that a script can call.
 
@@ -265,8 +265,7 @@ keeps both the response and the error.
 - `ModelInputContract` transforms the complete request in order. Output keeps the
   model, reasoning, Tool definitions and output reservation; `ValidateModelInput`
   checks it.
-- `ModelObserverContract` observes a captured model call or stream without
-  changing it.
+- `ModelObserverContract` observes a model call without changing it.
 - `ToolProposalContract` may change a Tool call's arguments before approval and
   keeps its ID and name.
 - `FeedbackContract` turns an admitted payload into the JSON Runtime retains with
@@ -293,15 +292,17 @@ repository trust, event delivery, final Tool admission and approval; a command's
 A model adapter contribution declares `modelProviders` as a path beneath
 `io.github.tangerg.flame/` containing its JSON array of supported provider IDs.
 Installation advertises a selection role per provider. A credential-bearing
-operation requires an explicit selection for that provider. `modelprovider`
-captures one immutable client per opening; reopening after a restart builds a
-fresh handle from what was captured and never rereads credentials.
+operation requires an explicit selection for that provider.
 
-Profiles and chat handles carry Scope catalog models with explicit pricing
-rates. Embedding calls use Scope's typed request and response. A response
-may accompany a provider failure. Rebuild the adapter and host together
-when the method schemas change. Complete waiting runs on the installation
-that captured them before switching to the new contract.
+Each request of `modelprovider` brings the connection to use, so an adapter
+keeps neither a client nor a key between requests. `Profile.Admit` is the one
+rule by which Runtime and the adapter judge a connection. A model call is always
+a stream, and its `StreamReceipt` binds the complete response. A response may
+accompany a provider failure. Runtime sends each request once.
+
+Profiles carry Scope catalog models with explicit pricing rates. Embedding
+calls use Scope's typed request and response. Rebuild the adapter and host
+together when the method schemas change.
 
 [`model`](../model/README.md) owns the provider/model/reasoning choice shared
 with Runtime.

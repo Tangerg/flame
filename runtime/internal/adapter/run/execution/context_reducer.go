@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"slices"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/sdk/go/model"
 
 	"github.com/Tangerg/scope/agent/interaction"
@@ -61,8 +60,8 @@ func (i *interactionModelContextReducer) PrepareContext(
 	preparation interaction.ContextInvocation,
 ) (interaction.PreparedContext, error) {
 	prepared, err := i.prepare(ctx, preparation)
-	if failure, ok := errors.AsType[*run.FailureError](err); ok {
-		err = errors.Join(err, i.session.rememberModelFailure(preparation.Effect.ID().Process, failure))
+	if err != nil {
+		err = errors.Join(err, i.session.rememberModelFailure(preparation.Effect.ID().Process, err))
 	}
 	return prepared, coreinvocation.PrerequisiteFailed.Reconcile(err)
 }
@@ -144,7 +143,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 	} else {
 		countable := contextView.compose(candidate)
 		if err := i.session.selectedChat.AdmitInput(countable); err != nil {
-			if !errors.Is(err, modeladapter.ErrUnsupportedInputModality) {
+			if _, unsupported := errors.AsType[*modelapp.UnsupportedInputError](err); !unsupported {
 				return interaction.PreparedContext{}, err
 			}
 			input.Counter = nil

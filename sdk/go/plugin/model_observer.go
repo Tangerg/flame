@@ -9,15 +9,6 @@ import (
 
 func ModelObserverContract() (*plugincontract.Capability, error) { return modelObserverContract() }
 
-var modelObserverCallMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[chat.Request, struct{}], frame.MethodConfig{
-	Name: "flame.model-observer/call.v1", Kind: frame.Command, Target: extension.ScopeCall,
-	Description: "Acknowledge observation of one captured model exchange.",
-})
-
-func ModelObserverCallMethod() (frame.TypedMethod[chat.Request, struct{}], error) {
-	return modelObserverCallMethod()
-}
-
 var modelObserverStreamMethod = plugincontract.DeclareMethod(frame.NewTypedStreamingMethod[chat.Request, chat.ResponseDelta, struct{}], frame.MethodConfig{
 	Name: "flame.model-observer/stream.v1", Kind: frame.Command, Target: extension.ScopeCall,
 	Description: "Acknowledge observed model chunks in order and confirm observation ended.",
@@ -27,4 +18,4 @@ func ModelObserverStreamMethod() (frame.TypedStreamingMethod[chat.Request, chat.
 	return modelObserverStreamMethod()
 }
 
-var modelObserverContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-observers.v2", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, modelObserverCallMethod, modelObserverStreamMethod)
+var modelObserverContract = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{Reference: "flame.model-observers.v2", Composition: plugincontract.Decoration, Scope: extension.ScopeCall}, modelObserverStreamMethod)

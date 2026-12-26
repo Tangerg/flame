@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/models/catalog"
 )
 
 func TestContendedUploadTimesOutWithoutDecidingTheOriginalCommand(t *testing.T) {
@@ -76,6 +77,34 @@ func TestContendedUploadTimesOutWithoutDecidingTheOriginalCommand(t *testing.T) 
 	proof, err := client.GetCommand(ctx, protocol.GetCommandRequest{Key: key})
 	if err != nil || proof.Outcome != protocol.DecisionDone || !reflect.DeepEqual(proof.Receipt, &original.decision.Receipt) {
 		t.Fatalf("lost original upload receipt: %+v, %v", proof, err)
+	}
+}
+
+func TestRunNamesTheContentThatItsModelDoesNotRead(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = scriptedProviders{model: newReplyStub("I see a slide."), facts: &catalog.Model{
+		ID: cfg.defaultSelection.Model(), ToolCall: true,
+		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+	}}
+	r := poMCPOpen(t, cfg)
+	image := protocol.Upload{Scope: r.Endpoint().Scope(t.Context()), Key: fixtureCommandKey("picture"), Purpose: protocol.ContentAttachment, MediaType: "image/png", Data: []byte("a slide")}
+	picture, _, err := r.Endpoint().StageContent(t.Context(), image, image.Key, protocol.ContentDigest(image.Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "A picture for a model that reads text"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	started, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{
+		{Kind: protocol.InputText, Text: "What does this slide say?"},
+		{Kind: protocol.InputImage, Ref: picture.Value.Ref, SHA256: picture.Value.SHA256},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "Run with a picture")
+	ended := r.must(delivery.RunsGet, getRunRequest(t, r.api, started.RunID), "").(*protocol.RunDetail).Run
+	if ended.Outcome == nil || ended.Outcome.Problem == nil || ended.Outcome.Problem.Code != protocol.ProblemModelUnavailable ||
+		ended.Outcome.Problem.Message != "model anthropic/claude-test is not usable: claude-test does not accept image input" {
+		t.Fatalf("Run with a picture = %+v, problem = %+v", ended, ended.Outcome.Problem)
 	}
 }
 

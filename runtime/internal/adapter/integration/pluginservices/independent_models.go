@@ -24,7 +24,7 @@ type modelRole interface {
 }
 
 type chatModels interface {
-	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.ResolvedChat, error)
+	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.Chat, error)
 }
 
 // IndependentModels performs the model exchanges no conversation makes: a
@@ -86,7 +86,7 @@ func (m *IndependentModels) utilityExchange(ctx context.Context, request *chat.R
 	return m.exchange(ctx, flamemodel.Utility, selection, request)
 }
 
-func (m *IndependentModels) exchange(ctx context.Context, use flamemodel.Use, proposed flamemodel.Selection, request *chat.Request) (_ *chat.Response, returned error) {
+func (m *IndependentModels) exchange(ctx context.Context, use flamemodel.Use, proposed flamemodel.Selection, request *chat.Request) (*chat.Response, error) {
 	selection, err := m.composition.SelectModel(ctx, models.SelectionInput{Use: use, Proposed: proposed, Request: request})
 	if err != nil {
 		return nil, fmt.Errorf("%s model: select route: %w", use, err)
@@ -95,14 +95,9 @@ func (m *IndependentModels) exchange(ctx context.Context, use flamemodel.Use, pr
 		telemetry.ProviderIDKey.String(selection.Provider()),
 		telemetry.ModelKey.String(selection.Model()),
 	)
-	resolved, err := m.chats.ResolveChat(ctx, use, selection)
+	selected, err := m.chats.ResolveChat(ctx, use, selection)
 	if err != nil {
-		return nil, fmt.Errorf("%s model: resolve %s/%s: %w", use, selection.Provider(), selection.Model(), err)
-	}
-	defer func() { returned = errors.Join(returned, resolved.Close(ctx)) }()
-	selected, err := modeladapter.NewSelectedChat(selection, resolved)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s model: %w", use, err)
 	}
 	return m.composition.exchange(ctx, selected, request)
 }

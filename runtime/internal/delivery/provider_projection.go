@@ -7,41 +7,31 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func presentProvider(info modelapp.ProviderSummary) (protocol.Provider, error) {
+func presentProvider(info modelapp.ProviderSummary) protocol.Provider {
 	out := protocol.Provider{
 		ID: info.ID, Name: info.ID, Version: info.Version, Enabled: info.Enabled,
 		Configured: info.Configured, BaseURL: info.BaseURL, Credential: protocol.SecretState{Configured: info.HasKey},
 	}
 	if profile := info.Profile; profile != nil {
-		contract, err := modelprovider.Contract()
-		if err != nil {
-			return protocol.Provider{}, err
-		}
-		source := profile.Implementation.Source
-		meta := profile.Metadata
 		out.Profile = &protocol.ProviderProfile{
-			Source:             protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()},
-			CredentialRequired: meta.RequiresAPIKey(), EmbeddingCapable: meta.Embedding().Supported(), Endpoint: protocol.EndpointFixed,
+			Source: presentBindingSource(profile.Implementation.Source), Endpoint: protocol.EndpointFixed,
+			CredentialRequired: profile.Authentication == modelprovider.KeyRequired, EmbeddingCapable: profile.Embedding != nil,
 		}
-		if model, present := meta.Embedding().DefaultModel(); present {
-			out.Profile.DefaultEmbeddingModel = &model
+		if profile.Embedding != nil && profile.Embedding.DefaultModel != "" {
+			out.Profile.DefaultEmbeddingModel = &profile.Embedding.DefaultModel
 		}
 		if profile.Endpoint.Example != "" {
 			out.Profile.EndpointPolicy = &profile.Endpoint
 			out.Profile.Endpoint = protocol.EndpointConfigurable
 		}
-		if meta.RequiresConfiguredEndpoint() {
+		if profile.EndpointRequired {
 			out.Profile.Endpoint = protocol.EndpointRequired
 		}
 	}
 	if info.Source != "" {
-		source, known := connectionSources.wire(info.Source)
-		if !known {
-			return protocol.Provider{}, runtimeProduced("an unknown connection source", nil)
-		}
-		out.ConnectionSource = source
+		out.ConnectionSource = connectionSources.mustWire(info.Source)
 	}
-	return out, nil
+	return out
 }
 
 var connectionSources = wireVocabulary[provider.ConnectionSource, protocol.ProviderConnectionSource]{

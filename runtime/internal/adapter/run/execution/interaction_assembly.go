@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -82,34 +81,18 @@ func (i *InteractionExecutor) assembleInteraction(
 	start runs.RootExecutionStart,
 	checkpoint *interactionCheckpointState,
 ) (_ *interactionSession, err error) {
-	var resolved modeladapter.ResolvedChat
-	if checkpoint != nil {
-		resolved, err = i.config.ChatResolver.RestoreChat(ctx, flamemodel.Interaction, start.ModelSelection, checkpoint.modelProvider)
-	} else {
-		resolved, err = i.resolveChat(ctx, start.ModelSelection)
-	}
+	selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("execution: resolve Interaction chat: %w", err)
 	}
-	transferred := false
-	defer func() {
-		if !transferred {
-			err = errors.Join(err, resolved.Close(ctx))
+	if checkpoint == nil {
+		if err := validateModelOutputReservation(selected.TokenLimits(), start.Options); err != nil {
+			return nil, err
 		}
-	}()
-	model := resolved.Model()
-	streamer, _ := resolved.Streamer()
-	counter, _ := resolved.InputTokenCounter()
+	}
 	telemetry, err := otelagent.NewObserver(otelagent.ObserverConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction execution: %w", err)
-	}
-	selected, err := modeladapter.NewSelectedChat(start.ModelSelection, resolved)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateModelOutputReservation(selected.TokenLimits(), start.Options); err != nil {
-		return nil, err
 	}
 	composition, err := i.reachComposition(ctx, checkpoint)
 	if err != nil {
@@ -117,18 +100,13 @@ func (i *InteractionExecutor) assembleInteraction(
 	}
 	session := i.newSession(ref, start, telemetry)
 	session.selectedChat, session.composition = selected, composition
-	transferred = true
 	i.sessions.own(session)
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	model, streamer = i.config.CallComposition.Bind(model, streamer, composition.Observers)
-	observed, err := newObservedInteractionModel(model, streamer, session)
-	if err != nil {
-		return nil, fmt.Errorf("execution: observe Interaction model: %w", err)
-	}
+	observed := &observedInteractionModel{next: i.config.CallComposition.Bind(selected.Streamer(), composition.Observers), session: session}
 	storeTelemetry, err := otelagent.NewMiddleware(otelagent.MiddlewareConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction store: %w", err)
@@ -143,7 +121,7 @@ func (i *InteractionExecutor) assembleInteraction(
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
 	}
 	deployments, err := i.buildInteractionDeployments(
-		runExecutionContext(ctx, start), session, start, observed, counter, checkpoint,
+		runExecutionContext(ctx, start), session, start, observed, selected.Counter(), checkpoint,
 	)
 	if err != nil {
 		return nil, err
@@ -183,7 +161,6 @@ func (i *InteractionExecutor) interactionConfiguration(
 	configuration, err := scoperun.EncodePayload(struct {
 		Provider        string                 `json:"provider"`
 		Model           string                 `json:"model"`
-		Streaming       bool                   `json:"streaming"`
 		Group           domaintool.Group       `json:"group"`
 		ToolAuthority   string                 `json:"toolAuthority,omitempty"`
 		Depth           uint32                 `json:"depth"`
@@ -192,8 +169,7 @@ func (i *InteractionExecutor) interactionConfiguration(
 		Composition     interactionComposition `json:"composition"`
 	}{
 		Provider: session.start.ModelSelection.Provider(), Model: session.start.ModelSelection.Model(),
-		Streaming: i.config.StreamModelResponses,
-		Group:     group, ToolAuthority: toolAuthority, Depth: depth,
+		Group: group, ToolAuthority: toolAuthority, Depth: depth,
 		Instructions: session.start.Instructions, DelegateOptions: delegatedExecutionOptions(session.start),
 		Composition: session.composition,
 	})

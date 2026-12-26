@@ -33,13 +33,14 @@ type Lease struct {
 func (l *Lease) Actor() operation.Actor { return l.actor }
 func (l *Lease) Name() string           { return l.release.Name() }
 func (l *Lease) Title() string          { return l.release.Label().Title }
+func (l *Lease) Distributed() bool      { return l.distributed }
 func (l *Lease) Close() error           { l.once.Do(l.close); return l.err }
 func (l *Lease) close()                 { _, l.err = l.use.Close(context.Background()) }
 
 func (l *Lease) current(source plugin.ContributionSource) (plugin.ContributionSource, error) {
 	source.Release = l.release.Digest()
 	if _, err := source.Match(l.release); err != nil {
-		return plugin.ContributionSource{}, errOtherRelease
+		return plugin.ContributionSource{}, plugin.Incompatible.Require(l.Title())
 	}
 	return source, nil
 }

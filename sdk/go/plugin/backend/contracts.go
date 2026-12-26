@@ -40,16 +40,15 @@ var hostCapability = sync.OnceValues(func() (frame.Capability, error) {
 	readSkill, readSkillErr := skillprovider.ReadUserSkillMethod()
 	admitDraft, admitDraftErr := skillprovider.AdmitDraftMethod()
 	archiveIdle, archiveIdleErr := skillprovider.ArchiveIdleMethod()
-	model, modelErr := pluginsdk.ModelMethod()
 	stream, streamErr := pluginsdk.ModelStreamMethod()
 	document, documentErr := pluginsdk.ReadDocumentRangeMethod()
 	codeTool, codeToolErr := codemode.ToolMethod()
-	if err := errors.Join(generateErr, embedErr, conversationErr, readSkillErr, admitDraftErr, archiveIdleErr, modelErr, streamErr, documentErr, codeToolErr); err != nil {
+	if err := errors.Join(generateErr, embedErr, conversationErr, readSkillErr, admitDraftErr, archiveIdleErr, streamErr, documentErr, codeToolErr); err != nil {
 		return frame.Capability{}, err
 	}
 	return frame.NewCapability(HostReference,
 		generate.Method(), embed.Method(), conversation.Method(), readSkill.Method(), admitDraft.Method(), archiveIdle.Method(),
-		model.Method(), stream.Method(), document.Method(), codeTool.Method())
+		stream.Method(), document.Method(), codeTool.Method())
 })
 
 // FixedImports returns the contract of each import every backend unit declares.

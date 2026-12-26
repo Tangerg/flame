@@ -75,7 +75,10 @@ func pluginTools(plugin protocol.PluginInstallation, programs []protocol.Backend
 		source.notice = plugin.Selected.Title + " is turned off."
 	case source.broken:
 		source.notice = plugin.Selected.Title + " provides no tools: " + fault + "."
-	case len(tools) == 0:
+	case len(tools) > 0:
+	case slices.Contains(programs, protocol.BackendStatus{InstallationID: plugin.ID, State: protocol.BackendStarting}):
+		source.notice = plugin.Selected.Title + " is still starting."
+	default:
 		source.notice = plugin.Selected.Title + " provides no tools."
 	}
 	return source

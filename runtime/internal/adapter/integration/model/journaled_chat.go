@@ -17,67 +17,46 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// JournaledResolver opens chat models whose calls the journal records.
-type JournaledResolver struct {
-	resolver ChatModelResolver
-	journal  *CallJournal
+// JournaledChats are chat models whose calls the journal records.
+type JournaledChats struct {
+	models  ChatModels
+	journal *CallJournal
 }
 
-func NewJournaledResolver(resolver ChatModelResolver, journal *CallJournal) (*JournaledResolver, error) {
-	if lo.IsNil(resolver) || journal == nil {
-		return nil, errors.New("model: resolver and call journal are required")
+func NewJournaledChats(models ChatModels, journal *CallJournal) (*JournaledChats, error) {
+	if lo.IsNil(models) || journal == nil {
+		return nil, errors.New("model: chat models and call journal are required")
 	}
-	return &JournaledResolver{resolver: resolver, journal: journal}, nil
+	return &JournaledChats{models: models, journal: journal}, nil
 }
 
-func (r *JournaledResolver) ResolveChat(ctx context.Context, use flamemodel.Use, selection flamemodel.Selection) (ResolvedChat, error) {
-	resolved, err := r.resolver.ResolveChat(ctx, selection)
+func (j *JournaledChats) ResolveChat(ctx context.Context, use flamemodel.Use, selection flamemodel.Selection) (Chat, error) {
+	resolved, err := j.models.ResolveChat(ctx, selection)
 	if err != nil {
-		return ResolvedChat{}, err
+		return Chat{}, err
 	}
-	return r.record(use, selection, resolved), nil
+	resolved.config.Streamer = &journaledChat{
+		journaledModel: journaledModel{journal: j.journal, use: use, selection: selection, profile: resolved.config.Profile},
+		next:           resolved.config.Streamer,
+	}
+	return resolved, nil
 }
 
-func (r *JournaledResolver) RestoreChat(ctx context.Context, use flamemodel.Use, selection flamemodel.Selection, capture *ProviderCapture) (ResolvedChat, error) {
-	resolved, err := r.resolver.RestoreChat(ctx, selection, capture)
-	if err != nil {
-		return ResolvedChat{}, err
-	}
-	return r.record(use, selection, resolved), nil
-}
-
-func (r *JournaledResolver) record(use flamemodel.Use, selection flamemodel.Selection, resolved ResolvedChat) ResolvedChat {
-	recorded := &journaledChat{
-		journaledModel: journaledModel{journal: r.journal, use: use, selection: selection, pricing: resolved.pricing},
-		inner:          resolved.model,
-	}
-	stream, streams := resolved.Streamer()
-	resolved.model = recorded
-	if streams {
-		resolved.model = &journaledStream{journaledChat: recorded, stream: stream}
-	}
-	return resolved
+func (j *JournaledChats) Pending(ctx context.Context, selection flamemodel.Selection) error {
+	return j.models.Pending(ctx, selection)
 }
 
 type journaledChat struct {
 	journaledModel
-	inner chat.Model
+	next chat.Streamer
 }
 
-func (m *journaledChat) begin(ctx context.Context, request *chat.Request) (call modelcall.Call, err error) {
-	defer func() {
-		if err != nil {
-			err = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
-		}
-	}()
-	if request.Options.Model != "" && request.Options.Model != m.selection.Model() {
-		return modelcall.Call{}, errors.New("model: request cannot replace the captured selection")
-	}
+func (m *journaledChat) begin(ctx context.Context, request *chat.Request) (modelcall.Call, error) {
 	sent, err := modelcall.ChatRequest(request)
 	if err != nil {
 		return modelcall.Call{}, err
 	}
-	call, err = m.journaledModel.begin(ctx, sent)
+	call, err := m.journaledModel.begin(ctx, sent)
 	if err == nil {
 		logRequestDiagnostics(ctx, call, request)
 	}
@@ -97,29 +76,12 @@ func (m *journaledChat) end(ctx context.Context, call modelcall.Call, response *
 	return m.journaledModel.end(ctx, call, answered, firstOutput, cause)
 }
 
-func (m *journaledChat) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-	call, err := m.begin(ctx, request)
-	if err != nil {
-		return nil, err
-	}
-	response, err := m.inner.Call(ctx, request.Clone())
-	if response == nil && err == nil {
-		err = errors.New("model: provider returned no response")
-	}
-	return response, m.end(ctx, call, response, nil, err)
-}
-
-type journaledStream struct {
-	*journaledChat
-	stream chat.Streamer
-}
-
-func (m *journaledStream) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+func (m *journaledChat) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	frozen := request.Clone()
 	return func(yield func(*chat.ResponseDelta, error) bool) {
 		call, err := m.begin(ctx, frozen)
 		if err != nil {
-			yield(nil, err)
+			yield(nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err})
 			return
 		}
 		answer := streamedAnswer{startedAt: call.StartedAt}
@@ -129,7 +91,7 @@ func (m *journaledStream) Stream(ctx context.Context, request *chat.Request) ite
 				m.abandon(ctx, call, &answer)
 			}
 		}()
-		consumed, err := answer.relay(m.stream.Stream(ctx, frozen.Clone()), yield)
+		consumed, err := answer.relay(m.next.Stream(ctx, frozen.Clone()), yield)
 		if !consumed {
 			return
 		}
@@ -142,7 +104,7 @@ func (m *journaledStream) Stream(ctx context.Context, request *chat.Request) ite
 	}
 }
 
-func (m *journaledStream) abandon(ctx context.Context, call modelcall.Call, answer *streamedAnswer) {
+func (m *journaledChat) abandon(ctx context.Context, call modelcall.Call, answer *streamedAnswer) {
 	response, _ := answer.received.Response()
 	cause := errors.Join(frame.ContextError(ctx), errors.New("model: nobody read the answer to its end"))
 	trace.SpanFromContext(ctx).RecordError(m.end(ctx, call, response, answer.firstOutput, cause))

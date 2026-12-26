@@ -104,6 +104,7 @@ func delayTerminalCancellation(t *testing.T, provider string, readSnapshot <-cha
 		t.Cleanup(server.CloseClientConnections)
 		return server.URL
 	})
+	awaitProviderProgram(t, connection)
 	release := sync.OnceFunc(func() { close(forward) })
 	t.Cleanup(release)
 	return connection, session, cancelSent, release

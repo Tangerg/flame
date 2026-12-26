@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/google/uuid"
 )
 
@@ -19,6 +20,10 @@ func InstallationID(t testing.TB) identity.InstallationID {
 }
 
 func ServerName(raw string) mcpserver.Name { return Must(mcpserver.ParseName(raw)) }
+
+func MustModelSelection(provider, model string) flamemodel.Selection {
+	return Must(flamemodel.New(provider, model))
+}
 
 func MustSessionID(text string) identity.SessionID      { return Must(identity.ParseSession(text)) }
 func MustRunID(text string) identity.RunID              { return Must(identity.ParseRun(text)) }

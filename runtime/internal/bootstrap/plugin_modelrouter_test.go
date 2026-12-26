@@ -9,7 +9,6 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -21,7 +20,7 @@ import (
 func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedRetry(t *testing.T) {
 	var physicalCalls sync.Map
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = routerTestResolver{modelProviderAdapters: cfg.modelProviders, calls: &physicalCalls}
+	cfg.modelProviders = routerTestResolver{modelProviders: cfg.modelProviders, calls: &physicalCalls}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "modelrouter"))
 	r.requireIdleBackend(installed.ID)
@@ -79,18 +78,13 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 }
 
 type routerTestResolver struct {
-	modelProviderAdapters
+	modelProviders
 	calls *sync.Map
 }
 
-func (r routerTestResolver) OpenChat(_ context.Context, selection model.Selection, _ provider.Provider) (modeladapter.ResolvedChat, error) {
-	provider := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+func (r routerTestResolver) ResolveChat(ctx context.Context, selection model.Selection) (modeladapter.Chat, error) {
+	return testChatResolver(chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		r.calls.Store(selection, true)
 		return completedTextResponse("routed"), nil
-	})}
-	return testsupport.OfflineChat(provider, nil, nil, testsupport.Unpriced())
-}
-
-func (r routerTestResolver) RestoreChat(ctx context.Context, selection model.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
-	return r.OpenChat(ctx, selection, provider.Provider{})
+	})).ResolveChat(ctx, selection)
 }
