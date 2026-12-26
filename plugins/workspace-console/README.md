@@ -8,13 +8,18 @@ workspace, and choose either view from the Dock's add menu.
 The terminal starts the Runtime account's interactive shell on a real
 pseudoterminal in the captured workspace or worktree.
 
-On a local macOS Desktop, **Open WebKit** creates an isolated native view.
+Enter an HTTP or HTTPS address, or a local address such as `localhost:3000`,
+and press Return. On a local macOS Desktop, the arrow next to **Open WebKit**
+also offers Chrome. Stop the view to switch engines. The last engine used
+remains the default while the tab stays open.
+
+**Open WebKit** creates an isolated native view.
 It supports normal text input and selection, in-page search, screenshots and
 Command+L to return to the address bar. It never shares live page data.
 **Open Chrome** starts Chrome or Chromium in a disposable profile and sends
-the rendered viewport to the Dock. Each engine has its own history and login.
-Stop the current view before choosing another engine.
-Open HTTP or HTTPS addresses, including a development server on localhost.
+the rendered viewport to the Dock. The page uses a private browsing context
+so its cookies live only as long as the view. Each engine has its own history
+and login. If a page fails to load, correct the address or choose **Try again**.
 Use its address bar, back, forward and reload, and interact with the visible
 page by hovering, dragging, scrolling, typing or pasting. Shift+Escape returns
 focus to the address bar. Use **Pick element** for an element's text, label,

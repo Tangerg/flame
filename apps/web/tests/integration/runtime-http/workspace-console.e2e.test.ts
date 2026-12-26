@@ -20,6 +20,7 @@ import { awaitRun, within, runKey } from "./observation";
 type Packet = {
   type: string;
   document?: number;
+  unreachable?: boolean;
   width?: number;
   height?: number;
   scope?: string;
@@ -355,6 +356,10 @@ describe("Workspace Console through the installed package", () => {
       const routed = Promise.withResolvers<void>();
       const listening = Promise.withResolvers<number>();
       const website = createServer((request, response) => {
+        if (request.url === "/unavailable") {
+          response.destroy();
+          return;
+        }
         if (request.url === "/routed") {
           response.writeHead(204).end();
           routed.resolve();
@@ -493,6 +498,24 @@ describe("Workspace Console through the installed package", () => {
       const revoked = await readWithAgent(sessionId, "browser", fresh.reference);
       expect(revoked.problem?.code).toBe("tool_rejected");
       expect(JSON.stringify(revoked)).toContain("live share is unavailable");
+      channel.send({ type: "watch", enabled: false });
+      channel.send({ type: "navigate", url: url + "unavailable" });
+      await expect(channel.next(() => false, "interrupted navigation")).rejects.toMatchObject({
+        code: "navigation_failed",
+      });
+      channel.send({ type: "watch", enabled: true });
+      const failed = await channel.next(
+        (packet) => packet.type === "frame" && !!packet.unreachable,
+        "failed page on return to the browser",
+      );
+      expect(failed.url).toBe(url + "unavailable");
+      channel.send({ type: "navigate", url });
+      const recovered = await channel.next(
+        (packet) => packet.type === "frame" && packet.url === url,
+        "visible page after navigation failure",
+      );
+      expect(recovered.document).not.toBe(failed.document);
+      expect(recovered.unreachable).toBeFalsy();
       await expect(channel.stop()).resolves.toMatchObject({ code: 1000, wasClean: true });
     },
     35_000,

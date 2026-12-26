@@ -36,8 +36,11 @@ const en = {
   stopTab: "Close this tab and stop its connected process",
 
   openWebKit: "Open WebKit",
-  nativeDetail: "Native input and selection in a private view",
-  chromeDetail: "Element picker, page errors and live text sharing",
+  otherBrowser: "Open in another browser",
+  dismissError: "Dismiss error",
+  pageDelayed: "The page is taking longer than expected.",
+  nativeDetail: "Find text on the page",
+  chromeDetail: "Inspect elements and share text",
   stopLoading: "Stop loading",
 
   external: "Open externally",
@@ -93,7 +96,13 @@ const en = {
   back: "Back",
   forward: "Forward",
   reload: "Reload",
-  enterAddress: "Enter a website or a local development address.",
+  enterAddress: "Website or local address",
+  invalidAddress: "Enter an HTTP or HTTPS address.",
+  pageFailed: "Couldn’t open the page",
+  pageChanged: "The page changed. Try again.",
+  browserActionFailed: "Couldn’t complete this action. Try again.",
+  chromeUnavailable: "Couldn’t start Chrome. Check that it’s installed.",
+  retry: "Try again",
   preview: "Current browser viewport",
 } as const;
 const zh: Record<keyof typeof en, string> = {
@@ -108,8 +117,11 @@ const zh: Record<keyof typeof en, string> = {
   stopTab: "关闭此标签并结束已连接的进程",
 
   openWebKit: "打开 WebKit",
-  nativeDetail: "原生输入与选区，使用独立临时会话",
-  chromeDetail: "元素拾取、页面错误和实时正文共享",
+  otherBrowser: "用其他浏览器打开",
+  dismissError: "关闭错误提示",
+  pageDelayed: "网页响应较慢",
+  nativeDetail: "在页面内查找文字",
+  chromeDetail: "选取元素或共享网页正文",
   stopLoading: "停止加载",
 
   external: "在系统浏览器中打开",
@@ -164,7 +176,13 @@ const zh: Record<keyof typeof en, string> = {
   back: "后退",
   forward: "前进",
   reload: "刷新",
-  enterAddress: "输入网站或本地开发地址。",
+  enterAddress: "输入网址或本地地址",
+  invalidAddress: "请输入 HTTP 或 HTTPS 地址。",
+  pageFailed: "无法打开网页",
+  pageChanged: "网页已更新，请重试。",
+  browserActionFailed: "操作未完成，请重试。",
+  chromeUnavailable: "无法启动 Chrome，请检查是否已安装。",
+  retry: "重试",
   preview: "当前浏览器画面",
 };
 const zhTW: Record<keyof typeof en, string> = {
@@ -179,8 +197,11 @@ const zhTW: Record<keyof typeof en, string> = {
   stopTab: "關閉此分頁並結束已連接的程序",
 
   openWebKit: "開啟 WebKit",
-  nativeDetail: "原生輸入與選取，使用獨立暫存工作階段",
-  chromeDetail: "元素選取、頁面錯誤與即時內文分享",
+  otherBrowser: "用其他瀏覽器開啟",
+  dismissError: "關閉錯誤提示",
+  pageDelayed: "網頁回應較慢",
+  nativeDetail: "在頁面內尋找文字",
+  chromeDetail: "選取元素或分享網頁內文",
   stopLoading: "停止載入",
 
   external: "在系統瀏覽器中開啟",
@@ -235,7 +256,13 @@ const zhTW: Record<keyof typeof en, string> = {
   back: "上一頁",
   forward: "下一頁",
   reload: "重新整理",
-  enterAddress: "輸入網站或本機開發位址。",
+  enterAddress: "輸入網址或本機位址",
+  invalidAddress: "請輸入 HTTP 或 HTTPS 位址。",
+  pageFailed: "無法開啟網頁",
+  pageChanged: "網頁已更新，請再試一次。",
+  browserActionFailed: "操作未完成，請再試一次。",
+  chromeUnavailable: "無法啟動 Chrome，請檢查是否已安裝。",
+  retry: "重試",
   preview: "目前的瀏覽器畫面",
 };
 export const catalogs = { en, zh, "zh-TW": zhTW };
@@ -285,6 +312,50 @@ export const styles = {
     gap: space.s1,
   },
   addressField: { flex: 1, minWidth: 0 },
+  browserLaunch: {
+    width: "min(100%, 27rem)",
+    display: "flex",
+    position: "relative",
+    alignItems: "center",
+    gap: space.s2,
+    marginBlockEnd: space.s16,
+  },
+  launchError: {
+    position: "absolute",
+    top: "100%",
+    paddingBlockStart: space.s2,
+  },
+  browserMark: {
+    position: "absolute",
+    insetInlineStart: space.s3,
+    pointerEvents: "none",
+    color: color.muted,
+  },
+  launchField: {
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    position: "relative",
+    alignItems: "center",
+  },
+  browserTools: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.s1,
+    minHeight: space.s8,
+  },
+  browserChoice: {
+    display: "grid",
+    gap: space.s0_5,
+    paddingBlock: space.s1,
+  },
+  browserError: {
+    color: color.dangerSoftForeground,
+    fontSize: fontSize.uiSm,
+    margin: 0,
+    overflowWrap: "anywhere",
+  },
   secondary: { color: color.foregroundFaint, fontSize: fontSize.uiSm },
   findStatus: {
     whiteSpace: "nowrap",

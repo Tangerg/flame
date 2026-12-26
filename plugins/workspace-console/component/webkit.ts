@@ -54,7 +54,8 @@ export function useWebKit(
           return;
         }
         setPage(state);
-        if (state.error !== undefined) setError(state.error);
+        if (state.error !== undefined)
+          setError(state.error ? t("pageFailed") : undefined);
         listener.current(state);
       });
       if (!attempt.signal.aborted) setPreview(browser);
@@ -87,6 +88,7 @@ export function useWebKit(
     opening,
     open,
     close,
+    clearError: () => setError(undefined),
     run,
   };
 }
