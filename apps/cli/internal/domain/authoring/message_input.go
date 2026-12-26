@@ -6,33 +6,27 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-// A retry must use the captured attachment bytes even if the local files have changed.
-func (m Message) ValidateAttachmentContent(attachments []protocol.InputBlock) error {
+// ValidateInput checks that the uploaded attachments are those of the message.
+func (m Message) ValidateInput(attachments []protocol.InputBlock) error {
 	if len(attachments) != len(m.Attachments) {
-		return fmt.Errorf("%w: attachment count does not match message", ErrCommandInputUnavailable)
+		return fmt.Errorf("message has %d attachments, %d are uploaded", len(m.Attachments), len(attachments))
 	}
-	if len(attachments) == 0 && !m.HasTextInput() {
-		return fmt.Errorf("%w: message is empty", ErrCommandInputUnavailable)
-	}
-	for i, attachment := range m.Attachments {
-		block := attachments[i]
-		if block.Kind != attachment.Kind {
-			return fmt.Errorf("%w: attachment %d does not match message", ErrCommandInputUnavailable, i+1)
+	for i, attachment := range attachments {
+		if attachment.Kind != m.Attachments[i].Kind {
+			return fmt.Errorf("uploaded attachment %d does not match the message", i+1)
 		}
-		if err := protocol.ValidateWireTree(block); err != nil {
-			return fmt.Errorf("%w: attachment %d: %w", ErrCommandInputUnavailable, i+1, err)
+		if err := protocol.ValidateWireTree(attachment); err != nil {
+			return fmt.Errorf("uploaded attachment %d: %w", i+1, err)
 		}
 	}
 	return nil
 }
 
-func (m Message) InputWithAttachments(attachments []protocol.InputBlock) ([]protocol.InputBlock, error) {
-	if err := m.ValidateAttachmentContent(attachments); err != nil {
-		return nil, err
-	}
+// Input is what the model gets of the message.
+func (m Message) Input(attachments []protocol.InputBlock) []protocol.InputBlock {
 	input := make([]protocol.InputBlock, 0, 1+len(attachments))
 	if m.HasTextInput() {
 		input = append(input, protocol.InputBlock{Kind: protocol.InputText, Text: m.Text})
 	}
-	return append(input, attachments...), nil
+	return append(input, attachments...)
 }

@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -20,15 +20,15 @@ func (r *Connection) stage(ctx context.Context, upload protocol.Upload) (*protoc
 	if err != nil {
 		return nil, err
 	}
-	staged, err := r.write(ctx, workbench.Write{Method: "content.stage", Request: intent}, func(options protocol.CommandOptions) (*protocol.Content, error) {
-		upload.Scope = options.IdempotencyNamespace
-		upload.Key = options.IdempotencyKey
-		receipt, err := r.client.StageContent(ctx, upload)
+	const method = "content.stage"
+	staged, err := r.carryOut(ctx, journal.Write{Method: method, Action: intent}, r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Content, error) {
+		upload.Scope, upload.Key = options.IdempotencyNamespace, options.IdempotencyKey
+		decision, err := r.client.StageContent(ctx, upload)
 		if err != nil {
 			return nil, err
 		}
-		return &receipt.Value, nil
-	})
+		return &decision.Value, nil
+	}, resultOf[protocol.Content](method)))
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		}
 		staged, err := r.stage(ctx, protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data})
 		if err != nil {
-			return nil, unattached(attachment, classifyError(err))
+			return nil, unattached(attachment, err)
 		}
 		block := protocol.InputBlock{Kind: attachment.Kind, Ref: staged.Ref, SHA256: staged.SHA256}
 		if attachment.Kind == protocol.InputImage {

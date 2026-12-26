@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -55,12 +55,9 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	}
 	original := catalog.Items[0]
 	profile := decodeCommandJSON[protocol.DiscoverResponse](t, runTestBinary(t, binary, environment, "runtime", "info", "--json"), "runtime profile")
-	namespace := profile.Scope
 	openWorkbench := func() *workbench.Store {
 		t.Helper()
-		store, err := workbenchdb.ForTargets(filepath.Join(home, "cli"))(
-			settings.Runtime{Endpoint: remote.Endpoint}, namespace,
-		)
+		store, err := localstate.Root(filepath.Join(home, "cli")).OpenWorkbench(settings.Runtime{Endpoint: remote.Endpoint}, profile.Scope)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,17 +68,16 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 		})
 		return store
 	}
-	stagedAt := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
-	guard, err := authoring.NewProtectedGuard(namespace, stagedAt.Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pending := workbench.PendingSessionRollback{
-		CommandID: mutation.NewCommandID(), SessionID: original.ID, Scope: protocol.RollbackHistory,
-		Preview: protocol.Preview{ID: "expired", Condition: "expired", ExpiresAt: stagedAt}, StagedAt: stagedAt, Replay: guard,
+	expired := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	pending := workbench.PendingRollback{
+		Command: mutation.Command{ID: mutation.NewCommandID(), Until: expired},
+		Request: conversation.RollbackSession{
+			RollbackTarget: conversation.RollbackTarget{SessionID: original.ID, Scope: protocol.RollbackHistory},
+			Preview:        protocol.Preview{ID: "expired", Condition: "expired", ExpiresAt: expired},
+		},
 	}
 	store := openWorkbench()
-	if err := store.StageSessionRollback(pending); err != nil {
+	if err := store.StageRollback(pending); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {
@@ -97,7 +93,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	waitForVisibleTerminalText(t, selected, "the rollback of this session is not confirmed")
 	quitInteractiveSession(t, selected)
 
-	retained, found := openWorkbench().PendingSessionRollback(original.ID)
+	retained, found := openWorkbench().PendingRollback(original.ID)
 	if !found || retained != pending {
 		t.Fatalf("opening sessions changed the original rollback: %+v", retained)
 	}

@@ -1,73 +1,45 @@
 package conversation
 
 import (
-	"bytes"
-	json "encoding/json/v2"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-type ToolArgumentOverride struct {
-	encoded []byte
-}
+// ToolArgumentOverride is the JSON object that a Tool gets instead of the
+// arguments that the model wrote.
+type ToolArgumentOverride struct{ document framevalue.JSON }
 
 // Duplicate keys are rejected because last-value-wins decoding would make the
 // reviewed text and the executed arguments disagree.
 func ParseToolArgumentOverride(encoded []byte) (*ToolArgumentOverride, error) {
-	object, err := decodeToolArgumentObject(encoded)
+	document, err := framevalue.ParseJSON(encoded)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tool argument override: %w", err)
 	}
-	normalized, err := json.Marshal(object, json.Deterministic(true))
-	if err != nil {
-		return nil, fmt.Errorf("encode tool argument override: %w", err)
+	if document.Bytes().Kind() != '{' {
+		return nil, errors.New("tool argument override must be a JSON object")
 	}
-	return &ToolArgumentOverride{encoded: normalized}, nil
+	return &ToolArgumentOverride{document: document}, nil
 }
 
 func (t *ToolArgumentOverride) Validate() error {
-	if t == nil || len(t.encoded) == 0 {
+	if t == nil || t.document == (framevalue.JSON{}) {
 		return errors.New("tool argument override is not constructed")
 	}
 	return nil
 }
 
-func (t *ToolArgumentOverride) Clone() *ToolArgumentOverride {
+func (t *ToolArgumentOverride) JSON() jsontext.Value {
 	if t == nil {
 		return nil
 	}
-	return &ToolArgumentOverride{encoded: bytes.Clone(t.encoded)}
+	return t.document.Bytes()
 }
 
-func (t *ToolArgumentOverride) Equal(other *ToolArgumentOverride) bool {
-	if t == nil || other == nil {
-		return t == other
-	}
-	return bytes.Equal(t.encoded, other.encoded)
-}
-
-func (t *ToolArgumentOverride) JSON() []byte {
-	if t == nil {
-		return nil
-	}
-	return bytes.Clone(t.encoded)
-}
-
-func (t *ToolArgumentOverride) Object() (map[string]any, error) {
-	if err := t.Validate(); err != nil {
-		return nil, err
-	}
-	return decodeToolArgumentObject(t.encoded)
-}
-
-func (t *ToolArgumentOverride) MarshalJSON() ([]byte, error) {
-	if err := t.Validate(); err != nil {
-		return nil, err
-	}
-	return bytes.Clone(t.encoded), nil
-}
+func (t ToolArgumentOverride) MarshalJSON() ([]byte, error) { return t.document.MarshalJSON() }
 
 func (t *ToolArgumentOverride) UnmarshalJSON(encoded []byte) error {
 	parsed, err := ParseToolArgumentOverride(encoded)
@@ -78,14 +50,4 @@ func (t *ToolArgumentOverride) UnmarshalJSON(encoded []byte) error {
 	return nil
 }
 
-func decodeToolArgumentObject(encoded []byte) (map[string]any, error) {
-	var value any
-	if err := json.Unmarshal(encoded, &value, framevalue.Numbers()); err != nil {
-		return nil, fmt.Errorf("tool argument override: %w", err)
-	}
-	object, ok := value.(map[string]any)
-	if !ok {
-		return nil, errors.New("tool argument override must be a JSON object")
-	}
-	return object, nil
-}
+func (ToolArgumentOverride) JSONSchemaModel() any { return map[string]any{} }

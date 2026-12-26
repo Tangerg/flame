@@ -7,7 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
+	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 )
 
@@ -37,17 +38,17 @@ func openTestWorkbench(t testing.TB, directory string) (*workbench.Store, error)
 
 func persistentTestWorkbench(directory string) func() (*workbench.Store, error) {
 	return func() (*workbench.Store, error) {
-		persistence, err := workbenchdb.Open(directory)
-		if err != nil {
-			return nil, err
-		}
-		return workbench.Open(persistence)
+		return localstate.Root(directory).OpenWorkbench(settings.Runtime{Endpoint: "http://127.0.0.1:1"}, "terminal-test")
 	}
 }
 
 func inspectSessionWorkbench(t *testing.T, directory string) *sql.DB {
 	t.Helper()
-	address := url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(directory, "authoring.db")), RawQuery: "mode=rw"}
+	found, err := filepath.Glob(filepath.Join(directory, "targets", "*", "*", "terminal", "state.db"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("workbench databases = %q, %v", found, err)
+	}
+	address := url.URL{Scheme: "file", Path: filepath.ToSlash(found[0]), RawQuery: "mode=rw"}
 	database, err := sql.Open("sqlite", address.String())
 	if err != nil {
 		t.Fatal(err)

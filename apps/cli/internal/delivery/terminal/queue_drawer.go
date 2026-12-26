@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -29,13 +30,20 @@ const (
 	queueLater   keymap.Action = "queue-later"
 )
 
+// heldPrompt stays in the queue it was taken from, also when the user opens
+// another session.
+type heldPrompt struct {
+	sessionID string
+	id        authoring.PromptID
+}
+
 type queueDrawerActions struct {
-	BeginEdit  func(authoring.QueueEntry) error
-	SaveEdit   func(authoring.QueueEntry, authoring.Message, queuedEditDisposition) error
-	CancelEdit func(authoring.QueueEntry) error
-	Remove     func(authoring.QueueEntryID) error
-	Move       func(authoring.QueueEntryID, int) error
-	SendNow    func(authoring.QueueEntryID) error
+	BeginEdit  func(authoring.PromptID) (heldPrompt, error)
+	SaveEdit   func(heldPrompt, authoring.Message, queuedEditDisposition) error
+	CancelEdit func(heldPrompt) error
+	Remove     func(authoring.PromptID) error
+	Move       func(authoring.PromptID, int) error
+	SendNow    func(authoring.PromptID) error
 	Dismiss    func()
 }
 
@@ -44,8 +52,8 @@ type queueDrawer struct {
 	keys    queueKeys
 	actions queueDrawerActions
 
-	list         *base.List[authoring.QueueEntry]
-	editingEntry *authoring.QueueEntry
+	list         *base.List[workbench.WaitingPrompt]
+	editing      *heldPrompt
 	clipboard    base.Clipboard
 	editor       *kit.Editor
 	notices      notices
@@ -55,15 +63,15 @@ type queueDrawer struct {
 
 func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, to notices, actions queueDrawerActions) *queueDrawer {
 	drawer := &queueDrawer{theme: theme, keys: keys, clipboard: clipboard, notices: to, actions: actions}
-	drawer.list = base.NewList(base.ListConfig[authoring.QueueEntry]{RowsConfig: base.RowsConfig[authoring.QueueEntry]{
-		Key: func(entry authoring.QueueEntry) string { return string(entry.ID) },
-		Row: drawer.drawEntry, Look: theme.Look(), FollowSelection: true,
-		Act: func(_ context.Context, entry authoring.QueueEntry, action keymap.Action) (scene.ActionState, error) {
+	drawer.list = base.NewList(base.ListConfig[workbench.WaitingPrompt]{RowsConfig: base.RowsConfig[workbench.WaitingPrompt]{
+		Key: func(prompt workbench.WaitingPrompt) string { return string(prompt.ID) },
+		Row: drawer.drawPrompt, Look: theme.Look(), FollowSelection: true,
+		Act: func(_ context.Context, prompt workbench.WaitingPrompt, action keymap.Action) (scene.ActionState, error) {
 			// A click on the row itself only selects it.
 			if action == base.Activate {
 				return scene.Unchanged, scene.ErrUnavailable
 			}
-			drawer.perform(entry, action)
+			drawer.perform(prompt.Prompt, action)
 			return scene.Applied, nil
 		},
 	}})
@@ -95,27 +103,26 @@ func (q *queueDrawer) showBody(body scene.Element) {
 	}
 }
 
-func (q *queueDrawer) Set(snapshot authoring.QueueSnapshot) {
-	entries := snapshot.Waiting()
-	q.list.SetItems(entries)
+func (q *queueDrawer) Set(waiting []workbench.WaitingPrompt) {
+	q.list.SetItems(waiting)
 	if !q.Editing() {
 		return
 	}
-	for _, entry := range entries {
-		if entry.ID == q.editingEntry.ID && entry.SessionID == q.editingEntry.SessionID {
+	for _, prompt := range waiting {
+		if prompt.ID == q.editing.id {
 			// A committed update releases the hold even if dispatch later fails.
-			if !entry.Held {
+			if !prompt.Held {
 				q.endEdit()
 			}
 			return
 		}
 	}
-	if err := q.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
+	if err := q.releaseEdit(); err != nil && !errors.Is(err, workbench.ErrPromptNotFound) {
 		warnFailed(q.notices, leaveQueuedEdit, err)
 	}
 }
 
-func (q *queueDrawer) Editing() bool { return q.editingEntry != nil }
+func (q *queueDrawer) Editing() bool { return q.editing != nil }
 
 func (q *queueDrawer) handleAction(action keymap.Action) bool {
 	if q.Editing() {
@@ -143,8 +150,8 @@ func (q *queueDrawer) handleAction(action keymap.Action) bool {
 	case queueEarlier:
 		q.moveSelected(-1)
 	case queueEdit, queueSend, queueRemove:
-		if entry, ok := q.list.PresentedCurrent(); ok {
-			q.perform(entry, action)
+		if prompt, ok := q.list.PresentedCurrent(); ok {
+			q.perform(prompt.Prompt, action)
 		}
 	default:
 		return false
@@ -152,27 +159,28 @@ func (q *queueDrawer) handleAction(action keymap.Action) bool {
 	return true
 }
 
-func (q *queueDrawer) perform(entry authoring.QueueEntry, action keymap.Action) {
+func (q *queueDrawer) perform(prompt authoring.Prompt, action keymap.Action) {
 	switch action {
 	case queueEdit:
-		q.beginEdit(entry)
+		q.beginEdit(prompt)
 	case queueSend:
-		if err := q.actions.SendNow(entry.ID); err != nil {
+		if err := q.actions.SendNow(prompt.ID); err != nil {
 			warnFailed(q.notices, sendPromptAction, err)
 		}
 	case queueRemove:
-		if err := q.actions.Remove(entry.ID); err != nil {
+		if err := q.actions.Remove(prompt.ID); err != nil {
 			warnFailed(q.notices, "remove the prompt", err)
 		}
 	}
 }
 
-func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
-	if err := q.actions.BeginEdit(entry); err != nil {
+func (q *queueDrawer) beginEdit(prompt authoring.Prompt) {
+	held, err := q.actions.BeginEdit(prompt.ID)
+	if err != nil {
 		warnFailed(q.notices, "edit the prompt", err)
 		return
 	}
-	q.editingEntry = new(entry)
+	q.editing = &held
 	q.editor = kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
 			Session: newDraftSession(q.notices), MaxRows: queueEditorMaxRows,
@@ -180,7 +188,7 @@ func (q *queueDrawer) beginEdit(entry authoring.QueueEntry) {
 		},
 		Scope: q.theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
-	installMessage(q.editor.Controller(), entry.Message)
+	installMessage(q.editor.Controller(), prompt.Message)
 	q.showBody(q.editor.Element())
 }
 
@@ -194,13 +202,13 @@ func (q *queueDrawer) releaseEdit() error {
 	if !q.Editing() {
 		return nil
 	}
-	entry := *q.editingEntry
+	held := *q.editing
 	q.endEdit()
-	return q.actions.CancelEdit(entry)
+	return q.actions.CancelEdit(held)
 }
 
 func (q *queueDrawer) endEdit() {
-	q.editingEntry = nil
+	q.editing = nil
 	q.editor = nil
 	q.showBody(q.list.Element())
 }
@@ -216,10 +224,9 @@ func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 	if !q.Editing() {
 		return
 	}
-	entry := *q.editingEntry
 	message, err := contentMessage(q.editor.Controller().Snapshot().Content)
 	if err == nil {
-		err = q.actions.SaveEdit(entry, message, disposition)
+		err = q.actions.SaveEdit(*q.editing, message, disposition)
 	}
 	if err != nil {
 		warnFailed(q.notices, "save the prompt", err)
@@ -227,11 +234,11 @@ func (q *queueDrawer) saveEdit(disposition queuedEditDisposition) {
 }
 
 func (q *queueDrawer) moveSelected(offset int) {
-	entry, ok := q.list.PresentedCurrent()
+	prompt, ok := q.list.PresentedCurrent()
 	if !ok {
 		return
 	}
-	if err := q.actions.Move(entry.ID, offset); err != nil && !errors.Is(err, authoring.ErrMoveUnavailable) {
+	if err := q.actions.Move(prompt.ID, offset); err != nil && !errors.Is(err, workbench.ErrMoveUnavailable) {
 		warnFailed(q.notices, "move the prompt", err)
 	}
 }

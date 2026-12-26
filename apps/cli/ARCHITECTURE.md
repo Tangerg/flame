@@ -29,28 +29,46 @@ needed value. Keep Cobra, Viper and Oolong at their delivery or adapter edges.
 1. [Authoring](internal/domain/authoring) holds text and attachment references.
    The local resolver reads files under the CLI's local directory. A Runtime
    workspace path can refer to a different machine.
-2. [Workbench](internal/application/workbench) persists drafts, queues, prompt
-   history and pending commands for the endpoint and store namespace. A queued
-   prompt can still refer to a path. A staged command retains the exact
-   payload, attachments and command identity for delivery.
-3. [Mutation policy](internal/application/mutation) checks replay eligibility.
-   The [opening workflow](internal/application/agent/run/opening.go) submits
-   `runs.start` or `runs.respond`, and the
-   [steer workflow](internal/application/agent/run/steering.go) `runs.steer`.
-   Each goes on until the Runtime has decided. A receipt can outlive its
-   result.
-4. A [steer](internal/delivery/terminal/steering.go) is accepted before the
+2. [Workbench](internal/application/workbench) keeps what a user has written or
+   decided in a terminal: drafts, stashes, prompt history, queues and answers,
+   and the start, steer or rollback that a session has sent. A prompt has one
+   identity from the queue to its Run. A waiting prompt can still refer to a
+   path. A prompt on its way keeps its place in front, with the captured
+   request and the command that carries it.
+3. [Journal](internal/application/journal) records every other command before it
+   is sent, and only until its end is known.
+4. [Delivery](internal/application/mutation/delivery.go) is the one way to send
+   a command and to find out how it ended. The
+   [Run commands](internal/application/agent/run/commands.go), a
+   [rollback](internal/application/agent/session/rollback.go) and each
+   [write of the journal](internal/application/journal/submit.go) go through it.
+5. A [steer](internal/delivery/terminal/steering.go) is accepted before the
    model reads it. The terminal shows it until a snapshot or `inputs.get`
    settles its delivery. What the Run did not read becomes the next prompt, or
    returns to its writer after a stop.
 
-A connection failure says nothing about whether a command committed.
-[Acceptance](internal/application/agent/run/acceptance.go) asks `commands.get`
-in the original scope and sends the same command again only while the Runtime
-has no record of it. A fresh key could submit the same work twice, so work goes
-back to its writer only after a refusal or after `commands.retire` has closed
-the original key.
+A connection failure says nothing about whether a command took effect. Delivery
+asks `commands.get` in the original scope. It sends the same request again only
+under its original key, while the Runtime has no record of it and still promises
+to keep one. A fresh key could submit the same work twice, so work goes back to
+its writer only after a refusal or after `commands.retire` has closed the
+original key. An error that leaves the end open carries `ErrOutcomeUnknown`.
+Every other error is the end of the command.
 See the [Runtime receipt contract](../../runtime/README.md#run-commands-and-strict-request-identity).
+
+The journal knows a change by its subject. The next change of the same subject
+first settles an earlier one without an answer. It takes over that result only
+when both requests are equal. A command that creates something is known by its
+whole request, without the versions this was decided on. A request can hold a
+secret, which even a digest would make testable offline, so only the process
+that sent it can compare it. A record that cannot be removed does not change how
+its command ended. The process warns when it exits, and a later one that meets
+the record asks for the end again.
+
+[Local state](internal/adapter/localstate) has a folder for each endpoint and
+Runtime store. One terminal at a time holds `terminal/state.db`. All `flame`
+processes and editors share `commands/state.db`. A database of another schema is
+refused with the folder to move away.
 
 ## Reattaching to a Run
 
@@ -67,11 +85,11 @@ Each open Request retains its own Run. Submit the required set to the
 root. The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
 discards work from a retired observation when the user switches Sessions.
 
-The connection opens one Workbench for its endpoint and discovered store.
-The terminal and scripted commands share its reservations. The Workbench
-owns the original identity and replay guard. Runtime alone decides whether
-a command was accepted. A changed precondition may trigger lookup of the
-original and cannot authorize a changed request under that key.
+Runtime alone decides whether a command was accepted. A start that an earlier
+visit left without an answer is looked up. Its key is retired when Runtime has
+no record of it, because the session may have gone on since, and the prompt goes
+out as a new command. Answers of an earlier visit open again in their forms and
+never go out by themselves.
 
 ## Terminal interaction
 
@@ -98,12 +116,11 @@ original and cannot authorize a changed request under that key.
   the history cursor retains the original editor for autosave and return.
   Each preview uses a separate editor. Editing or submitting the preview
   commits it without mixing undo histories.
-  Workbench session drafts and stashes store the selection anchor and caret
+  Drafts and stashes store the selection anchor and caret
   as logical lines and UTF-8 byte offsets within each line, including inline
   labels. At a shared soft-wrap offset, `preferRowEnd` keeps the caret on the
-  earlier row when there is space for it. A missing flag uses the next row.
-  A missing position means the end of the prompt. Earlier clients reject
-  stores containing unknown `selection` or `preferRowEnd` fields.
+  earlier row when there is space for it.
+  A missing position means the end of the prompt.
   Session activation saves position changes but transfers only edited content
   when typing continues during navigation. A detached Oolong editor retains
   undo and redo for the same draft in this process. Restarting, merging

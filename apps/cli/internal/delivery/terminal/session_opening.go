@@ -2,9 +2,9 @@ package terminal
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
@@ -15,21 +15,18 @@ type openedSession struct {
 	unconfirmed []string
 }
 
-func openTerminalSession(
-	ctx context.Context,
-	runtime Runtime,
-	authoring *workbench.Store,
-	policy mutation.ReplayPolicy,
-	sessionID, workspace string,
-) (openedSession, error) {
+func openTerminalSession(ctx context.Context, runtime Runtime, authoring *workbench.Store, sessionID, workspace string) (openedSession, error) {
 	var opened openedSession
 	if sessionID != "" {
-		if err := session.RecoverDeletion(ctx, runtime, authoring, sessionID, policy); err != nil {
+		deleted, err := runtime.SettleDeletion(ctx, sessionID)
+		if deleted {
+			err = errors.Join(err, authoring.ForgetSession(sessionID))
+		}
+		if err != nil {
 			opened.unconfirmed = append(opened.unconfirmed, "an earlier deletion of this session is not confirmed: "+err.Error())
 		}
-		if pending, ok := authoring.PendingSessionRollback(sessionID); ok && pending.Restoration == nil {
-			_, err := policy.Delivery(pending.Replay, true)
-			opened.unconfirmed = append(opened.unconfirmed, rollbackOutcomeNotice(err))
+		if _, pending := authoring.PendingRollback(sessionID); pending {
+			opened.unconfirmed = append(opened.unconfirmed, rollbackOutcomeNotice(nil))
 		}
 	}
 	snapshot, err := session.Open(ctx, runtime, sessionID, workspace)

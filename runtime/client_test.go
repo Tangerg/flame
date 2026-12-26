@@ -149,7 +149,7 @@ func TestRuntimeClients(t *testing.T) {
 			_, err := remote.StageContent(t.Context(), request)
 			refusal, ok := errors.AsType[protocol.Failure](err)
 			if !errors.Is(err, want) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) ||
-				runtimeclient.RejectedBeforeDispatch(err) || !ok || !refusal.Recorded() {
+				!runtimeclient.Dispatched(err) || !ok || !refusal.Recorded() {
 				t.Fatalf("expected a recorded upload refusal %v, got %v", want, err)
 			}
 		}

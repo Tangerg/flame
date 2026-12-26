@@ -237,7 +237,7 @@ func startUnobservedTerminalRun(t *testing.T, connection *runtimebinding.Connect
 	defer cancel()
 	select {
 	case runID := <-observing:
-		if _, pending := store().Queue().Head(session.ID); pending {
+		if store().Queue().Sending(session.ID) {
 			t.Fatal("the acknowledged opening still owns an outbox entry")
 		}
 		return host, runID

@@ -9,10 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
@@ -23,9 +22,9 @@ import (
 const TokenVariable = "FLAME_RUNTIME_TOKEN"
 
 type Config struct {
-	OpenWorkbench func(settings.Runtime, string) (*workbench.Store, error)
-	ProductRoot   string
-	RemoteToken   string
+	OpenJournal func(settings.Runtime, mutation.ReplayPolicy) (*journal.Journal, error)
+	ProductRoot string
+	RemoteToken string
 }
 
 // token also names where the token comes from. Without one the Runtime decides.
@@ -53,13 +52,13 @@ func (c Config) token(endpoint string) (value, source string, err error) {
 }
 
 type Connection struct {
-	client        *runtimeclient.Client
-	target        settings.Runtime
-	discovery     protocol.DiscoverResponse
-	policy        mutation.ReplayPolicy
-	mu            sync.Mutex
-	openWorkbench func() (*workbench.Store, error)
-	authoring     *workbench.Store
+	client      *runtimeclient.Client
+	target      settings.Runtime
+	discovery   protocol.DiscoverResponse
+	policy      mutation.ReplayPolicy
+	mu          sync.Mutex
+	openJournal func() (*journal.Journal, error)
+	journal     *journal.Journal
 }
 
 func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*Connection, error) {
@@ -83,46 +82,34 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 	if err != nil {
 		return nil, errors.Join(refusedStart(target.Endpoint, tokenSource, classifyError(err)), binding.Close())
 	}
-	if cfg.OpenWorkbench == nil {
-		return nil, errors.Join(errors.New("runtime workbench is not configured"), binding.Close())
-	}
 	connection.policy, err = mutation.NewReplayPolicy(discovery.ServerCapabilities, time.Now)
 	if err != nil {
 		return nil, errors.Join(err, binding.Close())
 	}
-	connection.openWorkbench = func() (*workbench.Store, error) { return cfg.OpenWorkbench(target, discovery.Scope) }
+	connection.openJournal = func() (*journal.Journal, error) { return cfg.OpenJournal(target, connection.policy) }
 	connection.discovery = *discovery
 	return connection, nil
 }
 
-func (r *Connection) CommandStore() (*workbench.Store, error) {
+// Journal opens with the first command, so reading needs no local state.
+func (r *Connection) Journal() (*journal.Journal, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.openWorkbench == nil {
+	if r.openJournal == nil {
 		return nil, conversation.ErrDisconnected
 	}
-	if r.authoring == nil {
-		store, err := r.openWorkbench()
+	if r.journal == nil {
+		opened, err := r.openJournal()
 		if err != nil {
 			return nil, err
 		}
-		if store == nil {
-			return nil, workbench.ErrUnavailable
-		}
-		r.authoring = store
+		r.journal = opened
 	}
-	return r.authoring, nil
+	return r.journal, nil
 }
 
-func (r *Connection) originalCommandOptions(commandID authoring.CommandID) (protocol.CommandOptions, error) {
-	if err := commandID.Validate(); err != nil {
-		return protocol.CommandOptions{}, err
-	}
-	return protocol.CommandOptions{
-		IdempotencyKey:       string(commandID),
-		IdempotencyNamespace: r.discovery.Scope,
-	}, nil
-}
+// NewCommand identifies a change whose caller keeps the command itself.
+func (r *Connection) NewCommand() mutation.Command { return r.policy.NewCommand() }
 
 func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 	if discovery == nil {
@@ -198,9 +185,9 @@ func (o *Owner) Close() error {
 	err := connection.client.Close()
 	connection.mu.Lock()
 	defer connection.mu.Unlock()
-	connection.openWorkbench = nil
-	if connection.authoring != nil {
-		err = errors.Join(err, connection.authoring.Close())
+	connection.openJournal = nil
+	if connection.journal != nil {
+		err = errors.Join(err, connection.journal.Close())
 	}
 	return err
 }

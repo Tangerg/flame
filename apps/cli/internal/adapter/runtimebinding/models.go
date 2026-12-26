@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -51,9 +50,9 @@ func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role
 	if provider, model, configured := role.ProviderModel(); configured {
 		next.Model = &protocol.SessionModel{Provider: provider, Model: model, ReasoningEffort: role.ReasoningEffort()}
 	}
-	saved, err := r.submit(ctx, "models.setRole", next, r.client.SetModelRole)
+	saved, err := r.change(ctx, "models.setRole", next.Role, next, r.client.SetModelRole)
 	if err != nil {
-		return models.Role{}, classifyError(err)
+		return models.Role{}, err
 	}
 	if saved == nil || saved.Role != current.Role || saved.Version == "" || saved.Version == current.Version {
 		return models.Role{}, runtimeContractViolation("set role did not acknowledge the new selection")
@@ -76,9 +75,9 @@ func projectModelRole(value *protocol.RoleModel) (models.Role, error) {
 }
 
 func (r *Connection) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest) (protocol.Provider, error) {
-	saved, err := r.submit(ctx, "providers.update", request, r.client.UpdateProvider)
+	saved, err := r.change(ctx, "providers.update", request.Provider, request, r.client.UpdateProvider)
 	if err != nil {
-		return protocol.Provider{}, classifyError(err)
+		return protocol.Provider{}, err
 	}
 	if saved == nil || saved.ID != request.Provider || saved.Version == request.Version {
 		return protocol.Provider{}, runtimeContractViolation("provider update did not acknowledge %q", request.Provider)
@@ -86,19 +85,8 @@ func (r *Connection) UpdateProvider(ctx context.Context, request protocol.Update
 	return *saved, nil
 }
 
-// TestProvider asks anew each time. A test changes nothing, so the next one does
-// not wait until the outcome of one that was left is known.
 func (r *Connection) TestProvider(ctx context.Context, request protocol.TestProviderRequest) (protocol.ProbeState, error) {
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return "", err
-	}
-	options, err := r.originalCommandOptions(mutation.NewCommandID())
-	if err != nil {
-		return "", err
-	}
-	result, err := r.deliver(ctx, mutation.Initial, "providers.test", options, func() (*protocol.Probe, error) {
-		return r.client.TestProvider(ctx, request, options)
-	})
+	result, err := r.ask(ctx, "providers.test", request, r.client.TestProvider)
 	if err != nil {
 		return "", err
 	}

@@ -1,30 +1,31 @@
 package workbench
 
 import (
+	"cmp"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-var ErrDispatchCanceling = errors.New("queued prompt is awaiting cancellation")
+var (
+	ErrPromptNotFound  = errors.New("the prompt is no longer in the queue")
+	ErrPromptBeingSent = errors.New("the prompt is being sent")
+	ErrMoveUnavailable = errors.New("the prompt cannot move there")
+	// ErrAwaitingCancellation reports a prompt whose Run must not go on.
+	ErrAwaitingCancellation = errors.New("the prompt is awaiting its cancellation")
+)
 
-var errEntryDispatching = errors.New("the prompt is being sent")
+// Queue holds the prompts of a session until their Runs exist. A prompt that
+// opens a new session waits alone in a queue that is named after it.
+type Queue struct{ store *Store }
 
-type Queue struct {
-	store *Store
-}
-
-func (q *Queue) Head(sessionID string) (PendingRun, bool) {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	if len(pending) == 0 {
-		return PendingRun{}, false
-	}
-	return pending[0].clone(), true
-}
+func (s *Store) Queue() *Queue { return &Queue{store: s} }
 
 type QueuePlace uint8
 
@@ -33,247 +34,257 @@ const (
 	AheadOfWaiting
 )
 
-func (q *Queue) EnqueueCommand(commandID authoring.CommandID, sessionID string, message authoring.Message, options authoring.RunOptions, place QueuePlace) (authoring.QueueEntry, error) {
-	return q.enqueue(authoring.RunDraft{
-		RunStartParameters: authoring.RunStartParameters{CommandID: commandID, SessionID: sessionID, Options: options},
-		Message:            message,
-	}, transferDraft, place)
-}
-
-// A prompt written outside the session editor must leave its saved draft intact.
-func (q *Queue) EnqueueIndependent(command authoring.RunDraft, place QueuePlace) error {
-	_, err := q.enqueue(command, preserveDraft, place)
-	return err
-}
-
-type draftDisposition uint8
+type promptClaim uint8
 
 const (
-	transferDraft draftDisposition = iota
-	preserveDraft
+	unclaimedPrompt promptClaim = iota
+	editingPrompt
+	preparingPrompt
 )
 
-func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition, place QueuePlace) (authoring.QueueEntry, error) {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := PendingRun{
-		EntryID: authoring.QueueEntryID(command.CommandID),
-		Command: command.Clone(),
+// QueueView is a queue at one moment.
+type QueueView struct {
+	// Sending has left the line, but nobody has seen its Run yet.
+	Sending *authoring.Prompt
+	Waiting []WaitingPrompt
+}
+
+type WaitingPrompt struct {
+	authoring.Prompt
+	// Held keeps the prompt back while the user edits it.
+	Held bool
+}
+
+// Next is the prompt that may go out.
+func (v QueueView) Next() (authoring.PromptID, bool) {
+	if len(v.Waiting) == 0 || v.Waiting[0].Held {
+		return "", false
 	}
-	update := q.store.sessionUpdate(command.QueueKey())
-	if draft == preserveDraft {
-		_, deleting := q.store.sessionDeletions[command.QueueKey()]
-		if deleting || update.rollback != nil || update.resume != nil || update.steer != nil {
-			return authoring.QueueEntry{}, errors.New("resolve pending session commands before sending a separate prompt")
+	return v.Waiting[0].ID, true
+}
+
+func checkQueue(key string, waiting []authoring.Prompt) error {
+	if len(waiting) == 0 {
+		return errors.New("queue is empty")
+	}
+	seen := make(map[authoring.PromptID]struct{}, len(waiting))
+	for i, prompt := range waiting {
+		if err := checkQueued(key, prompt); err != nil {
+			return fmt.Errorf("prompt %d: %w", i+1, err)
 		}
+		if _, repeated := seen[prompt.ID]; repeated {
+			return fmt.Errorf("prompt %d repeats %s", i+1, prompt.ID)
+		}
+		seen[prompt.ID] = struct{}{}
 	}
-	at := len(update.runs)
-	if place == AheadOfWaiting {
-		at = firstWaitingPrompt(update.runs)
+	return nil
+}
+
+func checkQueued(key string, prompt authoring.Prompt) error {
+	if (prompt.Opening != nil) != (key == string(prompt.ID)) {
+		return errors.New("prompt waits in the queue of another session")
 	}
-	update.runs = slices.Insert(slices.Clone(update.runs), at, pending)
-	if err := validatePendingRunSequence(command.QueueKey(), update.runs); err != nil {
-		return authoring.QueueEntry{}, err
-	}
-	if draft == transferDraft {
-		update.draft = Draft{}
-	}
-	if err := q.store.commitSessions([]sessionUpdate{update}); err != nil {
-		return authoring.QueueEntry{}, err
-	}
-	return pending.entry(), nil
+	return errors.Join(protocol.ValidateSessionID(key), prompt.Validate())
+}
+
+func (q *Queue) View(key string) QueueView {
+	return q.store.read(func() QueueView {
+		var view QueueView
+		waiting := q.store.queues.rows[key]
+		if start, sent := q.store.starts.rows[key]; sent {
+			view.Sending = new(start.Prompt)
+		} else if q.ahead(waiting) == 1 {
+			view.Sending, waiting = new(waiting[0]), waiting[1:]
+		}
+		for _, prompt := range waiting {
+			view.Waiting = append(view.Waiting, WaitingPrompt{Prompt: prompt, Held: q.store.claims[prompt.ID] == editingPrompt})
+		}
+		return view
+	})
+}
+
+func (q *Queue) Sending(key string) bool { return q.View(key).Sending != nil }
+
+func (q *Queue) WaitingCount(key string) int { return len(q.View(key).Waiting) }
+
+// Openings are the prompts that have no session yet.
+func (q *Queue) Openings() []authoring.Prompt {
+	return q.store.read(func() []authoring.Prompt {
+		var openings []authoring.Prompt
+		for _, waiting := range q.store.queues.rows {
+			if waiting[0].Opening != nil {
+				openings = append(openings, waiting[0])
+			}
+		}
+		for _, start := range q.store.starts.rows {
+			if start.Prompt.Opening != nil {
+				openings = append(openings, start.Prompt)
+			}
+		}
+		slices.SortFunc(openings, func(a, b authoring.Prompt) int { return strings.Compare(string(a.ID), string(b.ID)) })
+		return openings
+	})
+}
+
+func newPrompt(opening *authoring.SessionOpening, message authoring.Message, options authoring.RunOptions) authoring.Prompt {
+	return authoring.Prompt{ID: authoring.PromptID(rand.Text()), Opening: opening, Message: message, Options: options}
+}
+
+// Enqueue takes over what the user wrote in the session, so its draft ends.
+func (q *Queue) Enqueue(sessionID string, message authoring.Message, options authoring.RunOptions, place QueuePlace) (authoring.PromptID, error) {
+	prompt := newPrompt(nil, message, options)
+	return prompt.ID, q.store.update(func(c *change) error {
+		q.store.drafts.remove(c, sessionID)
+		return q.insert(c, sessionID, place, prompt)
+	})
+}
+
+// EnqueueIndependent takes a prompt that was written elsewhere. The draft of
+// the session stays.
+func (q *Queue) EnqueueIndependent(to authoring.Destination, message authoring.Message, options authoring.RunOptions, place QueuePlace) (authoring.PromptID, error) {
+	prompt := newPrompt(to.Opening, message, options)
+	return prompt.ID, q.store.update(func(c *change) error {
+		s := q.store
+		_, steering := s.steers.rows[to.SessionID]
+		_, answering := s.answers.rows[to.SessionID]
+		_, rollingBack := s.rollbacks.rows[to.SessionID]
+		_, restoring := s.restorations.rows[to.SessionID]
+		if steering || answering || rollingBack || restoring {
+			return errors.New("resolve pending session commands before sending a separate prompt")
+		}
+		return q.insert(c, cmp.Or(to.SessionID, string(prompt.ID)), place, prompt)
+	})
 }
 
 // EnqueueUnread puts a message that the agent did not read in front of the
 // prompts that wait, together with the end of the steer that carried it.
-func (q *Queue) EnqueueUnread(sessionID string, steer authoring.CommandID, message authoring.Message, options authoring.RunOptions) error {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	update := q.store.sessionUpdate(sessionID)
-	if update.steer != nil && update.steer.CommandID() == steer {
-		update.steer = nil
-	}
-	id := mutation.NewCommandID()
-	unread := PendingRun{
-		EntryID: authoring.QueueEntryID(id),
-		Command: authoring.RunDraft{
-			RunStartParameters: authoring.RunStartParameters{CommandID: id, SessionID: sessionID, Options: options},
-			Message:            message.Clone(),
-		},
-	}
-	update.runs = slices.Insert(slices.Clone(update.runs), firstWaitingPrompt(update.runs), unread)
-	if err := validatePendingRunSequence(sessionID, update.runs); err != nil {
-		return err
-	}
-	return q.store.commitSessions([]sessionUpdate{update})
-}
-
-// An unconfirmed first prompt may have no Session in the Runtime catalog yet.
-func (q *Queue) PendingOpenings() []PendingRun {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	var openings []PendingRun
-	for _, session := range q.store.sessions {
-		if len(session.runs) != 0 && session.runs[0].Command.Opening != nil {
-			openings = append(openings, session.runs[0].clone())
-		}
-	}
-	return openings
-}
-
-func (q *Queue) WaitingCount(sessionID string) int {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	return len(pending) - firstWaitingPrompt(pending)
-}
-
-func (q *Queue) Snapshot(sessionID string) authoring.QueueSnapshot {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	snapshot := authoring.QueueSnapshot{Entries: make([]authoring.QueueEntry, len(pending))}
-	for index, entry := range pending {
-		snapshot.Entries[index] = entry.entry()
-	}
-	if len(pending) != 0 && pending[0].dispatching() {
-		snapshot.Dispatching = new(pending[0].EntryID)
-	}
-	return snapshot
-}
-
-func (q *Queue) BeginDispatch(sessionID string) (PendingRun, bool) {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	if len(pending) == 0 || pending[0].Dispatch != nil || pending[0].claim != unclaimedPrompt {
-		return PendingRun{}, false
-	}
-	pending[0].claim = preparingPrompt
-	return pending[0].clone(), true
-}
-
-func (q *Queue) Dispatching(sessionID string) (authoring.QueueEntry, bool) {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	if len(pending) == 0 || !pending[0].dispatching() {
-		return authoring.QueueEntry{}, false
-	}
-	return pending[0].entry(), true
-}
-
-func (q *Queue) ReleasePreparation(sessionID string) {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	if len(pending) != 0 && pending[0].claim == preparingPrompt {
-		pending[0].claim = unclaimedPrompt
-	}
-}
-
-func (q *Queue) Hold(sessionID string, id authoring.QueueEntryID) error {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	index, err := waitingIndex(pending, id)
-	if err != nil {
-		return err
-	}
-	if pending[index].claim == editingPrompt {
-		return errors.New("the prompt is already being edited")
-	}
-	pending[index].claim = editingPrompt
-	return nil
-}
-
-func (q *Queue) Release(sessionID string, id authoring.QueueEntryID) error {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	pending := q.store.sessions[sessionID].runs
-	index, err := waitingIndex(pending, id)
-	if err != nil {
-		return err
-	}
-	pending[index].claim = unclaimedPrompt
-	return nil
-}
-
-func (q *Queue) Update(sessionID string, id authoring.QueueEntryID, message authoring.Message) error {
-	return q.edit(sessionID, id, func(next []PendingRun, index int) ([]PendingRun, error) {
-		next[index].Command.Message = message.Clone()
-		next[index].Command.CommandID = mutation.NewCommandID()
-		next[index].claim = unclaimedPrompt
-		return next, nil
+func (q *Queue) EnqueueUnread(sessionID string, steer mutation.CommandID, message authoring.Message, options authoring.RunOptions) error {
+	return q.store.update(func(c *change) error {
+		q.store.steers.retire(c, sessionID, steer)
+		return q.insert(c, sessionID, AheadOfWaiting, newPrompt(nil, message, options))
 	})
 }
 
-func (q *Queue) Remove(sessionID string, id authoring.QueueEntryID) (authoring.QueueEntry, error) {
-	var removed authoring.QueueEntry
-	if err := q.edit(sessionID, id, func(next []PendingRun, index int) ([]PendingRun, error) {
-		removed = next[index].entry()
-		return slices.Delete(next, index, index+1), nil
-	}); err != nil {
-		return authoring.QueueEntry{}, err
+func (q *Queue) insert(c *change, key string, place QueuePlace, prompt authoring.Prompt) error {
+	waiting := q.store.queues.rows[key]
+	at := len(waiting)
+	if place == AheadOfWaiting {
+		at = q.ahead(waiting)
 	}
-	return removed, nil
+	return q.put(c, key, slices.Insert(slices.Clone(waiting), at, prompt))
 }
 
-func (q *Queue) Move(sessionID string, id authoring.QueueEntryID, offset int) error {
-	return q.edit(sessionID, id, func(next []PendingRun, index int) ([]PendingRun, error) {
-		target := index + offset
-		if offset == 0 || target < firstWaitingPrompt(next) || target >= len(next) {
-			return nil, authoring.ErrMoveUnavailable
-		}
-		return movePrompt(next, index, target), nil
-	})
+func (q *Queue) put(c *change, key string, waiting []authoring.Prompt) error {
+	if len(waiting) == 0 {
+		q.store.queues.remove(c, key)
+		return nil
+	}
+	return q.store.queues.put(c, key, waiting)
 }
 
-func (q *Queue) Promote(sessionID string, id authoring.QueueEntryID) error {
-	return q.edit(sessionID, id, func(next []PendingRun, index int) ([]PendingRun, error) {
-		return movePrompt(next, index, firstWaitingPrompt(next)), nil
-	})
-}
-
-func (q *Queue) edit(sessionID string, id authoring.QueueEntryID, change func([]PendingRun, int) ([]PendingRun, error)) error {
-	q.store.mu.Lock()
-	defer q.store.mu.Unlock()
-	update := q.store.sessionUpdate(sessionID)
-	index, err := waitingIndex(update.runs, id)
-	if err != nil {
-		return err
-	}
-	next, err := change(slices.Clone(update.runs), index)
-	if err != nil {
-		return err
-	}
-	if err := validatePendingRunSequence(sessionID, next); err != nil {
-		return err
-	}
-	update.runs = next
-	return q.store.commitSessions([]sessionUpdate{update})
-}
-
-func waitingIndex(pending []PendingRun, id authoring.QueueEntryID) (int, error) {
-	index := slices.IndexFunc(pending, func(entry PendingRun) bool { return entry.EntryID == id })
-	if index < 0 {
-		return -1, authoring.ErrEntryNotFound
-	}
-	if pending[index].dispatching() {
-		return -1, errEntryDispatching
-	}
-	return index, nil
-}
-
-func firstWaitingPrompt(pending []PendingRun) int {
-	if len(pending) != 0 && pending[0].dispatching() {
+// ahead is the first place that a prompt can take. One that is being prepared
+// has already left the line.
+func (q *Queue) ahead(waiting []authoring.Prompt) int {
+	if len(waiting) != 0 && q.store.claims[waiting[0].ID] == preparingPrompt {
 		return 1
 	}
 	return 0
 }
 
-func movePrompt(pending []PendingRun, from, to int) []PendingRun {
-	entry := pending[from]
-	pending = slices.Delete(pending, from, from+1)
-	return slices.Insert(pending, to, entry)
+func (q *Queue) find(key string, id authoring.PromptID) (int, error) {
+	if start, sent := q.store.starts.rows[key]; sent && start.Prompt.ID == id || q.store.claims[id] == preparingPrompt {
+		return -1, ErrPromptBeingSent
+	}
+	at := slices.IndexFunc(q.store.queues.rows[key], func(prompt authoring.Prompt) bool { return prompt.ID == id })
+	if at < 0 {
+		return -1, ErrPromptNotFound
+	}
+	return at, nil
+}
+
+func (s *Store) setClaim(c *change, id authoring.PromptID, claim promptClaim) {
+	c.then(func() {
+		if claim == unclaimedPrompt {
+			delete(s.claims, id)
+			return
+		}
+		s.claims[id] = claim
+	})
+}
+
+// Hold keeps a prompt from going out until it is released or updated.
+func (q *Queue) Hold(key string, id authoring.PromptID) error {
+	return q.store.update(func(c *change) error {
+		if _, err := q.find(key, id); err != nil {
+			return err
+		}
+		if q.store.claims[id] == editingPrompt {
+			return errors.New("the prompt is already being edited")
+		}
+		q.store.setClaim(c, id, editingPrompt)
+		return nil
+	})
+}
+
+func (q *Queue) Release(key string, id authoring.PromptID) error {
+	return q.store.update(func(c *change) error {
+		if _, err := q.find(key, id); err != nil {
+			return err
+		}
+		q.store.setClaim(c, id, unclaimedPrompt)
+		return nil
+	})
+}
+
+func (q *Queue) Update(key string, id authoring.PromptID, message authoring.Message) error {
+	return q.edit(key, id, func(c *change, waiting []authoring.Prompt, at int) ([]authoring.Prompt, error) {
+		waiting[at].Message = message
+		q.store.setClaim(c, id, unclaimedPrompt)
+		return waiting, nil
+	})
+}
+
+func (q *Queue) Remove(key string, id authoring.PromptID) (authoring.Prompt, error) {
+	var removed authoring.Prompt
+	err := q.edit(key, id, func(c *change, waiting []authoring.Prompt, at int) ([]authoring.Prompt, error) {
+		removed = waiting[at]
+		q.store.setClaim(c, id, unclaimedPrompt)
+		return slices.Delete(waiting, at, at+1), nil
+	})
+	return removed, err
+}
+
+func (q *Queue) Move(key string, id authoring.PromptID, offset int) error {
+	return q.edit(key, id, func(_ *change, waiting []authoring.Prompt, at int) ([]authoring.Prompt, error) {
+		to := at + offset
+		if offset == 0 || to < q.ahead(waiting) || to >= len(waiting) {
+			return nil, ErrMoveUnavailable
+		}
+		return movePrompt(waiting, at, to), nil
+	})
+}
+
+func (q *Queue) Promote(key string, id authoring.PromptID) error {
+	return q.edit(key, id, func(_ *change, waiting []authoring.Prompt, at int) ([]authoring.Prompt, error) {
+		return movePrompt(waiting, at, q.ahead(waiting)), nil
+	})
+}
+
+func movePrompt(waiting []authoring.Prompt, from, to int) []authoring.Prompt {
+	prompt := waiting[from]
+	return slices.Insert(slices.Delete(waiting, from, from+1), to, prompt)
+}
+
+func (q *Queue) edit(key string, id authoring.PromptID, edit func(c *change, waiting []authoring.Prompt, at int) ([]authoring.Prompt, error)) error {
+	return q.store.update(func(c *change) error {
+		at, err := q.find(key, id)
+		if err != nil {
+			return err
+		}
+		waiting, err := edit(c, slices.Clone(q.store.queues.rows[key]), at)
+		if err != nil {
+			return err
+		}
+		return q.put(c, key, waiting)
+	})
 }

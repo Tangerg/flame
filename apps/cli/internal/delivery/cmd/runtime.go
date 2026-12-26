@@ -8,8 +8,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -24,31 +24,24 @@ type RuntimeProfile interface {
 }
 
 type Runtime interface {
-	CommandStore() (*workbench.Store, error)
+	runworkflow.Runtime
 	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
-	RetireCommand(context.Context, protocol.RetireCommandRequest, authoring.CommandID) (*protocol.Retirement, error)
-	PrepareStart(context.Context, authoring.RunStartParameters) (protocol.StartTarget, error)
-	StartRun(context.Context, authoring.StartRun) (protocol.Started, error)
-	RespondRun(context.Context, conversation.RespondRun) (protocol.Responded, error)
-	ObserveSession(context.Context, string) (conversation.Observation, error)
+	RetireCommand(context.Context, protocol.RetireCommandRequest, mutation.CommandID) (*protocol.Retirement, error)
 	RuntimeProfile
 	pluginRuntime
 	Resolve(context.Context, string) (workspace.Workspace, error)
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
-	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
 	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	PreviewFork(context.Context, conversation.ForkSession) (protocol.Preview, error)
-	ForkSession(context.Context, protocol.Preview, authoring.CommandID, mutation.Delivery) (conversation.Session, error)
-	DeleteSession(context.Context, conversation.DeleteSession, mutation.Delivery) error
+	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
+	DeleteSession(context.Context, conversation.DeleteSession) error
+	SettleDeletion(context.Context, string) (bool, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	ListRuns(context.Context, conversation.RunQuery) (conversation.RunPage, error)
-	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 	ListRules(context.Context, string) ([]protocol.Rule, error)
 	RemoveRule(context.Context, protocol.RuleTarget) error
 	GetApprovalMode(context.Context) (protocol.Policy, error)

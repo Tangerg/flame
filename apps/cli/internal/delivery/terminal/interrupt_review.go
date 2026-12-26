@@ -2,11 +2,13 @@ package terminal
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 type interruptReview struct {
+	// decisions can be on their way to the Run, so they are never changed in place.
 	decisions conversation.InterruptDecisions
 	current   int
 	// submissionFailure says why the answers did not reach the Run.
@@ -49,14 +51,14 @@ func newInterruptReview(items []conversation.Interrupt) (*interruptReview, error
 	}
 	decisions := make(conversation.InterruptDecisions, len(items))
 	for index, item := range items {
-		decisions[index].Interrupt = item.Clone()
+		decisions[index].Interrupt = item
 	}
 	return reviewOf(decisions), nil
 }
 
 // answeredReview has every decision, ready to be sent.
 func answeredReview(decisions conversation.InterruptDecisions) *interruptReview {
-	review := reviewOf(decisions.Clone())
+	review := reviewOf(decisions)
 	review.current = len(decisions)
 	return review
 }
@@ -83,7 +85,8 @@ func (i *interruptReview) Accept(answer conversation.Answer) error {
 	if err := decision.Interrupt.Accept(answer); err != nil {
 		return err
 	}
-	i.decisions[i.current].Answer = answer.Clone()
+	i.decisions = slices.Clone(i.decisions)
+	i.decisions[i.current].Answer = answer
 	i.current++
 	return nil
 }

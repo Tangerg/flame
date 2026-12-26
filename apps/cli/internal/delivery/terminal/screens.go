@@ -1,8 +1,6 @@
 package terminal
 
 import (
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -11,12 +9,11 @@ type screenHost struct {
 	tasks  taskRunner
 	reader *readerSurface
 	notices
-	confirm      func(question, action, content string, run func())
-	session      *sessionState
-	stack        *workspaceScene
-	theme        kit.Theme
-	clipboard    program.Clipboard
-	replayPolicy mutation.ReplayPolicy
+	confirm   func(question, action, content string, run func())
+	session   *sessionState
+	stack     *workspaceScene
+	theme     kit.Theme
+	clipboard program.Clipboard
 }
 
 type screens struct {
@@ -33,17 +30,17 @@ type screens struct {
 	plugins     *pluginScreens
 }
 
-func (a *app) screenHost(replayPolicy mutation.ReplayPolicy) screenHost {
+func (a *app) screenHost() screenHost {
 	return screenHost{
 		tasks: a.tasks, reader: a.reader, notices: a.sessions,
 		confirm: a.confirm.ask, session: &a.lifecycle.state,
 		stack: a.stack, theme: a.transcript.theme,
-		clipboard: a.loop.Clipboard(), replayPolicy: replayPolicy,
+		clipboard: a.loop.Clipboard(),
 	}
 }
 
 func (a *app) buildScreens(cfg appConfig) {
-	host := a.screenHost(cfg.replayPolicy)
+	host := a.screenHost()
 	a.screens.options = &runOptionScreens{
 		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
 		observing: a.runs.observing, displayOptions: a.displayOptions, presentOptions: a.presentOptions,
@@ -69,14 +66,11 @@ func (a *app) buildScreens(cfg appConfig) {
 	}
 	a.screens.modelConfig.buildProviderPage()
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
-	a.screens.mcp = &mcpScreens{
-		screenHost: host, service: a.runtime,
-		pendingAuthorizationStarts: make(map[string]mcpAuthorizationStart),
-	}
+	a.screens.mcp = &mcpScreens{screenHost: host, service: a.runtime}
 	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime}
 	a.screens.hooks = &hookScreens{screenHost: host, service: a.runtime}
 	a.screens.tools = &toolScreens{screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule}
-	a.screens.plugins = &pluginScreens{screenHost: host, service: a.runtime, commands: &a.commands, workbench: a.workbench, views: cfg.pluginViews.Views, viewsChanged: func() {
+	a.screens.plugins = &pluginScreens{screenHost: host, service: a.runtime, commands: &a.commands, views: cfg.pluginViews.Views, viewsChanged: func() {
 		a.confirm.withdrawUnavailable()
 		a.registerCommands()
 	}}

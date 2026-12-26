@@ -8,10 +8,10 @@ import (
 	"net/url"
 	"syscall"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -134,14 +134,11 @@ func classifyError(err error) error {
 		{protocol.ErrSessionBusy, conversation.ErrSessionBusy},
 		{protocol.ErrSourceChanged, conversation.ErrPluginChanged},
 		{protocol.ErrVersionConflict, conversation.ErrRevisionConflict},
-		{protocol.ErrCommandProcessing, conversation.ErrCommandInProgress},
-		{protocol.ErrDispatchUnconfirmed, authoring.ErrCommandOutcomeUnknown},
-		{protocol.ErrKeyConflict, conversation.ErrCommandConflict},
-		{protocol.ErrScopeMismatch, conversation.ErrCommandStoreMismatch},
+		{protocol.ErrCommandProcessing, mutation.ErrInProgress},
+		{protocol.ErrKeyConflict, mutation.ErrConflict},
 		{protocol.ErrCapabilityUnavailable, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrRevisionMismatch, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrVcsUnavailable, workspace.ErrVersionControlUnavailable},
-		{runtimeclient.ErrClosed, authoring.ErrCommandNotDispatched},
 		{runtimeclient.ErrSessionGap, conversation.ErrSessionGap},
 		{runtimeclient.ErrDisconnected, conversation.ErrDisconnected},
 		{protocol.ErrInvalidResponse, conversation.ErrIncompatibleRuntime},
@@ -151,17 +148,20 @@ func classifyError(err error) error {
 			break
 		}
 	}
-	// HTTP admission describes this attempt, never the outcome retained under an
-	// earlier command identity. Only an operation acknowledgement can settle it.
-	_, transportFailure := errors.AsType[*runtimeclient.TransportError](err)
-	if errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || transportFailure {
-		kind = errors.Join(kind, authoring.ErrCommandOutcomeUnknown)
-	}
 	problem := reportedProblem(err)
 	if kind == nil && problem == nil {
 		return err
 	}
 	return projectedError{kind: kind, source: err, problem: problem}
+}
+
+// attemptError also tells whether nothing can have come of a failed attempt.
+func attemptError(err error) error {
+	classified := classifyError(err)
+	if err == nil || runtimeclient.Dispatched(err) {
+		return classified
+	}
+	return mutation.NotDispatched(classified)
 }
 
 func reportedProblem(err error) *protocol.FailureData {

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -277,7 +277,7 @@ func startTerminalService(t *testing.T, workspace, providerURL string, executabl
 
 func connectTerminal(t *testing.T, remote runtimeclient.RemoteConfig, workspace string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
-	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenJournal: localstate.Root(t.TempDir()).OpenJournal})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)

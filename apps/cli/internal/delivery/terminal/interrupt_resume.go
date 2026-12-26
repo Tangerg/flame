@@ -8,35 +8,28 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 )
 
-func (review *interruptReview) pending(source *conversation.Conversation, runID string, policy mutation.ReplayPolicy) (workbench.PendingResume, error) {
+// answers are the decisions of a review that the Run still waits for.
+func (review *interruptReview) answers(source *conversation.Conversation, runID string) (conversation.InterruptDecisions, error) {
 	if !review.completed() {
-		return workbench.PendingResume{}, errors.New("interrupt review is incomplete")
+		return nil, errors.New("interrupt review is incomplete")
 	}
 	if err := source.ValidateInterruptReview(runID, review.decisions.Interrupts()); err != nil {
-		return workbench.PendingResume{}, fmt.Errorf("resume blocked: %w", err)
+		return nil, fmt.Errorf("resume blocked: %w", err)
 	}
-	guard, err := policy.NewGuard()
-	if err != nil {
-		return workbench.PendingResume{}, fmt.Errorf("resume blocked: %w", err)
-	}
-	return workbench.PendingResume{
-		CommandID: mutation.NewCommandID(), RunID: runID,
-		Decisions: review.decisions.Clone(), Replay: guard,
-	}, nil
+	return review.decisions, nil
 }
 
 func (r *runs) resumeInterrupts(review *interruptReview) {
-	pending, err := review.pending(r.conversation(), r.conversation().RunID(), r.replayPolicy)
+	id, command := r.session.current.ID, r.runtime.NewCommand()
+	decisions, err := review.answers(r.conversation(), r.conversation().RunID())
 	if err == nil {
-		err = r.workbench.StagePendingResume(r.session.current.ID, pending)
+		err = r.workbench.StageAnswers(id, command, decisions)
 	}
 	if err != nil {
 		r.reopenReview(review, "Not sent: "+err.Error())
@@ -46,26 +39,31 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 	r.prompts.restoreDraftFocus()
 	r.transcript().showAnswered()
 	r.status.active(statusWorking)
-	r.followOpening(r.session.current.ID, func(ctx context.Context) (runworkflow.Opening, error) {
-		return runworkflow.OpenPendingResume(ctx, r.runtime, r.workbench, pending, r.replayPolicy)
-	}, streamOpeningObserver{
-		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
-			r.prompts.release()
-			r.settleAcknowledgedResume(pending.CommandID)
-			if r.execution.conversation.RunID() != opened.RootRunID {
-				r.followRecoveredSession()
-				return rejectOpenedStream
-			}
-			return followOpenedStream
+	r.followOpening(id, streamOpening{
+		send: func(ctx context.Context) (runworkflow.Admission, error) {
+			return runworkflow.Answer(ctx, r.runtime, command, decisions)
 		},
-		rejected: func(failure error) error {
-			r.settleAcknowledgedResume(pending.CommandID)
-			if errors.Is(failure, conversation.ErrOpeningRetired) {
-				r.prompts.release()
-				r.sessions.refreshInvalidatedSession(refreshAfterChange)
-				return nil
+		accepted: func(admitted runworkflow.Admission) {
+			r.prompts.release()
+			r.settleAnswers(command.ID)
+			if r.execution.conversation.RunID() != admitted.RootRunID {
+				r.followRecoveredSession()
 			}
-			r.reopenReview(review, "Not sent: "+failure.Error())
+		},
+		retired: func() error {
+			r.prompts.release()
+			r.settleAnswers(command.ID)
+			r.sessions.refreshInvalidatedSession(refreshAfterChange)
+			return nil
+		},
+		// Giving them again is safe, because the Run takes only one set.
+		rejected: func(failure error) error {
+			r.settleAnswers(command.ID)
+			reason := "Not sent: "
+			if errors.Is(failure, mutation.ErrOutcomeUnknown) {
+				reason = "It is not known whether they arrived: "
+			}
+			r.reopenReview(review, reason+failure.Error())
 			return nil
 		},
 	})
@@ -87,24 +85,13 @@ func (r *runs) reopenReview(review *interruptReview, reason string) {
 	r.sessions.refreshInvalidatedSession(refreshAfterChange)
 }
 
-func (r *runs) settleAcknowledgedResume(commandID authoring.CommandID) {
-	if err := r.retireAcknowledgedResume(commandID); err != nil {
-		r.report(workbenchResumeOutbox, err)
-		r.retryAuthoringSettlement(
-			resumeSettlementOperation,
-			func() error { return r.retireAcknowledgedResume(commandID) },
-			func() { r.report(workbenchResumeOutbox, nil) },
-		)
-		return
+func (r *runs) settleAnswers(id mutation.CommandID) {
+	retire := func() error { return r.workbench.RetireAnswers(r.session.current.ID, id) }
+	err := retire()
+	r.report(workbenchResumeOutbox, err)
+	if err != nil {
+		r.retryAuthoringSettlement(resumeSettlementOperation, retire, func() { r.report(workbenchResumeOutbox, nil) })
 	}
-	r.report(workbenchResumeOutbox, nil)
-}
-
-func (r *runs) retireAcknowledgedResume(commandID authoring.CommandID) error {
-	if _, ok := r.workbench.PendingResume(r.session.current.ID); !ok {
-		return nil
-	}
-	return r.workbench.RetirePendingResume(r.session.current.ID, commandID)
 }
 
 func (r *runs) abortRun(reason string) {
@@ -115,9 +102,10 @@ func (r *runs) abortRun(reason string) {
 }
 
 func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
-	if pending, ok := r.workbench.PendingResume(r.session.current.ID); ok &&
-		pending.RunID == r.execution.conversation.RunID() && conversation.InterruptsEqual(pending.Decisions.Interrupts(), interrupts) {
-		return
+	if pending, found := r.workbench.PendingAnswers(r.session.current.ID); found {
+		if _, given := pending.Decisions(interrupts); given {
+			return
+		}
 	}
 	if r.prompts.open(interrupts) {
 		r.link.raiseAttention(interruptAttention(interrupts))

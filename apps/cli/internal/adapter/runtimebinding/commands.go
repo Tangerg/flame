@@ -2,74 +2,95 @@ package runtimebinding
 
 import (
 	"context"
-	"errors"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) deliver[T any](ctx context.Context, mode mutation.Delivery, method string, options protocol.CommandOptions, submit func() (*T, error)) (*T, error) {
-	switch mode {
-	case mutation.Initial:
-	case mutation.Resume, mutation.ObserveOnly, mutation.RetireIfAbsent:
-		value, absent, err := r.lookup[T](ctx, method, options)
-		if !absent {
-			return value, err
-		}
-		switch mode {
-		case mutation.ObserveOnly:
-			return nil, authoring.ErrCommandOutcomeUnknown
-		case mutation.RetireIfAbsent:
-			_, err := r.RetireCommand(ctx, protocol.RetireCommandRequest{Key: options.IdempotencyKey}, mutation.NewCommandID())
-			if err != nil {
-				return nil, errors.Join(authoring.ErrCommandOutcomeUnknown, err)
-			}
-			return nil, protocol.WithRegistration(protocol.ProjectError(protocol.ErrCommandRetired), true)
-		}
-	default:
-		return nil, authoring.ErrCommandNotDispatched
+func (r *Connection) GetCommand(ctx context.Context, query protocol.GetCommandRequest) (protocol.CommandLookup, error) {
+	result, err := r.client.GetCommand(ctx, query)
+	if err != nil {
+		return protocol.CommandLookup{}, classifyError(err)
 	}
-	value, err := submit()
-	if err == nil {
-		return value, nil
+	if result == nil || result.Key != query.Key {
+		return protocol.CommandLookup{}, runtimeContractViolation("command lookup returned the wrong key")
 	}
-	err = classifyError(err)
-	if _, accepted := errors.AsType[*protocol.CommandError](err); accepted || errors.Is(err, authoring.ErrCommandNotDispatched) {
-		return nil, err
-	}
-	if failure, ok := errors.AsType[protocol.Failure](err); ok && failure.Recorded() {
-		return nil, err
-	}
-	if mutation.AcknowledgementUncertain(err) && ctx.Err() == nil && !errors.Is(err, protocol.ErrKeyConflict) && !errors.Is(err, protocol.ErrScopeMismatch) {
-		recovered, absent, lookupErr := r.lookup[T](ctx, method, options)
-		if !absent {
-			return recovered, lookupErr
-		}
-	}
-	if mode == mutation.Resume {
-		return nil, errors.Join(authoring.ErrCommandOutcomeUnknown, err)
-	}
-	return nil, err
+	return *result, nil
 }
 
-// Only a verified absence may authorize an explicit same-intent retry.
-// A lookup refusal or a missing body says nothing about the original write.
-func (r *Connection) lookup[T any](ctx context.Context, method string, options protocol.CommandOptions) (value *T, absent bool, err error) {
-	key := options.IdempotencyKey
-	evidence, err := r.GetCommand(ctx, protocol.GetCommandRequest{Key: key})
+func (r *Connection) RetireCommand(ctx context.Context, request protocol.RetireCommandRequest, id mutation.CommandID) (*protocol.Retirement, error) {
+	value, err := r.client.RetireCommand(ctx, request, r.commandOptions(id))
 	if err != nil {
-		return nil, false, errors.Join(authoring.ErrCommandOutcomeUnknown, err)
+		return nil, classifyError(err)
 	}
-	if evidence.State == protocol.LookupAbsent {
-		return nil, true, nil
+	if value == nil || value.Key != request.Key {
+		return nil, runtimeContractViolation("retire command returned a different decision")
 	}
-	value, err = evidence.Result[T](options.IdempotencyNamespace, method, key)
-	if err == nil {
-		return value, false, nil
+	return value, nil
+}
+
+func (r *Connection) commandOptions(id mutation.CommandID) protocol.CommandOptions {
+	return protocol.CommandOptions{IdempotencyKey: string(id), IdempotencyNamespace: r.policy.Scope()}
+}
+
+// delivery learns the result of a command from the answer to its request or
+// from the Runtime's record of it. Whatever send returns without an answer
+// tells whether the request left, so a check of the answer belongs in Reading.
+func (r *Connection) delivery[T any](
+	send func(context.Context, protocol.CommandOptions) (T, error),
+	recorded func(record protocol.CommandLookup, scope, key string) (T, error),
+) mutation.Delivery[T] {
+	return mutation.Delivery[T]{
+		Settlement: mutation.Settlement[T]{Ledger: r, Policy: r.policy, Recorded: func(id mutation.CommandID, record protocol.CommandLookup) (T, error) {
+			result, err := recorded(record, r.policy.Scope(), string(id))
+			return result, classifyError(err)
+		}},
+		Send: func(ctx context.Context, id mutation.CommandID) (T, error) {
+			result, err := send(ctx, r.commandOptions(id))
+			return result, attemptError(err)
+		},
 	}
-	if failure, ok := errors.AsType[protocol.Failure](err); ok && failure.Recorded() {
-		return nil, false, classifyError(err)
+}
+
+func resultOf[T any](method string) func(protocol.CommandLookup, string, string) (*T, error) {
+	return func(record protocol.CommandLookup, scope, key string) (*T, error) {
+		return record.Result[T](scope, method, key)
 	}
-	return nil, false, errors.Join(authoring.ErrCommandOutcomeUnknown, classifyError(err))
+}
+
+func (r *Connection) command[Request, T any](method string, request Request, send func(context.Context, Request, protocol.CommandOptions) (*T, error)) mutation.Delivery[*T] {
+	return r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*T, error) {
+		if err := protocol.ValidateWireTree(request); err != nil {
+			return nil, err
+		}
+		return send(ctx, request, options)
+	}, resultOf[T](method))
+}
+
+func (r *Connection) carryOut[T any](ctx context.Context, write journal.Write, delivery mutation.Delivery[T]) (T, error) {
+	commands, err := r.Journal()
+	if err != nil {
+		var none T
+		return none, err
+	}
+	return commands.Submit(ctx, write, delivery)
+}
+
+// ask is for a command that changes nothing, so each one asks anew. Nothing has
+// to know how one ended whose answer is missing.
+func (r *Connection) ask[Request, T any](ctx context.Context, method string, request Request, send func(context.Context, Request, protocol.CommandOptions) (*T, error)) (*T, error) {
+	return r.command(method, request, send).Begin(ctx, r.policy.NewCommand())
+}
+
+// submit creates something, or does what is done once and for all. The same
+// request without an answer is the same action.
+func (r *Connection) submit[Request, T any](ctx context.Context, method string, request Request, send func(context.Context, Request, protocol.CommandOptions) (*T, error)) (*T, error) {
+	return r.carryOut(ctx, journal.Write{Method: method, Action: request}, r.command(method, request, send))
+}
+
+// change gives the subject another state. An earlier change of it without an
+// answer comes to its end first.
+func (r *Connection) change[Request, T any](ctx context.Context, method string, subject any, request Request, send func(context.Context, Request, protocol.CommandOptions) (*T, error)) (*T, error) {
+	return r.carryOut(ctx, journal.Write{Method: method, Action: subject, Request: request}, r.command(method, request, send))
 }

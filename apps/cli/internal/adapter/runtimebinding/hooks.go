@@ -23,11 +23,11 @@ func (r *Connection) RepositoryTrust(ctx context.Context, workspaceID string) (w
 }
 
 func (r *Connection) SetRepositoryTrust(ctx context.Context, current workspace.RepositoryHookTrust, trusted bool) error {
-	result, err := r.submit(ctx, "hooks.setTrust", protocol.SetHookTrustRequest{
+	result, err := r.change(ctx, "hooks.setTrust", current.WorkspaceID, protocol.SetHookTrustRequest{
 		WorkspaceID: current.WorkspaceID, Version: current.Version, Trusted: trusted,
 	}, r.client.SetHookTrust)
 	if err != nil {
-		return classifyError(err)
+		return err
 	}
 	if result == nil || result.Trusted != trusted || result.Version == current.Version {
 		return runtimeContractViolation("trust response did not acknowledge the reviewed repository")

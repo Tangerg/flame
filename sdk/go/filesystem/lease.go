@@ -3,7 +3,6 @@ package filesystem
 import (
 	"context"
 	"errors"
-	"os"
 	"time"
 
 	"github.com/Tangerg/frame/sdk/go"
@@ -17,9 +16,8 @@ const leaseRetryInterval = time.Millisecond
 // Lease is the right to use a directory. It counts among the programs that ask
 // for one and ends with the program that has it.
 type Lease struct {
-	location  Location
-	directory os.FileInfo
-	release   func() error
+	location Location
+	release  func() error
 }
 
 // Lease waits until [Location.TryLease] gets the directory.
@@ -43,15 +41,6 @@ func (l Location) Lease(ctx context.Context) (*Lease, error) {
 
 // Verify fails with [ErrChanged] once the directory is not at its location any
 // more.
-func (l *Lease) Verify() error {
-	current, err := l.location.Stat()
-	if err != nil {
-		return lost(err)
-	}
-	if !os.SameFile(l.directory, current) {
-		return ErrChanged
-	}
-	return nil
-}
+func (l *Lease) Verify() error { return l.location.Verify() }
 
 func (l *Lease) Release() error { return l.release() }

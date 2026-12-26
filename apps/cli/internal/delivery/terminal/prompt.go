@@ -830,7 +830,7 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	case !empty:
 		action(sendPrompt, "send")
 	case !parked && !actions.preparing && !actions.due:
-		if _, ok := p.queue.snapshot.Next(); ok {
+		if _, ok := p.queue.prompts.Next(); ok {
 			action(sendPrompt, "send now")
 		}
 	}
@@ -855,7 +855,7 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	}
 	switch {
 	case command:
-	case empty && len(p.queue.snapshot.Waiting()) > 0 && p.queueHidden():
+	case empty && len(p.queue.prompts.Waiting) > 0 && p.queueHidden():
 		action(manageQueue, "queue")
 	case parked:
 	case !empty && actions.active && actions.canSteer:

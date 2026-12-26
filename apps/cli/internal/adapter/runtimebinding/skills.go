@@ -67,17 +67,17 @@ func (r *Connection) SetSkillState(ctx context.Context, name string, state proto
 		if row.Name != name {
 			continue
 		}
-		_, err := r.submit(ctx, "skills.setState", protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, State: state}, r.client.SetSkillState)
-		return classifyError(err)
+		_, err := r.change(ctx, "skills.setState", row.ID, protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, State: state}, r.client.SetSkillState)
+		return err
 	}
 	return conversation.ErrNotFound
 }
 
 func (r *Connection) ReviewSkill(ctx context.Context, proposal protocol.SkillProposal, decision protocol.SkillDecision) (protocol.Publication, error) {
 	request := protocol.ReviewSkillRequest{WorkspaceID: proposal.WorkspaceID, ProposalID: proposal.ID, Version: proposal.Version, Digest: proposal.Digest, Author: proposal.Author, Decision: decision}
-	result, err := r.submit(ctx, "skills.review", request, r.client.ReviewSkill)
+	result, err := r.change(ctx, "skills.review", proposal.ID, request, r.client.ReviewSkill)
 	if err != nil {
-		return protocol.Publication{}, classifyError(err)
+		return protocol.Publication{}, err
 	}
 	if result == nil || result.ProposalID != proposal.ID {
 		return protocol.Publication{}, runtimeContractViolation("review returned a different proposal")

@@ -2,47 +2,69 @@ package main
 
 import (
 	"errors"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func dispatchTarget(sessionID string) protocol.StartTarget {
-	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: sessionID, HistoryID: "history_" + sessionID, Condition: "observed-start-condition"}
+func openPersistentWorkbench(t *testing.T, directory string) *workbench.Store {
+	t.Helper()
+	store, err := localstate.Root(directory).OpenWorkbench(settings.Runtime{Endpoint: "http://127.0.0.1:1"}, "workbench-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return store
 }
 
-func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
+func enqueuePrompt(t *testing.T, queue *workbench.Queue, sessionID string, message authoring.Message) authoring.PromptID {
+	t.Helper()
+	id, err := queue.Enqueue(sessionID, message, authoring.RunOptions{}, workbench.BehindWaiting)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func stagePrompt(t *testing.T, queue *workbench.Queue, sessionID string, id authoring.PromptID, attachments ...protocol.InputBlock) {
+	t.Helper()
+	if prompt, offered := queue.BeginDispatch(sessionID); !offered || prompt.ID != id {
+		t.Fatalf("queue offered %+v, %t, want prompt %s", prompt, offered, id)
+	}
+	target := protocol.StartTarget{Kind: protocol.StartExisting, SessionID: sessionID, HistoryID: "history_" + sessionID, Condition: "observed-start-condition"}
+	if _, err := queue.StageStart(sessionID, id, retainedCommand(), target, attachments); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func retainedCommand() mutation.Command {
+	return mutation.Command{ID: mutation.NewCommandID(), Until: time.Unix(4_000, 0).UTC()}
+}
+
+func TestWorkbenchSettlesASentPromptWhileItsHistoryIsFull(t *testing.T) {
 	const (
 		sessionID       = "ses_01"
 		retainedPrompts = 15
-		quotedTextBytes = 512 << 10
+		promptBytes     = 1 << 20
 	)
 	directory := t.TempDir()
-	open := func() *workbench.Store {
-		t.Helper()
-		store, err := workbenchdb.OpenDirectory(directory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := store.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		return store
-	}
-	store := open()
-	quoted := strings.Repeat("\"", quotedTextBytes)
+	store := openPersistentWorkbench(t, directory)
 	prompt := func(index int) authoring.Message {
-		return authoring.Message{Text: strconv.Itoa(index) + ": " + quoted}
+		return authoring.Message{Text: strconv.Itoa(index) + ": " + strings.Repeat("\"", promptBytes)}
 	}
 	for i := range retainedPrompts {
 		if err := store.MoveDraftToHistory(sessionID, prompt(i)); err != nil {
@@ -50,169 +72,94 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 		}
 	}
 	queue := store.Queue()
-	message := prompt(retainedPrompts)
-	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, message, authoring.RunOptions{}, workbench.BehindWaiting)
-	if err != nil {
-		t.Fatal(err)
-	}
-	next, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "next prompt"}, authoring.RunOptions{}, workbench.BehindWaiting)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if head, ok := queue.BeginDispatch(sessionID); !ok || head.Command.CommandID != first.CommandID {
-		t.Fatal("queue did not dispatch the oldest prompt")
-	}
-	input, err := store.PrepareAttachments(t.Context(), message, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	replay, err := authoring.NewProtectedGuard("original-store", time.Unix(4_000, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := queue.PrepareDispatch(sessionID, first.CommandID, dispatchTarget(sessionID), replay, input); err != nil {
-		t.Fatal(err)
-	}
-	if retired, err := queue.SettleDispatch(sessionID, first.CommandID); err != nil || !retired {
-		t.Fatalf("acknowledged prompt retirement = %t, %v", retired, err)
-	}
-	savedDraft := authoring.Message{Text: "still editing"}
-	if err := store.SaveDraft(sessionID, workbench.Draft{Message: savedDraft}); err != nil {
-		t.Fatal(err)
-	}
-	pasted := authoring.Message{Text: strings.Repeat("x", workbench.MaxStateRecordBytes)}
-	if err := store.MoveDraftToHistory(sessionID, pasted); err == nil {
-		t.Fatal("cleared a draft that could not fit in history")
+	sent := enqueuePrompt(t, queue, sessionID, prompt(retainedPrompts))
+	next := enqueuePrompt(t, queue, sessionID, authoring.Message{Text: "next prompt"})
+	stagePrompt(t, queue, sessionID, sent)
+	if settled, err := queue.Settle(sessionID, sent); err != nil || !settled {
+		t.Fatalf("acknowledged prompt = %t, %v", settled, err)
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	reopened := open()
-	if draft, ok := reopened.Draft(sessionID); !ok || !draft.Message.Equal(savedDraft) {
-		t.Fatal("failed history move lost the saved draft")
+	store = openPersistentWorkbench(t, directory)
+	history := store.History()
+	if len(history) != retainedPrompts || !history[0].Equal(prompt(1)) || !history[len(history)-1].Equal(prompt(retainedPrompts)) {
+		t.Fatalf("reopened history has %d prompts and did not retain the newest ones", len(history))
 	}
-	history := reopened.History()
-	if len(history) != retainedPrompts || !history[0].Equal(prompt(1)) || !history[len(history)-1].Equal(message) {
-		t.Fatalf("reopened history has %d prompts and did not retain the newest entries", len(history))
+	queue = store.Queue()
+	if settled, err := queue.Settle(sessionID, sent); err != nil || settled {
+		t.Fatalf("repeated acknowledgement = %t, %v", settled, err)
 	}
-	queue = reopened.Queue()
-	if retired, err := queue.SettleDispatch(sessionID, first.CommandID); err != nil || retired {
-		t.Fatalf("repeated acknowledgement = %t, %v", retired, err)
-	}
-	if head, ok := queue.BeginDispatch(sessionID); !ok || head.Command.CommandID != next.CommandID {
-		t.Fatal("acknowledged prompt still blocks the next queued prompt")
+	if prompt, offered := queue.BeginDispatch(sessionID); !offered || prompt.ID != next {
+		t.Fatal("the acknowledged prompt still blocks the next one")
 	}
 }
 
-func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
+func TestWorkbenchQueueSurvivesReopening(t *testing.T) {
 	const sessionID = "ses_01"
 	directory := t.TempDir()
-	openQueue := func() (*workbench.Store, *workbench.Queue) {
+	reopen := func(store *workbench.Store) (*workbench.Store, *workbench.Queue) {
 		t.Helper()
-		store, err := workbenchdb.OpenDirectory(directory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
+		if store != nil {
 			if err := store.Close(); err != nil {
-				t.Error(err)
+				t.Fatal(err)
 			}
-		})
+		}
+		store = openPersistentWorkbench(t, directory)
 		return store, store.Queue()
 	}
-	store, queue := openQueue()
-	first, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "first"}, authoring.RunOptions{}, workbench.BehindWaiting)
-	if err != nil {
+	store, queue := reopen(nil)
+	first := enqueuePrompt(t, queue, sessionID, authoring.Message{Text: "first"})
+	file := authoring.Attachment{
+		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"), Kind: protocol.InputAttachment, MimeType: "text/plain", Size: 3,
+	}
+	message := authoring.Message{Text: "second", Attachments: []authoring.PlacedAttachment{{Attachment: file, Offset: len("second")}}}
+	second := enqueuePrompt(t, queue, sessionID, message)
+	if err := queue.Promote(sessionID, second); err != nil {
 		t.Fatal(err)
 	}
-	second, err := queue.EnqueueCommand(mutation.NewCommandID(), sessionID, authoring.Message{Text: "second"}, authoring.RunOptions{}, workbench.BehindWaiting)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := queue.Promote(sessionID, second.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := queue.Hold(sessionID, first.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopenedStore, reopened := openQueue()
-	entries := reopened.Snapshot(sessionID).Entries
-	if len(entries) != 2 || entries[0].ID != second.ID || entries[1].ID != first.ID {
-		t.Fatalf("reopened entries = %+v, want %s then %s", entries, second.ID, first.ID)
-	}
-	if entries[1].Held {
-		t.Fatal("the previous terminal's editing claim survived reopening")
-	}
-	head, started := reopened.BeginDispatch(sessionID)
-	if !started || head.Command.CommandID != second.CommandID || head.Command.Message.Text != second.Message.Text {
-		t.Fatalf("reopened queue offered %+v, %t, want %+v", head, started, second)
-	}
-
-	prepared, err := reopenedStore.PrepareAttachments(t.Context(), head.Command.Message, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	replay, err := authoring.NewProtectedGuard("original-store", time.Unix(4_000, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := reopened.PrepareDispatch(sessionID, head.Command.CommandID, dispatchTarget(sessionID), replay, prepared); err != nil {
-		t.Fatal(err)
-	}
-	canceled, err := reopened.StageCancellation(sessionID, head.Command.CommandID, replay)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected, err := reopenedStore.ReplayStart(sessionID, canceled.Command.CommandID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := reopenedStore.Close(); err != nil {
+	if err := queue.Hold(sessionID, first); err != nil {
 		t.Fatal(err)
 	}
 
-	recoveredStore, recovered := openQueue()
-	recovered.ReleasePreparation(sessionID)
-	pending, found := recovered.Head(sessionID)
-	if !found || pending.Dispatch == nil || pending.Dispatch.Replay != replay ||
-		pending.Cancellation() == nil || *pending.Cancellation() != *canceled.Cancellation() {
-		t.Fatalf("recovered dispatch = %+v, want original cancellation %v", pending, canceled.Cancellation())
+	store, queue = reopen(store)
+	waiting := queue.View(sessionID).Waiting
+	if len(waiting) != 2 || waiting[0].ID != second || waiting[1].ID != first {
+		t.Fatalf("reopened queue = %+v, want %s then %s", waiting, second, first)
 	}
-	original, err := recoveredStore.ReplayStart(sessionID, pending.Command.CommandID)
-	if err != nil || !reflect.DeepEqual(original, expected) {
-		t.Fatalf("replay = %+v, %v, want %+v", original, err, expected)
+	if waiting[1].Held {
+		t.Fatal("the previous terminal still holds a prompt for editing")
 	}
-	if _, started := recovered.BeginDispatch(sessionID); started {
-		t.Fatal("another prompt bypassed the unsettled cancellation")
+	stagePrompt(t, queue, sessionID, second, protocol.InputBlock{Kind: protocol.InputAttachment, Ref: "content_log", SHA256: protocol.ContentDigest([]byte("log"))})
+	sent, err := queue.StageCancellation(sessionID, retainedCommand())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := recovered.SettleDispatch(sessionID, second.CommandID); !errors.Is(err, workbench.ErrDispatchCanceling) {
-		t.Fatalf("start acknowledgement settled a cancellation: %v", err)
+
+	store, queue = reopen(store)
+	if recovered, found := queue.PendingStart(sessionID); !found || !reflect.DeepEqual(recovered, sent) {
+		t.Fatalf("recovered start = %+v, want %+v", recovered, sent)
 	}
-	if retired, err := recovered.Retire(sessionID, second.CommandID); err != nil || !retired {
-		t.Fatalf("cancellation retirement = %t, %v", retired, err)
+	if prompt, offered := queue.BeginDispatch(sessionID); offered {
+		t.Fatalf("%s went out ahead of an unsettled cancellation", prompt.ID)
+	}
+	if _, err := queue.Settle(sessionID, second); !errors.Is(err, workbench.ErrAwaitingCancellation) {
+		t.Fatalf("the start settled a canceled prompt: %v", err)
+	}
+	if retired, err := queue.Retire(sessionID, second); err != nil || !retired {
+		t.Fatalf("canceled prompt = %t, %v", retired, err)
 	}
 	edited := authoring.Message{Text: "edited first prompt"}
-	if err := recovered.Update(sessionID, first.ID, edited); err != nil {
+	if err := queue.Update(sessionID, first, edited); err != nil {
 		t.Fatal(err)
 	}
-	waiting := recovered.Snapshot(sessionID).Entries
-	if len(waiting) != 1 || waiting[0].ID != first.ID ||
-		waiting[0].CommandID == first.CommandID || !waiting[0].Message.Equal(edited) {
-		t.Fatalf("edited queue = %+v", waiting)
+
+	store, queue = reopen(store)
+	if history := store.History(); len(history) != 1 || !history[0].Equal(message) {
+		t.Fatalf("reopened history = %+v, want the canceled prompt", history)
 	}
-	if err := recoveredStore.Close(); err != nil {
-		t.Fatal(err)
-	}
-	settledStore, settled := openQueue()
-	history := settledStore.History()
-	if len(history) != 1 || !history[0].Equal(second.Message) {
-		t.Fatalf("reopened history = %+v, want the retired prompt", history)
-	}
-	if entries := settled.Snapshot(sessionID).Entries; len(entries) != 1 || !entries[0].Message.Equal(edited) {
-		t.Fatalf("reopened queue = %+v, want only the remaining prompt", entries)
+	if view := queue.View(sessionID); view.Sending != nil || len(view.Waiting) != 1 || view.Waiting[0].ID != first || !view.Waiting[0].Message.Equal(edited) {
+		t.Fatalf("reopened queue = %+v, want only the edited prompt under its old identity", view)
 	}
 }

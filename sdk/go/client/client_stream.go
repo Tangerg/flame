@@ -2,7 +2,7 @@ package client
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"reflect"
@@ -42,7 +42,7 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 	return func(yield func(any, error) bool) {
 		fail := func(err error) {
 			if eventType == reflect.TypeFor[protocol.PluginStreamEvent]() && operation == commandOperation {
-				err = errors.Join(ErrAcknowledgementUnknown, err)
+				err = fmt.Errorf("%w: %w", ErrAcknowledgementUnknown, err)
 			}
 			yield(nil, err)
 		}

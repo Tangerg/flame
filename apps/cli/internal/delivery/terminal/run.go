@@ -7,11 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/sideload"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -22,13 +20,14 @@ import (
 )
 
 type Config struct {
-	Runtime        Runtime
-	Dashboard      bool
-	ClientVersion  string
-	SessionID      string
-	Workspace      string
-	InitialPrompt  string
-	Settings       settings.Config
+	Runtime       Runtime
+	Dashboard     bool
+	ClientVersion string
+	SessionID     string
+	Workspace     string
+	InitialPrompt string
+	Settings      settings.Config
+	// OpenWorkbench gives the terminal a store of its own.
 	OpenWorkbench  func() (*workbench.Store, error)
 	LocalDirectory LocalDirectory
 }
@@ -105,7 +104,7 @@ func startApp(
 		return nil, fmt.Errorf("activate session authoring state: %w", err)
 	}
 	active, err := newApp(loop, appConfig{
-		context: ctx, runtime: cfg.Runtime, replayPolicy: prepared.replayPolicy,
+		context: ctx, runtime: cfg.Runtime,
 		pluginViews: prepared.pluginViews,
 		snapshot:    prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
 		pluginHost: extensionHost, pluginIssues: pluginIssues,
@@ -124,7 +123,7 @@ func startApp(
 	notices := append(prepared.opened.unconfirmed,
 		rollbackNotice,
 		unloadedPluginsNotice(results, pluginIssues),
-		pendingInstalledCommandsNotice(prepared.workbench),
+		unconfirmedPluginCallsNotice(cfg.Runtime),
 	)
 	for _, problem := range prepared.pluginViews.Problems {
 		notices = append(notices, problem.Error())
@@ -136,24 +135,26 @@ func startApp(
 	return active, nil
 }
 
-func pendingInstalledCommandsNotice(store *workbench.Store) string {
-	commands := store.PendingInstalledCommands()
-	if len(commands) == 0 {
+func unconfirmedPluginCallsNotice(service Plugins) string {
+	calls, err := unconfirmedPluginCalls(service)
+	switch {
+	case err != nil:
+		return err.Error()
+	case len(calls) == 0:
 		return ""
 	}
-	intents := make([]string, 0, len(commands))
-	for _, command := range commands {
-		intents = append(intents, "/plugins check "+string(command.CommandID))
+	checks := make([]string, 0, len(calls))
+	for _, call := range calls {
+		checks = append(checks, checkPluginCall(call.ID))
 	}
-	return "unconfirmed plugin commands · " + strings.Join(intents, ", ")
+	return "unconfirmed plugin commands · " + strings.Join(checks, ", ")
 }
 
 type preparedSession struct {
-	opened       openedSession
-	replayPolicy mutation.ReplayPolicy
-	keyBindings  keyBindings
-	settings     settings.Config
-	pluginViews  pluginview.ViewCatalog
+	opened      openedSession
+	keyBindings keyBindings
+	settings    settings.Config
+	pluginViews pluginview.ViewCatalog
 
 	options   flameauthoring.RunOptions
 	workbench *workbench.Store
@@ -165,18 +166,11 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 	if err != nil {
 		return preparedSession{}, err
 	}
-	replayPolicy, err := mutation.NewReplayPolicy(cfg.Runtime.Discovery().ServerCapabilities, time.Now)
-	if err != nil {
-		return preparedSession{}, fmt.Errorf("session command replay policy: %w", err)
-	}
 	authoring, err := cfg.OpenWorkbench()
 	if err != nil {
 		return preparedSession{}, err
 	}
-	if authoring == nil {
-		return preparedSession{}, errors.New("session: workbench factory returned no authoring store")
-	}
-	prepared, err := openPreparedSession(ctx, cfg, configured, bindings, authoring, replayPolicy)
+	prepared, err := openPreparedSession(ctx, cfg, configured, bindings, authoring)
 	if err != nil {
 		return preparedSession{}, errors.Join(err, authoring.Close())
 	}
@@ -204,13 +198,12 @@ func openPreparedSession(
 	configured settings.Config,
 	bindings keyBindings,
 	authoring *workbench.Store,
-	replayPolicy mutation.ReplayPolicy,
 ) (preparedSession, error) {
 	options, err := configured.RunOptions()
 	if err != nil {
 		return preparedSession{}, fmt.Errorf("session run options: %w", err)
 	}
-	opened, err := openTerminalSession(ctx, cfg.Runtime, authoring, replayPolicy, cfg.SessionID, cfg.Workspace)
+	opened, err := openTerminalSession(ctx, cfg.Runtime, authoring, cfg.SessionID, cfg.Workspace)
 	if err != nil {
 		return preparedSession{}, err
 	}
@@ -219,7 +212,7 @@ func openPreparedSession(
 		return preparedSession{}, err
 	}
 	return preparedSession{
-		opened: opened, replayPolicy: replayPolicy, keyBindings: bindings,
+		opened: opened, keyBindings: bindings,
 		settings: configured, options: options,
 		workbench: authoring, editor: editor,
 	}, nil

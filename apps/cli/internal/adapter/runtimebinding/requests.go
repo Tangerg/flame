@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -87,29 +89,27 @@ func wireAnswer(decision conversation.InterruptDecision) (protocol.Answer, error
 	return answer, nil
 }
 
-func (r *Connection) RespondRun(ctx context.Context, command conversation.RespondRun) (protocol.Responded, error) {
-	if err := command.Validate(); err != nil {
-		return protocol.Responded{}, err
+func (r *Connection) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[run.Admission] {
+	var target conversation.ReviewTarget
+	if len(decisions) != 0 {
+		target = decisions[0].Interrupt.Target()
 	}
-	options, err := r.originalCommandOptions(command.CommandID)
-	if err != nil {
-		return protocol.Responded{}, err
-	}
-	target := command.Decisions[0].Interrupt.Target()
-	req := protocol.RespondRunRequest{SessionKey: target.SessionKey, RootRunID: target.RootRunID, Condition: target.Condition}
-	for _, entry := range command.Decisions {
-		answer, err := wireAnswer(entry)
-		if err != nil {
-			return protocol.Responded{}, err
+	return r.admission("runs.respond", run.Admission{SessionID: target.SessionID, RootRunID: target.RootRunID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
+		if err := decisions.Validate(); err != nil {
+			return run.Admission{}, err
 		}
-		req.Answers = append(req.Answers, answer)
-	}
-	result, err := r.client.RespondRun(ctx, req, options)
-	if err != nil {
-		return protocol.Responded{}, classifyError(err)
-	}
-	if result == nil || result.RootRunID != target.RootRunID {
-		return protocol.Responded{}, runtimeContractViolation("runs.respond returned another root")
-	}
-	return *result, nil
+		request := protocol.RespondRunRequest{SessionKey: target.SessionKey, RootRunID: target.RootRunID, Condition: target.Condition}
+		for _, decision := range decisions {
+			answer, err := wireAnswer(decision)
+			if err != nil {
+				return run.Admission{}, err
+			}
+			request.Answers = append(request.Answers, answer)
+		}
+		responded, err := r.client.RespondRun(ctx, request, options)
+		if err != nil {
+			return run.Admission{}, err
+		}
+		return run.Admission{SessionID: target.SessionID, RootRunID: responded.RootRunID}, nil
+	})
 }

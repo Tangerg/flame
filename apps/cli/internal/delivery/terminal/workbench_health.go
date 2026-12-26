@@ -7,7 +7,6 @@ const (
 	workbenchResumeOutbox
 	workbenchRunOutbox
 	workbenchSteerOutbox
-	workbenchSessionFork
 	workbenchDraft
 	workbenchConcernCount
 )
@@ -18,7 +17,6 @@ var unsaved = [workbenchConcernCount]string{
 	workbenchResumeOutbox:          "record your answers",
 	workbenchRunOutbox:             "record your prompt",
 	workbenchSteerOutbox:           "record your message to the run",
-	workbenchSessionFork:           "record the fork",
 	workbenchDraft:                 "save the draft",
 }
 

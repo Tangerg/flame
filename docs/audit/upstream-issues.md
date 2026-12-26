@@ -101,6 +101,21 @@ plugin. Frame then ends the calls as it does when a process dies.
 Remove that driver when the Host can end an instance with a cause. Reconnect a
 plugin during a call that never returns to check.
 
+## Frame refusal of another schema
+
+`sqlite.OpenSchema` of Frame v0.32.1 refuses a database that another build created
+with `use a new file`. The error is not exported, so a caller cannot tell it from
+a locked or unreadable file. The advice is incomplete as well. SQLite applies a
+`-wal` file that is left beside a new database of the same name, so the whole
+folder has to go.
+
+[Local state](../../apps/cli/internal/adapter/localstate/database.go) of the CLI
+therefore adds to every failure which folder to move away, also where that does
+not help.
+
+Remove that when the error can be matched. Open a database with another table to
+check.
+
 ## Scope Delegate answers
 
 `interaction.DecodeToolSettlement` reads the result of a Tool from its settled

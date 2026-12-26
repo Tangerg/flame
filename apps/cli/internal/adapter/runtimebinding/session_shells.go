@@ -33,11 +33,12 @@ func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([
 
 func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.ShellKey) error {
 	_, err := r.submit(ctx, "shells.stop", ref, r.client.StopShell)
-	return classifyError(err)
+	return err
 }
+
 func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.ReleaseShellRequest) error {
-	_, err := r.submit(ctx, "shells.release", ref, r.client.ReleaseShell)
-	return classifyError(err)
+	_, err := r.change(ctx, "shells.release", ref.ShellKey, ref, r.client.ReleaseShell)
+	return err
 }
 
 func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error] {

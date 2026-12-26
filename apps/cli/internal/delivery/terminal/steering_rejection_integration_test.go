@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -70,7 +72,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	if !found {
 		t.Fatal("held steer disappeared from the Workbench")
 	}
-	attachments := pending.Message().Attachments
+	attachments := pending.Message.Attachments
 	if len(attachments) != 1 || attachments[0].Name != name {
 		t.Fatalf("pending steer attachments = %+v", attachments)
 	}
@@ -130,7 +132,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	if _, pending := reopened.PendingSteer(source.ID); pending {
 		t.Fatal("the late instruction is still on its way after it was sent as a prompt")
 	}
-	if _, waiting := reopened.Queue().Head(source.ID); waiting {
+	if view := reopened.Queue().View(source.ID); view.Sending != nil || len(view.Waiting) != 0 {
 		t.Fatal("the late instruction would be sent twice")
 	}
 }
@@ -169,14 +171,19 @@ type heldTerminalSteerDispatch struct {
 	release <-chan struct{}
 }
 
-func (r *heldTerminalSteerDispatch) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.Delivery, error) {
-	r.arrived <- input
-	select {
-	case <-r.release:
-	case <-ctx.Done():
-		return protocol.Delivery{}, context.Cause(ctx)
+func (r *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
+	delivery := r.Connection.SteerRun(request)
+	send := delivery.Send
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+		r.arrived <- request
+		select {
+		case <-r.release:
+		case <-ctx.Done():
+			return runworkflow.Admission{}, context.Cause(ctx)
+		}
+		receipt, err := send(ctx, id)
+		r.refused <- err
+		return receipt, err
 	}
-	receipt, err := r.Connection.SteerRun(ctx, input)
-	r.refused <- err
-	return receipt, err
+	return delivery
 }

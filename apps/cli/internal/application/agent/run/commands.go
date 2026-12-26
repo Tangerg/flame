@@ -1,0 +1,94 @@
+package run
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+)
+
+// Admission is what the Runtime has on record about a Run command.
+type Admission struct {
+	SessionID  string
+	RootRunID  string
+	UserItemID string
+	// Retired reports that the Run has been removed since.
+	Retired bool
+}
+
+// Commands start a Run or give it input. Their caller keeps the identity of
+// each command.
+type Commands interface {
+	StartRun(authoring.StartRun) mutation.Delivery[Admission]
+	// RespondRun without decisions can only settle an earlier command.
+	RespondRun(conversation.InterruptDecisions) mutation.Delivery[Admission]
+	SteerRun(authoring.SteerRun) mutation.Delivery[Admission]
+}
+
+func Start(ctx context.Context, runtime Commands, start workbench.PendingStart) (Admission, error) {
+	return begin(ctx, runtime.StartRun(start.Request()), start.Command)
+}
+
+// WithdrawStart keeps a prompt from starting unless its Run already exists.
+func WithdrawStart(ctx context.Context, runtime Commands, start workbench.PendingStart) (Admission, error) {
+	return admitted(runtime.StartRun(start.Request()).Withdraw(ctx, start.Command))
+}
+
+func Answer(ctx context.Context, runtime Commands, command mutation.Command, decisions conversation.InterruptDecisions) (Admission, error) {
+	return begin(ctx, runtime.RespondRun(decisions), command)
+}
+
+// WithdrawAnswers keeps answers from reaching the Run unless it already has
+// them.
+func WithdrawAnswers(ctx context.Context, runtime Commands, answers workbench.PendingAnswers) (Admission, error) {
+	return admitted(runtime.RespondRun(nil).Withdraw(ctx, answers.Command))
+}
+
+func Steer(ctx context.Context, runtime Commands, steer workbench.PendingSteer) (Admission, error) {
+	return begin(ctx, runtime.SteerRun(steer.Request()), steer.Command)
+}
+
+// ResumeSteer goes on with a message that an earlier visit sent.
+func ResumeSteer(ctx context.Context, runtime Commands, steer workbench.PendingSteer) (Admission, error) {
+	delivery := runtime.SteerRun(steer.Request())
+	return pursue(ctx, delivery, steer.Command, delivery.Resume)
+}
+
+func begin(ctx context.Context, delivery mutation.Delivery[Admission], command mutation.Command) (Admission, error) {
+	return pursue(ctx, delivery, command, delivery.Begin)
+}
+
+// pursue stays with a command until the Runtime has decided, however long it is
+// away. An unknown result can only be resolved with the original key. Attaching
+// to whichever root happens to be current would claim someone else's command.
+func pursue(ctx context.Context, delivery mutation.Delivery[Admission], command mutation.Command, attempt func(context.Context, mutation.Command) (Admission, error)) (Admission, error) {
+	found, err := retry.UntilReached(func(ctx context.Context) (Admission, error) {
+		send := attempt
+		attempt = delivery.Resume
+		return send(ctx, command)
+	})(ctx)
+	if errors.Is(err, mutation.ErrOutcomeUnknown) && ctx.Err() == nil {
+		cause := err
+		found, err = retry.UntilReached(func(ctx context.Context) (Admission, error) {
+			return delivery.Withdraw(ctx, command)
+		})(ctx)
+		if errors.Is(err, mutation.ErrNotAccepted) {
+			// Its uncertainty is settled now, so only the words remain.
+			err = fmt.Errorf("%w: %v", mutation.ErrNotAccepted, cause)
+		}
+	}
+	return admitted(found, err)
+}
+
+// An accepted Run command stays on record. Only a refusal expires.
+func admitted(found Admission, err error) (Admission, error) {
+	if errors.Is(err, mutation.ErrForgotten) {
+		err = mutation.ErrNotAccepted
+	}
+	return found, err
+}

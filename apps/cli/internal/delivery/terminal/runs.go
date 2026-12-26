@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -28,17 +27,16 @@ type runSession interface {
 type runs struct {
 	execution executionState
 
-	runtime      Runtime
-	workbench    *workbench.Store
-	queue        *workbench.Queue
-	replayPolicy mutation.ReplayPolicy
-	session      *sessionState
-	tasks        taskRunner
-	every        func(time.Duration, func()) func()
-	setProgress  func(term.Progress)
-	report       func(workbenchConcern, error)
-	link         runLink
-	sessions     runSession
+	runtime     Runtime
+	workbench   *workbench.Store
+	queue       *workbench.Queue
+	session     *sessionState
+	tasks       taskRunner
+	every       func(time.Duration, func()) func()
+	setProgress func(term.Progress)
+	report      func(workbenchConcern, error)
+	link        runLink
+	sessions    runSession
 
 	transcript  func() *transcriptView
 	status      *statusView
@@ -68,7 +66,8 @@ func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 // stopUnconfirmed reports a stop that the Runtime has not answered, even for a
 // prompt that is not a Run yet.
 func (r *runs) stopUnconfirmed() bool {
-	return r.cancelPending() || r.queue.DispatchCanceling(r.session.current.ID)
+	start, sent := r.queue.PendingStart(r.session.current.ID)
+	return r.cancelPending() || sent && start.Cancellation != nil
 }
 
 // stopping reports a Run that a stop is about to end, whoever asked for it.
@@ -102,7 +101,7 @@ func (r *runs) releaseObservedOpening() {
 	if current := r.execution.conversation; current.Busy() && current.RunID() == "" {
 		return
 	}
-	if _, pending := r.queue.Dispatching(opening.SessionID); !pending {
+	if start, sent := r.queue.PendingStart(r.session.current.ID); !sent || start.Prompt.ID != opening.Prompt {
 		r.execution.opening = nil
 	}
 }
@@ -130,15 +129,14 @@ const (
 type runShutdown struct {
 	owes         shutdownCancellation
 	cancellation pendingCancellation
-	pendingStart workbench.PendingRun
+	pendingStart workbench.PendingStart
 }
 
 func (r *runs) settleOpeningForShutdown() error {
 	if r.blocksAdmission() || r.execution.opening == nil {
 		return nil
 	}
-	opening := r.execution.opening
-	if err := r.attemptQueuedDispatchSettlement(opening.SessionID, opening.CommandID); err != nil {
+	if err := r.settleStart(r.execution.opening.Prompt); err != nil {
 		return fmt.Errorf("settle acknowledged run start: %w", err)
 	}
 	return nil
@@ -148,10 +146,8 @@ func (r *runs) planShutdown(stageable bool) runShutdown {
 	if pending := r.execution.pendingCancel; pending != nil {
 		return runShutdown{owes: shutdownCancelsRun, cancellation: *pending}
 	}
-	if stageable {
-		if pending, found := r.queue.Head(r.session.current.ID); found && pending.Cancellation() != nil {
-			return runShutdown{owes: shutdownCancelsStart, pendingStart: pending}
-		}
+	if start, sent := r.queue.PendingStart(r.session.current.ID); stageable && sent && start.Cancellation != nil {
+		return runShutdown{owes: shutdownCancelsStart, pendingStart: start}
 	}
 	return runShutdown{}
 }
@@ -162,7 +158,7 @@ func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 		if err := r.cancelRuntimeNow(ctx, plan.cancellation); err != nil {
 			return unconfirmedStop(err)
 		}
-		return r.retireCanceledRuntimeOwnership(plan.cancellation.request.RunID, plan.cancellation.openingCommandID)
+		return r.retireCanceledRuntimeOwnership(plan.cancellation.request.RunID, plan.cancellation.opening)
 	case shutdownCancelsStart:
 		if err := r.cancelOpeningRunNow(ctx, plan.pendingStart); err != nil {
 			return unconfirmedStop(err)

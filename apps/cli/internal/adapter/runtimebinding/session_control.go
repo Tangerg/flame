@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
@@ -40,55 +40,55 @@ func (r *Connection) ReviewRollback(ctx context.Context, target conversation.Rol
 	return conversation.RollbackSession{RollbackTarget: target, Preview: review.Preview, Removed: review.Removed}, nil
 }
 
-func (r *Connection) RollbackSession(ctx context.Context, input conversation.RollbackSession, mode mutation.Delivery) (conversation.RollbackRestoration, error) {
-	var restoration conversation.RollbackRestoration
-	if err := input.Validate(); err != nil {
-		return restoration, err
-	}
-	options, err := r.originalCommandOptions(input.CommandID)
-	if err != nil {
-		return restoration, err
-	}
-	response, err := r.deliver(ctx, mode, "history.rollback", options, func() (*protocol.RollbackResult, error) {
-		return r.client.RollbackHistory(ctx, protocol.Confirmation{Preview: input.Preview}, options)
-	})
-	if err != nil {
-		return restoration, err
-	}
-	if response.Maintenance.SessionID != input.SessionID || response.Maintenance.State != protocol.MaintenanceCommitted {
-		return restoration, runtimeContractViolation("rollback returned an unrelated operation")
-	}
-	restoration.DroppedCount = input.Removed
-	if draft := response.Draft; draft != nil {
-		restoration.DraftID = draft.ID
-		message := &restoration.Opening
-		for _, part := range draft.Blocks {
-			switch part.Kind {
-			case protocol.BlockText:
-				message.Text += part.Text
-			case protocol.BlockLink:
-				message.Text += part.Label + " " + part.URL
-			case protocol.BlockImage, protocol.BlockAttachment:
-				c := part.Content
-				if c == nil || c.Purpose != "draft" {
-					return restoration, runtimeContractViolation("rollback attachment has no draft authority")
-				}
-				size, err := strconv.ParseInt(c.Bytes, 10, 64)
-				if err != nil {
-					return restoration, err
-				}
-				kind := protocol.InputAttachment
-				if part.Kind == protocol.BlockImage {
-					kind = protocol.InputImage
-				}
-				file := authoring.Attachment{ID: draft.ID + "." + c.Ref, Kind: kind, Name: cmp.Or(c.Name, part.Label, "attachment"), MimeType: c.MediaType, Size: size, DraftRef: c.Ref, Digest: c.SHA256}
-				message.Attachments = append(message.Attachments, authoring.PlacedAttachment{Attachment: file, Offset: len(message.Text)})
-			default:
-				return restoration, runtimeContractViolation("unsupported opening draft block %q", part.Kind)
+func (r *Connection) RollbackSession(input conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration] {
+	return r.command("history.rollback", protocol.Confirmation{Preview: input.Preview}, r.client.RollbackHistory).
+		Reading(func(result *protocol.RollbackResult) (conversation.RollbackRestoration, error) {
+			if result.Maintenance.SessionID != input.SessionID || result.Maintenance.State != protocol.MaintenanceCommitted {
+				return conversation.RollbackRestoration{}, runtimeContractViolation("rollback returned an unrelated operation")
 			}
+			restoration := conversation.RollbackRestoration{DroppedCount: input.Removed}
+			if draft := result.Draft; draft != nil {
+				opening, err := openingDraft(*draft)
+				if err != nil {
+					return conversation.RollbackRestoration{}, err
+				}
+				restoration.Opening = opening
+			}
+			if err := restoration.Validate(); err != nil {
+				return conversation.RollbackRestoration{}, runtimeContractViolation("%v", err)
+			}
+			return restoration, nil
+		})
+}
+
+func openingDraft(draft protocol.RestoredDraft) (authoring.Message, error) {
+	var message authoring.Message
+	for _, part := range draft.Blocks {
+		switch part.Kind {
+		case protocol.BlockText:
+			message.Text += part.Text
+		case protocol.BlockLink:
+			message.Text += part.Label + " " + part.URL
+		case protocol.BlockImage, protocol.BlockAttachment:
+			c := part.Content
+			if c == nil || c.Purpose != "draft" {
+				return authoring.Message{}, runtimeContractViolation("rollback attachment has no draft authority")
+			}
+			size, err := strconv.ParseInt(c.Bytes, 10, 64)
+			if err != nil {
+				return authoring.Message{}, runtimeContractViolation("rollback attachment has no size: %v", err)
+			}
+			kind := protocol.InputAttachment
+			if part.Kind == protocol.BlockImage {
+				kind = protocol.InputImage
+			}
+			file := authoring.Attachment{ID: draft.ID + "." + c.Ref, Kind: kind, Name: cmp.Or(c.Name, part.Label, "attachment"), MimeType: c.MediaType, Size: size, DraftRef: c.Ref, Digest: c.SHA256}
+			message.Attachments = append(message.Attachments, authoring.PlacedAttachment{Attachment: file, Offset: len(message.Text)})
+		default:
+			return authoring.Message{}, runtimeContractViolation("unsupported opening draft block %q", part.Kind)
 		}
 	}
-	return restoration, restoration.ValidateFor(input.RollbackTarget)
+	return message, nil
 }
 
 func (r *Connection) ExportSession(ctx context.Context, request protocol.ExportHistoryRequest) (session.Document, error) {
@@ -97,7 +97,7 @@ func (r *Connection) ExportSession(ctx context.Context, request protocol.ExportH
 	}
 	result, err := r.submit(ctx, "history.export", request, r.client.ExportHistory)
 	if err != nil {
-		return session.Document{}, classifyError(err)
+		return session.Document{}, err
 	}
 	if result == nil || result.SessionKey != request.SessionKey || result.Format != request.Format {
 		return session.Document{}, runtimeContractViolation("export returned a different session, history or format")
@@ -112,8 +112,6 @@ func (r *Connection) ExportSession(ctx context.Context, request protocol.ExportH
 	}
 	return document, nil
 }
-
-const restoreMethod = "history.restore"
 
 func (r *Connection) PreviewImport(ctx context.Context, source session.Document, workspaceID string) (session.ImportChoices, error) {
 	var empty session.ImportChoices
@@ -141,11 +139,11 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	if err := json.Unmarshal(data, &archive); err != nil || archive.Session.ID == "" {
 		return empty, classifyError(protocol.ErrArchiveInvalid)
 	}
-	store, err := r.CommandStore()
+	commands, err := r.Journal()
 	if err != nil {
 		return empty, err
 	}
-	pending, err := store.PendingWrites()
+	pending, err := commands.Pending()
 	if err != nil {
 		return empty, err
 	}
@@ -159,7 +157,7 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	}
 	staged, err := r.stage(ctx, protocol.Upload{Purpose: protocol.ContentRestore, MediaType: "application/json", Data: data})
 	if err != nil {
-		return empty, classifyError(err)
+		return empty, err
 	}
 	in.Ref, in.SHA256 = staged.Ref, staged.SHA256
 	preview, err := r.client.PreviewRestore(ctx, in)
@@ -171,16 +169,16 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	}
 	choices := session.ImportChoices{
 		Title: archive.Session.Title, ExportedAt: archive.ExportedAt, Turns: preview.Roots,
-		Current: session.ImportReview{RestoreSelection: workbench.RestoreSelection{
+		Current: journal.RestoreSelection{
 			SessionID: preview.SessionID, WorkspaceID: preview.WorkspaceID, SHA256: preview.SHA256,
 			Mode: preview.Mode, Existing: preview.Existing, Preview: preview.Preview,
-		}},
+		},
 		Refusal: refusedImport(preview.BlockedBy),
 	}
 	for _, entry := range pending {
-		target := entry.Selection.Restore
-		if target != nil && target.SessionID == preview.SessionID && target.WorkspaceID == workspaceID && target.SHA256 == preview.SHA256 {
-			choices.Originals = append(choices.Originals, session.ImportReview{RestoreSelection: *target, Original: entry.CommandID})
+		original := entry.Restore
+		if original != nil && original.SessionID == preview.SessionID && original.WorkspaceID == workspaceID && original.SHA256 == preview.SHA256 {
+			choices.Originals = append(choices.Originals, *original)
 		}
 	}
 	if choices.Refusal != nil && len(choices.Originals) == 0 {
@@ -200,17 +198,12 @@ func refusedImport(blockedBy []string) error {
 	return errors.New(strings.Join(reasons, ", "))
 }
 
-func (r *Connection) ImportSession(ctx context.Context, review session.ImportReview) (conversation.Session, error) {
-	request := protocol.Confirmation{Preview: review.Preview}
-	write := workbench.Write{Method: restoreMethod, Original: review.Original, Request: request, Selection: workbench.WriteSelection{Restore: &review.RestoreSelection}}
-	result, err := r.write(ctx, write, func(options protocol.CommandOptions) (*protocol.Restored, error) {
-		return r.client.RestoreHistory(ctx, request, options)
-	})
+func (r *Connection) ImportSession(ctx context.Context, selection journal.RestoreSelection) (conversation.Session, error) {
+	const method = "history.restore"
+	request := protocol.Confirmation{Preview: selection.Preview}
+	result, err := r.carryOut(ctx, journal.Write{Method: method, Action: request, Restore: &selection}, r.command(method, request, r.client.RestoreHistory))
 	if err != nil {
-		return conversation.Session{}, classifyError(err)
+		return conversation.Session{}, err
 	}
-	if result == nil {
-		return conversation.Session{}, runtimeContractViolation("import session returned an incomplete result")
-	}
-	return r.projectSessionResult(ctx, "import session", review.SessionID, &result.Session, nil)
+	return r.projectSessionResult(ctx, "import session", selection.SessionID, &result.Session, nil)
 }

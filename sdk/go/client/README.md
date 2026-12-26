@@ -20,9 +20,10 @@ binds to the scope confirmed by `runtime.describe` for its lifetime, even if
 the caller already supplied an intended command scope.
 
 `StageContent` preserves a verified, recorded HTTP refusal as a
-`protocol.Failure`. An admission refusal applies only to this delivery.
-When `errors.Is(err, client.ErrAcknowledgementUnknown)` holds, look up the
-original key. A processing timeout does not decide the upload.
+`protocol.Failure`. An admission refusal applies only to this delivery:
+`client.Dispatched(err)` is false when the Runtime did not take the command of
+the failed attempt on. When `errors.Is(err, client.ErrAcknowledgementUnknown)`
+holds, look up the original key. A processing timeout does not decide the upload.
 
 When `WatchSession` ends with `client.ErrSessionGap`, suspend actions from the
 old view and subscribe without `After` to install a fresh snapshot. The SDK

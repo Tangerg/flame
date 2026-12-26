@@ -1,10 +1,7 @@
 package cmd
 
 import (
-	"time"
-
 	"github.com/Tangerg/acp"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	acpdelivery "github.com/Tangerg/flame/apps/cli/internal/delivery/acp"
 	"github.com/spf13/cobra"
 )
@@ -27,11 +24,7 @@ func newACPCommand(provider runtimeProvider, transport acp.Transport) *cobra.Com
 			if err != nil {
 				return err
 			}
-			replayPolicy, err := mutation.NewReplayPolicy(runtime.Discovery().ServerCapabilities, time.Now)
-			if err != nil {
-				return err
-			}
-			return acpdelivery.Serve(command.Context(), transport, runtime, options, replayPolicy, Version(), command.ErrOrStderr())
+			return acpdelivery.Serve(command.Context(), transport, runtime, options, Version(), command.ErrOrStderr())
 		},
 	}
 }

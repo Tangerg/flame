@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	sessionworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
@@ -23,12 +22,17 @@ type interruptedRollbackReply struct {
 	disconnect context.CancelFunc
 }
 
-func (r interruptedRollbackReply) RollbackSession(ctx context.Context, request conversation.RollbackSession, mode mutation.Delivery) (conversation.RollbackRestoration, error) {
-	if _, err := r.Connection.RollbackSession(ctx, request, mode); err != nil {
-		return conversation.RollbackRestoration{}, err
+func (r interruptedRollbackReply) RollbackSession(request conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration] {
+	delivery := r.Connection.RollbackSession(request)
+	send := delivery.Send
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (conversation.RollbackRestoration, error) {
+		if _, err := send(ctx, id); err != nil {
+			return conversation.RollbackRestoration{}, err
+		}
+		r.disconnect()
+		return conversation.RollbackRestoration{}, conversation.ErrDisconnected
 	}
-	r.disconnect()
-	return conversation.RollbackRestoration{}, conversation.ErrDisconnected
+	return delivery
 }
 
 func configureRecordingModel(t *testing.T) {
@@ -67,12 +71,9 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	startRun := func(prompt string) string {
 		t.Helper()
-		stream, err := connection.StartRun(ctx, testStartRequest(t, connection, created.ID, prompt))
-		if err != nil {
-			t.Fatal(err)
-		}
-		awaitRunBoundary(t, ctx, connection, created.ID, stream.RunID)
-		return stream.RunID
+		runID := startTestRun(t, ctx, connection, testStartRequest(t, connection, created.ID, prompt))
+		awaitRunBoundary(t, ctx, connection, created.ID, runID)
+		return runID
 	}
 	kept := startRun("Keep this prompt.")
 	const droppedInput = "Recover this prompt from the original receipt."
@@ -81,17 +82,13 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	preview, err := sessionworkflow.PreviewRollback(ctx, connection, conversation.RollbackTarget{
+	request, err := connection.ReviewRollback(ctx, conversation.RollbackTarget{
 		SessionID: created.ID, ToRunID: kept, Scope: protocol.RollbackHistory,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	directory := t.TempDir()
-	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
 	store := openTestWorkbench(t, directory)
 	call, disconnect := context.WithCancel(ctx)
 	defer disconnect()
@@ -100,8 +97,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err := store.SaveDraft(created.ID, workbench.Draft{Message: authoring.Message{Text: newerDraft}}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = sessionworkflow.Rollback(call, interrupted, store, preview, policy)
-	if !errors.Is(err, context.Canceled) && !errors.Is(err, conversation.ErrDisconnected) {
+	if err := sessionworkflow.Rollback(call, interrupted, store, connection.NewCommand(), request); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("interrupted rollback = %v; want a lost reply", err)
 	}
 	if err := store.Close(); err != nil {
@@ -114,11 +110,11 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	later := startRun("This later prompt must survive recovery.")
 	reopened := openTestWorkbench(t, directory)
-	pending, ok := reopened.PendingSessionRollback(created.ID)
+	pending, ok := reopened.PendingRollback(created.ID)
 	if !ok {
 		t.Fatal("lost the original rollback request")
 	}
-	if _, err := sessionworkflow.RecoverRollback(ctx, connection, reopened, pending, policy); err != nil {
+	if err := sessionworkflow.ResumeRollback(ctx, connection, reopened, pending); err != nil {
 		t.Fatal(err)
 	}
 	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Session.Workspace.Path}
@@ -142,7 +138,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil || len(current.Runs) != 2 || current.Runs[0].ID != kept || current.Runs[1].ID != later {
 		t.Fatalf("Runs after recovery = %+v, %v; want the surviving and later Runs", current.Runs, err)
 	}
-	if _, err := restarted.StashDraft(created.ID, repeated.Draft); err != nil {
+	if err := restarted.StashDraft(created.ID, repeated.Draft); err != nil {
 		t.Fatal(err)
 	}
 	if err := restarted.Close(); err != nil {
@@ -153,7 +149,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if len(stashes) != 1 || stashes[0].Message.Text != wantDraft {
 		t.Fatal("stashed draft did not retain the recovered text")
 	}
-	if err := edited.SaveDraft(created.ID, stashes[0].Draft()); err != nil {
+	if err := edited.SaveDraft(created.ID, stashes[0].Draft); err != nil {
 		t.Fatal(err)
 	}
 	if err := edited.MoveDraftToHistory(created.ID, stashes[0].Message); err != nil {

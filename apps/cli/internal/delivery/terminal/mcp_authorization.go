@@ -2,14 +2,11 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -19,59 +16,23 @@ const (
 	followSignIn            = "follow the sign-in to "
 )
 
-type mcpAuthorizationStart struct {
-	target    protocol.MCPServerTarget
-	commandID authoring.CommandID
-	replay    authoring.ReplayGuard
-}
-
 func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 	label := strings.TrimSpace(argument)
-	original, recovering := m.pendingAuthorizationStarts[label]
-	if !recovering {
-		guard, err := m.replayPolicy.NewGuard()
-		if err != nil {
-			return err
-		}
-		original = mcpAuthorizationStart{commandID: mutation.NewCommandID(), replay: guard}
-	}
 	presentation := m.session.context
-	doing := "starting the sign-in to " + label
-	if recovering {
-		doing = "checking the sign-in to " + label
-	}
-	started := m.tasks.announcing(m, doing).admissionMutation(mcpAuthorizationOperation,
+	started := m.tasks.announcing(m, "starting the sign-in to "+label).admissionMutation(mcpAuthorizationOperation,
 		func(ctx context.Context) (mcp.AuthorizationReference, error) {
-			mode, err := m.replayPolicy.Delivery(original.replay, recovering)
+			server, err := m.server(ctx, label)
 			if err != nil {
 				return mcp.AuthorizationReference{}, err
 			}
-			if !recovering {
-				server, err := m.server(ctx, label)
-				if err != nil {
-					return mcp.AuthorizationReference{}, err
-				}
-				if server.CurrentAttemptID != "" {
-					return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.Name}, nil
-				}
-				original.target = mcp.Target(server)
+			if server.CurrentAttemptID != "" {
+				return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.Name}, nil
 			}
-			return m.service.StartAuthorization(ctx, original.commandID, original.target, mode)
+			return m.service.StartAuthorization(ctx, mcp.Target(server))
 		},
 		func(reference mcp.AuthorizationReference, err error) {
-			if original.target.Version != "" && mutation.AcknowledgementUncertain(err) ||
-				(recovering && errors.Is(err, authoring.ErrCommandNotDispatched)) {
-				m.pendingAuthorizationStarts[label] = original
-				m.warn("the sign-in to " + label + " is not confirmed, repeat it with /" + mcpAuthorizationCommand + " " + label)
-				return
-			}
-			delete(m.pendingAuthorizationStarts, label)
 			if err != nil {
-				if mutation.OutcomeUnknown(err) {
-					m.warn("it is not known whether the sign-in to " + label + " has started: " + err.Error())
-				} else {
-					warnFailed(m, "start the sign-in to "+label, err)
-				}
+				warnFailed(m, "start the sign-in to "+label, err)
 				return
 			}
 			view := &readerQuery{}

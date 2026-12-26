@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -134,7 +133,6 @@ type appConfig struct {
 	context       context.Context
 	runtime       Runtime
 	pluginViews   pluginview.ViewCatalog
-	replayPolicy  mutation.ReplayPolicy
 	clientVersion string
 	snapshot      conversation.SessionSnapshot
 
@@ -189,7 +187,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.lifecycle = &sessionLifecycle{state: sessionState{current: cfg.snapshot.Session, context: newSessionContextLease()}}
 	a.runs = &runs{
 		execution: executionState{conversation: conversation.New()},
-		runtime:   cfg.runtime, workbench: cfg.workbench, queue: cfg.queue, replayPolicy: cfg.replayPolicy,
+		runtime:   cfg.runtime, workbench: cfg.workbench, queue: cfg.queue,
 		session: &a.lifecycle.state, every: a.every, setProgress: a.setProgress,
 		report: a.reportWorkbenchIssue, link: a, transcript: func() *transcriptView { return a.transcript },
 		status: a.status, activity: a.activity,
@@ -232,12 +230,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.composer.completedEditor = a.newPromptEditor()
 	installDraft(a.composer.Controller(), cfg.initialDraft)
 	a.confirm = &confirmPrompt{stack: a.stack, theme: appearance.theme, session: &a.lifecycle.state}
-	a.buildSessionPicker(appearance.theme, cfg.replayPolicy)
+	a.buildSessionPicker(appearance.theme)
 	a.buildInterface(appearance, cfg.clientVersion)
 	a.prompt.bindEditor()
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.steering = &steerDesk{
-		runtime: a.runtime, workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy,
+		runtime: a.runtime, workbench: a.workbench, queue: a.queue,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks, view: a.queueView,
 		options: func() authoring.RunOptions { return a.options },
 		notices: a.status, report: a.reportWorkbenchIssue,
@@ -245,7 +243,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
 		state: a.lifecycle.state, root: a, runtime: a.runtime,
-		workbench: a.workbench, queue: a.queue, replayPolicy: cfg.replayPolicy, localDirectory: a.localDirectory.Path, tasks: a.tasks,
+		workbench: a.workbench, queue: a.queue, localDirectory: a.localDirectory.Path, tasks: a.tasks,
 		report: a.reportWorkbenchIssue, status: a.status, prompt: a.prompt, header: a.header, activity: a.activity,
 		runs: a.runs, composer: a.composer, prompts: a.prompts, steering: a.steering, reader: a.reader, confirm: a.confirm,
 		sessions: a.sessions, workspaceChoices: a.workspaceChoices,
@@ -413,11 +411,11 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 	})
 }
 
-func (a *app) buildSessionPicker(theme kit.Theme, replayPolicy mutation.ReplayPolicy) {
+func (a *app) buildSessionPicker(theme kit.Theme) {
 	a.sessions = &sessionBrowser{
 		deliveries: make(map[string]*agentDelivery), agentDrafts: make(map[agentTarget]base.EditorSnapshot),
 		promptDrafts: make(map[string]promptDraft), away: make(awaySessions),
-		runtime: a.runtime, workbench: a.workbench, replayPolicy: replayPolicy,
+		runtime: a.runtime, workbench: a.workbench,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: a.stack, theme: theme,
 		clipboard: a.loop.Clipboard(), notices: a.status, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
 		switchTo: a.lifecycle.switchSession, awaited: a.announceAway,
@@ -506,18 +504,18 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.screens.modelConfig.page.dialog.tell("connect a provider first, your message stays in the draft")
 		return
 	}
-	commandID := mutation.NewCommandID()
-	sessionID, options := a.lifecycle.state.current.ID, a.options
-	place := a.runs.nextPlace()
+	var prompt authoring.PromptID
+	sessionID, options, place := a.lifecycle.state.current.ID, a.options, a.runs.nextPlace()
 	if err := a.composer.commitAuthoring(func() error {
-		_, err := a.queue.EnqueueCommand(commandID, sessionID, message, options, place)
+		var err error
+		prompt, err = a.queue.Enqueue(sessionID, message, options, place)
 		return err
 	}); err != nil {
 		a.reportWorkbenchIssue(workbenchRunOutbox, err)
 		return
 	}
 	a.reportWorkbenchIssue(workbenchRunOutbox, nil)
-	a.runs.callForPrompt(commandID)
+	a.runs.callForPrompt(prompt)
 	if a.runs.runAdmissionBlocked() {
 		a.runs.enqueueDeferredPrompt()
 		return
@@ -550,7 +548,7 @@ func (a *app) sendNextQueued() {
 	if a.prompts.parked() {
 		return
 	}
-	id, ok := a.queue.Snapshot(a.lifecycle.state.current.ID).Next()
+	id, ok := a.queue.View(a.lifecycle.state.current.ID).Next()
 	if !ok {
 		return
 	}

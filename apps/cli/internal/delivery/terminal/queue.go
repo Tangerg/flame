@@ -30,11 +30,9 @@ const (
 	queueMaxRows  = 3
 )
 
-var errQueuedPromptDispatching = errors.New("it is already being sent")
-
 type queueView struct {
-	theme    kit.Theme
-	snapshot authoring.QueueSnapshot
+	theme   kit.Theme
+	prompts workbench.QueueView
 	// steering holds what the current Run has not read yet.
 	steering []authoring.Message
 }
@@ -43,9 +41,7 @@ func newQueueView(theme kit.Theme) *queueView {
 	return &queueView{theme: theme}
 }
 
-func (q *queueView) Set(snapshot authoring.QueueSnapshot) {
-	q.snapshot = snapshot
-}
+func (q *queueView) Set(prompts workbench.QueueView) { q.prompts = prompts }
 
 func (q *queueView) SetSteering(messages []authoring.Message) { q.steering = messages }
 
@@ -59,7 +55,7 @@ func (q *queueView) HeightForWidth(width int) int {
 func (q *queueView) steeringRows() int { return min(len(q.steering), 1) }
 
 func (q *queueView) waitingRows() int {
-	waiting := len(q.snapshot.Waiting())
+	waiting := len(q.prompts.Waiting)
 	if waiting > 1 {
 		return min(waiting+1, queueMaxRows)
 	}
@@ -72,7 +68,7 @@ func (q *queueView) heading() string {
 	if len(q.steering) > 0 {
 		parts = append(parts, q.steeringLabel())
 	}
-	if waiting := len(q.snapshot.Waiting()); waiting > 0 {
+	if waiting := len(q.prompts.Waiting); waiting > 0 {
 		parts = append(parts, fmt.Sprintf("%d queued", waiting))
 	}
 	return strings.Join(parts, format.Separator)
@@ -86,8 +82,8 @@ func (q *queueView) steeringLabel() string {
 }
 
 type queueRow struct {
-	entry authoring.QueueEntryID
-	area  image.Rectangle
+	prompt authoring.PromptID
+	area   image.Rectangle
 }
 
 func (a *app) queuePanel() scene.Element {
@@ -97,7 +93,7 @@ func (a *app) queuePanel() scene.Element {
 	}
 	type queueTarget struct {
 		session *sessionContextLease
-		entry   authoring.QueueEntryID
+		prompt  authoring.PromptID
 	}
 	var shown scene.Snapshot[queueFrame]
 	return scene.NewElement(scene.ElementConfig{
@@ -115,7 +111,7 @@ func (a *app) queuePanel() scene.Element {
 				target := queueTarget{session: panel.session}
 				for _, row := range panel.rows {
 					if mouse.Pos.In(row.area) {
-						target.entry = row.entry
+						target.prompt = row.prompt
 					}
 				}
 				return target
@@ -124,9 +120,9 @@ func (a *app) queuePanel() scene.Element {
 				return event.Result(true)
 			}
 			switch {
-			case target.entry != "":
-				a.queueEditor.editWaiting(target.entry)
-			case len(a.queueView.snapshot.Waiting()) > 0:
+			case target.prompt != "":
+				a.queueEditor.editWaiting(target.prompt)
+			case len(a.queueView.prompts.Waiting) > 0:
 				a.queueEditor.ShowQueue()
 			}
 			return event.Result(true)
@@ -138,7 +134,7 @@ func (a *app) queuePanel() scene.Element {
 // first of it.
 func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
 	full, height := view.Size()
-	waiting := q.snapshot.Waiting()
+	waiting := q.prompts.Waiting
 	if full < queueMinWidth || height <= 0 {
 		return nil
 	}
@@ -164,15 +160,15 @@ func (q *queueView) draw(view grid.View, manage keyHint) []queueRow {
 	}
 	x := count.Draw(view, 0, top)
 	var rows []queueRow
-	place := func(entry authoring.QueueEntry, x, y, width int) {
-		rows = append(rows, queueRow{entry.ID, grid.Area(x, y, messageLine(q.theme, entry.Message, width-x).Draw(view, x, y), 1)})
+	place := func(prompt workbench.WaitingPrompt, x, y, width int) {
+		rows = append(rows, queueRow{prompt.ID, grid.Area(x, y, messageLine(q.theme, prompt.Message, width-x).Draw(view, x, y), 1)})
 	}
 	if height-top == 1 {
 		place(waiting[0], x+2, top, width)
 		return rows
 	}
-	for index, entry := range waiting[:min(len(waiting), height-top-1)] {
-		place(entry, 2, top+index+1, full)
+	for index, prompt := range waiting[:min(len(waiting), height-top-1)] {
+		place(prompt, 2, top+index+1, full)
 	}
 	return rows
 }
@@ -198,8 +194,8 @@ func messageLabel(message authoring.Message) string {
 }
 
 // A multi-line prompt looks like any other row, so it names what the row hides.
-func queueEntryRest(entry authoring.QueueEntry) string {
-	if more := strings.Count(strings.TrimSpace(entry.Message.Text), "\n"); more > 0 {
+func hiddenLines(message authoring.Message) string {
+	if more := strings.Count(strings.TrimSpace(message.Text), "\n"); more > 0 {
 		return "+" + countedNoun(more, "line")
 	}
 	return ""
@@ -221,28 +217,22 @@ func (r *runs) drainQueue() bool {
 	if r.link.terminalClosed() {
 		return false
 	}
-	if _, dispatching := r.queue.Dispatching(r.session.current.ID); dispatching {
-		if r.runAdmissionBlocked() || r.execution.opening == nil ||
-			r.tasks.operations.Active(pendingRunRecoveryOperation) {
-			return false
-		}
-		opening := r.execution.opening
-		if err := r.attemptQueuedDispatchSettlement(opening.SessionID, opening.CommandID); err != nil {
-			r.reportQueuedDispatchSettlementFailure(opening.SessionID, opening.CommandID, err)
-			return false
-		}
+	id := r.session.current.ID
+	if r.queue.Sending(id) && (r.runAdmissionBlocked() || r.execution.opening == nil ||
+		r.tasks.operations.Active(pendingRunRecoveryOperation) || !r.closeStart(r.execution.opening.Prompt)) {
+		return false
 	}
 	if !r.nextPromptDue() || r.runAdmissionBlocked() || r.session.current.Held() ||
 		r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
 	}
-	pending, ok := r.queue.BeginDispatch(r.session.current.ID)
+	prompt, ok := r.queue.BeginDispatch(id)
 	if !ok {
 		return false
 	}
 	r.syncQueue()
-	if !r.startQueuedRun(pending) {
-		r.queue.ReleasePreparation(r.session.current.ID)
+	if !r.startQueuedRun(prompt) {
+		r.queue.ReleasePreparation(id)
 		r.syncQueue()
 		return false
 	}
@@ -259,16 +249,16 @@ func (r *runs) nextPlace() workbench.QueuePlace {
 }
 
 func (r *runs) nextPromptDue() bool {
-	next, waiting := r.queue.Snapshot(r.session.current.ID).Next()
+	next, waiting := r.queue.View(r.session.current.ID).Next()
 	latest, _ := r.conversation().CurrentRun()
 	return waiting && r.execution.queue.due(next, latest)
 }
 
 // callForPrompt lets a new prompt go out as soon as the session is free. One
 // that is written during a Run waits to see how that ends.
-func (r *runs) callForPrompt(id authoring.CommandID) {
+func (r *runs) callForPrompt(id authoring.PromptID) {
 	if !r.occupied() && !r.nextPromptDue() {
-		r.execution.queue.called = authoring.QueueEntryID(id)
+		r.execution.queue.called = id
 	}
 }
 
@@ -278,72 +268,54 @@ func (r *runs) occupied() bool {
 	if r.stopping() {
 		return false
 	}
-	_, starting := r.queue.Dispatching(r.session.current.ID)
-	return starting || r.blocksAdmission()
+	return r.queue.Sending(r.session.current.ID) || r.blocksAdmission()
 }
 
-func (r *runs) attemptQueuedDispatchSettlement(sessionID string, commandID authoring.CommandID) error {
-	retired, err := r.queue.SettleDispatch(sessionID, commandID)
-	if err != nil {
-		return err
+// closeStart ends a prompt whose Run exists. It tries again as long as the
+// local store cannot be written.
+func (r *runs) closeStart(prompt authoring.PromptID) bool {
+	err := r.settleStart(prompt)
+	if err != nil && !errors.Is(err, workbench.ErrAwaitingCancellation) {
+		r.report(workbenchRunOutbox, err)
+		r.retryAuthoringSettlement(
+			pendingRunSettlementOperation,
+			func() error { return r.settleStart(prompt) },
+			r.finishAuthoringSettlementRecovery,
+		)
 	}
-	r.releaseObservedOpening()
-	r.presentQueuedRetirement(retired)
-	return nil
+	return err == nil
 }
 
-func (r *runs) retireQueuedCommand(sessionID string, commandID authoring.CommandID) error {
-	retired, err := r.queue.Retire(sessionID, commandID)
-	if err != nil {
-		return err
+func (r *runs) settleStart(prompt authoring.PromptID) error {
+	settled, err := r.queue.Settle(r.session.current.ID, prompt)
+	if err == nil {
+		r.releaseObservedOpening()
 	}
-	r.presentQueuedRetirement(retired)
-	return nil
+	return r.presentRetired(settled, err)
 }
 
-func (r *runs) presentQueuedRetirement(retired bool) {
-	if !retired {
-		return
+func (r *runs) retirePrompt(prompt authoring.PromptID) error {
+	return r.presentRetired(r.queue.Retire(r.session.current.ID, prompt))
+}
+
+func (r *runs) presentRetired(retired bool, err error) error {
+	if retired {
+		r.report(workbenchRunOutbox, nil)
+		r.syncQueue()
 	}
-	r.report(workbenchRunOutbox, nil)
-	r.syncQueue()
+	return err
 }
 
-func (r *runs) settleQueuedDispatch(sessionID string, commandID authoring.CommandID) {
-	if r.tasks.operations.Active(pendingRunSettlementOperation) {
-		return
-	}
-	if err := r.attemptQueuedDispatchSettlement(sessionID, commandID); err != nil {
-		r.reportQueuedDispatchSettlementFailure(sessionID, commandID, err)
-	}
-}
-
-func (r *runs) reportQueuedDispatchSettlementFailure(sessionID string, commandID authoring.CommandID, err error) {
-	if errors.Is(err, workbench.ErrDispatchCanceling) {
-		return
-	}
-	r.report(workbenchRunOutbox, err)
-	r.retryQueuedDispatchSettlement(sessionID, commandID)
-}
-
-func (r *runs) retryQueuedDispatchSettlement(sessionID string, commandID authoring.CommandID) {
-	r.retryAuthoringSettlement(
-		pendingRunSettlementOperation,
-		func() error { return r.attemptQueuedDispatchSettlement(sessionID, commandID) },
-		r.finishAuthoringSettlementRecovery,
-	)
-}
-
-func (r *runs) retryCanceledRuntimeOwnership(runID string, commandID authoring.CommandID) {
+func (r *runs) retryCanceledRuntimeOwnership(runID string, opening authoring.PromptID) {
 	r.retryAuthoringSettlement(
 		ownershipSettlementOperation,
-		func() error { return r.retireCanceledRuntimeOwnership(runID, commandID) },
-		func() { r.finishCanceledRuntimeOwnershipRecovery(runID, commandID) },
+		func() error { return r.retireCanceledRuntimeOwnership(runID, opening) },
+		func() { r.finishCanceledRuntimeOwnershipRecovery(runID, opening) },
 	)
 }
 
 func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error, finish func()) {
-	if settle == nil || r.tasks.operations.Active(slot) {
+	if r.tasks.operations.Active(slot) {
 		return
 	}
 	sessionID := r.session.current.ID
@@ -361,9 +333,7 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 					return
 				}
 				completed = true
-				if finish != nil {
-					finish()
-				}
+				finish()
 			}); err != nil || completed {
 				return
 			}
@@ -374,8 +344,8 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 // A canceled ownership retry may outlive the queue drain that starts the next
 // run. It must only clear the opening identity it originally owned; otherwise
 // a late local disk recovery could detach the successor's lifecycle.
-func (r *runs) finishCanceledRuntimeOwnershipRecovery(runID string, commandID authoring.CommandID) {
-	if r.execution.opening != nil && r.execution.opening.RunID == runID && r.execution.opening.CommandID == commandID {
+func (r *runs) finishCanceledRuntimeOwnershipRecovery(runID string, opening authoring.PromptID) {
+	if current := r.execution.opening; current != nil && *current == (openingReceipt{RunID: runID, Prompt: opening}) {
 		r.execution.opening = nil
 	}
 	r.report(workbenchCancellationOwnership, nil)
@@ -407,7 +377,7 @@ func (r *runs) queueSendBlocked() error {
 
 // dispatchPromoted calls for the prompt at the head. An active Run makes room for
 // it, and a session that is still updating sends it right afterwards.
-func (r *runs) dispatchPromoted(id authoring.QueueEntryID) {
+func (r *runs) dispatchPromoted(id authoring.PromptID) {
 	r.execution.queue.called = id
 	if r.blocksAdmission() {
 		r.cancel()

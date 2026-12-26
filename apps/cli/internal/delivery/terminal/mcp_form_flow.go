@@ -3,8 +3,6 @@ package terminal
 import (
 	"context"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 )
@@ -23,8 +21,6 @@ type mcpFormState uint8
 const (
 	mcpFormEditing mcpFormState = iota + 1
 	mcpFormPending
-	mcpFormUncertain
-	mcpFormBlocked
 	mcpFormClosed
 )
 
@@ -33,11 +29,11 @@ type mcpFormResult struct {
 	status protocol.MCPStatus
 }
 
+// mcpFormSubmission has values of its own, because closing the form clears the
+// draft.
 type mcpFormSubmission struct {
 	text wording
-	// The admitted snapshot outlives UI cleanup; a retry must never read the live
-	// draft or allocate another command identity.
-	work func(context.Context, bool) (mcpFormResult, error)
+	work func(context.Context) (mcpFormResult, error)
 }
 
 type mcpFormFlow struct {
@@ -49,7 +45,6 @@ type mcpFormFlow struct {
 	step         mcpFormStep
 	secretFields []*base.Editor
 	state        mcpFormState
-	submission   *mcpFormSubmission
 	dialog       *dialogFrame
 }
 
@@ -125,23 +120,20 @@ func (m *mcpFormFlow) progress() (step, total int) {
 	}
 }
 
-func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolicy) (*mcpFormSubmission, error) {
-	if m.state == mcpFormUncertain {
-		return m.submission, nil
-	}
-	if m.state != mcpFormEditing {
-		return nil, nil
-	}
+// prepare returns nil when there is nothing to change.
+func (m *mcpFormFlow) prepare(service MCPManagement) (*mcpFormSubmission, error) {
 	if m.mode == mcpFormUpdate {
 		update, changed, err := m.draft.update(m.server)
 		if err != nil || !changed {
 			return nil, err
 		}
 		server := "the MCP server " + m.server.Name
-		return newMCPFormMutation(wording{doing: "changing " + server, done: "changed " + server, do: "change " + server}, policy,
-			func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
-				return mcpFormResult{}, service.UpdateServer(ctx, commandID, update, mode)
-			})
+		return &mcpFormSubmission{
+			text: wording{doing: "changing " + server, done: "changed " + server, do: "change " + server},
+			work: func(ctx context.Context) (mcpFormResult, error) {
+				return mcpFormResult{}, service.UpdateServer(ctx, update)
+			},
+		}, nil
 	}
 	candidate, err := m.draft.candidate()
 	if err != nil {
@@ -149,59 +141,24 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 	}
 	server := "the MCP server " + candidate.Name
 	if m.mode == mcpFormProbe {
-		return newMCPFormMutation(wording{doing: "testing " + server, do: "test " + server}, policy, func(ctx context.Context, id authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
-			status, err := service.TestServer(ctx, id, candidate, mode)
-			return mcpFormResult{tested: candidate.Name, status: status}, err
-		})
+		return &mcpFormSubmission{
+			text: wording{doing: "testing " + server, do: "test " + server},
+			work: func(ctx context.Context) (mcpFormResult, error) {
+				status, err := service.TestServer(ctx, candidate)
+				return mcpFormResult{tested: candidate.Name, status: status}, err
+			},
+		}, nil
 	}
-	return newMCPFormMutation(wording{doing: "creating " + server, done: "created " + server, do: "create " + server}, policy,
-		func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
-			return mcpFormResult{}, service.CreateServer(ctx, commandID, candidate, mode)
-		})
-}
-
-func newMCPFormMutation(text wording, policy mutation.ReplayPolicy, change func(context.Context, authoring.CommandID, mutation.Delivery) (mcpFormResult, error)) (*mcpFormSubmission, error) {
-	guard, err := policy.NewGuard()
-	if err != nil {
-		return nil, err
-	}
-	commandID := mutation.NewCommandID()
 	return &mcpFormSubmission{
-		text: text,
-		work: func(ctx context.Context, retained bool) (mcpFormResult, error) {
-			mode, err := policy.Delivery(guard, retained)
-			if err != nil {
-				return mcpFormResult{}, err
-			}
-			return change(ctx, commandID, mode)
+		text: wording{doing: "creating " + server, done: "created " + server, do: "create " + server},
+		work: func(ctx context.Context) (mcpFormResult, error) {
+			return mcpFormResult{}, service.CreateServer(ctx, candidate)
 		},
 	}, nil
 }
 
-func (m *mcpFormFlow) admitted(submission *mcpFormSubmission) {
-	m.submission, m.state = submission, mcpFormPending
-}
-
-func (m *mcpFormFlow) settle(err error) {
-	if m.state != mcpFormPending {
-		return
-	}
-	switch {
-	case err == nil:
-		m.close()
-	case mutation.AcknowledgementUncertain(err):
-		m.state = mcpFormUncertain
-	case mutation.OutcomeUnknown(err):
-		m.state = mcpFormBlocked
-	default:
-		m.edit()
-	}
-}
-
-func (m *mcpFormFlow) edit() { m.state, m.submission = mcpFormEditing, nil }
-
 func (m *mcpFormFlow) close() {
-	m.state, m.submission = mcpFormClosed, nil
+	m.state = mcpFormClosed
 	m.clearSecrets()
 	if m.dialog != nil {
 		m.dialog.Dismiss()

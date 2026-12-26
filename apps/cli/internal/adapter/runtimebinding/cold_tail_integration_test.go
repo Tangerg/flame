@@ -62,10 +62,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	}
 	command := testStartRequest(t, connection, session.ID, coldTailRootInput)
 	command.Options = authoring.RunOptions{Provider: "deepseek", Model: coldTailModel}
-	opened, err := connection.StartRun(ctx, command)
-	if err != nil {
-		t.Fatalf("open root run: %v (context cause: %v)", err, context.Cause(ctx))
-	}
+	rootRunID := startTestRun(t, ctx, connection, command)
 	next, stop := iter.Pull2(initial.Updates)
 	defer stop()
 	var previewRun, previewBlock, previewID string
@@ -82,7 +79,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 			break
 		}
 	}
-	if previewRun == "" || previewRun == opened.RunID {
+	if previewRun == "" || previewRun == rootRunID {
 		t.Fatalf("fixture did not open a transient child preview: %q / %q", previewRun, previewBlock)
 	}
 	recovered, err := connection.ObserveSession(ctx, session.ID)
@@ -121,7 +118,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, run := range event.Snapshot.Runs {
-			if !run.Lineage.IsRoot() && run.Lineage.ParentRunID() != opened.RunID && !nestedStarted {
+			if !run.Lineage.IsRoot() && run.Lineage.ParentRunID() != rootRunID && !nestedStarted {
 				nestedStarted = true
 				close(allowPreviewTail)
 			}

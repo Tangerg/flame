@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -47,10 +46,10 @@ func startUnansweredRuntime(t *testing.T) (hostedTestRuntime, *runtimebinding.Co
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.CreateServer(ctx, mutation.NewCommandID(), protocol.MCPServerDraft{
+	if err := connection.CreateServer(ctx, protocol.MCPServerDraft{
 		Name: runtimefixture.ExternalServer, Enabled: true, HandshakeMS: 5000,
 		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: runtimefixture.UnansweredServer(t)},
-	}, mutation.Initial); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	var servers []protocol.MCPServer

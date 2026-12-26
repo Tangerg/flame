@@ -30,9 +30,8 @@ func (s *sessionState) invalidate() bool {
 }
 
 type openingReceipt struct {
-	SessionID string
-	RunID     string
-	CommandID authoring.CommandID
+	RunID  string
+	Prompt authoring.PromptID
 }
 
 type executionState struct {
@@ -51,10 +50,10 @@ type queueProgress struct {
 	// passed is the last Run that the queue has already gone on from.
 	passed string
 	// called is the prompt that the user asked for.
-	called authoring.QueueEntryID
+	called authoring.PromptID
 }
 
-func (q queueProgress) due(next authoring.QueueEntryID, latest conversation.Run) bool {
+func (q queueProgress) due(next authoring.PromptID, latest conversation.Run) bool {
 	return q.called == next || latest.Outcome.Kind == runoutcome.Completed && latest.ID != q.passed
 }
 

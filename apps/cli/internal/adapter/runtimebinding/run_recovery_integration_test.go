@@ -68,10 +68,7 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	defer cancel()
 	command := testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe)
 	command.Options = authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}
-	opened, err := connection.StartRun(ctx, command)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rootRunID := startTestRun(t, ctx, connection, command)
 	select {
 	case <-childEntered:
 	case <-ctx.Done():
@@ -116,7 +113,7 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 			continue
 		}
 		for _, run := range event.Snapshot.Runs {
-			if run.Status == protocol.RunStatusFinished && run.ID != opened.RunID {
+			if run.Status == protocol.RunStatusFinished && run.ID != rootRunID {
 				childFinished = true
 			}
 		}
@@ -153,18 +150,15 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replayGuard, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
 	runtime := &interruptedRootStream{Connection: connection}
 	renderer := new(recoveryRenderer)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := runworkflow.Execute(ctx, runworkflow.Invocation{
-		Runtime: runtime, Renderer: renderer, ReplayPolicy: replayGuard,
+		Runtime: runtime, Renderer: renderer,
 		AnswerInterrupts: runworkflow.UnattendedAnswers(true),
-		Start:            authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
+		Destination:      authoring.Destination{SessionID: session.ID},
+		Options:          authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
 		Input:            []protocol.InputBlock{{Kind: protocol.InputText, Text: runtimefixture.DelegateApprovalProbe}},
 	}); err != nil {
 		t.Fatal(err)
@@ -231,9 +225,9 @@ func (r *interruptedRootStream) ObserveSession(ctx context.Context, id string) (
 	return conversation.Observation{}, conversation.ErrDisconnected
 }
 
-func (r *interruptedRootStream) RespondRun(ctx context.Context, command conversation.RespondRun) (protocol.Responded, error) {
+func (r *interruptedRootStream) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
 	r.resumptions++
-	return r.Connection.RespondRun(ctx, command)
+	return r.Connection.RespondRun(decisions)
 }
 
 type recoveryRenderer struct {

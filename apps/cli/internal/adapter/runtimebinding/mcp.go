@@ -6,8 +6,6 @@ import (
 	"iter"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -24,42 +22,28 @@ func (r *Connection) Executables(ctx context.Context) ([]protocol.Executable, er
 	}, func(program protocol.Executable) string { return program.ID })
 }
 
-func (r *Connection) CreateServer(ctx context.Context, commandID authoring.CommandID, candidate protocol.MCPServerDraft, mode mutation.Delivery) error {
-	options, err := r.originalCommandOptions(commandID)
-	if err != nil {
-		return err
-	}
-	_, err = r.deliver(ctx, mode, "mcp.create", options, func() (*protocol.MCPServer, error) { return r.client.CreateMCPServer(ctx, candidate, options) })
+func (r *Connection) CreateServer(ctx context.Context, draft protocol.MCPServerDraft) error {
+	_, err := r.change(ctx, "mcp.create", draft.Name, draft, r.client.CreateMCPServer)
 	return err
 }
 
-func (r *Connection) UpdateServer(ctx context.Context, commandID authoring.CommandID, update protocol.UpdateMCPServerRequest, mode mutation.Delivery) error {
-	options, err := r.originalCommandOptions(commandID)
-	if err != nil {
-		return err
-	}
-	_, err = r.deliver(ctx, mode, "mcp.update", options, func() (*protocol.MCPServer, error) { return r.client.UpdateMCPServer(ctx, update, options) })
+func (r *Connection) UpdateServer(ctx context.Context, update protocol.UpdateMCPServerRequest) error {
+	_, err := r.change(ctx, "mcp.update", update.Server, update, r.client.UpdateMCPServer)
 	return err
 }
 
 func (r *Connection) DeleteServer(ctx context.Context, target protocol.MCPServerTarget) error {
-	_, err := r.submit(ctx, "mcp.delete", target, r.client.DeleteMCPServer)
-	return classifyError(err)
+	_, err := r.change(ctx, "mcp.delete", target.Server, target, r.client.DeleteMCPServer)
+	return err
 }
 
 func (r *Connection) ReconnectServer(ctx context.Context, target protocol.MCPServerTarget) error {
-	_, err := r.submit(ctx, "mcp.reconnect", target, r.client.ReconnectMCPServer)
-	return classifyError(err)
+	_, err := r.change(ctx, "mcp.reconnect", target.Server, target, r.client.ReconnectMCPServer)
+	return err
 }
 
-func (r *Connection) TestServer(ctx context.Context, key authoring.CommandID, candidate protocol.MCPServerDraft, mode mutation.Delivery) (protocol.MCPStatus, error) {
-	options, err := r.originalCommandOptions(key)
-	if err != nil {
-		return protocol.MCPStatus{}, err
-	}
-	result, err := r.deliver(ctx, mode, "mcp.test", options, func() (*protocol.MCPStatus, error) {
-		return r.client.TestMCPServer(ctx, protocol.TestMCPServerRequest{Draft: &candidate}, options)
-	})
+func (r *Connection) TestServer(ctx context.Context, draft protocol.MCPServerDraft) (protocol.MCPStatus, error) {
+	result, err := r.ask(ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &draft}, r.client.TestMCPServer)
 	if err != nil {
 		return protocol.MCPStatus{}, err
 	}
@@ -69,12 +53,8 @@ func (r *Connection) TestServer(ctx context.Context, key authoring.CommandID, ca
 	return *result, nil
 }
 
-func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring.CommandID, request protocol.MCPServerTarget, mode mutation.Delivery) (mcp.AuthorizationReference, error) {
-	options, err := r.originalCommandOptions(commandID)
-	if err != nil {
-		return mcp.AuthorizationReference{}, err
-	}
-	result, err := r.deliver(ctx, mode, "mcp.authorize", options, func() (*protocol.MCPAuthorization, error) { return r.client.AuthorizeMCPServer(ctx, request, options) })
+func (r *Connection) StartAuthorization(ctx context.Context, request protocol.MCPServerTarget) (mcp.AuthorizationReference, error) {
+	result, err := r.change(ctx, "mcp.authorize", request.Server, request, r.client.AuthorizeMCPServer)
 	if err != nil {
 		return mcp.AuthorizationReference{}, err
 	}

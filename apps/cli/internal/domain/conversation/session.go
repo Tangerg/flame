@@ -9,7 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -471,13 +470,22 @@ func (f ForkSession) Validate() error {
 }
 
 type DeleteSession struct {
-	CommandID    authoring.CommandID `json:"commandId"`
-	SessionID    string              `json:"sessionId"`
-	HistoryID    string              `json:"historyId"`
-	Version      string              `json:"version"`
-	LatestRootID string              `json:"latestRootId,omitempty"`
+	SessionID    string
+	HistoryID    string
+	Version      string
+	LatestRootID string
 }
 
-func (s Session) Deletion(commandID authoring.CommandID) DeleteSession {
-	return DeleteSession{CommandID: commandID, SessionID: s.ID, HistoryID: s.HistoryID, Version: s.Version, LatestRootID: s.LastRootID}
+func (s Session) Deletion() DeleteSession {
+	return DeleteSession{SessionID: s.ID, HistoryID: s.HistoryID, Version: s.Version, LatestRootID: s.LastRootID}
+}
+
+func (d DeleteSession) Validate() error {
+	if err := protocol.ValidateSessionID(d.SessionID); err != nil {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	if d.Version == "" || d.HistoryID == "" {
+		return errors.New("delete session: missing reviewed version or history")
+	}
+	return nil
 }

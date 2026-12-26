@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -38,7 +39,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	t.Setenv("FLAME_BASEURL", provider.URL)
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ())
-	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenJournal: localstate.Root(t.TempDir()).OpenJournal})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)
@@ -68,7 +69,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	var waitingRefresh context.Context
 	backend := &openingObservationFault{
 		Connection:      connection,
-		starts:          make(chan authoring.CommandID, 8),
+		starts:          make(chan mutation.CommandID, 8),
 		cancellations:   make(chan string, 8),
 		accepted:        make(chan string, 8),
 		releaseProvider: releaseProvider,
@@ -121,7 +122,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	if starts := len(backend.starts); starts != 1 {
 		t.Fatalf("Runtime received %d start deliveries", starts)
 	}
-	if _, pending := store().Queue().Head(session.ID); pending {
+	if store().Queue().Sending(session.ID) {
 		t.Fatal("confirmed prompt is still pending in the Workbench")
 	}
 	stop()
@@ -167,7 +168,7 @@ func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connecti
 
 type openingObservationFault struct {
 	*runtimebinding.Connection
-	starts          chan authoring.CommandID
+	starts          chan mutation.CommandID
 	cancellations   chan string
 	accepted        chan string
 	releaseProvider func()
@@ -191,30 +192,24 @@ func (o *openingObservationFault) GetSession(ctx context.Context, id string) (co
 	return snapshot, err
 }
 
-func (o *openingObservationFault) RespondRun(ctx context.Context, request conversation.RespondRun) (protocol.Responded, error) {
+func (o *openingObservationFault) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
 	o.beforeResume()
-	return o.Connection.RespondRun(ctx, request)
+	return o.Connection.RespondRun(decisions)
 }
 
-func (o *openingObservationFault) StartRun(ctx context.Context, request authoring.StartRun) (protocol.Started, error) {
-	o.starts <- request.CommandID
-	opened, err := o.Connection.StartRun(ctx, request)
-	if err == nil {
-		return protocol.Started{}, protocol.ErrInvalidResponse
-	}
-	return opened, err
-}
-
-func (o *openingObservationFault) GetCommand(ctx context.Context, request protocol.GetCommandRequest) (protocol.CommandLookup, error) {
-	receipt, err := o.Connection.GetCommand(ctx, request)
-	if err == nil && receipt.State == "accepted" {
-		_, id, _, err := receipt.RunReferences(o.Discovery().Scope, "runs.start", request.Key)
+func (o *openingObservationFault) StartRun(request authoring.StartRun) mutation.Delivery[runworkflow.Admission] {
+	delivery := o.Connection.StartRun(request)
+	send := delivery.Send
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+		o.starts <- id
+		admitted, err := send(ctx, id)
 		if err != nil {
-			return protocol.CommandLookup{}, err
+			return admitted, err
 		}
-		o.accepted <- id
+		o.accepted <- admitted.RootRunID
+		return runworkflow.Admission{}, protocol.ErrInvalidResponse
 	}
-	return receipt, err
+	return delivery
 }
 
 func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun) (protocol.Cancellation, error) {
@@ -222,7 +217,7 @@ func (o *openingObservationFault) CancelRun(ctx context.Context, request convers
 	return o.Connection.CancelRun(ctx, request)
 }
 
-func (o *openingObservationFault) CancelOpeningRun(ctx context.Context, request conversation.CancelRun, id authoring.CommandID, mode mutation.Delivery) (protocol.Cancellation, error) {
+func (o *openingObservationFault) CancelOpeningRun(ctx context.Context, request conversation.CancelRun, command mutation.Command) (protocol.Cancellation, error) {
 	o.cancellations <- request.RunID
-	return o.Connection.CancelOpeningRun(ctx, request, id, mode)
+	return o.Connection.CancelOpeningRun(ctx, request, command)
 }

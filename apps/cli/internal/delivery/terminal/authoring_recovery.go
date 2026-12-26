@@ -15,33 +15,31 @@ import (
 // The queue goes on after that.
 func (r *runs) restoreSessionOutbox() {
 	r.steering.deliverSaved()
-	r.restorePendingResume()
-	r.restorePendingRuns()
+	r.restorePendingAnswers()
+	r.restorePendingStart()
 }
 
-func (r *runs) restorePendingRuns() {
+func (r *runs) restorePendingStart() {
 	r.syncQueue()
-	head, found := r.queue.Head(r.session.current.ID)
+	start, sent := r.queue.PendingStart(r.session.current.ID)
 	switch {
-	case !found:
-	case head.Dispatch == nil:
+	case !sent:
 		r.drainQueue()
-	case head.Cancellation() != nil:
-		r.reconcileCanceledStart(head)
+	case start.Cancellation != nil:
+		r.reconcileCanceledStart(start)
 	default:
-		r.reconcilePendingRun(head)
+		r.reconcileStart(start)
 	}
 }
 
-func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
-	command := pending.Command
-	r.withdrawStart(pending, func(_ runworkflow.Opening, err error) {
+func (r *runs) reconcileStart(start workbench.PendingStart) {
+	r.withdrawStart(start, func(_ runworkflow.Admission, err error) {
 		switch {
-		case err == nil, errors.Is(err, conversation.ErrOpeningRetired):
-			err = r.retireQueuedCommand(command.SessionID, command.CommandID)
-		case !mutation.OutcomeUnknown(err):
+		case err == nil:
+			err = r.retirePrompt(start.Prompt.ID)
+		case !errors.Is(err, mutation.ErrOutcomeUnknown):
 			// Nobody has seen it refused, so it is sent once more.
-			err = r.queue.RequeueDispatch(command.SessionID, command.CommandID)
+			err = r.queue.Requeue(r.session.current.ID, start.Prompt.ID)
 		}
 		if err != nil {
 			r.fail(err)
@@ -54,21 +52,21 @@ func (r *runs) reconcilePendingRun(pending workbench.PendingRun) {
 
 // Saved answers never go out by themselves, because the requests may have been
 // waiting for long.
-func (r *runs) restorePendingResume() {
-	pending, ok := r.workbench.PendingResume(r.session.current.ID)
-	if !ok {
+func (r *runs) restorePendingAnswers() {
+	pending, found := r.workbench.PendingAnswers(r.session.current.ID)
+	if !found {
 		return
 	}
-	r.tasks.session(resumeRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Opening, error) {
-		return runworkflow.WithdrawResume(ctx, r.runtime, pending, r.replayPolicy)
-	}), func(_ runworkflow.Opening, err error) {
-		r.settleAcknowledgedResume(pending.CommandID)
-		if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
+	r.tasks.session(resumeRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+		return runworkflow.WithdrawAnswers(ctx, r.runtime, pending)
+	}), func(_ runworkflow.Admission, err error) {
+		r.settleAnswers(pending.ID)
+		if err == nil {
 			return
 		}
 		current := r.execution.conversation
-		if current.ValidateInterruptReview(pending.RunID, pending.Decisions.Interrupts()) == nil {
-			r.reopenReview(answeredReview(pending.Decisions), "Not sent yet")
+		if decisions, asked := pending.Decisions(current.Interrupts()); asked {
+			r.reopenReview(answeredReview(decisions), "Not sent yet")
 		} else if current.Phase() == conversation.Waiting && r.prompts.review == nil {
 			r.openInterrupts(current.Interrupts())
 		}

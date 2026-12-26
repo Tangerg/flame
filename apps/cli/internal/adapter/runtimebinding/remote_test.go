@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -12,10 +13,9 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -29,48 +29,118 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	configureIntegrationRuntime(t)
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ())
-	target, err := url.Parse(remote.Endpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var deletes, lookups atomic.Int32
-	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
-	proxy.ModifyResponse = func(response *http.Response) error {
-		if response.Request.Header.Get("X-Method") == "commands.get" {
+	remote.Endpoint = loseReplies(t, remote.Endpoint, func(request *http.Request) bool {
+		switch request.Header.Get("X-Method") {
+		case "commands.get":
 			lookups.Add(1)
+		case "sessions.delete":
+			return deletes.Add(1) == 1
 		}
-		if response.Request.Header.Get("X-Method") == "sessions.delete" && deletes.Add(1) == 1 {
-			_ = response.Body.Close()
-			panic(http.ErrAbortHandler)
-		}
-		return nil
-	}
-	server := httptest.NewServer(proxy)
-	t.Cleanup(server.Close)
-	remote.Endpoint = server.URL
+		return false
+	})
 	connection := connectTestRuntime(t, remote.RemoteConfig)
 	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := openTestWorkbench(t, t.TempDir())
-	result, err := session.Delete(t.Context(), connection, store, created, policy)
-	if err != nil || result.LocalCleanupError != nil {
-		t.Fatalf("delete after lost reply = %+v, %v", result, err)
+	if err := connection.DeleteSession(t.Context(), created.Deletion()); err != nil {
+		t.Fatalf("delete after a lost reply: %v", err)
 	}
 	if deletes.Load() != 1 || lookups.Load() != 1 {
 		t.Fatalf("lost response sent %d writes and %d lookups, want one of each", deletes.Load(), lookups.Load())
 	}
-	if _, ok := store.PendingSessionDeletion(created.ID); ok {
-		t.Fatal("confirmed deletion is still in the workbench")
+	if pending := pendingCommands(t, connection); len(pending) != 0 {
+		t.Fatalf("confirmed deletion is still pending: %+v", pending)
 	}
 	if _, err := connection.GetSession(t.Context(), created.ID); !errors.Is(err, conversation.ErrNotFound) {
 		t.Fatalf("session after deletion = %v", err)
 	}
+}
+
+func TestLaterCredentialsAreStoredAfterOneWithoutAnAnswer(t *testing.T) {
+	configureIntegrationRuntime(t)
+	var presented atomic.Pointer[string]
+	models := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		presented.Store(new(r.Header.Get("Authorization")))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"listed-model","object":"model"}]}`)
+	}))
+	t.Cleanup(models.Close)
+	for _, tt := range []struct {
+		name    string
+		arrives bool
+	}{{"which was stored", true}, {"which never arrived", false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			remote := runtimefixture.StartService(t, t.TempDir(), os.Environ())
+			var offline atomic.Bool
+			remote.Endpoint = breakConnection(t, remote.Endpoint, func(request *http.Request) breakage {
+				switch {
+				case !offline.Load():
+					return intact
+				case tt.arrives && request.Header.Get("X-Method") == "providers.update":
+					return replyLost
+				default:
+					return requestLost
+				}
+			})
+			connection := connectTestRuntime(t, remote.RemoteConfig)
+			read := func() protocol.Provider {
+				t.Helper()
+				available, err := connection.ListModels(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				provider, known := available.Provider("openai-compatible")
+				if !known {
+					t.Fatal("the catalog leaves out the provider")
+				}
+				return provider
+			}
+			save := func(provider protocol.Provider, key string) error {
+				_, err := connection.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
+					Provider: provider.ID, Version: provider.Version, BaseURL: protocol.Set(models.URL + "/v1"),
+					Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new(key)},
+				})
+				return err
+			}
+			provider := read()
+			offline.Store(true)
+			if err := save(provider, "first-key"); !errors.Is(err, mutation.ErrOutcomeUnknown) {
+				t.Fatalf("credential without an answer = %v", err)
+			}
+			offline.Store(false)
+			provider = read()
+			if provider.Credential.Configured != tt.arrives {
+				t.Fatalf("first credential stored = %v", provider.Credential.Configured)
+			}
+			for _, key := range []string{"second-key", "first-key"} {
+				if err := save(provider, key); err != nil {
+					t.Fatal(err)
+				}
+				provider = read()
+				if used := presented.Load(); used == nil || *used != "Bearer "+key {
+					t.Fatalf("the provider was not asked with %s", key)
+				}
+			}
+			if pending := pendingCommands(t, connection); len(pending) != 0 {
+				t.Fatalf("settled changes are still pending: %+v", pending)
+			}
+		})
+	}
+}
+
+func pendingCommands(t *testing.T, connection *Connection) []journal.Entry {
+	t.Helper()
+	commands, err := connection.Journal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := commands.Pending()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pending
 }
 
 func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing.T) {
@@ -78,15 +148,9 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	ctx := t.Context()
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ())
-	target, err := url.Parse(remote.Endpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var offline atomic.Bool
 	var votes, uploads atomic.Int32
-	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
-	proxy.ModifyResponse = func(response *http.Response) error {
-		request := response.Request
+	endpoint := loseReplies(t, remote.Endpoint, func(request *http.Request) bool {
 		method := request.Header.Get("X-Method")
 		vote := method == "feedback.record"
 		upload := request.Method == http.MethodPost && request.URL.Path == "/content"
@@ -96,19 +160,13 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 		if upload {
 			uploads.Add(1)
 		}
-		if offline.Load() && (vote || upload || method == "commands.get") {
-			_ = response.Body.Close()
-			panic(http.ErrAbortHandler)
-		}
-		return nil
-	}
-	server := httptest.NewServer(proxy)
-	t.Cleanup(server.Close)
-	config := Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())}
+		return offline.Load() && (vote || upload || method == "commands.get")
+	})
+	config := Config{RemoteToken: remote.Token, OpenJournal: localstate.Root(t.TempDir()).OpenJournal}
 	open := func() (*Owner, *Connection) {
 		t.Helper()
 		owner := NewOwner(config)
-		connection, err := owner.Connection(ctx, settings.Runtime{Endpoint: server.URL})
+		connection, err := owner.Connection(ctx, settings.Runtime{Endpoint: endpoint})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,11 +179,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	}
 	run := func(prompt string) string {
 		t.Helper()
-		stream, err := connection.StartRun(ctx, testStartRequest(t, connection, created.ID, prompt))
-		if err != nil {
-			t.Fatal(err)
-		}
-		awaitRunBoundary(t, ctx, connection, created.ID, stream.RunID)
+		awaitRunBoundary(t, ctx, connection, created.ID, startTestRun(t, ctx, connection, testStartRequest(t, connection, created.ID, prompt)))
 		for reply, err := range connection.RecentAssistantReplies(ctx, created.Key()) {
 			if err != nil {
 				t.Fatal(err)
@@ -151,10 +205,10 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	}
 	message := authoring.Message{Text: "Read this note", Attachments: []authoring.PlacedAttachment{{Attachment: authoring.Attachment{ID: "note", Kind: protocol.InputAttachment, Name: filepath.Base(path), Path: path, Size: int64(len(content)), MimeType: "text/plain"}}}}
 	offline.Store(true)
-	if _, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"rating":"positive","text":"original"}`)); !errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+	if _, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"rating":"positive","text":"original"}`)); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost feedback acknowledgement = %v", err)
 	}
-	if _, err := connection.CaptureAttachments(ctx, message); !errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+	if _, err := connection.CaptureAttachments(ctx, message); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost upload acknowledgement = %v", err)
 	}
 	if err := owner.Close(); err != nil {
@@ -167,12 +221,8 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 			t.Error(err)
 		}
 	})
-	store, err := connection.CommandStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pending, err := store.PendingWrites(); err != nil || len(pending) != 2 {
-		t.Fatalf("pending after reopening = %+v, %v", pending, err)
+	if pending := pendingCommands(t, connection); len(pending) != 2 {
+		t.Fatalf("pending after reopening = %+v", pending)
 	}
 	if latest := run("Newer reply"); latest == original {
 		t.Fatal("expected a new target")
@@ -185,8 +235,8 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if err != nil || len(blocks) != 1 || blocks[0].Ref == "" || uploads.Load() != 1 {
 		t.Fatalf("resumed attachments = %+v after %d uploads, %v", blocks, uploads.Load(), err)
 	}
-	if pending, err := store.PendingWrites(); err != nil || len(pending) != 0 {
-		t.Fatalf("unsettled after recovery = %+v, %v", pending, err)
+	if pending := pendingCommands(t, connection); len(pending) != 0 {
+		t.Fatalf("unsettled after recovery = %+v", pending)
 	}
 }
 
@@ -200,27 +250,15 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	ctx := t.Context()
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ())
-	target, err := url.Parse(remote.Endpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var offline atomic.Bool
 	var sent atomic.Int32
-	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
-	proxy.ModifyResponse = func(response *http.Response) error {
-		method := response.Request.Header.Get("X-Method")
+	remote.Endpoint = loseReplies(t, remote.Endpoint, func(request *http.Request) bool {
+		method := request.Header.Get("X-Method")
 		if method == "runs.cancel" {
 			sent.Add(1)
 		}
-		if offline.Load() && (method == "runs.cancel" || method == "commands.get") {
-			_ = response.Body.Close()
-			panic(http.ErrAbortHandler)
-		}
-		return nil
-	}
-	server := httptest.NewServer(proxy)
-	t.Cleanup(server.Close)
-	remote.Endpoint = server.URL
+		return offline.Load() && (method == "runs.cancel" || method == "commands.get")
+	})
 	connection := connectTestRuntime(t, remote.RemoteConfig)
 	policy, err := connection.GetApprovalMode(ctx)
 	if err != nil {
@@ -233,29 +271,21 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, err := connection.StartRun(ctx, testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(awaitRunBoundary(t, ctx, connection, session.ID, started.RunID).Interrupts) == 0 {
+	runID := startTestRun(t, ctx, connection, testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe))
+	if len(awaitRunBoundary(t, ctx, connection, session.ID, runID).Interrupts) == 0 {
 		t.Fatal("the Run did not reach the delegated approval")
 	}
 	watch, err := connection.ObserveSession(ctx, session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cancel := conversation.CancelRun{SessionKey: session.Key(), RunID: started.RunID, Reason: "stop this approval"}
+	cancel := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: "stop this approval"}
 	offline.Store(true)
-	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost cancellation reply = %v", err)
 	}
-	store, err := connection.CommandStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	pending, err := store.PendingWrites()
-	if err != nil || len(pending) != 1 || pending[0].Method != "runs.cancel" {
-		t.Fatalf("pending cancellation = %+v, %v", pending, err)
+	if pending := pendingCommands(t, connection); len(pending) != 1 || pending[0].Method != "runs.cancel" {
+		t.Fatalf("pending cancellation = %+v", pending)
 	}
 	finished := false
 	for update, err := range watch.Updates {
@@ -263,7 +293,7 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 			t.Fatal(err)
 		}
 		if update.Snapshot != nil {
-			if run, found := update.Snapshot.RunByID(started.RunID); found && run.Status == protocol.RunStatusFinished {
+			if run, found := update.Snapshot.RunByID(runID); found && run.Status == protocol.RunStatusFinished {
 				finished = true
 				break
 			}
@@ -274,15 +304,15 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	}
 	offline.Store(false)
 	recovered, err := connection.CancelRun(ctx, cancel)
-	if err != nil || recovered.RunID != started.RunID || sent.Load() != 1 {
+	if err != nil || recovered.RunID != runID || sent.Load() != 1 {
 		t.Fatalf("original decision = %+v after %d dispatches, %v", recovered, sent.Load(), err)
 	}
 	again, err := connection.CancelRun(ctx, cancel)
 	if err != nil || again.State != protocol.CancellationAlreadyEnded || again.Outcome == nil || again.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("new cancellation after settlement = %+v, %v", again, err)
 	}
-	if pending, err := store.PendingWrites(); err != nil || len(pending) != 0 || sent.Load() != 1 {
-		t.Fatalf("cancellation left pending = %+v, dispatches %d, %v", pending, sent.Load(), err)
+	if pending := pendingCommands(t, connection); len(pending) != 0 || sent.Load() != 1 {
+		t.Fatalf("cancellation left pending = %+v, dispatches %d", pending, sent.Load())
 	}
 }
 

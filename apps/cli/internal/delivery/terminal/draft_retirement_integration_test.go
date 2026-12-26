@@ -33,7 +33,7 @@ func TestDraftClearCommitsHistoryAndRetirementTogether(t *testing.T) {
 	host.Shows(t, draftText)
 	database := inspectSessionWorkbench(t, directory)
 	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_draft_clear
-		BEFORE DELETE ON authoring_records WHEN old.key GLOB 'session/*'
+		BEFORE DELETE ON drafts
 		BEGIN SELECT RAISE(ABORT, 'draft clear refused'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestStashCommitsVisibleDraftWithoutSavingItFirst(t *testing.T) {
 	host.Shows(t, stored)
 	database := inspectSessionWorkbench(t, directory)
 	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_intermediate_draft_write
-		BEFORE UPDATE ON authoring_records WHEN new.key GLOB 'session/*'
+		BEFORE UPDATE ON drafts
 		BEGIN SELECT RAISE(ABORT, 'intermediate draft write refused'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -112,6 +112,9 @@ func TestStashCommitsVisibleDraftWithoutSavingItFirst(t *testing.T) {
 	}
 	host.Shows(t, "stashed prompt")
 	stop()
+	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_intermediate_draft_write"); err != nil {
+		t.Fatal(err)
+	}
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
 		t.Fatal(err)

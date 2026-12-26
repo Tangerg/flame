@@ -19,55 +19,47 @@ import (
 
 // unreadSteer is a message on its way to a Run that has not read it yet.
 type unreadSteer struct {
-	key       protocol.SessionKey
-	commandID authoring.CommandID
-	runID     string
-	message   authoring.Message
+	key     protocol.SessionKey
+	command mutation.CommandID
+	runID   string
+	message authoring.Message
 	// userItemID is empty until the Runtime has accepted the message.
 	userItemID string
 }
 
 type steerDesk struct {
-	unread       []unreadSteer
-	runtime      Runtime
-	workbench    *workbench.Store
-	queue        *workbench.Queue
-	replayPolicy mutation.ReplayPolicy
-	composer     *promptComposer
-	session      *sessionState
-	runs         *runs
-	tasks        taskRunner
-	view         *queueView
-	options      func() authoring.RunOptions
+	unread    []unreadSteer
+	runtime   Runtime
+	workbench *workbench.Store
+	queue     *workbench.Queue
+	composer  *promptComposer
+	session   *sessionState
+	runs      *runs
+	tasks     taskRunner
+	view      *queueView
+	options   func() authoring.RunOptions
 
 	notices notices
 	report  func(workbenchConcern, error)
 }
 
-func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, workbench.Draft, error) {
-	if strings.TrimSpace(instruction) == "" {
-		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("/steer needs a non-empty instruction")
-	}
-	observed := s.runs.conversation()
-	runID, condition := observed.RunID(), observed.SteerCondition()
-	if condition == "" {
-		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("nothing is running")
-	}
-	draft, err := editorDraft(s.composer.Controller())
-	if err != nil {
-		return authoring.SteerDraft{}, workbench.Draft{}, err
-	}
-	message := draft.WithText(instruction)
-	if err := s.composer.validate(message); err != nil {
-		return authoring.SteerDraft{}, workbench.Draft{}, err
-	}
-	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, Condition: condition, HistoryID: s.session.current.HistoryID}, Message: message}
-	return request, draft, nil
-}
-
 func (s *steerDesk) steerRun(instruction string) error {
-	request, source, err := s.steerRequest(instruction)
+	if strings.TrimSpace(instruction) == "" {
+		return errors.New("/steer needs a non-empty instruction")
+	}
+	session, observed := s.session.current, s.runs.conversation()
+	target := authoring.SteerTarget{
+		SessionID: session.ID, HistoryID: session.HistoryID, RunID: observed.RunID(), Condition: observed.SteerCondition(),
+	}
+	if target.Condition == "" {
+		return errors.New("nothing is running")
+	}
+	source, err := editorDraft(s.composer.Controller())
 	if err != nil {
+		return err
+	}
+	message := source.WithText(instruction)
+	if err := s.composer.validate(message); err != nil {
 		return err
 	}
 	if err := s.composer.saveDraft(source); err != nil {
@@ -76,10 +68,14 @@ func (s *steerDesk) steerRun(instruction string) error {
 	}
 	s.report(workbenchDraft, nil)
 	if s.tasks.operations.Active(steerRunOperation) || !s.tasks.sessionSettlement(inputPreparationOperation,
-		preparePromptInput(s.runtime, s.workbench, request.Message),
-		func(prepared *workbench.PreparedAttachments, err error) {
+		func(ctx context.Context) ([]protocol.InputBlock, error) {
+			return s.runtime.CaptureAttachments(ctx, message)
+		},
+		func(attachments []protocol.InputBlock, err error) {
 			if err == nil {
-				err = s.send(request, source.Message, prepared)
+				err = s.send(workbench.PendingSteer{
+					Command: s.runtime.NewCommand(), Target: target, Message: message, Attachments: attachments,
+				}, source.Message)
 			}
 			if err != nil {
 				s.notices.warn("not sent: " + err.Error())
@@ -91,7 +87,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 	return nil
 }
 
-func (s *steerDesk) send(request authoring.SteerDraft, source authoring.Message, input *workbench.PreparedAttachments) error {
+func (s *steerDesk) send(steer workbench.PendingSteer, source authoring.Message) error {
 	current, err := s.composer.message()
 	if err != nil {
 		return err
@@ -99,47 +95,42 @@ func (s *steerDesk) send(request authoring.SteerDraft, source authoring.Message,
 	if !current.Equal(source) {
 		return errors.New("the draft changed")
 	}
-	var pending workbench.PendingSteer
-	if err := s.composer.commitAuthoring(func() error {
-		var err error
-		pending, err = runworkflow.StageSteer(s.workbench, s.session.current.ID, request, source, s.replayPolicy, input)
-		return err
-	}); err != nil {
+	if err := s.composer.commitAuthoring(func() error { return s.workbench.StageSteer(steer) }); err != nil {
 		s.report(workbenchSteerOutbox, err)
 		return err
 	}
 	s.report(workbenchSteerOutbox, nil)
 	s.composer.replaceDraft(authoring.Message{})
-	s.deliver(pending)
+	s.deliver(steer, runworkflow.Steer)
 	return nil
 }
 
 // deliverSaved goes on with a message that an earlier visit left on its way.
 func (s *steerDesk) deliverSaved() {
-	if pending, found := s.workbench.PendingSteer(s.session.current.ID); found && !s.tasks.operations.Active(steerRunOperation) {
-		s.deliver(pending)
+	if steer, found := s.workbench.PendingSteer(s.session.current.ID); found && !s.tasks.operations.Active(steerRunOperation) {
+		s.deliver(steer, runworkflow.ResumeSteer)
 	}
 }
 
-func (s *steerDesk) deliver(pending workbench.PendingSteer) {
-	target := pending.Target()
+func (s *steerDesk) deliver(pending workbench.PendingSteer, send func(context.Context, runworkflow.Commands, workbench.PendingSteer) (runworkflow.Admission, error)) {
+	target := pending.Target
 	steer := unreadSteer{
-		key:       protocol.SessionKey{SessionID: pending.SessionID(), HistoryID: target.HistoryID},
-		commandID: pending.CommandID(), runID: target.RunID, message: pending.Message(),
+		key:     protocol.SessionKey{SessionID: target.SessionID, HistoryID: target.HistoryID},
+		command: pending.ID, runID: target.RunID, message: pending.Message,
 	}
 	s.forget(steer)
 	s.unread = append(s.unread, steer)
 	s.present()
-	s.tasks.sessionSettlement(steerRunOperation, func(ctx context.Context) (runworkflow.AcceptedSteer, error) {
-		return runworkflow.DeliverSteer(ctx, s.runtime, s.workbench, pending, s.replayPolicy)
-	}, func(accepted runworkflow.AcceptedSteer, err error) { s.settle(steer, accepted, err) })
+	s.tasks.sessionSettlement(steerRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+		return send(ctx, s.runtime, pending)
+	}, func(admitted runworkflow.Admission, err error) { s.settle(steer, admitted, err) })
 }
 
-func (s *steerDesk) settle(steer unreadSteer, accepted runworkflow.AcceptedSteer, err error) {
+func (s *steerDesk) settle(steer unreadSteer, admitted runworkflow.Admission, err error) {
 	switch {
 	case err == nil:
-		s.accept(steer, accepted)
-	case mutation.OutcomeUnknown(err):
+		s.accept(steer, admitted)
+	case errors.Is(err, mutation.ErrOutcomeUnknown):
 		s.forget(steer)
 		s.present()
 		s.notices.warn("it is not known whether the run got your message: " + err.Error())
@@ -149,27 +140,24 @@ func (s *steerDesk) settle(steer unreadSteer, accepted runworkflow.AcceptedSteer
 	s.goOn()
 }
 
-func (s *steerDesk) accept(steer unreadSteer, accepted runworkflow.AcceptedSteer) {
+func (s *steerDesk) accept(steer unreadSteer, admitted runworkflow.Admission) {
 	s.acknowledge(steer)
 	at := s.index(steer)
 	if at < 0 {
 		return
 	}
-	if accepted.Retired {
+	if admitted.Retired {
 		s.forget(steer)
 		s.present()
 		return
 	}
-	s.unread[at].userItemID = accepted.UserItemID
+	s.unread[at].userItemID = admitted.UserItemID
 	// The Run can have read it, or ended, before this answer came.
 	s.resolve(s.accepted())
 }
 
 func (s *steerDesk) acknowledge(steer unreadSteer) {
-	if pending, found := s.workbench.PendingSteer(steer.key.SessionID); !found || pending.CommandID() != steer.commandID {
-		return
-	}
-	s.report(workbenchSteerOutbox, s.workbench.AcknowledgePendingSteer(steer.key.SessionID, steer.commandID))
+	s.report(workbenchSteerOutbox, s.workbench.AcknowledgeSteer(steer.key.SessionID, steer.command))
 }
 
 // stopped reports that the user ended the Run, so its messages end with it.
@@ -265,7 +253,7 @@ func (s *steerDesk) returnUnread(steers []unreadSteer, stopped bool) {
 		s.takeBack(steers)
 	} else {
 		for _, steer := range slices.Backward(steers) {
-			if err := s.queue.EnqueueUnread(steer.key.SessionID, steer.commandID, steer.message, s.options()); err != nil {
+			if err := s.queue.EnqueueUnread(steer.key.SessionID, steer.command, steer.message, s.options()); err != nil {
 				s.report(workbenchSteerOutbox, err)
 				continue
 			}
@@ -291,7 +279,7 @@ func (s *steerDesk) takeBack(steers []unreadSteer) {
 }
 
 func (s *steerDesk) index(steer unreadSteer) int {
-	return slices.IndexFunc(s.unread, func(other unreadSteer) bool { return other.commandID == steer.commandID })
+	return slices.IndexFunc(s.unread, func(other unreadSteer) bool { return other.command == steer.command })
 }
 
 func (s *steerDesk) forget(steer unreadSteer) {

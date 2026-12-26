@@ -6,14 +6,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 )
 
 func inspectWorkbenchDatabase(t *testing.T, directory string) *sql.DB {
 	t.Helper()
-	address := url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(directory, "authoring.db")), RawQuery: "mode=rw"}
+	found, err := filepath.Glob(filepath.Join(directory, "targets", "*", "*", "terminal", "state.db"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("workbench databases = %q, %v", found, err)
+	}
+	address := url.URL{Scheme: "file", Path: filepath.ToSlash(found[0]), RawQuery: "mode=rw"}
 	database, err := sql.Open("sqlite", address.String())
 	if err != nil {
 		t.Fatal(err)
@@ -30,26 +33,13 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	const source = "ses_transfer_source"
 	const destination = "ses_transfer_destination"
 	directory := t.TempDir()
-	openStore := func() *workbench.Store {
-		t.Helper()
-		store, err := workbenchdb.OpenDirectory(directory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := store.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		return store
-	}
 	assertDraft := func(store *workbench.Store, id string, want workbench.Draft) {
 		t.Helper()
 		if draft, _ := store.Draft(id); !draft.Equal(want) {
 			t.Fatalf("session %s draft = %q at %+v, want %q at %+v", id, draft.Text, draft.Selection, want.Text, want.Selection)
 		}
 	}
-	store := openStore()
+	store := openPersistentWorkbench(t, directory)
 	moving := workbench.Draft{
 		Message:   authoring.Message{Text: "edited source draft"},
 		Selection: &workbench.DraftSelection{Cursor: workbench.DraftPoint{Byte: 6}},
@@ -72,7 +62,7 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 		TransferringDraftFrom(source, remaining)
 	database := inspectWorkbenchDatabase(t, directory)
 	if _, err := database.Exec(`CREATE TRIGGER refuse_source_write
-		BEFORE UPDATE ON authoring_records WHEN old.key = 'session/` + source + `'
+		BEFORE UPDATE ON drafts WHEN old.key = '` + source + `'
 		BEGIN SELECT RAISE(ABORT, 'source draft write refused'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -84,12 +74,12 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store = openStore()
-	assertDraft(store, source, moving)
-	assertDraft(store, destination, before)
 	if _, err := database.Exec(`DROP TRIGGER refuse_source_write`); err != nil {
 		t.Fatal(err)
 	}
+	store = openPersistentWorkbench(t, directory)
+	assertDraft(store, source, moving)
+	assertDraft(store, destination, before)
 	if _, err := store.ActivateSession(activation); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +98,7 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	store = openStore()
+	store = openPersistentWorkbench(t, directory)
 	assertDraft(store, source, moved)
 	assertDraft(store, destination, merged)
 }

@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -35,7 +35,6 @@ type pluginScreens struct {
 	screenHost
 	service      Plugins
 	commands     *commandCatalog
-	workbench    *workbench.Store
 	viewsChanged func()
 	views        []pluginview.View
 	open         *openPluginView
@@ -258,7 +257,7 @@ func (p *pluginScreens) readPluginViewPage(ctx context.Context, view pluginview.
 	if err != nil {
 		return nil, err
 	}
-	response, err := p.service.CallPlugin(ctx, request, "")
+	response, err := p.service.QueryPlugin(ctx, request)
 	if err != nil {
 		return nil, err
 	}
@@ -341,9 +340,6 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 	if key == "" {
 		return fmt.Errorf("/%s %s needs a %s", p.commandName(view), action.ID, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()))
 	}
-	if err := p.requireFreeAction(view, action, key); err != nil {
-		return err
-	}
 	var form map[string]string
 	if p.open != nil && p.open.here == here && samePluginView(p.open.view, view) {
 		form = p.open.form
@@ -402,8 +398,18 @@ func selectPluginViewRow(view pluginview.View, rows []pluginview.Row, key string
 }
 
 func (p *pluginScreens) preparePluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string) error {
-	if err := p.requireFreeAction(view, action, key); err != nil {
+	if err := p.requireView(view); err != nil {
 		return err
+	}
+	if view.Mutates(action) {
+		calls, err := unconfirmedPluginCalls(p.service)
+		if err != nil {
+			return err
+		}
+		slot := pluginViewSlot(view, action, key)
+		if at := slices.IndexFunc(calls, func(call journal.Entry) bool { return call.Plugin.Slot == slot }); at >= 0 {
+			return errors.New(unconfirmedAction(action, calls[at].ID))
+		}
 	}
 	fields, err := view.ActionForm(action, here, row)
 	if err != nil {
@@ -430,24 +436,15 @@ func (p *pluginScreens) preparePluginViewAction(view pluginview.View, here plugi
 	return nil
 }
 
-func (p *pluginScreens) requireFreeAction(view pluginview.View, action protocol.PluginTerminalAction, key string) error {
+func (p *pluginScreens) requireView(view pluginview.View) error {
 	if !p.viewAvailable(view) {
 		return fmt.Errorf("%s is no longer available", view.Title)
-	}
-	if !view.Mutates(action) {
-		return nil
-	}
-	if p.workbench == nil {
-		return workbench.ErrUnavailable
-	}
-	if pending, found := p.workbench.PendingInstalledCommand(pluginViewSlot(view, action, key)); found {
-		return errors.New(unconfirmedAction(action, pending.CommandID))
 	}
 	return nil
 }
 
-func unconfirmedAction(action protocol.PluginTerminalAction, command authoring.CommandID) string {
-	return action.Title + " is not confirmed, check it with /plugins check " + string(command)
+func unconfirmedAction(action protocol.PluginTerminalAction, call mutation.CommandID) string {
+	return action.Title + " is not confirmed, check it with " + checkPluginCall(call)
 }
 
 func pluginViewSlot(view pluginview.View, action protocol.PluginTerminalAction, key string) string {
@@ -455,11 +452,10 @@ func pluginViewSlot(view pluginview.View, action protocol.PluginTerminalAction, 
 }
 
 func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string, form map[string]string) {
-	if err := p.requireFreeAction(view, action, key); err != nil {
+	if err := p.requireView(view); err != nil {
 		p.warn(err.Error())
 		return
 	}
-	slot := pluginViewSlot(view, action, key)
 	started := p.tasks.announcing(p, strings.ToLower(action.Title)+format.Separator+view.Title).application(pluginViewOperation,
 		func(ctx context.Context) (struct{}, error) {
 			request, err := view.ActionRequest(action, here, row, form)
@@ -467,18 +463,16 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 				return struct{}{}, err
 			}
 			if view.Mutates(action) {
-				return struct{}{}, p.workbench.SubmitInstalledCommand(ctx, p.service, slot, p.replayPolicy, request)
+				return struct{}{}, p.service.SubmitPluginCall(ctx, pluginViewSlot(view, action, key), request)
 			}
-			_, err = p.service.CallPlugin(ctx, request, "")
+			_, err = p.service.QueryPlugin(ctx, request)
 			return struct{}{}, err
 		},
 		func(_ struct{}, err error) {
 			if err != nil {
 				problem := action.Title + " failed"
-				if p.workbench != nil {
-					if pending, found := p.workbench.PendingInstalledCommand(slot); found {
-						problem = unconfirmedAction(action, pending.CommandID)
-					}
+				if open, ok := errors.AsType[*journal.Unanswered](err); ok {
+					problem, err = unconfirmedAction(action, open.Entry.ID), open.Cause
 				}
 				p.warn(problem + ": " + err.Error())
 				return
@@ -535,7 +529,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			if p.dialog != dialog || !p.session.context.current(generation) {
 				return scene.Unchanged, nil
 			}
-			if err := p.requireFreeAction(view, action, key); err != nil {
+			if err := p.requireView(view); err != nil {
 				return scene.Unchanged, err
 			}
 			entered := make(map[string]string, len(values))

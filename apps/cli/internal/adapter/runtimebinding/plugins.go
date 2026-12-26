@@ -3,12 +3,14 @@ package runtimebinding
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -47,7 +49,7 @@ func (r *Connection) ListBackends(ctx context.Context) ([]protocol.BackendStatus
 func (r *Connection) RestartBackend(ctx context.Context, request protocol.RestartBackendRequest) (*protocol.BackendStatus, error) {
 	value, err := r.submit(ctx, "backends.restart", request, r.client.RestartBackend)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.InstallationID != request.InstallationID {
 		return nil, runtimeContractViolation("restart backend answered for another plugin")
@@ -77,7 +79,7 @@ func (r *Connection) UploadPackage(ctx context.Context, path string) (protocol.P
 	}
 	staged, err := r.stage(ctx, protocol.Upload{Purpose: "package", MediaType: "application/zip", Name: "package.zip", Data: data})
 	if err != nil {
-		return protocol.PackageSource{}, classifyError(err)
+		return protocol.PackageSource{}, err
 	}
 	return protocol.PackageSource{Kind: protocol.PackageUpload, Ref: staged.Ref, SHA256: staged.SHA256}, nil
 }
@@ -106,33 +108,71 @@ func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.Re
 	return result, classifyError(err)
 }
 
-func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, commandID authoring.CommandID) (*protocol.PluginOutput, error) {
-	options := protocol.CommandOptions{}
-	if commandID != "" {
-		command, err := r.originalCommandOptions(commandID)
-		if err != nil {
-			return nil, err
-		}
-		options.IdempotencyKey = command.IdempotencyKey
-		options.IdempotencyNamespace = command.IdempotencyNamespace
-	}
-	result, err := r.client.CallPlugin(ctx, request, options)
+func (r *Connection) QueryPlugin(ctx context.Context, request protocol.CallPluginRequest) (*protocol.PluginOutput, error) {
+	result, err := r.client.CallPlugin(ctx, request, protocol.CommandOptions{})
+	return result, classifyError(err)
+}
+
+func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, id mutation.CommandID) (*protocol.PluginOutput, error) {
+	return r.pluginCall(request).Begin(ctx, mutation.Command{ID: id})
+}
+
+const callPlugin = "plugins.call"
+
+func (r *Connection) pluginCall(request protocol.CallPluginRequest) mutation.Delivery[*protocol.PluginOutput] {
+	return r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.PluginOutput, error) {
+		return r.client.CallPlugin(ctx, request, options)
+	}, func(record protocol.CommandLookup, scope, key string) (*protocol.PluginOutput, error) {
+		return record.PluginOutput(scope, callPlugin, key, request.InvocationTarget)
+	})
+}
+
+// SubmitPluginCall refuses with *journal.Unanswered while an earlier call of
+// the slot has no known end, because an equal input cannot be proven.
+func (r *Connection) SubmitPluginCall(ctx context.Context, slot string, request protocol.CallPluginRequest) error {
+	commands, err := r.Journal()
 	if err != nil {
-		return nil, classifyError(err)
+		return err
 	}
-	if result == nil {
-		return nil, runtimeContractViolation("plugin call returned nil")
+	call := journal.PluginCall{Slot: slot, Binding: request.InvocationTarget}
+	_, err = commands.Reserve(journal.Write{Method: callPlugin, Action: slot, Plugin: &call}, func(command mutation.Command) (*protocol.PluginOutput, error) {
+		return r.pluginCall(request).Begin(ctx, command)
+	})
+	return unlessDone(err)
+}
+
+// ConfirmPluginCall finds out how an earlier call ended, or keeps it from
+// taking effect.
+func (r *Connection) ConfirmPluginCall(ctx context.Context, id mutation.CommandID) error {
+	commands, err := r.Journal()
+	if err != nil {
+		return err
 	}
-	if err := protocol.ValidateWireTree(*result); err != nil {
-		return nil, runtimeContractViolation("plugin call returned invalid response: %v", err)
+	pending, err := commands.Pending()
+	if err != nil {
+		return err
 	}
-	return result, nil
+	at := slices.IndexFunc(pending, func(entry journal.Entry) bool { return entry.Is(id) && entry.Plugin != nil })
+	if at < 0 {
+		return errors.New("no unconfirmed plugin command with that ID")
+	}
+	request := protocol.CallPluginRequest{InvocationTarget: pending[at].Plugin.Binding}
+	_, err = commands.Withdraw(ctx, pending[at], r.pluginCall(request).Settlement)
+	return unlessDone(err)
+}
+
+// The terminal needs proof of completion, never the private result.
+func unlessDone(err error) error {
+	if mutation.Done(err) {
+		return nil
+	}
+	return err
 }
 
 func (r *Connection) ChooseRole(ctx context.Context, request protocol.ChooseRoleRequest) (*protocol.Role, error) {
-	value, err := r.submit(ctx, "bindings.choose", request, r.client.ChooseRole)
+	value, err := r.change(ctx, "bindings.choose", request.Role, request, r.client.ChooseRole)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.Role != request.Role || !sameSelection(value, request.Selected) {
 		return nil, runtimeContractViolation("choose role returned a different decision")
@@ -141,9 +181,9 @@ func (r *Connection) ChooseRole(ctx context.Context, request protocol.ChooseRole
 }
 
 func (r *Connection) Compose(ctx context.Context, request protocol.ComposeRequest) (*protocol.Composition, error) {
-	value, err := r.submit(ctx, "bindings.compose", request, r.client.Compose)
+	value, err := r.change(ctx, "bindings.compose", request.Contract, request, r.client.Compose)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.Contract != request.Contract || !slices.EqualFunc(value.Members, request.Members, func(member protocol.CompositionMember, source protocol.Source) bool {
 		return matchesSource(member.Choice, member.Resolved, member.Availability, source)
@@ -156,7 +196,7 @@ func (r *Connection) Compose(ctx context.Context, request protocol.ComposeReques
 func (r *Connection) InstallPlugin(ctx context.Context, request protocol.InstallPluginRequest) (*protocol.PluginInstallation, error) {
 	value, err := r.submit(ctx, "plugins.install", request, r.client.InstallPlugin)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID == "" || value.Selected.Digest == "" {
 		return nil, runtimeContractViolation("install plugin returned a different decision")
@@ -165,9 +205,9 @@ func (r *Connection) InstallPlugin(ctx context.Context, request protocol.Install
 }
 
 func (r *Connection) StagePlugin(ctx context.Context, request protocol.StagePluginRequest) (*protocol.PluginInstallation, error) {
-	value, err := r.submit(ctx, "plugins.stage", request, r.client.StagePlugin)
+	value, err := r.change(ctx, "plugins.stage", request.InstallationID, request, r.client.StagePlugin)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID != request.InstallationID || value.Staged == nil {
 		return nil, runtimeContractViolation("stage plugin returned a different decision")
@@ -176,9 +216,9 @@ func (r *Connection) StagePlugin(ctx context.Context, request protocol.StagePlug
 }
 
 func (r *Connection) SelectPlugin(ctx context.Context, request protocol.SelectPluginRequest) (*protocol.PluginInstallation, error) {
-	value, err := r.submit(ctx, "plugins.select", request, r.client.SelectPlugin)
+	value, err := r.change(ctx, "plugins.select", request.InstallationID, request, r.client.SelectPlugin)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release {
 		return nil, runtimeContractViolation("select plugin returned a different decision")
@@ -187,9 +227,9 @@ func (r *Connection) SelectPlugin(ctx context.Context, request protocol.SelectPl
 }
 
 func (r *Connection) SetPluginManagement(ctx context.Context, request protocol.SetPluginManagementRequest) (*protocol.PluginInstallation, error) {
-	value, err := r.submit(ctx, "plugins.setManagement", request, r.client.SetPluginManagement)
+	value, err := r.change(ctx, "plugins.setManagement", request.InstallationID, request, r.client.SetPluginManagement)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release || value.Management != request.Management {
 		return nil, runtimeContractViolation("set plugin management returned a different decision")
@@ -198,9 +238,9 @@ func (r *Connection) SetPluginManagement(ctx context.Context, request protocol.S
 }
 
 func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginInstallation, error) {
-	value, err := r.submit(ctx, "plugins.track", request, r.client.SetPluginReleaseTracking)
+	value, err := r.change(ctx, "plugins.track", request.InstallationID, request, r.client.SetPluginReleaseTracking)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release {
 		return nil, runtimeContractViolation("set plugin release tracking returned a different decision")
@@ -209,9 +249,9 @@ func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request proto
 }
 
 func (r *Connection) ConfigurePlugin(ctx context.Context, request protocol.ConfigurePluginRequest) (*protocol.PluginInstallation, error) {
-	value, err := r.submit(ctx, "plugins.configure", request, r.client.ConfigurePlugin)
+	value, err := r.change(ctx, "plugins.configure", request.InstallationID, request, r.client.ConfigurePlugin)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release {
 		return nil, runtimeContractViolation("configure plugin returned a different decision")
@@ -220,9 +260,9 @@ func (r *Connection) ConfigurePlugin(ctx context.Context, request protocol.Confi
 }
 
 func (r *Connection) SetPluginEnablement(ctx context.Context, request protocol.SetPluginEnablementRequest) (*protocol.PluginInstallation, error) {
-	value, err := r.submit(ctx, "plugins.setEnabled", request, r.client.SetPluginEnablement)
+	value, err := r.change(ctx, "plugins.setEnabled", request.InstallationID, request, r.client.SetPluginEnablement)
 	if err != nil {
-		return nil, classifyError(err)
+		return nil, err
 	}
 	if value == nil || value.ID != request.InstallationID || value.Selected.Digest != request.Release || value.Enabled != request.Enabled {
 		return nil, runtimeContractViolation("set plugin enablement returned a different decision")
@@ -231,27 +271,12 @@ func (r *Connection) SetPluginEnablement(ctx context.Context, request protocol.S
 }
 
 func (r *Connection) UninstallPlugin(ctx context.Context, request protocol.UninstallPluginRequest) (*protocol.Removed, error) {
-	value, err := r.submit(ctx, "plugins.uninstall", request, r.client.UninstallPlugin)
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	if value == nil || value.ID != request.InstallationID {
-		return nil, runtimeContractViolation("uninstall plugin returned a different decision")
-	}
-	return value, nil
-}
-
-func (r *Connection) RetireCommand(ctx context.Context, request protocol.RetireCommandRequest, commandID authoring.CommandID) (*protocol.Retirement, error) {
-	options, err := r.originalCommandOptions(commandID)
+	value, err := r.change(ctx, "plugins.uninstall", request.InstallationID, request, r.client.UninstallPlugin)
 	if err != nil {
 		return nil, err
 	}
-	value, err := r.client.RetireCommand(ctx, request, options)
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	if value == nil || value.Key != request.Key {
-		return nil, runtimeContractViolation("retire command returned a different decision")
+	if value == nil || value.ID != request.InstallationID {
+		return nil, runtimeContractViolation("uninstall plugin returned a different decision")
 	}
 	return value, nil
 }

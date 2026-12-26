@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -85,7 +85,7 @@ func joinKeys(keys ...string) string {
 	return strings.Join(slices.DeleteFunc(keys, func(key string) bool { return key == "" }), "/")
 }
 
-func (q *queueDrawer) drawEntry(view base.RowView, row base.Row[authoring.QueueEntry]) {
+func (q *queueDrawer) drawPrompt(view base.RowView, row base.Row[workbench.WaitingPrompt]) {
 	width, _ := view.Size()
 	hovered := view.Hovered()
 	style := view.Band(row.Selected || hovered)
@@ -101,7 +101,7 @@ func (q *queueDrawer) drawEntry(view base.RowView, row base.Row[authoring.QueueE
 	left := previewInset(q.theme.Glyphs)
 	left += view.Text(left, 0, number, style.Merge(q.theme.Muted))
 	kit.Split{
-		Start: text.Of(cleanQueueText(messageLabel(row.Item.Message)), style), End: text.Of(queueEntryRest(row.Item), style.Merge(q.theme.Muted)),
+		Start: text.Of(cleanQueueText(messageLabel(row.Item.Message)), style), End: text.Of(hiddenLines(row.Item.Message), style.Merge(q.theme.Muted)),
 		Gap: 2, Ellipsis: q.theme.Glyphs.Ellipsis,
 	}.Draw(view.Sub(grid.Area(left, 0, max(right-left, 1), 1)))
 }

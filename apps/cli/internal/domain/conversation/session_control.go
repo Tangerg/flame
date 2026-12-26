@@ -9,9 +9,9 @@ import (
 )
 
 type RollbackTarget struct {
-	SessionID string
-	ToRunID   string
-	Scope     protocol.RollbackScope
+	SessionID string                 `json:"sessionId"`
+	ToRunID   string                 `json:"toRunId"`
+	Scope     protocol.RollbackScope `json:"scope"`
 }
 
 func (r RollbackTarget) RestoresFiles() bool {
@@ -22,42 +22,30 @@ func (r RollbackTarget) FilesOnly() bool { return r.Scope == protocol.RollbackFi
 
 type RollbackSession struct {
 	RollbackTarget
-	CommandID authoring.CommandID
-	Preview   protocol.Preview
-	Removed   int
+	Preview protocol.Preview `json:"preview"`
+	Removed int              `json:"removed"`
 }
 
 func (r RollbackSession) Validate() error {
-	var problems []error
-	if r.CommandID != "" {
-		if err := r.CommandID.Validate(); err != nil {
-			problems = append(problems, err)
-		}
-	}
 	if err := protocol.ValidateWireTree(r.Preview); err != nil {
-		problems = append(problems, err)
-	}
-	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("rollback session: %w", err)
 	}
 	return nil
 }
 
+// RollbackRestoration is what a rollback gave back. The opening is the prompt
+// that had started the removed Runs.
 type RollbackRestoration struct {
-	DraftID      string            `json:"draftId,omitempty"`
 	DroppedCount int               `json:"droppedCount"`
 	Opening      authoring.Message `json:"opening"`
 }
 
-func (r RollbackRestoration) ValidateFor(target RollbackTarget) error {
-	if r.DroppedCount < 0 || (target.FilesOnly() && r.DroppedCount != 0) || (r.DroppedCount == 0 && r.DraftID != "") {
-		return errors.New("session rollback restoration contradicts the committed scope")
+func (r RollbackRestoration) Validate() error {
+	if r.DroppedCount < 0 || r.DroppedCount == 0 && !r.Opening.IsEmpty() {
+		return errors.New("rollback gives back the prompt of a run that it did not remove")
 	}
-	if !r.Opening.IsEmpty() {
-		if r.DraftID == "" {
-			return errors.New("rollback draft has no identity")
-		}
-		return r.Opening.ValidateDraft()
+	if r.Opening.IsEmpty() {
+		return nil
 	}
-	return nil
+	return r.Opening.ValidateDraft()
 }

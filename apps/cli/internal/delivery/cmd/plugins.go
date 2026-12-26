@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/spf13/cobra"
@@ -23,7 +23,8 @@ type pluginRuntime interface {
 	GetPluginContract(context.Context, protocol.GetPluginContractRequest) (*protocol.ContractDoc, error)
 	ResolveBindings(context.Context, protocol.ResolveBindingsRequest) (*protocol.Resolved, error)
 	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.PointResult, error)
-	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.PluginOutput, error)
+	QueryPlugin(context.Context, protocol.CallPluginRequest) (*protocol.PluginOutput, error)
+	CallPlugin(context.Context, protocol.CallPluginRequest, mutation.CommandID) (*protocol.PluginOutput, error)
 	ChooseRole(context.Context, protocol.ChooseRoleRequest) (*protocol.Role, error)
 	Compose(context.Context, protocol.ComposeRequest) (*protocol.Composition, error)
 	InstallPlugin(context.Context, protocol.InstallPluginRequest) (*protocol.PluginInstallation, error)
@@ -123,22 +124,24 @@ func newPluginCallCommand(provider runtimeProvider) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		commandID := authoring.CommandID(key)
-		if commandID != "" {
+		call := pluginRuntime.QueryPlugin
+		if key != "" {
+			commandID := mutation.CommandID(key)
 			if err := commandID.Validate(); err != nil {
 				return err
+			}
+			call = func(runtime pluginRuntime, ctx context.Context, request protocol.CallPluginRequest) (*protocol.PluginOutput, error) {
+				if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "command-id:", commandID); err != nil {
+					return nil, err
+				}
+				return runtime.CallPlugin(ctx, request, commandID)
 			}
 		}
 		runtime, err := requirePluginRuntime(cmd, provider)
 		if err != nil {
 			return err
 		}
-		if commandID != "" {
-			if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "command-id:", commandID); err != nil {
-				return err
-			}
-		}
-		result, err := runtime.CallPlugin(cmd.Context(), request, commandID)
+		result, err := call(runtime, cmd.Context(), request)
 		if err != nil {
 			return err
 		}

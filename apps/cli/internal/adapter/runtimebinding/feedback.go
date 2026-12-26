@@ -5,58 +5,43 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+// RecordLatestFeedback returns the reply that has it. This is an earlier one
+// when the same feedback for that had no answer yet.
 func (r *Connection) RecordLatestFeedback(ctx context.Context, key protocol.SessionKey, source protocol.Source, payload jsontext.Value) (string, error) {
-	store, err := r.CommandStore()
-	if err != nil {
-		return "", err
-	}
-	request := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Source: source, Payload: payload}}
 	const method = "feedback.record"
-	pending, err := store.FindWrite(method, request)
+	request := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Source: source, Payload: payload}}
+	action := request
+	reply, err := r.latestReply(ctx, key)
 	if err != nil {
 		return "", err
 	}
-	write := workbench.Write{Method: method, Intent: request}
-	if pending != nil {
-		write.Original = pending.CommandID
-		write.Selection = pending.Selection
-	} else {
-		for reply, err := range r.RecentAssistantReplies(ctx, key) {
-			if err != nil {
-				return "", err
-			}
-			if reply.Status == conversation.BlockStatusRunning {
-				continue
-			}
-			if reply.EvidenceDigest == "" {
-				return "", protocol.ErrSourceUnsettled
-			}
-			write.Selection.Feedback = &workbench.FeedbackSelection{Target: protocol.Ref{Type: "Item", ID: reply.ID}, Digest: reply.EvidenceDigest}
-			break
-		}
-	}
-	selected := write.Selection.Feedback
-	if selected == nil {
-		return "", errors.New("there is no finished assistant response for feedback")
-	}
-	request.Target, request.Digest = selected.Target, selected.Digest
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return "", err
-	}
-	write.Request = request
-	note, err := r.write(ctx, write, func(options protocol.CommandOptions) (*protocol.Annotation, error) {
-		return r.client.RecordFeedback(ctx, request, options)
-	})
+	request.Target, request.Digest = protocol.Ref{Type: "Item", ID: reply.ID}, reply.EvidenceDigest
+	note, err := r.carryOut(ctx, journal.Write{Method: method, Action: action}, r.command(method, request, r.client.RecordFeedback))
 	if err != nil {
 		return "", err
 	}
-	if note.SessionID != key.SessionID || note.Target != selected.Target || note.Digest != selected.Digest || note.Source != source {
-		return "", runtimeContractViolation("feedback response does not match the selected item")
+	if note.SessionID != key.SessionID || note.Source != source {
+		return "", runtimeContractViolation("feedback response does not match the session")
 	}
 	return note.Target.ID, nil
+}
+
+func (r *Connection) latestReply(ctx context.Context, key protocol.SessionKey) (conversation.Block, error) {
+	for reply, err := range r.RecentAssistantReplies(ctx, key) {
+		switch {
+		case err != nil:
+			return conversation.Block{}, err
+		case reply.Status == conversation.BlockStatusRunning:
+			continue
+		case reply.EvidenceDigest == "":
+			return conversation.Block{}, protocol.ErrSourceUnsettled
+		}
+		return reply, nil
+	}
+	return conversation.Block{}, errors.New("there is no finished assistant response for feedback")
 }

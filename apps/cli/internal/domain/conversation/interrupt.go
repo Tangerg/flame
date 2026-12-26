@@ -23,19 +23,16 @@ type Interrupt interface {
 }
 
 // Answer closes the Interrupt of its kind.
-type Answer interface {
-	Clone() Answer
-	Equal(Answer) bool
-}
+type Answer interface{ answers() }
 
 type Approval struct {
 	ReviewTarget
-	Title         string                    `json:"title"`
-	Reasons       []string                  `json:"reasons"`
-	Tool          *ToolCall                 `json:"tool"`
-	Risk          protocol.RiskLevel        `json:"risk"`
-	EditablePaths []string                  `json:"editablePaths"`
-	Remember      []protocol.RememberChoice `json:"remember"`
+	Title         string
+	Reasons       []string
+	Tool          *ToolCall
+	Risk          protocol.RiskLevel
+	EditablePaths []string
+	Remember      []protocol.RememberChoice
 }
 
 type ApprovalAnswer struct {
@@ -43,13 +40,13 @@ type ApprovalAnswer struct {
 	Decision         protocol.AnswerDecision    `json:"decision"`
 	Remember         protocol.ApprovalRuleScope `json:"remember"`
 	Reason           string                     `json:"reason"`
-	ArgumentOverride *ToolArgumentOverride      `json:"argumentOverride"`
+	ArgumentOverride *ToolArgumentOverride      `json:"argumentOverride,omitzero"`
 }
 
 // Question asks its Fields together.
 type Question struct {
 	ReviewTarget
-	Fields []question.Field `json:"fields"`
+	Fields []question.Field
 }
 
 type QuestionAnswer struct {
@@ -59,7 +56,7 @@ type QuestionAnswer struct {
 // PlanReview asks what becomes of a proposed plan.
 type PlanReview struct {
 	ReviewTarget
-	Plan protocol.Plan `json:"plan"`
+	Plan protocol.Plan
 }
 
 type PlanAnswer struct {
@@ -175,16 +172,7 @@ func (a ApprovalAnswer) Validate() error {
 	return nil
 }
 
-func (a ApprovalAnswer) Clone() Answer {
-	a.ArgumentOverride = a.ArgumentOverride.Clone()
-	return a
-}
-
-func (a ApprovalAnswer) Equal(answer Answer) bool {
-	other, ok := answer.(ApprovalAnswer)
-	return ok && equalOptional(a.Preview, other.Preview) && a.Decision == other.Decision && a.Remember == other.Remember &&
-		a.Reason == other.Reason && a.ArgumentOverride.Equal(other.ArgumentOverride)
-}
+func (ApprovalAnswer) answers() {}
 
 func (q Question) Heading() string { return "Question" }
 
@@ -213,14 +201,7 @@ func (q Question) Equal(interrupt Interrupt) bool {
 	return ok && q.ReviewTarget == other.ReviewTarget && slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal)
 }
 
-func (a QuestionAnswer) Clone() Answer {
-	return QuestionAnswer{Values: question.CloneAll(a.Values)}
-}
-
-func (a QuestionAnswer) Equal(answer Answer) bool {
-	other, ok := answer.(QuestionAnswer)
-	return ok && slices.EqualFunc(a.Values, other.Values, question.Value.Equal)
-}
+func (QuestionAnswer) answers() {}
 
 func (p PlanReview) Heading() string { return "Plan review" }
 
@@ -266,6 +247,4 @@ func (a PlanAnswer) Validate() error {
 	return nil
 }
 
-func (a PlanAnswer) Clone() Answer { return a }
-
-func (a PlanAnswer) Equal(answer Answer) bool { return a == answer }
+func (PlanAnswer) answers() {}

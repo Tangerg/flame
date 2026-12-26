@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -25,9 +23,8 @@ type sessionBrowser struct {
 	pane                  *sessionCenterPane
 	dialog                modal
 	renameDialog          *dialogFrame
-	openings              *pickerDialog[workbench.PendingRun]
+	openings              *pickerDialog[authoring.Prompt]
 	worktrees             *pickerDialog[worktreeChoice]
-	pendingWorktree       *worktreeCreation
 	review                *interruptPrompts
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
@@ -39,7 +36,6 @@ type sessionBrowser struct {
 
 	runtime      Runtime
 	workbench    *workbench.Store
-	replayPolicy mutation.ReplayPolicy
 	session      *sessionState
 	tasks        taskRunner
 	stack        *workspaceScene
@@ -257,12 +253,10 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 	id := reviewed.ID
 	slot := sessionDeletionOperation.forTarget(id)
 	started := b.tasks.application(slot,
-		func(ctx context.Context) (session.ConfirmedDeletion, error) {
-			return session.Delete(
-				ctx, b.runtime, b.workbench, reviewed, b.replayPolicy,
-			)
+		func(ctx context.Context) (struct{}, error) {
+			return struct{}{}, b.runtime.DeleteSession(ctx, reviewed.Deletion())
 		},
-		func(result session.ConfirmedDeletion, err error) {
+		func(_ struct{}, err error) {
 			if err != nil {
 				warnFailed(b, "delete the session", err)
 				return
@@ -271,8 +265,8 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 			delete(b.promptDrafts, id)
 			delete(b.away, id)
 			b.refreshOpenCatalog()
-			if result.LocalCleanupError != nil {
-				b.warn("the session is deleted, but its local drafts are not: " + result.LocalCleanupError.Error())
+			if err := b.workbench.ForgetSession(id); err != nil {
+				b.warn("the session is deleted, but its local drafts are not: " + err.Error())
 			}
 		},
 	)

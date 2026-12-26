@@ -1,13 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"text/tabwriter"
-	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -309,25 +307,13 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			capabilities := runtime.Discovery().ServerCapabilities
-			policy, err := mutation.NewReplayPolicy(capabilities, time.Now)
-			if err != nil {
-				return err
-			}
-			journal, err := runtime.CommandStore()
-			if err != nil {
-				return err
-			}
-			forked, err := session.Fork(cmd.Context(), runtime, journal, conversation.ForkSession{
+			forked, err := runtime.ForkSession(cmd.Context(), conversation.ForkSession{
 				SessionID: args[0], FromRunID: fromRun, Title: title,
-			}, policy)
+			})
 			if err != nil {
 				return about("session", args[0], err)
 			}
-			if cleanupErr := forked.LocalCleanupError; cleanupErr != nil {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session forked. Local state cleanup is pending (%v)\n", cleanupErr)
-			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), forked.Session.ID)
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), forked.ID)
 			return err
 		},
 	}
@@ -388,24 +374,8 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			capabilities := runtime.Discovery().ServerCapabilities
-			replayPolicy, err := mutation.NewReplayPolicy(capabilities, time.Now)
-			if err != nil {
-				return fmt.Errorf("runtime command replay policy: %w", err)
-			}
-			authoring, err := runtime.CommandStore()
-			if err != nil {
-				return err
-			}
-			result, err := session.DeleteCurrent(
-				cmd.Context(), runtime, authoring, args[0],
-				replayPolicy,
-			)
-			if err != nil {
+			if err := deleteSession(cmd.Context(), runtime, args[0]); err != nil {
 				return about("session", args[0], err)
-			}
-			if cleanupErr := result.LocalCleanupError; cleanupErr != nil {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session deleted. Local state cleanup is pending (%v)\n", cleanupErr)
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), args[0])
 			return err
@@ -414,6 +384,20 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 	cmd.Flags().BoolVarP(&yes, yesFlag, "y", false, "Confirm deletion")
 	cmd.ValidArgsFunction = completeSessionIDs(provider)
 	return cmd
+}
+
+// deleteSession first settles an earlier deletion without an answer, because
+// the session cannot be read any more if that took effect.
+func deleteSession(ctx context.Context, runtime Runtime, id string) error {
+	deleted, err := runtime.SettleDeletion(ctx, id)
+	if err != nil || deleted {
+		return err
+	}
+	snapshot, err := runtime.GetSession(ctx, id)
+	if err != nil {
+		return err
+	}
+	return runtime.DeleteSession(ctx, snapshot.Session.Deletion())
 }
 
 func completeFirstSessionArgument(provider runtimeProvider) cobra.CompletionFunc {

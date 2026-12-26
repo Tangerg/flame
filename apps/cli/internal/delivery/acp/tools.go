@@ -3,11 +3,11 @@ package acp
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -65,7 +65,7 @@ func (p *projection) requestPermission(ctx context.Context, approval conversatio
 // turns that the editor may have left behind.
 func (p *projection) confirmChecked(ctx context.Context, actions []protocol.Effect) (bool, error) {
 	call := acp.ToolCall{
-		ToolCallID: acp.ToolCallID(mutation.NewCommandID()), Title: format.ContinueHeld,
+		ToolCallID: acp.ToolCallID(rand.Text()), Title: format.ContinueHeld,
 		Kind: acp.OptValue(acp.ToolKindOther), Status: acp.OptValue(acp.ToolCallStatusPending),
 		Content: []acp.ToolCallContent{textContent(format.Unresolved(actions))},
 	}

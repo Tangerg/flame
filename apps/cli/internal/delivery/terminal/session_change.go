@@ -39,11 +39,6 @@ type sessionChangeReceipt struct {
 	evident bool
 }
 
-type sessionMutationResult struct {
-	session    conversation.Session
-	cleanupErr error
-}
-
 func (r sessionChangeReceipt) summary() string {
 	if title := statusLineText(r.session.Title); title != "" {
 		return r.action + format.Separator + title
@@ -65,7 +60,7 @@ const (
 	attachSession
 )
 
-func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source sessionOpeningSource, command func(context.Context) (sessionMutationResult, error)) {
+func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source sessionOpeningSource, command func(context.Context) (conversation.Session, error)) {
 	kind := editSession
 	if source == openCreatedSession {
 		kind = attachSession
@@ -73,25 +68,19 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 	if !l.beginSessionChange(text.do, kind) {
 		return
 	}
-	l.runSessionChangeStep(text.doing, command, func(committed sessionMutationResult, err error) {
+	l.runSessionChangeStep(text.doing, command, func(committed conversation.Session, err error) {
 		if err != nil {
 			warnFailed(l.status, text.do, err)
 			l.settleSessionChange(err)
 			return
 		}
-		receipt := &sessionChangeReceipt{session: committed.session, action: text.done, evident: text.evident}
+		receipt := &sessionChangeReceipt{session: committed, action: text.done, evident: text.evident}
 		l.state.change.receipt = receipt
 		if source == openCreatedSession {
-			l.finishSessionOpening(conversation.SessionSnapshot{Session: receipt.session}, nil)
+			l.finishSessionOpening(conversation.SessionSnapshot{Session: committed}, nil)
 			return
 		}
-		l.runSessionChangeStep(receipt.summary()+" · opening",
-			l.sessionReader(receipt.session.ID),
-			func(snapshot conversation.SessionSnapshot, err error) {
-				l.finishSessionOpening(snapshot, err)
-				l.report(workbenchSessionFork, committed.cleanupErr)
-			},
-		)
+		l.runSessionChangeStep(receipt.summary()+" · opening", l.sessionReader(committed.ID), l.finishSessionOpening)
 	})
 }
 

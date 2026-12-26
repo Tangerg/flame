@@ -7,8 +7,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -17,7 +18,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	observed := make(chan protocol.Delivery, 1)
+	observed := make(chan runworkflow.Admission, 1)
 	release := make(chan struct{})
 	backend := &heldTerminalSteerReceipt{Connection: connection, accepted: observed, release: release}
 	directory := t.TempDir()
@@ -53,8 +54,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 	const draft = "following draft whose write is refused"
 	database := inspectSessionWorkbench(t, directory)
 	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_following_draft
-		BEFORE INSERT ON authoring_records
-		WHEN new.key GLOB 'session/*' AND instr(CAST(new.body AS TEXT), 'following draft whose write is refused') > 0
+		BEFORE INSERT ON drafts WHEN instr(new.document, 'following draft whose write is refused') > 0
 		BEGIN SELECT RAISE(ABORT, 'following draft refused'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -90,20 +90,25 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 
 type heldTerminalSteerReceipt struct {
 	*runtimebinding.Connection
-	accepted chan<- protocol.Delivery
+	accepted chan<- runworkflow.Admission
 	release  <-chan struct{}
 }
 
-func (r *heldTerminalSteerReceipt) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.Delivery, error) {
-	receipt, err := r.Connection.SteerRun(ctx, input)
-	if err != nil {
-		return receipt, err
+func (r *heldTerminalSteerReceipt) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
+	delivery := r.Connection.SteerRun(request)
+	send := delivery.Send
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+		receipt, err := send(ctx, id)
+		if err != nil {
+			return receipt, err
+		}
+		r.accepted <- receipt
+		select {
+		case <-r.release:
+			return receipt, nil
+		case <-ctx.Done():
+			return receipt, context.Cause(ctx)
+		}
 	}
-	r.accepted <- receipt
-	select {
-	case <-r.release:
-		return receipt, nil
-	case <-ctx.Done():
-		return receipt, context.Cause(ctx)
-	}
+	return delivery
 }

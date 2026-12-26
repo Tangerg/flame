@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -15,11 +14,11 @@ func TestTerminalSaysWhyAnMCPServerProvidesNoTools(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 	const name = "gone"
-	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), protocol.MCPServerDraft{
+	if err := connection.CreateServer(t.Context(), protocol.MCPServerDraft{
 		Name: name, Enabled: true,
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: gone.URL},
 		HandshakeMS: 5000,
-	}, mutation.Initial); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	host := openSessionNavigationTerminal(t, connection, session)

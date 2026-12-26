@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/mattn/go-shellwords"
@@ -96,7 +96,7 @@ func removeEditorDraft(path string) error {
 }
 
 func readEditedDraft(ctx context.Context, path string) (string, error) {
-	content, err := localfile.Read(ctx, path, workbench.MaxStateRecordBytes)
+	content, err := localfile.Read(ctx, path, authoring.MaxMessageTextBytes)
 	if err != nil {
 		return "", err
 	}

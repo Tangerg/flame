@@ -191,7 +191,7 @@ func frameFailure(err error, operation operation) error {
 		return refusal
 	}
 	if operation == commandOperation && errors.Is(err, frame.ErrOutcomeUnknown) {
-		return errors.Join(ErrAcknowledgementUnknown, err)
+		return fmt.Errorf("%w: %w", ErrAcknowledgementUnknown, err)
 	}
 	return err
 }

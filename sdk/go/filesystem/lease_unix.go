@@ -16,7 +16,7 @@ func (l Location) TryLease() (*Lease, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Lease{location: l, directory: directory.info, release: sync.OnceValue(func() error {
+	return &Lease{location: l.Expect(directory.info), release: sync.OnceValue(func() error {
 		// A program that is being started can have a copy of the descriptor.
 		return errors.Join(unix.Flock(int(directory.Fd()), unix.LOCK_UN), directory.Close())
 	})}, nil
@@ -32,7 +32,7 @@ func (l Location) LeaseTo(command *exec.Cmd) (*Lease, error) {
 		return nil, err
 	}
 	command.ExtraFiles = append(command.ExtraFiles, directory.File)
-	return &Lease{location: l, directory: directory.info, release: sync.OnceValue(directory.Close)}, nil
+	return &Lease{location: l.Expect(directory.info), release: sync.OnceValue(directory.Close)}, nil
 }
 
 func (l Location) lock(how int) (*File, error) {

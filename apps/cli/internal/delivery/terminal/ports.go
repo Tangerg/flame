@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -22,8 +23,12 @@ type CatalogChanges interface {
 }
 
 type Runtime interface {
-	run.OpeningSource
-	ObserveSession(context.Context, string) (conversation.Observation, error)
+	run.Commands
+	run.Observer
+	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
+	// NewCommand identifies a change that the workbench keeps until its end is
+	// known. The others are kept in the Journal.
+	NewCommand() mutation.Command
 	PreviewApproval(context.Context, conversation.Approval, conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error)
 	RuntimeProfile
 	Workspaces
@@ -40,10 +45,9 @@ type Runtime interface {
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
-	CreateTaskWorktree(context.Context, authoring.CommandID, protocol.CreateTaskRequest, mutation.Delivery) (workspace.TaskDirectory, error)
+	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
-	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
 	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
 	ReadOpeningPrompts(context.Context, protocol.SessionKey) (map[string]string, error)
@@ -58,16 +62,15 @@ type Runtime interface {
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
 	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	PreviewFork(context.Context, conversation.ForkSession) (protocol.Preview, error)
-	ForkSession(context.Context, protocol.Preview, authoring.CommandID, mutation.Delivery) (conversation.Session, error)
+	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
 	ReviewRollback(context.Context, conversation.RollbackTarget) (conversation.RollbackSession, error)
-	RollbackSession(context.Context, conversation.RollbackSession, mutation.Delivery) (conversation.RollbackRestoration, error)
-	DeleteSession(context.Context, conversation.DeleteSession, mutation.Delivery) error
+	RollbackSession(conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration]
+	DeleteSession(context.Context, conversation.DeleteSession) error
+	SettleDeletion(context.Context, string) (bool, error)
 	ReadInputDelivery(context.Context, protocol.GetInputRequest) (protocol.Delivery, error)
-	SteerRun(context.Context, authoring.SteerRun) (protocol.Delivery, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
-	CancelOpeningRun(context.Context, conversation.CancelRun, authoring.CommandID, mutation.Delivery) (protocol.Cancellation, error)
+	CancelOpeningRun(context.Context, conversation.CancelRun, mutation.Command) (protocol.Cancellation, error)
 	ListModels(context.Context) (models.Catalog, error)
 	ApprovalPolicy
 }
@@ -110,12 +113,12 @@ type ModelConfiguration interface {
 type MCPManagement interface {
 	Servers(context.Context) ([]protocol.MCPServer, error)
 	Executables(context.Context) ([]protocol.Executable, error)
-	CreateServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) error
-	UpdateServer(context.Context, authoring.CommandID, protocol.UpdateMCPServerRequest, mutation.Delivery) error
+	CreateServer(context.Context, protocol.MCPServerDraft) error
+	UpdateServer(context.Context, protocol.UpdateMCPServerRequest) error
 	DeleteServer(context.Context, protocol.MCPServerTarget) error
-	TestServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) (protocol.MCPStatus, error)
+	TestServer(context.Context, protocol.MCPServerDraft) (protocol.MCPStatus, error)
 	ReconnectServer(context.Context, protocol.MCPServerTarget) error
-	StartAuthorization(context.Context, authoring.CommandID, protocol.MCPServerTarget, mutation.Delivery) (mcp.AuthorizationReference, error)
+	StartAuthorization(context.Context, protocol.MCPServerTarget) (mcp.AuthorizationReference, error)
 	WaitForAuthorization(context.Context, mcp.AuthorizationReference, string) (protocol.MCPAuthDetail, error)
 }
 
@@ -141,8 +144,10 @@ type Plugins interface {
 	pluginview.Catalog
 	ListBackends(context.Context) ([]protocol.BackendStatus, error)
 	RestartBackend(context.Context, protocol.RestartBackendRequest) (*protocol.BackendStatus, error)
-	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
-	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.PluginOutput, error)
+	QueryPlugin(context.Context, protocol.CallPluginRequest) (*protocol.PluginOutput, error)
+	SubmitPluginCall(ctx context.Context, slot string, request protocol.CallPluginRequest) error
+	ConfirmPluginCall(context.Context, mutation.CommandID) error
+	Journal() (*journal.Journal, error)
 }
 
 type Tools interface {

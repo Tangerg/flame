@@ -294,20 +294,20 @@ describe("CLI Workbench Runtime ownership", () => {
 
       target = original.baseUrl;
       expect((await original.client.runtime.describe()).scope).toBe(firstNamespace);
-      const sameStore = await fork(
-        "the original CLI fork to resume after reattachment",
-        endpoint + "/",
-      );
+      const sameStore = await fork("the CLI fork against the original store again", endpoint + "/");
       expect(sameStore, sameStore.stderr).toMatchObject({ code: 0 });
-      expect(forkRequests.at(-1)).toEqual({ target, key: originalKey });
       const originalID = sameStore.stdout.trim();
       expect(originalID).not.toBe(newID);
-      await expect(original.client.sessions.get(asSessionId(originalID))).resolves.toMatchObject({
-        card: {
-          session: {
-            title: "Fork at address",
-          },
-        },
+      const forks = await original.client.sessions.list({ search: "Fork at address" });
+      expect(forks.items.map(({ session }) => session.id)).toEqual([originalID]);
+      // Only the store that the first fork was sent to brings it to its end.
+      const command = { key: String(originalKey) };
+      await expect(original.client.commands.get(command)).resolves.toMatchObject({
+        state: "retired",
+        retirement: { prior: "absent" },
+      });
+      await expect(replacement.client.commands.get(command)).resolves.toMatchObject({
+        state: "absent",
       });
     } finally {
       await new Promise<void>((resolve, reject) =>

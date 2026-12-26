@@ -9,8 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -139,28 +138,25 @@ func (r *Connection) taskDirectory(ctx context.Context, task protocol.TaskTree) 
 	return workspace.TaskDirectory{ID: task.ID, BaseCommit: task.BaseCommit, Workspace: location}, nil
 }
 
-func (r *Connection) CreateTaskWorktree(ctx context.Context, commandID authoring.CommandID, request protocol.CreateTaskRequest, mode mutation.Delivery) (workspace.TaskDirectory, error) {
-	options, err := r.originalCommandOptions(commandID)
-	if err != nil {
-		return workspace.TaskDirectory{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+func (r *Connection) CreateTaskWorktree(ctx context.Context, request protocol.CreateTaskRequest) (workspace.TaskDirectory, error) {
+	const method = "tasks.create"
+	if err := r.requireFeature(protocol.FeatureGit); err != nil {
+		return workspace.TaskDirectory{}, err
 	}
-	task, err := r.deliver(ctx, mode, "tasks.create", options, func() (*protocol.TaskTree, error) {
-		if err := r.requireFeature(protocol.FeatureGit); err != nil {
-			return nil, err
-		}
-		return r.client.CreateTask(ctx, request, options)
-	})
+	action := request
+	action.Revision = ""
+	task, err := r.carryOut(ctx, journal.Write{Method: method, Action: action}, r.command(method, request, r.client.CreateTask))
 	if err != nil {
 		return workspace.TaskDirectory{}, err
 	}
-	if task == nil || task.SourceID != request.SourceID || task.WorkspaceID == "" {
-		return workspace.TaskDirectory{}, fmt.Errorf("%w: %w", authoring.ErrCommandOutcomeUnknown, runtimeContractViolation("create task returned an invalid checkout"))
+	if task.SourceID != request.SourceID || task.WorkspaceID == "" {
+		return workspace.TaskDirectory{}, runtimeContractViolation("create task returned an invalid checkout")
 	}
-	result, err := r.taskDirectory(ctx, *task)
+	created, err := r.taskDirectory(ctx, *task)
 	if err != nil {
-		return workspace.TaskDirectory{}, fmt.Errorf("%w: locate created worktree: %w", authoring.ErrCommandOutcomeUnknown, err)
+		return workspace.TaskDirectory{}, fmt.Errorf("the worktree is created, but could not be found: %w", err)
 	}
-	return result, nil
+	return created, nil
 }
 
 func (r *Connection) gitWorkspace(ctx context.Context, path string) (string, error) {

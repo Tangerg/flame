@@ -16,9 +16,9 @@ type Attachment struct {
 	ID       string             `json:"id"`
 	Kind     protocol.InputKind `json:"kind"`
 	Name     string             `json:"name"`
-	Path     string             `json:"path,omitempty"`
-	DraftRef string             `json:"draftRef,omitempty"`
-	Digest   string             `json:"digest,omitempty"`
+	Path     string             `json:"path"`
+	DraftRef string             `json:"draftRef"`
+	Digest   string             `json:"digest"`
 	MimeType string             `json:"mimeType"`
 	Size     int64              `json:"size"`
 }

@@ -32,7 +32,7 @@ func run() int {
 		return reportFailure(err, failureExitStatus)
 	}
 	owner := newRuntimeOwnerAt(flameHome)
-	dependencies := runtimeDependencies(owner)
+	dependencies := runtimeDependencies(owner, flameHome)
 	ctx, stop := processSignalContext()
 	defer stop()
 
@@ -43,8 +43,9 @@ func run() int {
 		root.SetErr(os.Stderr)
 		err = root.ExecuteContext(ctx)
 	}
+	// The command has ended by now, so this does not change its exit status.
 	if closeErr := owner.Close(); closeErr != nil {
-		err = errors.Join(err, fmt.Errorf("close runtime connection: %w", closeErr))
+		_, _ = fmt.Fprintln(os.Stderr, "Warning:", closeErr)
 	}
 	status := failureExitStatus
 	if received, ok := context.Cause(ctx).(processSignal); ok {

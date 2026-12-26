@@ -47,10 +47,7 @@ func (c *promptComposer) stashPrompt() error {
 		return errors.New("the composer has no prompt to stash")
 	}
 	sessionID := c.session.current.ID
-	err = c.commitAuthoring(func() error {
-		_, err := c.workbench.StashDraft(sessionID, draft)
-		return err
-	})
+	err = c.commitAuthoring(func() error { return c.workbench.StashDraft(sessionID, draft) })
 	c.report(workbenchDraft, err)
 	if err != nil {
 		return fmt.Errorf("stash session draft: %w", err)
@@ -64,12 +61,12 @@ func (c *promptComposer) toggleStash() error {
 	if !c.Controller().Empty() {
 		return c.stashPrompt()
 	}
-	var stash workbench.Stash
+	var draft workbench.Draft
 	var found bool
 	sessionID := c.session.current.ID
 	err := c.commitAuthoring(func() error {
 		var err error
-		stash, found, err = c.workbench.PopStash(sessionID)
+		draft, found, err = c.workbench.PopStash(sessionID)
 		return err
 	})
 	c.report(workbenchDraft, err)
@@ -81,7 +78,7 @@ func (c *promptComposer) toggleStash() error {
 		c.notices.tell("there are no stashed drafts")
 		return nil
 	}
-	c.restoreDraft(stash.Draft())
+	c.restoreDraft(draft)
 	c.flash("restored stashed prompt")
 	return nil
 }
@@ -239,12 +236,12 @@ func (c *promptComposer) applyStash(stash workbench.Stash) error {
 	} else if !draft.IsEmpty() {
 		return errors.New("the composer is not empty. Stash or clear it first")
 	}
-	err := c.saveDraft(stash.Draft())
+	err := c.saveDraft(stash.Draft)
 	c.report(workbenchDraft, err)
 	if err != nil {
 		return fmt.Errorf("restore stashed prompt: save session draft: %w", err)
 	}
-	c.restoreDraft(stash.Draft())
+	c.restoreDraft(stash.Draft)
 	c.flash("restored a copy of the stashed prompt")
 	return nil
 }

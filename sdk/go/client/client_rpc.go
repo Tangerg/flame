@@ -277,7 +277,7 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 			return protocol.OperationResult{}, invalidRemote("operation problem does not match its envelope")
 		}
 		if key != "" && failure.Problem().Recorded == nil {
-			return protocol.OperationResult{}, errors.Join(ErrAcknowledgementUnknown, failure)
+			return protocol.OperationResult{}, fmt.Errorf("%w: %w", ErrAcknowledgementUnknown, failure)
 		}
 		return protocol.OperationResult{Failure: failure}, nil
 	}
@@ -395,17 +395,19 @@ func httpRegistration(err error) *bool {
 	return problem.Problem.Failure.Recorded
 }
 
-// RejectedBeforeDispatch reports a verified HTTP admission refusal for this attempt only.
-func RejectedBeforeDispatch(err error) bool {
-	recorded := httpRegistration(err)
-	return recorded != nil && !*recorded
+// Dispatched reports whether the Runtime may have taken on the command of a
+// failed attempt. It says nothing about other attempts under the same key.
+func Dispatched(err error) bool {
+	_, decided := errors.AsType[*protocol.CommandError](err)
+	failure, refused := errors.AsType[protocol.Failure](err)
+	return decided || refused && failure.Recorded() || errors.Is(err, ErrAcknowledgementUnknown)
 }
 
 func commandDeliveryError(err error) error {
 	if err == nil || httpRegistration(err) != nil || errors.Is(err, ErrAcknowledgementUnknown) {
 		return err
 	}
-	return errors.Join(ErrAcknowledgementUnknown, err)
+	return fmt.Errorf("%w: %w", ErrAcknowledgementUnknown, err)
 }
 
 func invalidRemote(detail string) error {

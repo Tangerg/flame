@@ -3,8 +3,6 @@ package terminal
 import (
 	"context"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -12,13 +10,6 @@ import (
 type worktreeChoice struct {
 	label, detail string
 	selectTarget  func()
-}
-
-type worktreeCreation struct {
-	commandID  authoring.CommandID
-	guard      authoring.ReplayGuard
-	sourcePath string
-	request    protocol.CreateTaskRequest
 }
 
 func (a *app) chooseAgentWorktree(d *agentDashboard) {
@@ -50,34 +41,15 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 		selectTarget: func() {
 			content := source.Path + "\n\nThe detached checkout includes committed files only. Uncommitted changes stay in the source workspace."
 			a.confirm.ask("Create a worktree from HEAD?", "Create", content, func() {
-				guard, err := b.replayPolicy.NewGuard()
-				if err != nil {
-					warnFailed(b, "create the worktree", err)
-					return
-				}
-				b.createAgentWorktree(d, worktreeCreation{
-					commandID: mutation.NewCommandID(), guard: guard,
-					sourcePath: source.Path, request: protocol.CreateTaskRequest{SourceID: source.ID, Revision: catalog.Revision, Base: "HEAD"},
-				})
+				b.createAgentWorktree(d, protocol.CreateTaskRequest{SourceID: source.ID, Revision: catalog.Revision, Base: "HEAD"})
 			})
 		},
-	}
-	if pending := b.pendingWorktree; pending != nil && b.replayPolicy.SameStore(pending.guard) {
-		create = worktreeChoice{
-			label: "Resolve previous worktree creation", detail: pending.sourcePath,
-			selectTarget: func() {
-				a.confirm.ask("Check the original worktree request?", "Check", pending.sourcePath, func() {
-					b.createAgentWorktree(d, *pending)
-				})
-			},
-		}
 	}
 	items := []worktreeChoice{create, {
 		label: "Source · " + workspaceName(source.Path), detail: source.Path,
 		selectTarget: func() { d.dispatchIn(source.Path) },
 	}}
 	for _, task := range catalog.Tasks {
-
 		items = append(items, worktreeChoice{
 			label: "Worktree · " + shortIdentity(task.ID) + " · " + task.BaseCommit, detail: task.Workspace.Path,
 			selectTarget: func() { d.dispatchIn(task.Workspace.Path) },
@@ -95,23 +67,12 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalo
 	b.worktrees.show(items)
 }
 
-func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktreeCreation) {
+func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, request protocol.CreateTaskRequest) {
 	location, target := d.workspace, d.target
 	draft := d.editor.Controller().Text()
-	retained := b.pendingWorktree != nil && b.pendingWorktree.commandID == creation.commandID
 	if !b.tasks.announcing(b, "creating a worktree from HEAD").application(worktreeCreationOperation, func(ctx context.Context) (workspace.TaskDirectory, error) {
-		mode, err := b.replayPolicy.Delivery(creation.guard, retained)
-		if err != nil {
-			return workspace.TaskDirectory{}, err
-		}
-		return b.runtime.CreateTaskWorktree(ctx, creation.commandID, creation.request, mode)
+		return b.runtime.CreateTaskWorktree(ctx, request)
 	}, func(task workspace.TaskDirectory, err error) {
-		b.pendingWorktree = nil
-		if mutation.OutcomeUnknown(err) {
-			b.pendingWorktree = &creation
-			warnFailed(b, "confirm the new worktree, ctrl+w to review it", err)
-			return
-		}
 		if err != nil {
 			warnFailed(b, "create the worktree", err)
 			return

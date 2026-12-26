@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/sessionartifact"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -73,11 +74,10 @@ const (
 	exportSession = "export the session"
 )
 
-func (l *sessionLifecycle) importSession(preview session.ImportReview) {
+func (l *sessionLifecycle) importSession(selection journal.RestoreSelection) {
 	text := wording{doing: "importing the session", done: "imported the session", do: importSession}
-	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		imported, err := l.runtime.ImportSession(ctx, preview)
-		return sessionMutationResult{session: imported}, err
+	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
+		return l.runtime.ImportSession(ctx, selection)
 	})
 }
 

@@ -166,9 +166,9 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		}},
 		{extensions.CommandDescriptor{Name: "queue", Title: "See the replies waiting for the selected agent"}, func(session conversation.Session, _ string) error {
 			var rows []string
-			for i, entry := range a.queue.Snapshot(session.ID).Waiting() {
-				rows = append(rows, fmt.Sprintf("%d. %s", i+1, entry.Message.Text))
-				rows = append(rows, attachmentLines(entry.Message)...)
+			for i, prompt := range a.queue.View(session.ID).Waiting {
+				rows = append(rows, fmt.Sprintf("%d. %s", i+1, prompt.Message.Text))
+				rows = append(rows, attachmentLines(prompt.Message)...)
 			}
 			if len(rows) == 0 {
 				return errors.New("this agent has no queued replies")

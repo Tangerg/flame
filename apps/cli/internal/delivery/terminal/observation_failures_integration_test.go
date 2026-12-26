@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -19,7 +20,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -53,6 +54,16 @@ func terminalProxy(t *testing.T, provider string, intercept func(http.Handler, h
 		t.Cleanup(server.Close)
 		return server.URL
 	})
+}
+
+// loseReply lets the Runtime carry out a request whose reply never arrives.
+func loseReply(t *testing.T, next http.Handler, request *http.Request) {
+	reply := httptest.NewRecorder()
+	next.ServeHTTP(reply, request)
+	if reply.Code != http.StatusOK {
+		t.Errorf("%s was refused at transport: %d", request.Header.Get("X-Method"), reply.Code)
+	}
+	panic(http.ErrAbortHandler)
 }
 
 type missingChange struct {
@@ -98,19 +109,19 @@ func TestTerminalRecoversSessionGapWithoutRestartingTheRun(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	target, err := connection.PrepareStart(ctx, authoring.RunStartParameters{SessionID: session.ID})
+	target, err := connection.PrepareStart(ctx, authoring.Destination{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, err := connection.StartRun(ctx, authoring.StartRun{
-		CommandID: mutation.NewCommandID(), Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
+	started, err := connection.StartRun(authoring.StartRun{
+		Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
 		Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Observe a missing batch."}},
-	})
+	}).Begin(ctx, connection.NewCommand())
 	if err != nil {
 		t.Fatal(err)
 	}
 	changed := false
-	follow := runworkflow.Follow{Source: connection, SessionID: session.ID, RootRunID: started.RunID, Update: func(update conversation.SessionUpdate) error {
+	follow := runworkflow.Follow{Source: connection, SessionID: session.ID, RootRunID: started.RootRunID, Update: func(update conversation.SessionUpdate) error {
 		if !changed && update.Snapshot != nil {
 			changed = true
 			_, err := connection.SetFavorite(ctx, session.ID, update.Snapshot.Session.PreferencesVersion, true)
@@ -126,9 +137,11 @@ func TestTerminalRecoversSessionGapWithoutRestartingTheRun(t *testing.T) {
 }
 
 func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
+	var offline atomic.Bool
 	var writes atomic.Int32
 	connection, source := terminalWithFault(t, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
-		if req.Header.Get("X-Method") == "plugins.call" {
+		method := req.Header.Get("X-Method")
+		if method == "plugins.call" {
 			body, err := io.ReadAll(req.Body)
 			if err != nil {
 				t.Error(err)
@@ -136,14 +149,15 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 			}
 			req.Body.Close()
 			req.Body = io.NopCloser(bytes.NewReader(body))
-			if bytes.Contains(body, []byte("flame.schedules/create.v2")) && writes.Add(1) == 1 {
-				recorder := httptest.NewRecorder()
-				next.ServeHTTP(recorder, req)
-				if recorder.Code != http.StatusOK {
-					t.Errorf("schedule was refused at transport: %d", recorder.Code)
+			if bytes.Contains(body, []byte("flame.schedules/create.v2")) {
+				writes.Add(1)
+				if offline.Load() {
+					loseReply(t, next, req)
 				}
-				panic(http.ErrAbortHandler)
 			}
+		}
+		if offline.Load() && method == "commands.get" {
+			loseReply(t, next, req)
 		}
 		next.ServeHTTP(w, req)
 	})
@@ -177,16 +191,23 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	directory := t.TempDir()
 	cfg := sessionNavigationConfig(connection, source)
 	cfg.OpenWorkbench = persistentTestWorkbench(directory)
-	first, closeFirst, store := runUIFromConfig(t, cfg)
+	first, closeFirst, _ := runUIFromConfig(t, cfg)
 	first.Shows(t, "Ask flame")
+	offline.Store(true)
 	create(first, "first schedule")
 	first.Shows(t, "Create schedule is not confirmed")
-	pending := store().PendingInstalledCommands()
+	unconfirmed := func() []journal.Entry {
+		t.Helper()
+		pending, err := unconfirmedPluginCalls(connection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pending
+	}
+	pending := unconfirmed()
 	if len(pending) != 1 {
 		t.Fatalf("got %d unresolved commands, want one", len(pending))
 	}
-	original := pending[0]
-	key := string(original.CommandID)
 	closeFirst()
 
 	other, err := connection.CreateSession(t.Context(), t.TempDir())
@@ -195,11 +216,11 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	}
 	cfg = sessionNavigationConfig(connection, other)
 	cfg.OpenWorkbench = persistentTestWorkbench(directory)
-	second, _, reopened := runUIFromConfig(t, cfg)
+	second, _, _ := runUIFromConfig(t, cfg)
 	second.Shows(t, "Ask flame")
 	invokeTerminalAction(t, second, "/schedules create")
 	second.Shows(t, "Create schedule is not confirmed")
-	if writes.Load() != 1 || !slices.Equal(reopened().PendingInstalledCommands(), pending) {
+	if writes.Load() != 1 || !reflect.DeepEqual(unconfirmed(), pending) {
 		t.Fatal("a new form consumed the pending command")
 	}
 	target := protocol.ReleaseID{InstallationID: schedules.ID, Release: schedules.Selected.Digest}
@@ -211,10 +232,11 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 		}
 		return result.Version
 	}
+	offline.Store(false)
 	disabled := toggle(schedules.Version, false)
-	invokeTerminalAction(t, second, "/plugins check "+key)
+	invokeTerminalAction(t, second, checkPluginCall(pending[0].ID))
 	second.Shows(t, "confirmed the plugin command")
-	if writes.Load() != 1 || len(reopened().PendingInstalledCommands()) != 0 {
+	if writes.Load() != 1 || len(unconfirmed()) != 0 {
 		t.Fatal("receipt inspection dispatched a new write or left the original pending")
 	}
 	toggle(disabled, true)
@@ -223,11 +245,9 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	if writes.Load() != 2 {
 		t.Fatalf("saw %d schedule writes, want exactly two", writes.Load())
 	}
-	list := original.Binding
+	list := pending[0].Plugin.Binding
 	list.Operation = view.List.Method
-	result, err := connection.CallPlugin(t.Context(), protocol.CallPluginRequest{
-		InvocationTarget: list, Input: []byte(`{"limit":10}`),
-	}, "")
+	result, err := connection.QueryPlugin(t.Context(), protocol.CallPluginRequest{InvocationTarget: list, Input: []byte(`{"limit":10}`)})
 	if err != nil {
 		t.Fatal(err)
 	}

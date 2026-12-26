@@ -14,7 +14,7 @@ import (
 type queueRun interface {
 	drainQueue() bool
 	queueSendBlocked() error
-	dispatchPromoted(authoring.QueueEntryID)
+	dispatchPromoted(authoring.PromptID)
 }
 
 type queueEditor struct {
@@ -44,11 +44,11 @@ type queueEditorConfig struct {
 func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 	q := &queueEditor{queue: cfg.queue, session: cfg.session, run: cfg.run, notices: cfg.notices, view: cfg.view}
 	q.drawer = newQueueDrawer(cfg.theme, cfg.keys, cfg.clip, cfg.notices, queueDrawerActions{
-		BeginEdit:  q.holdQueuedPrompt,
-		SaveEdit:   q.saveQueuedPrompt,
-		CancelEdit: q.releaseQueuedPrompt,
-		Remove:     q.removeQueuedPrompt,
-		Move:       q.moveQueuedPrompt,
+		BeginEdit:  q.holdPrompt,
+		SaveEdit:   q.savePrompt,
+		CancelEdit: q.releasePrompt,
+		Remove:     q.removePrompt,
+		Move:       q.movePrompt,
 		SendNow:    q.sendQueuedNow,
 		Dismiss:    func() { q.dialog.Dismiss() },
 	})
@@ -64,7 +64,7 @@ func newQueueEditor(cfg queueEditorConfig) *queueEditor {
 			q.dialog.Dismiss()
 		},
 		Dismissed: func() {
-			if err := q.drawer.releaseEdit(); err != nil && !errors.Is(err, authoring.ErrEntryNotFound) {
+			if err := q.drawer.releaseEdit(); err != nil && !errors.Is(err, workbench.ErrPromptNotFound) {
 				q.notices.warn(err.Error())
 			}
 		},
@@ -80,21 +80,19 @@ func (q *queueEditor) rows() int {
 	return q.drawer.rows()
 }
 
-func (q *queueEditor) sync() authoring.QueueSnapshot {
-	snapshot := q.queue.Snapshot(q.session.current.ID)
-	q.view.Set(snapshot)
-	q.drawer.Set(snapshot)
-	count := len(snapshot.Waiting())
-	q.dialog.SetTitle("Queue · " + countedNoun(count, promptNoun))
-	if count == 0 && q.dialog.Open() {
+func (q *queueEditor) sync() []workbench.WaitingPrompt {
+	prompts := q.queue.View(q.session.current.ID)
+	q.view.Set(prompts)
+	q.drawer.Set(prompts.Waiting)
+	q.dialog.SetTitle("Queue · " + countedNoun(len(prompts.Waiting), promptNoun))
+	if len(prompts.Waiting) == 0 && q.dialog.Open() {
 		q.dialog.Dismiss()
 	}
-	return snapshot
+	return prompts.Waiting
 }
 
 func (q *queueEditor) ShowQueue() {
-	snapshot := q.sync()
-	if len(snapshot.Waiting()) == 0 {
+	if len(q.sync()) == 0 {
 		q.notices.tell("the queue is empty")
 		return
 	}
@@ -102,7 +100,7 @@ func (q *queueEditor) ShowQueue() {
 }
 
 func (q *queueEditor) openLatest() bool {
-	if len(q.view.snapshot.Waiting()) == 0 {
+	if len(q.view.prompts.Waiting) == 0 {
 		return false
 	}
 	q.ShowQueue()
@@ -110,67 +108,52 @@ func (q *queueEditor) openLatest() bool {
 	return true
 }
 
-func (q *queueEditor) editWaiting(id authoring.QueueEntryID) {
+func (q *queueEditor) editWaiting(id authoring.PromptID) {
 	// A run can finish and advance the queue between paint and mouse delivery.
-	for index, entry := range q.sync().Waiting() {
-		if entry.ID == id {
+	for index, prompt := range q.sync() {
+		if prompt.ID == id {
 			q.drawer.list.Select(index)
 			q.dialog.Show()
-			q.drawer.beginEdit(entry)
+			q.drawer.beginEdit(prompt.Prompt)
 			return
 		}
 	}
 	q.notices.tell("that prompt is no longer waiting")
 }
 
-func (q *queueEditor) holdQueuedPrompt(entry authoring.QueueEntry) error {
-	if entry.SessionID != q.session.current.ID {
-		return errors.New("queued prompt belongs to another session")
-	}
-	if dispatching, ok := q.queue.Dispatching(entry.SessionID); ok && dispatching.ID == entry.ID {
-		return errQueuedPromptDispatching
-	}
-	if err := q.queue.Hold(entry.SessionID, entry.ID); err != nil {
-		return err
+func (q *queueEditor) holdPrompt(id authoring.PromptID) (heldPrompt, error) {
+	held := heldPrompt{sessionID: q.session.current.ID, id: id}
+	if err := q.queue.Hold(held.sessionID, id); err != nil {
+		return heldPrompt{}, err
 	}
 	q.sync()
-	return nil
+	return held, nil
 }
 
-func (q *queueEditor) saveQueuedPrompt(entry authoring.QueueEntry, message authoring.Message, disposition queuedEditDisposition) error {
-	if entry.SessionID != q.session.current.ID {
-		return errors.New("queued prompt belongs to another session")
-	}
-	if dispatching, ok := q.queue.Dispatching(entry.SessionID); ok && dispatching.ID == entry.ID {
-		return errQueuedPromptDispatching
-	}
-	if err := q.queue.Update(entry.SessionID, entry.ID, message); err != nil {
+func (q *queueEditor) savePrompt(held heldPrompt, message authoring.Message, disposition queuedEditDisposition) error {
+	if err := q.queue.Update(held.sessionID, held.id, message); err != nil {
 		return err
 	}
 	q.sync()
 	if disposition == promoteNow {
-		return q.sendQueuedNow(entry.ID)
+		return q.sendQueuedNow(held.id)
 	}
 	q.run.drainQueue()
 	return nil
 }
 
-func (q *queueEditor) releaseQueuedPrompt(entry authoring.QueueEntry) error {
-	if err := q.queue.Release(entry.SessionID, entry.ID); err != nil {
+func (q *queueEditor) releasePrompt(held heldPrompt) error {
+	if err := q.queue.Release(held.sessionID, held.id); err != nil {
 		return err
 	}
-	if entry.SessionID != q.session.current.ID {
-		return nil
+	if held.sessionID == q.session.current.ID {
+		q.sync()
+		q.run.drainQueue()
 	}
-	q.sync()
-	q.run.drainQueue()
 	return nil
 }
 
-func (q *queueEditor) removeQueuedPrompt(id authoring.QueueEntryID) error {
-	if entry, ok := q.queue.Dispatching(q.session.current.ID); ok && id == entry.ID {
-		return errQueuedPromptDispatching
-	}
+func (q *queueEditor) removePrompt(id authoring.PromptID) error {
 	if _, err := q.queue.Remove(q.session.current.ID, id); err != nil {
 		return err
 	}
@@ -178,10 +161,7 @@ func (q *queueEditor) removeQueuedPrompt(id authoring.QueueEntryID) error {
 	return nil
 }
 
-func (q *queueEditor) moveQueuedPrompt(id authoring.QueueEntryID, offset int) error {
-	if entry, ok := q.queue.Dispatching(q.session.current.ID); ok && id == entry.ID {
-		return errQueuedPromptDispatching
-	}
+func (q *queueEditor) movePrompt(id authoring.PromptID, offset int) error {
 	if err := q.queue.Move(q.session.current.ID, id, offset); err != nil {
 		return err
 	}
@@ -189,10 +169,7 @@ func (q *queueEditor) moveQueuedPrompt(id authoring.QueueEntryID, offset int) er
 	return nil
 }
 
-func (q *queueEditor) sendQueuedNow(id authoring.QueueEntryID) error {
-	if entry, ok := q.queue.Dispatching(q.session.current.ID); ok && id == entry.ID {
-		return errQueuedPromptDispatching
-	}
+func (q *queueEditor) sendQueuedNow(id authoring.PromptID) error {
 	if err := q.run.queueSendBlocked(); err != nil {
 		return err
 	}

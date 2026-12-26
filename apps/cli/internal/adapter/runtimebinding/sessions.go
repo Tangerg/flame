@@ -2,10 +2,11 @@ package runtimebinding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -126,7 +127,7 @@ func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (c
 	}
 	created, err := r.submit(ctx, "sessions.create", request, r.client.CreateSession)
 	if err != nil {
-		return conversation.Session{}, classifyError(err)
+		return conversation.Session{}, err
 	}
 	if created == nil || created.ID == "" {
 		return conversation.Session{}, runtimeContractViolation("create session returned no identity")
@@ -135,11 +136,11 @@ func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (c
 }
 
 func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error) {
-	saved, err := r.submit(ctx, "sessions.setFavorite", protocol.SetFavoriteRequest{
+	saved, err := r.change(ctx, "sessions.setFavorite", sessionID, protocol.SetFavoriteRequest{
 		SessionID: sessionID, Preferences: protocol.Preferences{Version: version, Favorite: favorite},
 	}, r.client.SetFavorite)
 	if err != nil {
-		return conversation.Session{}, classifyError(err)
+		return conversation.Session{}, err
 	}
 	if saved == nil || saved.Version == "" || saved.Favorite != favorite {
 		return conversation.Session{}, runtimeContractViolation("set favorite returned invalid preferences")
@@ -155,15 +156,15 @@ func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversatio
 		request.EffectIDs = append(request.EffectIDs, effect.ID)
 	}
 	if _, err := r.submit(ctx, "sessions.acknowledgeEffects", request, r.client.AcknowledgeEffects); err != nil {
-		return conversation.Session{}, classifyError(err)
+		return conversation.Session{}, err
 	}
 	return r.refreshSession(ctx, session.ID, "acknowledgement")
 }
 
 func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.Session, error) {
-	saved, err := r.submit(ctx, "sessions.setDefaults", request, r.client.SetSessionDefaults)
+	saved, err := r.change(ctx, "sessions.setDefaults", request.SessionID, request, r.client.SetSessionDefaults)
 	if err != nil {
-		return conversation.Session{}, classifyError(err)
+		return conversation.Session{}, err
 	}
 	if saved == nil || saved.Version == "" {
 		return conversation.Session{}, runtimeContractViolation("session defaults have no version")
@@ -206,14 +207,32 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 			request.WorkspaceID = protocol.Set(resolved.ID)
 		}
 	}
-	updated, err := r.submit(ctx, "sessions.update", request, r.client.UpdateSession)
+	updated, err := r.change(ctx, "sessions.update", input.SessionID, request, r.client.UpdateSession)
 	return r.projectSessionResult(ctx, "update session", input.SessionID, updated, err)
 }
 
-func (r *Connection) PreviewFork(ctx context.Context, input conversation.ForkSession) (protocol.Preview, error) {
+func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (conversation.Session, error) {
+	if err := input.Validate(); err != nil {
+		return conversation.Session{}, err
+	}
+	const method = "history.fork"
+	forked, err := r.carryOut(ctx, journal.Write{Method: method, Action: input}, r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Forked, error) {
+		preview, err := r.previewFork(ctx, input)
+		if err != nil {
+			return nil, err
+		}
+		return r.client.ForkHistory(ctx, protocol.Confirmation{Preview: preview}, options)
+	}, resultOf[protocol.Forked](method)))
+	if err != nil {
+		return conversation.Session{}, err
+	}
+	return r.refreshSession(ctx, forked.Session.ID, "fork session")
+}
+
+func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSession) (protocol.Preview, error) {
 	info, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: input.SessionID})
 	if err != nil {
-		return protocol.Preview{}, classifyError(err)
+		return protocol.Preview{}, err
 	}
 	source := info.Session
 	boundary := protocol.Boundary{Position: protocol.BoundaryLatest}
@@ -226,27 +245,14 @@ func (r *Connection) PreviewFork(ctx context.Context, input conversation.ForkSes
 		Destination: &protocol.SessionDestination{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: new(source.Isolated)},
 	})
 	if err != nil {
-		return protocol.Preview{}, classifyError(err)
+		return protocol.Preview{}, err
 	}
 	return review.Preview, nil
-}
-func (r *Connection) ForkSession(ctx context.Context, approval protocol.Preview, commandID authoring.CommandID, mode mutation.Delivery) (conversation.Session, error) {
-	options, err := r.originalCommandOptions(commandID)
-	if err != nil {
-		return conversation.Session{}, err
-	}
-	forked, err := r.deliver(ctx, mode, "history.fork", options, func() (*protocol.Forked, error) {
-		return r.client.ForkHistory(ctx, protocol.Confirmation{Preview: approval}, options)
-	})
-	if err != nil {
-		return conversation.Session{}, err
-	}
-	return r.refreshSession(ctx, forked.Session.ID, "fork session")
 }
 
 func (r *Connection) projectSessionResult(ctx context.Context, operation, expectedID string, result *protocol.Session, err error) (conversation.Session, error) {
 	if err != nil {
-		return conversation.Session{}, classifyError(err)
+		return conversation.Session{}, err
 	}
 	if result == nil {
 		return conversation.Session{}, runtimeContractViolation("%s returned nil", operation)
@@ -257,24 +263,42 @@ func (r *Connection) projectSessionResult(ctx context.Context, operation, expect
 	return r.refreshSession(ctx, result.ID, operation)
 }
 
-func (r *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession, mode mutation.Delivery) error {
-	if err := input.Validate(); err != nil {
-		return err
-	}
-	options, err := r.originalCommandOptions(input.CommandID)
-	if err != nil {
-		return err
-	}
+const deleteSession = "sessions.delete"
+
+func (r *Connection) deletion(input conversation.DeleteSession) mutation.Delivery[*protocol.Removed] {
 	request := protocol.DeleteSessionRequest{SessionKey: protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}, Version: input.Version}
 	if input.LatestRootID != "" {
 		request.ExpectedLatestRootID = &input.LatestRootID
 	}
-	removed, err := r.deliver(ctx, mode, "sessions.delete", options, func() (*protocol.Removed, error) { return r.client.DeleteSession(ctx, request, options) })
-	if err != nil {
+	return r.command(deleteSession, request, r.client.DeleteSession)
+}
+
+// DeleteSession has nothing left to do for a session that is already gone.
+func (r *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession) error {
+	if err := input.Validate(); err != nil {
 		return err
 	}
-	if removed == nil || removed.ID != input.SessionID || removed.RemovedAt.IsZero() {
-		return runtimeContractViolation("session deletion has no removal receipt for %q", input.SessionID)
+	_, err := r.carryOut(ctx, journal.Write{Method: deleteSession, Action: input.SessionID}, r.deletion(input))
+	if errors.Is(err, conversation.ErrNotFound) {
+		return nil
 	}
-	return nil
+	return err
+}
+
+// SettleDeletion keeps an earlier deletion without an answer from taking the
+// session away later. It reports whether that deletion took effect.
+func (r *Connection) SettleDeletion(ctx context.Context, sessionID string) (bool, error) {
+	commands, err := r.Journal()
+	if err != nil {
+		return false, err
+	}
+	earlier, err := commands.Find(deleteSession, sessionID)
+	if err != nil || earlier == nil {
+		return false, err
+	}
+	_, err = commands.Withdraw(ctx, *earlier, r.deletion(conversation.DeleteSession{SessionID: sessionID}).Settlement)
+	if !mutation.Ended(err) {
+		return false, err
+	}
+	return mutation.Done(err), nil
 }

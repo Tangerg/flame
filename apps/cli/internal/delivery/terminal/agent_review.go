@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
@@ -35,7 +36,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		b.refreshPreview()
 		return
 	}
-	if _, pending := b.workbench.PendingResume(b.pane.previewID); pending {
+	if _, pending := b.workbench.PendingAnswers(b.pane.previewID); pending {
 		b.warn("open this session to review your saved answers")
 		return
 	}
@@ -98,16 +99,17 @@ func (r *agentReview) submit(ctx context.Context, review *interruptReview) error
 	if err := source.RestoreSnapshot(snapshot); err != nil {
 		return err
 	}
-	pending, err := review.pending(source, r.runID, b.replayPolicy)
+	decisions, err := review.answers(source, r.runID)
 	if err != nil {
 		return err
 	}
-	if err := b.workbench.StagePendingResume(r.sessionID, pending); err != nil {
+	command := b.runtime.NewCommand()
+	if err := b.workbench.StageAnswers(r.sessionID, command, decisions); err != nil {
 		return fmt.Errorf("save interrupt decisions: %w", err)
 	}
-	_, err = runworkflow.OpenPendingResume(ctx, b.runtime, b.workbench, pending, b.replayPolicy)
-	if errors.Is(err, conversation.ErrOpeningRetired) {
-		err = nil
+	_, err = runworkflow.Answer(ctx, b.runtime, command, decisions)
+	if errors.Is(err, mutation.ErrOutcomeUnknown) {
+		return err
 	}
-	return errors.Join(err, b.workbench.RetirePendingResume(r.sessionID, pending.CommandID))
+	return errors.Join(err, b.workbench.RetireAnswers(r.sessionID, command.ID))
 }

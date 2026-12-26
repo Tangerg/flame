@@ -1,7 +1,6 @@
 package conversation
 
 import (
-	"errors"
 	"reflect"
 	"time"
 
@@ -94,15 +93,13 @@ func (r Run) Equal(other Run) bool {
 		r.Outcome.Equal(other.Outcome) && reflect.DeepEqual(r.Work, other.Work)
 }
 
-var ErrSteerReceiptUnavailable = errors.New("steer acceptance receipt is unavailable")
-
 type ReviewTarget struct {
 	protocol.SessionKey
-	RequestID string `json:"requestId"`
-	RootRunID string `json:"rootRunId"`
-	Condition string `json:"condition"`
-	RunID     string `json:"runId"`
-	ItemID    string `json:"itemId"`
+	RequestID string
+	RootRunID string
+	Condition string
+	RunID     string
+	ItemID    string
 }
 
 func (t ReviewTarget) Target() ReviewTarget { return t }

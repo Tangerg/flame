@@ -40,7 +40,7 @@ func (l Location) TryLease() (*Lease, error) {
 	if err := <-acquired; err != nil {
 		return nil, err
 	}
-	return &Lease{location: l, directory: directory.info, release: sync.OnceValue(func() error {
+	return &Lease{location: l.Expect(directory.info), release: sync.OnceValue(func() error {
 		close(ended)
 		return <-released
 	})}, nil

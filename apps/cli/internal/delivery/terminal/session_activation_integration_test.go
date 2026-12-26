@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -43,7 +42,13 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	if err := store.SaveDraft(destination.ID, workbench.Draft{Message: authoring.Message{Text: destinationDraft}}); err != nil {
 		t.Fatal(err)
 	}
-	rollback := confirmSessionActivationRollback(t, ctx, connection, store, destination.ID)
+	request, err := connection.ReviewRollback(ctx, conversation.RollbackTarget{SessionID: destination.ID, Scope: protocol.RollbackHistory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Rollback(ctx, connection, store, connection.NewCommand(), request); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +65,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	host.Shows(t, baseline)
 	database := inspectSessionWorkbench(t, directory)
 	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_rollback_consumption
-		BEFORE UPDATE ON authoring_records
-		WHEN instr(CAST(old.body AS TEXT), '"pendingRollback"') > 0
-		AND instr(CAST(new.body AS TEXT), '"pendingRollback"') = 0
+		BEFORE DELETE ON restorations
 		BEGIN SELECT RAISE(ABORT, 'rollback receipt consumption refused'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -86,41 +89,24 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 		if draft, _ := store.Draft(destination.ID); draft.Text != destinationDraft {
 			t.Fatalf("failed activation changed the destination draft to %q", draft.Text)
 		}
-		if pending, ok := store.PendingSessionRollback(destination.ID); !ok || pending.CommandID != rollback || pending.Restoration == nil {
-			t.Fatalf("failed activation changed the confirmed rollback: %+v", pending)
-		}
 		if workspaces := store.Workspaces(); len(workspaces) != 1 || workspaces[0].Path != source.Workspace.Path {
 			t.Fatalf("failed activation changed recent workspaces: %+v", workspaces)
 		}
 	}
 	assertUnchanged(currentStore())
 	stop()
+	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_rollback_consumption"); err != nil {
+		t.Fatal(err)
+	}
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertUnchanged(reopened)
-}
-
-func confirmSessionActivationRollback(t *testing.T, ctx context.Context, connection *runtimebinding.Connection, store *workbench.Store, destinationID string) authoring.CommandID {
-	t.Helper()
-	preview, err := session.PreviewRollback(ctx, connection, conversation.RollbackTarget{SessionID: destinationID, Scope: protocol.RollbackHistory})
-	if err != nil {
-		t.Fatal(err)
+	activated, err := reopened.ActivateSession(workbench.SessionActivation{SessionID: destination.ID, WorkspacePath: destination.Workspace.Path})
+	if err != nil || activated.Rollback == nil || activated.Draft.Text != destinationDraft {
+		t.Fatalf("the next activation = %+v, %v, want the result of the rollback", activated, err)
 	}
-	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := session.Rollback(ctx, connection, store, preview, policy)
-	if err != nil || result.Outcome != mutation.Confirmed {
-		t.Fatalf("Runtime rollback = %+v, %v", result, err)
-	}
-	pending, ok := store.PendingSessionRollback(destinationID)
-	if !ok || pending.Restoration == nil {
-		t.Fatal("Workbench did not retain the confirmed rollback")
-	}
-	return pending.CommandID
 }
 
 type heldSessionActivation struct {

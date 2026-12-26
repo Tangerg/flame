@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/acp"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -21,19 +20,17 @@ type Runtime interface {
 	CreateSession(context.Context, string) (conversation.Session, error)
 	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
 	Resolve(context.Context, string) (workspace.Workspace, error)
 }
 
 type agent struct {
 	runtime     Runtime
 	options     authoring.RunOptions
-	replay      mutation.ReplayPolicy
 	diagnostics io.Writer
 }
 
-func Serve(ctx context.Context, transport acp.Transport, runtime Runtime, options authoring.RunOptions, replay mutation.ReplayPolicy, version string, diagnostics io.Writer) error {
-	handler := &agent{runtime: runtime, options: options, replay: replay, diagnostics: diagnostics}
+func Serve(ctx context.Context, transport acp.Transport, runtime Runtime, options authoring.RunOptions, version string, diagnostics io.Writer) error {
+	handler := &agent{runtime: runtime, options: options, diagnostics: diagnostics}
 	server, err := acp.NewAgent(&acp.AgentConfig{
 		Info:          &acp.Implementation{Name: "flame", Title: acp.OptValue("Flame"), Version: version},
 		NewSession:    handler.newSession,
@@ -82,8 +79,8 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	view := newProjection(context.WithoutCancel(turn), session)
 	run := func() error {
 		return runworkflow.Execute(turn, runworkflow.Invocation{
-			Runtime: a.runtime, Renderer: view, ReplayPolicy: a.replay,
-			Start: authoring.RunStartParameters{SessionID: id, Options: a.options}, Input: input,
+			Runtime: a.runtime, Renderer: view,
+			Destination: authoring.Destination{SessionID: id}, Options: a.options, Input: input,
 			AnswerInterrupts: func(ctx context.Context, interrupts []conversation.Interrupt) (conversation.InterruptDecisions, error) {
 				answers, err := view.answerInterrupts(ctx, interrupts)
 				if errors.Is(err, errPermissionCancelled) {

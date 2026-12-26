@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -10,19 +9,24 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
 func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
-	connection, session := openSessionNavigationRuntime(t)
+	var offline atomic.Bool
+	var starts atomic.Int32
+	connection, session := terminalWithFault(t, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+		method := req.Header.Get("X-Method")
+		if method == "mcp.authorize" {
+			starts.Add(1)
+		}
+		if offline.Load() && (method == "mcp.authorize" || method == "commands.get") {
+			loseReply(t, next, req)
+		}
+		next.ServeHTTP(w, req)
+	})
 	remote := httptest.NewServer(http.HandlerFunc(serveAuthorizationFixture))
 	t.Cleanup(remote.Close)
 	const name = "authorization-evidence"
@@ -31,15 +35,11 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 		HandshakeMS: 5000,
 	}
-	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate, mutation.Initial); err != nil {
+	if err := connection.CreateServer(t.Context(), candidate); err != nil {
 		t.Fatal(err)
 	}
 
-	references := make(chan mcp.AuthorizationReference, 2)
-	service := &lostMCPAuthorizationReply{Connection: connection, references: references}
-	config := sessionNavigationConfig(service, session)
-	host, _, _ := runUIFromConfig(t, config)
-	host.Shows(t, "Ask flame")
+	host := openSessionNavigationTerminal(t, connection, session)
 	command := func(text string) {
 		t.Helper()
 		if !host.Type(text) || !host.Press(input.Enter) {
@@ -63,7 +63,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	}
 	host.Shows(t, "Find in the reader")
 	candidate.Name, candidate.Enabled = "a-refresh", false
-	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate, mutation.Initial); err != nil {
+	if err := connection.CreateServer(t.Context(), candidate); err != nil {
 		t.Fatal(err)
 	}
 	host.Shows(t, candidate.Name)
@@ -77,63 +77,24 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	}
 	host.Shows(t, "Ask flame")
 	start := "/" + mcpAuthorizationCommand + " " + name
+	offline.Store(true)
 	command(start)
-	host.Shows(t, "the sign-in to "+name+" is not confirmed")
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	readReference := func() mcp.AuthorizationReference {
-		t.Helper()
-		select {
-		case reference := <-references:
-			return reference
-		case <-ctx.Done():
-			t.Fatal("Runtime did not acknowledge the authorization", context.Cause(ctx))
-			return mcp.AuthorizationReference{}
-		}
-	}
-	initial := readReference()
+	host.Shows(t, "could not confirm the request to start the sign-in to "+name)
+	offline.Store(false)
 	command(start)
-	recovered := readReference()
-	if recovered != initial {
-		t.Fatalf("retry created authorization %q after Runtime accepted %q", recovered.ID, initial.ID)
-	}
 	host.Shows(t, "connected")
-	attempt, err := connection.GetAuthorization(ctx, initial)
-	if err != nil || attempt.Attempt.State != protocol.MCPAuthorizationConnected {
-		t.Fatalf("Runtime authorization %q did not settle: %+v, %v", initial.ID, attempt, err)
+	if starts.Load() != 1 {
+		t.Fatalf("the repeated sign-in started %d authorizations instead of finding the first", starts.Load())
 	}
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to close the recovered authorization")
 	}
 	host.Shows(t, "Ask flame")
 	command(start)
-	next := readReference()
-	if next == initial || next.Server != name {
-		t.Fatalf("settled command did not release the server for a new authorization: %+v", next)
-	}
 	host.Shows(t, "connected")
-}
-
-type lostMCPAuthorizationReply struct {
-	*runtimebinding.Connection
-	references chan<- mcp.AuthorizationReference
-	injected   atomic.Bool
-}
-
-func (l *lostMCPAuthorizationReply) StartAuthorization(ctx context.Context, commandID authoring.CommandID, server protocol.MCPServerTarget, mode mutation.Delivery) (mcp.AuthorizationReference, error) {
-	reference, err := l.Connection.StartAuthorization(ctx, commandID, server, mode)
-	if err != nil {
-		return reference, err
+	if starts.Load() != 2 {
+		t.Fatalf("a settled sign-in kept the server from a new one: %d authorizations", starts.Load())
 	}
-	select {
-	case l.references <- reference:
-	case <-ctx.Done():
-		return mcp.AuthorizationReference{}, context.Cause(ctx)
-	}
-	if l.injected.CompareAndSwap(false, true) {
-		return mcp.AuthorizationReference{}, fmt.Errorf("lost authorization acknowledgement: %w", conversation.ErrDisconnected)
-	}
-	return reference, nil
 }
 
 func serveAuthorizationFixture(w http.ResponseWriter, r *http.Request) {

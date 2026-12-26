@@ -55,6 +55,19 @@ func (l Location) Expect(found os.FileInfo) Location {
 func (l Location) Stat() (os.FileInfo, error)  { return l.files.Stat(l.name) }
 func (l Location) Lstat() (os.FileInfo, error) { return l.files.Lstat(l.name) }
 
+// Verify fails with [ErrChanged] once the expected directory is not at the
+// location any more.
+func (l Location) Verify() error {
+	current, err := l.Stat()
+	if err != nil {
+		return lost(err)
+	}
+	if !os.SameFile(l.expected, current) {
+		return ErrChanged
+	}
+	return nil
+}
+
 func (l Location) find() (os.FileInfo, error) {
 	if l.expected != nil {
 		return l.expected, nil

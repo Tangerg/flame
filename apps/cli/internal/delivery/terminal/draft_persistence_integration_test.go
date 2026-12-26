@@ -33,7 +33,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 	host.Shows(t, baseline)
 	database := inspectSessionWorkbench(t, directory)
 	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_draft_write
-		BEFORE UPDATE ON authoring_records
+		BEFORE UPDATE ON drafts
 		BEGIN SELECT RAISE(ABORT, 'draft write refused'); END`); err != nil {
 		t.Fatal(err)
 	}

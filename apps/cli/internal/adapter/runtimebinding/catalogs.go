@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -108,12 +109,10 @@ func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID strin
 }
 
 func (r *Connection) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest) (protocol.Policy, error) {
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return protocol.Policy{}, err
-	}
-	result, err := r.submit(ctx, "policy.setMode", request, r.client.SetApprovalMode)
+	const theOnlyMode = ""
+	result, err := r.change(ctx, "policy.setMode", theOnlyMode, request, r.client.SetApprovalMode)
 	if err != nil {
-		return protocol.Policy{}, classifyError(err)
+		return protocol.Policy{}, err
 	}
 	if result == nil {
 		return protocol.Policy{}, runtimeContractViolation("set approval mode returned nil")
@@ -125,12 +124,9 @@ func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanMo
 	if err := r.requireFeature(protocol.FeaturePlan); err != nil {
 		return protocol.EffectiveMode{}, err
 	}
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return protocol.EffectiveMode{}, err
-	}
-	result, err := r.submit(ctx, "policy.setPlanMode", request, r.client.SetPlanMode)
+	result, err := r.change(ctx, "policy.setPlanMode", request.SessionID, request, r.client.SetPlanMode)
 	if err != nil {
-		return protocol.EffectiveMode{}, classifyError(err)
+		return protocol.EffectiveMode{}, err
 	}
 	if result == nil {
 		return protocol.EffectiveMode{}, runtimeContractViolation("set plan mode returned nil")
@@ -145,9 +141,9 @@ func (r *Connection) ListRules(ctx context.Context, sessionID string) ([]protoco
 }
 
 func (r *Connection) RemoveRule(ctx context.Context, rule protocol.RuleTarget) error {
-	removed, err := r.submit(ctx, "rules.remove", rule, r.client.RemoveRule)
+	removed, err := r.change(ctx, "rules.remove", rule.RuleID, rule, r.client.RemoveRule)
 	if err != nil {
-		return classifyError(err)
+		return err
 	}
 	if removed == nil || removed.ID != rule.RuleID {
 		return runtimeContractViolation("the removed rule differs from the selected rule")
@@ -156,9 +152,12 @@ func (r *Connection) RemoveRule(ctx context.Context, rule protocol.RuleTarget) e
 }
 
 func (r *Connection) PutRule(ctx context.Context, request protocol.PutRuleRequest) error {
-	saved, err := r.submit(ctx, "rules.put", request, r.client.PutRule)
+	// Whatever a rule decides, it is known by the calls that it covers.
+	covered := request.Spec
+	covered.Decision, covered.ExpiresAt = "", time.Time{}
+	saved, err := r.change(ctx, "rules.put", covered, request, r.client.PutRule)
 	if err != nil {
-		return classifyError(err)
+		return err
 	}
 	if saved == nil || request.Replaces != nil && saved.ID != request.Replaces.RuleID {
 		return runtimeContractViolation("the returned rule differs from the selected rule")

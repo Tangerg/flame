@@ -11,9 +11,8 @@ import (
 
 type mcpScreens struct {
 	screenHost
-	service                    MCPManagement
-	form                       *mcpFormFlow
-	pendingAuthorizationStarts map[string]mcpAuthorizationStart
+	service MCPManagement
+	form    *mcpFormFlow
 }
 
 func (m *mcpScreens) server(ctx context.Context, name string) (protocol.MCPServer, error) {

@@ -8,11 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-var (
-	ErrInvalidOpeningObservation = errors.New("invalid run opening observation")
-	ErrOpeningRetired            = errors.New("accepted run material has been retired")
-	errInvalidTransition         = errors.New("invalid conversation transition")
-)
+var errInvalidTransition = errors.New("invalid conversation transition")
 
 type Phase string
 

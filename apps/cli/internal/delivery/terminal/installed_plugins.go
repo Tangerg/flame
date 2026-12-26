@@ -2,10 +2,13 @@ package terminal
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -16,23 +19,39 @@ func (p *pluginScreens) checkCommand(args string) error {
 	if len(request) != 2 || request[0] != "check" {
 		return errCommandUsage
 	}
-	key := request[1]
+	id := mutation.CommandID(request[1])
 	if !p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, p.workbench.CheckInstalledCommand(ctx, p.service, key, p.replayPolicy)
+			return struct{}{}, p.service.ConfirmPluginCall(ctx, id)
 		},
 		func(_ struct{}, err error) {
-			if err != nil {
-				warnFailed(p, "check the plugin command "+key, err)
+			command := "the plugin command " + string(id)
+			if open, ok := errors.AsType[*journal.Unanswered](err); ok {
+				p.warn(command + " is still not confirmed: " + open.Cause.Error())
 				return
 			}
-			p.tell("confirmed the plugin command " + key)
+			if err != nil {
+				p.warn(command + ": " + err.Error())
+			} else {
+				p.tell("confirmed " + command)
+			}
 			p.reader.reload()
 		},
 	) {
 		return pluginViewOperation.busy()
 	}
 	return nil
+}
+
+func checkPluginCall(id mutation.CommandID) string { return "/plugins check " + string(id) }
+
+func unconfirmedPluginCalls(service Plugins) ([]journal.Entry, error) {
+	commands, err := service.Journal()
+	if err != nil {
+		return nil, err
+	}
+	pending, err := commands.Pending()
+	return slices.DeleteFunc(pending, func(entry journal.Entry) bool { return entry.Plugin == nil }), err
 }
 
 const pluginRestartCommand = "plugin-restart"
@@ -71,10 +90,12 @@ func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable boo
 		subject: "the plugins", follows: followsTopic(protocol.TopicPlugins, protocol.TopicBackends),
 		read: func(ctx context.Context) (readerDocument, error) {
 			sections := localPluginSections(local)
-			if p.workbench != nil {
-				for _, pending := range p.workbench.PendingInstalledCommands() {
-					sections = append(sections, toolSection{Title: "Unconfirmed · " + pending.Binding.Operation, Style: toolSectionCode, Text: pending.Slot + "\n/plugins check " + string(pending.CommandID)})
-				}
+			calls, err := unconfirmedPluginCalls(p.service)
+			if err != nil {
+				sections = append(sections, toolSection{Title: "Unconfirmed commands unavailable", Text: err.Error()})
+			}
+			for _, call := range calls {
+				sections = append(sections, toolSection{Title: "Unconfirmed · " + call.Plugin.Binding.Operation, Style: toolSectionCode, Text: call.Plugin.Slot + "\n" + checkPluginCall(call.ID)})
 			}
 			if !runtimeAvailable {
 				sections = append(sections, toolSection{Title: "Runtime packages", Text: "Plugin management is unavailable on this Runtime."})

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -32,11 +31,11 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_workspace_write
-		BEFORE UPDATE ON authoring_records WHEN new.key = 'workspaces'
+		BEFORE INSERT ON workspaces
 		BEGIN SELECT RAISE(ABORT, 'workspace write refused'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.DeleteSession(ctx, source.Deletion(mutation.NewCommandID()), mutation.Initial); err != nil {
+	if err := connection.DeleteSession(ctx, source.Deletion()); err != nil {
 		t.Fatal(err)
 	}
 	var replacement conversation.Session

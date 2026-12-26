@@ -21,19 +21,16 @@ import (
 )
 
 var (
-	ErrNotFound             = errors.New("not found")
-	ErrRequestClosed        = errors.New("request closed")
-	ErrRunWaiting           = errors.New("run is waiting")
-	ErrSessionBusy          = errors.New("session is busy")
-	ErrSessionHeld          = errors.New("an action in this session may have taken effect; check it first")
-	ErrPluginChanged        = errors.New("plugin changed while the run was being prepared")
-	ErrRevisionConflict     = errors.New("revision conflict")
-	ErrCommandInProgress    = errors.New("command is still committing")
-	ErrCommandConflict      = errors.New("command identity conflict")
-	ErrCommandStoreMismatch = errors.New("command belongs to another runtime idempotency store")
-	ErrSessionGap           = errors.New("session observation lost continuity")
-	ErrDisconnected         = errors.New("can't reach the Runtime")
-	ErrIncompatibleRuntime  = errors.New("runtime protocol is incompatible")
+	ErrNotFound            = errors.New("not found")
+	ErrRequestClosed       = errors.New("request closed")
+	ErrRunWaiting          = errors.New("run is waiting")
+	ErrSessionBusy         = errors.New("session is busy")
+	ErrSessionHeld         = errors.New("an action in this session may have taken effect; check it first")
+	ErrPluginChanged       = errors.New("plugin changed while the run was being prepared")
+	ErrRevisionConflict    = errors.New("revision conflict")
+	ErrSessionGap          = errors.New("session observation lost continuity")
+	ErrDisconnected        = errors.New("can't reach the Runtime")
+	ErrIncompatibleRuntime = errors.New("runtime protocol is incompatible")
 )
 
 type BlockKind string
@@ -178,26 +175,26 @@ type ShellOutput struct {
 }
 
 type ToolCall struct {
-	Origin        protocol.ToolOrigin        `json:"origin,omitzero"`
-	Name          string                     `json:"name"`
-	Summary       string                     `json:"summary"`
-	Status        ToolStatus                 `json:"status"`
-	StartedAt     time.Time                  `json:"startedAt"`
-	FinishedAt    time.Time                  `json:"finishedAt"`
-	Command       string                     `json:"command"`
-	Path          string                     `json:"path"`
-	Query         string                     `json:"query"`
-	Output        string                     `json:"output"`
-	FirstLine     int                        `json:"firstLine,omitzero"`
-	ArgumentsJSON []byte                     `json:"argumentsJson"`
-	ArgumentsText string                     `json:"argumentsText"`
-	ResultJSON    []byte                     `json:"resultJson"`
-	Problem       *protocol.FailureData      `json:"problem"`
-	ExitCode      *int                       `json:"exitCode"`
-	OutputPage    *builtin.CommandOutputPage `json:"outputPage"`
-	Duration      time.Duration              `json:"duration"`
+	Origin        protocol.ToolOrigin
+	Name          string
+	Summary       string
+	Status        ToolStatus
+	StartedAt     time.Time
+	FinishedAt    time.Time
+	Command       string
+	Path          string
+	Query         string
+	Output        string
+	FirstLine     int
+	ArgumentsJSON []byte
+	ArgumentsText string
+	ResultJSON    []byte
+	Problem       *protocol.FailureData
+	ExitCode      *int
+	OutputPage    *builtin.CommandOutputPage
+	Duration      time.Duration
 	// Feedback is what the user wrote when they denied the call.
-	Feedback string `json:"feedback,omitzero"`
+	Feedback string
 }
 
 func (t ToolCall) Builtin() builtin.Name {

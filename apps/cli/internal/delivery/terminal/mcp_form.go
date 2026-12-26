@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -118,10 +117,7 @@ func (f *mcpFormFlow) submitLabel() string {
 }
 
 func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
-	if m.form != flow || (flow.state != mcpFormEditing && flow.state != mcpFormUncertain) {
-		return
-	}
-	submission, err := flow.prepare(m.service, m.replayPolicy)
+	submission, err := flow.prepare(m.service)
 	if err != nil {
 		flow.dialog.warn(err.Error())
 		return
@@ -131,70 +127,48 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 		m.tell("nothing to change")
 		return
 	}
-	apply := func(result mcpFormResult, err error) {
-		if flow.state == mcpFormClosed {
-			return
-		}
-		if err == nil && flow.mode == mcpFormProbe && result.status.State != protocol.MCPServerReady {
-			flow.edit()
-			m.showMCPFormStep(flow)
-			tellServerTest(flow.dialog, result.tested, result.status)
-			return
-		}
-		flow.settle(err)
-		if err != nil {
-			if flow.state == mcpFormEditing {
-				m.showMCPFormStep(flow)
-				warnFailed(flow.dialog, submission.text.do, err)
-			} else {
-				m.showMCPFormSubmission(flow)
-				flow.dialog.warn(err.Error())
-			}
-			return
-		}
-		m.closeMCPForm(flow)
-		if flow.mode == mcpFormProbe {
-			tellServerTest(m, result.tested, result.status)
-			return
-		}
-		m.tell(submission.text.done)
-	}
-	retained := flow.state == mcpFormUncertain
-	started := m.tasks.admissionMutation(mcpOperation, func(ctx context.Context) (mcpFormResult, error) { return submission.work(ctx, retained) }, apply)
-	if !started {
+	if !m.tasks.admissionMutation(mcpOperation, submission.work, func(result mcpFormResult, err error) {
+		m.settleMCPForm(flow, submission.text, result, err)
+	}) {
 		flow.dialog.warn(mcpOperation.busy().Error())
 		return
 	}
-	flow.admitted(submission)
+	flow.state = mcpFormPending
 	m.showMCPFormSubmission(flow)
 	flow.dialog.tell(submission.text.doing)
 }
 
+// settleMCPForm opens the form again when there is a reason to submit it again.
+func (m *mcpScreens) settleMCPForm(flow *mcpFormFlow, text wording, result mcpFormResult, err error) {
+	var to notices = m
+	unready := flow.mode == mcpFormProbe && result.status.State != protocol.MCPServerReady
+	switch {
+	case flow.state == mcpFormClosed:
+	case err != nil || unready:
+		flow.state = mcpFormEditing
+		m.showMCPFormStep(flow)
+		to = flow.dialog
+	default:
+		m.closeMCPForm(flow)
+	}
+	switch {
+	case err != nil:
+		warnFailed(to, text.do, err)
+	case flow.mode == mcpFormProbe:
+		tellServerTest(to, result.tested, result.status)
+	default:
+		to.tell(text.done)
+	}
+}
+
 func (m *mcpScreens) showMCPFormSubmission(flow *mcpFormFlow) {
 	flow.dialog.Dismiss()
-	var dialog *dialogFrame
-	current := func() bool { return m.form == flow && flow.dialog == dialog }
-	config := formDialogConfig{title: "Submitting MCP form", closeRequest: func() {
-		if current() {
+	flow.dialog = m.stack.form(formDialogConfig{title: "Submitting MCP form", closeRequest: func() {
+		if flow.state == mcpFormPending {
 			m.closeMCPForm(flow)
 		}
-	}}
-	switch flow.state {
-	case mcpFormUncertain:
-		config.title, config.submit = "MCP outcome unknown", func() string { return "retry the original request" }
-	case mcpFormBlocked:
-		config.title = "MCP outcome unknown · replay is unavailable"
-	case mcpFormEditing, mcpFormPending, mcpFormClosed:
-	}
-	config.Submit = func(base.SubmissionID) (scene.ActionState, error) {
-		if current() {
-			m.submitMCPForm(flow)
-		}
-		return scene.Applied, nil
-	}
-	dialog = m.stack.form(config)
-	flow.dialog = dialog
-	dialog.Show()
+	}})
+	flow.dialog.Show()
 }
 
 func (m *mcpScreens) closeMCPForm(flow *mcpFormFlow) {

@@ -1,9 +1,6 @@
 package conversation
 
-import (
-	"fmt"
-	"slices"
-)
+import "fmt"
 
 // InterruptDecision has no Answer before the user gives one.
 type InterruptDecision struct {
@@ -13,31 +10,10 @@ type InterruptDecision struct {
 
 type InterruptDecisions []InterruptDecision
 
-func (d InterruptDecision) clone() InterruptDecision {
-	d.Interrupt = d.Interrupt.Clone()
-	if d.Answer != nil {
-		d.Answer = d.Answer.Clone()
-	}
-	return d
-}
-
-func (d InterruptDecision) equal(other InterruptDecision) bool {
-	return d.Interrupt.Equal(other.Interrupt) && (d.Answer == nil) == (other.Answer == nil) &&
-		(d.Answer == nil || d.Answer.Equal(other.Answer))
-}
-
-func (d InterruptDecisions) Clone() InterruptDecisions {
-	out := make(InterruptDecisions, len(d))
-	for i, decision := range d {
-		out[i] = decision.clone()
-	}
-	return out
-}
-
 func (d InterruptDecisions) Interrupts() []Interrupt {
 	items := make([]Interrupt, len(d))
 	for i, decision := range d {
-		items[i] = decision.Interrupt.Clone()
+		items[i] = decision.Interrupt
 	}
 	return items
 }
@@ -56,8 +32,4 @@ func (d InterruptDecisions) Validate() error {
 		}
 	}
 	return nil
-}
-
-func (d InterruptDecisions) Equal(other InterruptDecisions) bool {
-	return slices.EqualFunc(d, other, InterruptDecision.equal)
 }

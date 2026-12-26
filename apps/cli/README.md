@@ -683,10 +683,10 @@ paths there. In `/read @` and `/diff @`, the same key completes a path in the
 target Runtime workspace.
 Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
-original prompt. A submitted command reuses its captured files on replay.
+original prompt. Once a prompt is sent, its captured files go with it.
 
-The Workbench delivers queued replies after you close the dashboard. If you
-quit the terminal, accepted Runs continue in Runtime and the queue stays in its
+The terminal delivers queued replies after you close the dashboard. If you
+quit it, accepted Runs continue in Runtime and the queue stays in its
 session. An answer that never left opens again in its form for you to submit.
 
 - `/timeline` lists the prompts in the current Session, newest first, with
@@ -698,23 +698,26 @@ session. An answer that never left opens again in its form for you to submit.
   removed prompt returns to the draft. `/rollback <run-id|all> [scope]` names
   the last Run to keep instead. Use `flame sessions show <session-id>` for the
   complete saved transcript.
-- The Workbench owns drafts, stashes, prompt history, and pending commands for
-  the exact endpoint and Runtime store. History retains up to 1,000 prompts and
-  16 MiB. Entering another Session loads its own draft.
-  Settle pending commands before replacing an incompatible Workbench.
-  Keep its files separately and start with a fresh local store.
-- `flame commands pending` lists unresolved direct writes and uploads for this
-  endpoint and store. Use `flame commands get --request '{"key":"…"}'` with
-  the original key. Add `--acknowledge` to remove a matching final decision
-  after printing it. A timeout, missing body or missing record cannot by
-  itself establish success. After the replay deadline only lookup is allowed.
-  The journal retains no provider secret or uploaded bytes. Repeating an
-  upload requires identical bytes and metadata. A credential update with an
-  uncertain outcome must be checked before another credential can be sent.
-- `/rollback retry` recovers the original rollback, including opening input
-  returned for draft recovery. Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.
-  A terminal form holds its captured arguments and command identity until a
-  committed acceptance or definite refusal.
+- Drafts, stashes, queues, answers and prompt history belong to the exact
+  endpoint and Runtime store. History retains up to 1,000 prompts and 16 MiB.
+  Entering another Session loads its own draft. One terminal at a time works
+  with them. Commands, `flame run` and an editor can work beside it.
+- `flame commands pending` lists the commands to this endpoint and store whose
+  end nobody has seen, from every `flame` process. Do the same thing again to
+  settle one. What already took effect is not done twice. What never arrived is
+  closed first, so it cannot follow later. The same goes for the next change of
+  the same thing, such as another credential for a provider. Repeating an upload
+  requires identical bytes and metadata. The list retains no secret and no
+  uploaded bytes.
+- `flame commands get --request '{"key":"…"}'` reads what Runtime knows about
+  one of them. Add `--acknowledge` to take it off the list after printing its
+  final decision. A timeout, a missing body or a missing record cannot by itself
+  establish success.
+- `/rollback retry` recovers an unconfirmed rollback together with the prompt
+  that it returns.
+- The local state is in `$FLAME_HOME/cli/targets`, in one folder for each
+  endpoint and Runtime store. A build that stores something else refuses it and
+  names the folder to move away. Settle the pending commands first.
 - `/diff` reads every change, `/diff <path>` those of one file. `--base` compares
   with the merge base instead of `HEAD`, `--raw` shows the original patch and
   `--limit N` stops after that many rows. A copy of them, or of a patch in the
@@ -811,28 +814,27 @@ changing the choice. `plugins point` resolves values for a consumer's point.
 `plugins call --request '<JSON>'` takes `source`, `operation`, `target` and
 the typed JSON `input`. Supply a fresh `--command-id` for a command. Omit it
 for a query. Retain that key with its original request and Runtime scope.
-Management commands and package uploads reserve their keys in the Workbench.
-Use `flame commands pending` after a lost response. Repeating an identical
-request checks the original decision first. A configuration change containing
-secret inputs requires explicit confirmation of any unresolved prior write.
+Management commands and package uploads find their own keys. After a lost
+response, do the same again or look at `flame commands pending`.
 
 ```sh
 flame commands get --request "{\"key\":\"$key\"}"
 ```
 
-Check the original receipt before sending anything again. A missing record
-does not exclude a delayed request. To abandon an undispatched intent, use
-`flame commands retire --request "{\"key\":\"$key\"}"`. Retirement has its
-own command key. Dispatched work reconciles with the original backend.
+Check the original receipt before you send a call again. A missing record
+does not exclude a delayed request. `flame commands retire --request
+"{\"key\":\"$key\"}"` keeps it from ever taking effect, or is refused when it
+already arrived. Retirement has its own command key. Dispatched work reconciles
+with the original backend.
 
 [Terminal views](../../plugins/README.md#terminal-views) use their declared
 query or command. Use `/view:<installation-id>:<view-id>` to disambiguate a name.
-An unconfirmed action blocks another submission to the same action and row.
-Use `/plugins` to find its command ID and `/plugins check <command-id>` to
-check only the original result, even after switching workspaces or disabling
-the plugin. No form values are saved for replay. Start a new submission
-explicitly after the first has settled. If a single release cannot be
-read, its views are withdrawn and the other installations remain accessible.
+An unconfirmed action blocks another submission to the same action and row,
+because the form values are not saved and could differ. `/plugins` names its
+command ID. `/plugins check <command-id>` finds out how it ended, or closes it
+if it never arrived, even after switching workspaces or disabling the plugin.
+If a single release cannot be read, its views are withdrawn and the other
+installations remain accessible.
 
 ## Local CLI packages
 
@@ -873,8 +875,7 @@ go build ./...
 ```
 
 Use an independently built Runtime for product integration and a real PTY
-when terminal input, focus, or resize is part of the contract. Validate
-independent CLI builds with `GOWORK=off` against frozen SDK candidates.
+when terminal input, focus, or resize is part of the contract.
 
 ## Module instructions
 
@@ -884,7 +885,9 @@ Read the [repository rules](../../AGENTS.md) and [CLI architecture](ARCHITECTURE
   translation in `internal/adapter/runtimebinding` and define narrow ports at
   their CLI consumers. Runtime operation state remains authoritative.
 - Keep Cobra and Viper at process or command delivery, and Oolong in terminal
-  delivery. Workbench owns local authoring transitions, receipts, and drafts.
+  delivery. `internal/application/workbench` owns what a user writes and decides
+  in a terminal, `internal/application/journal` every other command without a
+  known end, and `internal/application/mutation` how that end is found out.
 - Use the captured Runtime snapshot and original command evidence after delivery
   gaps or restart. Preserve exact provider and model identity and keep credentials
   out of saved history and presentation data.

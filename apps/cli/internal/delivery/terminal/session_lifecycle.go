@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -30,7 +28,6 @@ type sessionLifecycle struct {
 	runtime        Runtime
 	workbench      *workbench.Store
 	queue          *workbench.Queue
-	replayPolicy   mutation.ReplayPolicy
 	localDirectory string
 	tasks          taskRunner
 	report         func(workbenchConcern, error)
@@ -85,9 +82,8 @@ func (l *sessionLifecycle) forkSessionFromRun(runID, label string) {
 
 func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
 	text := wording{doing: "forking the session", done: "forked the session", do: "fork the session"}
-	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		forked, err := session.Fork(ctx, l.runtime, l.workbench, request, l.replayPolicy)
-		return sessionMutationResult{session: forked.Session, cleanupErr: forked.LocalCleanupError}, err
+	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
+		return l.runtime.ForkSession(ctx, request)
 	})
 }
 
@@ -101,7 +97,7 @@ func (l *sessionLifecycle) switchSession(id string) {
 	}
 	l.runSessionChange(wording{doing: "opening the session", do: "open the session"}, attachSession,
 		func(ctx context.Context) (openedSession, error) {
-			return openTerminalSession(ctx, l.runtime, l.workbench, l.replayPolicy, id, "")
+			return openTerminalSession(ctx, l.runtime, l.workbench, id, "")
 		},
 		func(opened openedSession) error {
 			if err := l.installSnapshot(opened.snapshot); err != nil {

@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -84,7 +83,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return err
 	}
-	draft, err := r.readStart(cmd, args, workspace)
+	message, err := r.readMessage(cmd, args)
 	if err != nil {
 		return err
 	}
@@ -93,25 +92,19 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return err
 	}
-	draft.Options = runOptions
-	attachments, err := runtime.CaptureAttachments(cmd.Context(), draft.Message)
+	attachments, err := runtime.CaptureAttachments(cmd.Context(), message)
 	if err != nil {
 		return fmt.Errorf("prepare run input: %w", err)
 	}
-	input, err := draft.Message.InputWithAttachments(attachments)
-	if err != nil {
-		return fmt.Errorf("prepare run input: %w", err)
-	}
-	replayPolicy, err := mutation.NewReplayPolicy(runtime.Discovery().ServerCapabilities, time.Now)
-	if err != nil {
-		return fmt.Errorf("runtime command replay policy: %w", err)
+	to := authoring.Destination{SessionID: r.sessionID}
+	if r.sessionID == "" {
+		to.Opening = &authoring.SessionOpening{Workspace: workspace}
 	}
 	err = runworkflow.Execute(cmd.Context(), runworkflow.Invocation{
-		Runtime:  runtime,
-		Renderer: newRunRenderer(cmd, format),
-		Start:    draft.RunStartParameters, Input: input,
+		Runtime:     runtime,
+		Renderer:    newRunRenderer(cmd, format),
+		Destination: to, Options: runOptions, Input: message.Input(attachments),
 		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll),
-		ReplayPolicy:     replayPolicy,
 	})
 	switch {
 	case errors.Is(err, conversation.ErrSessionHeld):
@@ -125,31 +118,24 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	}
 }
 
-func (r *runFlags) readStart(cmd *cobra.Command, args []string, workspace string) (authoring.RunDraft, error) {
+func (r *runFlags) readMessage(cmd *cobra.Command, args []string) (authoring.Message, error) {
 	text, err := readPrompt(cmd, args)
 	if err != nil {
-		return authoring.RunDraft{}, err
+		return authoring.Message{}, err
 	}
 	local, err := resolveLocalDirectory(cmd)
 	if err != nil {
-		return authoring.RunDraft{}, err
+		return authoring.Message{}, err
 	}
 	attachments, err := resolveAttachments(cmd.Context(), local, r.files)
 	if err != nil {
-		return authoring.RunDraft{}, err
+		return authoring.Message{}, err
 	}
 	message := authoring.Message{Text: text, Attachments: attachments}
 	if !message.HasInput() {
-		return authoring.RunDraft{}, errors.New("no prompt: pass text as an argument, pipe it in, or attach a file with --file")
+		return authoring.Message{}, errors.New("no prompt: pass text as an argument, pipe it in, or attach a file with --file")
 	}
-	if err := message.ValidateForSend(); err != nil {
-		return authoring.RunDraft{}, err
-	}
-	start := authoring.RunStartParameters{SessionID: r.sessionID}
-	if r.sessionID == "" {
-		start.Opening = &authoring.SessionOpening{DraftID: mutation.NewCommandID(), Workspace: workspace}
-	}
-	return authoring.RunDraft{RunStartParameters: start, Message: message}, nil
+	return message, message.ValidateForSend()
 }
 
 type outputFormat string

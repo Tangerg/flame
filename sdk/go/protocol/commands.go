@@ -317,14 +317,22 @@ func (receipt Receipt) Matches(scope, method, key string, binding *InvocationTar
 	return receipt.Source == nil && receipt.Operation == ""
 }
 
-// Settled checks final evidence without requiring the result body to still be available.
-func (lookup CommandLookup) Settled(scope, method, key string) bool {
-	err := lookup.verify(scope, method, key, nil)
-	if err != nil {
-		failure, ok := errors.AsType[Failure](err)
-		return ok && failure.Recorded() && (lookup.State == LookupRejected || lookup.State == LookupRetired)
+// Final reports that the command has ended, although its result may no longer
+// be available.
+func (lookup CommandLookup) Final() bool {
+	switch lookup.State {
+	case LookupRejected, LookupRetired, LookupExpired:
+		return true
+	case LookupAccepted:
+		return lookup.Outcome == DecisionDone || lookup.Outcome == DecisionFailed || lookup.Outcome == DecisionRetired
+	default:
+		return false
 	}
-	return lookup.Outcome == DecisionDone || lookup.Outcome == DecisionFailed || lookup.Outcome == DecisionRetired
+}
+
+// Settled reports that the lookup proves the end of this very command.
+func (lookup CommandLookup) Settled(scope, method, key string, binding *InvocationTarget) bool {
+	return lookup.Final() && !errors.Is(lookup.verify(scope, method, key, binding), ErrInvalidResponse)
 }
 
 func (lookup CommandLookup) verify(scope, method, key string, binding *InvocationTarget) error {

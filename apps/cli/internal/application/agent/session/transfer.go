@@ -11,8 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -87,24 +86,19 @@ func (d Document) Importable() bool {
 	return d.format == protocol.ExportArchive && d.Validate() == nil
 }
 
-type ImportReview struct {
-	workbench.RestoreSelection
-	Original authoring.CommandID
-}
-
 type ImportChoices struct {
 	Title      string
 	ExportedAt time.Time
 	Turns      int
-	Current    ImportReview
+	Current    journal.RestoreSelection
 	// Originals are earlier imports of the same document without an answer. A
 	// refusal of the current one leaves only these.
-	Originals []ImportReview
+	Originals []journal.RestoreSelection
 	Refusal   error
 }
 
 type TransferService interface {
 	ExportSession(context.Context, protocol.ExportHistoryRequest) (Document, error)
 	PreviewImport(ctx context.Context, source Document, workspaceID string) (ImportChoices, error)
-	ImportSession(context.Context, ImportReview) (conversation.Session, error)
+	ImportSession(context.Context, journal.RestoreSelection) (conversation.Session, error)
 }

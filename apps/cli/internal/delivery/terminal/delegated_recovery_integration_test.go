@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
@@ -40,7 +40,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 
 			workspace := t.TempDir()
 			remote := runtimefixture.StartService(t, workspace, os.Environ())
-			owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
+			owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenJournal: localstate.Root(t.TempDir()).OpenJournal})
 			connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: remote.Endpoint})
 			if err != nil {
 				t.Fatal(err)
@@ -61,16 +61,18 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			target, err := connection.PrepareStart(t.Context(), authoring.RunStartParameters{SessionID: session.ID})
+			target, err := connection.PrepareStart(t.Context(), authoring.Destination{SessionID: session.ID})
 			if err != nil {
 				t.Fatal(err)
 			}
-			opened, err := connection.StartRun(t.Context(), authoring.StartRun{CommandID: mutation.NewCommandID(), Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
-				Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: runtimefixture.DelegateApprovalProbe}}})
+			opened, err := connection.StartRun(authoring.StartRun{
+				Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
+				Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: runtimefixture.DelegateApprovalProbe}},
+			}).Begin(t.Context(), connection.NewCommand())
 			if err != nil {
 				t.Fatal(err)
 			}
-			follow := runworkflow.Follow{Source: connection, SessionID: session.ID, RootRunID: opened.RunID, Update: func(conversation.SessionUpdate) error { return nil }}
+			follow := runworkflow.Follow{Source: connection, SessionID: session.ID, RootRunID: opened.RootRunID, Update: func(conversation.SessionUpdate) error { return nil }}
 			snapshot, err := follow.UntilBoundary(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -84,28 +86,15 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatal("fixture did not delegate the approval")
 			}
 			stateDirectory := t.TempDir()
-			var stagedCommand authoring.CommandID
+			saved := connection.NewCommand()
 			if pendingAtStartup {
 				store, err := openTestWorkbench(t, stateDirectory)
 				if err != nil {
 					t.Fatal(err)
 				}
-				stagedCommand = "cli_33333333333333333333333333333333"
-				policy, policyErr := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
-				if policyErr != nil {
-					t.Fatal(policyErr)
-				}
-				stagedReplay, guardErr := policy.NewGuard()
-				if guardErr != nil {
-					t.Fatal(guardErr)
-				}
-				pending := workbench.PendingResume{
-					CommandID: stagedCommand, RunID: root.ID, Replay: stagedReplay,
-					Decisions: conversation.InterruptDecisions{{
-						Interrupt: snapshot.Interrupts[0], Answer: conversation.ApprovalAnswer{Decision: protocol.DecisionAllow},
-					}},
-				}
-				if err := store.StagePendingResume(session.ID, pending); err != nil {
+				if err := store.StageAnswers(session.ID, saved, conversation.InterruptDecisions{{
+					Interrupt: snapshot.Interrupts[0], Answer: conversation.ApprovalAnswer{Decision: protocol.DecisionAllow},
+				}}); err != nil {
 					t.Fatal(err)
 				}
 				if err := store.Close(); err != nil {
@@ -113,9 +102,9 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				}
 			}
 			openWorkbench, currentWorkbench := observeTestWorkbench(persistentTestWorkbench(stateDirectory))
-			backend := &persistedTreeResumeRuntime{
+			backend := &observedAnswers{
 				Connection: connection, workbench: currentWorkbench, sessionID: session.ID,
-				observed: make(chan workbench.PendingResume, 1),
+				observed: make(chan workbench.PendingAnswers, 1),
 			}
 			host, stop, _ := runUIFromConfig(t, Config{
 				Runtime: backend, Workspace: workspace,
@@ -140,15 +129,14 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatal(err)
 			}
 			stop()
-			var pending workbench.PendingResume
+			var pending workbench.PendingAnswers
 			select {
 			case pending = <-backend.observed:
 			default:
-				t.Fatal("resume reached Runtime without its durable decision")
+				t.Fatal("the answers reached Runtime without having been saved")
 			}
-			if pending.RunID != root.ID || pending.Decisions[0].Interrupt.Target().RunID != childID ||
-				pending.CommandID == stagedCommand {
-				t.Fatalf("dispatched root/member review = %+v", pending)
+			if _, given := pending.Decisions(snapshot.Interrupts); !given || pending.RunID != root.ID || pending.ID == saved.ID {
+				t.Fatalf("answers on their way = %+v", pending)
 			}
 			if len(finished.Runs) != 2 || !slices.ContainsFunc(finished.Runs, func(run conversation.Run) bool {
 				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Kind == runoutcome.Completed
@@ -160,24 +148,28 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatal(err)
 			}
 			defer store.Close()
-			if _, found := store.PendingResume(session.ID); found {
-				t.Fatal("acknowledged root resume remains pending")
+			if _, found := store.PendingAnswers(session.ID); found {
+				t.Fatal("acknowledged answers remain pending")
 			}
 		})
 	}
 }
 
-type persistedTreeResumeRuntime struct {
+type observedAnswers struct {
 	*runtimebinding.Connection
 	workbench func() *workbench.Store
 	sessionID string
-	observed  chan workbench.PendingResume
+	observed  chan workbench.PendingAnswers
 }
 
-func (r *persistedTreeResumeRuntime) RespondRun(ctx context.Context, command conversation.RespondRun) (protocol.Responded, error) {
-	pending, found := r.workbench().PendingResume(r.sessionID)
-	if found && pending.CommandID == command.CommandID && pending.Decisions.Equal(command.Decisions) {
-		r.observed <- pending
+func (r *observedAnswers) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
+	delivery := r.Connection.RespondRun(decisions)
+	send := delivery.Send
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+		if pending, found := r.workbench().PendingAnswers(r.sessionID); found && pending.ID == id {
+			r.observed <- pending
+		}
+		return send(ctx, id)
 	}
-	return r.Connection.RespondRun(ctx, command)
+	return delivery
 }

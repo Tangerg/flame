@@ -14,7 +14,7 @@ type RunOptions struct {
 	Model           string                    `json:"model"`
 	ReasoningEffort string                    `json:"reasoningEffort"`
 	Generation      protocol.GenerationParams `json:"generation"`
-	MaxModelCalls   int64                     `json:"maxModelCalls,omitzero"`
+	MaxModelCalls   int64                     `json:"maxModelCalls"`
 }
 
 func (r RunOptions) Validate() error {

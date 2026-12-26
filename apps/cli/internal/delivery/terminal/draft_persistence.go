@@ -56,7 +56,6 @@ func newDraftPersistence(writeDraft func(string, workbench.Draft) error, notify 
 	return persistence
 }
 
-// The snapshot is cloned because attachment slices remain owned by the UI model.
 func (d *draftPersistence) Schedule(sessionID string, draft workbench.Draft) error {
 	if sessionID == "" {
 		return nil
@@ -67,7 +66,7 @@ func (d *draftPersistence) Schedule(sessionID string, draft workbench.Draft) err
 		d.mu.Unlock()
 		return err
 	}
-	snapshot := draftSnapshot{revision: revision, sessionID: sessionID, draft: draft.Clone()}
+	snapshot := draftSnapshot{revision: revision, sessionID: sessionID, draft: draft}
 	d.pending = &snapshot
 	d.mu.Unlock()
 	d.signal()

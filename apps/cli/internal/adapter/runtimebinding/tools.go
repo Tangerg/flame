@@ -13,9 +13,9 @@ func (r *Connection) ListTools(ctx context.Context, workspaceID string) ([]proto
 }
 
 func (r *Connection) SetToolEnabled(ctx context.Context, change protocol.ToolSwitch) error {
-	accepted, err := r.submit(ctx, "tools.setEnabled", change, r.client.SetToolEnabled)
+	accepted, err := r.change(ctx, "tools.setEnabled", change.Tool, change, r.client.SetToolEnabled)
 	if err != nil {
-		return classifyError(err)
+		return err
 	}
 	if accepted == nil || *accepted != change {
 		return runtimeContractViolation("the accepted tool switch differs from the requested one")

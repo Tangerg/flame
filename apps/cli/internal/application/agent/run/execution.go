@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -31,48 +31,37 @@ type SessionReader interface {
 }
 
 type Lifecycle interface {
-	OpeningSource
+	Commands
 	Observer
+	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
 	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 }
 
 type Runtime interface {
 	Lifecycle
-	CommandStore() (*workbench.Store, error)
+	Journal() (*journal.Journal, error)
 	SessionReader
 }
 
 type Invocation struct {
 	Runtime          Runtime
 	Renderer         Renderer
-	Start            authoring.RunStartParameters
+	Destination      authoring.Destination
+	Options          authoring.RunOptions
 	Input            []protocol.InputBlock
 	AnswerInterrupts func(context.Context, []conversation.Interrupt) (conversation.InterruptDecisions, error)
-
-	ReplayPolicy mutation.ReplayPolicy
 }
 
 // Each one-shot invocation expresses a new intent. Retain its identity for
 // inspection after exit without copying the prompt or interactive answers.
-func (invocation Invocation) once[T any](method string, id authoring.CommandID, dispatch func(authoring.ReplayGuard) (T, error)) (T, error) {
-	var zero T
-	store, err := invocation.Runtime.CommandStore()
+func (invocation Invocation) once(ctx context.Context, method string, delivery mutation.Delivery[Admission]) (Admission, error) {
+	commands, err := invocation.Runtime.Journal()
 	if err != nil {
-		return zero, err
+		return Admission{}, err
 	}
-	claim, err := store.ClaimWrite(invocation.ReplayPolicy, workbench.Write{Method: method, Once: id})
-	if err != nil {
-		return zero, err
-	}
-	result, err := dispatch(claim.Replay)
-	settled := err == nil || mutation.DefinitelyRejected(err) || errors.Is(err, conversation.ErrOpeningRetired) || errors.Is(err, ErrNotAccepted)
-	if cleanup := claim.Finish(settled); cleanup != nil {
-		err = errors.Join(err, fmt.Errorf("settle %s command %s: %w", method, id, cleanup))
-	}
-	if !settled {
-		return zero, fmt.Errorf("%s command %s: %w", method, id, err)
-	}
-	return result, err
+	return commands.Reserve(journal.Write{Method: method}, func(command mutation.Command) (Admission, error) {
+		return begin(ctx, delivery, command)
+	})
 }
 
 func Execute(ctx context.Context, invocation Invocation) (runErr error) {
@@ -85,19 +74,13 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	if invocation.AnswerInterrupts == nil {
 		return errors.New("run execution requires an interrupt handler")
 	}
-	if invocation.Start.CommandID == "" {
-		invocation.Start.CommandID = mutation.NewCommandID()
-	}
 	defer func() { runErr = errors.Join(runErr, invocation.Renderer.Close()) }()
-	target, err := invocation.Runtime.PrepareStart(ctx, invocation.Start)
+	target, err := invocation.Runtime.PrepareStart(ctx, invocation.Destination)
 	if err != nil {
 		return err
 	}
-	command := authoring.StartRun{CommandID: invocation.Start.CommandID, Target: target, Options: invocation.Start.Options.Clone(), Input: invocation.Input}
-	if err := command.Validate(); err != nil {
-		return err
-	}
-	if err := context.Cause(ctx); err != nil {
+	request := authoring.StartRun{Target: target, Options: invocation.Options, Input: invocation.Input}
+	if err := request.Validate(); err != nil {
 		return err
 	}
 	observationCtx, releaseObservation := context.WithCancelCause(context.WithoutCancel(ctx))
@@ -121,11 +104,12 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
-	opened, err := invocation.once("runs.start", command.CommandID, func(guard authoring.ReplayGuard) (Opening, error) {
-		return start(observationCtx, invocation.Runtime, command, guard, invocation.ReplayPolicy)
-	})
+	opened, err := invocation.once(observationCtx, "runs.start", invocation.Runtime.StartRun(request))
+	if err == nil && opened.Retired {
+		err = fmt.Errorf("%w: run %s has been removed", conversation.ErrNotFound, opened.RootRunID)
+	}
 	if err != nil {
-		if ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrViewDetached) && mutation.OutcomeUnknown(err) {
+		if ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrViewDetached) && errors.Is(err, mutation.ErrOutcomeUnknown) {
 			return &CancellationError{cause: fmt.Errorf("confirm opening before cancellation: %w", err)}
 		}
 		return err
@@ -133,7 +117,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	watcher := watchCancellation(ctx, invocation, opened.SessionID, opened.RootRunID)
 	defer func() { runErr = errors.Join(runErr, watcher.Finish()) }()
 	run := conversation.Run{ID: opened.RootRunID, SessionID: opened.SessionID, Lineage: conversation.RootRunLineage()}
-	if beginErr := invocation.Renderer.Begin(run, invocation.Start.Options); beginErr != nil {
+	if beginErr := invocation.Renderer.Begin(run, invocation.Options); beginErr != nil {
 		return beginErr
 	}
 
@@ -163,10 +147,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 		if cause := context.Cause(ctx); cause != nil {
 			return cause
 		}
-		answer := conversation.RespondRun{CommandID: mutation.NewCommandID(), Decisions: decisions}
-		if _, err := invocation.once("runs.respond", answer.CommandID, func(guard authoring.ReplayGuard) (Opening, error) {
-			return respond(observationCtx, invocation.Runtime, answer, guard, invocation.ReplayPolicy)
-		}); err != nil {
+		if _, err := invocation.once(observationCtx, "runs.respond", invocation.Runtime.RespondRun(decisions)); err != nil {
 			return err
 		}
 	}

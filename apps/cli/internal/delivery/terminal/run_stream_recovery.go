@@ -12,10 +12,7 @@ import (
 func (r *runs) followRecoveredSession() {
 	sessionID := r.session.current.ID
 	r.startFollowing(func(ctx context.Context, lease *operationLease) {
-		follower := streamFollower{
-			runs: r, ctx: ctx, lease: lease, sessionID: sessionID,
-		}
-		follower.follow()
+		streamFollower{runs: r, ctx: ctx, lease: lease, sessionID: sessionID}.follow()
 	})
 }
 
@@ -24,26 +21,45 @@ type streamFollower struct {
 	ctx       context.Context
 	lease     *operationLease
 	sessionID string
-	open      func(context.Context) (runworkflow.Opening, error)
-	opening   streamOpeningObserver
 }
 
-func (s *streamFollower) current() bool { return s.runs.tasks.operations.Current(s.lease) }
+func (s streamFollower) current() bool { return s.runs.tasks.operations.Current(s.lease) }
 
-func (s *streamFollower) run() {
-	opening, err := s.open(s.ctx)
-	if err != nil {
-		s.postOpenFailure(err)
+func (s streamFollower) open(opening streamOpening) {
+	admitted, err := opening.send(s.ctx)
+	switch {
+	case err != nil:
+		s.end(func() error { return opening.rejected(err) })
+		return
+	case admitted.Retired:
+		s.end(opening.retired)
 		return
 	}
-	if s.postOpenAccepted(opening) == followOpenedStream {
-		s.follow()
+	if err := s.runs.tasks.deliver(s.ctx, func() {
+		if s.current() {
+			opening.accepted(admitted)
+		}
+	}); err != nil || !s.current() {
+		return
 	}
+	s.follow()
+}
+
+// end gives the stream back before it goes on with the result.
+func (s streamFollower) end(apply func() error) {
+	if s.ctx.Err() != nil {
+		return
+	}
+	_ = s.runs.tasks.deliver(s.ctx, func() {
+		if s.runs.tasks.operations.Release(s.lease) {
+			s.runs.fail(apply())
+		}
+	})
 }
 
 // The terminal tracks the selected session, including work admitted by another
 // client before our own acknowledgement reached the UI.
-func (s *streamFollower) follow() {
+func (s streamFollower) follow() {
 	var committed *conversation.SessionSnapshot
 	follow := runworkflow.Follow{Source: s.runs.runtime, SessionID: s.sessionID}
 	follow.Reconnecting = func(int) {
@@ -91,66 +107,11 @@ func (s *streamFollower) follow() {
 		})
 		return errors.Join(err, applyErr)
 	}
-	if _, err := follow.UntilBoundary(s.ctx); err != nil {
-		s.postFailure(err)
-		return
-	}
-	s.finish()
-}
-
-func (s *streamFollower) postOpenAccepted(opened runworkflow.Opening) streamOpeningDisposition {
-	if s.opening.accepted == nil {
-		return followOpenedStream
-	}
-	disposition := rejectOpenedStream
-	err := s.runs.tasks.deliver(s.ctx, func() {
-		if !s.current() {
-			return
-		}
-		disposition = s.opening.accepted(opened)
-		if !s.current() {
-			disposition = rejectOpenedStream
-		}
-	})
-	if err != nil {
-		return rejectOpenedStream
-	}
-	return disposition
-}
-
-func (s *streamFollower) finish() {
-	_ = s.runs.tasks.deliver(s.ctx, func() {
-		if s.runs.tasks.operations.Release(s.lease) {
+	_, err := follow.UntilBoundary(s.ctx)
+	s.end(func() error {
+		if err == nil {
 			s.runs.settleObservedRun()
 		}
-	})
-}
-
-func (s *streamFollower) postFailure(err error) {
-	if errors.Is(err, context.Canceled) || s.ctx.Err() != nil {
-		return
-	}
-	_ = s.runs.tasks.deliver(s.ctx, func() {
-		if s.runs.tasks.operations.Release(s.lease) {
-			s.runs.fail(err)
-		}
-	})
-}
-
-func (s *streamFollower) postOpenFailure(err error) {
-	if errors.Is(err, context.Canceled) || s.ctx.Err() != nil {
-		return
-	}
-	_ = s.runs.tasks.deliver(s.ctx, func() {
-		if !s.runs.tasks.operations.Release(s.lease) {
-			return
-		}
-		if s.opening.rejected != nil {
-			err = s.opening.rejected(err)
-			if err == nil {
-				return
-			}
-		}
-		s.runs.fail(err)
+		return err
 	})
 }

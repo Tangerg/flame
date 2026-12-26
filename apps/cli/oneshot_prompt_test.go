@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,6 +107,48 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 	want := []string{argument + "\n\n" + piped, "", mixedText}
 	if !slices.Equal(userText, want) {
 		t.Fatalf("saved user messages = %q; want %q", userText, want)
+	}
+}
+
+func TestOneShotRunKeepsItsResultWhenItsRecordRemains(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeInteractiveModel))
+	t.Cleanup(provider.Close)
+	hosted := startTestRuntime(t, provider.URL)
+	target, err := url.Parse(hosted.remote.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	forward := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
+	// The folder of the recorded commands is moved away while the start is on its way.
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("X-Method") == "runs.start" {
+			folders, err := filepath.Glob(filepath.Join(home, "cli", "targets", "*", "*", "commands"))
+			if err != nil || len(folders) != 1 {
+				t.Errorf("folders of recorded commands = %q, %v", folders, err)
+			} else if err := os.Rename(folders[0], folders[0]+".moved"); err != nil {
+				t.Error(err)
+			}
+		}
+		forward.ServeHTTP(w, request)
+	}))
+	t.Cleanup(proxy.Close)
+	command := exec.CommandContext(t.Context(), standaloneBinary(t), "run", "--json", "answer")
+	command.Dir = hosted.workspace
+	command.Env = append(terminalTestEnvironment(t, map[string]string{"FLAME_HOME": home}), "FLAME_CLI_RUNTIME_ENDPOINT="+proxy.URL, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
+	var warnings bytes.Buffer
+	command.Stderr = &warnings
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("a run that completed ended with %v\n%s", err, warnings.String())
+	}
+	result := decodeCommandJSON[struct {
+		Status string `json:"status"`
+		Text   string `json:"text"`
+	}](t, output, "run result")
+	if result.Status != string(protocol.RunStatusFinished) || result.Text != "input received" ||
+		strings.Count(warnings.String(), "record could not be removed") != 1 {
+		t.Fatalf("run result = %+v, warnings = %q", result, warnings.String())
 	}
 }
 
