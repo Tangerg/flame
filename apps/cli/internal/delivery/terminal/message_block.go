@@ -387,8 +387,9 @@ func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(w
 
 func markdownLook(appearance terminalAppearance, locale string) markdown.Look {
 	theme := appearance.theme
+	heading := theme.Heading.Merge(theme.Info)
 	look := markdown.Look{
-		Text: theme.Text, Headings: []grid.Style{theme.Heading.Merge(grid.Style{Attr: grid.Underline}), theme.Heading},
+		Text: theme.Text, Headings: []grid.Style{heading.Merge(grid.Style{Attr: grid.Underline}), heading, theme.Heading},
 		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
 		Struck: theme.Muted, Code: theme.Info,
 		Link: theme.Accent, Quote: theme.Text, Rail: theme.Divider,

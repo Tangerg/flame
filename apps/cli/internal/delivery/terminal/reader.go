@@ -355,7 +355,13 @@ func (r *readerPane) drawFooter(frame scene.Frame) {
 		width -= used + controlGap
 	}
 	keys := frame.View.Sub(grid.Area(0, 0, max(width, 0), 1))
-	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, r.hints(shown, width), keyHint{})...)
+	// Keep the document controls in place when scrolling. Follow belongs
+	// beside the count of rows below the viewport.
+	var follow keyHint
+	if r.live && !r.scroll.FollowingEnd() && !r.selection.Active() {
+		follow = keyHint{key: firstKey(r.keys, base.ScrollBottom), label: "follow", action: base.ScrollBottom}
+	}
+	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, r.hints(shown, width), follow)...)
 	r.footer.Stage(frame, shown)
 }
 
@@ -401,9 +407,6 @@ func (r *readerPane) hints(shown readerFooter, width int) []keyHint {
 		return append(hints, keyHint{key: r.keyPair(base.ScrollUp, base.ScrollDown), label: "extend"})
 	}
 	add(base.Close, "close")
-	if r.live && !r.scroll.FollowingEnd() {
-		add(base.ScrollBottom, "follow")
-	}
 	if shown.query != "" {
 		content := r.window.Content
 		count, pending := r.content.MatchCount(content), r.search.Pending(content)

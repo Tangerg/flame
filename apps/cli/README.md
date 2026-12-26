@@ -108,12 +108,14 @@ with the pending decision across restarts.
 
 ## Terminal interaction
 
-The Workbench opens in the composer. The footer names only what the next key
-does with the draft: send it or add a line, queue or steer a follow-up during
-a Run, or read the conversation. The line above the composer shows what the
-Run is doing and how to stop it.
-Click **shortcuts** at the right of the footer, press `Ctrl+X` or use
-`/shortcuts` to open the full guide. It lists the controls for the focused
+The Workbench opens in the composer. As you type, the footer shows the send
+key. Press `Shift+Enter` to add a line or `F2` to switch to multiline editing
+and see both keys. During a Run, the footer shows how to queue or steer a
+follow-up. The line above the composer shows what the Run is doing and how
+to stop it.
+
+Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
+the right of the footer. The guide lists the controls for the focused
 area first. Search by key, action or area. Press `Enter` to show a brief hint
 in the composer, including alternative keys. Choosing a hint leaves the
 action for you to perform.
@@ -189,10 +191,13 @@ Switching Sessions or quitting saves the main draft with its caret, selection
 and inline files. Reopen the same Session to continue editing. Within one
 terminal session, switching back to an unchanged draft also restores its
 undo and redo history. Restarting the CLI starts a new undo history.
-Press `Tab` to read the conversation. A multiline draft shrinks to a
-one-line preview with the start and end of the draft when space allows.
-Click the preview or press `Tab` again to resume with the caret and
-selection in place.
+
+Press `Tab` to read the conversation. The composer shows your reading
+position and a one-line preview if you have a draft. Click the preview or
+press `Tab` again to resume with the caret and selection in place, even
+after resizing. With a decision pending, `Tab` opens the review and `Esc`
+switches between the conversation and the draft after you clear any
+selection or search.
 
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
@@ -411,8 +416,8 @@ composer or conversation. Reopen search to edit the query. Click **clear**
 to end the search and restore folds you left untouched. `Esc` does the same
 once any selection, suggestion or history preview is dismissed.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
-When you scroll up, the composer border shows how many rows are below the
-window, or **latest** when space is tight. Click it or press `Ctrl+End` to
+When you scroll up, the line above the draft shows how many rows are below
+the window, or **latest** when space is tight. Click it or press `Ctrl+End` to
 resume following the latest output. `Tab` returns to the composer.
 
 #### Full reader
@@ -605,11 +610,13 @@ You can browse while a Run is active. Switching sessions leaves accepted work
 running in Runtime and a pending decision waiting there. Prompts queued behind
 that Run follow it while the terminal is open.
 
-When a session you have left or an agent you have dispatched needs a decision,
-or its queue waits after a Run that did not complete, the row below the
-composer says so with the key for the dashboard, as in
-`ctrl+\ 1 session waiting`. An unfocused terminal also sends a notification.
-The dashboard counts both as waiting and lists them first.
+The row below the composer tracks sessions you have left and agents you
+have dispatched since starting this CLI. It shows a count such as
+`ctrl+\ 1 session waiting` when a decision is pending or a queue is on
+hold after a Run that did not complete. An unfocused terminal also sends
+a notification. Click the count or press `Ctrl+\` to open the dashboard.
+After restarting the CLI, open the dashboard to find earlier pending
+decisions. It lists waiting sessions first.
 
 A session without a title goes by the draft that waits in it. Sessions that
 were opened and left without a word are not listed, here or in the dashboard. A

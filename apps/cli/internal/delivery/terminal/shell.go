@@ -149,15 +149,20 @@ func (a *app) hintPanel() scene.Element {
 			}
 			type hintTarget struct {
 				action keymap.Action
+				guide  bool
 				entry  *transcriptEntry
 			}
 			target, _ := event.Read(&hints, func(shown promptHints) hintTarget {
-				return hintTarget{action: controlAt(shown.controls, mouse.Pos), entry: shown.entry}
+				action := controlAt(shown.controls, mouse.Pos)
+				if action == shown.guide {
+					return hintTarget{action: action, guide: true}
+				}
+				return hintTarget{action: action, entry: shown.entry}
 			})
 			switch t := a.transcript; {
 			case target.action == "":
 				return event.Result(false)
-			case target.action == showShortcuts || target.action == showDashboard:
+			case target.guide:
 				a.handleSessionAction(target.action)
 			case t.Focused() && target.entry == t.entries[t.selectedID()]:
 				a.handleTranscriptAction(target.action)
@@ -374,7 +379,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	budget := space.Y - headerRows - queueRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
 	// A notice takes the gap below the state, then text, but nothing from the composer.
 	stateRows := items[status].Element.Measure(layout.Down, inner)
-	statusRows := max(1+textGap, min(stateRows, budget-max(promptPaneMinRows, s.drawer)))
+	statusRows := max(1+gap, min(stateRows, budget-max(promptPaneMinRows, s.drawer)))
 	budget -= statusRows
 	covered := s.covered
 	if finding || space.Y-covered < headerRows+gap+textGap+chatGap+conversationMinRows {
@@ -395,7 +400,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	case s.drawer > 0:
 		editor = layout.Fixed(s.drawer)
 	default:
-		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
+		editor = layout.Measured(1, min(promptPaneMaxRows, budget-planRows))
 	}
 	slots := []layout.Slot{
 		chat: {Size: layout.Flex(1)},
@@ -430,7 +435,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		areas[chat].Max.X = split - sidebarGap
 		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
 	}
-	for _, i := range []int{plan, queue, status, hints, header} {
+	for _, i := range []int{plan, queue, status, hints} {
 		areas[i].Min.X += margin
 		areas[i].Max.X -= margin
 	}
@@ -442,7 +447,8 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	if s.prompt.Element().FocusedWithin() && s.prompt.composer.recall != nil {
 		_, total := s.prompt.composer.recall.Position()
 		rows := min(available.Dy(), historyPanelRows+2, total+2)
-		if rows >= 3 {
+		// A single row would only repeat the prompt already in the editor.
+		if rows >= 4 {
 			areas[history] = grid.Area(available.Min.X, available.Max.Y-rows, space.X, rows)
 		}
 	}

@@ -377,13 +377,17 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 
 func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 14}, nil)
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	line := strings.Repeat("核对", 23)
 	batch := strings.Repeat("步骤 "+line+"\n", 8)
 	draft := batch + "南桥 " + line + "\n" + batch + "稿尾"
 	writeTerminalInput(t, s, "\x1b[200~"+draft+"\x1b[201~")
 	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "right expand")
+	if err := s.Resize(ptytest.Size{Cols: 120, Rows: 36}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "right expand", "ctrl+_ undo paste")
 	writeTerminalInput(t, s, "\x1b[C")
 	waitForVisibleTerminalText(t, s, "稿尾", "enter send")
 	writeTerminalInput(t, s, strings.Repeat("\x1b[<64;16;30M", 4))
@@ -471,6 +475,33 @@ func TestInteractiveDraftResizeKeepsCaretAcrossReadingAndHistory(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "History 1/1", "esc restore")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "last新", "enter send")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveWideningTheDraftPreviewKeepsTheSelection(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 18}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "previous message\r")
+	waitForVisibleTerminalText(t, s, "input received", "tab read")
+
+	draft := "Check " + strings.Repeat("明细 ", 12)
+	writeTerminalInput(t, s, "\x1b[200~"+draft+"!\x1b[201~\x1b[1;2D")
+	waitForVisibleTerminalText(t, s, "enter replace with newline", "明细 !")
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "tab prompt", "Check 明细")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	preview := waitForVisibleTerminalText(t, s, "tab prompt", draft+"!")
+	clickTerminalLabel(t, s, preview, "Check 明细")
+	waitForVisibleTerminalText(t, s, "esc deselect")
+	writeTerminalInput(t, s, "完成\r")
+	waitForVisibleTerminalText(t, s, draft+"完成", "tab read")
+	if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, []string{"previous message", draft + "完成"}) {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
 	quitInteractiveSession(t, s)
 }
 

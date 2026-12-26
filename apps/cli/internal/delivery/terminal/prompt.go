@@ -30,8 +30,8 @@ func (n promptLineNumbers) Width(lines int) int {
 }
 
 type draftViewport struct {
-	shell image.Point
-	field image.Point
+	shell, field image.Point
+	revision     uint64
 }
 
 type promptView struct {
@@ -149,19 +149,21 @@ func (p *promptView) Element() scene.Element { return p.rows.Element() }
 // Reflow around the visible insertion point, or the first visible text
 // after a manual scroll. Moving the caret itself splits the undo group.
 func (p *promptView) reflowDraft(space image.Point) {
-	previous := p.viewport.Value().field
+	view := p.viewport.Value()
 	editor := p.composer.Controller()
-	if previous.X <= 0 || previous.Y <= 0 || editor.Empty() || p.pasteCollapsed() {
+	// A folded paste can outlive a resize. Its first expanded frame must
+	// reveal the edit, not restore a scroll position from before the paste.
+	if view.revision != editor.Revision() || view.field.X <= 0 || view.field.Y <= 0 || editor.Empty() || p.pasteCollapsed() {
 		return
 	}
 	value := editor.Text()
 	end := draftEnd(value)
 	gutter := editor.Gutter().Width(end.Line + 1)
-	first, ok := editor.At(gutter, 0, previous.X)
+	first, ok := editor.At(gutter, 0, view.field.X)
 	if !ok {
 		return
 	}
-	last, ok := editor.At(previous.X-1, previous.Y-1, previous.X)
+	last, ok := editor.At(view.field.X-1, view.field.Y-1, view.field.X)
 	if !ok {
 		return
 	}
@@ -193,11 +195,26 @@ func (p *promptView) reflowDraft(space image.Point) {
 }
 
 func (p *promptView) HeightForWidth(width int) int {
+	if rows := p.readingRows(); rows > 0 {
+		return rows
+	}
 	if p.pasteCollapsed() || p.transcript.Focused() {
 		return promptPaneMinRows
 	}
 	overhead := p.box.Overhead()
 	return layout.Sum(p.composer.Editor.HeightForWidth(max(width-overhead.X, 0)), overhead.Y)
+}
+
+// A pending decision keeps its own edge and controls. Otherwise, reading
+// needs only a position and, when there is a draft, a way back to it.
+func (p *promptView) readingRows() int {
+	if !p.transcript.Focused() || p.interrupts.parked() {
+		return 0
+	}
+	if p.composer.Controller().Empty() {
+		return 1
+	}
+	return 2
 }
 
 func (p *promptView) SetOptions(options authoring.RunOptions, missingProvider string) {
@@ -225,9 +242,10 @@ func (p *promptView) clearNotice() {
 func (p *promptView) drawPanel(frame scene.Frame) {
 	width, height := frame.Size()
 	review := p.interrupts.shortcut()
+	reading := height > 0 && height == p.readingRows()
 	// A one-row panel still shows the keyboard hint.
 	staged := p.footer.Stage(frame, promptFooter{footerControls: footerControls{review: review}})
-	if height <= 1 {
+	if height <= 1 && !reading {
 		footer := promptFooter{footerControls: footerControls{review: review}}
 		editor, label := p.editorArea(image.Pt(width, height), footer.review)
 		footer.editor = editor
@@ -269,8 +287,16 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	if box.Title != "" {
 		box.Title = " " + box.Title + " "
 	}
-	box.Draw(frame.View)
-	if height >= 3 && width >= 5 {
+	if reading {
+		box.Theme.Heading = p.theme.Muted
+		box.Border = func(g kit.Glyphs) kit.Border {
+			return kit.Border{Top: g.Horizontal, TopLeft: g.Horizontal, TopRight: g.Horizontal}
+		}
+		box.Draw(frame.View.Sub(grid.Area(0, 0, width, 1)))
+	} else {
+		box.Draw(frame.View)
+	}
+	if width >= 5 && (reading || height >= promptPaneMinRows) {
 		staged.Set(p.drawFooter(frame, box.Title, showSearch, review))
 	}
 }
@@ -298,6 +324,10 @@ func (p *promptView) reviewLabel(review reviewShortcut) string {
 }
 
 func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image.Rectangle, string) {
+	if space.Y > 0 && space.Y == p.readingRows() {
+		margin := textMargin(space.X)
+		return grid.Area(margin, 1, space.X-2*margin, space.Y-1), ""
+	}
 	if space.Y > 1 {
 		return p.box.InnerRect(space), ""
 	}
@@ -426,7 +456,8 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 
 func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, review reviewShortcut) promptFooter {
 	width, height := frame.Size()
-	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height)), footerControls: footerControls{review: review}}
+	editor, _ := p.editorArea(image.Pt(width, height), review)
+	footer := promptFooter{editor: editor, footerControls: footerControls{review: review}}
 	if p.pasteCollapsed() {
 		footer.paste = p.paste
 	}
@@ -466,14 +497,19 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		if key := firstKey(p.keys, scrollBottom); key != "" {
 			label += "  " + key
 		}
-		x := right - text.Width(label) - 2
-		if !parked && x >= titleEnd {
+		if height < promptPaneMinRows && text.Width(label)+2 > right-titleEnd {
+			label = p.theme.Glyphs.Descending + " latest"
+		}
+		if x := right - text.Width(label) - 2; !parked && x >= titleEnd {
 			row, left = 0, x
 			add(scrollBottom, label, p.theme.Accent)
 			row, left = height-1, inset
-		} else {
+		} else if height >= promptPaneMinRows {
 			add(scrollBottom, p.theme.Glyphs.Descending+" latest", p.theme.Accent)
 		}
+	}
+	if height < promptPaneMinRows {
+		return footer
 	}
 	if parked {
 		add(openReview, p.interrupts.requestLabel(), p.theme.Text)
@@ -617,18 +653,12 @@ func quietFrame(theme kit.Theme) kit.Theme {
 	return theme
 }
 
-// Shortcuts stay readable without competing with the draft or its answer.
-func hintTheme(theme kit.Theme) kit.Theme {
-	theme.Accent, theme.Muted = theme.Muted, theme.Subtle
-	return theme
-}
-
 // keyHint names what a key does next. One with an action also answers a click.
 type keyHint struct {
 	key, label string
 	action     keymap.Action
-	// awaits tells that the user is waited for there.
-	awaits bool
+	awaits     bool
+	optional   bool // Show only with a usable key and room after the current actions.
 }
 
 // line puts the key ahead of its label and both behind the text around them.
@@ -637,43 +667,46 @@ func (h keyHint) line(theme kit.Theme) text.Line {
 		return text.Of(strings.TrimSpace(h.key+" "+h.label), theme.Accent)
 	}
 	if h.key == "" {
+		if h.optional {
+			return nil
+		}
 		return text.Of(h.label, theme.Muted)
 	}
-	theme = hintTheme(theme)
-	return append(text.Of(h.key, theme.Accent), text.Of(" "+h.label, theme.Muted)...)
+	key := theme.Muted
+	key.Attr |= grid.Bold
+	return append(text.Of(h.key, key), text.Of(" "+h.label, theme.Subtle)...)
 }
 
 // promptHints is the row under the composer as it was drawn. Its reading actions
 // apply to the entry selected then.
 type promptHints struct {
 	entry    *transcriptEntry
+	guide    keymap.Action
 	controls []footerControl
 }
 
 func (p *promptView) drawHints(view grid.View) promptHints {
-	var shown promptHints
-	var guide keyHint
-	hints, guided := p.contextHints()
-	if p.composer.popup.Pending() {
-		guide = findingFiles
-	} else if waiting := p.waitingBehind(); guided && waiting > 0 {
-		guide = keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
-	} else if key := firstKey(p.keys, showShortcuts); guided && key != "" {
-		guide = keyHint{key: key, label: "shortcuts", action: showShortcuts}
-	}
+	width, _ := view.Size()
+	hints, guide := p.contextHints(width)
+	shown := promptHints{guide: guide.action, controls: drawKeyHints(view, p.theme, hints, guide)}
 	if t := p.transcript; t.Focused() {
 		shown.entry = t.entries[t.selectedID()]
 	}
-	shown.controls = drawKeyHints(view, p.theme, hints, guide)
 	return shown
+}
+
+func (p *promptView) sessionHint() keyHint {
+	if waiting := p.waitingBehind(); waiting > 0 {
+		return keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
+	}
+	return keyHint{key: firstKey(p.keys, showShortcuts), label: "shortcuts", action: showShortcuts, optional: true}
 }
 
 // controlGap sets facts and keys on one row apart without a divider.
 const controlGap = 4
 
-// drawKeyHints keeps the primary action and a way to discover the rest. The
-// others fill the remaining cells in order, including with remapped keys. A
-// guide without a key is a note at the end of the row.
+// Leave room for the way back after the primary action. Other keys fill the
+// row in order, including when remapped. A guide without a key is a note.
 func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint) []footerControl {
 	width, height := view.Size()
 	if height == 0 {
@@ -689,20 +722,18 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 		return used + controlGap
 	}
 	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
-	if used := guide.line(theme).Width(); used > 0 {
-		primary := 0
-		if len(hints) > 0 {
-			primary = hints[0].line(theme).Width() + controlGap
-		}
-		if primary+used <= right {
-			right -= draw(guide, right-used)
-		}
+	guideX := width - guide.line(theme).Width()
+	if !guide.optional && guideX < width && len(hints) > 0 && hints[0].line(theme).Width()+controlGap <= guideX {
+		right = guideX - controlGap
 	}
 	for index, hint := range hints {
 		if index > 0 && left+hint.line(theme).Width() > right {
 			break
 		}
 		left += draw(hint, left)
+	}
+	if left <= guideX && guideX < width {
+		draw(guide, guideX)
 	}
 	return controls
 }
@@ -762,7 +793,9 @@ func (p *promptView) readingHints() []keyHint {
 		read(quoteSelection, "quote")
 		return hints
 	}
-	if user, ok := t.userTurn(t.selectedID()); ok && user.prompt != "" {
+	user, isPrompt := t.userTurn(t.selectedID())
+	reusable := isPrompt && user.prompt != ""
+	if reusable {
 		read(reusePrompt, "reuse")
 	}
 	if !searching {
@@ -776,46 +809,44 @@ func (p *promptView) readingHints() []keyHint {
 			}
 		}
 	}
-	read(openReader, "read full")
-	read(base.Copy, "copy")
+	if !reusable {
+		read(openReader, "read full")
+	}
 	return hints
 }
 
-func (p *promptView) contextHints() (hints []keyHint, showGuide bool) {
-	if p.transcript.Focused() {
-		return p.readingHints(), true
-	}
-	showGuide = p.composerHints(func(key, label string) { hints = append(hints, keyHint{key: key, label: label}) })
-	return hints, showGuide
-}
-
-func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
-	action := func(binding keymap.Action, label string) { hint(firstKey(p.keys, binding), label) }
+// The far end of the row normally opens the guide. While previewing or
+// selecting, reserve that space for the way back even on a narrow screen.
+func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	t := p.transcript
-	if !p.Element().FocusedWithin() {
-		return false
+	if t.Focused() {
+		return p.readingHints(), p.sessionHint()
 	}
-	if _, _, selected := p.composer.Controller().Selection(); selected {
-		action(sendPrompt, "replace with newline")
-		hint(firstKey(p.composer.Controller().Bindings().Map(), base.Copy, p.keys), "copy")
-		action(base.Dismiss, "deselect")
-		if p.composer.recall == nil {
-			action(stashPrompt, "stash")
+	if !p.Element().FocusedWithin() {
+		return nil, keyHint{}
+	}
+	key := func(binding keymap.Action, label string) keyHint {
+		return keyHint{key: firstKey(p.keys, binding), label: label}
+	}
+	editor := p.composer.Controller()
+	if _, _, selected := editor.Selection(); selected {
+		replace, dismiss := key(sendPrompt, "replace with newline"), key(base.Dismiss, "deselect")
+		if replace.line(p.theme).Width()+controlGap+dismiss.line(p.theme).Width() > width {
+			replace.label = "newline"
 		}
-		return false
+		copyHint := keyHint{key: firstKey(editor.Bindings().Map(), base.Copy, p.keys), label: "copy"}
+		return []keyHint{replace, copyHint}, dismiss
 	}
 	if p.composer.popup.Open() {
-		accept := p.completion.hint()
-		hint(accept.key, accept.label)
-		action(base.Dismiss, "dismiss")
-		return false
+		return []keyHint{p.completion.hint()}, key(base.Dismiss, "dismiss")
 	}
 	if p.composer.popup.Pending() {
-		action(base.Dismiss, "dismiss")
-		return false
+		return []keyHint{key(base.Dismiss, "dismiss")}, findingFiles
 	}
-	empty := p.composer.Controller().Empty()
-	_, _, command := parseSlashCommand(p.composer.Controller().Text())
+	var hints []keyHint
+	action := func(binding keymap.Action, label string) { hints = append(hints, key(binding, label)) }
+	empty := editor.Empty()
+	_, _, command := parseSlashCommand(editor.Text())
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {
@@ -835,20 +866,17 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 		}
 	}
 	if p.pasteCollapsed() {
-		keys := p.composer.Controller().Bindings().Map()
-		hint(firstKey(keys, base.MoveRight, p.keys), "expand")
-		hint(firstKey(keys, base.Undo, p.keys), "undo paste")
-		return false
+		keys := editor.Bindings().Map()
+		hints = append(hints, keyHint{key: firstKey(keys, base.MoveRight, p.keys), label: "expand"})
+		return hints, keyHint{key: firstKey(keys, base.Undo, p.keys), label: "undo paste", optional: true}
 	}
 	if p.composer.recall != nil {
-		hint("up/down", "history")
-		action(base.Dismiss, "restore")
-		if p.composer.stashEditor() == p.composer.Controller() {
+		if p.composer.stashEditor() == editor {
 			action(stashPrompt, "stash preview")
 		} else {
 			action(stashPrompt, "stash original")
 		}
-		return false
+		return hints, key(base.Dismiss, "restore")
 	}
 	if parked && t.search.Query() == "" && p.suggest().suffix == "" {
 		action(base.Dismiss, "read")
@@ -861,14 +889,16 @@ func (p *promptView) composerHints(hint func(string, string)) (showGuide bool) {
 	case !empty && actions.active && actions.canSteer:
 		action(steerPrompt, "steer")
 	case !empty:
-		action(insertNewline, "newline")
+		if enter, _ := p.keys.Action(input.Chord{Code: input.Enter}); p.multiline || enter == insertNewline {
+			action(insertNewline, "newline")
+		}
 	case p.composer.workbench.StashCount() > 0:
 		action(stashPrompt, "restore")
 	case !actions.deferred && t.content.Len() > 0:
 		if actions.unanswered && p.recallsLastTurn() {
-			hint("up", "reuse prompt")
+			hints = append(hints, keyHint{key: "up", label: "reuse prompt"})
 		}
-		hint(firstKey(p.focus, base.FocusNext, p.keys), "read")
+		hints = append(hints, keyHint{key: firstKey(p.focus, base.FocusNext, p.keys), label: "read"})
 	}
-	return true
+	return hints, p.sessionHint()
 }

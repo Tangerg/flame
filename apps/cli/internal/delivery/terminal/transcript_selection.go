@@ -290,7 +290,7 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 }
 
 func (t *transcriptView) readerWidth() int {
-	return max(t.content.Layout().Width()-transcriptEntryInset, minimumCopyWidth)
+	return max(entryWidth(t.content.Layout().Width(), 0), minimumCopyWidth)
 }
 
 func readerTargetForBlock(block grid.Drawable, width int) readerTarget {

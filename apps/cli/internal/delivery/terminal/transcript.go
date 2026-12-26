@@ -180,14 +180,8 @@ func scrollFromMargin(event scene.Event, content *base.Transcript) scene.EventRe
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	columns, height := frame.Size()
-	// Entries end as far from the edge as they start. The thumb appears in that
-	// margin, so paging never rewraps text.
-	width := columns
-	if width > 2*transcriptEntryInset {
-		width -= transcriptEntryInset
-	}
-	window := t.surface.Draw(frame.Sub(grid.Area(0, 0, width, height)))
-	t.headerTurn, t.headerColumns = t.pinnedTurn(window), width-transcriptEntryInset
+	window := t.surface.Draw(frame)
+	t.headerTurn, t.headerColumns = t.pinnedTurn(window), columns
 	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
 	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {

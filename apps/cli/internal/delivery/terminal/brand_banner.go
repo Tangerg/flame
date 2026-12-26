@@ -36,7 +36,7 @@ var welcomeActions = [...]welcomeAction{
 	{key: commandPalette, label: "Find a command"},
 	{key: chooseModel, label: "Choose a model"},
 	{key: promptHistory, label: "Search prompts"},
-	{key: showShortcuts, label: "Keyboard shortcuts"},
+	{key: toggleMultiline, label: "Toggle multiline"},
 }
 
 type welcomeMenu struct {

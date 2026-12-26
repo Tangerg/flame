@@ -99,20 +99,21 @@ type headerFrame struct {
 // a Run waits for a decision, only that decision lets the Goal go on.
 func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, context string, deciding bool) (shown headerFrame) {
 	width, height := view.Size()
-	if width < headerMinWidth || height <= 0 {
+	margin := textMargin(width)
+	if width-2*margin < headerMinWidth || height <= 0 {
 		return
 	}
 	if height > 1 {
-		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)), deciding)
+		s.drawGoal(view.Sub(grid.Area(margin, 1, width-2*margin, 1)), deciding)
 	}
 	theme := s.theme
 	if turn.id != 0 {
 		width = min(column, width)
-		view = view.Sub(grid.Area(0, 0, width, 1))
-		view.Fill(view.Bounds(), theme.Sunken)
+		view.Fill(grid.Area(0, 0, width, 1), theme.Sunken)
 		theme = onSurface(theme, theme.Sunken)
 	}
-	available := width
+	available := width - 2*margin
+	view = view.Sub(grid.Area(margin, 0, available, 1))
 	place := func(label string) image.Rectangle {
 		used := text.Width(label)
 		if used == 0 || used+controlGap+headerMinWidth > available {
@@ -121,7 +122,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		area := grid.Area(available-used, 0, used, 1)
 		view.Text(area.Min.X, 0, label, theme.Muted)
 		available = area.Min.X - controlGap
-		return area
+		return area.Add(image.Pt(margin, 0))
 	}
 	shown.context = place(context)
 	if len(s.changes) > 0 {
@@ -131,7 +132,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.prompt), "\n")
 		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
 		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
-		shown.pin, shown.origin = grid.Area(0, 0, available, 1), turn.origin
+		shown.pin, shown.origin = grid.Area(0, 0, margin+available, 1), turn.origin
 		return
 	}
 	gap := "  " + s.theme.Glyphs.Bullet + "  "
