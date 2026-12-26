@@ -3,7 +3,6 @@ package terminal
 import (
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -525,12 +524,12 @@ func (a *app) toggleMultiline() {
 }
 
 func (a *app) steerDraft() {
-	current := a.runs.conversation()
-	if current.Phase() == conversation.Waiting {
+	current := a.runs.session
+	if current.waiting() {
 		a.status.warn("the agent is waiting for your answer, " + firstKey(a.keys.application, sendPrompt) + " queues this message")
 		return
 	}
-	if current.SteerCondition() == "" {
+	if current.steerCondition() == "" {
 		// Nothing reads it before the next prompt.
 		a.submit()
 		return

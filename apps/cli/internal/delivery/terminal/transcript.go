@@ -3,7 +3,6 @@ package terminal
 import (
 	"slices"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/content"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -137,7 +136,6 @@ func newTranscriptView(appearance terminalAppearance, retain int, details bool, 
 		retain: max(retain, minimumTranscriptRetain), details: details,
 		clipboard: media.runtime.Clipboard(), entries: make(map[base.BlockID]*transcriptEntry),
 		tools: make(map[string]liveTool), textStreams: make(map[string]*liveText),
-		history: newTranscriptHistory(),
 	}
 	c.search.folds = c.searchFolds
 	c.resetWindow()
@@ -481,8 +479,8 @@ func (t *transcriptView) newEntry(content grid.Drawable, origin entryOrigin) *tr
 	case depth > 0:
 		task := t.history.task(origin.run)
 		entry.heading = t.workHeading(task)
-		entry.subagent = subagent{depth: depth, task: task, caller: t.history.lineages[origin.run].SpawnedByBlockID()}
-	case t.history.goals[origin.run]:
+		entry.subagent = subagent{depth: depth, task: task, caller: t.history[origin.run].SpawnedByItemID}
+	case t.history[origin.run] != nil && t.history[origin.run].GoalID != "":
 		entry.heading = t.workHeading(goalRoundLabel)
 	}
 	return entry
@@ -510,12 +508,8 @@ func (t *transcriptView) Reset() {
 	clear(t.textStreams)
 	t.search.begin(t.content, "")
 	clear(t.tools)
-	t.history.Reset()
+	t.history = nil
 	t.activeToolGroup = nil
-}
-
-func (t *transcriptView) SetRuns(runs []conversation.Run) {
-	t.history.ReplaceRuns(runs)
 }
 
 func (t *transcriptView) JumpToRun(runID string) bool {

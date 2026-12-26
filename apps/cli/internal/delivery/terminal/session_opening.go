@@ -10,7 +10,7 @@ import (
 )
 
 type openedSession struct {
-	snapshot conversation.SessionSnapshot
+	snapshot conversation.View
 	// unconfirmed tells of earlier changes that the Runtime has not answered.
 	unconfirmed []string
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/acp"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -34,8 +35,8 @@ func newProjection(ctx context.Context, session *acp.AgentSession) *projection {
 	}
 }
 
-func (p *projection) Begin(run conversation.Run, _ authoring.RunOptions) error {
-	p.root = run.ID
+func (p *projection) Begin(opened runworkflow.Admission, _ authoring.RunOptions) error {
+	p.root = opened.RootRunID
 	return nil
 }
 
@@ -62,36 +63,28 @@ func (p *projection) Update(update conversation.SessionUpdate) error {
 		return nil
 	}
 	snapshot := *update.Snapshot
-	runIDs := make(map[string]bool)
-	for _, run := range snapshot.Runs {
-		if run.ID == p.root || run.Lineage.RootRunID() == p.root {
-			runIDs[run.ID] = true
-		}
-	}
+	roots := snapshot.Roots()
 	for _, block := range snapshot.Transcript {
-		if runIDs[block.RunID] {
+		if roots[block.RunID] == p.root {
 			if err := p.block(block, block.RunID == p.root, false); err != nil {
 				return err
 			}
 		}
 	}
-	return p.plan(snapshot.Plan)
+	return p.plan(snapshot.Info.Current.Plan)
 }
 
-func (p *projection) replay(snapshot conversation.SessionSnapshot) error {
-	root := make(map[string]bool)
-	for _, run := range snapshot.Runs {
-		root[run.ID] = run.Lineage.IsRoot()
-	}
+func (p *projection) replay(snapshot conversation.View) error {
+	roots := snapshot.Roots()
 	for _, block := range snapshot.Transcript {
 		if block.Status == conversation.BlockStatusRunning {
 			continue
 		}
-		if err := p.block(block, block.RunID == "" || root[block.RunID], true); err != nil {
+		if err := p.block(block, block.RunID == roots[block.RunID], true); err != nil {
 			return err
 		}
 	}
-	return p.plan(snapshot.Plan)
+	return p.plan(snapshot.Info.Current.Plan)
 }
 
 func (p *projection) block(block conversation.Block, root, history bool) error {

@@ -200,8 +200,8 @@ func (s *sessionCenterPane) inputTitle() (title, footer string) {
 	if !ok || session.ID == "" {
 		return "", ""
 	}
-	footer = session.Model
-	switch session.Status {
+	footer = session.DefaultModel().Model
+	switch session.Activity {
 	case protocol.SessionStatusWaiting:
 		return "Waiting for you", footer
 	case protocol.SessionStatusRunning:
@@ -279,7 +279,7 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 	}
 	hints = append(hints, s.picker.hints(func(conversation.Session) string { return "open" })...)
 	selected, ok := s.picker.List().Current()
-	if ok && selected.Status == protocol.SessionStatusWaiting {
+	if ok && selected.Activity == protocol.SessionStatusWaiting {
 		hint(agentSwitch, "review")
 	} else {
 		hint(agentSwitch, "reply")

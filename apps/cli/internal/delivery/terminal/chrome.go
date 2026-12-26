@@ -52,24 +52,8 @@ const (
 
 type sessionHeader struct {
 	theme   kit.Theme
-	session conversation.Session
-	goal    *protocol.Goal
+	session *sessionState
 	changes []workspace.FileDiff
-}
-
-func newSessionHeader(theme kit.Theme, session conversation.Session) *sessionHeader {
-	return &sessionHeader{theme: theme, session: session}
-}
-
-func (s *sessionHeader) SetSession(session conversation.Session) { s.session = session }
-
-func (s *sessionHeader) SetGoal(current *protocol.Goal) {
-	if current == nil {
-		s.goal = nil
-		return
-	}
-	goal := *current
-	s.goal = &goal
 }
 
 func (s *sessionHeader) SetWorkspaceChanges(files []workspace.FileDiff) {
@@ -80,7 +64,7 @@ func (s *sessionHeader) HeightForWidth(width int) int {
 	if width < headerMinWidth {
 		return 0
 	}
-	if s.goal != nil {
+	if s.session.Info.Current.Goal != nil {
 		return 2
 	}
 	return 1
@@ -136,7 +120,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 	}
 	gap := "  " + s.theme.Glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
-	if name := statusLineText(s.session.Title); name != "" {
+	if name := statusLineText(s.session.Info.Title); name != "" {
 		// A session title can contain most of the opening prompt. Leave room
 		// for the workspace even before the session has a shorter name.
 		title = append(title, text.Of("  "+name, s.theme.Text)...)
@@ -152,21 +136,22 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 }
 
 func (s *sessionHeader) drawGoal(view grid.View, deciding bool) {
-	if s.goal == nil {
+	goal := s.session.Info.Current.Goal
+	if goal == nil {
 		return
 	}
 	width, _ := view.Size()
 	prefix, style := text.Of("Goal", s.theme.Strong), s.theme.Accent
-	switch s.goal.Status {
+	switch goal.Status {
 	case protocol.GoalPaused:
 		style = s.theme.Warning
 	case protocol.GoalBlocked:
 		style = s.theme.Danger
 	case protocol.GoalActive, protocol.GoalCompleting:
 	}
-	prefix = append(prefix, text.Of("  "+string(s.goal.Status), style)...)
-	right := goalUsageLabel(s.goal.Used, format.Cost)
-	if s.goal.Actions.Resume && !deciding {
+	prefix = append(prefix, text.Of("  "+string(goal.Status), style)...)
+	right := goalUsageLabel(goal.Used, format.Cost)
+	if goal.Actions.Resume && !deciding {
 		right = "/goal-resume to continue"
 	}
 	rightWidth := text.Width(right)
@@ -178,8 +163,8 @@ func (s *sessionHeader) drawGoal(view grid.View, deciding bool) {
 	if available <= 0 {
 		return
 	}
-	subject := text.Of(statusLineText(s.goal.Objective), s.theme.Muted)
-	if reason := s.goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
+	subject := text.Of(statusLineText(goal.Objective), s.theme.Muted)
+	if reason := goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
 		subject = text.Of(statusLineText(goalReason(*reason)), s.theme.Text)
 	}
 	x := prefix.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
@@ -261,22 +246,22 @@ func compactTokens(value string) string {
 }
 
 type activityView struct {
-	theme  kit.Theme
-	items  []protocol.PlanStep
-	reader *readerSurface
-	plan   readerQuery
-	// working reports a Run that can go on with the steps.
-	working func() bool
+	theme   kit.Theme
+	session *sessionState
+	reader  *readerSurface
+	plan    readerQuery
 }
 
-func newActivityView(theme kit.Theme) *activityView {
-	return &activityView{theme: theme}
+func (a *activityView) items() []protocol.PlanStep {
+	if plan := a.session.Info.Current.Plan; plan != nil && !a.session.cleared {
+		return plan.Steps
+	}
+	return nil
 }
 
-func (a *activityView) Set(items []protocol.PlanStep) {
-	a.items = items
+func (a *activityView) refresh() {
 	if a.reader.showing(&a.plan) {
-		if len(items) == 0 {
+		if len(a.items()) == 0 {
 			a.reader.dismiss()
 		} else {
 			a.reader.update(&a.plan, a.document())
@@ -284,10 +269,8 @@ func (a *activityView) Set(items []protocol.PlanStep) {
 	}
 }
 
-func (a *activityView) Reset() { a.Set(nil) }
-
 func (a *app) showPlan() {
-	if len(a.activity.items) == 0 {
+	if len(a.activity.items()) == 0 {
 		a.status.tell("there is no plan in this session")
 		return
 	}
@@ -295,10 +278,11 @@ func (a *app) showPlan() {
 }
 
 func (a *activityView) document() readerDocument {
-	done, _ := activityProgress(a.items)
+	items := a.items()
+	done, _ := activityProgress(items)
 	return readerDocument{
-		Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(a.items)),
-		body: planSteps(a.theme, a.items), prose: true,
+		Title: "Session plan", Detail: fmt.Sprintf("%d/%d completed", done, len(items)),
+		body: planSteps(a.theme, items), prose: true,
 	}
 }
 
@@ -327,63 +311,66 @@ func planStepMark(theme kit.Theme, status protocol.PlanStatus) (string, grid.Sty
 }
 
 func (a *activityView) HeightForWidth(width int) int {
+	items := a.items()
 	// A finished plan has nothing left to follow.
-	if done, _ := activityProgress(a.items); done == len(a.items) || width < activityMinWidth {
+	if done, _ := activityProgress(items); done == len(items) || width < activityMinWidth {
 		return 0
 	}
 	maximum := activityMaxRows
 	if width < narrowActivityWidth {
 		maximum = narrowActivityMaxRows
 	}
-	return min(len(a.items)+1, maximum)
+	return min(len(items)+1, maximum)
 }
 
 // panelRows leaves the page to the conversation between Runs, when the status
 // row says where the plan stopped.
 func (a *activityView) panelRows(width int) int {
-	if !a.working() {
+	if !a.session.busy() {
 		return 0
 	}
 	return a.HeightForWidth(width)
 }
 
 func (a *activityView) stoppedAt() string {
-	done, active := activityProgress(a.items)
+	items := a.items()
+	done, active := activityProgress(items)
 	switch {
-	case a.working() || done == len(a.items):
+	case a.session.busy() || done == len(items):
 		return ""
 	case active < 0:
-		return fmt.Sprintf("Plan %d/%d", done, len(a.items))
+		return fmt.Sprintf("Plan %d/%d", done, len(items))
 	default:
-		return fmt.Sprintf("Plan step %d/%d%s%s", active+1, len(a.items), format.Separator, statusLineText(a.items[active].Description))
+		return fmt.Sprintf("Plan step %d/%d%s%s", active+1, len(items), format.Separator, statusLineText(items[active].Description))
 	}
 }
 
 // Draw lists the steps around the active one. A single row names that step.
 func (a *activityView) Draw(view grid.View) {
+	items := a.items()
 	width, height := view.Size()
-	if len(a.items) == 0 || width < activityMinWidth || height <= 0 {
+	if len(items) == 0 || width < activityMinWidth || height <= 0 {
 		return
 	}
-	done, active := activityProgress(a.items)
-	progress := fmt.Sprintf("%d/%d", done, len(a.items))
+	done, active := activityProgress(items)
+	progress := fmt.Sprintf("%d/%d", done, len(items))
 	if active >= 0 {
-		progress = fmt.Sprintf("step %d/%d", active+1, len(a.items))
+		progress = fmt.Sprintf("step %d/%d", active+1, len(items))
 	}
 	current, marker := a.theme.Text, a.theme.Accent
-	if !a.working() {
+	if !a.session.busy() {
 		current, marker = a.theme.Muted, a.theme.Muted
 	}
 	heading := append(text.Of("Plan", a.theme.Strong), text.Of("  "+progress, a.theme.Subtle)...)
 	if height == 1 && active >= 0 {
-		heading = append(heading, text.Of("  "+statusLineText(a.items[active].Description), current)...)
+		heading = append(heading, text.Of("  "+statusLineText(items[active].Description), current)...)
 	}
 	heading.Truncate(width, a.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 
 	capacity := height - 1
-	start, end := centeredWindow(len(a.items), capacity, active)
+	start, end := centeredWindow(len(items), capacity, active)
 	for row, index := 1, start; row < height && index < end; row, index = row+1, index+1 {
-		item := a.items[index]
+		item := items[index]
 		mark, markStyle := planStepMark(a.theme, item.Status)
 		style := a.theme.Muted
 		if index == active {
@@ -422,36 +409,30 @@ func centeredWindow(total, capacity, active int) (start, end int) {
 }
 
 type statusView struct {
-	theme              kit.Theme
-	doing              string
-	notice             notice
-	problem            string
-	offline            bool
-	elapsed            string
-	work               conversation.Work
-	contextTokens      string
-	outcome            conversation.Outcome
-	status             kit.Status
-	phase              statusPhase
-	runningDescendants int
+	theme   kit.Theme
+	doing   string
+	notice  notice
+	problem string
+	offline bool
+	elapsed string
+	session *sessionState
+	status  kit.Status
+	phase   statusPhase
 }
 
 type statusPhase uint8
 
 const (
 	statusIdle statusPhase = iota
+	statusSettled
 	statusActive
 	statusFailed
 )
 
 const idleActivity = "ready"
 
-func newStatusView(theme kit.Theme) *statusView {
-	return &statusView{theme: theme, doing: idleActivity}
-}
-
 func (s *statusView) Reset() {
-	*s = statusView{theme: s.theme, doing: idleActivity, problem: s.problem, offline: s.offline}
+	*s = statusView{theme: s.theme, session: s.session, doing: idleActivity, problem: s.problem, offline: s.offline}
 }
 
 // stopControl names the key only while it stops the Run at once. With a draft
@@ -495,8 +476,8 @@ func (a *app) statusPanel() scene.Element {
 	var shown scene.Snapshot[[]statusControl]
 	finding := func() bool { return a.search.bar.Alive() }
 	canStop := func() bool {
-		current := a.runs.conversation()
-		return current.CancelCondition() != "" && (a.runs.following() || current.Phase() == conversation.Waiting) &&
+		current := a.runs.session
+		return current.cancelCondition() != "" && (a.runs.following() || current.waiting()) &&
 			!a.runs.stopping() && !a.operations.Active(inputPreparationOperation)
 	}
 	type keyControl struct {
@@ -516,9 +497,9 @@ func (a *app) statusPanel() scene.Element {
 			placed = append(placed, keyControl{statusControl{target, grid.Area(room-used, 0, used, 1)}, line})
 			room -= used + controlGap
 		}
-		current := a.runs.conversation()
+		current := a.runs.session
 		if a.runs.stoppable() {
-			place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.RunID(), condition: current.CancelCondition()})
+			place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()})
 			if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
 				place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
 			}
@@ -582,8 +563,8 @@ func (a *app) statusPanel() scene.Element {
 				a.runCommand("usage", "", func() {})
 			case cancelRun:
 				// A queued turn may have started since the button was drawn.
-				current := a.runs.conversation()
-				if target.run == current.RunID() && target.condition == current.CancelCondition() && canStop() {
+				current := a.runs.session
+				if target.run == current.runID() && target.condition == current.cancelCondition() && canStop() {
 					a.runs.cancel()
 				}
 			case showLiveOutput:
@@ -658,10 +639,10 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
 		used = min(width, status.Width()+1)
 		status.Draw(view.Sub(grid.Area(0, 0, used, 1)))
-		if label := runningDescendantsLabel(s.runningDescendants); label != "" && used+controlGap+text.Width(label) <= width {
+		if label := runningDescendantsLabel(s.session.RunningDescendants()); label != "" && used+controlGap+text.Width(label) <= width {
 			used += controlGap + view.Text(used+controlGap, 0, label, s.theme.Subtle)
 		}
-	case atEnd && (s.outcome.Unanswered() || s.phase == statusFailed):
+	case atEnd && (s.outcome().Unanswered() || s.phase == statusFailed):
 	default:
 		used = s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
 		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
@@ -674,34 +655,44 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 }
 
 func (s *statusView) runState() text.Line {
+	outcome := s.outcome()
 	label := statusLineText(s.doing)
+	if s.phase == statusSettled {
+		label = cmp.Or(conversation.Ending(outcome.Kind), idleActivity)
+	}
 	var state text.Line
-	switch s.outcome.Kind {
+	switch outcome.Kind {
 	case runoutcome.Completed:
 		state = append(text.Of(s.theme.Glyphs.Taken+" ", s.theme.Success), text.Of(label, s.theme.Muted)...)
 	case runoutcome.Canceled, runoutcome.TimedOut:
-		state = text.Of(s.theme.Glyphs.Free+" "+label, outcomeStyle(s.theme, s.outcome.Kind))
+		state = text.Of(s.theme.Glyphs.Free+" "+label, outcomeStyle(s.theme, outcome.Kind))
 	case runoutcome.Failed, runoutcome.Lost:
 		state = text.Of("! "+label, s.theme.Danger)
 	default:
 		if s.phase == statusFailed {
 			return text.Of("! "+label, s.theme.Danger)
-		} else if s.doing == idleActivity {
+		} else if label == idleActivity {
 			return nil
 		}
 		return text.Of("  "+label, s.theme.Muted)
 	}
-	if s.work.ActiveDuration > 0 {
-		state = append(state, text.Of("  "+format.Duration(s.work.ActiveDuration), s.theme.Subtle)...)
+	run, _ := s.session.currentRun()
+	active, err := conversation.ActiveDuration(run)
+	if err != nil {
+		return text.Of(err.Error(), s.theme.Danger)
+	}
+	if active > 0 {
+		state = append(state, text.Of("  "+format.Duration(active), s.theme.Subtle)...)
 	}
 	return state
 }
 
 func (s *statusView) usageSummary() string {
-	if s.outcome.Kind == "" || s.work.Usage.Cost == nil {
+	run, _ := s.session.currentRun()
+	usage := run.Usage
+	if s.phase != statusSettled || usage.Cost == nil {
 		return ""
 	}
-	usage := s.work.Usage
 	cost := format.Cost(*usage.Cost)
 	if usage.Priced < usage.Calls {
 		cost += " " + format.Partial
@@ -734,10 +725,6 @@ func (s *statusView) reached() {
 	if s.offline {
 		s.offline, s.notice = false, notice{}
 	}
-}
-
-func (s *statusView) setRunningDescendants(count int) {
-	s.runningDescendants = max(count, 0)
 }
 
 func runningDescendantsLabel(count int) string {
@@ -795,15 +782,20 @@ func (s *statusView) tick(elapsed time.Duration) {
 	}
 }
 
-func (s *statusView) settled(run conversation.Run) {
+func (s *statusView) settled() {
 	if s.phase == statusActive {
 		s.dropReadNotice()
 	}
-	s.observeRun(run)
-	s.outcome, s.elapsed = run.Outcome.Clone(), ""
-	s.phase = statusIdle
-	s.runningDescendants = 0
-	s.doing = outcomeActivity(run.Outcome)
+	s.elapsed = ""
+	s.phase = statusSettled
+	s.doing = ""
+}
+
+func (s *statusView) outcome() conversation.Outcome {
+	if s.phase != statusSettled {
+		return conversation.Outcome{}
+	}
+	return s.session.outcome()
 }
 
 func outcomeWarning(outcome conversation.Outcome) string {
@@ -813,27 +805,13 @@ func outcomeWarning(outcome conversation.Outcome) string {
 	return ""
 }
 
-func outcomeActivity(outcome conversation.Outcome) string {
-	return cmp.Or(conversation.Ending(outcome.Kind), idleActivity)
-}
-
 func (s *statusView) beginRun(label string) {
-	s.work = conversation.Work{}
 	s.elapsed = ""
 	s.active(label)
 }
 
-func (s *statusView) observeRun(run conversation.Run) {
-	s.work = run.Work
-	// A new Run starts from the context that the last one left.
-	if run.Work.ContextTokens != "" {
-		s.contextTokens = run.Work.ContextTokens
-	}
-}
-
 func (s *statusView) active(label string) {
 	s.doing = label
-	s.outcome = conversation.Outcome{}
 	s.phase = statusActive
 }
 
@@ -843,7 +821,6 @@ func (s *statusView) stopping() bool { return s.phase == statusActive && s.doing
 // about itself.
 func (s *statusView) note(label string) {
 	s.doing, s.notice = label, notice{}
-	s.outcome = conversation.Outcome{}
 	s.phase = statusIdle
 }
 
@@ -862,7 +839,6 @@ func (s *statusView) dropReadNotice() {
 // fail leaves the reason to the conversation.
 func (s *statusView) fail(busy bool) {
 	s.doing, s.notice = "failed", notice{}
-	s.outcome = conversation.Outcome{}
 	s.elapsed = ""
 	s.phase = statusFailed
 	if busy {

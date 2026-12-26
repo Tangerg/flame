@@ -95,13 +95,13 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Models", "search models")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "enter send")
-	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Runs) != 1 {
+	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Items.Runs) != 1 {
 		t.Fatalf("draft navigation submitted a prompt: %+v", snapshot)
 	}
 	quitInteractiveSession(t, session)
 }
 
-func submittedUserTexts(snapshot conversation.SessionSnapshot) []string {
+func submittedUserTexts(snapshot conversation.View) []string {
 	var messages []string
 	for _, block := range snapshot.Transcript {
 		if block.Kind == conversation.BlockUser {
@@ -205,7 +205,7 @@ func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 	if len(messages) != 1 || !strings.Contains(messages[0], "参考 "+body+"!") || strings.Contains(messages[0], "contents of ") {
 		t.Fatalf("Runtime received %q", messages)
 	}
-	requireStoredAttachments(t, hosted.remote, snapshot.Session.ID, "contents of current.md")
+	requireStoredAttachments(t, hosted.remote, snapshot.Info.ID, "contents of current.md")
 	quitInteractiveSession(t, s)
 }
 
@@ -254,7 +254,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "\x19")
 	waitForVisibleTerminalText(t, session, "see @brief.md note!")
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	quitInteractiveSession(t, session)
 	session = open("--session", id)
 	waitForVisibleTerminalText(t, session, "see @brief.md note!", "enter send")
@@ -270,7 +270,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ see note!", "enter send")
 	snapshot := submitPTYTurn(t, session, connection, 2)
 	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
-	requireStoredAttachments(t, hosted.remote, snapshot.Session.ID, contents)
+	requireStoredAttachments(t, hosted.remote, snapshot.Info.ID, contents)
 	messages = submittedUserTexts(snapshot)
 	if len(messages) != 2 || messages[1] != "see note!" {
 		t.Fatalf("reusing a prompt must leave the file behind, got %q", messages)
@@ -516,7 +516,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "ANCHOR second")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "ANCHOR first", "42 more lines", "ANCHOR second", "input received", "complete", "tab read")
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the conversation")
 	writeTerminalInput(t, session, "obsolete")
@@ -797,7 +797,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ summarize this  [right]", "f4 send")
 	writeTerminalInput(t, session, "\x1bOS")
 	connection := observePTYRuntime(t, hosted.remote)
-	messages := submittedUserTexts(waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 2))
+	messages := submittedUserTexts(waitForFinishedRuns(t, connection, readPTYSession(t, connection).Info.ID, 2))
 	if messages[1] != "summ" {
 		t.Fatalf("opening the command palette changed the draft: %q", messages)
 	}
@@ -895,7 +895,7 @@ func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *test
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "previous request\r")
 	waitForVisibleTerminalText(t, s, "input received", "complete", "tab read")
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	writeTerminalInput(t, s, "\x1b[200~参考 !\n下一行\x1b[201~\x1b[A\x1b[F\x1b[D\x1bo")
 	waitForVisibleTerminalText(t, s, "Attach local file", "brief notes.md")
 	writeTerminalInput(t, s, "\r")
@@ -936,8 +936,8 @@ func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *test
 	waitForVisibleTerminalText(t, s, "Stashed drafts", "brief notes.md")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "2 stashed", "Ask flame")
-	if snapshot := readPTYSession(t, connection); len(snapshot.Runs) != 1 {
-		t.Fatalf("stash navigation submitted a prompt: %+v", snapshot.Runs)
+	if snapshot := readPTYSession(t, connection); len(snapshot.Items.Runs) != 1 {
+		t.Fatalf("stash navigation submitted a prompt: %+v", snapshot.Items.Runs)
 	}
 	quitInteractiveSession(t, s)
 }
@@ -953,7 +953,7 @@ func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "previous request\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete", "tab read")
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	writeTerminalInput(t, session, "discarded note\x03")
 	waitForVisibleTerminalText(t, session, "draft cleared", "Ask flame")
 	const draft = "keep this unsent draft"
@@ -1159,7 +1159,7 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "ctrl+enter steer")
 	writeTerminalInput(t, s, "\x12")
 	waitForVisibleTerminalText(t, s, "Sessions", "❯ review now", "running")
-	sessionID := readPTYSession(t, connection).Session.ID
+	sessionID := readPTYSession(t, connection).Info.ID
 	writeTerminalInput(t, s, "s:idle")
 	waitForVisibleTerminalText(t, s, "No matches")
 	writeTerminalInput(t, s, "\x15s:run id:missing")
@@ -1173,8 +1173,8 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	close(resume)
 	waitForVisibleTerminalText(t, s, "All clear", "tab read")
 	snapshot := readPTYSession(t, connection)
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].ID != original.ID {
-		t.Fatalf("steering replaced the original run %s: %v", original.ID, snapshot.Runs)
+	if len(snapshot.Items.Runs) != 1 || snapshot.Items.Runs[0].ID != original.ID {
+		t.Fatalf("steering replaced the original run %s: %v", original.ID, snapshot.Items.Runs)
 	}
 	quitInteractiveSession(t, s)
 }

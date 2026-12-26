@@ -72,7 +72,7 @@ func TestOneShotFindsItsStartAndAnswersWhoseRepliesWereLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.Status != protocol.RunStatusFinished || root.Outcome.Kind != runoutcome.Completed || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
+	if !found || root.Status != protocol.RunStatusFinished || root.Outcome.Kind != runoutcome.Completed || len(snapshot.Items.Runs) != 2 || len(snapshot.Interrupts) != 0 {
 		t.Fatalf("one-shot did not complete the original tree: %+v", snapshot)
 	}
 }

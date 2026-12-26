@@ -71,7 +71,7 @@ func prepareStart(runtime Runtime, sessionID string, prompt authoring.Prompt) fu
 
 func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	if !r.tasks.sessionFence(inputPreparationOperation,
-		prepareStart(r.runtime, r.session.current.ID, prompt),
+		prepareStart(r.runtime, r.session.Info.ID, prompt),
 		func(prepared preparedStart, err error) {
 			if err == nil {
 				err = r.startPreparedRun(prompt.ID, prepared)
@@ -91,14 +91,15 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 }
 
 func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStart) error {
-	if err := r.execution.conversation.Starting(); err != nil {
-		return errors.Join(conversation.ErrSessionBusy, err)
+	if r.session.busy() {
+		return conversation.ErrSessionBusy
 	}
-	id := r.session.current.ID
+	id := r.session.Info.ID
 	start, err := r.queue.StageStart(id, prompt, r.runtime.NewCommand(), prepared.target, prepared.attachments)
 	if err != nil {
 		return err
 	}
+	r.session.starting = true
 	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
 	r.followOpening(id, streamOpening{
@@ -128,7 +129,7 @@ func overtaken(failure error) bool {
 
 // keepUnsent ends an attempt to start a Run without losing its prompt.
 func (r *runs) keepUnsent(prompt authoring.PromptID, failure error) {
-	id, waits := r.session.current.ID, overtaken(failure)
+	id, waits := r.session.Info.ID, overtaken(failure)
 	returned, err := false, error(nil)
 	if !waits && r.queue.WaitingCount(id) == 0 {
 		returned, err = r.returnToComposer(prompt)
@@ -163,7 +164,7 @@ func (r *runs) returnToComposer(prompt authoring.PromptID) (bool, error) {
 	var message authoring.Message
 	if err := r.composer.commitAuthoring(func() error {
 		var err error
-		message, err = r.queue.ReturnToDraft(r.session.current.ID, prompt)
+		message, err = r.queue.ReturnToDraft(r.session.Info.ID, prompt)
 		return err
 	}); err != nil {
 		return false, err
@@ -174,12 +175,7 @@ func (r *runs) returnToComposer(prompt authoring.PromptID) (bool, error) {
 
 // withdrawPrompt takes a prompt that did not become a Run off the page.
 func (r *runs) withdrawPrompt() {
-	if r.starting() {
-		if err := r.execution.conversation.StopStarting(); err != nil {
-			r.fail(err)
-			return
-		}
-	}
+	r.session.starting = false
 	if r.transcript().echoed {
 		r.sessions.presentRecorded()
 		r.status.Reset()
@@ -202,11 +198,6 @@ func (r *runs) forgetStart(prompt authoring.PromptID) error {
 	return nil
 }
 
-func (r *runs) starting() bool {
-	current := r.execution.conversation
-	return current.Phase() == conversation.Running && current.RunID() == ""
-}
-
 // streamOpening is a command that a Run goes on from.
 type streamOpening struct {
 	send     func(context.Context) (runworkflow.Admission, error)
@@ -222,7 +213,7 @@ func (r *runs) followOpening(sessionID string, opening streamOpening) {
 	})
 }
 
-func (r *runs) showRunProgress(active conversation.Run) {
+func (r *runs) showRunProgress(active protocol.Run) {
 	if r.stopping() {
 		r.status.active(statusStopping)
 		return
@@ -236,19 +227,19 @@ func (r *runs) settleObservedRun() {
 		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
 		return
 	}
-	if r.execution.conversation.Phase() != conversation.Idle || r.execution.conversation.Outcome().Kind == "" || r.steering.undecided() {
+	if r.session.busy() || r.session.outcome().Kind == "" || r.steering.undecided() {
 		return
 	}
-	if pending := r.execution.pendingCancel; pending != nil && pending.request.RunID == r.conversation().RunID() {
+	if pending := r.execution.pendingCancel; pending != nil && pending.request.RunID == r.session.runID() {
 		r.releaseCancellation(pending)
 	}
-	if !r.queue.Sending(r.session.current.ID) {
+	if !r.queue.Sending(r.session.Info.ID) {
 		r.execution.opening = nil
 		if r.drainQueue() {
 			return
 		}
 	}
-	r.link.raiseAttention(outcomeAttention(r.execution.conversation.Outcome()))
+	r.link.raiseAttention(outcomeAttention(r.session.outcome()))
 }
 
 func outcomeNotification(outcome conversation.Outcome) string {
@@ -271,8 +262,8 @@ func (r *runs) fail(err error) {
 		return
 	}
 	r.prompts.dismiss()
-	if r.starting() && r.execution.opening == nil {
-		err = errors.Join(err, r.execution.conversation.StopStarting())
+	if r.execution.opening == nil {
+		r.session.starting = false
 	}
 	r.transcript().rejectLivePresentation()
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
@@ -296,7 +287,7 @@ func (r *runs) startFollowing(work func(context.Context, *operationLease)) {
 }
 
 func (r *runs) syncAnimation() {
-	running := r.execution.conversation.Phase() == conversation.Running && r.following()
+	running := r.session.running() && r.following()
 	switch {
 	case running && r.execution.stopClock == nil:
 		r.execution.stopClock = r.every(animationInterval, func() {

@@ -20,9 +20,9 @@ resolves the product root and local connection defaults.
 | [Runtime binding](internal/adapter/runtimebinding) | Negotiate capabilities, translate protocol values and failures, and own HTTP and stream lifetimes. |
 
 Application workflows declare the Runtime capabilities they use. Domain types
-own local decisions such as queue order and which stream event a conversation
-can accept. Use public protocol types directly when they already express the
-needed value. Keep Cobra, Viper and Oolong at their delivery or adapter edges.
+own local decisions such as queue order and how to present a tool result.
+Use public protocol types directly when they already express the needed value.
+Keep Cobra, Viper and Oolong at their delivery or adapter edges.
 
 ## From draft to accepted command
 
@@ -73,14 +73,17 @@ refused with the folder to move away.
 ## Reattaching to a Run
 
 [Recovery](internal/application/agent/run/recovery.go) follows a Session
-through `sessions.watch`. The [Session reader](internal/adapter/runtimebinding/snapshot.go)
-applies each change to its view and projects it without another read. Check
-the original Session and root. Read the full transcript when the first page
-does not hold the whole Run. Reconnect with a new watch. Execution can
-continue while observation is disconnected.
+through `sessions.watch`. The [Runtime binding](internal/adapter/runtimebinding/snapshot.go)
+uses the SDK's `SessionView.Apply` to incorporate each change without another
+read. It resolves message content, the workspace and review forms before
+publishing the [view](internal/domain/conversation/view.go). Each surface
+reads the same Run, Item and Request records from that view. Reconnect with
+a new watch. Execution can continue while observation is disconnected.
 
-[Conversation](internal/domain/conversation) retains the accepted view
-and member identities. Completed Items replace previews by identity.
+Command output follows the original Session and root. It reads the full
+transcript when the first page does not hold the whole Run. The terminal
+keeps local state such as an outgoing prompt that has no Run yet, a cleared
+screen and the reading position. Completed Items replace previews by identity.
 Each open Request retains its own Run. Submit the required set to the
 root. The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
 discards work from a retired observation when the user switches Sessions.

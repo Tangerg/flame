@@ -26,7 +26,7 @@ type interruptPrompts struct {
 	notices  notices
 	remember func() settings.RememberPreference
 	preview  func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
-	runs     func() *transcriptHistory
+	runs     func() transcriptHistory
 
 	stack *workspaceScene
 	terminalAppearance
@@ -59,7 +59,7 @@ type interruptPromptsConfig struct {
 	notices     notices
 	remember    func() settings.RememberPreference
 	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
-	runs        func() *transcriptHistory
+	runs        func() transcriptHistory
 	held        heldReviews
 	stack       *workspaceScene
 	appearance  terminalAppearance

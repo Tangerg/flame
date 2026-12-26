@@ -77,14 +77,14 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source ses
 		receipt := &sessionChangeReceipt{session: committed, action: text.done, evident: text.evident}
 		l.state.change.receipt = receipt
 		if source == openCreatedSession {
-			l.finishSessionOpening(conversation.SessionSnapshot{Session: committed}, nil)
+			l.finishSessionOpening(committed.EmptyView(), nil)
 			return
 		}
 		l.runSessionChangeStep(receipt.summary()+" · opening", l.sessionReader(committed.ID), l.finishSessionOpening)
 	})
 }
 
-func (l *sessionLifecycle) finishSessionOpening(snapshot conversation.SessionSnapshot, err error) {
+func (l *sessionLifecycle) finishSessionOpening(snapshot conversation.View, err error) {
 	if err == nil {
 		err = l.installSnapshot(snapshot)
 	}
@@ -154,10 +154,9 @@ func (r *runs) detachBlocker() error {
 	if !r.observing() {
 		return nil
 	}
-	phase := r.conversation().Phase()
 	// Runtime streams nothing for a waiting Run until it has the decisions.
-	deciding := phase == conversation.Waiting && r.following()
-	if phase == conversation.Idle || deciding || r.conversation().RunID() == "" ||
+	deciding := r.session.waiting() && r.following()
+	if !r.session.busy() || deciding || r.session.runID() == "" ||
 		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
 		return errors.New("wait for the current run action to finish")
 	}
@@ -192,7 +191,7 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 // abandonSessionOpening leaves the last snapshot on the page, which a change of
 // the same session has outdated.
 func (l *sessionLifecycle) abandonSessionOpening() {
-	if l.state.change.receipt.session.ID == l.state.current.ID {
+	if l.state.change.receipt.session.ID == l.state.Info.ID {
 		l.state.invalidate()
 	}
 }
@@ -202,7 +201,7 @@ func (l *sessionLifecycle) settleSessionChange(err error) {
 	if errors.Is(err, conversation.ErrRevisionConflict) {
 		l.state.invalidate()
 	}
-	if l.state.freshness == sessionStale && l.runs.conversation().Phase() != conversation.Running &&
+	if l.state.freshness == sessionStale && !l.state.running() &&
 		!l.runs.following() && !l.runs.cancelPending() {
 		l.refreshInvalidatedSession(refreshAfterChange)
 	}

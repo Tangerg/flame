@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"fmt"
 	"io"
 	"time"
 
@@ -62,9 +61,9 @@ type runJSONFrame struct {
 	CreatedAt        time.Time `json:"createdAt,omitzero"`
 	FinishedAt       time.Time `json:"finishedAt,omitzero"`
 
-	Stopping   bool                  `json:"stopping"`
-	Recovering bool                  `json:"recovering"`
-	Outcome    *conversation.Outcome `json:"outcome,omitzero"`
+	Stopping   bool              `json:"stopping"`
+	Recovering bool              `json:"recovering"`
+	Outcome    *protocol.Outcome `json:"outcome,omitzero"`
 	workJSON
 }
 
@@ -97,64 +96,63 @@ func writeSessionPageJSON(w io.Writer, page conversation.SessionPage) error {
 	return writeJSONLine(w, record)
 }
 
-func writeSessionSnapshotJSON(w io.Writer, snapshot conversation.SessionSnapshot) error {
-	if err := snapshot.Validate(); err != nil {
-		return fmt.Errorf("render session snapshot: %w", err)
-	}
+func writeSessionSnapshotJSON(w io.Writer, snapshot conversation.View) error {
 	record := sessionSnapshotRecord{
-		Session:    encodeSession(snapshot.Session),
+		Session:    encodeSession(snapshot.Session()),
 		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
-		Runs:       make([]runJSONFrame, 0, len(snapshot.Runs)),
-		Plan:       encodePlanSnapshot(snapshot.Plan),
+		Runs:       make([]runJSONFrame, 0, len(snapshot.Items.Runs)),
+		Plan:       encodePlanSnapshot(snapshot.Info.Current.Plan),
 		Interrupts: encodeInterrupts(snapshot.Interrupts),
 	}
 	for _, block := range snapshot.Transcript {
 		record.Transcript = append(record.Transcript, *encodeBlock(block))
 	}
-	for _, run := range snapshot.Runs {
+	for _, run := range snapshot.Items.Runs {
 		record.Runs = append(record.Runs, encodeRun(run))
 	}
 	return writeJSONLine(w, record)
 }
 
 func encodeSession(session conversation.Session) sessionFrame {
+	model := session.DefaultModel()
 	return sessionFrame{HistoryID: session.HistoryID,
-		ID: session.ID, Title: session.Title, Status: string(session.Status),
-		Provider: session.Provider, Model: session.Model, ReasoningEffort: session.ReasoningEffort,
+		ID: session.ID, Title: session.Title, Status: string(session.Activity),
+		Provider: model.Provider, Model: model.Model, ReasoningEffort: model.ReasoningEffort,
 		Workspace: workspaceFrame{
 			Path: session.Workspace.Path, RepositoryRoot: session.Workspace.RepositoryRoot,
 			Availability: string(session.Workspace.State),
 		},
 		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt, LastActivityAt: session.LastActivityAt,
-		DefaultsVersion: session.DefaultsVersion, DefaultMaxModelCalls: session.DefaultMaxModelCalls,
-		PreferencesVersion: session.PreferencesVersion, Favorite: session.Favorite, Version: session.Version,
-		Unresolved: session.Unresolved,
+		DefaultsVersion: session.Defaults.Version, DefaultMaxModelCalls: session.Defaults.MaxModelCalls,
+		PreferencesVersion: session.Preferences.Version, Favorite: session.Favorite, Version: session.Version,
+		Unresolved: session.Current.Unresolved,
 	}
 }
 
-func writeRunPageJSON(w io.Writer, page conversation.RunPage) error {
-	if err := page.Validate(); err != nil {
-		return fmt.Errorf("render run page: %w", err)
-	}
-	record := runPageRecord{Items: make([]runJSONFrame, 0, len(page.Items)), NextCursor: page.NextCursor}
-	for _, run := range page.Items {
+func writeRunPageJSON(w io.Writer, page protocol.Page[protocol.Run]) error {
+	record := runPageRecord{Items: make([]runJSONFrame, 0, len(page.Data)), NextCursor: page.NextCursor}
+	for _, run := range page.Data {
 		record.Items = append(record.Items, encodeRun(run))
 	}
 	return writeJSONLine(w, record)
 }
 
-func encodeRun(run conversation.Run) runJSONFrame {
+func encodeRun(run protocol.Run) runJSONFrame {
+	var rootID string
+	if run.ParentRunID != "" {
+		rootID = run.RootRunID
+	}
 	encoded := runJSONFrame{
 		ID: run.ID, SessionID: run.SessionID, HistoryID: run.HistoryID,
-		SpawnedByBlockID: run.Lineage.SpawnedByBlockID(),
-		ParentRunID:      run.Lineage.ParentRunID(), RootRunID: run.Lineage.RootRunID(),
-		Provider: run.Provider, Model: run.Model, ReasoningEffort: run.ReasoningEffort,
+		SpawnedByBlockID: run.SpawnedByItemID,
+		ParentRunID:      run.ParentRunID, RootRunID: rootID,
+		Provider: run.Model.Provider, Model: run.Model.Model, ReasoningEffort: run.Model.ReasoningEffort,
 		Status: string(run.Status), Stopping: run.Stopping, Recovering: run.Recovering,
 		CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
-		workJSON: encodeWork(run.Work),
+		workJSON: encodeWork(run),
 	}
 	if run.Status == protocol.RunStatusFinished {
-		encoded.Outcome = new(run.Outcome.Clone())
+		encoded.Outcome = run.Outcome
 	}
 	return encoded
 }

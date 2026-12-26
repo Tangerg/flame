@@ -56,9 +56,9 @@ func (a *app) showDashboard() {
 		model = notConnected(provider)
 	}
 	d := &agentDashboard{
-		theme: b.theme, currentID: b.session.current.ID, workspace: b.session.current.Workspace.Path, model: model,
+		theme: b.theme, currentID: b.session.Info.ID, workspace: b.session.Workspace.Path, model: model,
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
-		openingLabels: make(map[string]string), unsent: b.unsent, waitingRuns: newTranscriptHistory(),
+		openingLabels: make(map[string]string), unsent: b.unsent,
 		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notices: b,
 		editor: composerContent{ctx: a.ctx, validate: a.validateMessageCapabilities},
@@ -79,8 +79,8 @@ func (a *app) showDashboard() {
 			if b.pane.previewID != session.ID || d.activeRunID != runID {
 				return false
 			}
-			return session.ID != d.currentID || a.runs.conversation().RunID() == runID &&
-				a.runs.conversation().Busy() && !a.runs.stopping()
+			return session.ID != d.currentID || a.runs.session.runID() == runID &&
+				a.runs.session.busy() && !a.runs.stopping()
 		}
 		if !active() {
 			return
@@ -103,7 +103,7 @@ func (a *app) showDashboard() {
 // stoppable reports whether the selected agent has a Run that still works or
 // waits. One that already stops needs no second request.
 func (d *agentDashboard) stoppable(session conversation.Session) bool {
-	return d.activeRunID != "" && (session.Status == protocol.SessionStatusRunning || session.Status == protocol.SessionStatusWaiting)
+	return d.activeRunID != "" && (session.Activity == protocol.SessionStatusRunning || session.Activity == protocol.SessionStatusWaiting)
 }
 
 func (b *sessionBrowser) dashboardOpen() bool {

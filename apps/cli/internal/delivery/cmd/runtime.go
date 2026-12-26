@@ -33,15 +33,15 @@ type Runtime interface {
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.View, error)
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
+	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	SettleDeletion(context.Context, string) (bool, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	ListRuns(context.Context, conversation.RunQuery) (conversation.RunPage, error)
+	ListRuns(context.Context, conversation.RunQuery) (protocol.Page[protocol.Run], error)
 	ListRules(context.Context, string) ([]protocol.Rule, error)
 	RemoveRule(context.Context, protocol.RuleTarget) error
 	GetApprovalMode(context.Context) (protocol.Policy, error)

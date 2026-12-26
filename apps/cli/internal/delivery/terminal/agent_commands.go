@@ -155,7 +155,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "delete", Title: "Delete the selected agent"}, func(session conversation.Session, _ string) error {
-			if session.Status != protocol.SessionStatusIdle {
+			if session.Activity != protocol.SessionStatusIdle {
 				return errors.New("wait for the selected agent to become idle")
 			}
 			b.openSessionDelete(session)

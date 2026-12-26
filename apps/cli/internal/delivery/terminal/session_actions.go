@@ -16,7 +16,7 @@ import (
 
 func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 	if strings.TrimSpace(argument) == "retry" {
-		pending, ok := l.workbench.PendingRollback(l.state.current.ID)
+		pending, ok := l.workbench.PendingRollback(l.state.Info.ID)
 		if !ok {
 			return errors.New("no unconfirmed rollback for this session")
 		}
@@ -25,7 +25,7 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 		})
 		return nil
 	}
-	request, err := parseRollbackArgument(l.state.current.ID, argument)
+	request, err := parseRollbackArgument(l.state.Info.ID, argument)
 	if err != nil {
 		return err
 	}
@@ -145,12 +145,12 @@ func (a *app) rollBack(argument string) error {
 type rolledBack struct {
 	// unconfirmed is set when nobody knows whether the rollback took effect.
 	unconfirmed error
-	snapshot    conversation.SessionSnapshot
+	snapshot    conversation.View
 	unread      error
 }
 
 func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.Context) error) {
-	read := l.sessionReader(l.state.current.ID)
+	read := l.sessionReader(l.state.Info.ID)
 	l.runSessionChange(text, editSession, func(ctx context.Context) (rolledBack, error) {
 		err := carryOut(ctx)
 		switch {

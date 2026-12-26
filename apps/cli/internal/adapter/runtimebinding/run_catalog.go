@@ -24,19 +24,19 @@ func (r *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) 
 	return value, nil
 }
 
-func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) (conversation.RunPage, error) {
+func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) (protocol.Page[protocol.Run], error) {
 	pages := pagination.FromCursor(query.Cursor)
 	return r.listRuns(ctx, query, &pages)
 }
 
-func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, pages *pagination.Traversal) (conversation.RunPage, error) {
+func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, pages *pagination.Traversal) (protocol.Page[protocol.Run], error) {
 	query.Cursor = pages.Cursor()
 	if err := query.Validate(); err != nil {
-		return conversation.RunPage{}, err
+		return protocol.Page[protocol.Run]{}, err
 	}
 	if query.IncludeDescendants {
 		if err := r.requireFeature(protocol.FeatureChildRuns); err != nil {
-			return conversation.RunPage{}, err
+			return protocol.Page[protocol.Run]{}, err
 		}
 	}
 	limit := query.PageSize.Rows()
@@ -49,25 +49,25 @@ func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, 
 		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: &limit},
 	})
 	if err != nil {
-		return conversation.RunPage{}, classifyError(err)
+		return protocol.Page[protocol.Run]{}, classifyError(err)
 	}
-	return projectRunPage(page, query, limit, pages)
+	return checkedRunPage(page, query, limit, pages)
 }
 
-func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]conversation.Run, error) {
+func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]protocol.Run, error) {
 	query := conversation.RunQuery{
 		SessionID:          sessionID,
 		IncludeDescendants: r.SupportsFeature(protocol.FeatureChildRuns),
 		PageSize:           conversation.MaximumPageSize(),
 	}
-	var result []conversation.Run
+	var result []protocol.Run
 	var pages pagination.Traversal
 	for {
 		page, err := r.listRuns(ctx, query, &pages)
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, page.Items...)
+		result = append(result, page.Data...)
 		if page.NextCursor == "" {
 			slices.Reverse(result)
 			return result, nil
@@ -75,35 +75,29 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]c
 	}
 }
 
-func projectRunPage(page *protocol.Page[protocol.Run], query conversation.RunQuery, limit int, pages *pagination.Traversal) (conversation.RunPage, error) {
+func checkedRunPage(page *protocol.Page[protocol.Run], query conversation.RunQuery, limit int, pages *pagination.Traversal) (protocol.Page[protocol.Run], error) {
 	if page == nil {
-		return conversation.RunPage{}, runtimeContractViolation("list runs returned a nil page")
+		return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs returned a nil page")
 	}
 	if len(page.Data) > limit {
-		return conversation.RunPage{}, runtimeContractViolation("list runs returned %d rows for limit %d", len(page.Data), limit)
+		return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs returned %d rows for limit %d", len(page.Data), limit)
 	}
 	if err := pages.Advance(page.NextCursor); err != nil {
-		return conversation.RunPage{}, runtimeContractViolation("list runs: %v", err)
+		return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs: %v", err)
 	}
-	projected := conversation.RunPage{Items: make([]conversation.Run, 0, len(page.Data)), NextCursor: page.NextCursor}
-	for _, value := range page.Data {
-		run, err := projectRun(value)
-		if err != nil {
-			return conversation.RunPage{}, runtimeContractViolation("list runs returned an invalid run: %v", err)
-		}
+	for _, run := range page.Data {
 		if query.SessionID != "" && run.SessionID != query.SessionID {
-			return conversation.RunPage{}, runtimeContractViolation("list runs for session %q returned run %q from %q", query.SessionID, run.ID, run.SessionID)
+			return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs for session %q returned run %q from %q", query.SessionID, run.ID, run.SessionID)
 		}
 		if len(query.Statuses) != 0 && !slices.Contains(query.Statuses, run.Status) {
-			return conversation.RunPage{}, runtimeContractViolation("list runs returned run %q with unrequested status %q", run.ID, run.Status)
+			return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs returned run %q with unrequested status %q", run.ID, run.Status)
 		}
-		if !query.IncludeDescendants && !run.Lineage.IsRoot() {
-			return conversation.RunPage{}, runtimeContractViolation("list root runs returned child %q", run.ID)
+		if !query.IncludeDescendants && run.ParentRunID != "" {
+			return protocol.Page[protocol.Run]{}, runtimeContractViolation("list root runs returned child %q", run.ID)
 		}
-		projected.Items = append(projected.Items, run)
 	}
-	if err := projected.Validate(); err != nil {
-		return conversation.RunPage{}, runtimeContractViolation("list runs returned an invalid projection: %v", err)
+	if err := requireUniqueIdentities("list runs", page.Data, func(run protocol.Run) string { return run.ID }); err != nil {
+		return protocol.Page[protocol.Run]{}, err
 	}
-	return projected, nil
+	return *page, nil
 }

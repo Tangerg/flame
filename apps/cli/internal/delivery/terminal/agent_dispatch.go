@@ -42,7 +42,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 			return slot.busy()
 		}
 	}
-	current := target.sessionID == b.session.current.ID
+	current := target.sessionID == b.session.Info.ID
 	if current && b.session.freshness == sessionMissing {
 		return errSessionRequiredForPrompt
 	}
@@ -113,9 +113,9 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 	}
 	delivery := b.deliveries[id]
 	// A change supersedes a pending status read, never an admitted Start.
-	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (conversation.SessionSnapshot, error) {
+	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (conversation.View, error) {
 		return b.runtime.GetSession(ctx, id)
-	}, func(snapshot conversation.SessionSnapshot, err error) {
+	}, func(snapshot conversation.View, err error) {
 		if err != nil {
 			b.pauseDelivery(id, err)
 			return
@@ -123,7 +123,7 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 		latest, _ := snapshot.LatestRun()
 		next, waiting := queue.View(id).Next()
 		switch {
-		case snapshot.Session.Status != protocol.SessionStatusIdle:
+		case snapshot.Info.Activity != protocol.SessionStatusIdle:
 			if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(id)) {
 				delivery.queue.called = ""
 			}
@@ -134,7 +134,7 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 			b.startAgentTurn(id)
 		default:
 			b.restQueue(id)
-			b.awaited([]conversation.Session{snapshot.Session})
+			b.awaited([]conversation.Session{snapshot.Session()})
 		}
 	})
 }

@@ -44,9 +44,8 @@ type sessionBrowser struct {
 	clipboard    program.Clipboard
 	presentation func() blockPresentation
 
-	notices      notices
-	adoptCurrent func(conversation.Session)
-	switchTo     func(string)
+	notices  notices
+	switchTo func(string)
 	// awaited gets the away sessions that have come to wait since the last read.
 	awaited func([]conversation.Session)
 }
@@ -56,7 +55,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 		return
 	}
 	pane := &sessionCenterPane{
-		theme: b.theme, keys: sessionKeys(), currentID: b.session.current.ID, dashboard: dashboard,
+		theme: b.theme, keys: sessionKeys(), currentID: b.session.Info.ID, dashboard: dashboard,
 		queue: b.workbench.Queue(), queueRests: b.queueRests, unsent: b.unsent,
 		untouched: b.untouched, rowsChanged: b.refreshPreview, dismiss: b.dismissCatalog,
 		loadMore: b.loadMoreSessions, toggleFavorite: b.toggleSessionFavorite, rename: b.openSessionRename, delete: b.openSessionDelete,
@@ -85,8 +84,8 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 // terminal starts with. Without a current session, one of them can be its
 // replacement.
 func (b *sessionBrowser) untouched(session conversation.Session) bool {
-	if b.session.freshness == sessionMissing || session.LastRootID != "" || session.Title != "" || session.Favorite || session.Status != protocol.SessionStatusIdle ||
-		session.ID == b.session.current.ID || b.deliveries[session.ID] != nil {
+	if b.session.freshness == sessionMissing || session.LastRootID != "" || session.Title != "" || session.Favorite || session.Activity != protocol.SessionStatusIdle ||
+		session.ID == b.session.Info.ID || b.deliveries[session.ID] != nil {
 		return false
 	}
 	_, drafted := b.workbench.Draft(session.ID)
@@ -96,7 +95,7 @@ func (b *sessionBrowser) untouched(session conversation.Session) bool {
 // unsent is the draft that waits in a session. That of the current one is on
 // the page.
 func (b *sessionBrowser) unsent(id string) authoring.Message {
-	if id == b.session.current.ID {
+	if id == b.session.Info.ID {
 		return authoring.Message{}
 	}
 	draft, _ := b.workbench.Draft(id)
@@ -137,10 +136,10 @@ func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
 		if err != nil {
 			return conversation.Session{}, err
 		}
-		if current.Session.Favorite != session.Favorite {
-			return current.Session, nil
+		if current.Info.Favorite != session.Favorite {
+			return current.Session(), nil
 		}
-		return b.runtime.SetFavorite(ctx, session.ID, current.Session.PreferencesVersion, !session.Favorite)
+		return b.runtime.SetFavorite(ctx, session.ID, current.Info.Preferences.Version, !session.Favorite)
 	}, "change the favorite", nil)
 }
 
@@ -212,7 +211,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 }
 
 func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
-	if session.ID == b.session.current.ID {
+	if session.ID == b.session.Info.ID {
 		b.warn("open another session before you delete this one")
 		return
 	}
@@ -225,7 +224,7 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 
 func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(context.Context) (conversation.Session, error), action string, settled func(error)) bool {
 	started := b.tasks.application(slot, write,
-		func(updated conversation.Session, err error) {
+		func(_ conversation.Session, err error) {
 			if err != nil {
 				if settled != nil {
 					settled(err)
@@ -233,9 +232,6 @@ func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(
 					warnFailed(b, action, err)
 				}
 				return
-			}
-			if updated.ID == b.session.current.ID {
-				b.adoptCurrent(updated)
 			}
 			b.refreshOpenCatalog()
 			if settled != nil {

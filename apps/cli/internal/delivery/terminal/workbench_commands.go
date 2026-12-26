@@ -22,7 +22,7 @@ const (
 )
 
 func (c *promptComposer) moveDraftToHistory(message authoring.Message) error {
-	sessionID := c.session.current.ID
+	sessionID := c.session.Info.ID
 	err := c.commitAuthoring(func() error { return c.workbench.MoveDraftToHistory(sessionID, message) })
 	c.report(workbenchDraft, err)
 	if err == nil {
@@ -46,7 +46,7 @@ func (c *promptComposer) stashPrompt() error {
 	if draft.IsEmpty() {
 		return errors.New("the composer has no prompt to stash")
 	}
-	sessionID := c.session.current.ID
+	sessionID := c.session.Info.ID
 	err = c.commitAuthoring(func() error { return c.workbench.StashDraft(sessionID, draft) })
 	c.report(workbenchDraft, err)
 	if err != nil {
@@ -63,7 +63,7 @@ func (c *promptComposer) toggleStash() error {
 	}
 	var draft workbench.Draft
 	var found bool
-	sessionID := c.session.current.ID
+	sessionID := c.session.Info.ID
 	err := c.commitAuthoring(func() error {
 		var err error
 		draft, found, err = c.workbench.PopStash(sessionID)

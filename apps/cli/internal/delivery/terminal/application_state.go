@@ -1,16 +1,75 @@
 package terminal
 
 import (
+	"slices"
+
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type sessionState struct {
-	current   conversation.Session
+	conversation.View
+	starting  bool
+	cleared   bool
 	context   *sessionContextLease
 	freshness sessionFreshness
 	change    *sessionChange
+}
+
+func (s *sessionState) busy() bool {
+	return s.starting || s.Info.ActiveRootID != ""
+}
+
+func (s *sessionState) waiting() bool {
+	run, _ := s.ActiveRun()
+	return run.Status == protocol.RunStatusWaiting
+}
+
+func (s *sessionState) running() bool {
+	return s.busy() && !s.waiting()
+}
+
+// A prompt in transit has no Run. Clearing the screen hides the previous
+// outcome until the next turn without changing the recorded conversation.
+func (s *sessionState) currentRun() (protocol.Run, bool) {
+	if s.starting || s.cleared {
+		return protocol.Run{}, false
+	}
+	return s.LatestRun()
+}
+
+func (s *sessionState) runID() string {
+	run, _ := s.currentRun()
+	return run.ID
+}
+
+func (s *sessionState) outcome() conversation.Outcome {
+	run, _ := s.currentRun()
+	return conversation.OutcomeOf(run)
+}
+
+func (s *sessionState) steerCondition() string {
+	run, _ := s.ActiveRun()
+	return run.Actions.Steer.Condition
+}
+
+func (s *sessionState) cancelCondition() string {
+	run, _ := s.ActiveRun()
+	return run.Actions.Cancel.Condition
+}
+
+// A new Run starts from the context that the last one left.
+func (s *sessionState) contextTokens() string {
+	if !s.cleared {
+		for _, run := range slices.Backward(s.Items.Runs) {
+			if run.ParentRunID == "" && run.ContextTokens != "" {
+				return run.ContextTokens
+			}
+		}
+	}
+	return ""
 }
 
 type sessionFreshness uint8
@@ -35,7 +94,6 @@ type openingReceipt struct {
 }
 
 type executionState struct {
-	conversation  *conversation.Conversation
 	opening       *openingReceipt
 	pendingCancel *pendingCancellation
 	stopClock     func()
@@ -53,30 +111,28 @@ type queueProgress struct {
 	called authoring.PromptID
 }
 
-func (q queueProgress) due(next authoring.PromptID, latest conversation.Run) bool {
-	return q.called == next || latest.Outcome.Kind == runoutcome.Completed && latest.ID != q.passed
+func (q queueProgress) due(next authoring.PromptID, latest protocol.Run) bool {
+	return q.called == next || conversation.OutcomeOf(latest).Kind == runoutcome.Completed && latest.ID != q.passed
 }
 
-func (e *executionState) advanceQueue() {
-	latest, _ := e.conversation.CurrentRun()
-	e.queue = queueProgress{passed: latest.ID}
+func (r *runs) advanceQueue() {
+	r.execution.queue = queueProgress{passed: r.session.runID()}
 }
 
-// restQueue starts a visit. The prompts behind a Run that is still active go on
-// after it.
-func (e *executionState) restQueue() {
-	e.queue = queueProgress{}
-	if !e.conversation.Busy() {
-		e.advanceQueue()
+// The prompts behind a Run still active when a visit starts go on after it.
+func (r *runs) restQueue() {
+	r.execution.queue = queueProgress{}
+	if !r.session.busy() {
+		r.advanceQueue()
 	}
 }
 
-func (e *executionState) cancelTarget() string {
-	if runID := e.conversation.RunID(); runID != "" {
+func (r *runs) cancelTarget() string {
+	if runID := r.session.runID(); runID != "" {
 		return runID
 	}
-	if e.opening != nil {
-		return e.opening.RunID
+	if r.execution.opening != nil {
+		return r.execution.opening.RunID
 	}
 	return ""
 }
@@ -88,15 +144,15 @@ type promptActions struct {
 // A terminal snapshot can arrive before the watch closes or the session
 // refresh settles. Accept drafts into the queue throughout that interval.
 func (r *runs) promptActions() promptActions {
-	current := r.conversation()
+	current := r.session
 	return promptActions{
 		deferred:   r.runAdmissionBlocked(),
-		active:     current.Busy(),
+		active:     current.busy(),
 		preparing:  r.tasks.operations.Active(inputPreparationOperation),
-		canSteer:   current.SteerCondition() != "",
-		held:       r.session.current.Held(),
+		canSteer:   current.steerCondition() != "",
+		held:       r.session.Session().Held(),
 		due:        r.nextPromptDue(),
-		unanswered: current.Outcome().Unanswered(),
+		unanswered: current.outcome().Unanswered(),
 	}
 }
 

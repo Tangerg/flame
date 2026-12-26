@@ -47,9 +47,9 @@ type Runtime interface {
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
 	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
+	GetSession(context.Context, string) (conversation.View, error)
 	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
-	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
+	ReadSessionRuns(context.Context, string) ([]protocol.Run, error)
 	ReadOpeningPrompts(context.Context, protocol.SessionKey) (map[string]string, error)
 	ListSessionShells(context.Context, string) ([]protocol.Shell, error)
 	FollowSessionShell(context.Context, protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error]
@@ -58,9 +58,9 @@ type Runtime interface {
 	ReadShellCommand(context.Context, protocol.SessionKey, protocol.Shell) (string, error)
 	ReadRunTranscript(context.Context, protocol.SessionKey, string) ([]conversation.Block, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.View, error)
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
+	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
 	ReviewRollback(context.Context, conversation.RollbackTarget) (conversation.RollbackSession, error)

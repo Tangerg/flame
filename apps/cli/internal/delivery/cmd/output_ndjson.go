@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"time"
 
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -15,28 +15,19 @@ import (
 )
 
 type ndjsonRenderer struct {
-	out   io.Writer
-	err   error
-	scope outputRunScope
+	out    io.Writer
+	err    error
+	rootID string
+	roots  map[string]string
 }
 
 func newNDJSONRenderer(w io.Writer) *ndjsonRenderer {
 	return &ndjsonRenderer{out: w}
 }
 
-func (n *ndjsonRenderer) Begin(run conversation.Run, _ authoring.RunOptions) error {
-	if n.err != nil {
-		return n.err
-	}
-	if err := run.Validate(); err != nil {
-		n.err = fmt.Errorf("begin NDJSON: %w", err)
-		return n.err
-	}
-	if err := n.scope.bind(run); err != nil {
-		n.err = fmt.Errorf("begin NDJSON: %w", err)
-		return n.err
-	}
-	return nil
+func (n *ndjsonRenderer) Begin(opened runworkflow.Admission, _ authoring.RunOptions) error {
+	n.rootID = opened.RootRunID
+	return n.err
 }
 
 type recordType string
@@ -58,7 +49,7 @@ type eventRecord struct {
 	Runs        []runJSONFrame         `json:"runs,omitzero"`
 	Plan        []planFrame            `json:"plan,omitzero"`
 	Interrupts  []interruptJSON        `json:"requests,omitzero"`
-	Outcome     *conversation.Outcome  `json:"outcome,omitzero"`
+	Outcome     *protocol.Outcome      `json:"outcome,omitzero"`
 	Preview     *protocol.PreviewDelta `json:"preview,omitzero"`
 	End         *protocol.PreviewEnd   `json:"previewEnd,omitzero"`
 	workJSON
@@ -154,20 +145,8 @@ type workJSON struct {
 	Usage         *protocol.UsageSummary `json:"usage,omitzero"`
 }
 
-func (n *ndjsonRenderer) restoreScope(snapshot conversation.SessionSnapshot) (conversation.Run, error) {
-	if err := snapshot.Validate(); err != nil {
-		return conversation.Run{}, err
-	}
-	target, err := resolveSnapshotRun(snapshot, n.scope.rootID)
-	if err != nil {
-		return conversation.Run{}, err
-	}
-	return target, n.scope.restore(snapshot, target.ID)
-}
-
 func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
-
-	if update.Preview != nil && n.scope.contains(update.Preview.RunID) {
+	if update.Preview != nil && n.roots[update.Preview.RunID] == n.rootID {
 		n.err = writeJSONLine(n.out, eventRecord{Type: "session.preview", Preview: update.Preview})
 		return n.err
 	}
@@ -182,45 +161,46 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	if n.err != nil {
 		return n.err
 	}
-	target, err := n.restoreScope(snapshot)
+	target, err := resolveSnapshotRun(snapshot, n.rootID)
 	if err != nil {
 		n.err = fmt.Errorf("render NDJSON snapshot: %w", err)
 		return n.err
 	}
+	n.roots = snapshot.Roots()
 	frame := eventRecord{
-		Type: recordRunSnapshot, RunID: target.ID, SessionID: snapshot.Session.ID, Status: string(target.Status),
-		Stopping: target.Stopping, Recovering: target.Recovering, workJSON: encodeWork(target.Work),
+		Type: recordRunSnapshot, RunID: target.ID, SessionID: snapshot.Info.ID, Status: string(target.Status),
+		Stopping: target.Stopping, Recovering: target.Recovering, workJSON: encodeWork(target),
 		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
-		Runs:       make([]runJSONFrame, 0, len(snapshot.Runs)),
+		Runs:       make([]runJSONFrame, 0, len(snapshot.Items.Runs)),
 	}
-	for _, run := range snapshot.Runs {
-		if run.ID == target.ID || run.Lineage.RootRunID() == target.ID {
+	for _, run := range snapshot.Items.Runs {
+		if run.RootRunID == target.ID {
 			frame.Runs = append(frame.Runs, encodeRun(run))
 		}
 	}
 	for _, block := range snapshot.Transcript {
-		if n.scope.contains(block.RunID) {
+		if n.roots[block.RunID] == n.rootID {
 			frame.Transcript = append(frame.Transcript, *encodeBlock(block))
 		}
 	}
 	if latest, ok := snapshot.LatestRun(); ok && latest.ID == target.ID {
-		if snapshot.Plan != nil {
-			frame.PlanVersion, frame.Plan = snapshot.Plan.Version, encodePlan(snapshot.Plan.Steps)
+		if snapshot.Info.Current.Plan != nil {
+			frame.PlanVersion, frame.Plan = snapshot.Info.Current.Plan.Version, encodePlan(snapshot.Info.Current.Plan.Steps)
 		}
 	}
 	if target.Status == protocol.RunStatusWaiting {
 		frame.Interrupts = encodeInterrupts(snapshot.Interrupts)
 	}
 	if target.Status == protocol.RunStatusFinished {
-		frame.Outcome = new(target.Outcome.Clone())
+		frame.Outcome = target.Outcome
 	}
 	n.err = writeJSONLine(n.out, frame)
 	return n.err
 }
 
-func encodeWork(work conversation.Work) workJSON {
+func encodeWork(work protocol.Run) workJSON {
 	return workJSON{
-		ActiveMS:      strconv.FormatInt(work.ActiveDuration.Milliseconds(), 10),
+		ActiveMS:      work.ActiveMS,
 		ContextTokens: work.ContextTokens, Usage: &work.Usage,
 	}
 }

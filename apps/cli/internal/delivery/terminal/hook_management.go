@@ -12,7 +12,7 @@ type hookScreens struct {
 }
 
 func (h *hookScreens) PrepareHookTrust(trusted bool) error {
-	workspaceID := h.session.current.Workspace.ID
+	workspaceID := h.session.Workspace.ID
 	if !h.tasks.announcing(h, "reading the trust in the repository's hooks").session(hookOperation,
 		func(ctx context.Context) (workspace.RepositoryHookTrust, error) {
 			return h.service.RepositoryTrust(ctx, workspaceID)

@@ -22,7 +22,7 @@ const (
 func (a *app) followRuntimeChanges() {
 	a.operations.Cancel(gitReadOperation)
 	a.header.SetWorkspaceChanges(nil)
-	active := a.lifecycle.state.current.Workspace
+	active := a.lifecycle.state.Workspace
 	a.followCatalog(runtimeCatalog, a.observedRuntimeTopics(), active)
 	var workspaceID string
 	if active.State == protocol.WorkspaceReady {
@@ -46,7 +46,7 @@ func (a *app) followCatalog(name string, topics []protocol.Topic, active workspa
 	a.operations.Go(runtimeChangesOperation.forTarget(name), func(ctx context.Context, lease *operationLease) {
 		deliver := func(apply func()) error {
 			return a.tasks.deliver(ctx, func() {
-				if a.operations.Current(lease) && !a.closed && a.lifecycle.state.current.Workspace == active {
+				if a.operations.Current(lease) && !a.closed && a.lifecycle.state.Workspace == active {
 					apply()
 				}
 			})
@@ -87,7 +87,7 @@ func (a *app) refreshWorkspaceChanges(active workspace.Workspace) {
 	a.tasks.application(gitReadOperation,
 		retry.UntilReached(func(ctx context.Context) ([]workspace.Change, error) { return a.runtime.Changes(ctx, active.Path) }),
 		func(changes []workspace.Change, err error) {
-			if a.closed || a.lifecycle.state.current.Workspace != active {
+			if a.closed || a.lifecycle.state.Workspace != active {
 				return
 			}
 			if err != nil {

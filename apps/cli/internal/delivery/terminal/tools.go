@@ -131,7 +131,7 @@ func (t *toolScreens) ShowTools(argument string) {
 	if name != "" {
 		subject = "the tools for " + name
 	}
-	workspaceID := t.session.current.Workspace.ID
+	workspaceID := t.session.Workspace.ID
 	t.reader.show(&readerQuery{
 		subject: subject, follows: followsTopic(protocol.TopicTools, protocol.TopicMCP, protocol.TopicPlugins, protocol.TopicBackends),
 		read: func(ctx context.Context) (readerDocument, error) {
@@ -265,7 +265,7 @@ func (t *toolScreens) switchTool(name string, enabled bool) error {
 	if enabled {
 		change = wording{doing: "enabling ", done: "enabled ", do: "enable "}
 	}
-	workspaceID := t.session.current.Workspace.ID
+	workspaceID := t.session.Workspace.ID
 	started := t.tasks.announcing(t, change.doing+name).admissionMutation(toolSwitchOperation,
 		func(ctx context.Context) (protocol.Tool, error) {
 			tool, err := t.find(ctx, workspaceID, name)
@@ -292,7 +292,7 @@ func (t *toolScreens) switchTool(name string, enabled bool) error {
 }
 
 func (t *toolScreens) decideAlways(name string, decision protocol.ApprovalRuleDecision) error {
-	workspaceID := t.session.current.Workspace.ID
+	workspaceID := t.session.Workspace.ID
 	started := t.tasks.session(approvalRuleOperation,
 		func(ctx context.Context) (protocol.PutRuleRequest, error) {
 			tool, err := t.find(ctx, workspaceID, name)
@@ -337,7 +337,7 @@ func (t *toolScreens) InvokeDiagnosticTool(argument string) error {
 	if !arguments.IsValid() || arguments.Kind() != jsontext.KindBeginObject {
 		return errors.New("the arguments must be a JSON object")
 	}
-	bound := t.session.current.Workspace
+	bound := t.session.Workspace
 	type inspection struct {
 		tool   protocol.Tool
 		result protocol.Diagnostic

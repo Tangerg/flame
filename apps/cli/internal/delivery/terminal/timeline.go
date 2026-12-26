@@ -26,7 +26,7 @@ const goalRoundLabel = "Goal round"
 const forkTitleColumns = 60
 
 type timelineEntry struct {
-	Run    conversation.Run
+	Run    protocol.Run
 	Prompt string
 	// Previous is the root before this one, or empty for the first.
 	Previous string
@@ -49,25 +49,25 @@ func (e timelineEntry) label(glyphs kit.Glyphs) string {
 
 func (e timelineEntry) detail() string {
 	age := compactRelativeAge(e.Run.CreatedAt)
-	if e.Run.Outcome.Kind == runoutcome.Completed {
+	if conversation.OutcomeOf(e.Run).Kind == runoutcome.Completed {
 		return age
 	}
-	return cmp.Or(conversation.Ending(e.Run.Outcome.Kind), string(e.Run.Status)) + format.Separator + age
+	return cmp.Or(conversation.Ending(conversation.OutcomeOf(e.Run).Kind), string(e.Run.Status)) + format.Separator + age
 }
 
-func buildTimelineEntries(runs []conversation.Run, prompts map[string]string) []timelineEntry {
-	children := make(map[string][]conversation.Run)
-	var roots []conversation.Run
+func buildTimelineEntries(runs []protocol.Run, prompts map[string]string) []timelineEntry {
+	children := make(map[string][]protocol.Run)
+	var roots []protocol.Run
 	for _, run := range runs {
-		if run.Lineage.IsRoot() {
+		if run.ParentRunID == "" {
 			roots = append(roots, run)
 		} else {
-			children[run.Lineage.ParentRunID()] = append(children[run.Lineage.ParentRunID()], run)
+			children[run.ParentRunID] = append(children[run.ParentRunID], run)
 		}
 	}
 	entries := make([]timelineEntry, 0, len(runs))
 	for i, root := range slices.Backward(roots) {
-		entry := timelineEntry{Run: root.Clone(), Prompt: prompts[root.ID]}
+		entry := timelineEntry{Run: root, Prompt: prompts[root.ID]}
 		if i > 0 {
 			entry.Previous = roots[i-1].ID
 		}
@@ -77,9 +77,9 @@ func buildTimelineEntries(runs []conversation.Run, prompts map[string]string) []
 	return entries
 }
 
-func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]conversation.Run, parentID string, depth int) {
+func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]protocol.Run, parentID string, depth int) {
 	for _, child := range children[parentID] {
-		*entries = append(*entries, timelineEntry{Run: child.Clone(), Depth: depth})
+		*entries = append(*entries, timelineEntry{Run: child, Depth: depth})
 		appendTimelineDescendants(entries, children, child.ID, depth+1)
 	}
 }
@@ -87,7 +87,7 @@ func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]c
 type timelineDialog struct {
 	*pickerDialog[timelineEntry]
 	keys    keymap.Map
-	runs    []conversation.Run
+	runs    []protocol.Run
 	prompts map[string]string
 	live    bool
 }
@@ -136,7 +136,7 @@ func (t *timelineDialog) show(history timelineHistory, live bool) {
 	t.pickerDialog.show(buildTimelineEntries(t.runs, t.prompts))
 }
 
-func (t *timelineDialog) refresh(runs []conversation.Run, turns []turnChoice, live bool) {
+func (t *timelineDialog) refresh(runs []protocol.Run, turns []turnChoice, live bool) {
 	positions := make(map[string]int, len(t.runs))
 	for position, run := range t.runs {
 		positions[run.ID] = position
@@ -181,7 +181,7 @@ func (a *app) buildTimeline() {
 }
 
 type timelineHistory struct {
-	runs    []conversation.Run
+	runs    []protocol.Run
 	prompts map[string]string
 }
 
@@ -190,7 +190,7 @@ func (a *app) ShowTimeline() {
 }
 
 func (a *app) readTimeline(show func(timelineHistory)) {
-	key := a.lifecycle.state.current.Key()
+	key := a.lifecycle.state.Info.Key()
 	if !a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (timelineHistory, error) {
 			runs, err := a.runtime.ReadSessionRuns(ctx, key.SessionID)
@@ -220,7 +220,7 @@ func (a *app) refreshOpenTimeline() {
 	if !a.timeline.dialog.Open() {
 		return
 	}
-	a.timeline.refresh(a.runs.conversation().Runs(), a.transcript.turns(), a.runs.blocksAdmission())
+	a.timeline.refresh(a.runs.session.Items.Runs, a.transcript.turns(), a.runs.blocksAdmission())
 }
 
 const shortIdentityLength = 12

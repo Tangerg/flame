@@ -1,27 +1,16 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func resolveSnapshotRun(snapshot conversation.SessionSnapshot, runID string) (conversation.Run, error) {
-	if runID == "" {
-		latest, ok := snapshot.LatestRun()
-		if !ok {
-			return conversation.Run{}, errors.New("snapshot has no run")
-		}
-		return latest, nil
-	}
-	if err := protocol.ValidateRunID(runID); err != nil {
-		return conversation.Run{}, fmt.Errorf("snapshot run: %w", err)
-	}
+func resolveSnapshotRun(snapshot conversation.View, runID string) (protocol.Run, error) {
 	run, ok := snapshot.RunByID(runID)
 	if !ok {
-		return conversation.Run{}, fmt.Errorf("snapshot does not contain run %s", runID)
+		return protocol.Run{}, fmt.Errorf("snapshot does not contain run %s", runID)
 	}
 	return run, nil
 }

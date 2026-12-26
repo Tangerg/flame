@@ -42,7 +42,11 @@ func (t *transcriptView) echoPrompt(message authoring.Message) {
 	t.echoed = true
 }
 
-func (t *transcriptView) endTurn(run conversation.Run) {
+func (t *transcriptView) endTurn(runID string) {
+	run := t.history[runID]
+	if run == nil {
+		return
+	}
 	if block := newOutcomeBlock(t.blockPresentation, run); block != nil {
 		t.sealToolGroup()
 		t.place(t.newEntry(block, entryOrigin{run: run.ID, block: outcomeOrigin}), settledEntry)
@@ -138,8 +142,6 @@ func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, cal
 	}
 	return ""
 }
-
-func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }
 
 func (t *transcriptView) liveEntry() *transcriptEntry {
 	var latest base.BlockID

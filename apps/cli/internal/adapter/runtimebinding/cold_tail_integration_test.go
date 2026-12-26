@@ -91,12 +91,10 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	}) {
 		t.Fatalf("the snapshot did not cut through the transient preview: %+v", recovered.Snapshot)
 	}
-	projection := conversation.New()
-	if err := projection.RestoreSnapshot(recovered.Snapshot); err != nil {
-		t.Fatal(err)
-	}
+	root, _ := recovered.Snapshot.ActiveRun()
 	close(allowNested)
 	var observedPrefix string
+	var completed []conversation.Block
 	nestedStarted := false
 	for event, err := range recovered.Updates {
 		if err != nil {
@@ -114,16 +112,15 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 		if event.Snapshot == nil {
 			continue
 		}
-		if err := projection.RestoreSnapshot(*event.Snapshot); err != nil {
-			t.Fatal(err)
-		}
-		for _, run := range event.Snapshot.Runs {
-			if !run.Lineage.IsRoot() && run.Lineage.ParentRunID() != rootRunID && !nestedStarted {
+		root, _ = event.Snapshot.RunByID(rootRunID)
+		for _, run := range event.Snapshot.Items.Runs {
+			if run.ParentRunID != "" && run.ParentRunID != rootRunID && !nestedStarted {
 				nestedStarted = true
 				close(allowPreviewTail)
 			}
 		}
-		if projection.Phase() == conversation.Idle {
+		if root.Status == protocol.RunStatusFinished {
+			completed = event.Snapshot.Transcript
 			break
 		}
 
@@ -131,8 +128,8 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	if observedPrefix != coldTailFirstText+coldTailSecondText {
 		t.Fatalf("recovered preview lost its prefix or continuation: %q", observedPrefix)
 	}
-	if !nestedStarted || projection.Outcome().Kind != runoutcome.Completed {
-		t.Fatalf("nestedStarted=%t, root=%+v", nestedStarted, projection.Outcome())
+	if !nestedStarted || conversation.OutcomeOf(root).Kind != runoutcome.Completed {
+		t.Fatalf("nestedStarted=%t, root=%+v", nestedStarted, conversation.OutcomeOf(root))
 	}
 	for {
 		event, err, ok := next()
@@ -149,7 +146,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 			break
 		}
 	}
-	if !slices.ContainsFunc(projection.Blocks(), func(block conversation.Block) bool {
+	if !slices.ContainsFunc(completed, func(block conversation.Block) bool {
 		return block.RunID == previewRun && block.ID == previewBlock && block.Text == coldTailFirstText+coldTailSecondText
 	}) {
 		t.Fatal("original completed child preview is missing")

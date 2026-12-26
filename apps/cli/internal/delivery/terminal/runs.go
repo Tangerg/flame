@@ -2,12 +2,12 @@ package terminal
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/term"
 )
 
@@ -20,7 +20,7 @@ type runLink interface {
 type runSession interface {
 	supersedeSessionRefresh()
 	refreshInvalidatedSession(sessionRefresh)
-	reconcileRunSnapshot(snapshot conversation.SessionSnapshot, previews *transcriptView, ended string) error
+	reconcileRunSnapshot(snapshot conversation.View, previews *transcriptView, ended string) error
 	presentRecorded()
 }
 
@@ -47,32 +47,24 @@ type runs struct {
 	composer    *promptComposer
 }
 
-func (r *runs) conversation() *conversation.Conversation { return r.execution.conversation }
-
-func (r *runs) observing() bool { return r.execution.conversation.Busy() || r.following() }
+func (r *runs) observing() bool { return r.session.busy() || r.following() }
 
 func (r *runs) blocksAdmission() bool { return r.observing() || r.execution.pendingCancel != nil }
 
 func (r *runs) following() bool { return r.tasks.operations.Active(streamOperation) }
-
-func (r *runs) restoreSnapshot(snapshot conversation.SessionSnapshot) error {
-	return r.execution.conversation.RestoreSnapshot(snapshot)
-}
-
-func (r *runs) clearPresentation() { r.execution.conversation.ClearPresentation() }
 
 func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 
 // stopUnconfirmed reports a stop that the Runtime has not answered, even for a
 // prompt that is not a Run yet.
 func (r *runs) stopUnconfirmed() bool {
-	start, sent := r.queue.PendingStart(r.session.current.ID)
+	start, sent := r.queue.PendingStart(r.session.Info.ID)
 	return r.cancelPending() || sent && start.Cancellation != nil
 }
 
 // stopping reports a Run that a stop is about to end, whoever asked for it.
 func (r *runs) stopping() bool {
-	current, _ := r.conversation().CurrentRun()
+	current, _ := r.session.currentRun()
 	return current.Stopping || r.stopUnconfirmed()
 }
 
@@ -83,12 +75,7 @@ func (r *runs) preparingSteer() bool {
 }
 
 func (r *runs) stoppable() bool {
-	return r.execution.conversation.Busy() || r.tasks.operations.Active(inputPreparationOperation)
-}
-
-func (r *runs) adoptProjection(conversation *conversation.Conversation) {
-	r.execution.conversation = conversation
-	r.releaseObservedOpening()
+	return r.session.busy() || r.tasks.operations.Active(inputPreparationOperation)
 }
 
 // The start receipt is the only cancellation target between queue retirement
@@ -98,17 +85,12 @@ func (r *runs) releaseObservedOpening() {
 	if opening == nil {
 		return
 	}
-	if current := r.execution.conversation; current.Busy() && current.RunID() == "" {
+	if r.session.starting {
 		return
 	}
-	if start, sent := r.queue.PendingStart(r.session.current.ID); !sent || start.Prompt.ID != opening.Prompt {
+	if start, sent := r.queue.PendingStart(r.session.Info.ID); !sent || start.Prompt.ID != opening.Prompt {
 		r.execution.opening = nil
 	}
-}
-
-func (r *runs) switchProjection(conversation *conversation.Conversation) {
-	r.execution.opening = nil
-	r.adoptProjection(conversation)
 }
 
 func (r *runs) stopClock() {
@@ -146,7 +128,7 @@ func (r *runs) planShutdown(stageable bool) runShutdown {
 	if pending := r.execution.pendingCancel; pending != nil {
 		return runShutdown{owes: shutdownCancelsRun, cancellation: *pending}
 	}
-	if start, sent := r.queue.PendingStart(r.session.current.ID); stageable && sent && start.Cancellation != nil {
+	if start, sent := r.queue.PendingStart(r.session.Info.ID); stageable && sent && start.Cancellation != nil {
 		return runShutdown{owes: shutdownCancelsStart, pendingStart: start}
 	}
 	return runShutdown{}
@@ -171,34 +153,26 @@ func unconfirmedStop(err error) error {
 	return fmt.Errorf("the run may still be working, its stop is not confirmed: %w", err)
 }
 
-func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
-	switch r.execution.conversation.Phase() {
-	case conversation.Waiting:
+func (r *runs) resumeRestored() {
+	switch {
+	case r.session.waiting():
 		r.awaitAnswers()
-	case conversation.Running:
-		active, ok := snapshot.ActiveRun()
-		if !ok {
-			r.fail(errors.New("session snapshot has a running conversation without an active run"))
+	case r.session.running():
+		active, _ := r.session.ActiveRun()
+		duration, err := conversation.ActiveDuration(active)
+		if err != nil {
+			r.fail(err)
 			return
 		}
-		r.execution.clock.start(active.Work.ActiveDuration, time.Now())
-		r.showRecoveredRunStatus(statusWorking, active)
+		r.execution.clock.start(duration, time.Now())
+		r.status.active(runActivity(active, statusWorking))
 		r.followRecoveredSession()
-	case conversation.Idle:
-		if r.execution.conversation.Outcome().Kind != "" {
-			r.settleCurrentRunStatus()
-		}
-	default:
-		r.fail(errors.New("session snapshot has an unknown conversation phase"))
+	case r.session.outcome().Kind != "":
+		r.status.settled()
 	}
 }
 
-func (r *runs) showRecoveredRunStatus(label string, run conversation.Run) {
-	r.status.observeRun(run)
-	r.status.active(runActivity(run, label))
-}
-
-func runActivity(run conversation.Run, label string) string {
+func runActivity(run protocol.Run, label string) string {
 	if run.Stopping {
 		return statusStopping
 	}

@@ -17,7 +17,6 @@ type goalScreens struct {
 	screenHost
 	service Goals
 	options *authoring.RunOptions
-	header  *sessionHeader
 }
 
 func (g *goalScreens) ShowGoal() {
@@ -25,7 +24,7 @@ func (g *goalScreens) ShowGoal() {
 }
 
 func (g *goalScreens) goalReaderQuery() *readerQuery {
-	key := g.session.current.Key()
+	key := g.session.Info.Key()
 	return &readerQuery{
 		subject: "the goal",
 		follows: func(event protocol.CatalogEvent) bool { return goalInvalidationAffectsSession(event, key.SessionID) },
@@ -105,7 +104,7 @@ func goalReason(reason protocol.GoalReason) string {
 }
 
 func (g *goalScreens) StartGoal(objective string) error {
-	start := protocol.StartGoalRequest{SessionKey: g.session.current.Key(), Objective: objective}
+	start := protocol.StartGoalRequest{SessionKey: g.session.Info.Key(), Objective: objective}
 	if g.options.Model != "" {
 		start.Model = &protocol.SessionModel{Provider: g.options.Provider, Model: g.options.Model, ReasoningEffort: g.options.ReasoningEffort}
 	}
@@ -147,10 +146,7 @@ func (g *goalScreens) StopGoal() error {
 var errNoGoal = errors.New("this session has no goal")
 
 func (g *goalScreens) shown() *protocol.Goal {
-	if goal := g.header.goal; goal != nil && goal.SessionKey == g.session.current.Key() {
-		return goal
-	}
-	return nil
+	return g.session.Info.Current.Goal
 }
 
 func (g *goalScreens) changeShownGoal(text wording, change func(context.Context, protocol.GoalTarget) error) error {

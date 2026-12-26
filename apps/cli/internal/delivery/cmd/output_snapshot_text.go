@@ -1,31 +1,24 @@
 package cmd
 
 import (
-	"fmt"
 	"io"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
-func writeSessionTranscript(w io.Writer, snapshot conversation.SessionSnapshot) error {
-	if err := snapshot.Validate(); err != nil {
-		return fmt.Errorf("render session transcript: %w", err)
-	}
+func writeSessionTranscript(w io.Writer, snapshot conversation.View) error {
 	renderer := newTextRenderer(w)
-	renderer.scope.ensureMembers()
-	for _, run := range snapshot.Runs {
-		renderer.scope.members[run.ID] = run.Lineage
-	}
+	roots := snapshot.Roots()
 	transcript := conversation.Readable(snapshot.Transcript)
 	for i, block := range transcript {
-		renderer.finish(block)
-		turn := renderer.scope.rootOf(block)
-		if i+1 < len(transcript) && renderer.scope.rootOf(transcript[i+1]) == turn {
+		turn := roots[block.RunID]
+		renderer.finish(block, turn != block.RunID)
+		if i+1 < len(transcript) && roots[transcript[i+1].RunID] == turn {
 			continue
 		}
-		if run, known := snapshot.RunByID(turn); known && run.Outcome.Unanswered() {
+		if run, known := snapshot.RunByID(turn); known && conversation.OutcomeOf(run).Unanswered() {
 			renderer.blank()
-			renderer.block("! ", "run "+run.Outcome.String())
+			renderer.block("! ", "run "+conversation.OutcomeOf(run).String())
 		}
 	}
 	for _, interrupt := range snapshot.Interrupts {

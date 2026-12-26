@@ -95,7 +95,7 @@ func startApp(
 	results []extensions.LifecycleResult,
 	prompts *workbench.Queue,
 ) (*app, error) {
-	selected := prepared.opened.snapshot.Session
+	selected := prepared.opened.snapshot.Session()
 	activated, err := prepared.workbench.ActivateSession(workbench.SessionActivation{
 		SessionID: selected.ID, WorkspacePath: selected.Workspace.Path,
 		InitialDraft: flameauthoring.Message{Text: cfg.InitialPrompt},

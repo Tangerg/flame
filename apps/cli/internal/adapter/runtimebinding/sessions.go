@@ -89,15 +89,7 @@ func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page
 }
 
 func projectSessionCard(value protocol.SessionCard, bound workspace.Workspace) conversation.Session {
-	session := conversation.Session{
-		ID: value.ID, Title: value.Title, Status: value.Activity, HistoryID: value.HistoryID, LastRootID: value.LastRootID,
-		Workspace: bound, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, LastActivityAt: value.LastActivityAt,
-		Favorite: value.Favorite, Version: value.Version,
-	}
-	if value.LastRootOutcome != nil {
-		session.LastRootOutcome = value.LastRootOutcome.Kind
-	}
-	return session
+	return conversation.Session{SessionInfo: protocol.SessionInfo{SessionCard: value}, Workspace: bound}
 }
 
 func (r *Connection) projectSession(ctx context.Context, value protocol.SessionInfo) (conversation.Session, error) {
@@ -105,19 +97,7 @@ func (r *Connection) projectSession(ctx context.Context, value protocol.SessionI
 	if err != nil {
 		return conversation.Session{}, err
 	}
-	return projectSessionInfo(value, bound), nil
-}
-
-func projectSessionInfo(value protocol.SessionInfo, bound workspace.Workspace) conversation.Session {
-	session := projectSessionCard(value.SessionCard, bound)
-	session.Start, session.Unresolved = value.Current.Start, value.Current.Unresolved
-	session.DefaultsVersion = value.Defaults.Version
-	session.DefaultMaxModelCalls = value.Defaults.MaxModelCalls
-	session.PreferencesVersion = value.Preferences.Version
-	if model := value.Defaults.Model; model != nil {
-		session.Provider, session.Model, session.ReasoningEffort = model.Provider, model.Model, model.ReasoningEffort
-	}
-	return session
+	return conversation.Session{SessionInfo: value, Workspace: bound}, nil
 }
 
 func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {
@@ -154,26 +134,26 @@ func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string,
 
 // AcknowledgeEffects lets the Session go on without knowing what its unresolved
 // actions did.
-func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) (conversation.Session, error) {
+func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) (conversation.View, error) {
 	request := protocol.AcknowledgeEffectsRequest{SessionKey: session.Key()}
-	for _, effect := range session.Unresolved {
+	for _, effect := range session.Current.Unresolved {
 		request.EffectIDs = append(request.EffectIDs, effect.ID)
 	}
 	if _, err := r.submit(ctx, "sessions.acknowledgeEffects", request, r.client.AcknowledgeEffects); err != nil {
-		return conversation.Session{}, err
+		return conversation.View{}, err
 	}
-	return r.refreshSession(ctx, session.ID, "acknowledgement")
+	return r.GetSession(ctx, session.ID)
 }
 
-func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.Session, error) {
+func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.View, error) {
 	saved, err := r.change(ctx, "sessions.setDefaults", request.SessionID, request, r.client.SetSessionDefaults)
 	if err != nil {
-		return conversation.Session{}, err
+		return conversation.View{}, err
 	}
 	if saved == nil || saved.Version == "" {
-		return conversation.Session{}, runtimeContractViolation("session defaults have no version")
+		return conversation.View{}, runtimeContractViolation("session defaults have no version")
 	}
-	return r.refreshSession(ctx, request.SessionID, "defaults")
+	return r.GetSession(ctx, request.SessionID)
 }
 
 func (r *Connection) refreshSession(ctx context.Context, sessionID, change string) (conversation.Session, error) {

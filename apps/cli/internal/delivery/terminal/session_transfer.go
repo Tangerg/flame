@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 	"strings"
@@ -22,8 +23,8 @@ func availableWithSessionTransfer(a *app) extensions.CommandAvailability {
 }
 
 func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() bool) error {
-	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
-	workspaceID := l.state.current.Workspace.ID
+	workspace := authoringDirectory(l.localDirectory, l.state.Workspace.Path)
+	workspaceID := l.state.Workspace.ID
 	started := l.tasks.announcing(l.status, "checking the session archive").session(sessionOutputOperation,
 		func(ctx context.Context) (session.ImportChoices, error) {
 			artifact, err := sessionartifact.Store{}.Load(ctx, workspace, path)
@@ -42,7 +43,7 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 				return
 			}
 			current := prepared.Current
-			title := displayTitle(conversation.Session{ID: current.SessionID, Title: prepared.Title})
+			title := cmp.Or(statusLineText(prepared.Title), "Untitled")
 			detail := title + "\n" + countedNoun(prepared.Turns, "turn") + format.Separator + "exported " + format.Ago(prepared.ExportedAt)
 			var actions []confirmAction
 			for _, original := range prepared.Originals {
@@ -86,9 +87,9 @@ func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) 
 	if err != nil {
 		return err
 	}
-	key := protocol.SessionKey{SessionID: l.state.current.ID, HistoryID: l.state.current.HistoryID}
-	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
-	title := l.state.current.Title
+	key := protocol.SessionKey{SessionID: l.state.Info.ID, HistoryID: l.state.Info.HistoryID}
+	workspace := authoringDirectory(l.localDirectory, l.state.Workspace.Path)
+	title := l.state.Info.Title
 	started := l.tasks.application(sessionOutputOperation,
 		func(ctx context.Context) (session.Document, error) {
 			return l.runtime.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: key, Format: format})

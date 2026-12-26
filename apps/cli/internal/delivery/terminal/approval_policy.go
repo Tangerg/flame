@@ -107,7 +107,7 @@ func (p *approvalScreens) changeSession() {
 }
 
 func (p *approvalScreens) refresh() {
-	sessionID := p.session.current.ID
+	sessionID := p.session.Info.ID
 	p.tasks.application(approvalModeReadOperation,
 		retry.UntilReached(func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, p.service, sessionID) }),
 		func(result approvalModes, err error) {
@@ -233,7 +233,7 @@ func (p *approvalScreens) confirmPlanMode(enabled bool) {
 		action = "Leave Plan"
 		detail = "It follows the default approval mode again, " + approvalModeTitle(p.current.defaults.Mode) + ". This starts no work and leaves the saved plan unchanged."
 	}
-	request := protocol.SetPlanModeRequest{SessionID: p.session.current.ID, Version: p.current.session.Version, Enabled: enabled}
+	request := protocol.SetPlanModeRequest{SessionID: p.session.Info.ID, Version: p.current.session.Version, Enabled: enabled}
 	p.confirm(action+" for this session only?", action, detail, func() {
 		if err := p.setPlanMode(request, nil); err != nil {
 			p.warn(err.Error())
@@ -242,7 +242,7 @@ func (p *approvalScreens) confirmPlanMode(enabled bool) {
 }
 
 func (p *approvalScreens) setPlanMode(request protocol.SetPlanModeRequest, after func()) error {
-	if p.session.current.ID != request.SessionID {
+	if p.session.Info.ID != request.SessionID {
 		return errors.New("session changed, reopen the approval modes")
 	}
 	if !p.tasks.sessionSettlement(approvalModeOperation,
@@ -273,7 +273,7 @@ func (a *app) enterPlan(description string) error {
 		return err
 	}
 	description = strings.TrimSpace(description)
-	request := protocol.SetPlanModeRequest{SessionID: a.lifecycle.state.current.ID, Version: a.screens.approvals.current.session.Version, Enabled: true}
+	request := protocol.SetPlanModeRequest{SessionID: a.lifecycle.state.Info.ID, Version: a.screens.approvals.current.session.Version, Enabled: true}
 	return a.screens.approvals.setPlanMode(request, func() {
 		current, err := a.composer.message()
 		if err != nil || !current.Equal(draft) {
@@ -333,7 +333,7 @@ func ruleEffect(rule protocol.Rule) string {
 
 func (p *approvalScreens) ShowRules(identity string) error {
 	identity = strings.TrimSpace(identity)
-	sessionID := p.session.current.ID
+	sessionID := p.session.Info.ID
 	if !p.tasks.announcing(p, "loading the approval rules").session(approvalRuleOperation,
 		func(ctx context.Context) ([]protocol.Rule, error) { return p.service.ListRules(ctx, sessionID) },
 		func(rules []protocol.Rule, err error) {
@@ -371,7 +371,7 @@ func (p *approvalScreens) confirmForget(rule protocol.Rule) {
 }
 
 func (p *approvalScreens) deleteApprovalRule(rule protocol.RuleTarget) {
-	sessionID := p.session.current.ID
+	sessionID := p.session.Info.ID
 	if !p.tasks.announcing(p, "forgetting the rule").admissionMutation(approvalRuleOperation,
 		func(ctx context.Context) (struct{}, error) {
 			return struct{}{}, p.service.RemoveRule(ctx, rule)
@@ -381,7 +381,7 @@ func (p *approvalScreens) deleteApprovalRule(rule protocol.RuleTarget) {
 				warnFailed(p, "forget the rule", err)
 				return
 			}
-			if p.session.current.ID != sessionID {
+			if p.session.Info.ID != sessionID {
 				return
 			}
 			if err := p.ShowRules(""); err != nil {

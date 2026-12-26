@@ -154,7 +154,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		t.Fatalf("finished Run lost its applied steer Item: %v", err)
 	}
 	if retired {
-		if err := connection.DeleteSession(ctx, finished.Session.Deletion()); err != nil {
+		if err := connection.DeleteSession(ctx, finished.Session().Deletion()); err != nil {
 			t.Fatal(err)
 		}
 		unacknowledged.checkExpiredRecovery(t, ctx, connection, true)
@@ -267,9 +267,10 @@ func (d *steerDiagnostics) capture(phase string, inspection context.Context) {
 	d.t.Logf("steer deadline goroutines:\n%s", stack[:runtime.Stack(stack, true)])
 	observed, err := d.connection.GetSession(inspection, d.sessionID)
 	d.t.Logf("steer deadline session: snapshot=%+v error=%v", observed, err)
-	for _, run := range observed.Runs {
+	for _, run := range observed.Items.Runs {
+		outcome := conversation.OutcomeOf(run)
 		d.t.Logf("steer deadline run: id=%s status=%s outcome=%s explanation=%s",
-			run.ID, run.Status, run.Outcome.Kind, run.Outcome.Explanation())
+			run.ID, run.Status, outcome.Kind, outcome.Explanation())
 	}
 }
 
