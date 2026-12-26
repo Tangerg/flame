@@ -24,21 +24,6 @@ export const de: Record<string, string> = {
   "mcp.signIn.open": "Anmeldeseite öffnen",
   "mcp.refused.changed":
     "Dieser Server wurde inzwischen geändert. Prüfe die neueste Version und versuche es erneut.",
-  "mcp.tools.label": "Tools von {{server}}",
-  "mcp.tools.name": "Tool",
-  "mcp.tools.enabled": "Aktiviert",
-  "mcp.tools.enable.aria": "{{tool}} aktivieren",
-  "mcp.tools.autoApprove": "Automatisch genehmigen",
-  "mcp.tools.autoApprove.aria": "{{tool}} automatisch genehmigen",
-  "mcp.tools.unavailable": "Derzeit nicht verfügbar",
-  "mcp.tools.nameConflict":
-    "Verfügbar als {{name}}. Der Kurzname wird auch von {{sources}} verwendet.",
-  "mcp.tools.empty": "Dieser Server bietet keine Tools an.",
-  "mcp.tools.afterConnect":
-    "Seine Tools erscheinen hier, sobald er verbunden ist.",
-  "mcp.error.loadTools": "Tools konnten nicht geladen werden",
-  "mcp.error.loadAutoApproveRules":
-    "Regeln für automatische Genehmigung konnten nicht geladen werden",
   "mcp.form.name": "Name",
   "mcp.form.name.missing": "Gib einen Namen ein.",
   "mcp.form.name.invalid":

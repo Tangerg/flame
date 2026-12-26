@@ -138,7 +138,7 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "connect-with-issued-grant")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 
 	result, err := r.api.command[*protocol.MCPStatus](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
 	if err != nil || result.State != protocol.MCPServerReady {
@@ -152,5 +152,5 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 
 	updateExternalConnector(r, connector)
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 }

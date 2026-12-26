@@ -237,7 +237,7 @@ func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once", "esc read chat")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "branch completed", "draft more!", "enter send")
-	if rules, err := connection.ListRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules.Data) != 0 {
+	if rules, err := connection.ListRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules) != 0 {
 		t.Fatalf("reading changed the approval scope: %v, %v", rules, err)
 	}
 	quitInteractiveSession(t, s)
@@ -262,7 +262,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "branch completed", "tab read")
 	snapshot := readPTYSession(t, connection)
-	if rules, err := connection.ListRules(t.Context(), snapshot.Session.ID); err != nil || len(rules.Data) != 0 {
+	if rules, err := connection.ListRules(t.Context(), snapshot.Session.ID); err != nil || len(rules) != 0 {
 		t.Fatalf("default decision persisted a rule: %v, %v", rules, err)
 	}
 	for _, block := range snapshot.Transcript {

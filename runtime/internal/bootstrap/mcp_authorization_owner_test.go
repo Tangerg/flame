@@ -22,7 +22,7 @@ func TestMCPAuthorizationReadsTheOriginalConnector(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 		HandshakeMS: 5000,
 	}, "create-original-server")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 
 	request := r.serverTarget(server)
 	const key = "start-authorization-on-original"

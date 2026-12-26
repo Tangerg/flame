@@ -30,8 +30,8 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	id := new(installedServerKey(installed.ID, "memory"))
-	r.poMCPTools(id, memoryToolsReady)
+	id := installedServerKey(installed.ID, "memory")
+	r.awaitTool(id, "search")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Finish an admitted checkpoint"}}, fixtureCommandKey("checkpoint-session")).(*protocol.SessionInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()

@@ -335,10 +335,7 @@ func (p *approvalScreens) ShowRules(identity string) error {
 	identity = strings.TrimSpace(identity)
 	sessionID := p.session.current.ID
 	if !p.tasks.announcing(p, "loading the approval rules").session(approvalRuleOperation,
-		func(ctx context.Context) ([]protocol.Rule, error) {
-			set, err := p.service.ListRules(ctx, sessionID)
-			return set.Data, err
-		},
+		func(ctx context.Context) ([]protocol.Rule, error) { return p.service.ListRules(ctx, sessionID) },
 		func(rules []protocol.Rule, err error) {
 			switch {
 			case err != nil:
@@ -369,15 +366,15 @@ func (p *approvalScreens) confirmForget(rule protocol.Rule) {
 	}
 	content := strings.Join(nonEmptyStrings([]string{effect, subject, stale}), "\n\n")
 	p.confirm("Forget this rule?", "Forget", content, func() {
-		p.deleteApprovalRule(protocol.RemoveRuleRequest{RuleID: rule.ID, Version: rule.Version})
+		p.deleteApprovalRule(protocol.RuleTarget{RuleID: rule.ID, Version: rule.Version})
 	})
 }
 
-func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest) {
+func (p *approvalScreens) deleteApprovalRule(rule protocol.RuleTarget) {
 	sessionID := p.session.current.ID
 	if !p.tasks.announcing(p, "forgetting the rule").admissionMutation(approvalRuleOperation,
 		func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, p.service.RemoveRule(ctx, request)
+			return struct{}{}, p.service.RemoveRule(ctx, rule)
 		},
 		func(_ struct{}, err error) {
 			if err != nil {
@@ -387,7 +384,6 @@ func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest)
 			if p.session.current.ID != sessionID {
 				return
 			}
-			// Runtime also acknowledges a rule that changed meanwhile and stayed.
 			if err := p.ShowRules(""); err != nil {
 				p.warn(err.Error())
 			}
@@ -396,7 +392,7 @@ func (p *approvalScreens) deleteApprovalRule(request protocol.RemoveRuleRequest)
 	}
 }
 
-func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) error {
+func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) {
 	source := conversation.ToolLabel(request.Spec.Tool)
 	action := "global " + string(request.Spec.Decision)
 	p.confirm("Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
@@ -416,5 +412,4 @@ func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) error
 			p.warn(approvalRuleOperation.busy().Error())
 		}
 	})
-	return nil
 }

@@ -54,7 +54,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: os.Getenv(authorizationAckCrashRemote)},
 		HandshakeMS: 5000,
 	}, "create-authorization-fixture")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 	if os.Getenv(authorizationStartRefused) != "" {
 		if _, err := connectorStore(t, home, connector.ID).ExecContext(t.Context(), `CREATE TRIGGER refuse_test_authorization_start
 			BEFORE INSERT ON attempts
@@ -106,7 +106,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 		HandshakeMS: 5000,
 	}, "create-authorization-fixture")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 
 	request := r.serverTarget(server)
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
@@ -174,7 +174,7 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 	}
 	retry()
 	assertAttempts(0)
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 	fresh := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "start-fresh-authorization").(*protocol.MCPAuthorization)
 	if attempt := awaitMCPAuthorization(t, r, fresh.ID); attempt.State != protocol.MCPAuthorizationConnected {
 		t.Fatalf("fresh authorization failed after retirement: %+v", attempt)

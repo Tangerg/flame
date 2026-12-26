@@ -57,7 +57,7 @@ func TestWaitingChildCancellationWaitsForItsOriginalMCP(t *testing.T) {
 	}
 
 	upstream.release()
-	r.poMCPTools(&server, continuationMCPToolReady)
+	r.awaitTool(server, acceptedCrashMCPTool)
 	reply, err = stopRun(ctx, r.Instance, request, stopKey(waitingChildRecoveryKey))
 	requireStopEnded(t, reply, err, interruption.RunID, runoutcome.Canceled, waitingChildRecoveryReason)
 	waitForProtocolRunTerminal(t, ctx, r.api, opening.RunID)

@@ -19,7 +19,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 		HandshakeMS: 5000,
 	}
 	server := host.createUserServer(candidate, "create-managed-transport")
-	host.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	host.awaitTools(server, toolCount(1))
 	withoutKey := func(method delivery.Name, request any) {
 		t.Helper()
 		result := host.Endpoint().Invoke(t.Context(), method, request, protocol.CommandOptions{})
@@ -109,7 +109,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 				Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
 				HandshakeMS: 5000,
 			}, "create-before-withdrawal")
-			runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+			runtime.awaitTools(serverID, toolCount(1))
 			request := scenario.request(runtime.serverTarget(serverID))
 			questionCrashDatabase(t, cfg.stores.DataDirectory, scenario.trigger)
 
@@ -132,9 +132,8 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			if found == scenario.removed {
 				t.Fatalf("stored server present = %t after %s", found, scenario.method)
 			}
-			tools := runtime.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: serverID}, "").(*protocol.Page[protocol.MCPTool])
-			if len(tools.Data) != 0 {
-				t.Errorf("withdrawn MCP server still advertises %d tools", len(tools.Data))
+			if tools := runtime.toolsFrom(serverID); len(tools) != 0 {
+				t.Errorf("withdrawn MCP server still advertises %d tools", len(tools))
 			}
 
 			questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER "+scenario.triggerName)
@@ -167,9 +166,7 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 	}, "create-original-transport")
 	expectTool := func(name string) {
 		t.Helper()
-		host.poMCPTools(&id, func(tools []protocol.MCPTool) bool {
-			return len(tools) == 1 && tools[0].Name == name
-		})
+		host.awaitTools(id, onlyTool(name))
 	}
 	expectTool("original")
 

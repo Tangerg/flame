@@ -1,12 +1,11 @@
 import { createElement, useMemo, useRef, useState, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { type CapturedSession } from "@flame/component-sdk";
+import { localizedText, type CapturedSession } from "@flame/component-sdk";
 import { type SessionActionSpec } from "@/features/navigation/public/sessionActions";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Waiting } from "@/ui/deferred";
 import { Modal, Skeleton, SkeletonGroup } from "@flame/ui";
 import { layout, radius, space } from "@flame/ui/tokens.stylex";
-import { localizedText } from "@/lib/i18n/localizedText";
 import { useLocale, useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({

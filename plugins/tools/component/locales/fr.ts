@@ -1,0 +1,22 @@
+export const fr: Record<string, string> = {
+  title: "Outils",
+  search: "Rechercher des outils",
+  empty: "Aucun plugin ni serveur MCP ne propose d’outil",
+  "group.plugin": "Plugins",
+  "group.server": "Serveurs MCP",
+  count_one: "{{count}} outil",
+  count_many: "{{count}} d’outils",
+  count_other: "{{count}} outils",
+  off_one: "{{count}} désactivé",
+  off_many: "{{count}} désactivés",
+  off_other: "{{count}} désactivés",
+  label: "Outils de {{source}}",
+  tool: "Outil",
+  enabled: "Activé",
+  "enabled.aria": "Activer {{tool}}",
+  autoApprove: "Approbation automatique",
+  "autoApprove.aria": "Approuver automatiquement {{tool}}",
+  "refused.changed":
+    "Cet outil a changé entre-temps. Vérifiez-le et réessayez.",
+  "read.failed": "Impossible de charger les outils",
+};

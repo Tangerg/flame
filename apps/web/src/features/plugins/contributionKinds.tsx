@@ -17,7 +17,7 @@ import { SessionSummaryContribution } from "./ui/SessionSummaryContribution";
 import { TOOL_VIEW_OPENER, TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
-import { localizedText } from "@/lib/i18n/localizedText";
+import { localizedText } from "@flame/component-sdk";
 import { activeLocale } from "@/lib/i18n/index";
 import { type ThemeAccess } from "@/features/theme/public/theme";
 import type { ComponentProps, ComponentType } from "react";

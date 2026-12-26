@@ -22,8 +22,8 @@ import {
   PROTOCOL_VERSION,
   RPC_HTTP,
   type DiscoverResponse,
-  type MCPTool,
   type PluginInstallation,
+  type Tool,
 } from "@flame/runtime-client/wire";
 import { fileURLToPath } from "node:url";
 import { removeFixtureDirectory } from "./fixtureDirectory";
@@ -194,32 +194,38 @@ export function useRuntimeFixture(
     if (!server) throw new Error(`Missing server ${name} for installation ${installationId}`);
     return server.id;
   };
-  const awaitMCPTools = async (
+  /** The tool that a server calls `name`, once the server offers it. */
+  const awaitTool = async (
     server: string,
-    ready: (tools: MCPTool[]) => boolean,
+    name: string,
     readyBefore = Date.now() + processStartupMilliseconds,
-  ) => {
+  ): Promise<Tool> => {
     const runtime = current().client;
     const controller = new AbortController();
     const deadline = AbortSignal.timeout(Math.max(0, readyBefore - Date.now()));
     const signal = AbortSignal.any([controller.signal, deadline]);
-    let tools: MCPTool[] = [];
+    let offered: string[] = [];
     const read = async () => {
-      tools = await runtime.mcp.tools({ serverId: server }, signal).autoPagingToArray();
-      return ready(tools);
+      const tools = (await runtime.tools.list({}, signal).autoPagingToArray()).filter(
+        ({ identity }) => identity.origin === "mcp" && identity.serverId === server,
+      );
+      offered = tools.map(({ identity }) => identity.name);
+      return tools.find(({ identity }) => identity.name === name);
     };
     try {
       const subscription = await runtime.runtime.watch({ topics: [{ name: "mcp" }] }, signal);
-      if (await read()) return tools;
+      const tool = await read();
+      if (tool) return tool;
       for await (const event of subscription.events) {
         const ref = event.invalidate?.ref;
         if (ref?.type === "Server" && ref.id !== server) continue;
-        if (await read()) return tools;
+        const tool = await read();
+        if (tool) return tool;
       }
       throw new Error("MCP tool subscription ended before discovery completed");
     } catch (cause) {
       throw new Error(
-        `MCP discovery for ${JSON.stringify(server)} ended with tools ${JSON.stringify(tools.map(({ name }) => name))}. ${processOutput}`,
+        `MCP discovery of ${name} at ${server} ended with tools ${JSON.stringify(offered)}. ${processOutput}`,
         { cause },
       );
     } finally {
@@ -366,11 +372,7 @@ export function useRuntimeFixture(
     }
     for (const [feature, toolName] of managedPackages) {
       const installation = initialManagedInstallation(feature);
-      await awaitMCPTools(
-        await installationServer(installation.id, feature),
-        (tools) => tools.some(({ name }) => name === toolName),
-        readyBefore,
-      );
+      await awaitTool(await installationServer(installation.id, feature), toolName, readyBefore);
     }
   };
 
@@ -645,16 +647,7 @@ export function useRuntimeFixture(
       const { id, version } = await this.program();
       return { transport: "stdio" as const, executable: { id, version }, args };
     },
-    async mcpToolID(serverId: string, name: string) {
-      const tools = await current().client.tools.list().autoPagingToArray();
-      const tool = tools.find(
-        ({ identity }) =>
-          identity.origin === "mcp" && identity.serverId === serverId && identity.name === name,
-      );
-      if (!tool) throw new Error(`No visible MCP identity for ${serverId} / ${name}`);
-      return tool.identity;
-    },
-    awaitMCPTools,
+    awaitTool,
     // A later product build of a shipped package, adopted at the next startup.
     async rebuildPackage(name: string) {
       const directory = join(distribution, "plugins", name);

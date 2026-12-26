@@ -46,7 +46,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-before-disable"))
-	runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	runtime.awaitTools(serverID, toolCount(1))
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER pause_mcp_directory_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+fixtureCommandKey("disable-once")+`'
@@ -70,18 +70,12 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Helper()
 		ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 		defer stop()
-		listed := runtime.Endpoint().Invoke(ctx, delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: serverID},
-			protocol.CommandOptions{})
-		if listed.Failure != nil {
-			t.Fatalf("list withdrawn MCP tools: %v", listed.Failure)
-		}
-		tools := listed.Value.(*protocol.Page[protocol.MCPTool])
-		if len(tools.Data) != 0 {
-			t.Errorf("disabled server still advertises tools: %+v", tools.Data)
+		if tools, err := runtime.api.toolsFrom(ctx, serverID); err != nil || len(tools) != 0 {
+			t.Errorf("disabled server still advertises tools: %+v, %v", tools, err)
 		}
 	}
 	// The paused receipt transaction holds the SQLite connection needed by
-	// mcp.tools. Observe the live session at its peer during that interval.
+	// tools.list. Observe the live session at its peer during that interval.
 	select {
 	case <-detached:
 	case <-time.After(lifecycleWaitBudget(t)):

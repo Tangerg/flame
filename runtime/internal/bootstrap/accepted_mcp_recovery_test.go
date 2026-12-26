@@ -79,12 +79,8 @@ func (r *poMCPRuntime) registerContinuationMCP(url string) string {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
 		HandshakeMS: 5000,
 	}, "register-continuation-source")
-	r.poMCPTools(&server, continuationMCPToolReady)
+	r.awaitTool(server, acceptedCrashMCPTool)
 	return server
-}
-
-func continuationMCPToolReady(tools []protocol.MCPTool) bool {
-	return len(tools) == 1 && tools[0].Name == acceptedCrashMCPTool
 }
 
 func TestAcceptedContinuationKeepsOwnershipWhileMCPReconnects(t *testing.T) {

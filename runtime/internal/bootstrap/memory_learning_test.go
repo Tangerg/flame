@@ -42,7 +42,7 @@ func TestMemoryKeepsLearnedFactsUntilTheyCanBeProposed(t *testing.T) {
 	r.startWorkers()
 	activateContinuityCompaction(t, r.Instance)
 	memory := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	r.poMCPTools(new(installedServerKey(memory.ID, "memory")), memoryToolsReady)
+	r.awaitTool(installedServerKey(memory.ID, "memory"), "search")
 	authored := mustMemoryAdd(r, memoryAddRequest(r, memory.ID, testsupport.MemoryAddV3Input{
 		Scope: testsupport.MemoryAddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: "Deploy only after the review.",
 	}), fixtureCommandKey("authored-fact"))

@@ -24,8 +24,8 @@ func TestPluginCommandEndsOnceWhenAMessageIsLost(t *testing.T) {
 			cfg := testRuntimeConfig(t)
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, source)
-			server := new(installedServerKey(installed.ID, "memory"))
-			r.poMCPTools(server, memoryToolsReady)
+			server := installedServerKey(installed.ID, "memory")
+			r.awaitTool(server, "search")
 			request := memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "remember this once"})
 			first := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("remember"))
 			if _, err := os.Stat(evidence); err != nil {
@@ -53,10 +53,10 @@ func TestPluginCommandEndsOnceWhenAMessageIsLost(t *testing.T) {
 			repeat("when it was repeated")
 			stageCommandReplacement(t, r, installed, source)
 			r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), fixtureCommandKey("update"))
-			r.poMCPTools(server, memoryToolsReady)
+			r.awaitTool(server, "search")
 			repeat("after an update")
 			r = reopenPluginRuntime(t, r, &cfg)
-			r.poMCPTools(server, memoryToolsReady)
+			r.awaitTool(server, "search")
 			repeat("after a restart")
 		})
 	}
@@ -70,7 +70,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		cfg := testRuntimeConfig(t)
 		r := poMCPOpen(t, cfg)
 		installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-		r.poMCPTools(new(installedServerKey(installed.ID, "memory")), memoryToolsReady)
+		r.awaitTool(installedServerKey(installed.ID, "memory"), "search")
 		request := memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "remember this once"})
 		questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_the_end BEFORE UPDATE OF phase ON plugin_commands BEGIN SELECT RAISE(ABORT, 'the end was not recorded'); END`)
 		r.mustFail(delivery.PluginsCall, request, key, protocol.ErrDispatchUnconfirmed)
@@ -101,7 +101,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		stageCommandReplacement(t, r, installed, filepath.Join(firstPartyPackages, "memory"))
 		r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), fixtureCommandKey("update"))
 		r = reopenPluginRuntime(t, r, cfg)
-		r.poMCPTools(new(installedServerKey(installed.ID, "memory")), memoryToolsReady)
+		r.awaitTool(installedServerKey(installed.ID, "memory"), "search")
 		remembered(r, request)
 	})
 	t.Run("a disabled plugin", func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		}
 		r.mustFail(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: key}, fixtureCommandKey("retire"), protocol.ErrDispatchUnconfirmed)
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-again"))
-		r.poMCPTools(new(installedServerKey(installed.ID, "memory")), memoryToolsReady)
+		r.awaitTool(installedServerKey(installed.ID, "memory"), "search")
 		remembered(r, request)
 	})
 	t.Run("a removed plugin", func(t *testing.T) {
@@ -162,10 +162,10 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "memory")
 	first := poMCPActivate(r, source)
-	server := func(id string) *string {
-		return new(installedServerKey(id, "memory"))
+	server := func(id string) string {
+		return installedServerKey(id, "memory")
 	}
-	r.poMCPTools(server(first.ID), memoryToolsReady)
+	r.awaitTool(server(first.ID), "search")
 	request := memoryAddRequest(r, first.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "original provider's fact"})
 	r.must(delivery.PluginsCall, request, fixtureCommandKey("original-command"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "disable-before-uninstall")
@@ -173,7 +173,7 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 	second := r.installAndInspect(source, fixtureCommandKey("replacement-install"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("replacement-enable"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.poMCPTools(server(second.ID), memoryToolsReady)
+	r.awaitTool(server(second.ID), "search")
 	replay := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("original-command")})
 	if !errors.Is(replay.Failure, protocol.ErrResultUnavailable) {
 		t.Fatalf("old identity adopted replacement provider: %+v, %v", replay.Value, replay.Failure)

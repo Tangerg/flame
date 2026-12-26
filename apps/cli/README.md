@@ -495,7 +495,7 @@ flame approvals mode plan --session ses_example --yes
 flame approvals mode default --session ses_example --yes
 flame approvals mode safe --yes
 flame approvals ls --session ses_example --json
-flame approvals delete RULE_ID --expect allow --yes
+flame approvals delete RULE_ID --version VERSION --yes
 ```
 
 `--session` on `approvals mode` is read-only. Omit it to inspect the default
@@ -504,10 +504,9 @@ The CLI requires `--yes` for a default change or rule deletion.
 
 Use `/rules` to review remembered permissions. Search by tool, target or
 scope and press `Enter` to forget one. You can also give a rule ID or unique
-prefix. The terminal only forgets the version you reviewed, then reloads the
-list. The CLI equivalent is `--expect allow` or `--expect deny`. A mismatch
-leaves the rule in place. The server acknowledges the request in either
-case. Check the list for the result.
+prefix. The terminal only forgets the version you reviewed. The CLI
+equivalent is `--version`, which `approvals ls` prints after the rule ID. A rule
+that changed meanwhile stays, and both say so.
 
 An approval, question or plan review takes the composer's place, with its keys
 below it. The conversation ends above it, and the mouse wheel still scrolls it
@@ -725,9 +724,12 @@ session. An answer that never left opens again in its form for you to submit.
   case. `Enter` opens the folder, or the file at that line, and `b` goes back to
   the list. `/read <path>:<line>` opens a file at a line.
   A long file opens in parts, and its title names the command for the next one.
-- `/mcp-tools` lists tools by server and `/mcp-tools <server>` reads their full
-  descriptions and schemas. Both say why a server did not connect and which
-  command helps. MCP commands accept a server name while it is unique.
+- `/tools` lists every tool under the plugin or MCP server that provides it, and
+  `/tools <name|source>` reads full descriptions and schemas. Both say why a
+  server did not connect and which command helps. `/tool <name> disable` keeps a
+  tool of a plugin or an MCP server from new runs, and `/tool <name> allow` or
+  `deny` remembers a decision about all its calls.
+- MCP commands accept a server name while it is unique.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
 - `/feedback` selects the latest finished reply once. Repeating an unresolved

@@ -979,56 +979,6 @@ func (t TestMCPServerRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (l ListMCPToolsRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("serverId") {
-		violations.add(
-			nonEmptyText("serverId", l.ServerID),
-		)
-	}
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *l.Limit),
-			maximumNumber("limit", *l.Limit, 500),
-		)
-	}
-	if object.present("cursor") {
-		violations.add(
-			maxLength("cursor", l.Cursor, 65536),
-		)
-	}
-	return violations
-}
-
-func (l ListMCPExposureRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("serverId", l.ServerID),
-	)
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *l.Limit),
-			maximumNumber("limit", *l.Limit, 500),
-		)
-	}
-	if object.present("cursor") {
-		violations.add(
-			maxLength("cursor", l.Cursor, 65536),
-		)
-	}
-	return violations
-}
-
-func (s SetMCPToolExposureRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("version", s.Version),
-		nonEmptyText("serverId", s.ServerID),
-		nonEmptyText("toolId", s.ToolID),
-	)
-	return violations
-}
-
 func (m MCPAuthorizationRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -1354,19 +1304,6 @@ func (s SetHookTrustRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p PutRuleRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("rulesVersion", p.RulesVersion),
-	)
-	if object.present("ruleId") {
-		violations.add(
-			nonEmptyText("ruleId", p.RuleID),
-		)
-	}
-	return violations
-}
-
 func (l ListRulesRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("sessionId") {
@@ -1389,7 +1326,7 @@ func (l ListRulesRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (r RemoveRuleRequest) validateWire(object wireObject) []FieldError {
+func (r RuleTarget) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("ruleId", r.RuleID),
@@ -1530,6 +1467,14 @@ func (l ListToolsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	return violations
+}
+
+func (t ToolSwitch) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		allowedValuesWhen(true, "tool.origin", object, []string{"mcp"}),
+	)
 	return violations
 }
 
@@ -3397,19 +3342,6 @@ func (h Hooks) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (r RuleSet) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("version", r.Version),
-	)
-	if object.present("next") {
-		violations.add(
-			maxLength("next", r.NextCursor, 65536),
-		)
-	}
-	return violations
-}
-
 func (w WriteRef) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3425,27 +3357,6 @@ func (e Executable) validateWire(object wireObject) []FieldError {
 		nonEmptyText("id", e.ID),
 		nonEmptyText("version", e.Version),
 		nonEmptyText("label", e.Label),
-	)
-	return violations
-}
-
-func (m MCPExposure) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("version", m.Version),
-		nonEmptyText("serverId", m.ServerID),
-		nonEmptyText("toolId", m.ToolID),
-	)
-	return violations
-}
-
-func (m MCPTool) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("id", m.ID),
-		nonEmptyText("serverId", m.ServerID),
-		textPattern("name", m.Name, "^[A-Za-z0-9_.-]{1,128}$"),
-		textPattern("modelName", m.ModelName, "^[A-Za-z0-9_-]{1,64}$"),
 	)
 	return violations
 }
@@ -3823,6 +3734,14 @@ func (m ModelCapabilities) validateWire(object wireObject) []FieldError {
 			maxLength("defaultEffort", m.DefaultEffort, 32),
 		)
 	}
+	return violations
+}
+
+func (t Tool) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("name", t.Name, "^[A-Za-z0-9_-]{1,64}$"),
+	)
 	return violations
 }
 

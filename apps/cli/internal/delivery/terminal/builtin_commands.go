@@ -81,6 +81,9 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-stop", Title: "Stop the goal for now"}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Stop }), Run: func(a *app, _ string) error { return a.screens.goals.StopGoal() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-resume", Title: "Resume the goal"}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Resume }), Run: func(a *app, _ string) error { return a.screens.goals.ResumeGoal() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-clear", Title: "Clear the goal"}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Clear }), Run: func(a *app, _ string) error { return a.screens.goals.ClearGoal() }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tools", Title: "See the tools and where they come from", Arguments: extensions.Optional("[name|source]")}, Run: func(a *app, name string) error { a.screens.tools.ShowTools(name); return nil }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tool", Title: "Enable, disable, allow or deny a tool", Arguments: extensions.Required("<name> <enable|disable|allow|deny>")}, Run: func(a *app, args string) error { return a.screens.tools.ConfigureTool(args) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: diagnosticCommand, Title: "Run a diagnostic tool yourself", Arguments: extensions.Required("<name> [json-object]")}, Run: func(a *app, argument string) error { return a.screens.tools.InvokeDiagnosticTool(argument) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "agent-docs", Title: "See which AGENTS.md files apply"}, Run: func(a *app, _ string) error { a.screens.authoringContext.ShowAgentDocuments(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "See errors, model and approvals"}, Run: func(a *app, _ string) error {
 				a.screens.options.ShowRuntimeStatus(a.runs.conversation().Outcome())
@@ -113,8 +116,6 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "skill-restore", Title: "Restore an archived skill", Arguments: extensions.Required("<name>")}, Available: requiresRuntimeFeature(protocol.FeatureSkills), Run: func(a *app, name string) error { return a.screens.skills.RestoreSkill(name) }},
 		),
 		commandGroup(commandCategoryMCP,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-tools", Title: "See the tools of the MCP servers", Arguments: extensions.Optional("[server]")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { a.screens.mcp.ShowMCPTools(server); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-tool", Title: "Enable, disable, allow or deny an MCP tool", Arguments: extensions.Required("<server> <tool> <enable|disable|allow|deny>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, args string) error { return a.screens.mcp.ConfigureMCPTool(args) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-create", Title: "Add an MCP server"}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, _ string) error { return a.screens.mcp.OpenMCPCreateForm() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-edit", Title: "Change an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.EditMCPServer(server) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "mcp-probe", Title: "Try an MCP server without adding it"}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, _ string) error { return a.screens.mcp.OpenMCPProbeForm() }},
@@ -134,8 +135,6 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "unload", Title: "Unload a local extension and what needs it", Arguments: extensions.Required("<extension>")}, Run: func(a *app, id string) error { a.extensions.UnloadPlugin(id); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-trust", Title: "Trust the hooks of this project"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(true) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "hooks-revoke", Title: "Stop trusting the hooks of this project"}, Run: func(a *app, _ string) error { return a.screens.hooks.PrepareHookTrust(false) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tools", Title: "See the read-only diagnostic tools"}, Run: func(a *app, _ string) error { a.screens.diagnosticTools.ShowDiagnosticTools(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tool-invoke", Title: "Run a diagnostic tool", Arguments: extensions.Required("<name> [json-object]")}, Run: func(a *app, argument string) error { return a.screens.diagnosticTools.InvokeDiagnosticTool(argument) }},
 		),
 		commandGroup(commandCategoryApplication,
 			localCommand{Shortcut: commandPalette, Descriptor: extensions.CommandDescriptor{Name: paletteCommand, Title: "Show all commands"}, Run: func(a *app, _ string) error { a.showCommandPalette(); return nil }},

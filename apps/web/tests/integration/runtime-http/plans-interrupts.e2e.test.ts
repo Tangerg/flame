@@ -388,7 +388,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     });
     await expect(
       fixture.client.rules.list({ sessionId: session.card.session.id }),
-    ).resolves.toEqual({ items: [], version: expect.any(String) });
+    ).resolves.toEqual({ items: [] });
   }, 30_000);
 
   it("keeps one Tool Item when edited approval resumes beside a same-name sibling after SIGKILL", async () => {
@@ -557,11 +557,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       mode: alternate,
       version: original.version,
     });
-    expect(change).toMatchObject({
-      mode: alternate,
-      allowed: original.allowed,
-      rulesVersion: original.rulesVersion,
-    });
+    expect(change).toMatchObject({ mode: alternate, allowed: original.allowed });
     expect(change.version).not.toBe(original.version);
     await expect(fixture.client.approval.getMode()).resolves.toEqual(change);
     await expect(

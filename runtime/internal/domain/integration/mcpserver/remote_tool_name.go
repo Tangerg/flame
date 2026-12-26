@@ -6,14 +6,8 @@ import (
 	"regexp"
 )
 
-const MaximumRemoteToolNameCharacters = 128
-
 var (
-	remoteToolNamePattern = fmt.Sprintf(
-		`^[A-Za-z0-9_.-]{1,%d}$`,
-		MaximumRemoteToolNameCharacters,
-	)
-	remoteToolNameExpression = regexp.MustCompile(remoteToolNamePattern)
+	remoteToolNameExpression = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 
 	errInvalidRemoteToolName = errors.New("mcpserver: invalid remote tool name")
 )
@@ -24,13 +18,7 @@ type RemoteToolName struct {
 
 func ParseRemoteToolName(raw string) (RemoteToolName, error) {
 	if !remoteToolNameExpression.MatchString(raw) {
-		return RemoteToolName{}, fmt.Errorf(
-			"%w: %q must match %s and contain at most %d characters",
-			errInvalidRemoteToolName,
-			raw,
-			remoteToolNamePattern,
-			MaximumRemoteToolNameCharacters,
-		)
+		return RemoteToolName{}, fmt.Errorf("%w: %q must match %s", errInvalidRemoteToolName, raw, remoteToolNameExpression)
 	}
 	return RemoteToolName{value: raw}, nil
 }
@@ -43,5 +31,3 @@ func (n RemoteToolName) Validate() error {
 }
 
 func (n RemoteToolName) String() string { return n.value }
-
-func RemoteToolNamePattern() string { return remoteToolNamePattern }

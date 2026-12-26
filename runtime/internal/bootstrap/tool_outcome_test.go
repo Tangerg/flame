@@ -171,8 +171,7 @@ func (f *callingRuntime) closeFirst() { f.t.Cleanup(f.close) }
 
 func (f *callingRuntime) callServer(id string) {
 	f.t.Helper()
-	tools := f.poMCPTools(&id, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	f.calls = []chat.ToolCall{{Name: tools[0].ModelName, Arguments: `{"value":"review"}`}}
+	f.calls = []chat.ToolCall{{Name: f.awaitTools(id, toolCount(1))[0].Name, Arguments: `{"value":"review"}`}}
 }
 
 // reached returns once a command wrote to the named pipe in the workspace.

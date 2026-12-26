@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -33,10 +32,6 @@ func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key stri
 		r.t.Fatal("memory add returned no created item")
 	}
 	return result.Item
-}
-
-func memoryToolsReady(tools []protocol.MCPTool) bool {
-	return slices.ContainsFunc(tools, func(value protocol.MCPTool) bool { return value.Name == "search" })
 }
 
 func generatedJSON(t testing.TB, value any) framevalue.JSON {

@@ -37,7 +37,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	framework := runtime.framework
 	installed := poMCPActivate(runtime, source)
 	server := installedServerKey(installed.ID, "reviews")
-	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	runtime.awaitTools(server, onlyTool("record"))
 
 	use, instanceID := runtime.reserveConnectedBackend(installed.ID)
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))

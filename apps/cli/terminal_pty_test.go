@@ -2578,7 +2578,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 		t.Fatalf("persisted edited shell = %v, reviewed question answers = %v", edited, answered)
 	}
 	requireSaved("? Choose platform\n  Darwin")
-	rules := decodeCommandJSON[protocol.RuleSet](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", id, "--json"), "approval rules")
+	rules := decodeCommandJSON[protocol.Page[protocol.Rule]](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", id, "--json"), "approval rules")
 	if len(rules.Data) != 1 || rules.Data[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Data[0].Subject.Value != "printf edited" {
 		t.Fatalf("remembered shell scope and subject = %+v", rules.Data)
 	}
@@ -2589,7 +2589,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 		t.Fatalf("stale rule deletion succeeded: %s", output)
 	}
 	remaining, err := connection.ListRules(t.Context(), snapshot.Session.ID)
-	if err != nil || len(remaining.Data) != 1 || remaining.Data[0].ID != rule.ID {
+	if err != nil || len(remaining) != 1 || remaining[0].ID != rule.ID {
 		t.Fatalf("mismatched version removed a reviewed rule: %v, %v", remaining, err)
 	}
 	writeTerminalInput(t, session, "/rules\r")
@@ -2599,7 +2599,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "there are no remembered approval rules")
 	remaining, err = connection.ListRules(t.Context(), snapshot.Session.ID)
-	if err != nil || len(remaining.Data) != 0 {
+	if err != nil || len(remaining) != 0 {
 		t.Fatalf("forgotten rules = %v, %v", remaining, err)
 	}
 	quitInteractiveSession(t, session)

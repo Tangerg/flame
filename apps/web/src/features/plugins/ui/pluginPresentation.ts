@@ -1,7 +1,7 @@
 import type { PluginClientComponent, PluginLabel, Release } from "@flame/runtime-client/wire";
 import { type InstalledPackage, packageScopedId } from "@/features/plugins/adapters/packages";
 import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
-import { localizedText } from "@/lib/i18n/localizedText";
+import { localizedText } from "@flame/component-sdk";
 
 export interface ListedPlugin {
   readonly installation: InstalledPackage;

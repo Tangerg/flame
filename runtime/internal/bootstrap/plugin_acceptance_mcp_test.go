@@ -356,28 +356,6 @@ func (r *poMCPRuntime) waitServer(ctx context.Context, query protocol.ListMCPSer
 	}, match)
 }
 
-func (r *poMCPRuntime) poMCPTools(server *string, ready func([]protocol.MCPTool) bool) []protocol.MCPTool {
-	r.t.Helper()
-	return awaitRuntimeState(r.t, r.t.Context(), r.api, protocol.Topic{Name: protocol.TopicMCP}, fmt.Sprintf("tools for %v", server), func(ctx context.Context) ([]protocol.MCPTool, error) {
-		var query protocol.ListMCPToolsRequest
-		if server != nil {
-			query.ServerID = *server
-		}
-		var tools []protocol.MCPTool
-		for {
-			page, err := r.api.query[*protocol.Page[protocol.MCPTool]](ctx, "mcp.tools", query)
-			if err != nil {
-				return nil, err
-			}
-			tools = append(tools, page.Data...)
-			if page.NextCursor == "" {
-				return tools, nil
-			}
-			query.Cursor = page.NextCursor
-		}
-	}, ready)
-}
-
 func poMCPRemote(t *testing.T, names ...string) string {
 	t.Helper()
 	server := httptest.NewServer(poMCPRemoteHandler(t, names...))
@@ -491,10 +469,7 @@ func TestPluginAcceptanceInstalledBackendRefusesAuthorizationAcrossRestart(t *te
 		t.Fatalf("installation did not activate: %+v", enabled)
 	}
 	owned := installedServerKey(enabled.ID, "reviews")
-	hasRecord := func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "record" })
-	}
-	first.poMCPTools(&owned, hasRecord)
+	first.awaitTool(owned, "record")
 	refused := first.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate,
 		first.serverTarget(owned), protocol.CommandOptions{IdempotencyKey: "authorize-installed-backend"})
 	if refused.Failure == nil || refused.Failure.Problem().Code != protocol.ErrAuthUnsupported.Error() {
@@ -509,7 +484,7 @@ func TestPluginAcceptanceInstalledBackendRefusesAuthorizationAcrossRestart(t *te
 	if cold.ID != enabled.ID || cold.Enabled != true || cold.Presentation != protocol.PluginPresentationAdmitted || cold.Selected.Digest != enabled.Selected.Digest {
 		t.Fatalf("restart changed the installation: %+v, want %+v", cold, enabled)
 	}
-	restarted.poMCPTools(&owned, hasRecord)
+	restarted.awaitTool(owned, "record")
 }
 
 func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t *testing.T) {
@@ -542,36 +517,11 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 	installed := poMCPActivate(runtime, source)
 	user := userServerKey("reviews")
 	owned := installedServerKey(installed.ID, "reviews")
-	conflict := func(id string) func(protocol.ToolID) bool {
-		return func(ref protocol.ToolID) bool {
-			return ref.Origin == protocol.ToolMCP && ref.Name == "record" && ref.ServerID == id && ref.Version != "" && ref.Fingerprint != ""
-		}
-	}
-	tools := runtime.poMCPTools(nil, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	var externalAlias, installedAlias, unrelated string
-	for _, tool := range tools {
-		switch {
-		case tool.ServerID == user && tool.Name == "record":
-			externalAlias = tool.ModelName
-			if !slices.ContainsFunc(tool.Conflicts, conflict(owned)) {
-				t.Fatalf("user tool diagnostic does not name the installation identity: %+v", tool.Conflicts)
-			}
-		case tool.ServerID == owned && tool.Name == "record":
-			installedAlias = tool.ModelName
-			if !slices.ContainsFunc(tool.Conflicts, conflict(user)) {
-				t.Fatalf("installation tool diagnostic does not name the user identity: %+v", tool.Conflicts)
-			}
-		case tool.ServerID == owned && tool.Name == "summarize":
-			unrelated = tool.ModelName
-			if len(tool.Conflicts) != 0 {
-				t.Fatalf("unrelated tool reports a conflict: %+v", tool.Conflicts)
-			}
-		default:
-			t.Fatalf("unexpected tool %+v", tool)
-		}
-	}
-	if externalAlias == "" || installedAlias == "" || unrelated == "" || externalAlias == installedAlias {
-		t.Fatalf("listing lacks a projected tool: %+v", tools)
+	runtime.awaitTool(user, "record")
+	installedAlias, unrelated := runtime.awaitTool(owned, "record").Name, runtime.awaitTool(owned, "summarize").Name
+	externalAlias := runtime.awaitTool(user, "record").Name
+	if externalAlias == installedAlias || unrelated != "reviews_summarize" {
+		t.Fatalf("listed names = %q, %q, %q", externalAlias, installedAlias, unrelated)
 	}
 
 	ctx := t.Context()
@@ -624,13 +574,23 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	backend := installedServerKey(installation.ID, name)
 	expectOwners := func(expected ...string) {
 		t.Helper()
-		current.poMCPTools(nil, func(tools []protocol.MCPTool) bool { return recordToolOwnedBy(tools, expected) })
+		for _, server := range []string{external, backend} {
+			if slices.Contains(expected, server) {
+				current.awaitTool(server, "record")
+			} else {
+				current.awaitTools(server, toolCount(0))
+			}
+		}
+		for _, server := range expected {
+			if tool := current.awaitTool(server, "record"); (tool.Name == name+"_record") != (len(expected) == 1) {
+				t.Fatalf("%q names a tool that %d sources offer", tool.Name, len(expected))
+			}
+		}
 	}
 	expectOwners(external, backend)
 	current.must(delivery.PluginsSetEnablement, current.enablement(connector.ID, false), "withdraw-external-connector")
 	expectOwners(backend)
-	modelTools := current.poMCPTools(&backend, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	script.target.Store(modelTools[0].ModelName)
+	script.target.Store(current.awaitTool(backend, "record").Name)
 	ctx := t.Context()
 	session, err := current.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 	if err != nil {
@@ -740,30 +700,6 @@ func (s *independentToolScript) Call(_ context.Context, req *chat.Request) (*cha
 	call := deferredToolCall(req, "find-independent-tool", chat.ToolCall{ID: "invoke-independent-tool", Name: name, Arguments: `{"value":"` + s.proof + `"}`})
 	msg := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 	return chat.NewResponse(&msg, chat.FinishReasonToolCalls, nil)
-}
-
-// recordToolOwnedBy reports whether exactly the expected servers own the
-// "record" tool with no conflict left for a sole owner.
-func recordToolOwnedBy(tools []protocol.MCPTool, expected []string) bool {
-	var owners []string
-	for _, tool := range tools {
-		if tool.Name != "record" {
-			continue
-		}
-		if len(expected) == 1 && len(tool.Conflicts) > 0 {
-			return false
-		}
-		owners = append(owners, tool.ServerID)
-	}
-	if len(owners) != len(expected) {
-		return false
-	}
-	for _, owner := range expected {
-		if !slices.Contains(owners, owner) {
-			return false
-		}
-	}
-	return true
 }
 
 func (r *poMCPRuntime) retiredInstallation(id string) protocol.UninstallPluginRequest {

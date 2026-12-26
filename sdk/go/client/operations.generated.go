@@ -241,15 +241,6 @@ func (r *Client) TestMCPServer(ctx context.Context, request protocol.TestMCPServ
 func (r *Client) ReconnectMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPServer, error) {
 	return r.invoke[protocol.MCPServerTarget, *protocol.MCPServer](ctx, "mcp.reconnect", request, options)
 }
-func (r *Client) ListMCPTools(ctx context.Context, request protocol.ListMCPToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
-	return r.invoke[protocol.ListMCPToolsRequest, *protocol.Page[protocol.MCPTool]](ctx, "mcp.tools", request, protocol.CommandOptions{})
-}
-func (r *Client) ListMCPExposures(ctx context.Context, request protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
-	return r.invoke[protocol.ListMCPExposureRequest, *protocol.Page[protocol.MCPExposure]](ctx, "mcp.exposure", request, protocol.CommandOptions{})
-}
-func (r *Client) SetMCPToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest, options protocol.CommandOptions) (*protocol.MCPExposure, error) {
-	return r.invoke[protocol.SetMCPToolExposureRequest, *protocol.MCPExposure](ctx, "mcp.setExposure", request, options)
-}
 func (r *Client) AuthorizeMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPAuthorization, error) {
 	return r.invoke[protocol.MCPServerTarget, *protocol.MCPAuthorization](ctx, "mcp.authorize", request, options)
 }
@@ -358,11 +349,11 @@ func (r *Client) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRe
 func (r *Client) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest, options protocol.CommandOptions) (*protocol.Policy, error) {
 	return r.invoke[protocol.SetApprovalModeRequest, *protocol.Policy](ctx, "policy.setMode", request, options)
 }
-func (r *Client) ListRules(ctx context.Context, request protocol.ListRulesRequest) (*protocol.RuleSet, error) {
-	return r.invoke[protocol.ListRulesRequest, *protocol.RuleSet](ctx, "rules.list", request, protocol.CommandOptions{})
+func (r *Client) ListRules(ctx context.Context, request protocol.ListRulesRequest) (*protocol.Page[protocol.Rule], error) {
+	return r.invoke[protocol.ListRulesRequest, *protocol.Page[protocol.Rule]](ctx, "rules.list", request, protocol.CommandOptions{})
 }
-func (r *Client) RemoveRule(ctx context.Context, request protocol.RemoveRuleRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
-	return r.invoke[protocol.RemoveRuleRequest, *protocol.Removed](ctx, "rules.remove", request, options)
+func (r *Client) RemoveRule(ctx context.Context, request protocol.RuleTarget, options protocol.CommandOptions) (*protocol.Removed, error) {
+	return r.invoke[protocol.RuleTarget, *protocol.Removed](ctx, "rules.remove", request, options)
 }
 func (r *Client) GetGoal(ctx context.Context, request protocol.SessionKey) (*protocol.GoalSlot, error) {
 	return r.invoke[protocol.SessionKey, *protocol.GoalSlot](ctx, "goals.get", request, protocol.CommandOptions{})
@@ -402,6 +393,9 @@ func (r *Client) SetModelRole(ctx context.Context, request protocol.RoleModel, o
 }
 func (r *Client) ListTools(ctx context.Context, request protocol.ListToolsRequest) (*protocol.Page[protocol.Tool], error) {
 	return r.invoke[protocol.ListToolsRequest, *protocol.Page[protocol.Tool]](ctx, "tools.list", request, protocol.CommandOptions{})
+}
+func (r *Client) SetToolEnabled(ctx context.Context, request protocol.ToolSwitch, options protocol.CommandOptions) (*protocol.ToolSwitch, error) {
+	return r.invoke[protocol.ToolSwitch, *protocol.ToolSwitch](ctx, "tools.setEnabled", request, options)
 }
 func (r *Client) InspectTool(ctx context.Context, request protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
 	return r.invoke[protocol.InspectToolRequest, *protocol.Diagnostic](ctx, "tools.inspect", request, protocol.CommandOptions{})

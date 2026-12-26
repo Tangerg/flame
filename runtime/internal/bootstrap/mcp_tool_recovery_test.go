@@ -91,10 +91,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				installation = installed.ID
 				server = installedServerKey(installation, serverName)
 			}
-			toolDiscovered := func(tools []protocol.MCPTool) bool {
-				return len(tools) == 1 && tools[0].Exposure.Available && tools[0].Name == tool
-			}
-			listedTool := r.poMCPTools(&server, toolDiscovered)[0]
+			listedTool := r.awaitTool(server, tool)
 			ctx := t.Context()
 			session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "MCP Tool capture"}})
 			if err != nil {
@@ -134,7 +131,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			case updateConnector:
 				updateExternalConnector(r, connector)
 			case hideTool:
-				r.must(delivery.MCPToolsSetExposure, protocol.SetMCPToolExposureRequest{ServerID: server, ToolID: listedTool.ID, Version: listedTool.Exposure.Version, Enabled: false}, fixtureCommandKey("hide-tool"))
+				r.must(delivery.ToolsSetEnabled, protocol.ToolSwitch{Tool: listedTool.Identity, Enabled: false}, fixtureCommandKey("hide-tool"))
 			}
 			r = reopenPluginRuntime(t, r, &cfg)
 			if tc.change == changeEndpoint {
@@ -148,7 +145,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 				}
 			}
 			if tc.change == hideTool || tc.change == updateConnector {
-				r.poMCPTools(&server, toolDiscovered)
+				r.awaitTool(server, tool)
 				_, events, err := r.api.respondObserved(ctx, replyTo(question, "Continue"))
 				if err != nil {
 					t.Fatalf("resume Run with captured MCP catalog: %v", err)

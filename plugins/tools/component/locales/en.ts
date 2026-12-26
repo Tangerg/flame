@@ -1,0 +1,20 @@
+export const en: Record<string, string> = {
+  title: "Tools",
+  search: "Search tools",
+  empty: "No tools from plugins or MCP servers",
+  "group.plugin": "Plugins",
+  "group.server": "MCP servers",
+  count_one: "{{count}} tool",
+  count_other: "{{count}} tools",
+  off_one: "{{count}} off",
+  off_other: "{{count}} off",
+  label: "Tools of {{source}}",
+  tool: "Tool",
+  enabled: "Enabled",
+  "enabled.aria": "Enable {{tool}}",
+  autoApprove: "Auto\u2011approve",
+  "autoApprove.aria": "Auto-approve {{tool}}",
+  "refused.changed":
+    "This tool changed in the meantime. Check it and try again.",
+  "read.failed": "Couldn’t load tools",
+};

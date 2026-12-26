@@ -1,6 +1,5 @@
 {
   "version": "default-1",
-  "rulesVersion": "rules-1",
   "mode": "balanced",
   "allowed": [
     "safe",

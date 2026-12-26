@@ -47,9 +47,9 @@ func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
 			if expected == "" {
 				return errors.New("delete requires --version from approvals ls")
 			}
-			request := protocol.RemoveRuleRequest{RuleID: strings.TrimSpace(args[0]), Version: expected}
-			if err := runtime.RemoveRule(cmd.Context(), request); err != nil {
-				return about("approval rule", request.RuleID, err)
+			rule := protocol.RuleTarget{RuleID: strings.TrimSpace(args[0]), Version: expected}
+			if err := runtime.RemoveRule(cmd.Context(), rule); err != nil {
+				return about("approval rule", rule.RuleID, err)
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), args[0])
 			return err
@@ -155,9 +155,9 @@ func completeApprovalRuleIDs(provider runtimeProvider, sessionID *string) cobra.
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
-		items := make([]string, 0, len(rules.Data))
+		items := make([]string, 0, len(rules))
 		needle := strings.ToLower(toComplete)
-		for _, rule := range rules.Data {
+		for _, rule := range rules {
 			label := rule.Tool.Name + ":" + conversation.ApprovalSubject(rule.Subject)
 			if needle != "" && !strings.HasPrefix(rule.ID, toComplete) && !strings.Contains(strings.ToLower(label), needle) {
 				continue
@@ -178,10 +178,10 @@ func listApprovalRules(cmd *cobra.Command, provider runtimeProvider, sessionID s
 		return err
 	}
 	if asJSON {
-		return writeJSONLine(cmd.OutOrStdout(), rules)
+		return writeList(cmd, rules)
 	}
 	writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-	for _, rule := range rules.Data {
+	for _, rule := range rules {
 		source := conversation.RuleToolLabel(rule.Tool)
 		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\tstale=%t\n", rule.ID, rule.Version, rule.Scope, rule.Decision, rule.Tool.Name, source, conversation.ApprovalSubject(rule.Subject), displaySubject(rule.ScopeID), rule.Stale); err != nil {
 			return err

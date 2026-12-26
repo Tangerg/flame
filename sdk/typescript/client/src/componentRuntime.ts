@@ -58,9 +58,11 @@ function sessionRuntime(client: FlameClient) {
 }
 
 function workbenchRuntime(client: FlameClient) {
-  const { runtime, host } = client;
+  const { runtime, host, plugins } = client;
+  const { bindings, plugins: calls } = professional(client);
   return Object.freeze({
-    ...professional(client),
+    bindings,
+    plugins: Object.freeze({ ...calls, list: plugins.list }),
     runtime: Object.freeze({
       describe: runtime.describe,
       watch: runtime.watch,

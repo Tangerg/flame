@@ -285,9 +285,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
         placement: "projectView",
       }),
     );
-    await fixture.awaitMCPTools(
+    await fixture.awaitTool(
       await fixture.installationServer(installation.id, "github"),
-      (tools) => tools.some((tool) => tool.name === "get_review_work"),
+      "get_review_work",
     );
     const { source } = installation.release.contributions.find(
       (entry) => entry.id === "github-operations",

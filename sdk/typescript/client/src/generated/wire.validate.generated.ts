@@ -201,9 +201,7 @@ export type WireTypeName =
   | "ListGuidanceRequest"
   | "ListInputsRequest"
   | "ListItemsRequest"
-  | "ListMCPExposureRequest"
   | "ListMCPServersRequest"
-  | "ListMCPToolsRequest"
   | "ListManagedSkillsRequest"
   | "ListModelsRequest"
   | "ListPluginCatalogRequest"
@@ -234,14 +232,12 @@ export type WireTypeName =
   | "MCPAuthorizationState"
   | "MCPConnection"
   | "MCPConnectionWrite"
-  | "MCPExposure"
   | "MCPOrigin"
   | "MCPServer"
   | "MCPServerDraft"
   | "MCPServerState"
   | "MCPServerTarget"
   | "MCPStatus"
-  | "MCPTool"
   | "MCPTransport"
   | "Maintenance"
   | "MaintenanceState"
@@ -277,9 +273,7 @@ export type WireTypeName =
   | "PageOfFileEntry"
   | "PageOfGuidance"
   | "PageOfItem"
-  | "PageOfMCPExposure"
   | "PageOfMCPServer"
-  | "PageOfMCPTool"
   | "PageOfManagedSkill"
   | "PageOfMatch"
   | "PageOfModelInfo"
@@ -399,7 +393,6 @@ export type WireTypeName =
   | "ReleaseShellRequest"
   | "ReleaseSummary"
   | "RememberChoice"
-  | "RemoveRuleRequest"
   | "Removed"
   | "RendererSelectorKind"
   | "Request"
@@ -441,8 +434,8 @@ export type WireTypeName =
   | "Root"
   | "Rule"
   | "RuleScope"
-  | "RuleSet"
   | "RuleSpec"
+  | "RuleTarget"
   | "Run"
   | "RunActions"
   | "RunDetail"
@@ -484,7 +477,6 @@ export type WireTypeName =
   | "SetBackgroundPolicyRequest"
   | "SetFavoriteRequest"
   | "SetHookTrustRequest"
-  | "SetMCPToolExposureRequest"
   | "SetPlanModeRequest"
   | "SetPluginEnablementRequest"
   | "SetPluginManagementRequest"
@@ -538,6 +530,7 @@ export type WireTypeName =
   | "ToolID"
   | "ToolOrigin"
   | "ToolSafety"
+  | "ToolSwitch"
   | "Topic"
   | "TopicName"
   | "Trace"
@@ -1438,9 +1431,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     gates: array(ref(() => CHECKS.Gate)),
     planOnly: flag(),
     restrictions: array(text()),
-    rulesVersion: text(),
     version: text(),
-  }, ["base", "gates", "planOnly", "restrictions", "rulesVersion", "version"]),
+  }, ["base", "gates", "planOnly", "restrictions", "version"]),
   EndpointPolicy: object({
     appendsPath: text(),
     example: text(),
@@ -2339,21 +2331,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runId: text(),
     sessionId: text(),
   }, ["historyId", "sessionId"]),
-  ListMCPExposureRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    serverId: allOf([text(), minLength(1)]),
-  }, ["serverId"]),
   ListMCPServersRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
     origin: ref(() => CHECKS.MCPOrigin),
-    serverId: allOf([text(), minLength(1)]),
-  }, []),
-  ListMCPToolsRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    search: text(),
     serverId: allOf([text(), minLength(1)]),
   }, []),
   ListManagedSkillsRequest: object({
@@ -2473,7 +2454,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, []),
   ListToolsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    diagnosticOnly: flag(),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
     sessionId: text(),
     workspaceId: text(),
@@ -2649,13 +2629,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["args", "executable", "transport"]),
     ]),
   ]),
-  MCPExposure: object({
-    available: flag(),
-    enabled: flag(),
-    serverId: allOf([text(), minLength(1)]),
-    toolId: allOf([text(), minLength(1)]),
-    version: allOf([text(), minLength(1)]),
-  }, ["available", "enabled", "serverId", "toolId", "version"]),
   MCPOrigin: enumOf(["user", "installation"]),
   MCPServer: allOf([
     object({
@@ -2770,17 +2743,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  MCPTool: object({
-    conflicts: array(ref(() => CHECKS.ToolID)),
-    description: text(),
-    exposure: ref(() => CHECKS.MCPExposure),
-    id: allOf([text(), minLength(1)]),
-    input: record(anything()),
-    modelName: allOf([text(), pattern("^[A-Za-z0-9_-]{1,64}$")]),
-    name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
-    serverId: allOf([text(), minLength(1)]),
-    title: text(),
-  }, ["conflicts", "exposure", "id", "modelName", "name", "serverId"]),
   MCPTransport: enumOf(["stdio", "http"]),
   Maintenance: object({
     files: flag(),
@@ -3098,16 +3060,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.Item)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
-  PageOfMCPExposure: object({
-    items: array(ref(() => CHECKS.MCPExposure)),
-    next: allOf([text(), maxLength(65536)]),
-  }, ["items"]),
   PageOfMCPServer: object({
     items: array(ref(() => CHECKS.MCPServer)),
-    next: allOf([text(), maxLength(65536)]),
-  }, ["items"]),
-  PageOfMCPTool: object({
-    items: array(ref(() => CHECKS.MCPTool)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfManagedSkill: object({
@@ -3680,9 +3634,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     allowed: array(ref(() => CHECKS.ApprovalMode)),
     gates: array(ref(() => CHECKS.Gate)),
     mode: ref(() => CHECKS.ApprovalMode),
-    rulesVersion: text(),
     version: text(),
-  }, ["allowed", "gates", "mode", "rulesVersion", "version"]),
+  }, ["allowed", "gates", "mode", "version"]),
   Preferences: object({
     favorite: flag(),
     version: text(),
@@ -3836,10 +3789,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PublicationDecision: enumOf(["approved", "rejected"]),
   PublicationState: enumOf(["notRequired", "published", "failed"]),
   PutRuleRequest: object({
-    ruleId: allOf([text(), minLength(1)]),
-    rulesVersion: allOf([text(), minLength(1)]),
+    replaces: ref(() => CHECKS.RuleTarget),
     spec: ref(() => CHECKS.RuleSpec),
-  }, ["rulesVersion", "spec"]),
+  }, ["spec"]),
   Range: object({
     end: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     start: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
@@ -3977,10 +3929,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     scopeId: text(),
     subject: ref(() => CHECKS.MatchSubject),
   }, ["id", "label", "requiresExplicitConsent", "scope", "subject"]),
-  RemoveRuleRequest: object({
-    ruleId: allOf([text(), minLength(1)]),
-    version: allOf([text(), minLength(1)]),
-  }, ["ruleId", "version"]),
   Removed: object({
     id: text(),
     removedAt: text(),
@@ -4379,11 +4327,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  RuleSet: object({
-    items: array(ref(() => CHECKS.Rule)),
-    next: allOf([text(), maxLength(65536)]),
-    version: allOf([text(), minLength(1)]),
-  }, ["items", "version"]),
   RuleSpec: allOf([
     object({
       decision: ref(() => CHECKS.ApprovalRuleDecision),
@@ -4434,6 +4377,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
+  RuleTarget: object({
+    ruleId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["ruleId", "version"]),
   Run: object({
     actions: ref(() => CHECKS.RunActions),
     background: ref(() => CHECKS.TriggerRef),
@@ -4697,12 +4644,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
     workspaceId: allOf([text(), minLength(1)]),
   }, ["trusted", "version", "workspaceId"]),
-  SetMCPToolExposureRequest: object({
-    enabled: flag(),
-    serverId: allOf([text(), minLength(1)]),
-    toolId: allOf([text(), minLength(1)]),
-    version: allOf([text(), minLength(1)]),
-  }, ["enabled", "serverId", "toolId", "version"]),
   SetPlanModeRequest: object({
     enabled: flag(),
     sessionId: text(),
@@ -5080,13 +5021,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Tool: object({
     description: text(),
     diagnostic: flag(),
+    enabled: flag(),
     identity: ref(() => CHECKS.ToolID),
     input: anything(),
     matchFields: array(ref(() => CHECKS.MatchField)),
-    name: text(),
+    name: allOf([text(), pattern("^[A-Za-z0-9_-]{1,64}$")]),
     output: anything(),
     safety: ref(() => CHECKS.ToolSafety),
-  }, ["description", "diagnostic", "identity", "input", "matchFields", "name", "safety"]),
+    title: text(),
+  }, ["description", "diagnostic", "enabled", "identity", "input", "matchFields", "name", "safety"]),
   ToolCategory: enumOf(["shell", "edit", "read", "search", "task"]),
   ToolID: allOf([
     object({
@@ -5109,6 +5052,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   ToolOrigin: enumOf(["builtin", "mcp"]),
   ToolSafety: enumOf(["read", "edit", "exec", "network", "external"]),
+  ToolSwitch: allOf([
+    object({
+      enabled: flag(),
+      tool: ref(() => CHECKS.ToolID),
+    }, ["enabled", "tool"]),
+    fields({
+      tool: fields({
+        origin: enumOf(["mcp"]),
+      }, []),
+    }, []),
+  ]),
   Topic: object({
     name: ref(() => CHECKS.TopicName),
     paths: allOf([array(text()), minItems(1), uniqueItems()]),
@@ -5425,9 +5379,6 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "mcp.delete": ref(() => CHECKS.MCPServerTarget),
   "mcp.test": ref(() => CHECKS.TestMCPServerRequest),
   "mcp.reconnect": ref(() => CHECKS.MCPServerTarget),
-  "mcp.tools": ref(() => CHECKS.ListMCPToolsRequest),
-  "mcp.exposure": ref(() => CHECKS.ListMCPExposureRequest),
-  "mcp.setExposure": ref(() => CHECKS.SetMCPToolExposureRequest),
   "mcp.authorize": ref(() => CHECKS.MCPServerTarget),
   "mcp.authorization": ref(() => CHECKS.MCPAuthorizationRequest),
   "host.openRealm": ref(() => CHECKS.OpenRealmRequest),
@@ -5465,7 +5416,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "policy.setPlanMode": ref(() => CHECKS.SetPlanModeRequest),
   "policy.setMode": ref(() => CHECKS.SetApprovalModeRequest),
   "rules.list": ref(() => CHECKS.ListRulesRequest),
-  "rules.remove": ref(() => CHECKS.RemoveRuleRequest),
+  "rules.remove": ref(() => CHECKS.RuleTarget),
   "goals.get": ref(() => CHECKS.SessionKey),
   "goals.start": ref(() => CHECKS.StartGoalRequest),
   "goals.revise": ref(() => CHECKS.ReviseGoalRequest),
@@ -5479,6 +5430,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "models.role": ref(() => CHECKS.GetModelRoleRequest),
   "models.setRole": ref(() => CHECKS.RoleModel),
   "tools.list": ref(() => CHECKS.ListToolsRequest),
+  "tools.setEnabled": ref(() => CHECKS.ToolSwitch),
   "tools.inspect": ref(() => CHECKS.InspectToolRequest),
   "usage.report": ref(() => CHECKS.UsageReportRequest),
   "feedback.record": ref(() => CHECKS.FeedbackRequest),
@@ -5570,9 +5522,6 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "mcp.delete": ref(() => CHECKS.Removed),
   "mcp.test": ref(() => CHECKS.MCPStatus),
   "mcp.reconnect": ref(() => CHECKS.MCPServer),
-  "mcp.tools": ref(() => CHECKS.PageOfMCPTool),
-  "mcp.exposure": ref(() => CHECKS.PageOfMCPExposure),
-  "mcp.setExposure": ref(() => CHECKS.MCPExposure),
   "mcp.authorize": ref(() => CHECKS.MCPAuthorization),
   "mcp.authorization": ref(() => CHECKS.MCPAuthDetail),
   "host.openRealm": ref(() => CHECKS.RealmOpened),
@@ -5609,7 +5558,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "policy.effective": ref(() => CHECKS.EffectiveMode),
   "policy.setPlanMode": ref(() => CHECKS.EffectiveMode),
   "policy.setMode": ref(() => CHECKS.Policy),
-  "rules.list": ref(() => CHECKS.RuleSet),
+  "rules.list": ref(() => CHECKS.PageOfRule),
   "rules.remove": ref(() => CHECKS.Removed),
   "goals.get": ref(() => CHECKS.GoalSlot),
   "goals.start": ref(() => CHECKS.Goal),
@@ -5624,6 +5573,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "models.role": ref(() => CHECKS.RoleModel),
   "models.setRole": ref(() => CHECKS.RoleModel),
   "tools.list": ref(() => CHECKS.PageOfTool),
+  "tools.setEnabled": ref(() => CHECKS.ToolSwitch),
   "tools.inspect": ref(() => CHECKS.Diagnostic),
   "usage.report": ref(() => CHECKS.UsageReport),
   "feedback.record": ref(() => CHECKS.Annotation),

@@ -32,7 +32,7 @@ import {
 } from "@flame/ui";
 import { CommandFeedback, ReadFailure } from "./feedback";
 import { ImportDialog } from "./importDialog";
-import { directoryTarget } from "./model";
+import { directoryTarget, serverAddress } from "./model";
 import { ServerDialog } from "./serverDialog";
 import { ServerRow, type ServerTask } from "./serverRow";
 import { editorKey, IMPORT, MCPSettings } from "./settings";
@@ -66,14 +66,11 @@ const taskKey = (task: Task | undefined) => {
   return task.kind === "add" ? editorKey() : IMPORT;
 };
 
-const describes = (server: MCPServer, query: string) => {
-  const { name, description, connection } = server;
-  const address =
-    connection.transport === "http"
-      ? connection.url
-      : connection.executable.label;
-  return [name, description, address].join("\n").toLowerCase().includes(query);
-};
+const describes = (server: MCPServer, query: string) =>
+  [server.name, server.description, serverAddress(server)]
+    .join("\n")
+    .toLowerCase()
+    .includes(query);
 
 function AddServer({
   onAdd,

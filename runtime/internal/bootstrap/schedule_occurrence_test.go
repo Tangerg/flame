@@ -46,7 +46,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
+	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
 	oldWorkspace, newWorkspace := t.TempDir(), t.TempDir()
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, Title: "Daily review", Instructions: "Review this workspace.",
@@ -96,7 +96,7 @@ func TestPausingOrDeletingAScheduleWithdrawsItsWaitingRun(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
+	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Paused project"}, fixtureCommandKey("create-project")).(*protocol.Project)
 	activity := func() *protocol.Background {
 		t.Helper()
@@ -147,8 +147,8 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := new(installedServerKey(installed.ID, serverName))
-	r.poMCPTools(server, scheduleToolsReady)
+	server := installedServerKey(installed.ID, serverName)
+	r.awaitTool(server, "list")
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Automatic schedule project"}, fixtureCommandKey("create-project")).(*protocol.Project)
 	activity := func() *protocol.Background {
 		return r.must(delivery.ProjectsGetBackground, protocol.GetBackgroundRequest{ProjectID: project.ID}, "").(*protocol.Background)

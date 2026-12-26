@@ -77,7 +77,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{Spec: protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: session.ID},
 		Tool:      reviewedBuiltin(t, api, builtin.Read), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchPath, WorkspaceID: session.WorkspaceID, Value: "beta.txt"}, Decision: protocol.ApprovalRuleDecisionDeny,
 	}}); err != nil {
@@ -177,16 +177,9 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	r := poMCPOpen(t, cfg)
 	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
-	server := new(installedServerKey(installed.ID, "github"))
-	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "get_issue" }) &&
-			slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "create_issue" })
-	})
-	names := map[string]string{}
-	for _, tool := range tools {
-		names[tool.Name] = tool.ModelName
-	}
-	declared.Store([2]string{names["get_issue"], names["create_issue"]})
+	server := installedServerKey(installed.ID, "github")
+	getIssue, createIssue := r.awaitTool(server, "get_issue").Name, r.awaitTool(server, "create_issue").Name
+	declared.Store([2]string{getIssue, createIssue})
 
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "installed script"}}, fixtureCommandKey("script-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "inspect", fixtureCommandKey("script-run"))
@@ -198,11 +191,11 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	r.respond(decision(prompt, protocol.DecisionAllow), fixtureCommandKey("script-approve"))
 
 	write, _ := observed.Load("write")
-	if want := fmt.Sprintf("true invalid effective arguments: tool: invalid arguments: %q is not a read-only tool a script can call", names["create_issue"]); write != want {
+	if want := fmt.Sprintf("true invalid effective arguments: tool: invalid arguments: %q is not a read-only tool a script can call", createIssue); write != want {
 		t.Fatalf("write script = %q, want %q", write, want)
 	}
 	read, _ := observed.Load("read")
-	want := fmt.Sprintf(`false {"declared":[%q],"issue":"rejected: github: repository or file path is invalid","source":"mcp:installation:%s:github:get_issue"}`, names["get_issue"], installed.ID) + "\n\nTool calls: 1 rejected."
+	want := fmt.Sprintf(`false {"declared":[%q],"issue":"rejected: github: repository or file path is invalid","source":"mcp:installation:%s:github:get_issue"}`, getIssue, installed.ID) + "\n\nTool calls: 1 rejected."
 	if read != want {
 		t.Fatalf("read script = %q, want %q", read, want)
 	}

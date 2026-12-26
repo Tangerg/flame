@@ -7,25 +7,35 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
-	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained) ([]toolcontract.Tool, error) {
+// A waiting execution keeps the Tools that it was given, whatever the user has
+// turned off since.
+func (r *Resolver) resolveMCPTools(ctx context.Context, retained *Retained, tools *manifestBuilder) error {
 	if retained == nil {
-		return r.exposedMCPTools(ctx)
+		disabled, err := r.disabledTools(ctx)
+		if err != nil {
+			return err
+		}
+		for _, executable := range r.mcpSnapshot() {
+			if disabled[executable.ToolRef()] {
+				tools.disabled = append(tools.disabled, executable)
+			} else {
+				tools.deferred = append(tools.deferred, executable)
+			}
+		}
+		return nil
 	}
-	current := make([]toolcontract.Tool, 0, len(retained.UserMCP)+len(retained.InstalledMCP))
 	for _, binding := range retained.UserMCP {
-		current = append(current, retained.UserTools[binding.Reference])
+		tools.deferred = append(tools.deferred, retained.UserTools[binding.Reference])
 	}
 	original, err := r.restoreInstalledMCP(ctx, retained.InstalledMCP, retained.Plugins)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return append(current, original...), nil
+	tools.deferred = append(tools.deferred, original...)
+	return nil
 }
 
 func (r *Resolver) mcpSnapshot() []mcp.Tool {
@@ -37,20 +47,6 @@ func (r *Resolver) mcpSnapshot() []mcp.Tool {
 		snapshot = append(snapshot, *external...)
 	}
 	return snapshot
-}
-
-func (r *Resolver) exposedMCPTools(ctx context.Context) ([]toolcontract.Tool, error) {
-	policy, err := r.listMCPExposure(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var selected []toolcontract.Tool
-	for _, executable := range r.mcpSnapshot() {
-		if policy.Choice(executable.ToolRef()).Enabled {
-			selected = append(selected, executable)
-		}
-	}
-	return selected, nil
 }
 
 // A new connection must replace the executable handles even when its public
@@ -78,12 +74,4 @@ func (r *Resolver) SetBackendTools(tools []backend.Tool) bool {
 		snapshot[index] = tool
 	}
 	return replaceTools(&r.backendTools, snapshot)
-}
-
-func (r *Resolver) MCPTools() []mcpapp.ToolView {
-	var views []mcpapp.ToolView
-	for _, executable := range r.mcpSnapshot() {
-		views = append(views, mcpapp.ToolView{Reference: executable.ToolRef(), Authority: executable.SourceFingerprint(), Source: executable.MCPSource(), Definition: executable.Definition()})
-	}
-	return views
 }

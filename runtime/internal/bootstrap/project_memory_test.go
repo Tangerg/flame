@@ -44,8 +44,8 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	defer r.close()
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	server := new(installedServerKey(installed.ID, "memory"))
-	r.poMCPTools(server, memoryToolsReady)
+	server := installedServerKey(installed.ID, "memory")
+	r.awaitTool(server, "search")
 
 	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, fixtureCommandKey("payments")).(*protocol.Project)
 	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, fixtureCommandKey("compliance")).(*protocol.Project)

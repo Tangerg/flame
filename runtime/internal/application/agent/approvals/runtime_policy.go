@@ -75,11 +75,10 @@ type RuntimePolicy struct {
 var ErrVersionConflict = errors.New("approval policy changed after review")
 
 type Policy struct {
-	Mode         approval.Mode
-	Version      string
-	RulesVersion string
-	PlanOnly     bool
-	PlanVersion  string
+	Mode        approval.Mode
+	Version     string
+	PlanOnly    bool
+	PlanVersion string
 }
 
 func (p Policy) EffectiveMode() approval.Mode {
@@ -278,21 +277,13 @@ func (r *RuntimePolicy) PrepareRule(ctx context.Context, req approval.RememberRe
 	if err := r.CheckSource(ctx, req.Tool, req.SourceFingerprint); err != nil {
 		return approval.RuleReview{}, err
 	}
+	rules, err := r.visibleRules(ctx, req.SessionID, req.WorkspaceID)
+	if err != nil {
+		return approval.RuleReview{}, err
+	}
 	result := approval.RuleReview{Candidate: candidate}
-	err = r.transact(ctx, func(tx context.Context) error {
-		policy, err := r.modeStore.Policy(tx, req.SessionID)
-		if err != nil {
-			return err
-		}
-		result.Version = policy.RulesVersion
-		rules, err := r.visibleRules(tx, req.SessionID, req.WorkspaceID)
-		if err != nil {
-			return err
-		}
-		result.Compare(rules)
-		return nil
-	})
-	return result, err
+	result.Compare(rules)
+	return result, nil
 }
 
 func newStamp() approval.RuleStamp {
@@ -328,35 +319,20 @@ type RuleView struct {
 	Stale bool
 }
 
-type RuleSet struct {
-	Rules   []RuleView
-	Version string
-}
-
-func (r *RuntimePolicy) ListRules(ctx context.Context, id identity.SessionID, workspaceID string) (RuleSet, error) {
-	var set RuleSet
-	var rules []approval.Rule
-	err := r.transact(ctx, func(tx context.Context) error {
-		if !id.IsZero() {
-			sess, err := r.sessions.Get(tx, id)
-			if err != nil {
-				return err
-			}
-			if workspaceID != "" && sess.Workspace().ID() != workspaceID {
-				return approval.ErrInvalidRule
-			}
-			workspaceID = sess.Workspace().ID()
-		}
-		policy, err := r.modeStore.Policy(tx, id)
+func (r *RuntimePolicy) ListRules(ctx context.Context, id identity.SessionID, workspaceID string) ([]RuleView, error) {
+	if !id.IsZero() {
+		sess, err := r.sessions.Get(ctx, id)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		set.Version = policy.RulesVersion
-		rules, err = r.visibleRules(tx, id, workspaceID)
-		return err
-	})
+		if workspaceID != "" && sess.Workspace().ID() != workspaceID {
+			return nil, approval.ErrInvalidRule
+		}
+		workspaceID = sess.Workspace().ID()
+	}
+	rules, err := r.visibleRules(ctx, id, workspaceID)
 	if err != nil {
-		return RuleSet{}, err
+		return nil, err
 	}
 	refs := make([]tool.Ref, len(rules))
 	for index, rule := range rules {
@@ -364,17 +340,18 @@ func (r *RuntimePolicy) ListRules(ctx context.Context, id identity.SessionID, wo
 	}
 	current, err := r.authorities.Fingerprints(ctx, refs)
 	if err != nil {
-		return RuleSet{}, err
+		return nil, err
 	}
 	now := time.Now().UTC()
-	for _, rule := range rules {
+	views := make([]RuleView, len(rules))
+	for index, rule := range rules {
 		authority, found := current[rule.Tool()]
-		set.Rules = append(set.Rules, RuleView{Rule: rule, Stale: !found || authority != rule.SourceFingerprint() || rule.Expired(now)})
+		views[index] = RuleView{Rule: rule, Stale: !found || authority != rule.SourceFingerprint() || rule.Expired(now)}
 	}
-	return set, nil
+	return views, nil
 }
 
-func (r *RuntimePolicy) SetRule(ctx context.Context, change RuleChange, complete operation.Reply[RuleView]) error {
+func (r *RuntimePolicy) PutRule(ctx context.Context, change RuleChange, complete operation.Reply[RuleView]) error {
 	authority, found, err := r.authorities.Fingerprint(ctx, change.Tool)
 	if err != nil {
 		return err
@@ -382,49 +359,37 @@ func (r *RuntimePolicy) SetRule(ctx context.Context, change RuleChange, complete
 	if !found || authority != change.Authority {
 		return approval.ErrSourceAuthorityChanged
 	}
-	err = complete(ctx, func(ctx context.Context) (RuleView, error) {
-		var next RuleView
-		err := r.transact(ctx, func(tx context.Context) error {
-			policy, err := r.modeStore.Policy(tx, identity.SessionID{})
+	err = complete(ctx, func(tx context.Context) (RuleView, error) {
+		if change.Scope.Kind() == approval.ScopeSession {
+			id, err := identity.ParseSession(change.Scope.Key())
 			if err != nil {
-				return err
+				return RuleView{}, approval.ErrInvalidRule
 			}
-			if policy.RulesVersion != change.RulesVersion {
-				return ErrVersionConflict
-			}
-			if change.Scope.Kind() == approval.ScopeSession {
-				id, err := identity.ParseSession(change.Scope.Key())
-				if err != nil {
-					return approval.ErrInvalidRule
-				}
-				sess, err := r.sessions.Get(tx, id)
-				if err != nil {
-					return err
-				}
-				if w := change.Subject.WorkspaceID; w != "" && w != sess.Workspace().ID() {
-					return approval.ErrInvalidRule
-				}
-			}
-			stamp := newStamp()
-			priorVersion := ""
-			if change.ID != "" {
-				prior, err := r.store.Lookup(tx, change.ID)
-				if err != nil {
-					return err
-				}
-				stamp.ID, stamp.CreatedAt, priorVersion = prior.ID, prior.CreatedAt, prior.Version
-			}
-			if !change.ExpiresAt.IsZero() && !change.ExpiresAt.After(time.Now()) {
-				return approval.ErrInvalidRule
-			}
-			stamp.ExpiresAt = change.ExpiresAt.UTC()
-			next.Rule, err = approval.NewRule(stamp, change.Scope, change.Tool, authority, change.Subject, change.Decision)
+			sess, err := r.sessions.Get(tx, id)
 			if err != nil {
-				return err
+				return RuleView{}, err
 			}
-			return r.store.Save(tx, next.Rule, priorVersion)
-		})
-		return next, err
+			if w := change.Subject.WorkspaceID; w != "" && w != sess.Workspace().ID() {
+				return RuleView{}, approval.ErrInvalidRule
+			}
+		}
+		stamp := newStamp()
+		if prior := change.Replaces; prior != (approval.RuleTarget{}) {
+			createdAt, err := r.store.Remove(tx, prior)
+			if err != nil {
+				return RuleView{}, err
+			}
+			stamp.ID, stamp.CreatedAt = prior.ID, createdAt
+		}
+		if !change.ExpiresAt.IsZero() && !change.ExpiresAt.After(time.Now()) {
+			return RuleView{}, approval.ErrInvalidRule
+		}
+		stamp.ExpiresAt = change.ExpiresAt.UTC()
+		rule, err := approval.NewRule(stamp, change.Scope, change.Tool, authority, change.Subject, change.Decision)
+		if err != nil {
+			return RuleView{}, err
+		}
+		return RuleView{Rule: rule}, r.store.Add(tx, rule)
 	})
 	if err == nil {
 		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
@@ -443,15 +408,9 @@ func (r *RuntimePolicy) visibleRules(ctx context.Context, sessionID identity.Ses
 	return rules, nil
 }
 
-func (r *RuntimePolicy) ForgetRule(ctx context.Context, id, version string, complete operation.Reply[time.Time]) error {
-	if id == "" || version == "" {
-		return approval.ErrInvalidRule
-	}
+func (r *RuntimePolicy) RemoveRule(ctx context.Context, target approval.RuleTarget, complete operation.Reply[time.Time]) error {
 	err := complete(ctx, func(tx context.Context) (time.Time, error) {
-		if err := r.store.Delete(tx, id, version); err != nil {
-			if errors.Is(err, approval.ErrRuleConflict) {
-				return time.Time{}, ErrVersionConflict
-			}
+		if _, err := r.store.Remove(tx, target); err != nil {
 			return time.Time{}, err
 		}
 		return time.Now().UTC(), nil

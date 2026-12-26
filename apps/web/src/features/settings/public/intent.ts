@@ -12,6 +12,7 @@ const INTENT_GROUP: Readonly<Record<string, string>> = {
   notifications: "general",
   "model-providers": "models",
   "mcp-servers": "integrations",
+  tools: "integrations",
 };
 
 export function settingsGroupForIntent(intent: string | undefined): string {

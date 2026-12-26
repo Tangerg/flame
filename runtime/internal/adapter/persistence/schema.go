@@ -552,24 +552,7 @@ func currentSchema() []string {
 			AFTER DELETE ON mcp_launch_grants
 			WHEN NOT EXISTS (SELECT 1 FROM mcp_launch_grants WHERE source_id=OLD.source_id)
 			BEGIN DELETE FROM mcp_sources WHERE id=OLD.source_id AND origin='%s'; END`, mcpserver.OriginUser),
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS mcp_tool_exposure (
-            source_id INTEGER NOT NULL REFERENCES mcp_sources(id) ON DELETE CASCADE,
-            revision TEXT NOT NULL CHECK(length(revision)>0),
-            enabled INTEGER NOT NULL CHECK(enabled IN(0,1)),
-            tool_name TEXT NOT NULL CHECK (
-                length(tool_name) BETWEEN 1 AND %d AND
-                tool_name NOT GLOB '*[^A-Za-z0-9_.-]*'
-            ),
-            PRIMARY KEY (source_id, tool_name)
-        )`, mcpserver.MaximumRemoteToolNameCharacters),
-		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS limit_mcp_tool_exposure_insert
-            BEFORE INSERT ON mcp_tool_exposure
-            WHEN NOT EXISTS (
-                SELECT 1 FROM mcp_tool_exposure WHERE source_id = NEW.source_id AND tool_name = NEW.tool_name
-            ) AND (SELECT count(*) FROM mcp_tool_exposure WHERE source_id = NEW.source_id) >= %d
-            BEGIN
-                SELECT RAISE(ABORT, 'MCP tool exposure limit exceeded');
-            END`, mcpserver.MaxRemoteToolsPerServer),
+		disabledToolsSchema,
 		mcpOAuthExchangeClaimsSchema(),
 		mcpOAuthSessionsSchema(),
 		`CREATE TABLE IF NOT EXISTS messages (
@@ -638,10 +621,6 @@ func currentSchema() []string {
 			updated_at INTEGER NOT NULL
 		)`,
 		approvalRulesSchema(),
-		// Session and connector cascades also change the rules a caller reviewed.
-		approvalRulesChanged("INSERT"),
-		approvalRulesChanged("UPDATE"),
-		approvalRulesChanged("DELETE"),
 		`CREATE INDEX IF NOT EXISTS idx_approval_rules_scope
 			ON approval_rules(scope, scope_key)`,
 		// Retain a revision after revocation so stale confirmations cannot restore a grant.

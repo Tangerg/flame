@@ -50,7 +50,7 @@ type ItemReplacer interface {
 }
 
 type rememberedRuleStore interface {
-	Remember(context.Context, string, []approval.Rule) error
+	Remember(context.Context, []approval.Rule) error
 }
 
 type acceptedContinuationStore interface {

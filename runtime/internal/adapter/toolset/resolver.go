@@ -52,7 +52,7 @@ type Resolver struct {
 	backendTools  atomic.Pointer[[]mcp.Tool]
 	externalTools atomic.Pointer[[]mcp.Tool]
 
-	listMCPExposure     func(context.Context) (domaintool.ExposurePolicy, error)
+	disabledTools       func(context.Context) (map[domaintool.Ref]bool, error)
 	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
 }
 
@@ -132,7 +132,7 @@ type resolverDeps struct {
 	ProposeSkill        toolcontract.Tool
 	CodeIntel           CodeIntelligence
 	ReadTracker         *readTracker
-	ListMCPExposure     func(context.Context) (domaintool.ExposurePolicy, error)
+	DisabledTools       func(context.Context) (map[domaintool.Ref]bool, error)
 	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
 
 	CodingWorkspaceTools bool
@@ -145,7 +145,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	}{
 		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
 		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable}, {"Plan mode", d.InPlanMode}, {"Skill proposal availability", d.ProposalAvailable},
-		{"MCP exposure policy", d.ListMCPExposure}, {"installed MCP restoration", d.RestoreInstalledMCP},
+		{"disabled Tools", d.DisabledTools}, {"installed MCP restoration", d.RestoreInstalledMCP},
 		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"exit_plan_mode without a plan", d.UnplannedExit}, {"set_plan", d.Plan},
 		{"read_tool_result", d.ToolResult}, {"script engine resolver", d.ResolveScript}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
 	} {
@@ -186,7 +186,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 		codeIntel:           d.CodeIntel,
 		readTracker:         d.ReadTracker,
 		pathLocker:          keylock.NewSet(),
-		listMCPExposure:     d.ListMCPExposure,
+		disabledTools:       d.DisabledTools,
 		restoreInstalledMCP: d.RestoreInstalledMCP,
 
 		codingWorkspaceTools: d.CodingWorkspaceTools,
@@ -351,11 +351,9 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if codingWorkspaceTools {
 		tools.direct(localTools.edit, localTools.applyPatch)
 	}
-	mcpTools, err := r.resolveMCPTools(ctx, retained)
-	if err != nil {
+	if err := r.resolveMCPTools(ctx, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
-	tools.deferred = append(tools.deferred, mcpTools...)
 	if retained != nil && retained.ShellBackend != "" && retained.ShellBackend != r.shellBackend {
 		return manifestBuilder{}, fmt.Errorf("%w: the captured Shell backend is unavailable", plugin.ErrStale)
 	}

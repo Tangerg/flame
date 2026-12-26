@@ -48,20 +48,17 @@ type ListRulesRequest struct {
 	Stale       *bool             `json:"stale,omitzero"`
 }
 
-type RuleSet struct {
-	Page[Rule]
-	Version string `json:"version"`
-}
-
-type PutRuleRequest struct {
-	RulesVersion string   `json:"rulesVersion"`
-	RuleID       string   `json:"ruleId,omitempty"`
-	Spec         RuleSpec `json:"spec"`
-}
-
-type RemoveRuleRequest struct {
+// RuleTarget is a rule as the caller read it.
+type RuleTarget struct {
 	RuleID  string `json:"ruleId"`
 	Version string `json:"version"`
+}
+
+// PutRuleRequest decides about the calls that Spec covers. A rule that already
+// covers them has to be named in Replaces.
+type PutRuleRequest struct {
+	Spec     RuleSpec    `json:"spec"`
+	Replaces *RuleTarget `json:"replaces,omitzero"`
 }
 
 //flame:enum
@@ -114,11 +111,10 @@ type Gate struct {
 }
 
 type Policy struct {
-	Version      string         `json:"version"`
-	Mode         ApprovalMode   `json:"mode"`
-	Allowed      []ApprovalMode `json:"allowed"`
-	Gates        []Gate         `json:"gates"`
-	RulesVersion string         `json:"rulesVersion"`
+	Version string         `json:"version"`
+	Mode    ApprovalMode   `json:"mode"`
+	Allowed []ApprovalMode `json:"allowed"`
+	Gates   []Gate         `json:"gates"`
 }
 
 type EffectiveMode struct {
@@ -127,7 +123,6 @@ type EffectiveMode struct {
 	PlanOnly     bool         `json:"planOnly"`
 	Gates        []Gate       `json:"gates"`
 	Restrictions []string     `json:"restrictions"`
-	RulesVersion string       `json:"rulesVersion"`
 }
 
 type MatchSubject struct {

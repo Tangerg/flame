@@ -71,7 +71,7 @@ func contractSamples() []contractSample {
 
 		{"rule.json", reflect.TypeFor[protocol.Rule]()},
 		{"method.policy.get.resp.json", reflect.TypeFor[protocol.Policy]()},
-		{"method.rules.list.resp.json", reflect.TypeFor[protocol.RuleSet]()},
+		{"method.rules.list.resp.json", reflect.TypeFor[protocol.Page[protocol.Rule]]()},
 		{"provider.json", reflect.TypeFor[protocol.Provider]()},
 		{"method.providers.list.resp.json", reflect.TypeFor[protocol.Page[protocol.Provider]]()},
 		{"model.json", reflect.TypeFor[protocol.ModelInfo]()},

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -80,19 +79,8 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if len(installed.Details.Diagnostics) != 0 || len(installed.Details.Contributions) != 2 {
 		t.Fatalf("knowledge package was not admitted: %+v", installed.Selected)
 	}
-	server := new(installedServerKey(installed.ID, "knowledgebase"))
-	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "search" }) &&
-			slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
-	})
-	for _, tool := range tools {
-		if tool.Name == "search" {
-			kb.toolName.Store(tool.ModelName)
-		}
-	}
-	if kb.toolName.Load().(string) == "" {
-		t.Fatal("knowledge search Tool missing")
-	}
+	server := installedServerKey(installed.ID, "knowledgebase")
+	kb.toolName.Store(r.awaitTool(server, "search").Name)
 	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) *protocol.PluginOutput {
 		t.Helper()

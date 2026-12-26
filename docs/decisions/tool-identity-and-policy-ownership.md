@@ -2,7 +2,18 @@
 
 Runtime keys approval on the exact source authority, subject and scope.
 A model label can change and two sources can publish the same Tool name.
-Neither a display name nor exposure in the MCP catalog grants permission.
+Neither a display name nor being offered to the model grants permission.
+
+`tools.list` is the one catalog of every Tool, whatever its source. Whether a
+Tool is offered and whether it runs without asking are two decisions: the
+switch of the Tool, which Runs that start later follow, and the approval
+rules. A Run keeps the Tools it was offered. The names the model calls them by
+depend on those Tools alone, so switching another Tool never renames them.
+
+A rule is identified by what it covers: its scope, its Tool with the source
+authority, and its subject. A second rule for the same is a conflict. A change
+or a removal names the rule and the version that was read, and is refused once
+that rule has changed.
 
 The [SDK catalog](../../sdk/go/builtin) defines built-in names and display
 metadata. Runtime derives admission policy from the

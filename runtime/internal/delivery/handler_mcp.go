@@ -3,13 +3,11 @@ package delivery
 import (
 	"context"
 	"errors"
-	"strings"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -125,66 +123,6 @@ func (s *Handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthor
 		return nil, err
 	}
 	return &protocol.MCPAuthDetail{Attempt: out, AuthorizationURL: attempt.URL}, nil
-}
-
-func (s *Handler) ListMCPTools(ctx context.Context, in protocol.ListMCPToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
-	var filter *mcpserver.ID
-	if in.ServerID != "" {
-		id, err := parseMCPServerID(in.ServerID)
-		if err != nil {
-			return nil, err
-		}
-		filter = &id
-	}
-	views, err := s.mcp.Tools(ctx, filter)
-	if err != nil {
-		return nil, wireMCPError(err)
-	}
-	out := make([]protocol.MCPTool, 0, len(views))
-	search := strings.ToLower(in.Search)
-	for _, view := range views {
-		if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{view.Reference.String(), view.ModelName, view.Definition.Title, view.Definition.Description}, " ")), search) {
-			continue
-		}
-		item, err := presentMCPTool(view)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	return catalogPage(ctx, s, out, MCPToolsList, in.PageQuery, []string{in.ServerID, in.Search}, func(v protocol.MCPTool) string { return v.ID })
-}
-
-func (s *Handler) ListMCPExposures(ctx context.Context, in protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
-	server, err := parseMCPServerID(in.ServerID)
-	if err != nil {
-		return nil, err
-	}
-	views, err := s.mcp.Tools(ctx, &server)
-	if err != nil {
-		return nil, wireMCPError(err)
-	}
-	out := make([]protocol.MCPExposure, 0, len(views))
-	for _, view := range views {
-		out = append(out, presentExposure(view.Exposure))
-	}
-	return catalogPage(ctx, s, out, mcpToolsExposure, in.PageQuery, in.ServerID, func(v protocol.MCPExposure) string { return v.ToolID })
-}
-
-func (s *Handler) commitMCPToolExposure(ctx context.Context, in protocol.SetMCPToolExposureRequest, outcome atomicOutcome) error {
-	ref, err := tool.ParseRef(in.ToolID)
-	server, _, ok := ref.MCP()
-	if err != nil || !ok || server.Key() != in.ServerID {
-		return protocol.ErrInvalidParams
-	}
-	reply := atomicReply(outcome.complete, func(exposure mcpapp.Exposure) ([]byte, error) {
-		return encodeAtomicResult(outcome.method, new(presentExposure(exposure)))
-	})
-	err = s.mcp.SetToolExposure(ctx, ref, in.Version, in.Enabled, reply)
-	if errors.Is(err, mcpapp.ErrDirectoryRevisionConflict) {
-		err = protocol.ErrSourceChanged
-	}
-	return wireMCPError(err)
 }
 
 func wireMCPError(err error) error {

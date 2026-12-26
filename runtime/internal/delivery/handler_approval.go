@@ -65,7 +65,7 @@ func wirePolicyErr(err error) error {
 }
 
 func presentPolicy(policy approvals.Policy) *protocol.Policy {
-	out := &protocol.Policy{Version: policy.Version, RulesVersion: policy.RulesVersion, Mode: approvalModes.mustWire(policy.Mode), Gates: presentGates(policy, "")}
+	out := &protocol.Policy{Version: policy.Version, Mode: approvalModes.mustWire(policy.Mode), Gates: presentGates(policy, "")}
 	for _, mode := range approval.DefaultModes() {
 		out.Allowed = append(out.Allowed, approvalModes.mustWire(mode))
 	}
@@ -73,7 +73,7 @@ func presentPolicy(policy approvals.Policy) *protocol.Policy {
 }
 
 func presentEffectiveMode(policy approvals.Policy, sessionID string) *protocol.EffectiveMode {
-	out := &protocol.EffectiveMode{Version: policy.PlanVersion, Base: approvalModes.mustWire(policy.Mode), PlanOnly: policy.PlanOnly, Gates: presentGates(policy, sessionID), RulesVersion: policy.RulesVersion, Restrictions: []string{}}
+	out := &protocol.EffectiveMode{Version: policy.PlanVersion, Base: approvalModes.mustWire(policy.Mode), PlanOnly: policy.PlanOnly, Gates: presentGates(policy, sessionID), Restrictions: []string{}}
 	if policy.PlanOnly {
 		out.Restrictions = []string{"planOnly"}
 	}

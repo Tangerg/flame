@@ -56,7 +56,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(memory.ID, true), fixtureCommandKey("enable-memory"))
 	skills := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "skills"))
 	memorySource := installedServerKey(memory.ID, "memory")
-	runtime.poMCPTools(&memorySource, memoryToolsReady)
+	runtime.awaitTool(memorySource, "search")
 	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerReady)
 	ctx := t.Context()
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Run maintenance across restart"}}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
@@ -76,7 +76,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	question := pending.Data[0]
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
 	runtime.startWorkers()
-	runtime.poMCPTools(&memorySource, memoryToolsReady)
+	runtime.awaitTool(memorySource, "search")
 	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerReady)
 	memoryLearned := watchPluginData(runtime, memory.source("memory-operations"))
 	skillLearned := watchPluginData(runtime, skills.source("skills-provider"))

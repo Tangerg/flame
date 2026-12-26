@@ -2,7 +2,6 @@ package runtimebinding
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"iter"
 
@@ -70,37 +69,6 @@ func (r *Connection) TestServer(ctx context.Context, key authoring.CommandID, ca
 	return *result, nil
 }
 
-func (r *Connection) Tools(ctx context.Context, serverID string) ([]protocol.MCPTool, error) {
-	values, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.MCPTool], error) {
-		return r.client.ListMCPTools(ctx, protocol.ListMCPToolsRequest{PageQuery: page, ServerID: serverID})
-	}, func(tool protocol.MCPTool) string { return tool.ID })
-	if err != nil {
-		return nil, err
-	}
-	for _, entry := range values {
-		if serverID != "" && entry.ServerID != serverID {
-			return nil, runtimeContractViolation("list MCP tools for %q returned a tool from %q", serverID, entry.ServerID)
-		}
-	}
-	return values, nil
-}
-
-func (r *Connection) PublishedMCPTool(ctx context.Context, workspaceID, serverID, name string) (protocol.ToolID, error) {
-	tools, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Tool], error) {
-		return r.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: page, WorkspaceID: workspaceID})
-	}, func(row protocol.Tool) string { return row.Name })
-	if err != nil {
-		return protocol.ToolID{}, err
-	}
-	for _, row := range tools {
-		tool := row.Identity
-		if tool.Origin == protocol.ToolMCP && tool.Name == name && tool.ServerID == serverID {
-			return tool, nil
-		}
-	}
-	return protocol.ToolID{}, errors.New("the server does not offer this tool")
-}
-
 func (r *Connection) StartAuthorization(ctx context.Context, commandID authoring.CommandID, request protocol.MCPServerTarget, mode mutation.Delivery) (mcp.AuthorizationReference, error) {
 	options, err := r.originalCommandOptions(commandID)
 	if err != nil {
@@ -165,15 +133,4 @@ func (r *Connection) GetAuthorization(ctx context.Context, reference mcp.Authori
 		return protocol.MCPAuthDetail{}, runtimeContractViolation("get MCP authorization returned server %q for %q", attempt.ServerID, reference.Server)
 	}
 	return *result, nil
-}
-
-func (r *Connection) SetToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest) error {
-	result, err := r.submit(ctx, "mcp.setExposure", request, r.client.SetMCPToolExposure)
-	if err != nil {
-		return classifyError(err)
-	}
-	if result == nil || result.ServerID != request.ServerID || result.ToolID != request.ToolID || result.Enabled != request.Enabled {
-		return runtimeContractViolation("MCP exposure did not identify the admitted choice")
-	}
-	return nil
 }

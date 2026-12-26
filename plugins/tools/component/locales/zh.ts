@@ -1,0 +1,17 @@
+export const zh: Record<string, string> = {
+  title: "工具",
+  search: "搜索工具",
+  empty: "插件和 MCP 服务器没有提供工具",
+  "group.plugin": "插件",
+  "group.server": "MCP 服务器",
+  count_other: "{{count}} 个工具",
+  off_other: "{{count}} 个已停用",
+  label: "{{source}} 的工具",
+  tool: "工具",
+  enabled: "启用",
+  "enabled.aria": "启用 {{tool}}",
+  autoApprove: "自动批准",
+  "autoApprove.aria": "自动批准 {{tool}}",
+  "refused.changed": "这个工具刚刚被更改。请看过最新内容后再试。",
+  "read.failed": "无法加载工具",
+};

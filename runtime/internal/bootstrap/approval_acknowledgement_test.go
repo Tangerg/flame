@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
@@ -137,7 +138,7 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	ctx := t.Context()
 	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	rule := protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+	rule := protocol.PutRuleRequest{Spec: protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeGlobal},
 		Tool:      reviewedBuiltin(t, api, builtin.Read),
 		Subject:   protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchPath, WorkspaceID: testWorkspaceID(t, api, home), Value: "reviewed-notes.txt"},
@@ -145,7 +146,7 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	}}
 	rules := func(count int) []protocol.Rule {
 		t.Helper()
-		result, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{})
+		result, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{})
 		if err != nil || len(result.Data) != count {
 			t.Fatalf("approval rules = %+v, %v; want %d", result, err, count)
 		}
@@ -164,10 +165,20 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 		t.Fatal(result.Failure)
 	}
 	saved := rules(1)[0]
-	if _, err := api.command[*protocol.Rule](ctx, "rules.put", rule); !errors.Is(err, protocol.ErrVersionConflict) {
-		t.Fatalf("stale rules version: %v", err)
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", rule); !errors.Is(err, protocol.ErrRuleConflict) {
+		t.Fatalf("a second rule about the same calls: %v", err)
 	}
-	forget := protocol.RemoveRuleRequest{RuleID: saved.ID, Version: saved.Version}
+	replacement := protocol.PutRuleRequest{Spec: rule.Spec, Replaces: &protocol.RuleTarget{RuleID: saved.ID, Version: saved.Version}}
+	replacement.Spec.Decision = protocol.ApprovalRuleDecisionAllow
+	replaced, err := api.command[*protocol.Rule](ctx, "rules.put", replacement)
+	if err != nil || replaced.ID != saved.ID || !replaced.CreatedAt.Equal(saved.CreatedAt) || replaced.Version == saved.Version || replaced.Decision != protocol.ApprovalRuleDecisionAllow {
+		t.Fatalf("replacing rule %+v = %+v, %v", saved, replaced, err)
+	}
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", replacement); !errors.Is(err, protocol.ErrVersionConflict) {
+		t.Fatalf("replacing a rule that changed meanwhile: %v", err)
+	}
+	rules(1)
+	forget := protocol.RuleTarget{RuleID: replaced.ID, Version: replaced.Version}
 	remove := func() protocol.OperationResult {
 		return host.Endpoint().Invoke(ctx, forgetRule, forget, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("original-rule-removal")})
 	}
@@ -184,7 +195,6 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 		t.Fatal(result.Failure)
 	}
 	rules(0)
-	rule.RulesVersion = reviewedPolicy(t, api).RulesVersion
 	if _, err := api.command[*protocol.Rule](ctx, "rules.put", rule); err != nil {
 		t.Fatal(err)
 	}
@@ -196,20 +206,13 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 
 func reviewedBuiltin(t *testing.T, api *protocolFixture, name builtin.Name) protocol.ToolID {
 	t.Helper()
-	var q protocol.ListToolsRequest
-	for {
-		page, err := api.query[*protocol.Page[protocol.Tool]](t.Context(), "tools.list", q)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, entry := range page.Data {
-			if entry.Identity.Origin == protocol.ToolBuiltin && entry.Identity.Name == string(name) {
-				return entry.Identity
-			}
-		}
-		if page.NextCursor == "" {
-			t.Fatalf("runtime did not publish built-in %q", name)
-		}
-		q.Cursor = page.NextCursor
+	tools, err := api.toolsFrom(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
 	}
+	index := slices.IndexFunc(tools, func(tool protocol.Tool) bool { return tool.Identity.Name == string(name) })
+	if index < 0 {
+		t.Fatalf("runtime did not publish built-in %q", name)
+	}
+	return tools[index].Identity
 }

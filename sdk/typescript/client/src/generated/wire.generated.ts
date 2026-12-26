@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd";
+export const PROTOCOL_VERSION = "flame.rpc.a794bec080f904ebfd716fb88156e2e7151cdd96431a38e0c6382ba256e25b11";
 
 export const ARCHIVE_REVISION = "flame.archive.6";
 export const TRAJECTORY_REVISION = "flame.trajectory.6";
@@ -1046,7 +1046,6 @@ export interface EffectiveMode {
   gates: Gate[];
   planOnly: boolean;
   restrictions: string[];
-  rulesVersion: string;
   version: string;
 }
 
@@ -1579,23 +1578,10 @@ export interface ListItemsRequest {
   sessionId: string;
 }
 
-export interface ListMCPExposureRequest {
-  cursor?: string;
-  limit?: number;
-  serverId: string;
-}
-
 export interface ListMCPServersRequest {
   cursor?: string;
   limit?: number;
   origin?: MCPOrigin;
-  serverId?: string;
-}
-
-export interface ListMCPToolsRequest {
-  cursor?: string;
-  limit?: number;
-  search?: string;
   serverId?: string;
 }
 
@@ -1732,7 +1718,6 @@ export interface ListTasksRequest {
 
 export interface ListToolsRequest {
   cursor?: string;
-  diagnosticOnly?: boolean;
   limit?: number;
   sessionId?: string;
   workspaceId?: string;
@@ -1801,14 +1786,6 @@ export type MCPConnectionWrite =
   | { transport: "http"; authorization?: SecretEdit; headers?: Record<string, SecretEdit>; url: string }
   | { transport: "stdio"; args: string[]; env?: Record<string, SecretEdit>; executable: WriteRef; workspaceId?: string };
 
-export interface MCPExposure {
-  available: boolean;
-  enabled: boolean;
-  serverId: string;
-  toolId: string;
-  version: string;
-}
-
 export type MCPOrigin = "user" | "installation";
 
 export interface MCPServer {
@@ -1847,18 +1824,6 @@ export interface MCPStatus {
   problem?: FailureData;
   state: MCPServerState;
   toolCount?: number;
-}
-
-export interface MCPTool {
-  conflicts: ToolID[];
-  description?: string;
-  exposure: MCPExposure;
-  id: string;
-  input?: Record<string, unknown>;
-  modelName: string;
-  name: string;
-  serverId: string;
-  title?: string;
 }
 
 export type MCPTransport = "stdio" | "http";
@@ -2031,11 +1996,7 @@ export type PageOfGuidance = Page<Guidance>;
 
 export type PageOfItem = Page<Item>;
 
-export type PageOfMCPExposure = Page<MCPExposure>;
-
 export type PageOfMCPServer = Page<MCPServer>;
-
-export type PageOfMCPTool = Page<MCPTool>;
 
 export type PageOfManagedSkill = Page<ManagedSkill>;
 
@@ -2440,7 +2401,6 @@ export interface Policy {
   allowed: ApprovalMode[];
   gates: Gate[];
   mode: ApprovalMode;
-  rulesVersion: string;
   version: string;
 }
 
@@ -2569,8 +2529,7 @@ export type PublicationDecision = "approved" | "rejected";
 export type PublicationState = "notRequired" | "published" | "failed";
 
 export interface PutRuleRequest {
-  ruleId?: string;
-  rulesVersion: string;
+  replaces?: RuleTarget;
   spec: RuleSpec;
 }
 
@@ -2706,11 +2665,6 @@ export interface RememberChoice {
   scope: ApprovalRuleScope;
   scopeId?: string;
   subject: MatchSubject;
-}
-
-export interface RemoveRuleRequest {
-  ruleId: string;
-  version: string;
 }
 
 export interface Removed {
@@ -2959,12 +2913,6 @@ export interface RuleScope {
   scopeId?: string;
 }
 
-export interface RuleSet {
-  items: Rule[];
-  next?: string;
-  version: string;
-}
-
 export interface RuleSpec {
   decision: ApprovalRuleDecision;
   expiresAt?: string;
@@ -2972,6 +2920,11 @@ export interface RuleSpec {
   scopeId?: string;
   subject: MatchSubject;
   tool: ToolID;
+}
+
+export interface RuleTarget {
+  ruleId: string;
+  version: string;
 }
 
 export interface Run {
@@ -3258,13 +3211,6 @@ export interface SetHookTrustRequest {
   trusted: boolean;
   version: string;
   workspaceId: string;
-}
-
-export interface SetMCPToolExposureRequest {
-  enabled: boolean;
-  serverId: string;
-  toolId: string;
-  version: string;
 }
 
 export interface SetPlanModeRequest {
@@ -3564,12 +3510,14 @@ export interface TokenUsage {
 export interface Tool {
   description: string;
   diagnostic: boolean;
+  enabled: boolean;
   identity: ToolID;
   input: unknown;
   matchFields: MatchField[];
   name: string;
   output?: unknown;
   safety: ToolSafety;
+  title?: string;
 }
 
 export type ToolCategory = "shell" | "edit" | "read" | "search" | "task";
@@ -3581,6 +3529,11 @@ export type ToolID =
 export type ToolOrigin = "builtin" | "mcp";
 
 export type ToolSafety = "read" | "edit" | "exec" | "network" | "external";
+
+export interface ToolSwitch {
+  enabled: boolean;
+  tool: ToolID;
+}
 
 export interface Topic {
   name: TopicName;

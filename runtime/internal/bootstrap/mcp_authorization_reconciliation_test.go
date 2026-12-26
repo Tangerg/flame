@@ -48,7 +48,7 @@ func TestMCPReconciliationPreservesAnAdmittedAuthorization(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 		HandshakeMS: 5000,
 	}, "create-server-for-reconciliation")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 
 	hold.Store(true)
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(server), "authorize-during-reconciliation").(*protocol.MCPAuthorization)
@@ -112,7 +112,7 @@ func TestMCPFailedAuthorizationPreservesConnectedTools(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 		HandshakeMS: 5000,
 	}, "create-server-for-failed-authorization")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 
 	refuseHandshake.Store(true)
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(server), "authorize-and-refuse-transport").(*protocol.MCPAuthorization)
@@ -135,8 +135,7 @@ func requireMCPRecordTool(t *testing.T, r *poMCPRuntime, server string) {
 	if state != protocol.MCPServerReady {
 		t.Fatalf("authorization changed the connection status to %q", state)
 	}
-	tools := r.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: server}, "").(*protocol.Page[protocol.MCPTool])
-	if len(tools.Data) != 1 || tools.Data[0].Name != "record" {
-		t.Fatalf("authorization withdrew the connected server's tools: %+v", tools.Data)
+	if tools := r.toolsFrom(server); !onlyTool("record")(tools) {
+		t.Fatalf("authorization withdrew the connected server's tools: %+v", tools)
 	}
 }

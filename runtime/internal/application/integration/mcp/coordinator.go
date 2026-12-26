@@ -10,14 +10,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	"github.com/samber/lo"
 )
-
-type toolCatalog interface {
-	MCPTools() []ToolView
-}
 
 type Attempt interface {
 	Run() error
@@ -70,11 +65,6 @@ type directoryStore interface {
 	RecoverDirectoryChange(context.Context, operation.ReplayClaim) (*DirectorySettlement, error)
 }
 
-type exposureStore interface {
-	ListExposure(ctx context.Context) (tool.ExposurePolicy, error)
-	SetToolExposure(ctx context.Context, ref tool.Ref, previous string, choice tool.ExposureChoice) error
-}
-
 type ExternalWorkflow interface {
 	Invalidate()
 	Affected(context.Context, []mcpserver.ID) (bool, error)
@@ -91,8 +81,6 @@ type ExternalWorkflow interface {
 type Coordinator struct {
 	registry      registry
 	directory     directoryStore
-	exposureStore exposureStore
-	toolCatalog   toolCatalog
 	connections   Connections
 	backends      Realizer
 	mutationMu    sync.Mutex
@@ -103,12 +91,10 @@ type Coordinator struct {
 }
 
 type Config struct {
-	External      ExternalWorkflow
-	Registry      registry
-	Directory     directoryStore
-	ExposureStore exposureStore
-	ToolCatalog   toolCatalog
-	Connections   Connections
+	External    ExternalWorkflow
+	Registry    registry
+	Directory   directoryStore
+	Connections Connections
 	// Backends realizes installed backends, which follow the installed plugins.
 	Backends      Realizer
 	Invalidations invalidation.Publish
@@ -119,9 +105,9 @@ func New(cfg Config) (*Coordinator, error) {
 		name  string
 		value any
 	}{
-		{"registry", cfg.Registry}, {"directory", cfg.Directory}, {"exposure store", cfg.ExposureStore},
+		{"registry", cfg.Registry}, {"directory", cfg.Directory},
 		{"external workflow", cfg.External},
-		{"live connections", cfg.Connections}, {"backends", cfg.Backends}, {"tool catalog", cfg.ToolCatalog},
+		{"live connections", cfg.Connections}, {"backends", cfg.Backends},
 		{"invalidations", cfg.Invalidations},
 	} {
 		if lo.IsNil(required.value) {
@@ -132,8 +118,6 @@ func New(cfg Config) (*Coordinator, error) {
 		external:      cfg.External,
 		registry:      cfg.Registry,
 		directory:     cfg.Directory,
-		exposureStore: cfg.ExposureStore,
-		toolCatalog:   cfg.ToolCatalog,
 		connections:   cfg.Connections,
 		backends:      cfg.Backends,
 		invalidations: cfg.Invalidations,

@@ -74,6 +74,8 @@ the wordings that mean the same in every view under `common.*` keys, such as
 particular to it. `codeLabels(t)` and `imageLabels(t)` name the controls of
 the shared code and image viewers. `modelOptions(models)` offers models in a
 `Select` and adds the provider or ID where two would read the same.
+`localizedText(text, translations, locale)` picks what an author published for
+the reader, such as the title of a plugin from `plugins.list`.
 
 Keep the error of a read or a command as it was thrown, and word it where it is
 shown. `failureText(error, t)` says why in the reader's language, or in the

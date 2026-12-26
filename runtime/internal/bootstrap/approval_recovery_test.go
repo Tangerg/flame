@@ -88,7 +88,7 @@ func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
 			t.Fatal(err)
 		}
 		if target == "planning" {
-			if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+			if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{Spec: protocol.RuleSpec{
 				RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: session.ID},
 				Tool:      reviewedBuiltin(t, api, builtin.Shell), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchCommand, WorkspaceID: session.WorkspaceID, Value: "printf reviewed > planning"}, Decision: protocol.ApprovalRuleDecisionAllow,
 			}}); err != nil {
@@ -249,7 +249,7 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "both approval decisions")
-	rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
+	rules, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
 	if err != nil || len(rules.Data) != 2 {
 		t.Fatalf("remembered approvals = %+v, %v", rules, err)
 	}
@@ -489,7 +489,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				t.Fatal(err)
 			}
 			awaitBoundary(t, events, "deny after validation")
-			rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
+			rules, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
 			if err != nil || len(rules.Data) != 0 {
 				t.Fatalf("unsuccessful approval saved a standing rule: %+v, %v", rules, err)
 			}
@@ -604,7 +604,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
+	rules, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
 	if err != nil || len(rules.Data) != 1 {
 		t.Fatalf("durable rules = %+v, %v", rules, err)
 	}

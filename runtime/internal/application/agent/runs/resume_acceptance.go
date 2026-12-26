@@ -12,7 +12,6 @@ import (
 )
 
 type ResumeAcceptance struct {
-	rulesVersion    string
 	validUntil      time.Time
 	historyID       string
 	sessionID       identity.SessionID
@@ -69,10 +68,6 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 				if err != nil {
 					return ResumeAcceptance{}, fmt.Errorf("runs: prepare remembered approval rule: %w", err)
 				}
-				if review.Version != response.RulesVersion || result.rulesVersion != "" && review.Version != result.rulesVersion {
-					return ResumeAcceptance{}, ErrPreviewChanged
-				}
-				result.rulesVersion = review.Version
 				if len(review.Conflicts) > 0 {
 					return ResumeAcceptance{}, approval.ErrRuleConflict
 				}
@@ -108,8 +103,8 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 	return result, nil
 }
 
-func (r ResumeAcceptance) HistoryID() string    { return r.historyID }
-func (r ResumeAcceptance) RulesVersion() string { return r.rulesVersion }
+func (r ResumeAcceptance) HistoryID() string { return r.historyID }
+
 func (r ResumeAcceptance) ValidAt(t time.Time) bool {
 	return r.validUntil.IsZero() || r.validUntil.After(t)
 }

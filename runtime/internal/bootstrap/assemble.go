@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/projects"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/tools"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
@@ -102,9 +103,9 @@ func buildAssemblyCore(
 	runCoordinator := runUseCases.coordinator
 	lifetime.runSegments = runUseCases.segments
 
-	toolCoordinator, err := workspace.NewDiagnosticTools(execution.toolRegistry, workspaceServices.scope)
+	toolCatalog, err := tools.New(execution.tools.tools.Resolver, cfg.stores.DisabledTools, policy.invalidations.publish)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: build diagnostic tools: %w", err)
+		return nil, fmt.Errorf("runtime: construct Tool catalog: %w", err)
 	}
 
 	coordinators, err := assembleIntegrations(cfg, lifetime, policy, execution)
@@ -176,7 +177,7 @@ func buildAssemblyCore(
 				PluginBrowser:          policy.framework.browser,
 				Approvals:              policy.approvals,
 				Models:                 modelCoordinator,
-				Tools:                  toolCoordinator,
+				Tools:                  toolCatalog,
 				Runs:                   runCoordinator,
 				RunOpenings:            runUseCases.openings,
 				RunCancellations:       runUseCases.cancellations,
@@ -327,11 +328,9 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 	mcpCoordinator, err := mcpapp.New(mcpapp.Config{
 		Registry:      policy.registry,
 		Directory:     policy.framework.external,
-		ExposureStore: cfg.stores.MCPServers,
 		External:      policy.framework.external,
 		Connections:   execution.tools.mcp,
 		Backends:      policy.framework.backends,
-		ToolCatalog:   execution.tools.tools.Resolver,
 		Invalidations: policy.invalidations.publish,
 	})
 	if err != nil {

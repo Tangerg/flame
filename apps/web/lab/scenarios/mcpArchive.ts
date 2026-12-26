@@ -5,27 +5,20 @@ import type {
   MCPAuthorizationRequest,
   MCPConnection,
   MCPConnectionWrite,
-  MCPExposure,
   MCPServer,
   MCPServerDraft,
   MCPServerTarget,
   MCPStatus,
-  MCPTool,
   Page,
   PROBLEM_CODES,
-  PutRuleRequest,
-  RemoveRuleRequest,
   Removed,
-  Rule,
-  RuleSet,
   SecretEdit,
   SecretState,
-  SetMCPToolExposureRequest,
   TestMCPServerRequest,
-  Tool,
   UpdateMCPServerRequest,
 } from "@flame/runtime-client/wire";
-import { VISUAL_APPROVAL_RULES } from "./approvalRulesSnapshot";
+import { VISUAL_MEMORY_BINDING, VISUAL_SCHEDULES_BINDING } from "./componentSnapshots";
+import type { RecordedTool, VisualTools } from "./toolArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 // What the first command meets: a server changed elsewhere, or a connection that
@@ -38,7 +31,6 @@ export const isVisualMcpState = (value: string | null): value is VisualMcpState 
   VISUAL_MCP_STATES.includes(value as VisualMcpState);
 
 const SECRET: SecretState = { configured: true };
-const RELEASE = { installationId: "77777777-7777-4777-8777-777777777777", release: "d".repeat(64) };
 const PROGRAMS: readonly Executable[] = [
   { id: "program-npx", version: "v1", label: "npx", enabled: true },
   { id: "program-uvx", version: "v1", label: "uvx", enabled: true },
@@ -57,6 +49,17 @@ const server = (name: string, connection: MCPConnection, about: Partial<MCPServe
   connection,
   state: "disconnected",
   ...about,
+});
+
+const installed = (
+  name: string,
+  { installationId, release }: typeof VISUAL_MEMORY_BINDING,
+): MCPServer => ({
+  ...server(name, { transport: "stdio", executable: PROGRAMS[0]! }, { state: "ready" }),
+  id: `installation:${installationId}:${name}`,
+  origin: "installation",
+  editable: false,
+  release: { installationId, release },
 });
 
 const SIGN_IN_REQUIRED = {
@@ -82,7 +85,7 @@ const DIRECTORY: readonly MCPServer[] = [
       authorization: SECRET,
       headers: { "x-workspace": SECRET, "x-team": SECRET },
     },
-    { state: "ready", toolCount: 6 },
+    { state: "ready" },
   ),
   server(
     "postgres",
@@ -98,18 +101,27 @@ const DIRECTORY: readonly MCPServer[] = [
     { transport: "stdio", executable: PROGRAMS[1]! },
     { enabled: false, state: "disabled" },
   ),
-  {
-    ...server("figma", { transport: "http", url: "https://mcp.figma.com/mcp" }, {}),
-    id: `installation:${RELEASE.installationId}:figma`,
-    origin: "installation",
-    editable: false,
-    release: RELEASE,
-    state: "ready",
-    toolCount: 3,
-  },
+  installed("memory", VISUAL_MEMORY_BINDING),
+  installed("schedules", VISUAL_SCHEDULES_BINDING),
 ];
 
-const LINEAR_TOOLS: readonly Pick<MCPTool, "name" | "title" | "description">[] = [
+const MEMORY_TOOLS: readonly RecordedTool[] = [
+  {
+    name: "add",
+    title: "Remember",
+    description: "Save a fact that later conversations need.",
+  },
+  { name: "list", title: "List memories", description: "Read what is remembered." },
+  { name: "delete", title: "Forget", description: "Delete one memory." },
+];
+const SCHEDULE_TOOLS: readonly RecordedTool[] = [
+  {
+    name: "create",
+    title: "Create schedule",
+    description: "Start a run at a set time, once or again and again.",
+  },
+];
+const LINEAR_TOOLS: readonly RecordedTool[] = [
   {
     name: "create_issue",
     title: "Create issue",
@@ -126,6 +138,12 @@ const LINEAR_TOOLS: readonly Pick<MCPTool, "name" | "title" | "description">[] =
   { name: "search_documentation" },
   { name: "update_issue", title: "Update issue", description: "Change an issue’s fields." },
 ];
+
+const TOOLS: Readonly<Record<string, readonly RecordedTool[]>> = {
+  linear: LINEAR_TOOLS,
+  memory: MEMORY_TOOLS,
+  schedules: SCHEDULE_TOOLS,
+};
 
 /** How many tools a server that nobody described turns out to offer. */
 const NEW_TOOLS = 4;
@@ -185,94 +203,33 @@ function connected(change: MCPConnectionWrite, previous?: MCPConnection): MCPCon
 
 export class VisualMcp {
   #servers: MCPServer[];
-  readonly #tools = new Map<string, MCPTool[]>();
   readonly #attempts = new Map<string, MCPAuthDetail>();
-  #rules = structuredClone(VISUAL_APPROVAL_RULES);
   #state: VisualMcpState | undefined;
 
   constructor(
     state: VisualMcpState | undefined,
-    private readonly changed: (topic: "mcp" | "policy") => void,
+    private readonly tools: VisualTools,
+    private readonly changed: () => void,
   ) {
     this.#state = state;
-    this.#servers = state === "empty" ? [] : structuredClone([...DIRECTORY]);
-    for (const { id, name, toolCount } of this.#servers)
-      this.#offer(
-        id,
-        name === "linear" ? LINEAR_TOOLS : namedTools(state === "many" ? 60 : (toolCount ?? 0)),
-      );
+    this.#servers = (state === "empty" ? [] : DIRECTORY).map((server) =>
+      server.state === "ready" ? this.#ready(server) : server,
+    );
   }
 
   servers(): Page<MCPServer> {
     return { items: structuredClone(this.#servers) };
   }
 
-  tools(serverId: string): Page<MCPTool> {
-    return { items: structuredClone(this.#tools.get(serverId) ?? []) };
-  }
-
   programs(): Page<Executable> {
     return { items: [...PROGRAMS] };
-  }
-
-  /** The identities that approval rules name. */
-  catalog(): Page<Tool> {
-    return {
-      items: [...this.#tools.values()].flat().map((tool) => ({
-        available: tool.exposure.available,
-        description: tool.description ?? "",
-        diagnostic: false,
-        identity: {
-          origin: "mcp",
-          version: "mcp/1",
-          fingerprint: "c".repeat(64),
-          name: tool.name,
-          serverId: tool.serverId,
-        },
-        input: {},
-        matchFields: [],
-        name: tool.modelName,
-        safety: "external",
-      })),
-    };
-  }
-
-  rules(): RuleSet {
-    return structuredClone(this.#rules);
-  }
-
-  putRule({ rulesVersion, ruleId, spec }: PutRuleRequest): Rule {
-    if (rulesVersion !== this.#rules.version)
-      return refuse("version_conflict", "The rules changed since they were read.");
-    const { tool, scope, subject, decision } = spec;
-    const id = ruleId ?? crypto.randomUUID();
-    const rule: Rule = {
-      id,
-      tool,
-      scope,
-      subject,
-      decision,
-      stale: false,
-      version: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    };
-    this.#keepRules([...this.#rules.items.filter((other) => other.id !== id), rule]);
-    return rule;
-  }
-
-  removeRule({ ruleId, version }: RemoveRuleRequest): Removed {
-    const rule = this.#rules.items.find(({ id }) => id === ruleId);
-    if (rule?.version !== version)
-      return refuse("version_conflict", "The rule changed since it was read.");
-    this.#keepRules(this.#rules.items.filter((other) => other !== rule));
-    return { id: ruleId, removedAt: new Date().toISOString() };
   }
 
   async test({ draft, serverId }: TestMCPServerRequest): Promise<MCPStatus> {
     await new Promise((resolve) => setTimeout(resolve, 600));
     const connection = draft?.connection ?? this.#find(serverId!).connection;
     if (!this.#reaches(connection)) return UNREACHABLE;
-    return { state: "ready", toolCount: this.#tools.get(serverId ?? "")?.length || NEW_TOOLS };
+    return { state: "ready", toolCount: this.tools.offered(serverId ?? "") || NEW_TOOLS };
   }
 
   create({ name, description = "", enabled, handshakeMs, connection }: MCPServerDraft): MCPServer {
@@ -293,7 +250,10 @@ export class VisualMcp {
         ...(connection && { connection: connected(connection, current.connection) }),
         version: this.#following(current),
       });
-      if (!next.enabled) return this.#replace(next, { state: "disabled", toolCount: undefined });
+      if (!next.enabled) {
+        this.tools.withdraw(serverId);
+        return this.#replace(next, { state: "disabled", toolCount: undefined });
+      }
       return connection || !current.enabled ? this.#connect(next) : next;
     });
   }
@@ -302,23 +262,13 @@ export class VisualMcp {
     return this.#command(() => {
       const current = this.#exact(serverId, version);
       this.#servers = this.#servers.filter((other) => other !== current);
-      this.#tools.delete(serverId);
+      this.tools.withdraw(serverId);
       return { id: serverId, removedAt: new Date().toISOString() };
     });
   }
 
   reconnect({ serverId, version }: MCPServerTarget): MCPServer {
     return this.#command(() => this.#connect(this.#exact(serverId, version)));
-  }
-
-  setExposure({ toolId, serverId, version, enabled }: SetMCPToolExposureRequest): MCPExposure {
-    return this.#command(() => {
-      const tool = this.#tools.get(serverId)?.find(({ id }) => id === toolId);
-      if (tool?.exposure.version !== version)
-        return refuse("source_changed", "The tool changed since it was read.");
-      tool.exposure = { ...tool.exposure, enabled, version: crypto.randomUUID() };
-      return structuredClone(tool.exposure);
-    });
   }
 
   authorize({ serverId, version }: MCPServerTarget): MCPAuthorization {
@@ -343,7 +293,7 @@ export class VisualMcp {
           attempt: { ...detail.attempt, ...next },
           ...(authorizationUrl && { authorizationUrl }),
         });
-        this.changed("mcp");
+        this.changed();
       };
       this.#attempts.set(attempt.id, { attempt });
       this.#replace(current, {
@@ -384,7 +334,7 @@ export class VisualMcp {
       if (mishap === "lost") throw new VisualLostReply(value);
       return value;
     } finally {
-      this.changed("mcp");
+      this.changed();
     }
   }
 
@@ -398,38 +348,19 @@ export class VisualMcp {
     later(900, () => {
       const found = this.#servers.find(({ id }) => id === current.id);
       if (found?.state !== "connecting") return;
-      if (this.#reaches(found.connection)) {
-        if (!this.#tools.get(found.id)?.length) this.#offer(found.id, namedTools(NEW_TOOLS));
-        this.#replace(found, { state: "ready", toolCount: this.#tools.get(found.id)!.length });
-      } else {
-        this.#replace(found, UNREACHABLE);
-      }
-      this.changed("mcp");
+      this.#swap(
+        found,
+        this.#reaches(found.connection) ? this.#ready(found) : { ...found, ...UNREACHABLE },
+      );
+      this.changed();
     });
     return connecting;
   }
 
-  #offer(serverId: string, tools: readonly Pick<MCPTool, "name" | "title" | "description">[]) {
-    this.#tools.set(
-      serverId,
-      tools.map((about, index) => {
-        const id = `mcp:${serverId}:${about.name}`;
-        const enabled = index !== 1;
-        return {
-          ...about,
-          id,
-          serverId,
-          modelName: about.name,
-          conflicts: [],
-          exposure: { serverId, toolId: id, version: "v1", enabled, available: true },
-        };
-      }),
-    );
-  }
-
-  #keepRules(items: Rule[]) {
-    this.#rules = { items, version: crypto.randomUUID() };
-    this.changed("policy");
+  #ready(server: MCPServer): MCPServer {
+    const tools = TOOLS[server.name] ?? namedTools(this.#state === "many" ? 60 : NEW_TOOLS);
+    if (!this.tools.offered(server.id)) this.tools.offer(server, tools);
+    return { ...server, state: "ready", toolCount: tools.length };
   }
 
   #find(serverId: string): MCPServer {

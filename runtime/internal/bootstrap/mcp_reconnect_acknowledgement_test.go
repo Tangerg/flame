@@ -55,13 +55,12 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL},
 		HandshakeMS: 5000,
 	}, "create-reconnect-server")
-	ready := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == toolName }
-	host.poMCPTools(&serverID, ready)
+	ready := onlyTool(toolName)
+	host.awaitTools(serverID, ready)
 	requireVisible := func(phase string) {
 		t.Helper()
-		tools := host.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: serverID}, "").(*protocol.Page[protocol.MCPTool])
-		if !ready(tools.Data) {
-			t.Fatalf("%s tools = %+v, want the current connection", phase, tools.Data)
+		if tools := host.toolsFrom(serverID); !ready(tools) {
+			t.Fatalf("%s tools = %+v, want the current connection", phase, tools)
 		}
 	}
 
@@ -80,7 +79,7 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	host.must(delivery.MCPServersReconnect, request, key)
 	waitForSignal(t, gate.arrived, "the accepted reconnect transport")
 	release()
-	host.poMCPTools(&serverID, ready)
+	host.awaitTools(serverID, ready)
 
 	_, releaseReplay := blockTransport()
 	defer releaseReplay()

@@ -51,11 +51,8 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 			t.Fatalf("GitHub input %q is invalid: %+v", input.ID, installed.Details.Inputs)
 		}
 	}
-	server := new(installedServerKey(installed.ID, "github"))
-	ready := func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "get_issue" }) && slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "create_issue" })
-	}
-	r.poMCPTools(server, ready)
+	server := installedServerKey(installed.ID, "github")
+	r.awaitTool(server, "get_issue")
 	configure := func(value *string, key string) *installedFixture {
 		t.Helper()
 		change := protocol.SecretEdit{Op: protocol.SecretClear}
@@ -71,7 +68,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	if err != nil || strings.Contains(string(encoded), token) || configured.Inputs["token"].State != protocol.PluginInputConfigured {
 		t.Fatalf("secret inspection leaked or lost presence: %s, %v", encoded, err)
 	}
-	r.poMCPTools(server, ready)
+	r.awaitTool(server, "get_issue")
 	empty := ""
 	configure(&empty, "configure-empty-github-token")
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
@@ -79,7 +76,6 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	if cleared.Inputs["token"].State != protocol.PluginInputUnset {
 		t.Fatal("clearing the credential did not restore explicit public access")
 	}
-	tools := r.poMCPTools(server, ready)
 	makeRequest := installedCapabilityRequests(t, installed, "github-operations")
 	for _, test := range []struct {
 		name, method, key, code, prompt string
@@ -89,11 +85,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		{"get_issue", testsupport.GitHubGetIssueV1Method, "", "invalid_resource", "Inspect the requested issue.", testsupport.GitHubGetIssueV1Input{Repository: "../private", Number: generatedNumber(t, "42")}},
 		{"create_issue", testsupport.GitHubCreateIssueV1Method, "github-create-without-token", "credential_required", "Create the requested issue.", testsupport.GitHubCreateIssueV1Input{Repository: "owner/repo", Title: "Requested issue"}},
 	} {
-		index := slices.IndexFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == test.name })
-		if index < 0 || tools[index].ModelName == "" {
-			t.Fatalf("installed GitHub Tool %s is missing", test.name)
-		}
-		script.name.Store(tools[index].ModelName)
+		script.name.Store(r.awaitTool(server, test.name).Name)
 		request := makeRequest(test.method, test.input)
 		script.arguments.Store(string(request.Input))
 		script.refusalText.Store("")

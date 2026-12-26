@@ -242,15 +242,6 @@ func (r *Runtime) TestMCPServer(ctx context.Context, request protocol.TestMCPSer
 func (r *Runtime) ReconnectMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPServer, error) {
 	return r.invoke[protocol.MCPServerTarget, *protocol.MCPServer](ctx, delivery.Name("mcp.reconnect"), request, options)
 }
-func (r *Runtime) ListMCPTools(ctx context.Context, request protocol.ListMCPToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
-	return r.invoke[protocol.ListMCPToolsRequest, *protocol.Page[protocol.MCPTool]](ctx, delivery.Name("mcp.tools"), request, protocol.CommandOptions{})
-}
-func (r *Runtime) ListMCPExposures(ctx context.Context, request protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
-	return r.invoke[protocol.ListMCPExposureRequest, *protocol.Page[protocol.MCPExposure]](ctx, delivery.Name("mcp.exposure"), request, protocol.CommandOptions{})
-}
-func (r *Runtime) SetMCPToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest, options protocol.CommandOptions) (*protocol.MCPExposure, error) {
-	return r.invoke[protocol.SetMCPToolExposureRequest, *protocol.MCPExposure](ctx, delivery.Name("mcp.setExposure"), request, options)
-}
 func (r *Runtime) AuthorizeMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPAuthorization, error) {
 	return r.invoke[protocol.MCPServerTarget, *protocol.MCPAuthorization](ctx, delivery.Name("mcp.authorize"), request, options)
 }
@@ -359,11 +350,11 @@ func (r *Runtime) SetPlanMode(ctx context.Context, request protocol.SetPlanModeR
 func (r *Runtime) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest, options protocol.CommandOptions) (*protocol.Policy, error) {
 	return r.invoke[protocol.SetApprovalModeRequest, *protocol.Policy](ctx, delivery.Name("policy.setMode"), request, options)
 }
-func (r *Runtime) ListRules(ctx context.Context, request protocol.ListRulesRequest) (*protocol.RuleSet, error) {
-	return r.invoke[protocol.ListRulesRequest, *protocol.RuleSet](ctx, delivery.Name("rules.list"), request, protocol.CommandOptions{})
+func (r *Runtime) ListRules(ctx context.Context, request protocol.ListRulesRequest) (*protocol.Page[protocol.Rule], error) {
+	return r.invoke[protocol.ListRulesRequest, *protocol.Page[protocol.Rule]](ctx, delivery.Name("rules.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) RemoveRule(ctx context.Context, request protocol.RemoveRuleRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
-	return r.invoke[protocol.RemoveRuleRequest, *protocol.Removed](ctx, delivery.Name("rules.remove"), request, options)
+func (r *Runtime) RemoveRule(ctx context.Context, request protocol.RuleTarget, options protocol.CommandOptions) (*protocol.Removed, error) {
+	return r.invoke[protocol.RuleTarget, *protocol.Removed](ctx, delivery.Name("rules.remove"), request, options)
 }
 func (r *Runtime) GetGoal(ctx context.Context, request protocol.SessionKey) (*protocol.GoalSlot, error) {
 	return r.invoke[protocol.SessionKey, *protocol.GoalSlot](ctx, delivery.Name("goals.get"), request, protocol.CommandOptions{})
@@ -403,6 +394,9 @@ func (r *Runtime) SetModelRole(ctx context.Context, request protocol.RoleModel, 
 }
 func (r *Runtime) ListTools(ctx context.Context, request protocol.ListToolsRequest) (*protocol.Page[protocol.Tool], error) {
 	return r.invoke[protocol.ListToolsRequest, *protocol.Page[protocol.Tool]](ctx, delivery.Name("tools.list"), request, protocol.CommandOptions{})
+}
+func (r *Runtime) SetToolEnabled(ctx context.Context, request protocol.ToolSwitch, options protocol.CommandOptions) (*protocol.ToolSwitch, error) {
+	return r.invoke[protocol.ToolSwitch, *protocol.ToolSwitch](ctx, delivery.Name("tools.setEnabled"), request, options)
 }
 func (r *Runtime) InspectTool(ctx context.Context, request protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
 	return r.invoke[protocol.InspectToolRequest, *protocol.Diagnostic](ctx, delivery.Name("tools.inspect"), request, protocol.CommandOptions{})

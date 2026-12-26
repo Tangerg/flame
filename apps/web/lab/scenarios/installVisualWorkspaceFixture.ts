@@ -28,6 +28,7 @@ import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.githu
 import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/component";
 import taskWorktreesDeclaration from "../../../../plugins/task-worktrees/package/io.github.tangerg.flame/declaration.json";
 import { Hooks } from "../../../../plugins/hooks/component/component";
+import { Tools } from "../../../../plugins/tools/component/component";
 import {
   type ComponentDefinition,
   type PluginComponent,
@@ -37,6 +38,7 @@ import brandDeclaration from "../../../../plugins/brand/package/io.github.tanger
 import mcpDeclaration from "../../../../plugins/mcp/package/io.github.tangerg.flame/declaration.json";
 import providersDeclaration from "../../../../plugins/providers/package/io.github.tangerg.flame/declaration.json";
 import hooksDeclaration from "../../../../plugins/hooks/package/io.github.tangerg.flame/declaration.json";
+import toolsDeclaration from "../../../../plugins/tools/package/io.github.tangerg.flame/declaration.json";
 import notificationsDeclaration from "../../../../plugins/notifications/package/io.github.tangerg.flame/declaration.json";
 import { NotificationSettings } from "../../../../plugins/notifications/component/component";
 import diagnosticsDeclaration from "../../../../plugins/diagnostics/package/io.github.tangerg.flame/declaration.json";
@@ -567,6 +569,19 @@ function workspaceDataPlugin(
             scope: "client",
             entry: MCPSettingsView,
           }),
+      });
+      const toolsLifetime = ctx.contributions.child("visual-tools");
+      const toolsSources = visualComponentProps(runtimeClient(), toolsLifetime, "tools");
+      const toolsPane = publishedComponent(toolsDeclaration, "settings");
+      toolsLifetime.add(SETTINGS_PANE, {
+        id: "tools",
+        label: { text: toolsPane.title },
+        localizedTitles: toolsPane.localizedTitles,
+        keywords: [{ text: toolsPane.title }, { text: toolsPane.id }],
+        intent: "tools",
+        group: settingsGroupForIntent("tools"),
+        component: () =>
+          createElement(InstalledComponent, { ...toolsSources, scope: "client", entry: Tools }),
       });
       const hooksLifetime = ctx.contributions.child("visual-hooks");
       const hooksSources = visualComponentProps(runtimeClient(), hooksLifetime, "hooks");

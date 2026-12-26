@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd` · 135 methods
+Protocol `flame.rpc.a794bec080f904ebfd716fb88156e2e7151cdd96431a38e0c6382ba256e25b11` · 133 methods
 
 ## Methods
 
@@ -90,9 +90,6 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `mcp.delete` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `not_found`, `server_managed`, `server_busy`, `capability_unavailable`, `version_conflict` |
 | `mcp.test` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `server_managed`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
 | `mcp.reconnect` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `server_disabled`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable`, `version_conflict` |
-| `mcp.tools` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.exposure` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `mcp.setExposure` | command | unary | ownerRuntime | none | — | `mcp` | `not_found`, `source_changed`, `capability_unavailable`, `version_conflict` |
 | `mcp.authorize` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `not_found`, `auth_in_progress`, `auth_unsupported`, `capability_unavailable`, `version_conflict` |
 | `mcp.authorization` | query | unary | none | none | — | `mcp` | `auth_expired`, `capability_unavailable` |
 | `host.openRealm` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
@@ -144,6 +141,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `models.role` | query | unary | none | none | — | — | — |
 | `models.setRole` | command | unary | ownerRuntime | none | — | — | `catalog_unavailable`, `model_unavailable`, `embedding_incompatible`, `version_conflict` |
 | `tools.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
+| `tools.setEnabled` | command | unary | ownerRuntime | none | — | — | `source_changed` |
 | `tools.inspect` | query | unary | none | none | — | — | `workspace_unavailable`, `path_forbidden`, `source_changed`, `diagnostic_forbidden` |
 | `usage.report` | query | unary | none | cursor | — | — | `not_found`, `range_invalid`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `feedback.record` | command | unary | ownerRuntime | none | — | — | `source_changed`, `source_unsettled`, `location_invalid`, `plugin_refused`, `not_found`, `history_changed` |
@@ -887,13 +885,10 @@ TypeScript validator from this single registry projection.
 | `MatchSubject` | `digest` | `pattern("^[0-9a-f]{64}$")` |
 | `MatchSubject` | `value` | `nonEmpty` |
 | `MatchSubject` | `workspaceId` | `nonEmpty` |
-| `RemoveRuleRequest` | `ruleId` | `nonEmpty` |
-| `RemoveRuleRequest` | `version` | `nonEmpty` |
-| `PutRuleRequest` | `rulesVersion` | `nonEmpty` |
-| `PutRuleRequest` | `ruleId` | `nonEmpty` |
+| `RuleTarget` | `ruleId` | `nonEmpty` |
+| `RuleTarget` | `version` | `nonEmpty` |
 | `Rule` | `id` | `nonEmpty` |
 | `Rule` | `version` | `nonEmpty` |
-| `RuleSet` | `version` | `nonEmpty` |
 | `WriteRef` | `id` | `nonEmpty` |
 | `WriteRef` | `version` | `nonEmpty` |
 | `Executable` | `id` | `nonEmpty` |
@@ -908,14 +903,6 @@ TypeScript validator from this single registry projection.
 | `ListMCPServersRequest` | `serverId` | `nonEmpty` |
 | `TestMCPServerRequest` | `serverId` | `nonEmpty` |
 | `TestMCPServerRequest` | `version` | `nonEmpty` |
-| `ListMCPToolsRequest` | `serverId` | `nonEmpty` |
-| `ListMCPExposureRequest` | `serverId` | `nonEmpty` |
-| `MCPExposure` | `version` | `nonEmpty` |
-| `MCPExposure` | `serverId` | `nonEmpty` |
-| `MCPExposure` | `toolId` | `nonEmpty` |
-| `SetMCPToolExposureRequest` | `version` | `nonEmpty` |
-| `SetMCPToolExposureRequest` | `serverId` | `nonEmpty` |
-| `SetMCPToolExposureRequest` | `toolId` | `nonEmpty` |
 | `MCPAuthDetail` | `authorizationUrl` | `nonEmpty` |
 | `MCPServerDraft` | `name` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `MCPServerDraft` | `handshakeMs` | `positive` |
@@ -932,10 +919,6 @@ TypeScript validator from this single registry projection.
 | `MCPServer` | `currentAttemptId` | `pattern("^mcpauth_[A-Z2-7]{26,64}$")` |
 | `MCPStatus` | `toolCount` | `nonNegative` |
 | `MCPStatus` | `toolCount` | `maximum(2048)` |
-| `MCPTool` | `id` | `nonEmpty` |
-| `MCPTool` | `serverId` | `nonEmpty` |
-| `MCPTool` | `name` | `pattern("^[A-Za-z0-9_.-]{1,128}$")` |
-| `MCPTool` | `modelName` | `pattern("^[A-Za-z0-9_-]{1,64}$")` |
 | `MCPAuthorizationRequest` | `attemptId` | `pattern("^mcpauth_[A-Z2-7]{26,64}$")` |
 | `MCPAuthorization` | `id` | `pattern("^mcpauth_[A-Z2-7]{26,64}$")` |
 | `MCPAuthorization` | `version` | `nonEmpty` |
@@ -1112,6 +1095,7 @@ TypeScript validator from this single registry projection.
 | `ModelCapabilities` | `defaultEffort` | `identity` |
 | `ModelCapabilities` | `defaultEffort` | `maxLength(32)` |
 | `InspectToolRequest` | `workspaceId` | `nonEmpty` |
+| `Tool` | `name` | `pattern("^[A-Za-z0-9_-]{1,64}$")` |
 | `ToolID` | `name` | `nonEmpty` |
 | `ToolID` | `version` | `nonEmpty` |
 | `ToolID` | `serverId` | `nonEmpty` |
@@ -1234,9 +1218,6 @@ available. Refusal is `capability_unavailable` — never a silent downgrade.
 | `mcp.delete` | always | `mcp` |
 | `mcp.test` | always | `mcp` |
 | `mcp.reconnect` | always | `mcp` |
-| `mcp.tools` | always | `mcp` |
-| `mcp.exposure` | always | `mcp` |
-| `mcp.setExposure` | always | `mcp` |
 | `mcp.authorize` | always | `mcp` |
 | `mcp.authorization` | always | `mcp` |
 | `host.openRealm` | always | `plugins` |

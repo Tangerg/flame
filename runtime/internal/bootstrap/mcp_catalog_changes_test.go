@@ -73,7 +73,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 	}, fixtureCommandKey("create-catalog"))
 	ready := func(name string) {
 		t.Helper()
-		runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == name })
+		runtime.awaitTools(serverID, onlyTool(name))
 	}
 	ready("read")
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "changing tools"}}, fixtureCommandKey("create-session")).(*protocol.SessionInfo)
@@ -175,9 +175,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 				Name: sourceName, Enabled: true, HandshakeMS: 5000,
 				Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: transport.URL},
 			}, fixtureCommandKey("register-live-catalog"))
-			runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {
-				return len(tools) == 1 && tools[0].Name == remoteTool
-			})
+			runtime.awaitTool(server, remoteTool)
 			ctx := t.Context()
 			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Dispatch the original tool contract"}})
 			if err != nil {
@@ -190,9 +188,9 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			completed := events
 			waitForSignal(t, discovered, "the live Run to discover its original tool")
 			publishTool(scenario.updatedTool, scenario.description)
-			runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {
-				return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool {
-					return tool.Name == scenario.updatedTool && tool.Description == scenario.description
+			runtime.awaitTools(server, func(tools []protocol.Tool) bool {
+				return slices.ContainsFunc(tools, func(tool protocol.Tool) bool {
+					return tool.Identity.Name == scenario.updatedTool && tool.Description == scenario.description
 				})
 			})
 			releaseModel()

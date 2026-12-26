@@ -29,7 +29,7 @@ type screens struct {
 	mcp              *mcpScreens
 	skills           *skillScreens
 	hooks            *hookScreens
-	diagnosticTools  *diagnosticScreens
+	tools            *toolScreens
 	authoringContext *agentDocumentScreens
 	plugins          *pluginScreens
 }
@@ -71,12 +71,12 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.modelConfig.buildProviderPage()
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
 	a.screens.mcp = &mcpScreens{
-		screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule,
+		screenHost: host, service: a.runtime,
 		pendingAuthorizationStarts: make(map[string]mcpAuthorizationStart),
 	}
 	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime}
 	a.screens.hooks = &hookScreens{screenHost: host, service: a.runtime}
-	a.screens.diagnosticTools = &diagnosticScreens{screenHost: host, service: a.runtime}
+	a.screens.tools = &toolScreens{screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule}
 	a.screens.plugins = &pluginScreens{screenHost: host, service: a.runtime, commands: &a.commands, workbench: a.workbench, views: cfg.pluginViews.Views, viewsChanged: func() {
 		a.confirm.withdrawUnavailable()
 		a.registerCommands()

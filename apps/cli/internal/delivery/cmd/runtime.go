@@ -49,8 +49,8 @@ type Runtime interface {
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	ListRuns(context.Context, conversation.RunQuery) (conversation.RunPage, error)
 	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
-	ListRules(context.Context, string) (protocol.RuleSet, error)
-	RemoveRule(context.Context, protocol.RemoveRuleRequest) error
+	ListRules(context.Context, string) ([]protocol.Rule, error)
+	RemoveRule(context.Context, protocol.RuleTarget) error
 	GetApprovalMode(context.Context) (protocol.Policy, error)
 	GetSessionApprovalMode(context.Context, string) (protocol.EffectiveMode, error)
 	SetApprovalMode(context.Context, protocol.SetApprovalModeRequest) (protocol.Policy, error)

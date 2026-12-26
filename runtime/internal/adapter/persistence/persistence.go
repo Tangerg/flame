@@ -54,6 +54,7 @@ type Bundle struct {
 	ApprovalModes         *ModeStore
 	Goals                 *GoalStore
 	ApprovalRules         *ApprovalRuleStore
+	DisabledTools         *disabledToolStore
 	UtilityRole           *RoleStore
 	Trust                 *trustStore
 	EmbeddingRole         *RoleStore
@@ -140,6 +141,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		ApprovalModes:         newModeStore(db),
 		Goals:                 newGoalStore(db),
 		ApprovalRules:         newApprovalRuleStore(db),
+		DisabledTools:         &disabledToolStore{db: db},
 		UtilityRole:           newRoleStore(db, "utility_role", "utility role"),
 		Trust:                 newTrustStore(db),
 		EmbeddingRole:         newRoleStore(db, "embedding_role", "embedding role"),

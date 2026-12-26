@@ -76,7 +76,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	requireDeferred("handshake failed")
 	upstream.refusing.Store(false)
 	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "reconnect-after-temporary-failure")
-	r.poMCPTools(&server, continuationMCPToolReady)
+	r.awaitTool(server, acceptedCrashMCPTool)
 	resumed := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 	if resumed.Failure != nil {
 		t.Fatalf("Resume after the original source connects: %v", resumed.Failure)

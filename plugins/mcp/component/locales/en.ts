@@ -24,19 +24,6 @@ export const en: Record<string, string> = {
   "mcp.signIn.open": "Open sign-in page",
   "mcp.refused.changed":
     "This server changed in the meantime. Check the latest version and try again.",
-  "mcp.tools.label": "Tools of {{server}}",
-  "mcp.tools.name": "Tool",
-  "mcp.tools.enabled": "Enabled",
-  "mcp.tools.enable.aria": "Enable {{tool}}",
-  "mcp.tools.autoApprove": "Auto\u2011approve",
-  "mcp.tools.autoApprove.aria": "Auto-approve {{tool}}",
-  "mcp.tools.unavailable": "Currently unavailable",
-  "mcp.tools.nameConflict":
-    "Available as {{name}}. The short name is also used by {{sources}}.",
-  "mcp.tools.empty": "This server offers no tools.",
-  "mcp.tools.afterConnect": "Its tools appear here once it is connected.",
-  "mcp.error.loadTools": "Couldn’t load tools",
-  "mcp.error.loadAutoApproveRules": "Couldn’t load auto-approve rules",
   "mcp.form.name": "Name",
   "mcp.form.name.missing": "Enter a name.",
   "mcp.form.name.invalid":

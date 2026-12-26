@@ -5,27 +5,18 @@ import {
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import type {
-  Rule,
-  RuleSet,
   MCPServer,
   MCPAuthorization,
   MCPAuthDetail,
-  MCPExposure,
   MCPServerTarget,
   MCPStatus,
-  MCPTool,
-  ToolID,
   Executable,
   Workspace,
 } from "@flame/runtime-client/wire";
 import type { MutationPromise } from "@flame/runtime-client";
 import { MCPServerEdit } from "./draft";
 import { parseMcpImport, type LaunchSelection } from "./import";
-import {
-  CommandBatch,
-  type CommandStep,
-  type SettingsContext,
-} from "./command";
+import { CommandBatch, type SettingsContext } from "./command";
 import { directoryTarget } from "./model";
 
 export type Read<T> =
@@ -65,10 +56,7 @@ export function shouldObserveAuthorization(
 
 interface Snapshot {
   servers: Read<MCPServer[]>;
-  tools: ReadonlyMap<string, Read<MCPTool[]>>;
-  identities: Read<ToolID[]>;
   launch: Read<{ programs: Executable[]; workspaces: Workspace[] }>;
-  rules: Read<RuleSet>;
   drafts: ReadonlyMap<string, MCPServerEdit>;
   commands: ReadonlyMap<string, Command>;
   feedback: ReadonlyMap<string, Feedback>;
@@ -85,13 +73,9 @@ interface SettingsState extends Snapshot {
 const ADD = "add";
 export const IMPORT = "import";
 export const editorKey = (server?: string) => (server ? server : ADD);
-export const toolPolicyKey = (server: string) => `tools:${server}`;
 const initial = (): SettingsState => ({
   servers: { phase: "loading" },
-  tools: new Map(),
-  identities: { phase: "loading" },
   launch: { phase: "loading" },
-  rules: { phase: "loading" },
   drafts: new Map(),
   commands: new Map(),
   feedback: new Map(),
@@ -141,7 +125,7 @@ export class MCPSettings {
         signal: AbortSignal.any([context.signal, this.#source.signal]),
         track: context.track,
       },
-      { topics: [{ name: "mcp" }, { name: "policy" }] },
+      { topics: [{ name: "mcp" }] },
       (signal) => this.refresh(context, signal),
       (error) => {
         this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
@@ -157,13 +141,9 @@ export class MCPSettings {
   }
   refresh(context: SettingsContext, signal = context.signal) {
     this.readServers(context, signal);
-    this.readRules(context, signal);
     for (const authorization of this.#snapshot.authorizations.values())
       if (shouldObserveAuthorization(authorization))
         this.#readAuthorization(context, authorization, signal);
-    for (const { id, state } of this.#snapshot.servers.data ?? [])
-      if (state === "ready" && this.#snapshot.tools.has(id))
-        this.readTools(context, id, signal);
   }
   readServers(context: SettingsContext, signal = context.signal) {
     this.#read(
@@ -205,54 +185,6 @@ export class MCPSettings {
       },
       (launch) => {
         this.#snapshot = { ...this.#snapshot, launch };
-      },
-    );
-  }
-  readRules(context: SettingsContext, signal = context.signal) {
-    this.#read(
-      context,
-      "identities",
-      signal,
-      this.#snapshot.identities,
-      async (signal) =>
-        (await context.runtime.tools.list({}, signal).autoPagingToArray())
-          .map((tool) => tool.identity)
-          .filter((id) => id.origin === "mcp"),
-      (identities) => {
-        this.#snapshot = { ...this.#snapshot, identities };
-      },
-    );
-    this.#read(
-      context,
-      "rules",
-      signal,
-      this.#snapshot.rules,
-      async (signal) => {
-        const rules = context.runtime.rules.list({}, signal);
-        const { version } = await rules;
-        return { version, items: await rules.autoPagingToArray() };
-      },
-      (rules) => {
-        this.#snapshot = { ...this.#snapshot, rules };
-      },
-    );
-  }
-  readTools(context: SettingsContext, server: string, signal = context.signal) {
-    const key = server;
-    this.#read(
-      context,
-      `tools:${key}`,
-      signal,
-      this.#snapshot.tools.get(key),
-      async (signal) =>
-        context.runtime.mcp
-          .tools({ serverId: server }, signal)
-          .autoPagingToArray(),
-      (read) => {
-        this.#snapshot = {
-          ...this.#snapshot,
-          tools: new Map(this.#snapshot.tools).set(key, read),
-        };
       },
     );
   }
@@ -369,23 +301,36 @@ export class MCPSettings {
         servers: { ...servers, data: change(servers.data) },
       };
   }
-  /** Runs a command on a server after the one under way, on what that one left. */
-  async #inTurn(
+  /** Sends a command on a server after the one under way, for what that one left. */
+  async #onServer(
     context: SettingsContext,
-    server: string,
-    command: () => { key: string; step: CommandStep } | undefined,
-    isReady = () => true,
-  ): Promise<boolean> {
-    while (
-      !context.signal.aborted &&
-      (this.#awaitsAnswer(server) || !isReady())
-    )
+    target: MCPServerTarget,
+    execute: (
+      context: SettingsContext,
+      target: MCPServerTarget,
+    ) => MutationPromise<unknown>,
+    accept: (context: SettingsContext, value: unknown, from: string) => void,
+  ) {
+    const { serverId } = target;
+    while (this.#snapshot.commands.get(serverId)?.phase === "running") {
       await this.#nextChange(context.signal);
-    if (context.signal.aborted) return false;
-    const next = command();
-    return next
-      ? this.#start(context, next.key, new CommandBatch([next.step]))
-      : false;
+      if (context.signal.aborted) return false;
+    }
+    const latest = this.#snapshot.servers.data?.find(
+      ({ id }) => id === serverId,
+    );
+    const current = latest ? directoryTarget(latest) : target;
+    return this.#start(
+      context,
+      serverId,
+      new CommandBatch([
+        {
+          resource: serverId,
+          execute: (context) => execute(context, current),
+          accept: (context, value) => accept(context, value, current.version),
+        },
+      ]),
+    );
   }
   #nextChange(signal: AbortSignal) {
     return new Promise<void>((resolve) => {
@@ -396,38 +341,6 @@ export class MCPSettings {
       };
       const stop = this.subscribe(settle);
       signal.addEventListener("abort", settle);
-    });
-  }
-  #awaitsAnswer(server: string) {
-    return [...this.#snapshot.commands.values()].some(
-      ({ phase, batch }) =>
-        phase === "running" &&
-        batch.someRemainingResource((name) => name === server),
-    );
-  }
-  #onServer(
-    context: SettingsContext,
-    target: MCPServerTarget,
-    execute: (
-      context: SettingsContext,
-      target: MCPServerTarget,
-    ) => MutationPromise<unknown>,
-    accept: (context: SettingsContext, value: unknown, from: string) => void,
-  ) {
-    const { serverId } = target;
-    return this.#inTurn(context, serverId, () => {
-      const latest = this.#snapshot.servers.data?.find(
-        ({ id }) => id === serverId,
-      );
-      const current = latest ? directoryTarget(latest) : target;
-      return {
-        key: serverId,
-        step: {
-          resource: serverId,
-          execute: (context) => execute(context, current),
-          accept: (context, value) => accept(context, value, current.version),
-        },
-      };
     });
   }
   setEnabled(
@@ -449,125 +362,6 @@ export class MCPSettings {
       ({ runtime }, target) => runtime.mcp.reconnect(target),
       (_, server, from) => this.#adoptServer(server as MCPServer, from),
     );
-  }
-  setExposure(context: SettingsContext, tool: MCPTool, enabled: boolean) {
-    const {
-      id: toolId,
-      serverId,
-      exposure: { version },
-    } = tool;
-    return this.#inTurn(context, serverId, () => ({
-      key: toolPolicyKey(serverId),
-      step: {
-        resource: serverId,
-        execute: ({ runtime }) =>
-          runtime.mcp.setExposure({ serverId, toolId, version, enabled }),
-        accept: (_, exposure) =>
-          this.#adoptExposure(exposure as MCPExposure, version),
-      },
-    }));
-  }
-  #adoptExposure(exposure: MCPExposure, from: string) {
-    const { serverId, toolId } = exposure;
-    const read = this.#snapshot.tools.get(serverId);
-    if (read?.data)
-      this.#snapshot = {
-        ...this.#snapshot,
-        tools: new Map(this.#snapshot.tools).set(serverId, {
-          ...read,
-          data: read.data.map((tool) =>
-            tool.id === toolId && tool.exposure.version === from
-              ? { ...tool, exposure }
-              : tool,
-          ),
-        }),
-      };
-  }
-  identity(server: string, name: string) {
-    return this.#snapshot.identities.data?.find(
-      (identity) =>
-        identity.origin === "mcp" &&
-        identity.serverId === server &&
-        identity.name === name,
-    );
-  }
-  setAutoApprove(
-    context: SettingsContext,
-    server: string,
-    name: string,
-    on: boolean,
-  ) {
-    const command = () => {
-      const { rules, identities } = this.#snapshot;
-      const identity = this.identity(server, name);
-      if (rules.phase !== "ready" || identities.phase === "failed" || !identity)
-        return undefined;
-      const { version, items } = rules.data;
-      const existing = this.#toolRule(identity);
-      const kept = items.filter((rule) => rule !== existing);
-      const step: CommandStep | undefined = on
-        ? {
-            resource: server,
-            execute: ({ runtime }) =>
-              runtime.rules.put({
-                rulesVersion: version,
-                ruleId: existing?.id,
-                spec: {
-                  tool: identity,
-                  scope: "global",
-                  subject: { kind: "all" },
-                  decision: "allow",
-                },
-              }),
-            accept: (_, rule) =>
-              this.#adoptRules([...kept, rule as Rule], version),
-          }
-        : existing && {
-            resource: server,
-            execute: ({ runtime }) =>
-              runtime.rules.remove({
-                ruleId: existing.id,
-                version: existing.version,
-              }),
-            accept: () => this.#adoptRules(kept, version),
-          };
-      return step && { key: toolPolicyKey(server), step };
-    };
-    return this.#inTurn(
-      context,
-      server,
-      command,
-      () => this.#snapshot.rules.phase !== "loading",
-    );
-  }
-  // The next change needs the version of the whole set, which the answer leaves out.
-  #adoptRules(items: Rule[], from: string) {
-    const { rules } = this.#snapshot;
-    if (rules.data?.version === from)
-      this.#snapshot = {
-        ...this.#snapshot,
-        rules: { phase: "loading", data: { ...rules.data, items } },
-      };
-  }
-
-  #toolRule(identity: ToolID) {
-    return this.#snapshot.rules.data?.items.find(
-      (rule) =>
-        rule.tool.origin === "mcp" &&
-        identity.origin === "mcp" &&
-        rule.tool.serverId === identity.serverId &&
-        rule.tool.name === identity.name &&
-        rule.tool.fingerprint === identity.fingerprint &&
-        rule.tool.version === identity.version &&
-        rule.scope === "global" &&
-        rule.subject.kind === "all",
-    );
-  }
-
-  autoApproveRule(server: string, name: string) {
-    const identity = this.identity(server, name);
-    const rule = identity && this.#toolRule(identity);
-    return rule?.decision === "allow" ? rule : undefined;
   }
   authorize(context: SettingsContext, target: MCPServerTarget) {
     return this.#onServer(
@@ -677,11 +471,7 @@ export class MCPSettings {
   }
   /** Its last command got no answer, which holds back the next one. */
   unanswered(server: string): boolean {
-    return [...this.#snapshot.commands.values()].some(
-      ({ phase, batch }) =>
-        phase === "unknown" &&
-        batch.someRemainingResource((name) => name === server),
-    );
+    return this.#snapshot.commands.get(server)?.phase === "unknown";
   }
   busy(resource: string): boolean {
     return [...this.#snapshot.commands].some(

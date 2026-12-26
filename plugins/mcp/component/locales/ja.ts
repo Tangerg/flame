@@ -23,19 +23,6 @@ export const ja: Record<string, string> = {
   "mcp.signIn.open": "サインインページを開く",
   "mcp.refused.changed":
     "このサーバーはその間に変更されました。最新の内容を確認して、もう一度お試しください。",
-  "mcp.tools.label": "{{server}} のツール",
-  "mcp.tools.name": "ツール",
-  "mcp.tools.enabled": "有効",
-  "mcp.tools.enable.aria": "{{tool}} を有効化",
-  "mcp.tools.autoApprove": "自動承認",
-  "mcp.tools.autoApprove.aria": "{{tool}} を自動承認",
-  "mcp.tools.unavailable": "現在利用できません",
-  "mcp.tools.nameConflict":
-    "{{name}} として利用できます。短い名前は {{sources}} でも使われています。",
-  "mcp.tools.empty": "このサーバーはツールを提供していません。",
-  "mcp.tools.afterConnect": "接続すると、提供するツールがここに表示されます。",
-  "mcp.error.loadTools": "ツールを読み込めませんでした",
-  "mcp.error.loadAutoApproveRules": "自動承認ルールを読み込めませんでした",
   "mcp.form.name": "名前",
   "mcp.form.name.missing": "名前を入力してください。",
   "mcp.form.name.invalid":

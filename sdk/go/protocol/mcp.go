@@ -141,45 +141,6 @@ type TestMCPServerRequest struct {
 	Version  string          `json:"version,omitempty"`
 	Draft    *MCPServerDraft `json:"draft,omitzero"`
 }
-
-// MCPExposure says whether a model may use a tool: the user has it enabled and
-// its server offers it.
-type MCPExposure struct {
-	Version   string `json:"version"`
-	ServerID  string `json:"serverId"`
-	ToolID    string `json:"toolId"`
-	Enabled   bool   `json:"enabled"`
-	Available bool   `json:"available"`
-}
-
-func (e MCPExposure) Effective() bool { return e.Enabled && e.Available }
-
-type MCPTool struct {
-	ID          string         `json:"id"`
-	ServerID    string         `json:"serverId"`
-	Name        string         `json:"name"`
-	ModelName   string         `json:"modelName"`
-	Title       string         `json:"title,omitempty"`
-	Description string         `json:"description,omitempty"`
-	Input       map[string]any `json:"input,omitzero"`
-	Conflicts   []ToolID       `json:"conflicts"`
-	Exposure    MCPExposure    `json:"exposure"`
-}
-type ListMCPToolsRequest struct {
-	PageQuery
-	ServerID string `json:"serverId,omitempty"`
-	Search   string `json:"search,omitempty"`
-}
-type ListMCPExposureRequest struct {
-	PageQuery
-	ServerID string `json:"serverId"`
-}
-type SetMCPToolExposureRequest struct {
-	ServerID string `json:"serverId"`
-	ToolID   string `json:"toolId"`
-	Version  string `json:"version"`
-	Enabled  bool   `json:"enabled"`
-}
 type MCPAuthorization struct {
 	ID         string                `json:"id"`
 	ServerID   string                `json:"serverId"`

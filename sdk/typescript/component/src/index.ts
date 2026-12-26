@@ -66,6 +66,7 @@ export {
   createTranslator,
   HostWordings,
   imageLabels,
+  localizedText,
   useTranslator,
   type Catalog,
   type Translate,

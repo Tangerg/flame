@@ -222,7 +222,6 @@ func (i ResumeInput) Input() []transcript.ContentBlock {
 
 type ResumeResponse struct {
 	ProposalDigest   string
-	RulesVersion     string
 	PreviewExpiresAt time.Time
 	ItemID           identity.ItemID
 	Resolution       run.InterruptResolution

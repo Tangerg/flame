@@ -207,7 +207,6 @@ func (r Rule) Selector() string {
 
 type RuleReview struct {
 	Candidate Rule
-	Version   string
 	Conflicts []string
 }
 

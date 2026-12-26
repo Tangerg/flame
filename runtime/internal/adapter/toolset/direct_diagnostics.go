@@ -14,10 +14,10 @@ import (
 	"github.com/Tangerg/scope/tools/fs"
 )
 
-func (r DiagnosticRegistry) openDirectTools(root string) (_ Manifest, err error) {
+func (r *Resolver) openDiagnostic(root string, name builtincontract.Name) (_ toolcontract.Tool, _ func() error, err error) {
 	authority, executor, release, err := openFilesystem(root)
 	if err != nil {
-		return Manifest{}, fmt.Errorf("toolset: construct direct filesystem executor: %w", err)
+		return nil, nil, fmt.Errorf("toolset: construct direct filesystem executor: %w", err)
 	}
 	defer func() {
 		if err != nil {
@@ -26,17 +26,22 @@ func (r DiagnosticRegistry) openDirectTools(root string) (_ Manifest, err error)
 	}()
 	readTool, err := newRuntimeReadTool(executor)
 	if err != nil {
-		return Manifest{}, err
+		return nil, nil, err
 	}
 	search, err := newRuntimeSearchTools(root, r.files)
 	if err != nil {
-		return Manifest{}, err
+		return nil, nil, err
 	}
-	return Manifest{Visible: []toolcontract.Tool{withWorkspacePath(readTool, authority), withWorkspacePath(search.glob, authority), withWorkspacePath(search.grep, authority)}, close: release}, nil
+	for _, direct := range []toolcontract.Tool{readTool, search.glob, search.grep} {
+		if direct.Definition().Name == string(name) {
+			return withWorkspacePath(direct, authority), release, nil
+		}
+	}
+	return nil, nil, fmt.Errorf("toolset: direct tool %q is not registered", name)
 }
 
-func normalizeDirectArguments(root, name string, invocation toolcontract.Invocation) (string, error) {
-	switch builtincontract.Name(name) {
+func normalizeDirectArguments(root string, name builtincontract.Name, invocation toolcontract.Invocation) (string, error) {
+	switch name {
 	case builtincontract.Read:
 		request, err := decodeToolArguments[fs.ReadRequest](invocation)
 		if err != nil {

@@ -104,12 +104,10 @@ type ApprovalPreview struct {
 	ItemID          identity.ItemID   `json:"-"`
 	ExpiresAt       time.Time         `json:"-"`
 	SetVersion      string            `json:"setVersion"`
-	RulesVersion    string            `json:"rulesVersion,omitempty"`
 	ProposalDigest  string            `json:"proposalDigest"`
 	Decision        approval.Decision `json:"decision"`
 	Scope           approval.Scope    `json:"scope,omitempty"`
 	EditedArguments *tool.Arguments   `json:"editedArguments,omitzero"`
-	HasConflicts    bool              `json:"hasConflicts,omitzero"`
 }
 
 func (c *Coordinator) StagePreview(ctx context.Context, value ApprovalPreview) (ApprovalPreview, error) {

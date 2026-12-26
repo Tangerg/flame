@@ -194,8 +194,8 @@ func TestInterruptedConnectorWorkSettlesAcrossAProductUpdate(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("add-server"))
-	connected := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" }
-	r.poMCPTools(&server, connected)
+	connected := onlyTool("record")
+	r.awaitTools(server, connected)
 
 	connector := connectorStore(t, cfg.stores.DataDirectory, before["flame.mcp"].ID)
 	if _, err := connector.ExecContext(t.Context(), `CREATE TRIGGER refuse_sign_in_outcome BEFORE UPDATE OF status ON attempts
@@ -229,7 +229,7 @@ func TestInterruptedConnectorWorkSettlesAcrossAProductUpdate(t *testing.T) {
 		t.Fatalf("the interrupted change settled as %+v", described)
 	}
 	r.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{MCPServerTarget: r.serverTarget(server), Description: new("Uploads")}, fixtureCommandKey("describe-again"))
-	r.poMCPTools(&server, connected)
+	r.awaitTools(server, connected)
 }
 
 func updateProduct(t *testing.T, r *poMCPRuntime, cfg *assemblyConfig, before map[string]protocol.PluginInstallation) *poMCPRuntime {

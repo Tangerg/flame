@@ -87,9 +87,8 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	if len(installed.Details.Servers) != 1 {
 		t.Fatalf("managed declaration did not admit: %+v", installed)
 	}
-	server := new(installedServerKey(installed.ID, "managed"))
-	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	toolName = tools[0].ModelName
+	server := installedServerKey(installed.ID, "managed")
+	toolName = r.awaitTools(server, toolCount(1))[0].Name
 	request := installationCall(installed, "probe", method.Method().Name(), `{"from":"2025-01-01T00:00:00Z"}`)
 	summary := pluginOutput[protocol.UsageReport](r, request, "")
 	if summary.ObservedAt.IsZero() || summary.From == nil {

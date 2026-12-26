@@ -23,28 +23,19 @@ func newApprovalRuleStore(db *database) *ApprovalRuleStore {
 	return &ApprovalRuleStore{db: db}
 }
 
-func (a *ApprovalRuleStore) Remember(ctx context.Context, expected string, rules []approval.Rule) error {
-	if len(rules) == 0 {
-		return nil
-	}
+// Remember records the rules that an answer decides for later calls too. One
+// that is already recorded needs nothing more.
+func (a *ApprovalRuleStore) Remember(ctx context.Context, rules []approval.Rule) error {
 	return a.db.write(ctx, func(tx context.Context) error {
-		db := a.db.connection(tx)
-		var version string
-		if err := db.QueryRowContext(tx, "SELECT rules_version FROM approval_policy WHERE id=1").Scan(&version); err != nil {
-			return err
-		}
-		if version != expected {
-			return approval.ErrRuleConflict
-		}
 		for _, rule := range rules {
-			var existing bool
-			if err := db.QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM approval_rules WHERE id=? AND version=?)`, rule.ID(), rule.Stamp().Version).Scan(&existing); err != nil {
-				return err
+			var recorded bool
+			if err := a.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM approval_rules WHERE id=? AND version=?)`, rule.ID(), rule.Stamp().Version).Scan(&recorded); err != nil {
+				return fmt.Errorf("sqlite: read approval rule: %w", err)
 			}
-			if existing {
+			if recorded {
 				continue
 			}
-			if err := a.insert(tx, rule); err != nil {
+			if err := a.Add(tx, rule); err != nil {
 				return err
 			}
 		}
@@ -52,41 +43,31 @@ func (a *ApprovalRuleStore) Remember(ctx context.Context, expected string, rules
 	})
 }
 
-func (a *ApprovalRuleStore) insert(ctx context.Context, r approval.Rule) error {
-	_, err := a.db.connection(ctx).ExecContext(ctx, putApprovalRuleSQL, approvalRuleArgs(r)...)
-	if isUniqueViolation(err) {
-		return approval.ErrRuleConflict
-	}
-	if err != nil {
-		return fmt.Errorf("sqlite: create approval rule: %w", err)
-	}
-	return nil
-}
-
-func (a *ApprovalRuleStore) Save(ctx context.Context, r approval.Rule, priorVersion string) error {
+func (a *ApprovalRuleStore) Add(ctx context.Context, r approval.Rule) error {
 	return a.db.write(ctx, func(tx context.Context) error {
-		if priorVersion != "" {
-			if err := a.Delete(tx, r.ID(), priorVersion); err != nil {
-				return err
-			}
+		_, err := a.db.connection(tx).ExecContext(tx, putApprovalRuleSQL, approvalRuleArgs(r)...)
+		if isUniqueViolation(err) {
+			return approval.ErrRuleConflict
 		}
-		return a.insert(tx, r)
+		if err != nil {
+			return fmt.Errorf("sqlite: create approval rule: %w", err)
+		}
+		return nil
 	})
 }
 
-func (a *ApprovalRuleStore) Lookup(ctx context.Context, id string) (approval.RuleStamp, error) {
-	return scopedValue(ctx, a.db.read, func(ctx context.Context) (approval.RuleStamp, error) {
-		stamp := approval.RuleStamp{ID: id}
+// Remove says when the rule had been created.
+func (a *ApprovalRuleStore) Remove(ctx context.Context, target approval.RuleTarget) (time.Time, error) {
+	return scopedValue(ctx, a.db.write, func(tx context.Context) (time.Time, error) {
 		var created string
-		err := a.db.connection(ctx).QueryRowContext(ctx, "SELECT version,created_at FROM approval_rules WHERE id = ?", id).Scan(&stamp.Version, &created)
+		err := a.db.connection(tx).QueryRowContext(tx, "DELETE FROM approval_rules WHERE id=? AND version=? RETURNING created_at", target.ID, target.Version).Scan(&created)
 		if errors.Is(err, sql.ErrNoRows) {
-			return approval.RuleStamp{}, approval.ErrRuleConflict
+			return time.Time{}, approval.ErrRuleChanged
 		}
 		if err != nil {
-			return approval.RuleStamp{}, fmt.Errorf("sqlite: read approval rule: %w", err)
+			return time.Time{}, fmt.Errorf("sqlite: remove approval rule: %w", err)
 		}
-		stamp.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
-		return stamp, err
+		return time.Parse(time.RFC3339Nano, created)
 	})
 }
 
@@ -151,23 +132,6 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 			return nil, fmt.Errorf("sqlite: list approval rules: %w", err)
 		}
 		return out, nil
-	})
-}
-
-func (a *ApprovalRuleStore) Delete(ctx context.Context, id, version string) error {
-	return a.db.write(ctx, func(tx context.Context) error {
-		result, err := a.db.connection(tx).ExecContext(tx, "DELETE FROM approval_rules WHERE id=? AND version=?", id, version)
-		if err != nil {
-			return fmt.Errorf("sqlite: delete approval rule: %w", err)
-		}
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return approval.ErrRuleConflict
-		}
-		return nil
 	})
 }
 

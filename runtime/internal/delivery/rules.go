@@ -13,17 +13,20 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (*protocol.RuleSet, error) {
+func (s *Handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (*protocol.Page[protocol.Rule], error) {
 	sessionID, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	set, err := s.approvals.ListRules(ctx, sessionID, in.WorkspaceID)
-	if err != nil {
-		return nil, ruleTargetError(err)
+	rules, err := s.approvals.ListRules(ctx, sessionID, in.WorkspaceID)
+	if errors.Is(err, approval.ErrInvalidRule) {
+		return nil, protocol.ErrInvalidParams
 	}
-	rows := make([]protocol.Rule, 0, len(set.Rules))
-	for _, r := range set.Rules {
+	if err != nil {
+		return nil, wireSessionErr(err)
+	}
+	rows := make([]protocol.Rule, 0, len(rules))
+	for _, r := range rules {
 		if in.Scope != "" && in.Scope != approvalScopes.mustWire(r.Scope().Kind()) || in.Stale != nil && *in.Stale != r.Stale {
 			continue
 		}
@@ -33,11 +36,7 @@ func (s *Handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (
 	if in.Stale != nil {
 		stale = strconv.FormatBool(*in.Stale)
 	}
-	page, err := catalogPage(ctx, s, rows, ApprovalListRules, in.PageQuery, []string{in.SessionID, in.WorkspaceID, string(in.Scope), stale, set.Version}, func(entry protocol.Rule) string { return entry.ID })
-	if err != nil {
-		return nil, err
-	}
-	return &protocol.RuleSet{Page: *page, Version: set.Version}, nil
+	return catalogPage(ctx, s, rows, ApprovalListRules, in.PageQuery, []string{in.SessionID, in.WorkspaceID, string(in.Scope), stale}, func(entry protocol.Rule) string { return entry.ID })
 }
 
 func presentRule(view approvals.RuleView) protocol.Rule {
@@ -130,33 +129,35 @@ func (s *Handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, ou
 			return workspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
-	return wireRuleError(s.approvals.SetRule(ctx, approvals.RuleChange{ID: in.RuleID, RulesVersion: in.RulesVersion,
-		Tool: ref, Authority: authority, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}, reply))
+	change := approvals.RuleChange{Tool: ref, Authority: authority, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}
+	if in.Replaces != nil {
+		change.Replaces = ruleTarget(*in.Replaces)
+	}
+	return wireRuleError(s.approvals.PutRule(ctx, change, reply))
 }
 
-func (s *Handler) commitRemoveRule(ctx context.Context, in protocol.RemoveRuleRequest, outcome atomicOutcome) error {
+func ruleTarget(wire protocol.RuleTarget) approval.RuleTarget {
+	return approval.RuleTarget{ID: wire.RuleID, Version: wire.Version}
+}
+
+func (s *Handler) commitRemoveRule(ctx context.Context, in protocol.RuleTarget, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(at time.Time) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, &protocol.Removed{ID: in.RuleID, RemovedAt: at})
 	})
-	return ruleTargetError(s.approvals.ForgetRule(ctx, in.RuleID, in.Version, reply))
+	return wireRuleError(s.approvals.RemoveRule(ctx, ruleTarget(in), reply))
 }
 
 func wireRuleError(err error) error {
 	switch {
 	case errors.Is(err, approval.ErrRuleConflict):
 		return protocol.ErrRuleConflict
+	case errors.Is(err, approval.ErrRuleChanged):
+		return protocol.NewFailure(protocol.ErrVersionConflict, "the rule was changed or removed after it was read", err)
 	case errors.Is(err, approval.ErrInvalidRule):
 		return protocol.NewFailure(protocol.ErrRuleInvalid, err.Error(), err)
 	case errors.Is(err, approval.ErrSourceAuthorityChanged):
 		return protocol.ErrSourceChanged
 	default:
-		return wireSessionErr(wirePolicyErr(err))
+		return wireSessionErr(err)
 	}
-}
-
-func ruleTargetError(err error) error {
-	if errors.Is(err, approval.ErrInvalidRule) {
-		return protocol.ErrInvalidParams
-	}
-	return wireSessionErr(wirePolicyErr(err))
 }

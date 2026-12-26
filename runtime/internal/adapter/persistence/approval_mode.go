@@ -29,24 +29,18 @@ func approvalDefaultModeSchema() string {
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS approval_policy (
 			id INTEGER PRIMARY KEY CHECK (id = 1),
 			mode TEXT CHECK (mode IN ('%s')),
-			mode_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
-			rules_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
+			mode_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
 		)`, strings.Join(names, "', '"))
-}
-
-func approvalRulesChanged(event string) string {
-	return fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS rules_changed_%[1]s AFTER %[1]s ON approval_rules
-		BEGIN UPDATE approval_policy SET rules_version = lower(hex(randomblob(16))) WHERE id=1; END`, event)
 }
 
 func (p *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approvals.Policy, error) {
 	return scopedValue(ctx, p.db.read, func(ctx context.Context) (approvals.Policy, error) {
 		var value approvals.Policy
-		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(p.mode,''), p.mode_version, p.rules_version,
+		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(p.mode,''), p.mode_version,
 			coalesce(s.plan_only,0), coalesce(s.history_id || '.' || s.plan_mode_version,'')
 			FROM approval_policy p LEFT JOIN sessions s ON s.id=?
 			WHERE p.id=1 AND (?='' OR s.id IS NOT NULL)`, id, id).
-			Scan(&value.Mode, &value.Version, &value.RulesVersion, &value.PlanOnly, &value.PlanVersion)
+			Scan(&value.Mode, &value.Version, &value.PlanOnly, &value.PlanVersion)
 		if errors.Is(err, sql.ErrNoRows) && !id.IsZero() {
 			return approvals.Policy{}, session.ErrNotFound
 		}

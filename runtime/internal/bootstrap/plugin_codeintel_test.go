@@ -52,8 +52,8 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "codeintel"))
-	server := new(installedServerKey(installed.ID, "codeintel"))
-	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "lsp" })
+	server := installedServerKey(installed.ID, "codeintel")
+	r.awaitTools(server, onlyTool("lsp"))
 	runEdit := func(name string) string {
 		t.Helper()
 		target.Store(name)

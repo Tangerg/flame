@@ -66,13 +66,15 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			if len(page.Data) != 1 || page.Data[0].ID != installed.ID {
 				t.Fatalf("plugin management became unavailable: %+v", page.Data)
 			}
-			restarted.poMCPTools(new(installedServerKey(installed.ID, "healthy")), func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+			healthy := installedServerKey(installed.ID, "healthy")
+			restarted.awaitTool(healthy, "ping")
 			cancel()
 			restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, false), fixtureCommandKey("disable"))
 			waitStartupSignal(t, settled, "disabled connection retirement")
-			remaining := restarted.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{}, "").(*protocol.Page[protocol.MCPTool])
-			if len(remaining.Data) != 0 {
-				t.Fatal("blocked source published executable tools")
+			for _, server := range []string{healthy, installedServerKey(installed.ID, "reviews")} {
+				if remaining := restarted.toolsFrom(server); len(remaining) != 0 {
+					t.Fatalf("a disabled plugin still offers tools: %+v", remaining)
+				}
 			}
 		})
 	}

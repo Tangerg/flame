@@ -12,13 +12,13 @@ const (
 	approvalSetMode        Name = "policy.setMode"
 	approvalSetPlanMode    Name = "policy.setPlanMode"
 	ApprovalListRules      Name = "rules.list"
-	approvalSetRule        Name = "rules.put"
-	approvalForgetRule     Name = "rules.remove"
+	approvalPutRule        Name = "rules.put"
+	approvalRemoveRule     Name = "rules.remove"
 )
 
 func registerApproval(registry *Registry) {
 	ruleErrors := []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrRuleConflict, protocol.ErrRuleInvalid, protocol.ErrSourceChanged}
-	registry.command(MethodMeta{Name: approvalSetRule, GoName: "PutRule", Errors: ruleErrors, Result: reflect.TypeFor[*protocol.Rule]()}, atomicReplay((*Handler).commitRule))
+	registry.command(MethodMeta{Name: approvalPutRule, GoName: "PutRule", Errors: ruleErrors, Result: reflect.TypeFor[*protocol.Rule]()}, atomicReplay((*Handler).commitRule))
 
 	registry.query(MethodMeta{Name: approvalGetMode, GoName: "GetApprovalMode"},
 		(*Handler).GetApprovalMode)
@@ -35,5 +35,5 @@ func registerApproval(registry *Registry) {
 	registry.command(MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode", Errors: []protocol.ProblemKind{protocol.ErrModeForbidden}, Result: reflect.TypeFor[*protocol.Policy]()}, atomicReplay((*Handler).commitApprovalMode))
 
 	registry.query(MethodMeta{Name: ApprovalListRules, GoName: "ListRules", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*Handler).ListRules)
-	registry.command(MethodMeta{Name: approvalForgetRule, GoName: "RemoveRule", Result: reflect.TypeFor[*protocol.Removed]()}, atomicReplay((*Handler).commitRemoveRule))
+	registry.command(MethodMeta{Name: approvalRemoveRule, GoName: "RemoveRule", Result: reflect.TypeFor[*protocol.Removed]()}, atomicReplay((*Handler).commitRemoveRule))
 }

@@ -1,0 +1,17 @@
+export const zhTW: Record<string, string> = {
+  title: "工具",
+  search: "搜尋工具",
+  empty: "外掛和 MCP 伺服器沒有提供工具",
+  "group.plugin": "外掛",
+  "group.server": "MCP 伺服器",
+  count_other: "{{count}} 個工具",
+  off_other: "{{count}} 個已停用",
+  label: "{{source}} 的工具",
+  tool: "工具",
+  enabled: "啟用",
+  "enabled.aria": "啟用 {{tool}}",
+  autoApprove: "自動核准",
+  "autoApprove.aria": "自動核准 {{tool}}",
+  "refused.changed": "這個工具剛剛被變更。請看過最新內容後再試。",
+  "read.failed": "無法載入工具",
+};

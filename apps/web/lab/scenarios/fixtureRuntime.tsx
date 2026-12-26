@@ -23,6 +23,7 @@ import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualBackgroundState } from "./backgroundArchive";
 import { isVisualHookState } from "./hookArchive";
 import { isVisualMcpState } from "./mcpArchive";
+import { isVisualToolState } from "./toolArchive";
 import { isVisualPluginState } from "./pluginArchive";
 import { isVisualProviderState } from "./providerArchive";
 import { isVisualSkillState } from "./skillArchive";
@@ -264,6 +265,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       };
     };
 
+    const requestedTools = () => {
+      const requested = query.get("tools");
+      return isVisualToolState(requested) ? requested : undefined;
+    };
+
     const requestedMcp = () => {
       const requested = query.get("mcp");
       return isVisualMcpState(requested) ? requested : undefined;
@@ -337,6 +343,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
               : undefined,
         skills: requestedSkills(),
         memory: requestedMemory(),
+        tools: requestedTools(),
         mcp: requestedMcp(),
         hooks: requestedHooks(),
         plugins: settingsPane === "plugins" ? requestedPlugins() : undefined,

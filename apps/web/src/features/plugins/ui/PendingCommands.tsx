@@ -15,7 +15,7 @@ import {
 import type { InstalledPackage, PackageOperations } from "@/features/plugins/adapters/packages";
 import type { PluginCommandOutcome } from "@/features/plugins/adapters/pendingPluginCommands";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
-import { localizedText } from "@/lib/i18n/localizedText";
+import { localizedText } from "@flame/component-sdk";
 import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
 import { labelIn } from "./pluginPresentation";
@@ -44,8 +44,7 @@ function originalPlugin(
       : release
         ? labelIn(locale, release.summary).name
         : t("plugins.commands.operation"),
-    version:
-      installation?.selected.digest === digest ? release?.summary.packageVersion : undefined,
+    version: installation?.selected.digest === digest ? release?.summary.packageVersion : undefined,
     isDisabled: installation?.enabled === false,
   };
 }

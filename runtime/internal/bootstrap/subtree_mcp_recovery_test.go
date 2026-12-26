@@ -46,7 +46,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *p
 	authorPluginPackage(t, pkg)
 	installed := poMCPActivate(r, pkg)
 	server := installedServerKey(installed.ID, name)
-	r.poMCPTools(&server, continuationMCPToolReady)
+	r.awaitTool(server, acceptedCrashMCPTool)
 	return host, api, stores
 }
 

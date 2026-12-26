@@ -52,9 +52,8 @@ import type {
   SetPluginReleaseTrackingRequest,
   ConfigurePluginRequest,
   SetPluginEnablementRequest,
-  SetMCPToolExposureRequest,
   PutRuleRequest,
-  RemoveRuleRequest,
+  RuleTarget,
 } from "./generated/wire.generated";
 import { type MutationPromise } from "./mutation";
 import type { WireCallPath, WireCallPathOptions } from "./wireCallPath";
@@ -107,7 +106,6 @@ import type {
   DiscoverResponse,
   GetModelRoleRequest,
   Rule,
-  RuleSet,
   ListRulesRequest,
   ListFilePathsRequest,
   ListFilesRequest,
@@ -127,6 +125,7 @@ import type {
   InputRecord,
   GetInputRequest,
   Tool,
+  ToolSwitch,
   InspectToolRequest,
   ListToolsRequest,
   Diagnostic,
@@ -146,16 +145,12 @@ import type {
   PageQuery,
   Executable,
   ListMCPServersRequest,
-  ListMCPToolsRequest,
-  MCPExposure,
-  ListMCPExposureRequest,
   MCPServerTarget,
   MCPAuthDetail,
   MCPAuthorization,
   MCPAuthorizationRequest,
   MCPServerDraft,
   TestMCPServerRequest,
-  MCPTool,
   ModelInfo,
   ListModelsRequest,
   ListProvidersRequest,
@@ -382,6 +377,7 @@ export interface Methods {
   };
   tools: {
     list: (params?: ListToolsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Tool>>;
+    setEnabled: (params: ToolSwitch) => MutationPromise<ToolSwitch>;
     inspect: (params: InspectToolRequest, signal?: AbortSignal) => Promise<Diagnostic>;
   };
   inputs: {
@@ -458,18 +454,6 @@ export interface Methods {
     update: (request: UpdateMCPServerRequest, signal?: AbortSignal) => MutationPromise<MCPServer>;
     delete: (request: MCPServerTarget, signal?: AbortSignal) => MutationPromise<Removed>;
     test: (request: TestMCPServerRequest, signal?: AbortSignal) => MutationPromise<MCPStatus>;
-    tools: (
-      request?: ListMCPToolsRequest,
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<MCPTool>>;
-    exposure: (
-      request: ListMCPExposureRequest,
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<MCPExposure>>;
-    setExposure: (
-      request: SetMCPToolExposureRequest,
-      signal?: AbortSignal,
-    ) => MutationPromise<MCPExposure>;
     reconnect: (request: MCPServerTarget, signal?: AbortSignal) => MutationPromise<MCPServer>;
     authorize: (
       request: MCPServerTarget,
@@ -581,9 +565,9 @@ export interface Methods {
     setMode: (request: SetApprovalModeRequest) => MutationPromise<Policy>;
   };
   rules: {
-    list: (params?: ListRulesRequest, signal?: AbortSignal) => AutoPagingPromise<RuleSet>;
+    list: (params?: ListRulesRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Rule>>;
     put: (params: PutRuleRequest) => MutationPromise<Rule>;
-    remove: (params: RemoveRuleRequest) => MutationPromise<Removed>;
+    remove: (params: RuleTarget) => MutationPromise<Removed>;
   };
 }
 
@@ -756,6 +740,7 @@ export function createMethods(
     },
     tools: {
       list: (params, signal) => call("tools.list", params ?? {}, { signal }),
+      setEnabled: (params) => call("tools.setEnabled", params),
       inspect: (params, signal) => call("tools.inspect", params, { signal }),
     },
     inputs: {
@@ -848,9 +833,6 @@ export function createMethods(
       update: (request, signal) => call("mcp.update", request, { signal }),
       delete: (request, signal) => call("mcp.delete", request, { signal }),
       test: (request, signal) => call("mcp.test", request, { signal }),
-      tools: (request, signal) => call("mcp.tools", request ?? {}, { signal }),
-      exposure: (request, signal) => call("mcp.exposure", request, { signal }),
-      setExposure: (request, signal) => call("mcp.setExposure", request, { signal }),
       reconnect: (request, signal) => call("mcp.reconnect", request, { signal }),
       authorize: (request, signal) => call("mcp.authorize", request, { signal }),
       authorization: (request, signal) => call("mcp.authorization", request, { signal }),

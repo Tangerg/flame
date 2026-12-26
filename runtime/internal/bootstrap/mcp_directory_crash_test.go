@@ -72,7 +72,7 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 		}
 	}
 	assertDescription("")
-	restored.poMCPTools(&id, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	restored.awaitTools(id, onlyTool("record"))
 	originalVersion := restored.serverTarget(id).Version
 	replayCreate := func() {
 		t.Helper()

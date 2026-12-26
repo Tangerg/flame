@@ -32,8 +32,6 @@ func registerApprovalSubjectUnion(s *Shapes) {
 func registerApprovalValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListRulesRequest](), Constraints: resourceIdentity("sessionId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MatchSubject](), Constraints: []FieldConstraint{{Field: "digest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "value", Kind: ConstraintNonEmpty}, {Field: "workspaceId", Kind: ConstraintNonEmpty}}})
-	nonEmpty[protocol.RemoveRuleRequest](s, "ruleId", "version")
-	nonEmpty[protocol.PutRuleRequest](s, "rulesVersion", "ruleId")
+	nonEmpty[protocol.RuleTarget](s, "ruleId", "version")
 	nonEmpty[protocol.Rule](s, "id", "version")
-	nonEmpty[protocol.RuleSet](s, "version")
 }

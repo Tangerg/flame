@@ -23,19 +23,6 @@ export const ko: Record<string, string> = {
   "mcp.signIn.open": "로그인 페이지 열기",
   "mcp.refused.changed":
     "그사이 이 서버가 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도하세요.",
-  "mcp.tools.label": "{{server}}의 도구",
-  "mcp.tools.name": "도구",
-  "mcp.tools.enabled": "사용",
-  "mcp.tools.enable.aria": "{{tool}} 사용",
-  "mcp.tools.autoApprove": "자동 승인",
-  "mcp.tools.autoApprove.aria": "{{tool}} 자동 승인",
-  "mcp.tools.unavailable": "현재 사용할 수 없음",
-  "mcp.tools.nameConflict":
-    "{{name}} 이름으로 사용할 수 있습니다. {{sources}}도 같은 짧은 이름을 사용합니다.",
-  "mcp.tools.empty": "이 서버는 도구를 제공하지 않습니다.",
-  "mcp.tools.afterConnect": "연결되면 제공하는 도구가 여기에 표시됩니다.",
-  "mcp.error.loadTools": "도구를 불러올 수 없습니다",
-  "mcp.error.loadAutoApproveRules": "자동 승인 규칙을 불러올 수 없습니다",
   "mcp.form.name": "이름",
   "mcp.form.name.missing": "이름을 입력하세요.",
   "mcp.form.name.invalid":

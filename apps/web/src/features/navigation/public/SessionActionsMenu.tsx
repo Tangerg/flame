@@ -1,4 +1,4 @@
-import { type CapturedSession } from "@flame/component-sdk";
+import { localizedText, type CapturedSession } from "@flame/component-sdk";
 import { type ReactElement, type RefObject, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -32,7 +32,6 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { localizedText } from "@/lib/i18n/localizedText";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
 

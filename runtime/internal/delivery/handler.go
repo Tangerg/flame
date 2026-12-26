@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/projects"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/tools"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
@@ -36,7 +37,7 @@ type HandlerConfig struct {
 	PluginBrowser    pluginbrowser.Service
 	Approvals        *approvals.RuntimePolicy
 	Models           *modelapp.Coordinator
-	Tools            *workspaceapp.DiagnosticTools
+	Tools            *tools.Catalog
 	Runs             *runs.Coordinator
 	RunOpenings      *runs.Openings
 	RunCancellations *runs.Cancellations
@@ -84,7 +85,7 @@ type Handler struct {
 	pluginBrowser    pluginbrowser.Service
 	approvals        *approvals.RuntimePolicy
 	models           *modelapp.Coordinator
-	tools            *workspaceapp.DiagnosticTools
+	tools            *tools.Catalog
 	runs             *runs.Coordinator
 	runOpenings      *runs.Openings
 	runCancellations *runs.Cancellations

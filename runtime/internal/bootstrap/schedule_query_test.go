@@ -1,15 +1,9 @@
 package bootstrap
 
 import (
-	"slices"
-
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-func scheduleToolsReady(tools []protocol.MCPTool) bool {
-	return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "list" })
-}
 
 func readSchedulePage(r *poMCPRuntime) *testsupport.SchedulesListV2Output {
 	r.t.Helper()

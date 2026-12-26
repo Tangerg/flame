@@ -1,0 +1,20 @@
+export const de: Record<string, string> = {
+  title: "Tools",
+  search: "Tools durchsuchen",
+  empty: "Kein Plugin und kein MCP-Server bietet Tools an",
+  "group.plugin": "Plugins",
+  "group.server": "MCP-Server",
+  count_one: "{{count}} Tool",
+  count_other: "{{count}} Tools",
+  off_one: "{{count}} deaktiviert",
+  off_other: "{{count}} deaktiviert",
+  label: "Tools von {{source}}",
+  tool: "Tool",
+  enabled: "Aktiviert",
+  "enabled.aria": "{{tool}} aktivieren",
+  autoApprove: "Automatisch genehmigen",
+  "autoApprove.aria": "{{tool}} automatisch genehmigen",
+  "refused.changed":
+    "Dieses Tool wurde inzwischen geändert. Prüfe es und versuche es erneut.",
+  "read.failed": "Tools konnten nicht geladen werden",
+};

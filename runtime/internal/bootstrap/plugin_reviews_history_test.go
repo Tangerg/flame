@@ -145,7 +145,7 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *inst
 	runtime := poMCPOpen(t, cfg)
 	installed := poMCPActivate(runtime, source)
 	server := installedServerKey(installed.ID, "reviews")
-	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
+	runtime.awaitTools(server, toolCount(3))
 	return runtime, installed
 }
 

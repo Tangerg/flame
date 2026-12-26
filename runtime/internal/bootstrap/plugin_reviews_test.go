@@ -178,7 +178,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 		t.Fatalf("example admission = %+v", installed.Selected)
 	}
 	server := installedServerKey(installed.ID, "reviews")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
+	r.awaitTools(server, toolCount(3))
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Review example"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	start := func() string {
 		t.Helper()
@@ -216,7 +216,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	update := start()
 	request := r.reviewApproval(update)
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
+	r.awaitTools(server, toolCount(3))
 	accepted := r.respond(request, fixtureCommandKey("update-approved"))
 	item := toolResult(update, "reviews_update_review")
 	if item.State != protocol.ItemSettled {

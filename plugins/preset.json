@@ -44,6 +44,7 @@
     "skills": true,
     "task-worktrees": true,
     "tool-results": true,
+    "tools": true,
     "trajectory": true,
     "turn-navigation": true,
     "usage": true,

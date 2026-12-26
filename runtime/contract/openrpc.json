@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd",
+    "version": "flame.rpc.a794bec080f904ebfd716fb88156e2e7151cdd96431a38e0c6382ba256e25b11",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -8994,323 +8994,6 @@
       }
     },
     {
-      "name": "mcp.tools",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "name": "limit",
-          "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        },
-        {
-          "name": "cursor",
-          "schema": {
-            "type": "string",
-            "maxLength": 65536
-          }
-        },
-        {
-          "name": "serverId",
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        {
-          "name": "search",
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "schema.json#/$defs/PageOfMCPTool"
-        }
-      },
-      "errors": [
-        {
-          "code": -32002,
-          "message": "capability_unavailable",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_invalid",
-          "x-flame-recovery": "fix"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_expired",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32005,
-          "message": "access_changed",
-          "x-flame-recovery": "reauthorize"
-        }
-      ],
-      "x-flame-kind": "unary",
-      "x-flame-operation": "query",
-      "x-flame-idempotency": "none",
-      "x-flame-pagination": "cursor",
-      "x-flame-features": [
-        "mcp"
-      ],
-      "x-flame-capabilityRules": [
-        {
-          "requires": [
-            "mcp"
-          ]
-        }
-      ],
-      "x-flame-requestFrame": {
-        "type": "object",
-        "properties": {
-          "cursor": {
-            "type": "string",
-            "maxLength": 65536
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          },
-          "search": {
-            "type": "string"
-          },
-          "serverId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "unevaluatedProperties": false
-      }
-    },
-    {
-      "name": "mcp.exposure",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "name": "limit",
-          "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        },
-        {
-          "name": "cursor",
-          "schema": {
-            "type": "string",
-            "maxLength": 65536
-          }
-        },
-        {
-          "name": "serverId",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "schema.json#/$defs/PageOfMCPExposure"
-        }
-      },
-      "errors": [
-        {
-          "code": -32002,
-          "message": "capability_unavailable",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_invalid",
-          "x-flame-recovery": "fix"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_expired",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32005,
-          "message": "access_changed",
-          "x-flame-recovery": "reauthorize"
-        }
-      ],
-      "x-flame-kind": "unary",
-      "x-flame-operation": "query",
-      "x-flame-idempotency": "none",
-      "x-flame-pagination": "cursor",
-      "x-flame-features": [
-        "mcp"
-      ],
-      "x-flame-capabilityRules": [
-        {
-          "requires": [
-            "mcp"
-          ]
-        }
-      ],
-      "x-flame-requestFrame": {
-        "type": "object",
-        "properties": {
-          "cursor": {
-            "type": "string",
-            "maxLength": 65536
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          },
-          "serverId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "unevaluatedProperties": false,
-        "required": [
-          "serverId"
-        ]
-      }
-    },
-    {
-      "name": "mcp.setExposure",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "name": "serverId",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        {
-          "name": "toolId",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        {
-          "name": "version",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        {
-          "name": "enabled",
-          "required": true,
-          "schema": {
-            "type": "boolean"
-          }
-        },
-        {
-          "name": "_command",
-          "required": true,
-          "schema": {
-            "$ref": "schema.json#/$defs/CommandIn"
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "properties": {
-            "value": {
-              "$ref": "schema.json#/$defs/MCPExposure"
-            }
-          },
-          "allOf": [
-            {
-              "$ref": "schema.json#/$defs/CommandDecision"
-            }
-          ]
-        }
-      },
-      "errors": [
-        {
-          "code": -32001,
-          "message": "not_found",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32010,
-          "message": "source_changed",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32002,
-          "message": "capability_unavailable",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32004,
-          "message": "version_conflict",
-          "x-flame-recovery": "refresh"
-        }
-      ],
-      "x-flame-kind": "unary",
-      "x-flame-operation": "command",
-      "x-flame-idempotency": "ownerRuntime",
-      "x-flame-pagination": "none",
-      "x-flame-features": [
-        "mcp"
-      ],
-      "x-flame-capabilityRules": [
-        {
-          "requires": [
-            "mcp"
-          ]
-        }
-      ],
-      "x-flame-requestFrame": {
-        "type": "object",
-        "properties": {
-          "_command": {
-            "$ref": "schema.json#/$defs/CommandIn"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "serverId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "toolId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "version": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "unevaluatedProperties": false,
-        "required": [
-          "enabled",
-          "serverId",
-          "toolId",
-          "version",
-          "_command"
-        ]
-      }
-    },
-    {
       "name": "mcp.authorize",
       "paramStructure": "by-name",
       "params": [
@@ -12831,25 +12514,16 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "name": "rulesVersion",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        {
-          "name": "ruleId",
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        {
           "name": "spec",
           "required": true,
           "schema": {
             "$ref": "schema.json#/$defs/RuleSpec"
+          }
+        },
+        {
+          "name": "replaces",
+          "schema": {
+            "$ref": "schema.json#/$defs/RuleTarget"
           }
         },
         {
@@ -12912,13 +12586,8 @@
           "_command": {
             "$ref": "schema.json#/$defs/CommandIn"
           },
-          "ruleId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "rulesVersion": {
-            "type": "string",
-            "minLength": 1
+          "replaces": {
+            "$ref": "schema.json#/$defs/RuleTarget"
           },
           "spec": {
             "$ref": "schema.json#/$defs/RuleSpec"
@@ -12926,7 +12595,6 @@
         },
         "unevaluatedProperties": false,
         "required": [
-          "rulesVersion",
           "spec",
           "_command"
         ]
@@ -13240,7 +12908,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/RuleSet"
+          "$ref": "schema.json#/$defs/PageOfRule"
         }
       },
       "errors": [
@@ -14922,12 +14590,6 @@
           "schema": {
             "type": "string"
           }
-        },
-        {
-          "name": "diagnosticOnly",
-          "schema": {
-            "type": "boolean"
-          }
         }
       ],
       "result": {
@@ -14969,9 +14631,6 @@
             "type": "string",
             "maxLength": 65536
           },
-          "diagnosticOnly": {
-            "type": "boolean"
-          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -14985,6 +14644,94 @@
           }
         },
         "unevaluatedProperties": false
+      }
+    },
+    {
+      "name": "tools.setEnabled",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "tool",
+          "required": true,
+          "schema": {
+            "$ref": "schema.json#/$defs/ToolID"
+          }
+        },
+        {
+          "name": "enabled",
+          "required": true,
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "name": "_command",
+          "required": true,
+          "schema": {
+            "$ref": "schema.json#/$defs/CommandIn"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "properties": {
+            "value": {
+              "$ref": "schema.json#/$defs/ToolSwitch"
+            }
+          },
+          "allOf": [
+            {
+              "$ref": "schema.json#/$defs/CommandDecision"
+            }
+          ]
+        }
+      },
+      "errors": [
+        {
+          "code": -32010,
+          "message": "source_changed",
+          "x-flame-recovery": "refresh"
+        }
+      ],
+      "x-flame-kind": "unary",
+      "x-flame-operation": "command",
+      "x-flame-idempotency": "ownerRuntime",
+      "x-flame-pagination": "none",
+      "x-flame-requestFrame": {
+        "type": "object",
+        "properties": {
+          "_command": {
+            "$ref": "schema.json#/$defs/CommandIn"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "tool": {
+            "$ref": "schema.json#/$defs/ToolID"
+          }
+        },
+        "unevaluatedProperties": false,
+        "required": [
+          "enabled",
+          "tool",
+          "_command"
+        ],
+        "allOf": [
+          {
+            "properties": {
+              "tool": {
+                "properties": {
+                  "origin": {
+                    "enum": [
+                      "mcp"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {

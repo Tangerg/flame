@@ -119,18 +119,10 @@ describe("Workspace Console through the installed package", () => {
       : installation;
     await fixture.client.plugins.setEnabled({ ...installationTarget(configured), enabled: true });
     const server = await fixture.installationServer(installation.id, "workspace_console");
-    const tools = await fixture.awaitMCPTools(server, (tools) => tools.length === 2);
     for (const name of ["read_terminal", "read_browser_page"]) {
-      const tool = tools.find((entry) => entry.name === name);
-      if (!tool) throw new Error("missing MCP tool " + name);
+      const { identity } = await fixture.awaitTool(server, name);
       await fixture.client.rules.put({
-        rulesVersion: (await fixture.client.rules.list()).version,
-        spec: {
-          tool: await fixture.mcpToolID(server, tool.name),
-          scope: "global",
-          subject: { kind: "all" },
-          decision: "allow",
-        },
+        spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
       });
     }
   });

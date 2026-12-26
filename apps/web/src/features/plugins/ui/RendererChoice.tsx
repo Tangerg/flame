@@ -2,7 +2,7 @@ import { Select, SkeletonText } from "@flame/ui";
 import { useCallback, type ReactNode } from "react";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
-import { localizedText } from "@/lib/i18n/localizedText";
+import { localizedText } from "@flame/component-sdk";
 import type { PresentationKind } from "@/features/plugins/adapters/presentationPreferences";
 
 interface Renderer {

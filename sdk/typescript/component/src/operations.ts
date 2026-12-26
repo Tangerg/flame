@@ -2,7 +2,7 @@ import { canonicalJSON } from "@frame/sdk/json";
 import {
   pluginContract,
   pluginMethod,
-  type WorkbenchRuntime,
+  type SessionRuntime,
   type MutationPromise,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
@@ -19,7 +19,7 @@ export interface ComponentLifetime {
 }
 
 export type OperationContext = ComponentLifetime & {
-  readonly runtime: { readonly plugins?: WorkbenchRuntime["plugins"] };
+  readonly runtime: { readonly plugins?: SessionRuntime["plugins"] };
   readonly binding?: Readonly<Source>;
 };
 

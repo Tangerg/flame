@@ -35,7 +35,7 @@ type BuildConfig struct {
 	GoalReader        builtin.GoalReader
 	GoalReporter      builtin.GoalOutcomeReporter
 
-	ListMCPExposure     func(context.Context) (tool.ExposurePolicy, error)
+	DisabledTools       func(context.Context) (map[tool.Ref]bool, error)
 	RestoreInstalledMCP func(context.Context, []tool.Ref, []plugin.Dependency) ([]toolcontract.Tool, error)
 
 	SandboxShell         bool
@@ -133,7 +133,7 @@ func Build(config BuildConfig) (_ Built, err error) {
 		ProposeSkill:        proposeSkillTool,
 		CodeIntel:           config.CodeIntelligence,
 		ReadTracker:         tracker,
-		ListMCPExposure:     config.ListMCPExposure,
+		DisabledTools:       config.DisabledTools,
 		RestoreInstalledMCP: config.RestoreInstalledMCP,
 
 		CodingWorkspaceTools: config.CodingWorkspaceTools,

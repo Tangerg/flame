@@ -1,37 +1,27 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-  type ReactNode,
-} from "react";
+import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import type { MCPServer } from "@flame/runtime-client/wire";
 import { Ellipsis } from "@flame/icons/react";
 import {
   Button,
-  Disclosure,
   Dropdown,
   Icon,
   ListRow,
-  Metadata,
   Notice,
   RecordExcerpt,
+  RecordHeading,
   RecordMeta,
-  RecordSummary,
   Switch,
   vocab,
 } from "@flame/ui";
 import { CommandFeedback, ReadFailure } from "./feedback";
-import { directoryTarget } from "./model";
+import { directoryTarget, serverAddress } from "./model";
 import {
   shouldObserveAuthorization,
-  toolPolicyKey,
   type AuthorizationObservation,
   type MCPSettings,
 } from "./settings";
-import { ToolTable } from "./toolTable";
 
 export type ServerTask = "edit" | "delete";
 
@@ -138,34 +128,6 @@ function ConnectionNotice({
   );
 }
 
-function ServerDetails({
-  server,
-  children,
-  t,
-}: {
-  server: MCPServer;
-  children: ReactNode;
-  t: Translate;
-}) {
-  const { connection } = server;
-  const address =
-    connection.transport === "http"
-      ? connection.url
-      : connection.executable.label;
-  return (
-    <>
-      <Metadata data-copyable="" {...stylex.props(vocab.mono)}>
-        {address}
-      </Metadata>
-      {server.state === "ready" ? (
-        children
-      ) : (
-        <Metadata>{t("mcp.tools.afterConnect")}</Metadata>
-      )}
-    </>
-  );
-}
-
 export function ServerRow({
   isOpen,
   open,
@@ -192,96 +154,85 @@ export function ServerRow({
       ? t(`mcp.status.${state}`)
       : toolCount !== undefined && t("mcp.toolCount", { count: toolCount });
   return (
-    <ListRow>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            <RecordSummary
-              title={name}
-              status={standing && <RecordMeta>{standing}</RecordMeta>}
-              description={
-                server.description && (
-                  <RecordExcerpt lines={1}>{server.description}</RecordExcerpt>
-                )
-              }
-            />
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-          {editable && (
-            <Switch
-              aria-label={t("mcp.enable.aria", { server: name })}
-              disabled={isHeld}
-              checked={enabled}
-              onCheckedChange={(value) =>
-                settings.setEnabled(context, directoryTarget(server), value)
-              }
-            />
-          )}
-          {(editable || enabled) && (
-            <Dropdown>
-              <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
-                <Icon glyph={Ellipsis} />
-              </Button>
-              <Dropdown.Popover placement="bottom end" aria-label={more}>
-                <Dropdown.Menu>
-                  {enabled && (
-                    <Dropdown.Item
-                      disabled={isHeld}
-                      onClick={() =>
-                        void settings.reconnect(
-                          context,
-                          directoryTarget(server),
-                        )
-                      }
-                    >
-                      {t("mcp.reconnect")}
-                    </Dropdown.Item>
-                  )}
-                  {editable && (
-                    <>
+    <ListRow tabIndex={-1}>
+      <RecordHeading
+        title={name}
+        status={standing && <RecordMeta>{standing}</RecordMeta>}
+        description={
+          <>
+            {server.description && (
+              <RecordExcerpt lines={1}>{server.description}</RecordExcerpt>
+            )}
+            <span data-copyable="" {...stylex.props(vocab.mono)}>
+              {serverAddress(server)}
+            </span>
+          </>
+        }
+        actions={
+          <>
+            {editable && (
+              <Switch
+                aria-label={t("mcp.enable.aria", { server: name })}
+                disabled={isHeld}
+                checked={enabled}
+                onCheckedChange={(value) =>
+                  settings.setEnabled(context, directoryTarget(server), value)
+                }
+              />
+            )}
+            {(editable || enabled) && (
+              <Dropdown>
+                <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
+                  <Icon glyph={Ellipsis} />
+                </Button>
+                <Dropdown.Popover placement="bottom end" aria-label={more}>
+                  <Dropdown.Menu>
+                    {enabled && (
                       <Dropdown.Item
                         disabled={isHeld}
-                        onAfterClose={() => open("edit", menu.current!)}
+                        onClick={() =>
+                          void settings.reconnect(
+                            context,
+                            directoryTarget(server),
+                          )
+                        }
                       >
-                        {t("common.edit")}
+                        {t("mcp.reconnect")}
                       </Dropdown.Item>
-                      <Dropdown.Item
-                        variant="danger"
-                        disabled={isHeld}
-                        onAfterClose={() => open("delete", menu.current!)}
-                      >
-                        {t("common.delete")}
-                      </Dropdown.Item>
-                    </>
-                  )}
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
-          )}
-        </Disclosure.Heading>
-        {!isOpen &&
-          [id, toolPolicyKey(id)].map((resource) => (
-            <CommandFeedback
-              key={resource}
-              context={context}
-              settings={settings}
-              resource={resource}
-              t={t}
-            />
-          ))}
-        <ConnectionNotice
-          {...props}
-          signIn={signIn}
-          isSigningIn={isSigningIn}
+                    )}
+                    {editable && (
+                      <>
+                        <Dropdown.Item
+                          disabled={isHeld}
+                          onAfterClose={() => open("edit", menu.current!)}
+                        >
+                          {t("common.edit")}
+                        </Dropdown.Item>
+                        <Dropdown.Item
+                          variant="danger"
+                          disabled={isHeld}
+                          onAfterClose={() => open("delete", menu.current!)}
+                        >
+                          {t("common.delete")}
+                        </Dropdown.Item>
+                      </>
+                    )}
+                  </Dropdown.Menu>
+                </Dropdown.Popover>
+              </Dropdown>
+            )}
+          </>
+        }
+      />
+      {!isOpen && (
+        <CommandFeedback
+          context={context}
+          settings={settings}
+          resource={id}
+          t={t}
         />
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <ServerDetails server={server} t={t}>
-              <ToolTable {...props} />
-            </ServerDetails>
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
+      )}
+      <ConnectionNotice {...props} signIn={signIn} isSigningIn={isSigningIn} />
     </ListRow>
   );
 }

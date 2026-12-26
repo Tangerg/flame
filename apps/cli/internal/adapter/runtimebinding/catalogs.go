@@ -138,41 +138,18 @@ func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanMo
 	return *result, nil
 }
 
-func (r *Connection) ListRules(ctx context.Context, sessionID string) (protocol.RuleSet, error) {
-	var out protocol.RuleSet
-	var pages pagination.Traversal
-	seen := make(map[string]bool)
-	for {
-		page, err := r.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}})
-		if err != nil {
-			return protocol.RuleSet{}, classifyError(err)
-		}
-		if page == nil || page.Version == "" || (out.Version != "" && page.Version != out.Version) {
-			return protocol.RuleSet{}, runtimeContractViolation("invalid approval rule catalog version")
-		}
-		if err = pages.Advance(page.NextCursor); err != nil {
-			return protocol.RuleSet{}, runtimeContractViolation("list rules: %v", err)
-		}
-		out.Version = page.Version
-		for _, rule := range page.Data {
-			if seen[rule.ID] {
-				return protocol.RuleSet{}, runtimeContractViolation("list approval rules repeats %q", rule.ID)
-			}
-			seen[rule.ID] = true
-			out.Data = append(out.Data, rule)
-		}
-		if page.NextCursor == "" {
-			return out, nil
-		}
-	}
+func (r *Connection) ListRules(ctx context.Context, sessionID string) ([]protocol.Rule, error) {
+	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Rule], error) {
+		return r.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: page})
+	}, func(rule protocol.Rule) string { return rule.ID })
 }
 
-func (r *Connection) RemoveRule(ctx context.Context, request protocol.RemoveRuleRequest) error {
-	removed, err := r.submit(ctx, "rules.remove", request, r.client.RemoveRule)
+func (r *Connection) RemoveRule(ctx context.Context, rule protocol.RuleTarget) error {
+	removed, err := r.submit(ctx, "rules.remove", rule, r.client.RemoveRule)
 	if err != nil {
 		return classifyError(err)
 	}
-	if removed == nil || removed.ID != request.RuleID {
+	if removed == nil || removed.ID != rule.RuleID {
 		return runtimeContractViolation("the removed rule differs from the selected rule")
 	}
 	return nil
@@ -183,7 +160,7 @@ func (r *Connection) PutRule(ctx context.Context, request protocol.PutRuleReques
 	if err != nil {
 		return classifyError(err)
 	}
-	if saved == nil || saved.ID == "" || (request.RuleID != "" && request.RuleID != saved.ID) {
+	if saved == nil || request.Replaces != nil && saved.ID != request.Replaces.RuleID {
 		return runtimeContractViolation("the returned rule differs from the selected rule")
 	}
 	return nil

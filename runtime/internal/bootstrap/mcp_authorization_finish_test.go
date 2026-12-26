@@ -22,7 +22,7 @@ func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-finish-server"))
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	r.awaitTools(server, onlyTool("record"))
 	request := r.serverTarget(server)
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "begin-finish-without-observer").(*protocol.MCPAuthorization)
 

@@ -25,21 +25,6 @@ export const fr: Record<string, string> = {
   "mcp.signIn.open": "Ouvrir la page de connexion",
   "mcp.refused.changed":
     "Ce serveur a changé entre-temps. Vérifiez la dernière version et réessayez.",
-  "mcp.tools.label": "Outils de {{server}}",
-  "mcp.tools.name": "Outil",
-  "mcp.tools.enabled": "Activé",
-  "mcp.tools.enable.aria": "Activer {{tool}}",
-  "mcp.tools.autoApprove": "Approbation automatique",
-  "mcp.tools.autoApprove.aria": "Approuver automatiquement {{tool}}",
-  "mcp.tools.unavailable": "Actuellement indisponible",
-  "mcp.tools.nameConflict":
-    "Disponible sous le nom {{name}}. Le nom court est aussi utilisé par {{sources}}.",
-  "mcp.tools.empty": "Ce serveur ne propose aucun outil.",
-  "mcp.tools.afterConnect":
-    "Ses outils apparaissent ici une fois la connexion établie.",
-  "mcp.error.loadTools": "Impossible de charger les outils",
-  "mcp.error.loadAutoApproveRules":
-    "Impossible de charger les règles d’approbation automatique",
   "mcp.form.name": "Nom",
   "mcp.form.name.missing": "Saisissez un nom.",
   "mcp.form.name.invalid":

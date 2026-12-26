@@ -11,6 +11,12 @@ export function directoryTarget(server: MCPServer): MCPServerTarget {
   return { serverId: server.id, version: server.version };
 }
 
+/** What the connection goes to. */
+export const serverAddress = ({ connection }: MCPServer) =>
+  connection.transport === "http"
+    ? connection.url
+    : connection.executable.label;
+
 export function executableRef({ id, version }: Executable): WriteRef {
   return { id, version };
 }

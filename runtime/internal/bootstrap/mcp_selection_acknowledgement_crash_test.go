@@ -104,13 +104,12 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
 		HandshakeMS: 5000,
 	}, "create-selection-receipt-server")
-	ready := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" }
-	r.poMCPTools(&server, ready)
+	ready := onlyTool("record")
+	r.awaitTools(server, ready)
 	requireVisible := func() {
 		t.Helper()
-		tools := r.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: server}, "").(*protocol.Page[protocol.MCPTool])
-		if !ready(tools.Data) {
-			t.Fatalf("original connector tools = %+v", tools.Data)
+		if tools := r.toolsFrom(server); !ready(tools) {
+			t.Fatalf("original connector tools = %+v", tools)
 		}
 	}
 

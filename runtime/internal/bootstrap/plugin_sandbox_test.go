@@ -73,9 +73,9 @@ func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "sandbox"))
-	server := new(installedServerKey(installed.ID, "sandbox"))
-	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	name.Store(tools[0].ModelName)
+	server := installedServerKey(installed.ID, "sandbox")
+	offered := r.awaitTools(server, toolCount(1))[0]
+	name.Store(offered.Name)
 	makeRequest := installedCapabilityRequests(t, installed, "sandbox-operations")
 	limits := pluginOutput[testsupport.SandboxLimitsV2Output](r, makeRequest(testsupport.SandboxLimitsV2Method, testsupport.SandboxLimitsV2Input{}), "")
 	if !limits.Available || generatedInteger(t, limits.MaxTimeoutMillis) < 3000 {
@@ -90,7 +90,7 @@ func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 	page := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	var original protocol.Item
 	for _, item := range page.Data {
-		if item.Body.Tool != nil && item.Body.Tool.Name == tools[0].Name {
+		if item.Body.Tool != nil && *item.Body.Tool == offered.Identity {
 			original = item
 		}
 	}

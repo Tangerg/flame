@@ -35,7 +35,7 @@ type Runtime interface {
 	Skills
 	MCPManagement
 	Plugins
-	DiagnosticTools
+	Tools
 	AuthoringContext
 	Hooks
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
@@ -80,8 +80,8 @@ type ApprovalPolicy interface {
 	SetApprovalMode(context.Context, protocol.SetApprovalModeRequest) (protocol.Policy, error)
 	SetPlanMode(context.Context, protocol.SetPlanModeRequest) (protocol.EffectiveMode, error)
 	PutRule(context.Context, protocol.PutRuleRequest) error
-	ListRules(context.Context, string) (protocol.RuleSet, error)
-	RemoveRule(context.Context, protocol.RemoveRuleRequest) error
+	ListRules(context.Context, string) ([]protocol.Rule, error)
+	RemoveRule(context.Context, protocol.RuleTarget) error
 }
 
 type Workspaces interface {
@@ -109,16 +109,12 @@ type ModelConfiguration interface {
 // MCPManagement borrows synchronous inputs and transfers owned Runtime
 // observations to readers and editors. Retaining inputs requires a snapshot.
 type MCPManagement interface {
-	ListRules(context.Context, string) (protocol.RuleSet, error)
-	SetToolExposure(context.Context, protocol.SetMCPToolExposureRequest) error
 	Servers(context.Context) ([]protocol.MCPServer, error)
 	Executables(context.Context) ([]protocol.Executable, error)
-	PublishedMCPTool(context.Context, string, string, string) (protocol.ToolID, error)
 	CreateServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) error
 	UpdateServer(context.Context, authoring.CommandID, protocol.UpdateMCPServerRequest, mutation.Delivery) error
 	DeleteServer(context.Context, protocol.MCPServerTarget) error
 	TestServer(context.Context, authoring.CommandID, protocol.MCPServerDraft, mutation.Delivery) (protocol.MCPStatus, error)
-	Tools(context.Context, string) ([]protocol.MCPTool, error)
 	ReconnectServer(context.Context, protocol.MCPServerTarget) error
 	StartAuthorization(context.Context, authoring.CommandID, protocol.MCPServerTarget, mutation.Delivery) (mcp.AuthorizationReference, error)
 	WaitForAuthorization(context.Context, mcp.AuthorizationReference, string) (protocol.MCPAuthDetail, error)
@@ -148,9 +144,13 @@ type Plugins interface {
 	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.PluginOutput, error)
 }
 
-type DiagnosticTools interface {
-	ListDiagnosticTools(context.Context) ([]workspace.DiagnosticToolDescriptor, error)
-	InvokeDiagnosticTool(context.Context, workspace.DiagnosticToolInvocation) (workspace.DiagnosticToolResult, error)
+type Tools interface {
+	ListTools(ctx context.Context, workspaceID string) ([]protocol.Tool, error)
+	SetToolEnabled(context.Context, protocol.ToolSwitch) error
+	InspectTool(context.Context, protocol.InspectToolRequest) (protocol.Diagnostic, error)
+	ListRules(ctx context.Context, sessionID string) ([]protocol.Rule, error)
+	Servers(context.Context) ([]protocol.MCPServer, error)
+	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
 }
 
 type AuthoringContext interface {

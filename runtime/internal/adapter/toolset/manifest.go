@@ -88,6 +88,7 @@ type manifestBuilder struct {
 	workflows      workflowOffers
 	visible        []toolcontract.Tool
 	deferred       []toolcontract.Tool
+	disabled       []toolcontract.Tool
 	discovery      *Discovery
 	close          func() error
 	err            error
@@ -187,7 +188,7 @@ func (m *manifestBuilder) bindModelNames() error {
 			refs = append(refs, ref)
 		}
 	}
-	conflicts := tool.NameConflicts(refs)
+	names := tool.Names(refs)
 	assigned := make(map[string]tool.Ref)
 	for _, set := range [][]toolcontract.Tool{m.visible, m.deferred} {
 		for index, executable := range set {
@@ -195,7 +196,7 @@ func (m *manifestBuilder) bindModelNames() error {
 			if err != nil {
 				return err
 			}
-			name := ref.NameForCatalog(conflicts[ref])
+			name := names[ref]
 			if other, found := assigned[name]; found {
 				return fmt.Errorf("toolset: duplicate published name %q for %s and %s", name, other, ref)
 			}

@@ -18,6 +18,7 @@ var (
 	ErrInvalidMode            = errors.New("approval: invalid mode")
 	ErrInvalidSessionMode     = errors.New("approval: invalid session mode")
 	ErrRuleConflict           = errors.New("approval: rule conflicts with an existing decision")
+	ErrRuleChanged            = errors.New("approval: rule was changed or removed after it was read")
 	ErrInvalidRule            = errors.New("approval: invalid rule")
 	ErrSourceAuthorityChanged = errors.New("approval: source authority changed")
 )
@@ -118,6 +119,12 @@ func (r Resolution) EffectiveArguments(original tool.Arguments) tool.Arguments {
 		return r.edit
 	}
 	return original
+}
+
+// RuleTarget is a rule as someone read it.
+type RuleTarget struct {
+	ID      string
+	Version string
 }
 
 type RuleStamp struct {

@@ -151,7 +151,6 @@ type executionComposition struct {
 	transientSessions *executionadapter.TransientSessionState
 	executor          *executionadapter.InteractionExecutor
 	runMaintenance    *pluginservices.RunMaintenance
-	toolRegistry      toolset.DiagnosticRegistry
 }
 
 func buildWorkspaceIsolation(cfg assemblyConfig, lifetime *runtimeLifetime) (workspaceIsolation, error) {
@@ -270,10 +269,6 @@ func buildExecutionComposition(
 		return executionComposition{}, err
 	}
 	lifetime.executor = interactionExecutor
-	toolRegistry, err := toolset.NewDiagnosticRegistry(toolRuntime.tools.Resolver, workspaceServices.files)
-	if err != nil {
-		return executionComposition{}, err
-	}
 	return executionComposition{
 		hooks:             hooks,
 		conversation:      conversation,
@@ -284,6 +279,5 @@ func buildExecutionComposition(
 		transientSessions: transientSessions,
 		executor:          interactionExecutor,
 		runMaintenance:    runMaintenance,
-		toolRegistry:      toolRegistry,
 	}, nil
 }

@@ -42,22 +42,32 @@ const (
 	MatchArguments MatchField = "arguments"
 )
 
+// Tool is an entry of the Tool catalog. Name is the name under which a model
+// calls it; Identity says what it is at its source.
 type Tool struct {
 	Identity    ToolID         `json:"identity"`
 	Name        string         `json:"name"`
+	Title       string         `json:"title,omitempty"`
 	Description string         `json:"description"`
 	Input       jsontext.Value `json:"input"`
 	Output      jsontext.Value `json:"output,omitzero"`
 	Safety      ToolSafety     `json:"safety"`
 	Diagnostic  bool           `json:"diagnostic"`
-	MatchFields []MatchField   `json:"matchFields"`
+	// Enabled says whether a new Run is offered the Tool.
+	Enabled     bool         `json:"enabled"`
+	MatchFields []MatchField `json:"matchFields"`
 }
 
 type ListToolsRequest struct {
 	PageQuery
-	WorkspaceID    string `json:"workspaceId,omitempty"`
-	SessionID      string `json:"sessionId,omitempty"`
-	DiagnosticOnly bool   `json:"diagnosticOnly,omitzero"`
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	SessionID   string `json:"sessionId,omitempty"`
+}
+
+// ToolSwitch turns a Tool of a plugin or an MCP server on or off for new Runs.
+type ToolSwitch struct {
+	Tool    ToolID `json:"tool"`
+	Enabled bool   `json:"enabled"`
 }
 
 type InspectToolRequest struct {

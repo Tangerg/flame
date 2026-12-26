@@ -99,6 +99,7 @@ var (
 	mcpAuthorizationOperation     = exclusiveSlot("sign-in")
 	pluginViewsOperation          = latestSlot()
 	pluginViewOperation           = exclusiveSlot("plugin action")
+	toolSwitchOperation           = exclusiveSlot("tool change")
 	diagnosticToolOperation       = exclusiveSlot("diagnostic tool")
 	hookOperation                 = exclusiveSlot("hook request")
 	feedbackOperation             = exclusiveSlot("feedback")

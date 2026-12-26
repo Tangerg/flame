@@ -38,15 +38,9 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
       handshakeMs: 30000,
       name: "http-e2e-kill",
     });
-    await fixture.awaitMCPTools(serverId, (tools) => tools.some(({ name }) => name === "ping"));
+    const { identity } = await fixture.awaitTool(serverId, "ping");
     await client.rules.put({
-      rulesVersion: (await client.rules.list()).version,
-      spec: {
-        tool: await fixture.mcpToolID(serverId, "ping"),
-        scope: "global",
-        subject: { kind: "all" },
-        decision: "allow",
-      },
+      spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
     });
     await expect(
       waitForUserMCPConnection(client, connection.events, serverId),

@@ -27,15 +27,13 @@ import {
   type GetCommandRequest,
   type Receipt,
   type GetModelRoleRequest,
-  type ListMCPToolsRequest,
   type MCPAuthorizationRequest,
   type MCPServerDraft,
   type MCPServerTarget,
   type PutRuleRequest,
-  type RemoveRuleRequest,
+  type RuleTarget,
   type SetBackgroundPolicyRequest,
   type SetHookTrustRequest,
-  type SetMCPToolExposureRequest,
   type TestMCPServerRequest,
   type UpdateMCPServerRequest,
   type ListModelsRequest,
@@ -62,6 +60,7 @@ import {
   type ListTasksRequest,
   type ListWorkspacesRequest,
   type TaskKey,
+  type ToolSwitch,
   type WorkspaceRequest,
   PROBLEM_CODES,
   PROBLEM_RECOVERY,
@@ -101,6 +100,7 @@ import { visualUsage } from "./usageSnapshot";
 import { type RuntimeAgentSessionSnapshot, unresolvedEffects } from "./agentSessionSnapshots";
 import { VisualSkills, type VisualSkillState } from "./skillArchive";
 import { VisualMcp, type VisualMcpState } from "./mcpArchive";
+import { VisualTools, type VisualToolState } from "./toolArchive";
 import { VisualPlugins, type VisualPluginState } from "./pluginArchive";
 import { VisualMemory, type VisualMemoryState } from "./memoryArchive";
 import {
@@ -115,6 +115,7 @@ interface VisualRuntimeFacts {
   capabilities: ServerCapabilities;
   approval: Policy;
   providers: VisualProviders;
+  tools: VisualTools;
   mcp: VisualMcp;
   background: VisualBackground;
   hooks: VisualHooks;
@@ -152,7 +153,6 @@ function visualMode(approval: Policy) {
     base: approval.mode,
     version: "visual-session-mode",
     planOnly: false,
-    rulesVersion: approval.rulesVersion,
     gates: approval.gates,
     restrictions: [],
   };
@@ -326,15 +326,14 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "models.role": (params, { providers }) => providers.role(params as GetModelRoleRequest),
   "models.setRole": (params, { providers }) => providers.setRole(params as RoleModel),
   "host.executables": (_, { mcp }) => mcp.programs(),
-  "tools.list": (_, { mcp }) => mcp.catalog(),
+  "tools.list": (_, { tools }) => tools.list(),
+  "tools.setEnabled": (params, { tools }) => tools.setEnabled(params as ToolSwitch),
   "mcp.servers": (_, { mcp }) => mcp.servers(),
-  "mcp.tools": (params, { mcp }) => mcp.tools((params as ListMCPToolsRequest).serverId ?? ""),
   "mcp.test": (params, { mcp }) => mcp.test(params as TestMCPServerRequest),
   "mcp.create": (params, { mcp }) => mcp.create(params as MCPServerDraft),
   "mcp.update": (params, { mcp }) => mcp.update(params as UpdateMCPServerRequest),
   "mcp.delete": (params, { mcp }) => mcp.delete(params as MCPServerTarget),
   "mcp.reconnect": (params, { mcp }) => mcp.reconnect(params as MCPServerTarget),
-  "mcp.setExposure": (params, { mcp }) => mcp.setExposure(params as SetMCPToolExposureRequest),
   "mcp.authorize": (params, { mcp }) => mcp.authorize(params as MCPServerTarget),
   "mcp.authorization": (params, { mcp }) => mcp.authorization(params as MCPAuthorizationRequest),
   "plugins.list": (_, { plugins }) =>
@@ -369,9 +368,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "bindings.choose": (params, facts) => managedPlugins(facts).choose(params as ChooseRoleRequest),
   "bindings.resolve": (params, facts) =>
     managedPlugins(facts).requirements((params as { owner: Source }).owner),
-  "rules.list": (_, { mcp }) => mcp.rules(),
-  "rules.put": (params, { mcp }) => mcp.putRule(params as PutRuleRequest),
-  "rules.remove": (params, { mcp }) => mcp.removeRule(params as RemoveRuleRequest),
+  "rules.list": (_, { tools }) => tools.rules(),
+  "rules.put": (params, { tools }) => tools.put(params as PutRuleRequest),
+  "rules.remove": (params, { tools }) => tools.remove(params as RuleTarget),
   "policy.get": (_, { approval }) => ({ ...approval }),
   "policy.effective": (_, { approval }) => visualMode(approval),
   "policy.setMode": (params, { approval }) => {
@@ -409,6 +408,7 @@ export function createVisualRuntimeTransport(
     failUsageRefresh?: boolean;
     modelFacts?: VisualModelFacts;
     providers?: VisualProviderState;
+    tools?: VisualToolState;
     mcp?: VisualMcpState;
     hooks?: VisualHookState;
     /** What the Plugins page manages. Other pages need only the plugins of their views. */
@@ -440,6 +440,7 @@ export function createVisualRuntimeTransport(
       | "contribution"
       | "tasks"
       | "skills"
+      | "tools"
       | "mcp"
       | "policy"
       | "models"
@@ -502,7 +503,8 @@ export function createVisualRuntimeTransport(
     publish("contribution", VISUAL_MEMORY_BINDING),
   );
   const skills = new VisualSkills(configuration.skills ?? {}, () => publish("skills"));
-  const mcp = new VisualMcp(configuration.mcp, publish);
+  const tools = new VisualTools(configuration.tools, publish);
+  const mcp = new VisualMcp(configuration.mcp, tools, () => publish("mcp"));
   const hooks = new VisualHooks(configuration.hooks, () => publish("hooks"));
   const background = new VisualBackground(configuration.background, () => publish("background"));
   const plugins = configuration.plugins && new VisualPlugins(configuration.plugins.state, publish);
@@ -553,6 +555,7 @@ export function createVisualRuntimeTransport(
         capabilities,
         approval,
         providers,
+        tools,
         mcp,
         background,
         hooks,

@@ -21,7 +21,7 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
+	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
@@ -69,8 +69,8 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := new(installedServerKey(installed.ID, "schedules"))
-	r.poMCPTools(server, scheduleToolsReady)
+	server := installedServerKey(installed.ID, "schedules")
+	r.awaitTool(server, "list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Retain my deletion receipt", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
@@ -81,7 +81,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 		t.Fatalf("recovered deletion = %+v, original = %+v", accepted, withheld)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.poMCPTools(server, scheduleToolsReady)
+	r.awaitTool(server, "list")
 	if replay := readScheduleDeletion(r, deletion, key); replay != accepted {
 		t.Fatalf("replayed deletion = %+v, original = %+v", replay, accepted)
 	}
@@ -142,7 +142,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
+	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))

@@ -181,11 +181,11 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	reviews := r.installAndInspect(reviewExamplePackage(t), fixtureCommandKey("install-reviews"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(reviews.ID, true), fixtureCommandKey("enable-reviews"))
 	reviewServer := installedServerKey(reviews.ID, "reviews")
-	r.poMCPTools(&reviewServer, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
+	r.awaitTools(reviewServer, toolCount(3))
 	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "genui"), fixtureCommandKey("install-genui"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-genui"))
 	server := installedServerKey(installed.ID, "genui")
-	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	r.awaitTools(server, toolCount(1))
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Delivery review"}}, fixtureCommandKey("review")).(*protocol.SessionInfo)
 	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported analysis, chart, diagram and comparison options and show a button for resolving this review."}}, nil)
 	if err != nil {

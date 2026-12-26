@@ -70,9 +70,8 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		Name: "notes", Enabled: true, HandshakeMS: 5000,
 		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: transport.URL},
 	}, fixtureCommandKey("register-notes"))
-	tools := runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 2 })
-	if !slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Title == title && tool.ModelName == modelTool }) {
-		t.Fatalf("advertised tool lost its title or call name: %+v", tools)
+	if tool := runtime.awaitTool(server, "create"); tool.Title != title || tool.Name != modelTool {
+		t.Fatalf("advertised tool lost its title or call name: %+v", tool)
 	}
 	ctx := t.Context()
 	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "titled tool"}})

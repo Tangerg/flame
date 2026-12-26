@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.afd31682875d06df4bee49c31cf13161687031823c9feada7b5f24f970c33dbd",
+  "protocolVersion": "flame.rpc.a794bec080f904ebfd716fb88156e2e7151cdd96431a38e0c6382ba256e25b11",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -3142,9 +3142,6 @@
             "type": "string"
           }
         },
-        "rulesVersion": {
-          "type": "string"
-        },
         "version": {
           "type": "string"
         }
@@ -3155,7 +3152,6 @@
         "gates",
         "planOnly",
         "restrictions",
-        "rulesVersion",
         "version"
       ]
     },
@@ -5968,28 +5964,6 @@
         "sessionId"
       ]
     },
-    "ListMCPExposureRequest": {
-      "type": "object",
-      "properties": {
-        "cursor": {
-          "type": "string",
-          "maxLength": 65536
-        },
-        "limit": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 500
-        },
-        "serverId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "serverId"
-      ]
-    },
     "ListMCPServersRequest": {
       "type": "object",
       "properties": {
@@ -6004,28 +5978,6 @@
         },
         "origin": {
           "$ref": "#/$defs/MCPOrigin"
-        },
-        "serverId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false
-    },
-    "ListMCPToolsRequest": {
-      "type": "object",
-      "properties": {
-        "cursor": {
-          "type": "string",
-          "maxLength": 65536
-        },
-        "limit": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 500
-        },
-        "search": {
-          "type": "string"
         },
         "serverId": {
           "type": "string",
@@ -6480,9 +6432,6 @@
         "cursor": {
           "type": "string",
           "maxLength": 65536
-        },
-        "diagnosticOnly": {
-          "type": "boolean"
         },
         "limit": {
           "type": "integer",
@@ -7021,37 +6970,6 @@
         }
       ]
     },
-    "MCPExposure": {
-      "type": "object",
-      "properties": {
-        "available": {
-          "type": "boolean"
-        },
-        "enabled": {
-          "type": "boolean"
-        },
-        "serverId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "toolId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "available",
-        "enabled",
-        "serverId",
-        "toolId",
-        "version"
-      ]
-    },
     "MCPOrigin": {
       "type": "string",
       "enum": [
@@ -7413,55 +7331,6 @@
             }
           }
         }
-      ]
-    },
-    "MCPTool": {
-      "type": "object",
-      "properties": {
-        "conflicts": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ToolID"
-          }
-        },
-        "description": {
-          "type": "string"
-        },
-        "exposure": {
-          "$ref": "#/$defs/MCPExposure"
-        },
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "input": {
-          "type": "object",
-          "additionalProperties": {}
-        },
-        "modelName": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{1,64}$"
-        },
-        "name": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_.-]{1,128}$"
-        },
-        "serverId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "conflicts",
-        "exposure",
-        "id",
-        "modelName",
-        "name",
-        "serverId"
       ]
     },
     "MCPTransport": {
@@ -8458,25 +8327,6 @@
         "items"
       ]
     },
-    "PageOfMCPExposure": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/MCPExposure"
-          }
-        },
-        "next": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "items"
-      ]
-    },
     "PageOfMCPServer": {
       "type": "object",
       "properties": {
@@ -8484,25 +8334,6 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/MCPServer"
-          }
-        },
-        "next": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "items"
-      ]
-    },
-    "PageOfMCPTool": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/MCPTool"
           }
         },
         "next": {
@@ -8674,6 +8505,25 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Role"
+          }
+        },
+        "next": {
+          "type": "string",
+          "maxLength": 65536
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "items"
+      ]
+    },
+    "PageOfRule": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
           }
         },
         "next": {
@@ -10541,9 +10391,6 @@
         "mode": {
           "$ref": "#/$defs/ApprovalMode"
         },
-        "rulesVersion": {
-          "type": "string"
-        },
         "version": {
           "type": "string"
         }
@@ -10553,7 +10400,6 @@
         "allowed",
         "gates",
         "mode",
-        "rulesVersion",
         "version"
       ]
     },
@@ -11141,13 +10987,8 @@
     "PutRuleRequest": {
       "type": "object",
       "properties": {
-        "ruleId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "rulesVersion": {
-          "type": "string",
-          "minLength": 1
+        "replaces": {
+          "$ref": "#/$defs/RuleTarget"
         },
         "spec": {
           "$ref": "#/$defs/RuleSpec"
@@ -11155,7 +10996,6 @@
       },
       "unevaluatedProperties": false,
       "required": [
-        "rulesVersion",
         "spec"
       ]
     },
@@ -11689,24 +11529,6 @@
         "requiresExplicitConsent",
         "scope",
         "subject"
-      ]
-    },
-    "RemoveRuleRequest": {
-      "type": "object",
-      "properties": {
-        "ruleId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "ruleId",
-        "version"
       ]
     },
     "Removed": {
@@ -13135,30 +12957,6 @@
         }
       ]
     },
-    "RuleSet": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Rule"
-          }
-        },
-        "next": {
-          "type": "string",
-          "maxLength": 65536
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "items",
-        "version"
-      ]
-    },
     "RuleSpec": {
       "type": "object",
       "properties": {
@@ -13292,6 +13090,24 @@
             }
           }
         }
+      ]
+    },
+    "RuleTarget": {
+      "type": "object",
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "ruleId",
+        "version"
       ]
     },
     "Run": {
@@ -14339,33 +14155,6 @@
         "trusted",
         "version",
         "workspaceId"
-      ]
-    },
-    "SetMCPToolExposureRequest": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "serverId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "toolId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "enabled",
-        "serverId",
-        "toolId",
-        "version"
       ]
     },
     "SetPlanModeRequest": {
@@ -15809,6 +15598,9 @@
         "diagnostic": {
           "type": "boolean"
         },
+        "enabled": {
+          "type": "boolean"
+        },
         "identity": {
           "$ref": "#/$defs/ToolID"
         },
@@ -15820,17 +15612,22 @@
           }
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
         },
         "output": {},
         "safety": {
           "$ref": "#/$defs/ToolSafety"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "description",
         "diagnostic",
+        "enabled",
         "identity",
         "input",
         "matchFields",
@@ -15946,6 +15743,37 @@
         "exec",
         "network",
         "external"
+      ]
+    },
+    "ToolSwitch": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "tool": {
+          "$ref": "#/$defs/ToolID"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "enabled",
+        "tool"
+      ],
+      "allOf": [
+        {
+          "properties": {
+            "tool": {
+              "properties": {
+                "origin": {
+                  "enum": [
+                    "mcp"
+                  ]
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "Topic": {

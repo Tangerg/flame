@@ -74,28 +74,24 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 			t.Fatal("web credentials do not use optional private inputs")
 		}
 	}
-	server := new(installedServerKey(installed.ID, "web"))
-	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
+	server := installedServerKey(installed.ID, "web")
+	tools := r.awaitTools(server, toolCount(4))
 	for _, tool := range tools {
 		matches := 0
 		for _, c := range installed.Details.Components {
-			if s := c.Selector; s != nil && s.Kind == extension.RendererMCPTool && s.ServerID == *server && s.Name == tool.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
+			if s := c.Selector; s != nil && s.Kind == extension.RendererMCPTool && s.ServerID == server && s.Name == tool.Identity.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
 				matches++
 			}
 		}
 		if matches != 1 {
-			t.Fatalf("installed Web tool %q has %d result readers", tool.Name, matches)
-		}
-		if tool.Name == "search" {
-			if tool.Title == "" {
-				t.Fatal("the installed search tool has no display title")
-			}
-			name.Store(tool.ModelName)
+			t.Fatalf("installed Web tool %q has %d result readers", tool.Identity.Name, matches)
 		}
 	}
-	if name.Load().(string) == "" {
-		t.Fatal("installed search tool is missing")
+	search := r.awaitTool(server, "search")
+	if search.Title == "" {
+		t.Fatal("the installed search tool has no display title")
 	}
+	name.Store(search.Name)
 	makeRequest := installedCapabilityRequests(t, installed, "web-operations")
 	for _, request := range []protocol.CallPluginRequest{
 		makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "   "}),

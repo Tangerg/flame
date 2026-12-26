@@ -160,7 +160,6 @@ func (s *Handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, a
 		}
 		response.ProposalDigest = captured.ProposalDigest
 		response.PreviewExpiresAt = captured.ExpiresAt
-		response.RulesVersion = captured.RulesVersion
 		edit = captured.EditedArguments
 		scope = captured.Scope
 	} else {

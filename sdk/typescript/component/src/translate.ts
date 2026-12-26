@@ -26,8 +26,17 @@ export const HostWordings = createContext<(key: string) => string | undefined>(
   () => undefined,
 );
 
-const inLocale = (catalogs: Catalogs, locale: string) =>
-  catalogs[locale] ?? catalogs[locale.split("-")[0]!];
+const inLocale = <Entry>(
+  entries: Readonly<Record<string, Entry>>,
+  locale: string,
+): Entry | undefined => entries[locale] ?? entries[locale.split("-")[0]!];
+
+/** A title or description that its author also gave in other languages. */
+export const localizedText = (
+  text: string,
+  translations: Readonly<Record<string, string>> | undefined,
+  locale: string,
+): string => (translations && inLocale(translations, locale)) ?? text;
 
 // Mirrors the host i18next conventions: flat dotted keys, {{name}}
 // interpolation with numbers in the locale's digits (pass a string to keep a

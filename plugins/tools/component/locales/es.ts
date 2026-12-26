@@ -1,0 +1,22 @@
+export const es: Record<string, string> = {
+  title: "Herramientas",
+  search: "Buscar herramientas",
+  empty: "Ningún plugin ni servidor MCP ofrece herramientas",
+  "group.plugin": "Plugins",
+  "group.server": "Servidores MCP",
+  count_one: "{{count}} herramienta",
+  count_many: "{{count}} herramientas",
+  count_other: "{{count}} herramientas",
+  off_one: "{{count}} desactivada",
+  off_many: "{{count}} desactivadas",
+  off_other: "{{count}} desactivadas",
+  label: "Herramientas de {{source}}",
+  tool: "Herramienta",
+  enabled: "Activada",
+  "enabled.aria": "Activar {{tool}}",
+  autoApprove: "Aprobar automáticamente",
+  "autoApprove.aria": "Aprobar automáticamente {{tool}}",
+  "refused.changed":
+    "Esta herramienta cambió entretanto. Revísala e inténtalo de nuevo.",
+  "read.failed": "No se pudieron cargar las herramientas",
+};

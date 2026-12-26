@@ -5,6 +5,7 @@ import { parseMcpImport } from "../../../../../plugins/mcp/component/import";
 import { directoryTarget } from "../../../../../plugins/mcp/component/model";
 import { IMPORT, MCPSettings, editorKey } from "../../../../../plugins/mcp/component/settings";
 import { MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
+import { changeTool, readTools, SWITCHES } from "../../../../../plugins/tools/component/tools";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId, type FlameClient } from "@flame/runtime-client";
@@ -690,11 +691,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     });
     await connection.close();
 
-    const pingTools = await fixture.awaitMCPTools(serverId, (tools) =>
-      tools.some((tool) => tool.name === "ping"),
-    );
-    const ping = pingTools.find((tool) => tool.name === "ping")!;
-    const identity = await fixture.mcpToolID(serverId, ping.name);
+    const ping = await fixture.awaitTool(serverId, "ping");
+    expect(ping).toMatchObject({
+      name: `${server}_ping`,
+      description: "Returns pong for Runtime HTTP E2E.",
+      input: { type: "object", properties: {}, additionalProperties: false },
+      enabled: true,
+    });
+    const { identity } = ping;
+    const offered = async () =>
+      (await fixture.client.tools.list().autoPagingToArray()).filter(
+        ({ identity }) => identity.origin === "mcp" && identity.serverId === serverId,
+      );
     const original = await fixture.client.approval.getMode();
     try {
       await fixture.client.approval.setMode({ mode: "safe", version: original.version });
@@ -744,7 +752,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       });
     }
     await fixture.client.rules.put({
-      rulesVersion: (await fixture.client.rules.list()).version,
       spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
     });
     await expect(fixture.client.rules.list()).resolves.toMatchObject({
@@ -758,49 +765,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         }),
       ]),
     });
-    const exposureWatch = await watchCatalog(fixture.client, {
+    const switchWatch = await watchCatalog(fixture.client, {
       topics: [{ name: "mcp" }, { name: "tools" }, { name: "policy" }, { name: "sessions" }],
     });
-    const disable = { serverId, toolId: ping.id, version: ping.exposure.version, enabled: false };
-    const hidden = await fixture.client.mcp.setExposure(disable);
-    expect(hidden).toMatchObject({ serverId, toolId: ping.id, enabled: false, available: true });
-    await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [hidden] });
-    await expect(
-      fixture.client.mcp.setExposure({ ...disable, version: hidden.version }),
-    ).resolves.toEqual(hidden);
-    await expect(fixture.client.mcp.setExposure(disable)).rejects.toMatchObject({
-      data: { code: "source_changed" },
-    });
-    const visible = await fixture.client.mcp.setExposure({
-      ...disable,
-      version: hidden.version,
-      enabled: true,
-    });
-    expect(visible).toMatchObject({ enabled: true, available: true });
-    await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [visible] });
-    const allTools = await fixture.client.mcp.tools().autoPagingToArray();
-    expect(allTools.filter((entry) => entry.serverId === serverId)).toMatchObject([
-      {
-        serverId,
-        name: "ping",
-        description: "Returns pong for Runtime HTTP E2E.",
-        input: { type: "object", properties: {}, additionalProperties: false },
-      },
-    ]);
-    await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({
-      items: [expect.objectContaining({ serverId, name: "ping" })],
-    });
+    for (const enabled of [false, true]) {
+      const change = { tool: identity, enabled };
+      await expect(fixture.client.tools.setEnabled(change)).resolves.toEqual(change);
+      await expect(offered()).resolves.toEqual([{ ...ping, enabled }]);
+    }
 
     const runSession = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "HTTP live MCP tool",
     });
-    const topics = await catalogBeforeSessionChange(
-      exposureWatch.events,
-      runSession.card.session.id,
-    );
-    expect(topics.toSorted()).toEqual(["mcp", "mcp", "tools", "tools"]);
-    await exposureWatch.close();
+    const topics = await catalogBeforeSessionChange(switchWatch.events, runSession.card.session.id);
+    expect(topics).toEqual(["tools", "tools"]);
+    await switchWatch.close();
     const mcpRun = await fixture.client.runs.start({
       target: await fixture.startTarget(asSessionId(runSession.card.session.id)),
       input: [{ kind: "text", text: "E2E_MCP_TOOL invoke the live ping capability." }],
@@ -839,9 +819,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     await fixture.client.mcp.reconnect(directoryTarget(created));
     await waitForUserMCPConnection(fixture.client, reconnection.events, serverId);
     await reconnection.close();
-    await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({
-      items: [expect.objectContaining({ serverId, name: "ping" })],
-    });
+    await expect(offered()).resolves.toEqual([ping]);
 
     const policy = await watchCatalog(fixture.client, { topics: [{ name: "policy" }] });
     const beforeDeletion = await fixture.client.rules.list();
@@ -853,10 +831,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     await expect(nextUserMCPChange(deletion.events, serverId)).resolves.toMatchObject({
       ref: { type: "Server", id: serverId },
     });
-    await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({ items: [] });
+    await expect(offered()).resolves.toEqual([]);
     await nextInvalidation(policy.events, "policy");
     const afterDeletion = await fixture.client.rules.list();
-    expect(afterDeletion.version).not.toBe(beforeDeletion.version);
     expect(afterDeletion.items).toEqual(
       beforeDeletion.items.filter(
         (rule) => rule.tool.origin !== "mcp" || rule.tool.serverId !== serverId,
@@ -864,7 +841,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     );
   }, 30_000);
 
-  it("keeps the current tool visibility when an older acknowledgement arrives", async () => {
+  it("keeps a tool as it was read after an older answer arrives", async () => {
     const serverName = "http-e2e-mcp-settings";
     const { id: server } = await fixture.client.mcp.create({
       name: serverName,
@@ -872,56 +849,37 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       enabled: true,
       handshakeMs: 30000,
     });
-    const [tool] = await fixture.awaitMCPTools(server, (tools) =>
-      tools.some((tool) => tool.name === "ping"),
-    );
+    const { name } = await fixture.awaitTool(server, "ping");
 
     const committed = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (input, init) => {
       const response = await fetch(input, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "mcp.setExposure") {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "tools.setEnabled") {
         committed.resolve();
         await release.promise;
       }
       return response;
     });
     const lifetime = new AbortController();
-    const context = settingsContext(client, lifetime.signal);
-    const settings = new MCPSettings({ ...context, runtimeIdentity: client });
-    const visibility = () => settings.getSnapshot().tools.get(server);
-    const hiding = settings.setExposure(context, tool!, false);
-    const observed: boolean[] = [];
-    const stopObserving = settings.subscribe(() => {
-      const view = visibility();
-      if (view?.phase === "ready") observed.push(view.data[0]!.exposure.enabled);
-    });
+    const read = () => readTools(client, lifetime.signal);
+    const ping = (tools: Awaited<ReturnType<typeof read>>) =>
+      tools.find((tool) => tool.name === name)!;
     try {
-      await within(committed.promise, "tool visibility acknowledgement");
-      const {
-        items: [hidden],
-      } = await fixture.client.mcp.exposure({ serverId: server });
-      expect(hidden).toMatchObject({ enabled: false });
-      await fixture.client.mcp.setExposure({
-        serverId: server,
-        toolId: tool!.id,
-        version: hidden!.version,
-        enabled: true,
-      });
-      settings.readTools(context, server);
-      await expect
-        .poll(visibility)
-        .toMatchObject({ phase: "ready", data: [{ exposure: { enabled: true } }] });
+      const before = await read();
+      const sent = ping(before);
+      expect(sent).toMatchObject({ enabled: true, source: { id: server, title: serverName } });
+      const { change } = SWITCHES.enabled.turn(client, sent, false);
+      await within(committed.promise, "acknowledgement of the tool switch");
+      expect(ping(await read())).toMatchObject({ enabled: false });
+      await fixture.client.tools.setEnabled({ tool: sent.identity, enabled: true });
+      const after = await read();
       release.resolve();
-      await expect(hiding).resolves.toBe(true);
-      await expect
-        .poll(visibility)
-        .toMatchObject({ phase: "ready", data: [{ exposure: { enabled: true } }] });
-      expect(new Set(observed)).toEqual(new Set([true]));
+      const answer = await change;
+      expect(ping(changeTool(before, sent, answer))).toMatchObject({ enabled: false });
+      expect(ping(changeTool(after, sent, answer))).toMatchObject({ enabled: true });
     } finally {
       release.resolve();
-      await hiding;
-      stopObserving();
       lifetime.abort();
       await client.close();
       await deleteUserMCPServers(fixture.client, serverName);
@@ -1014,65 +972,48 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
 
   it("revokes auto-approval without deleting a newer denial", async () => {
     const serverName = "http-e2e-mcp-rule";
-    const { id: server } = await fixture.client.mcp.create({
+    const { client } = fixture;
+    const { id: server } = await client.mcp.create({
       name: serverName,
       connection: await fixture.stdio([fixture.mcpFixturePath]),
       enabled: true,
       handshakeMs: 30000,
     });
-    await fixture.awaitMCPTools(server, (tools) => tools.some((tool) => tool.name === "ping"));
-    const tool = await fixture.mcpToolID(server, "ping");
-    const setRule = async (decision: "allow" | "deny", ruleId?: string) =>
-      fixture.client.rules.put({
-        ruleId,
-        rulesVersion: (await fixture.client.rules.list()).version,
-        spec: { tool, scope: "global", subject: { kind: "all" }, decision },
-      });
-    await setRule("allow");
-    const requested = Promise.withResolvers<void>();
-    const dispatch = Promise.withResolvers<void>();
-    const client = fixture.createRuntimeClient(async (input, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "rules.remove") {
-        requested.resolve();
-        await dispatch.promise;
-      }
-      return fetch(input, init);
-    });
+    const { name } = await fixture.awaitTool(server, "ping");
     const lifetime = new AbortController();
-    const context = settingsContext(client, lifetime.signal);
-    const settings = new MCPSettings({ ...context, runtimeIdentity: client });
-    const readAllow = async () => {
-      settings.readTools(context, server);
-      settings.readRules(context);
-      await expect.poll(() => settings.autoApproveRule(server, "ping")?.decision).toBe("allow");
-      await expect.poll(() => settings.getSnapshot().rules.phase).toBe("ready");
-      const observed = settings.autoApproveRule(server, "ping");
-      if (!observed) throw new Error("auto-approval rule was not visible");
-      return observed.id;
-    };
-    const readRule = async (id: string) =>
-      (await fixture.client.rules.list()).items.find((rule) => rule.id === id);
-    let revoking: Promise<boolean> | undefined;
+    const read = async () =>
+      (await readTools(client, lifetime.signal)).find((tool) => tool.name === name)!;
+    const { isOn, turn } = SWITCHES.autoApprove;
     try {
-      const id = await readAllow();
-      revoking = settings.setAutoApprove(context, server, "ping", false);
-      await within(requested.promise, "auto-approval revocation request");
-      await setRule("deny", id);
-      await expect(readRule(id)).resolves.toMatchObject({ decision: "deny" });
-      dispatch.resolve();
-      await expect(revoking).resolves.toBe(false);
-      await expect(readRule(id)).resolves.toMatchObject({ decision: "deny" });
+      const undecided = await read();
+      expect(isOn(undecided)).toBe(false);
+      await turn(client, undecided, true).change;
+      const approved = await read();
+      expect(isOn(approved)).toBe(true);
 
-      await setRule("allow", id);
-      expect(await readAllow()).toBe(id);
-      await expect(settings.setAutoApprove(context, server, "ping", false)).resolves.toBe(true);
-      await expect(readRule(id)).resolves.toBeUndefined();
+      await client.rules.put({
+        replaces: { ruleId: approved.rule!.id, version: approved.rule!.version },
+        spec: {
+          tool: approved.identity,
+          scope: "global",
+          subject: { kind: "all" },
+          decision: "deny",
+        },
+      });
+      await expect(turn(client, approved, false).change).rejects.toMatchObject({
+        data: { code: "version_conflict" },
+      });
+      const denied = await read();
+      expect(denied.rule).toMatchObject({ id: approved.rule!.id, decision: "deny" });
+
+      await turn(client, denied, true).change;
+      const approvedAgain = await read();
+      expect(isOn(approvedAgain)).toBe(true);
+      await turn(client, approvedAgain, false).change;
+      expect((await read()).rule).toBeUndefined();
     } finally {
-      dispatch.resolve();
-      await revoking;
       lifetime.abort();
-      await client.close();
-      await deleteUserMCPServers(fixture.client, serverName);
+      await deleteUserMCPServers(client, serverName);
     }
   }, 30_000);
 });

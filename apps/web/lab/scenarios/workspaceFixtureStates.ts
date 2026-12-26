@@ -8,6 +8,7 @@ export const VISUAL_SETTINGS_PANES = [
   "providers",
   "approvals",
   "mcp-servers",
+  "tools",
   "hooks",
   "plugins",
   "connection",

@@ -82,9 +82,7 @@ import type {
   ListGuidanceRequest,
   ListInputsRequest,
   ListItemsRequest,
-  ListMCPExposureRequest,
   ListMCPServersRequest,
-  ListMCPToolsRequest,
   ListManagedSkillsRequest,
   ListModelsRequest,
   ListPluginCatalogRequest,
@@ -107,7 +105,6 @@ import type {
   MCPAuthDetail,
   MCPAuthorization,
   MCPAuthorizationRequest,
-  MCPExposure,
   MCPServer,
   MCPServerDraft,
   MCPServerTarget,
@@ -123,9 +120,7 @@ import type {
   PageOfExecutable,
   PageOfGuidance,
   PageOfItem,
-  PageOfMCPExposure,
   PageOfMCPServer,
-  PageOfMCPTool,
   PageOfManagedSkill,
   PageOfModelInfo,
   PageOfPluginInstallation,
@@ -135,6 +130,7 @@ import type {
   PageOfResultRecord,
   PageOfRetention,
   PageOfRole,
+  PageOfRule,
   PageOfRun,
   PageOfSessionCard,
   PageOfShell,
@@ -166,7 +162,6 @@ import type {
   Release,
   ReleaseID,
   ReleaseShellRequest,
-  RemoveRuleRequest,
   Removed,
   Request,
   ResolveBindingsRequest,
@@ -186,7 +181,7 @@ import type {
   RoleModel,
   RollbackResult,
   Rule,
-  RuleSet,
+  RuleTarget,
   RunDetail,
   SealRealmRequest,
   Search,
@@ -201,7 +196,6 @@ import type {
   SetBackgroundPolicyRequest,
   SetFavoriteRequest,
   SetHookTrustRequest,
-  SetMCPToolExposureRequest,
   SetPlanModeRequest,
   SetPluginEnablementRequest,
   SetPluginManagementRequest,
@@ -222,6 +216,7 @@ import type {
   TaskTree,
   TestMCPServerRequest,
   TestProviderRequest,
+  ToolSwitch,
   TreeCatalog,
   UninstallPluginRequest,
   UpdateMCPServerRequest,
@@ -345,9 +340,6 @@ const METHOD_NAMES = [
   "mcp.delete",
   "mcp.test",
   "mcp.reconnect",
-  "mcp.tools",
-  "mcp.exposure",
-  "mcp.setExposure",
   "mcp.authorize",
   "mcp.authorization",
   "host.openRealm",
@@ -399,6 +391,7 @@ const METHOD_NAMES = [
   "models.role",
   "models.setRole",
   "tools.list",
+  "tools.setEnabled",
   "tools.inspect",
   "usage.report",
   "feedback.record",
@@ -503,9 +496,6 @@ const VALUE_METHOD_NAMES = [
   "mcp.delete",
   "mcp.test",
   "mcp.reconnect",
-  "mcp.tools",
-  "mcp.exposure",
-  "mcp.setExposure",
   "mcp.authorize",
   "mcp.authorization",
   "host.openRealm",
@@ -556,6 +546,7 @@ const VALUE_METHOD_NAMES = [
   "models.role",
   "models.setRole",
   "tools.list",
+  "tools.setEnabled",
   "tools.inspect",
   "usage.report",
   "feedback.record",
@@ -1129,27 +1120,6 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: true,
     pagination: "none",
   },
-  "mcp.tools": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "cursor",
-  },
-  "mcp.exposure": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "cursor",
-  },
-  "mcp.setExposure": {
-    operation: "command",
-    response: "unary",
-    idempotency: "ownerRuntime",
-    returnsDecision: true,
-    pagination: "none",
-  },
   "mcp.authorize": {
     operation: "command",
     response: "unary",
@@ -1507,6 +1477,13 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "cursor",
   },
+  "tools.setEnabled": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
   "tools.inspect": {
     operation: "query",
     response: "unary",
@@ -1726,15 +1703,6 @@ export const WIRE_CAPABILITY_POLICY: {
   "mcp.reconnect": [
     { requires: ["mcp"] },
   ],
-  "mcp.tools": [
-    { requires: ["mcp"] },
-  ],
-  "mcp.exposure": [
-    { requires: ["mcp"] },
-  ],
-  "mcp.setExposure": [
-    { requires: ["mcp"] },
-  ],
   "mcp.authorize": [
     { requires: ["mcp"] },
   ],
@@ -1925,9 +1893,6 @@ export interface WireShapes {
   "mcp.delete": { params: MCPServerTarget; result: Removed };
   "mcp.test": { params: TestMCPServerRequest; result: MCPStatus };
   "mcp.reconnect": { params: MCPServerTarget; result: MCPServer };
-  "mcp.tools": { params: ListMCPToolsRequest; result: PageOfMCPTool };
-  "mcp.exposure": { params: ListMCPExposureRequest; result: PageOfMCPExposure };
-  "mcp.setExposure": { params: SetMCPToolExposureRequest; result: MCPExposure };
   "mcp.authorize": { params: MCPServerTarget; result: MCPAuthorization };
   "mcp.authorization": { params: MCPAuthorizationRequest; result: MCPAuthDetail };
   "host.openRealm": { params: OpenRealmRequest; result: RealmOpened };
@@ -1964,8 +1929,8 @@ export interface WireShapes {
   "policy.effective": { params: GetSessionRequest; result: EffectiveMode };
   "policy.setPlanMode": { params: SetPlanModeRequest; result: EffectiveMode };
   "policy.setMode": { params: SetApprovalModeRequest; result: Policy };
-  "rules.list": { params: ListRulesRequest; result: RuleSet };
-  "rules.remove": { params: RemoveRuleRequest; result: Removed };
+  "rules.list": { params: ListRulesRequest; result: PageOfRule };
+  "rules.remove": { params: RuleTarget; result: Removed };
   "goals.get": { params: SessionKey; result: GoalSlot };
   "goals.start": { params: StartGoalRequest; result: Goal };
   "goals.revise": { params: ReviseGoalRequest; result: Goal };
@@ -1979,6 +1944,7 @@ export interface WireShapes {
   "models.role": { params: GetModelRoleRequest; result: RoleModel };
   "models.setRole": { params: RoleModel; result: RoleModel };
   "tools.list": { params: ListToolsRequest; result: PageOfTool };
+  "tools.setEnabled": { params: ToolSwitch; result: ToolSwitch };
   "tools.inspect": { params: InspectToolRequest; result: Diagnostic };
   "usage.report": { params: UsageReportRequest; result: UsageReport };
   "feedback.record": { params: FeedbackRequest; result: Annotation };

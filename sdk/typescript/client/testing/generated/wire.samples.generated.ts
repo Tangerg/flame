@@ -59,7 +59,7 @@ export const WIRE_SAMPLES: readonly WireSample[] = [
   { file: "method.files.search.req.json", shape: "SearchFilesRequest" },
   { file: "rule.json", shape: "Rule" },
   { file: "method.policy.get.resp.json", shape: "Policy" },
-  { file: "method.rules.list.resp.json", shape: "RuleSet" },
+  { file: "method.rules.list.resp.json", shape: "PageOfRule" },
   { file: "provider.json", shape: "Provider" },
   { file: "method.providers.list.resp.json", shape: "PageOfProvider" },
   { file: "model.json", shape: "ModelInfo" },

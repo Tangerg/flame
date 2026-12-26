@@ -3,7 +3,6 @@ package delivery
 import (
 	"context"
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -94,8 +93,6 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		}
 		reply.Rule = new(presentRuleSpec(review.Candidate))
 		reply.Conflicts = append(reply.Conflicts, review.Conflicts...)
-		value.RulesVersion = review.Version
-		value.HasConflicts = len(reply.Conflicts) != 0
 	} else if err := s.approvals.CheckSource(ctx, prompt.Tool, prompt.SourceFingerprint); err != nil {
 		if errors.Is(err, approval.ErrSourceAuthorityChanged) {
 			return nil, protocol.ErrProposalChanged
@@ -133,7 +130,7 @@ func requireAnswerAction(action protocol.Action, condition string) error {
 }
 
 func (v *sessionViews) approvalPreview(ctx context.Context, condition string, value runs.ApprovalPreview) protocol.Preview {
-	return v.preview(ctx, RequestsPreview, value.ID, value.ExpiresAt, condition, value.ItemID.String(), value.ProposalDigest, value.RulesVersion, string(value.Decision), string(value.Scope), strconv.FormatBool(value.HasConflicts))
+	return v.preview(ctx, RequestsPreview, value.ID, value.ExpiresAt, condition, value.ItemID.String(), value.ProposalDigest, string(value.Decision), string(value.Scope))
 }
 
 func (s *Handler) confirmedApproval(ctx context.Context, row sessions.RequestRow, condition string, answer protocol.Answer) (runs.ApprovalPreview, error) {
@@ -155,9 +152,6 @@ func (s *Handler) confirmedApproval(ctx context.Context, row sessions.RequestRow
 		captured.SetVersion != row.Set.Root.RequestVersion || captured.Decision != approval.Decision(answer.Decision) ||
 		!samePreview(s.views.approvalPreview(ctx, condition, captured), *preview) {
 		return runs.ApprovalPreview{}, protocol.ErrPreviewChanged
-	}
-	if captured.HasConflicts {
-		return runs.ApprovalPreview{}, protocol.ErrRuleConflict
 	}
 	arguments, err := row.Request.Approval.EffectiveArguments(captured.EditedArguments)
 	if err != nil || proposal(row, arguments).Digest != captured.ProposalDigest {

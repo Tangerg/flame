@@ -95,7 +95,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	fixture.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: release.Release}, Version: fixture.installation(installed.ID).Version, Servers: map[string]bool{"reviews": true}}, "configure-selected-release")
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable-release"))
 	name := installedServerKey(installed.ID, "reviews")
-	fixture.poMCPTools(&name, func(tools []protocol.MCPTool) bool { return len(tools) > 0 })
+	fixture.awaitTools(name, func(tools []protocol.Tool) bool { return len(tools) > 0 })
 	refused := fixture.invoke(delivery.MCPServersDelete, fixture.serverTarget(name), fixtureCommandKey("delete-derived-server"))
 	if !errors.Is(refused.Failure, protocol.ErrServerManaged) {
 		t.Fatalf("installation server CRUD: %v", refused.Failure)
@@ -134,8 +134,8 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		added := independent.activate(source, serverName)
 		waitCallContributorState(t, independent, added.ID, protocol.MCPServerReady)
 		id := installedServerKey(added.ID, serverName)
-		if tools := independent.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: id}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) == 0 {
-			t.Fatal("the independent plugin did not publish its Tool")
+		if tools := independent.toolsFrom(id); !onlyTool("record")(tools) {
+			t.Fatalf("the independent plugin did not publish its Tool: %+v", tools)
 		}
 		independent.switchPlugin(added, false, "disable-independent")
 		independent.must(delivery.PluginsUninstall, independent.retiredInstallation(added.ID), fixtureCommandKey("remove-independent"))

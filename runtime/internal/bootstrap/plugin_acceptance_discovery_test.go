@@ -123,9 +123,8 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	installed := fixture.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: fixture.packageSource(source)}, fixtureCommandKey("install")).(*protocol.PluginInstallation)
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable"))
 	reviews := installedServerKey(installed.ID, "reviews")
-	tools := fixture.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	modelName.Store(tools[0].ModelName)
-	target := modelName.Load().(string)
+	target := fixture.awaitTools(reviews, toolCount(1))[0].Name
+	modelName.Store(target)
 
 	run("after activation")
 
@@ -294,7 +293,7 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-reviews"))
 	reviews := userServerKey("reviews")
-	runtime.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	runtime.awaitTools(reviews, toolCount(1))
 
 	ctx := t.Context()
 	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
@@ -314,15 +313,7 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 
 	register("summarize")
 	runtime.must(delivery.MCPServersReconnect, runtime.serverTarget(reviews), fixtureCommandKey("reconnect"))
-	var added string
-	for _, tool := range runtime.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 2 }) {
-		if tool.Name == "summarize" {
-			added = tool.ModelName
-		}
-	}
-	if added == "" {
-		t.Fatal("reconnect did not surface the added tool")
-	}
+	added := runtime.awaitTool(reviews, "summarize").Name
 	run("after reconnect")
 
 	mu.Lock()

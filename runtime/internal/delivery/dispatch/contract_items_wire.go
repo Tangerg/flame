@@ -4,6 +4,7 @@ import (
 	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -74,6 +75,12 @@ func registerFeedbackValues(s *Shapes) {
 
 func registerToolValues(s *Shapes) {
 	nonEmpty[protocol.InspectToolRequest](s, "workspaceId")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Tool](), Constraints: []FieldConstraint{
+		{Field: "name", Kind: ConstraintPattern, Value: tool.ModelNamePattern()},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ToolSwitch](), Rules: []ConditionalRule{
+		{AllowedValues: []AllowedValueSet{{Field: "tool.origin", Values: []string{string(protocol.ToolMCP)}}}},
+	}})
 	s.union(UnionSpec{Discriminator: "origin", GoType: typeOf[protocol.ToolID](), Variants: []VariantSpec{
 		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "version", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
 		{Tag: string(protocol.ToolMCP), Required: []string{"name", "version", "fingerprint", "serverId"}},

@@ -275,7 +275,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	if len(rules) != 1 {
 		t.Fatalf("accepted rules=%+v", rules)
 	}
-	if err := stores.ApprovalRules.Delete(t.Context(), rules[0].ID(), rules[0].Stamp().Version); err != nil {
+	if _, err := stores.ApprovalRules.Remove(t.Context(), approval.RuleTarget{ID: rules[0].ID(), Version: rules[0].Stamp().Version}); err != nil {
 		t.Fatal(err)
 	}
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
@@ -376,7 +376,7 @@ func TestResumeAcceptanceRollbackSurvivesAbruptRestart(t *testing.T) {
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("rolled back prompt=%+v,%v", pending, err)
 	}
-	rules, err := api.query[*protocol.RuleSet](t.Context(), "rules.list", protocol.ListRulesRequest{})
+	rules, err := api.query[*protocol.Page[protocol.Rule]](t.Context(), "rules.list", protocol.ListRulesRequest{})
 	if err != nil || len(rules.Data) != 0 {
 		t.Fatalf("rollback kept rule=%+v,%v", rules, err)
 	}

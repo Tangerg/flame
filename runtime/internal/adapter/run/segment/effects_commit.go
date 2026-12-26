@@ -343,7 +343,7 @@ func (e *Effects) acceptResumeAnswers(ctx context.Context, opening runs.OpeningC
 			return fmt.Errorf("segment: record answered interrupt %q: %w", replacement.Expected().ID(), err)
 		}
 	}
-	if err := e.rememberedRules.Remember(ctx, acceptance.RulesVersion(), acceptance.RememberedRules()); err != nil {
+	if err := e.rememberedRules.Remember(ctx, acceptance.RememberedRules()); err != nil {
 		return fmt.Errorf("segment: persist remembered approval decisions: %w", err)
 	}
 	resume, _ := opening.Resume()

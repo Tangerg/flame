@@ -41,6 +41,17 @@ func (r Ref) SafetyClass() SafetyClass {
 	}
 }
 
+// Diagnostic says whether a person may call the Tool directly, without a Run.
+func (r Ref) Diagnostic() bool {
+	name, _ := r.BuiltIn()
+	switch name {
+	case builtin.Read, builtin.Glob, builtin.Grep:
+		return true
+	default:
+		return false
+	}
+}
+
 type FileMutationScope string
 
 const (

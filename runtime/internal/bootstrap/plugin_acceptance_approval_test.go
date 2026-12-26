@@ -74,12 +74,8 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	installed := fixture.installAndInspect(source, fixtureCommandKey("install"))
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable"))
 	serverID := installedServerKey(installed.ID, "reviews")
-	awaitTool := func() protocol.MCPTool {
-		t.Helper()
-		return fixture.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })[0]
-	}
-	listedTool := awaitTool()
-	modelName.Store(listedTool.ModelName)
+	listedTool := fixture.awaitTool(serverID, "record")
+	modelName.Store(listedTool.Name)
 
 	ctx := t.Context()
 	session, err := fixture.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath), Title: "release approval"}})
@@ -123,8 +119,8 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if executions.Load() != 1 {
 		t.Fatalf("approved call executions = %d", executions.Load())
 	}
-	rules := fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.RuleSet)
-	if len(rules.Data) != 1 || rules.Data[0].Stale || pending[0].Options.Proposal == nil || rules.Data[0].Tool != pending[0].Options.Proposal.Tool || rules.Data[0].Tool.ServerID != listedTool.ServerID || rules.Data[0].Tool.Name != "record" {
+	rules := fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Rule])
+	if len(rules.Data) != 1 || rules.Data[0].Stale || pending[0].Options.Proposal == nil || rules.Data[0].Tool != pending[0].Options.Proposal.Tool || rules.Data[0].Tool != listedTool.Identity {
 		t.Fatalf("standing rule = %+v", rules.Data)
 	}
 
@@ -152,24 +148,24 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if selected.Selected.Digest != staged.Staged.Digest || selected.ID != staged.ID || selected.Staged != nil || len(page.Data) != 1 || page.Data[0].Selected.Digest != staged.Staged.Digest || page.Data[0].Enabled || page.Data[0].Presentation != protocol.PluginPresentationWithheld {
 		t.Fatalf("release switch changed explicit disablement: %+v", page.Data)
 	}
-	rules = fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.RuleSet)
+	rules = fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Rule])
 	if len(rules.Data) != 1 || !rules.Data[0].Stale {
 		t.Fatalf("standing rule after release switch = %+v, want stale", rules.Data)
 	}
 	if connections.Load() != before {
 		t.Fatal("release switch launched disabled code")
 	}
-	if tools := fixture.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: serverID}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) != 0 {
-		t.Fatalf("release switch left the old release's tools live: %+v", tools.Data)
+	if tools := fixture.toolsFrom(serverID); len(tools) != 0 {
+		t.Fatalf("release switch left the old release's tools live: %+v", tools)
 	}
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable-second"))
-	if tool := awaitTool(); tool.ModelName != modelName.Load().(string) {
-		t.Fatalf("release switch changed the model-visible name: %q", tool.ModelName)
+	if tool := fixture.awaitTool(serverID, "record"); tool.Name != listedTool.Name || tool.Identity == listedTool.Identity {
+		t.Fatalf("release switch changed the model-visible name or kept the old identity: %+v, first %+v", tool, listedTool)
 	}
 	if connections.Load() == before {
 		t.Fatal("the selected release's tools were served without a new connection")
 	}
-	rules = fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.RuleSet)
+	rules = fixture.must(delivery.ApprovalListRules, protocol.ListRulesRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Rule])
 	if len(rules.Data) != 1 || !rules.Data[0].Stale {
 		t.Fatalf("standing rule after renewed approval = %+v, want stale", rules.Data)
 	}

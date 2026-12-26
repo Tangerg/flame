@@ -479,13 +479,14 @@ concerns candidate and selection changes, and each domain publishes its own
 catalog changes. A contribution subscription stays bound to its captured
 installation, release and contribution. Runtime rechecks that endpoint
 on an affected server or installation change even without a component.
-Unrelated component events do not revoke it. MCP lifecycle and exposure changes invalidate `mcp`.
+Unrelated component events do not revoke it. A server that connects or ends
+invalidates `mcp`.
 A backend that stops being reachable, or becomes reachable after it turned a
 call away, also invalidates the catalogs that resolve one of its roles, such
-as `models`. Published
-tool definitions, effective exposure and changes to the workflow or skill
-sources that supply built-in tools invalidate `tools`. Listing the tools
-queries skill discovery without recording a Run capture. Changes to approval
+as `models`. Whatever changes `tools.list` invalidates `tools`: the Tools that
+a server publishes, turning a Tool on or off, and the workflow or skill sources
+that supply built-in tools.
+Listing the tools queries skill discovery without recording a Run capture. Changes to approval
 rules and the authority those rules describe invalidate `policy`. A feedback
 role change leaves the Item evidence digest,
 recorded annotations, history and trajectory unchanged. Components discover

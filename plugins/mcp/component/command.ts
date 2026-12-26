@@ -6,7 +6,7 @@ export type SettingsContext = Pick<
   "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 
-export interface CommandStep {
+interface CommandStep {
   readonly resource: string;
   execute(context: SettingsContext): MutationPromise<unknown>;
   accept?(context: SettingsContext, value: unknown): void;

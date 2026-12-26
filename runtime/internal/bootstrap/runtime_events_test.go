@@ -16,7 +16,7 @@ import (
 func TestCatalogBurstPreservesScopedRecoveryAndPrioritizesWithdrawal(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
+	r.awaitTool(installedServerKey(installed.ID, "schedules"), "list")
 	source := installed.source("schedules-provider")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("burst-session")).(*protocol.SessionInfo).Session
 	topic := protocol.Topic{Name: protocol.TopicSessions, SessionID: session.ID}

@@ -3,7 +3,6 @@ package dispatch
 import (
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -62,10 +61,6 @@ func registerMCPValues(s *Shapes) {
 	nonEmpty[protocol.MCPServerTarget](s, "serverId", "version")
 	nonEmpty[protocol.ListMCPServersRequest](s, "serverId")
 	nonEmpty[protocol.TestMCPServerRequest](s, "serverId", "version")
-	nonEmpty[protocol.ListMCPToolsRequest](s, "serverId")
-	nonEmpty[protocol.ListMCPExposureRequest](s, "serverId")
-	nonEmpty[protocol.MCPExposure](s, "version", "serverId", "toolId")
-	nonEmpty[protocol.SetMCPToolExposureRequest](s, "version", "serverId", "toolId")
 	nonEmpty[protocol.MCPAuthDetail](s, "authorizationUrl")
 	serverName := mcpServerName("name")
 	maxHandshake := FieldConstraint{Field: "handshakeMs", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds}
@@ -78,11 +73,6 @@ func registerMCPValues(s *Shapes) {
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPStatus](), Constraints: []FieldConstraint{
 		{Field: "toolCount", Kind: ConstraintNonNegative}, {Field: "toolCount", Kind: ConstraintMaximum, Limit: mcpserver.MaxRemoteToolsPerServer},
-	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPTool](), Constraints: []FieldConstraint{
-		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "serverId", Kind: ConstraintNonEmpty},
-		{Field: "name", Kind: ConstraintPattern, Value: mcpserver.RemoteToolNamePattern()},
-		{Field: "modelName", Kind: ConstraintPattern, Value: tool.ModelNamePattern()},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPAuthorizationRequest](), Constraints: []FieldConstraint{{Field: "attemptId", Kind: ConstraintPattern, Value: mcpapp.AuthorizationAttemptIDPattern()}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPAuthorization](), Constraints: []FieldConstraint{

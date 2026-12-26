@@ -128,28 +128,3 @@ func presentMCPAuthorization(attempt mcpapp.AuthorizationAttempt) (protocol.MCPA
 	out.Version = identity.DigestStrings(out.ID, string(out.State), out.CreatedAt.Format(time.RFC3339Nano)).String()
 	return out, nil
 }
-
-func presentExposure(e mcpapp.Exposure) protocol.MCPExposure {
-	id, _, _ := e.Reference.MCP()
-	return protocol.MCPExposure{Version: e.Version(), ServerID: id.Key(), ToolID: e.Reference.String(), Enabled: e.Choice.Enabled, Available: e.Available}
-}
-
-func presentMCPTool(view mcpapp.ToolView) (protocol.MCPTool, error) {
-	server, name, _ := view.Reference.MCP()
-	out := protocol.MCPTool{
-		ID: view.Reference.String(), ServerID: server.Key(), Name: name.String(), ModelName: view.ModelName, Title: view.Definition.Title,
-		Description: view.Definition.Description, Exposure: presentExposure(view.Exposure),
-		Conflicts: make([]protocol.ToolID, 0, len(view.Conflicts)),
-	}
-	if view.Exposure.Available {
-		schema, err := presentToolSchema(view.Definition)
-		if err != nil {
-			return out, err
-		}
-		out.Input = schema
-	}
-	for _, other := range view.Conflicts {
-		out.Conflicts = append(out.Conflicts, presentToolID(other.Reference, other.Authority))
-	}
-	return out, nil
-}

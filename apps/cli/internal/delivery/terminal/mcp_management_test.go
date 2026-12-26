@@ -24,9 +24,9 @@ func TestTerminalSaysWhyAnMCPServerProvidesNoTools(t *testing.T) {
 	}
 	host := openSessionNavigationTerminal(t, connection, session)
 	for command, shown := range map[string]string{
-		"/mcp":               "it cannot be reached",
-		"/mcp-tools":         name + " did not connect: it cannot be reached",
-		"/mcp-tools " + name: "/mcp-reconnect " + name + " tries again",
+		"/mcp":           "it cannot be reached",
+		"/tools":         name + " did not connect: it cannot be reached",
+		"/tools " + name: "/mcp-reconnect " + name + " tries again",
 	} {
 		if !host.Type(command) || !host.Press(input.Enter) {
 			t.Fatalf("terminal refused %q", command)

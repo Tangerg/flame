@@ -120,7 +120,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	if err != nil || archive == nil {
 		t.Fatalf("export original Session: %+v, %v", archive, err)
 	}
-	if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{Spec: protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: original.ID},
 		Tool:      reviewedBuiltin(t, api, builtin.Shell), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchCommand, WorkspaceID: original.WorkspaceID, Value: "printf original"}, Decision: protocol.ApprovalRuleDecisionAllow,
 	}}); err != nil {
@@ -153,7 +153,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	meta := protocol.CommandOptions{IdempotencyKey: sessionMutationKey}
 	checkGrants := func(want int) {
 		t.Helper()
-		rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: original.ID})
+		rules, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{SessionID: original.ID})
 		if err != nil || len(rules.Data) != want {
 			t.Fatalf("Session grants after %s: %+v, %v, want %d", method, rules, err, want)
 		}

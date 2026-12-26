@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { labelText, useLocale, type Label, type MessageKey } from "@/lib/i18n/index";
-import { localizedText } from "@/lib/i18n/localizedText";
+import { localizedText } from "@flame/component-sdk";
 import { type ComponentType } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";

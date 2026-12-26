@@ -17,12 +17,12 @@ type SessionLookup interface {
 }
 
 type RuleChange struct {
-	ID           string
-	RulesVersion string
-	Tool         tool.Ref
-	Authority    framevalue.Digest
-	Scope        approval.RuleScope
-	ExpiresAt    time.Time
-	Subject      approval.Subject
-	Decision     approval.Decision
+	// Replaces is zero for a rule about calls that none covers yet.
+	Replaces  approval.RuleTarget
+	Tool      tool.Ref
+	Authority framevalue.Digest
+	Scope     approval.RuleScope
+	ExpiresAt time.Time
+	Subject   approval.Subject
+	Decision  approval.Decision
 }

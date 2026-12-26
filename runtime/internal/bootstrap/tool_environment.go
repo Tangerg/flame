@@ -184,7 +184,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		ProposalAvailable:    reviews.ProposalAvailable,
 		ResolveScript:        commandCalls.ResolveScriptTool,
 		Plan:                 environment.plans,
-		ListMCPExposure:      cfg.stores.MCPServers.ListExposure,
+		DisabledTools:        cfg.stores.DisabledTools.List,
 		RestoreInstalledMCP:  deps.framework.backends.RestoreInstalledTools,
 		SkillProposals:       environment.skills,
 		SandboxShell:         cfg.sandboxShell,

@@ -642,17 +642,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const filename = "diagnostic-notes.txt";
     const path = join(workspace.path, filename);
     const workspaceId = await fixture.resolveWorkspaceId(workspace.path);
-    const visible = await fixture.client.tools.list({ workspaceId });
-    const diagnostics = await fixture.client.tools
-      .list({ workspaceId, diagnosticOnly: true, limit: 1 })
-      .autoPagingToArray();
-    const readTool = diagnostics.find((entry) => entry.name === "read");
-    expect(readTool).toMatchObject({ safety: "read", diagnostic: true });
+    const tools = await fixture.client.tools.list({ workspaceId, limit: 1 }).autoPagingToArray();
+    const readTool = tools.find((entry) => entry.name === "read");
+    expect(readTool).toMatchObject({ safety: "read", diagnostic: true, enabled: true });
     const tool = readTool!.identity;
     const request = { workspaceId, tool, arguments: { path: filename } };
     const read = async () => JSON.stringify((await fixture.client.tools.inspect(request)).output);
-    const other = visible.items.find(
-      (entry) => !entry.diagnostic && entry.identity.origin === "builtin",
+    const other = tools.find(
+      ({ diagnostic, identity }) => !diagnostic && identity.origin === "builtin",
     );
     expect(other).toBeDefined();
     await expect(

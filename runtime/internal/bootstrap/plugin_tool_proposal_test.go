@@ -121,8 +121,8 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			r := poMCPOpen(t, cfg)
 			defer func() { r.close() }()
 			reviews := poMCPActivate(r, reviewsSource)
-			server := new(installedServerKey(reviews.ID, "reviews"))
-			r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
+			server := installedServerKey(reviews.ID, "reviews")
+			r.awaitTools(server, toolCount(3))
 			contract, err := pluginsdk.ToolProposalContract()
 			if err != nil {
 				t.Fatal(err)
@@ -152,7 +152,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				case keptContributor:
 				}
 				r = reopenPluginRuntime(t, r, &cfg)
-				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
+				r.awaitTools(server, toolCount(3))
 				allow := decision(pending.Data[0], protocol.DecisionAllow)
 				switch test.change {
 				case keptContributor:

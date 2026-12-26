@@ -32,7 +32,7 @@ offered only a follow-up message.
 For supervised actions, build the Reviews example with the Runtime under
 test. Install it in a disposable Runtime and use a fresh directory as the
 workspace so approval can resume the Run. Before opening the Run, check
-`mcp.servers` and `mcp.tools` for the available GenUI and Reviews tools.
+`tools.list` for the available GenUI and Reviews tools.
 Record missing tools separately from failed render blocks. Review each
 read and operation lookup in an interactive client. Verify cancellation
 and confirmation by reading the Review from its owner. Keep supervised

@@ -48,14 +48,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		r.t.Fatal(err)
 	}
 	kb := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	read := new(installedServerKey(kb.ID, "knowledgebase"))
-	for _, tool := range r.poMCPTools(read, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
-	}) {
-		if tool.Name == "read_document" {
-			provider.readName = tool.ModelName
-		}
-	}
+	provider.readName = r.awaitTool(installedServerKey(kb.ID, "knowledgebase"), "read_document").Name
 	const firstID = 9007199254740993
 	lines := func(start int) string {
 		var text strings.Builder
