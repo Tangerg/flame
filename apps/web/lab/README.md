@@ -155,6 +155,9 @@ in a new tab to keep the current scenario in view.
 In the last fixture, choose **Stream a reply in 3 seconds** to review uneven
 delivery of mixed-language prose, a table and code. Set `stream-reveal=typewriter`
 to compare the two reading modes, or `motion=off` to check reduced motion.
+Repeat with `state=long-conversation` to check the same stream beyond the
+reader's first window. Start at the end, scroll up during delivery, then
+return to the newest reply. The last line should remain above the composer.
 
 The Lab compiles shared UI and local StyleX from source. Rebuild icons after
 editing them. After editing an installed component,

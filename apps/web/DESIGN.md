@@ -168,8 +168,10 @@ once it is visible. Leave the main conversation's reading position intact.
 
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
-and show corrections or reduced-motion updates immediately. The transcript
-always retains the complete source.
+and show corrections or reduced-motion updates immediately. Fade in the
+actual text everywhere, including code and tables. Every digit and symbol
+must be accurate from the first frame. The transcript always retains the
+complete source.
 
 Keep the live Run mark anchored beside the workspace controls. A waiting Run
 needs a decision. For a running Run, use its active tool items, including work
