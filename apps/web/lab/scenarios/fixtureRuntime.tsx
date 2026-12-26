@@ -305,6 +305,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualNativeSessionState(requested) ? requested : undefined;
     };
 
+    const documents = query.get("documents");
     const inbox = workspaceState === "dock-work-inbox";
     const emptyInbox = inbox && query.get("inbox") === "empty";
 
@@ -337,6 +338,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         pullRequests: requestedPullRequests(),
         nativeSessions: requestedNativeSessions(),
         workInbox: inbox && !emptyInbox,
+        documents: documents === "empty" || documents === "unread" ? documents : undefined,
         research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
         modelFacts:

@@ -22,6 +22,11 @@ captured link:
   question, failed runs and project reviews. Open a run and return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
+- `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
+  their editors. Open the annual report, change previews, type a page number and
+  return with Escape. The presentation includes a chart and an earlier revision.
+  Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
+  Only reads are recorded. Commands such as creating a document are refused.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the

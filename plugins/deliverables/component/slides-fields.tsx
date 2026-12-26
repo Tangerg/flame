@@ -3,13 +3,15 @@ import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
+  Form,
   FormField,
+  FormRow,
   RecordGroup,
   TextArea,
   Input,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
-import { type ChartData, type Frame } from "../contracts/content";
+import { frameSchema, type ChartData, type Frame } from "../contracts/content";
 import { type ElementView } from "../contracts/layouts";
 import { EMU_PER_INCH, inches } from "./slides-presentation";
 
@@ -24,60 +26,76 @@ export function FrameFields({
   onCommit(frame: Frame): void;
   t: Translate;
 }) {
-  const fields = ["x", "y", "width", "height"] as const;
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(fields.map((field) => [field, inches(frame[field])])),
+  const [edited, setEdited] = useState<Partial<Record<keyof Frame, string>>>(
+    {},
   );
-  const [invalid, setInvalid] = useState(false);
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
-    setValues(
-      Object.fromEntries(fields.map((field) => [field, inches(frame[field])])),
-    );
-    setInvalid(false);
+    setEdited({});
+    setChecked(false);
   }, [frame.x, frame.y, frame.width, frame.height]);
-  const commit = () => {
-    const next = Object.fromEntries(
-      fields.map((field) => [
-        field,
-        Math.round(Number(values[field]) * EMU_PER_INCH),
-      ]),
-    ) as Frame;
+  const next = { ...frame };
+  const errors = new Set<keyof Frame>();
+  const fields = ["x", "y", "width", "height"] as const;
+  for (const field of fields) {
+    const text = edited[field];
+    if (text === undefined || text === inches(frame[field])) continue;
+    const value = Math.round(Number(text) * EMU_PER_INCH);
+    if (!text.trim() || !frameSchema.shape[field].safeParse(value).success)
+      errors.add(field);
+    else next[field] = value;
+  }
+  function commit() {
+    setChecked(true);
     if (
-      fields.some(
-        (field) =>
-          values[field]!.trim() === "" || !Number.isSafeInteger(next[field]),
-      ) ||
-      next.width < 0 ||
-      next.height < 0
-    ) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    if (fields.some((field) => next[field] !== frame[field])) onCommit(next);
-  };
+      editable &&
+      !errors.size &&
+      fields.some((field) => next[field] !== frame[field])
+    )
+      onCommit(next);
+  }
+  const control = (field: keyof Frame) => (
+    <FormField
+      label={t(`slides.frame.${field}`)}
+      error={
+        checked && errors.has(field)
+          ? t(
+              field === "width" || field === "height"
+                ? "slides.frame.extent"
+                : "slides.frame.invalid",
+            )
+          : undefined
+      }
+    >
+      <Input
+        type="number"
+        step="0.01"
+        inputMode="decimal"
+        value={edited[field] ?? inches(frame[field])}
+        onChange={(event) =>
+          setEdited({ ...edited, [field]: event.target.value })
+        }
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            commit();
+          }
+        }}
+        readOnly={!editable}
+      />
+    </FormField>
+  );
   return (
     <RecordGroup>
-      {fields.map((field) => (
-        <FormField key={field} label={t(`slides.frame.${field}`)}>
-          <Input
-            type="number"
-            step="0.01"
-            inputMode="decimal"
-            value={values[field]}
-            onChange={(event) =>
-              setValues({ ...values, [field]: event.target.value })
-            }
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") commit();
-            }}
-            aria-invalid={invalid || undefined}
-            readOnly={!editable}
-          />
-        </FormField>
-      ))}
-      {invalid && <Callout kind="warning">{t("slides.frame.invalid")}</Callout>}
+      <FormRow>
+        {control("x")}
+        {control("y")}
+      </FormRow>
+      <FormRow>
+        {control("width")}
+        {control("height")}
+      </FormRow>
     </RecordGroup>
   );
 }
@@ -129,25 +147,24 @@ export function ChartFields({
     ),
   });
   const [grid, setGrid] = useState(() => source(chart.data));
-  const [invalid, setInvalid] = useState(false);
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
     setGrid(source(chart.data));
-    setInvalid(false);
+    setChecked(false);
   }, [chart.data]);
   const writable = editable && chart.workbook !== "mixed";
+  const values = grid.values.map((series) =>
+    series.map((value) => (value.trim() === "" ? null : Number(value))),
+  );
+  const invalid = (value: number | null | undefined) =>
+    value !== null && !Number.isFinite(value);
   const apply = () => {
-    const values = grid.values.map((series) =>
-      series.map((value) => (value.trim() === "" ? null : Number(value))),
-    );
-    if (
-      values.some((series) =>
-        series.some((value) => value !== null && !Number.isFinite(value)),
-      )
-    ) {
-      setInvalid(true);
+    if (!writable) return;
+    if (values.some((series) => series.some(invalid))) {
+      setChecked(true);
       return;
     }
-    setInvalid(false);
+    setChecked(false);
     onCommit({
       categories: grid.categories,
       series: grid.names.map((name, index) => ({
@@ -162,7 +179,12 @@ export function ChartFields({
     fontWeight: token.weight.regular,
   };
   return (
-    <RecordGroup>
+    <Form
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply();
+      }}
+    >
       {chart.workbook === "mixed" && (
         <Callout kind="note">{t("slides.chart.mixed")}</Callout>
       )}
@@ -219,20 +241,27 @@ export function ChartFields({
                   />
                 </th>
                 {grid.values.map((series, index) => (
-                  <td key={index} style={cell}>
-                    <Input
-                      fullWidth
-                      inputMode="decimal"
-                      aria-label={`${grid.names[index]} · ${category}`}
-                      value={series[point]}
-                      onChange={(event) => {
-                        const values = grid.values.map((entry) => [...entry]);
-                        values[index]![point] = event.target.value;
-                        setGrid({ ...grid, values });
-                      }}
-                      aria-invalid={invalid || undefined}
-                      readOnly={!writable}
-                    />
+                  <td key={index} style={{ ...cell, verticalAlign: "top" }}>
+                    <FormField
+                      error={
+                        checked && invalid(values[index]?.[point])
+                          ? t("slides.chart.invalid")
+                          : undefined
+                      }
+                    >
+                      <Input
+                        fullWidth
+                        inputMode="decimal"
+                        aria-label={`${grid.names[index]} · ${category}`}
+                        value={series[point]}
+                        onChange={(event) => {
+                          const values = grid.values.map((entry) => [...entry]);
+                          values[index]![point] = event.target.value;
+                          setGrid({ ...grid, values });
+                        }}
+                        readOnly={!writable}
+                      />
+                    </FormField>
                   </td>
                 ))}
               </tr>
@@ -240,10 +269,9 @@ export function ChartFields({
           </tbody>
         </table>
       </div>
-      {invalid && <Callout kind="warning">{t("slides.chart.invalid")}</Callout>}
-      <Button disabled={!writable} onClick={apply} variant="ghost">
+      <Button type="submit" disabled={!writable} variant="tertiary">
         {t("slides.chart.apply")}
       </Button>
-    </RecordGroup>
+    </Form>
   );
 }

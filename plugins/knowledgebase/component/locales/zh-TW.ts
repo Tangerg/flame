@@ -75,13 +75,12 @@ export const zhTW = {
   "file.long": "這個檔案超過 {{limit}} 個字元，請分割後再新增。",
   "file.unreadable": "無法讀取這個檔案，請重新選擇。",
   document: "文件",
-  "document.hint":
-    "在「專業成果交付」中開啟它，選擇「複製研究參照」，再貼到這裡。",
-  "document.invalid": "這不是研究參照。請在「專業成果交付」中複製。",
+  "document.hint": "在「文件」中開啟它，選擇「複製研究參照」，再貼到這裡。",
+  "document.invalid": "這不是研究參照。請在「文件」中複製。",
   "document.missing": "請貼上研究參照。",
   "document.change": "更換",
   "pdf.unrendered":
-    "這份參照不含 PDF 的頁面。請先在「專業成果交付」中轉譯這份 PDF，再重新複製參照。",
+    "這份參照不含 PDF 頁面。請在「文件」中產生預覽，再複製參照。",
   "pdf.firstPage": "第 1 頁的文字",
   "pdf.firstPageHint":
     "這份 PDF 沒有可讀的文字。先輸入第一頁，其餘的頁可以之後再補。",

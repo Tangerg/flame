@@ -4,13 +4,9 @@ import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
   Button,
-  Callout,
-  Form,
-  FormActions,
+  FormDialog,
   FormField,
   FormRow,
-  Metadata,
-  RecordBody,
   RecordGroup,
   Select,
   TextArea,
@@ -31,6 +27,8 @@ import {
 } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
+import { DialogNotice } from "./notices";
+import type { DeliverablesState } from "./useDeliverables";
 import { type AuthoringState, cell, columnName } from "./authoringItems";
 import { ProvenanceEditor, Source, cleanProvenance } from "./provenance";
 
@@ -113,10 +111,12 @@ function guidedContent(
 
 export function CreateForm({
   state,
+  onClose,
   catalog,
   t,
 }: {
-  state: AuthoringState;
+  state: AuthoringState & Pick<DeliverablesState, "commands" | "notice">;
+  onClose(): void;
   catalog?: FormatCatalog;
   t: Translate;
 }) {
@@ -134,7 +134,7 @@ export function CreateForm({
   const [sheet, setSheet] = useState("Sheet1");
   const [provenance, setProvenance] = useState(emptyProvenance);
   const [error, setError] = useState<string>();
-  const [created, setCreated] = useState(false);
+  const [sent, setSent] = useState(false);
   const entry = catalog?.formats.find((item) => item.format === format);
   const json = jsonDrafts[format] ?? entry?.exampleJSON ?? "{}";
   const busy = state.blocked;
@@ -142,7 +142,13 @@ export function CreateForm({
   async function submit() {
     if (busy) return;
     setError(undefined);
-    setCreated(false);
+    setSent(true);
+    if (
+      !title.trim() ||
+      (mode === "guided" &&
+        (!bodies[format].trim() || (format === "xlsx" && !sheet.trim())))
+    )
+      return;
     const selection = state.selection;
     try {
       const content =
@@ -159,7 +165,6 @@ export function CreateForm({
       const contentJSON = JSON.stringify(parsed.data);
       if (new TextEncoder().encode(contentJSON).length > LIMITS.inputBytes)
         throw new Error(t("author.tooLarge"));
-      if (!title.trim()) throw new Error(t("author.titleRequired"));
       await state.run(
         METHODS.create,
         {
@@ -169,11 +174,7 @@ export function CreateForm({
           provenance: cleanProvenance(provenance),
         },
         (revision) => {
-          setTitle("");
-          setBodies((current) => ({ ...current, [format]: "" }));
-          setJSONDrafts(({ [format]: _submitted, ...remaining }) => remaining);
-          setProvenance(emptyProvenance);
-          setCreated(true);
+          onClose();
           state.selectRevision(revision, selection);
         },
       );
@@ -183,14 +184,26 @@ export function CreateForm({
   }
 
   return (
-    <Form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
+    <FormDialog
+      open
+      title={t("author.actions")}
+      size="lg"
+      submitLabel={t("author.create")}
+      cancelLabel={t("common.cancel")}
+      onSubmit={() => void submit()}
+      onClose={onClose}
+      disabled={busy || !entry}
+      isPending={state.commands.some(
+        (command) =>
+          command.method === METHODS.create && command.state === "active",
+      )}
+      feedback={<DialogNotice state={state} t={t} />}
     >
       <FormRow>
-        <FormField label={t("author.title")}>
+        <FormField
+          label={t("author.title")}
+          error={sent && !title.trim() ? t("author.titleRequired") : undefined}
+        >
           <Input
             value={title}
             required
@@ -204,6 +217,7 @@ export function CreateForm({
             value={format}
             onValueChange={(value) => {
               setFormat(officeFormatSchema.parse(value));
+              setSent(false);
               setError(undefined);
             }}
             options={OFFICE_FORMATS.map((value) => ({
@@ -217,7 +231,11 @@ export function CreateForm({
         aria-label={t("author.mode")}
         disabled={busy}
         value={mode}
-        onValueChange={setMode}
+        onValueChange={(value) => {
+          setMode(value);
+          setSent(false);
+          setError(undefined);
+        }}
         options={AUTHORING_MODES.map((value) => ({
           value,
           label: t(`author.${value}`),
@@ -225,9 +243,13 @@ export function CreateForm({
       />
       {mode === "guided" ? (
         <RecordGroup>
-          <Metadata>{t(`author.help.${format}`)}</Metadata>
           {format === "xlsx" && (
-            <FormField label={t("author.sheet")}>
+            <FormField
+              label={t("author.sheet")}
+              error={
+                sent && !sheet.trim() ? t("author.sheetRequired") : undefined
+              }
+            >
               <Input
                 value={sheet}
                 disabled={busy}
@@ -235,29 +257,40 @@ export function CreateForm({
               />
             </FormField>
           )}
-          <FormField label={t(`author.body.${format}`)}>
+          <FormField
+            label={t(`author.body.${format}`)}
+            hint={t(`author.help.${format}`)}
+            error={
+              sent && !bodies[format].trim() ? t("author.bodyRequired") : error
+            }
+          >
             <TextArea
               value={bodies[format]}
               disabled={busy}
               rows={10}
               required
-              onChange={(event) =>
-                setBodies({ ...bodies, [format]: event.target.value })
-              }
+              onChange={(event) => {
+                setError(undefined);
+                setBodies({ ...bodies, [format]: event.target.value });
+              }}
             />
           </FormField>
         </RecordGroup>
       ) : (
         <RecordGroup>
-          <Metadata>{t("author.advancedHelp")}</Metadata>
-          <FormField label={t("author.content")}>
+          <FormField
+            label={t("author.content")}
+            hint={t("author.advancedHelp")}
+            error={error}
+          >
             <TextArea
               rows={16}
               value={json}
               disabled={busy}
-              onChange={(event) =>
-                setJSONDrafts({ ...jsonDrafts, [format]: event.target.value })
-              }
+              onChange={(event) => {
+                setError(undefined);
+                setJSONDrafts({ ...jsonDrafts, [format]: event.target.value });
+              }}
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="none"
@@ -307,25 +340,6 @@ export function CreateForm({
         disabled={busy}
         t={t}
       />
-      <FormActions
-        label={t("author.actions")}
-        feedback={
-          <>
-            {error && (
-              <Callout kind="warning">
-                <RecordBody>{error}</RecordBody>
-              </Callout>
-            )}
-            {created && (
-              <Metadata role="status">{t("author.created")}</Metadata>
-            )}
-          </>
-        }
-      >
-        <Button type="submit" variant="primary" disabled={busy || !entry}>
-          {t("author.create")}
-        </Button>
-      </FormActions>
-    </Form>
+    </FormDialog>
   );
 }

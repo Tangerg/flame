@@ -75,13 +75,11 @@ export const zh = {
   "file.long": "这个文件超过了 {{limit}} 个字符，请拆分后添加。",
   "file.unreadable": "无法读取这个文件，请重新选择。",
   document: "文档",
-  "document.hint":
-    "在“专业成果交付”中打开它，选择“复制研究引用”，再粘贴到这里。",
-  "document.invalid": "这不是研究引用。请在“专业成果交付”中复制。",
+  "document.hint": "在“文档”中打开它，选择“复制研究引用”，再粘贴到这里。",
+  "document.invalid": "这不是研究引用。请在“文档”中复制。",
   "document.missing": "请粘贴研究引用。",
   "document.change": "更换",
-  "pdf.unrendered":
-    "这份引用不含 PDF 的页面。请先在“专业成果交付”中渲染这份 PDF，再重新复制引用。",
+  "pdf.unrendered": "这份引用不含 PDF 页面。请在“文档”中生成预览，再复制引用。",
   "pdf.firstPage": "第 1 页的文字",
   "pdf.firstPageHint":
     "这份 PDF 没有可读的文字。先录入第一页，其余的页可以之后再补。",

@@ -54,6 +54,8 @@ import {
   type ServerCapabilities,
   type SetApprovalModeRequest,
   type Source,
+  type Resolved,
+  type ResolveBindingsRequest,
   type UsageReportRequest,
   type CreateTaskRequest,
   type HandoffRequest,
@@ -71,6 +73,9 @@ import {
   VISUAL_MEMORY_BINDING,
   VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
+  VISUAL_ARTIFACT_BINDING,
+  VISUAL_ARTIFACT_REQUIREMENT,
+  VISUAL_DOCUMENTS_BINDING,
   VISUAL_RESEARCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
@@ -90,6 +95,7 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
 import { visualWorkInbox } from "./workInboxSnapshot";
+import { VisualDocuments, type VisualDocumentState } from "./documentArchive";
 import { VisualResearch, type VisualResearchState } from "./researchArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
 import { visualCheckout, VisualWorktrees } from "./worktreeSnapshot";
@@ -370,8 +376,32 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     managedPlugins(facts).restartBackend(params as RestartBackendRequest),
   "bindings.roles": (_, { plugins }) => plugins?.roles() ?? { items: VISUAL_PLUGIN_PROVIDERS },
   "bindings.choose": (params, facts) => managedPlugins(facts).choose(params as ChooseRoleRequest),
-  "bindings.resolve": (params, facts) =>
-    managedPlugins(facts).requirements((params as { owner: Source }).owner),
+  "bindings.resolve": (params, facts) => {
+    const { kind, owner } = params as ResolveBindingsRequest;
+    if (kind !== "requirements" || !owner)
+      throw new Error("Only recorded contribution requirements can be resolved.");
+    if (
+      !facts.plugins &&
+      owner.installationId === VISUAL_RESEARCH_BINDING.installationId &&
+      owner.release === VISUAL_RESEARCH_BINDING.release &&
+      owner.contributionId === VISUAL_RESEARCH_BINDING.contributionId &&
+      owner.contractDigest === VISUAL_RESEARCH_BINDING.contractDigest &&
+      owner.contract === VISUAL_RESEARCH_BINDING.contract
+    )
+      return {
+        ready: true,
+        bindings: [],
+        version: "1",
+        requirements: [
+          {
+            id: VISUAL_ARTIFACT_REQUIREMENT.id,
+            state: "satisfied",
+            bindings: [VISUAL_ARTIFACT_BINDING],
+          },
+        ],
+      } satisfies Resolved;
+    return managedPlugins(facts).requirements(owner);
+  },
   "rules.list": (_, { tools }) => tools.rules(),
   "rules.put": (params, { tools }) => tools.put(params as PutRuleRequest),
   "rules.remove": (params, { tools }) => tools.remove(params as RuleTarget),
@@ -428,6 +458,7 @@ export function createVisualRuntimeTransport(
     nativeSessions?: VisualNativeSessionState;
     workInbox?: boolean;
     research?: VisualResearchState;
+    documents?: VisualDocumentState;
     background?: VisualBackgroundState;
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
@@ -520,6 +551,7 @@ export function createVisualRuntimeTransport(
     [VISUAL_SCHEDULES_BINDING.installationId, schedules],
     [VISUAL_PULL_REQUESTS_BINDING.installationId, pullRequests],
     [VISUAL_NATIVE_SESSIONS_BINDING.installationId, nativeSessions],
+    [VISUAL_DOCUMENTS_BINDING.installationId, new VisualDocuments(configuration.documents)],
     [VISUAL_RESEARCH_BINDING.installationId, research],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),

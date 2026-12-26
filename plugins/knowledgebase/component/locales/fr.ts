@@ -86,13 +86,13 @@ export const fr = {
   "file.unreadable": "Impossible de lire ce fichier. Choisissez-le à nouveau.",
   document: "Document",
   "document.hint":
-    "Ouvrez-le dans « Livrables professionnels », choisissez « Copier la référence de recherche » et collez-la ici.",
+    "Ouvrez-le dans « Documents », choisissez « Copier la référence de recherche » et collez-la ici.",
   "document.invalid":
-    "Ce n’est pas une référence de recherche. Copiez-la dans « Livrables professionnels ».",
+    "Ce n’est pas une référence de recherche. Copiez-la dans « Documents ».",
   "document.missing": "Collez la référence de recherche.",
   "document.change": "Changer",
   "pdf.unrendered":
-    "Cette référence ne contient pas les pages du PDF. Produisez d’abord le rendu du PDF dans « Livrables professionnels », puis copiez à nouveau sa référence.",
+    "Cette référence ne contient pas les pages du PDF. Générez un aperçu dans « Documents » et copiez à nouveau la référence.",
   "pdf.firstPage": "Texte de la page 1",
   "pdf.firstPageHint":
     "Ce PDF n’a pas de texte lisible. Commencez par le texte de la première page. Les autres pourront suivre plus tard.",

@@ -85,13 +85,13 @@ export const es = {
   "file.unreadable": "No se pudo leer el archivo. Elígelo de nuevo.",
   document: "Documento",
   "document.hint":
-    "Ábrelo en «Entregables profesionales», elige «Copiar referencia de investigación» y pégala aquí.",
+    "Ábrelo en «Documentos», elige «Copiar referencia de investigación» y pégala aquí.",
   "document.invalid":
-    "Esto no es una referencia de investigación. Cópiala en «Entregables profesionales».",
+    "Esto no es una referencia de investigación. Cópiala en «Documentos».",
   "document.missing": "Pega la referencia de investigación.",
   "document.change": "Cambiar",
   "pdf.unrendered":
-    "Esta referencia no incluye las páginas del PDF. Renderiza el PDF en «Entregables profesionales» y vuelve a copiar su referencia.",
+    "Esta referencia no incluye las páginas del PDF. Genera una vista previa en «Documentos» y vuelve a copiar la referencia.",
   "pdf.firstPage": "Texto de la página 1",
   "pdf.firstPageHint":
     "Este PDF no tiene texto legible. Empieza por lo que dice la primera página. Las demás pueden esperar.",

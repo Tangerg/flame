@@ -1,4 +1,10 @@
-import { useState, type Ref } from "react";
+import {
+  FileChart,
+  FilePdf,
+  FileSpreadsheet,
+  FileText,
+} from "@flame/icons/react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   failureText,
   PageControls,
@@ -6,19 +12,17 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
-  Callout,
+  Notice,
   Disclosure,
   EmptyState,
   Facts,
   Metadata,
-  PanelSection,
+  FilterBar,
   RecordButton,
   RecordGroup,
-  RecordMeta,
   RecordSummary,
   SearchField,
   Select,
-  Toolbar,
   SkeletonText,
 } from "@flame/ui";
 import {
@@ -42,6 +46,7 @@ type ArchiveState = Pick<
   | "open"
   | "page"
   | "read"
+  | "refresh"
   | "run"
   | "selection"
   | "selectRevision"
@@ -71,8 +76,10 @@ export function formatTimestamp(
 // background refreshes do not shift the page.
 export function ArchiveReadStatus({
   read,
+  retry,
   t,
 }: {
+  retry(): void;
   read?: { loading: boolean; value?: unknown; error?: unknown };
   t: Translate;
 }) {
@@ -82,7 +89,16 @@ export function ArchiveReadStatus({
         <SkeletonText label={t("common.loading")} />
       )}
       {read?.error !== undefined && (
-        <Callout kind="warning">{failureText(read.error, t)}</Callout>
+        <Notice
+          status="warning"
+          action={{
+            label: t("common.retry"),
+            onClick: retry,
+            isPending: read.loading,
+          }}
+        >
+          {failureText(read.error, t)}
+        </Notice>
       )}
     </>
   );
@@ -124,36 +140,52 @@ export function outstanding(entry: Header, t: Translate) {
 }
 
 const ALL_FORMATS = "all";
+const FORMAT_ICONS = {
+  docx: FileText,
+  pptx: FileChart,
+  xlsx: FileSpreadsheet,
+  pdf: FilePdf,
+};
 export function ArchiveList({
   state,
-  dateTime,
+  locale,
   onOpen,
-  searchFieldRef,
+  actions,
   t,
-}: ArchiveProps & {
+}: Omit<ArchiveProps, "dateTime"> & {
   onOpen: OpenForReading;
-  searchFieldRef: Ref<HTMLInputElement>;
+  locale: string;
+  actions: ReactNode;
 }) {
+  const date = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
+    [locale],
+  );
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<Format | typeof ALL_FORMATS>(
     ALL_FORMATS,
   );
+  const query = search.trim().toLocaleLowerCase(locale);
   const entries =
     state.list?.value?.entries.filter(
       (entry) =>
         (format === ALL_FORMATS || entry.format === format) &&
-        entry.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+        entry.title.toLocaleLowerCase(locale).includes(query),
     ) ?? [];
   return (
-    <PanelSection title={t("list.title")}>
-      <Toolbar label={t("list.filters")}>
-        <SearchField
-          ref={searchFieldRef}
-          aria-label={t("list.search")}
-          clearLabel={t("common.clearSearch")}
-          value={search}
-          onValueChange={setSearch}
-        />
+    <>
+      <FilterBar
+        label={t("list.filters")}
+        actions={actions}
+        search={
+          <SearchField
+            aria-label={t("list.search")}
+            clearLabel={t("common.clearSearch")}
+            value={search}
+            onValueChange={setSearch}
+          />
+        }
+      >
         <Select
           aria-label={t("list.format")}
           value={format}
@@ -166,8 +198,8 @@ export function ArchiveList({
             })),
           ]}
         />
-      </Toolbar>
-      <ArchiveReadStatus read={state.list} t={t} />
+      </FilterBar>
+      <ArchiveReadStatus read={state.list} retry={state.refresh} t={t} />
       <RecordGroup variant="list" hidden={!entries.length}>
         {entries.map((entry) => (
           <RecordButton
@@ -181,23 +213,30 @@ export function ArchiveList({
             }
           >
             <RecordSummary
+              icon={FORMAT_ICONS[entry.format]}
               title={entry.title}
+              time={formatTimestamp(entry.createdAt, date)}
               description={[
-                formatTimestamp(entry.createdAt, dateTime),
+                entry.title.toLowerCase().endsWith("." + entry.format)
+                  ? undefined
+                  : entry.format.toUpperCase(),
                 outstanding(entry, t),
               ]
                 .filter(Boolean)
                 .join(" · ")}
-              status={<RecordMeta>{entry.format.toUpperCase()}</RecordMeta>}
             />
           </RecordButton>
         ))}
       </RecordGroup>
       {state.list?.value && !entries.length && (
-        <EmptyState title={t("list.empty")} />
+        <EmptyState
+          title={t(
+            query || format !== ALL_FORMATS ? "list.noMatch" : "list.empty",
+          )}
+        />
       )}
       <ArchivePaging state={state} page="list" t={t} />
-    </PanelSection>
+    </>
   );
 }
 
@@ -324,7 +363,7 @@ export function RevisionHistory({
   );
   return (
     <>
-      <ArchiveReadStatus read={state.history} t={t} />
+      <ArchiveReadStatus read={state.history} retry={state.refresh} t={t} />
       <Select
         aria-label={t("history.choose")}
         value={selection.revision}

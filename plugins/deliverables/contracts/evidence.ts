@@ -1,17 +1,9 @@
 import { z } from "zod";
-import type { InvocationOrigin } from "@flame/backend-sdk";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 
-// The component bundle cannot load the Node-only SDK, so an author's origin
-// mirrors its vocabulary under a compile-time check.
-const INVOCATION_ORIGINS: typeof InvocationOrigin = {
-  Human: "human",
-  Model: "model",
-  Automatic: "automatic",
-};
 // Who recorded a review or a comment: the original invocation, not a name.
 export const authorSchema = z.strictObject({
-  origin: z.enum(INVOCATION_ORIGINS),
+  origin: z.enum(["human", "model", "automatic"]),
   invocationId: z.string(),
 });
 export type Author = z.infer<typeof authorSchema>;

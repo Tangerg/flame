@@ -11,7 +11,9 @@ import type {
   Work,
 } from "../../../../plugins/knowledgebase/component/operations";
 import { VISUAL_NOW } from "./agentFixtureFacts";
-import { VISUAL_RESEARCH_BINDING } from "./componentSnapshots";
+import { REPORT } from "./annualReport";
+import { DOCUMENTS } from "./documentArchive";
+import { VISUAL_DOCUMENTS_BINDING, VISUAL_RESEARCH_BINDING } from "./componentSnapshots";
 import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
 
 const VISUAL_RESEARCH_STATES = [
@@ -36,7 +38,7 @@ const refuse = visualPluginRefusal(VISUAL_RESEARCH_BINDING);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const HOUR = 3_600_000;
 const PROJECT = "project-reports";
-const DELIVERABLES = "99999999-9999-4999-8999-999999999999";
+const DELIVERABLES = VISUAL_DOCUMENTS_BINDING.installationId;
 
 const AGREEMENT = `# Service agreement
 
@@ -108,27 +110,6 @@ Mei will write to the twenty largest of them before the announcement.\f3. Open p
 - The invoices have to name the plan and the period. Finance needs that before January.
 - A calculator for the website would help. Nobody has time for it before March.
 `;
-
-const page = (number: number) =>
-  number === 3 || number === 7
-    ? ""
-    : number === 5
-      ? `Revenue by region
-
-Region          2024 (EUR m)   2025 (EUR m)   Change
-Europe                  41.2           48.9   +18.7 %
-North America           28.5           27.9    -2.1 %
-Asia                     9.8           14.3   +45.9 %
-Total                   79.5           91.1   +14.6 %
-
-The growth in Asia comes from two large customers in Singapore. Without them it is 11 %.
-`
-      : `Annual report 2025, page ${String(number)}
-
-This part describes how the business went in the ${number < 7 ? "first" : "second"} half of the year.
-Costs grew more slowly than revenue. The company employed 312 people at the end of the year.
-`;
-const REPORT = `${Array.from({ length: 12 }, (_, index) => page(index + 1)).join("\f")}\f`;
 
 const RETENTION = `数据保留规定
 
@@ -352,15 +333,11 @@ const works = (): KeptWork[] => [
   },
 ];
 
-const DOCUMENTS = new Map([
-  ["d".repeat(64), { title: "Hosting offers 2027.docx", head: "1".repeat(64) }],
-  ["e".repeat(64), { title: "Outage briefing.pptx", head: "9".repeat(64) }],
-]);
-
 const pagesOf = (text: string) => text.replace(/\f$/, "").split("\f");
 
 /** Plays the backend of the knowledge base. */
 export class VisualResearch {
+  readonly #documents = new Map(DOCUMENTS.map(({ id, title, head }) => [id, { title, head }]));
   readonly #materials: Kept[];
   /** Every version of a claim, the newest one last. */
   readonly #claims: KeptClaim[];
@@ -589,8 +566,8 @@ export class VisualResearch {
         "knowledge base: document revision changed",
         METHODS.importPDF,
       );
-    const kept =
-      known ?? material(id, "Quarterly report, Q3 2026", "Quarterly report, Q3 2026", []);
+    const title = this.#documents.get(source.id)?.title ?? "Quarterly report, Q3 2026";
+    const kept = known ?? material(id, title, title, []);
     kept.pdf = source;
     kept.texts.push(firstPageText ? `${firstPageText}\f\f` : REPORT);
     if (!known) this.#materials.push(kept);
@@ -655,7 +632,7 @@ export class VisualResearch {
     const known = { id, revision: work.revision, methodVersion: "0".repeat(64), claims };
     if (claims.some(({ state }) => state === "unavailable"))
       return { ...known, title: "", state: "recheck" };
-    const document = DOCUMENTS.get(work.artifact.id);
+    const document = this.#documents.get(work.artifact.id);
     const heads = new Map(this.#heads().map(({ id, revision }) => [id, revision]));
     const isCurrent =
       claims.every(
@@ -697,8 +674,8 @@ export class VisualResearch {
   #acceptWork({ expectedRevision, project: _, ...accepted }: Input<"acceptWork">) {
     const known = this.#works.findIndex(({ id }) => id === accepted.id);
     const work = { ...accepted, revision: expectedRevision + 1 };
-    if (!DOCUMENTS.has(work.artifact.id))
-      DOCUMENTS.set(work.artifact.id, {
+    if (!this.#documents.has(work.artifact.id))
+      this.#documents.set(work.artifact.id, {
         title: "Quarterly report, Q3 2026.docx",
         head: work.artifact.revision,
       });

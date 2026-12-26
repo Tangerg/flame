@@ -1,8 +1,8 @@
-import { type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
-  Callout,
+  Notice,
   CodeBlock,
   Disclosure,
   formatBytes,
@@ -14,7 +14,6 @@ import {
   Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
-import { type OpenForReading } from "./archive";
 import type { CommandMethod } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
@@ -44,6 +43,23 @@ const COMMAND_LABELS: Record<CommandMethod, string> = {
 
 const commandLabel = (method: CommandMethod, t: Translate) =>
   t(COMMAND_LABELS[method]);
+
+export function DialogNotice({
+  state,
+  t,
+}: {
+  state: Pick<DeliverablesState, "commands" | "notice">;
+  t: Translate;
+}) {
+  const [previous] = useState(state.notice);
+  if (state.commands.some((command) => command.state === "recoverable"))
+    return <Notice status="warning">{t("command.recoverAfterClose")}</Notice>;
+  if (state.notice?.kind === "error" && state.notice !== previous)
+    return (
+      <Notice status="danger">{failureText(state.notice.error, t)}</Notice>
+    );
+  return null;
+}
 
 export function PendingCommands({
   state,
@@ -151,21 +167,22 @@ export function PendingCommands({
 export function Notices({
   state,
   feedback,
-  onOpen,
   locale,
   t,
 }: {
   state: DeliverablesState;
   feedback: RefObject<HTMLElement | null>;
-  onOpen: OpenForReading;
   locale: string;
   t: Translate;
 }) {
   const notice = state.notice;
+  if (!notice && !state.transfer && !state.commands.length) return null;
+  if (notice?.kind === "error" && !state.transfer && !state.commands.length)
+    return <Notice status="danger">{failureText(notice.error, t)}</Notice>;
   return (
     <RecordGroup ref={feedback} tabIndex={-1} aria-live="polite">
       {notice?.kind === "error" && (
-        <Callout kind="warning">{failureText(notice.error, t)}</Callout>
+        <Notice status="danger">{failureText(notice.error, t)}</Notice>
       )}
       {notice?.kind === "canceled" && (
         <Metadata>
@@ -193,23 +210,21 @@ export function Notices({
               {t("export.savePrepared")}
             </Button>
           )}
-          {notice.revision && (
-            <Button
-              onClick={(event) => {
-                if (notice.revision)
-                  onOpen(
-                    {
+          {notice.revision &&
+            state.selection?.revision !== notice.revision.id && (
+              <Button
+                onClick={() => {
+                  if (notice.revision)
+                    state.open({
                       id: notice.revision.documentId,
                       revision: notice.revision.id,
-                    },
-                    event.currentTarget,
-                  );
-              }}
-              variant="ghost"
-            >
-              {t("command.openRevision")}
-            </Button>
-          )}
+                    });
+                }}
+                variant="ghost"
+              >
+                {t("command.openRevision")}
+              </Button>
+            )}
         </>
       )}
       {state.transfer && (

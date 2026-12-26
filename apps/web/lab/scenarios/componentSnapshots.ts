@@ -11,6 +11,7 @@ import {
 import { CAPABILITY as NATIVE_SESSIONS_CAPABILITY } from "../../../../plugins/acp/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as FILE_WATCH_CAPABILITY } from "../../../../plugins/filewatch/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as PULL_REQUESTS_CAPABILITY } from "../../../../plugins/github/package/io.github.tangerg.flame/contracts/methods.generated";
+import { CAPABILITY as DOCUMENTS_CAPABILITY } from "../../../../plugins/deliverables/component/methods.generated";
 import { CAPABILITY as RESEARCH_CAPABILITY } from "../../../../plugins/knowledgebase/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
@@ -61,6 +62,27 @@ export const VISUAL_NATIVE_SESSIONS_BINDING: Source = {
   contributionId: "native-sessions",
   contract: NATIVE_SESSIONS_CAPABILITY.reference,
   contractDigest: NATIVE_SESSIONS_CAPABILITY.contract,
+};
+
+export const VISUAL_DOCUMENTS_BINDING: Source = {
+  installationId: "99999999-9999-4999-8999-999999999999",
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "deliverables",
+  contract: DOCUMENTS_CAPABILITY.reference,
+  contractDigest: DOCUMENTS_CAPABILITY.contract,
+};
+
+export const VISUAL_ARTIFACT_BINDING: Source = {
+  installationId: VISUAL_DOCUMENTS_BINDING.installationId,
+  release: VISUAL_DOCUMENTS_BINDING.release,
+  contributionId: "research-artifact",
+  contract: "flame.research-artifact.v1",
+  contractDigest: VISUAL_PLUGIN_DIGEST,
+};
+export const VISUAL_ARTIFACT_REQUIREMENT = {
+  id: "research-artifacts",
+  contract: VISUAL_ARTIFACT_BINDING.contract,
+  optional: true,
 };
 
 export const VISUAL_RESEARCH_BINDING: Source = {
@@ -224,6 +246,7 @@ const sources = [
   [VISUAL_FILE_WATCH_BINDING, "filewatch", FILE_WATCH_CAPABILITY],
   [VISUAL_PULL_REQUESTS_BINDING, "github", PULL_REQUESTS_CAPABILITY],
   [VISUAL_NATIVE_SESSIONS_BINDING, "acp", NATIVE_SESSIONS_CAPABILITY],
+  [VISUAL_DOCUMENTS_BINDING, "deliverables", DOCUMENTS_CAPABILITY],
   [VISUAL_RESEARCH_BINDING, "knowledgebase", RESEARCH_CAPABILITY],
 ] as const;
 
@@ -246,14 +269,28 @@ export const VISUAL_PACKAGES = sources.map(([source, name, contract]) =>
           composition: contract.composition,
           scope: contract.scope,
           roles: contract.composition === "selection" ? [contract.reference] : [],
-          requirements: [],
+          requirements: name === "knowledgebase" ? [VISUAL_ARTIFACT_REQUIREMENT] : [],
           background: false,
         },
+        ...(name === "deliverables"
+          ? [
+              {
+                id: VISUAL_ARTIFACT_BINDING.contributionId,
+                source: VISUAL_ARTIFACT_BINDING,
+                operations: [],
+                composition: "collection" as const,
+                scope: "installation" as const,
+                roles: [],
+                requirements: [],
+                background: false,
+              },
+            ]
+          : []),
       ],
       backend: {
         args: [],
         onDemand: false,
-        ...(name === "usagereports"
+        ...(name === "usagereports" || name === "deliverables"
           ? { runtime: "node", entry: "backend/start.mjs" }
           : { runtime: "native", entry: `bin/${name}` }),
       },

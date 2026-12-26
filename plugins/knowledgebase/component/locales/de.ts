@@ -83,13 +83,13 @@ export const de = {
   "file.unreadable": "Die Datei konnte nicht gelesen werden. Wähle sie erneut.",
   document: "Dokument",
   "document.hint":
-    "Öffne es in „Arbeitsergebnisse“, wähle „Rechercheverweis kopieren“ und füge den Verweis hier ein.",
+    "Öffne es in „Dokumente“, wähle „Rechercheverweis kopieren“ und füge den Verweis hier ein.",
   "document.invalid":
-    "Das ist kein Rechercheverweis. Kopiere ihn in „Arbeitsergebnisse“.",
+    "Das ist kein Rechercheverweis. Kopiere ihn in „Dokumente“.",
   "document.missing": "Füge den Rechercheverweis ein.",
   "document.change": "Ändern",
   "pdf.unrendered":
-    "Dieser Verweis enthält keine PDF-Seiten. Rendere das PDF in „Arbeitsergebnisse“ und kopiere den Verweis dann erneut.",
+    "Dieser Verweis enthält keine PDF-Seiten. Erstelle unter „Dokumente“ eine Vorschau und kopiere den Verweis erneut.",
   "pdf.firstPage": "Text von Seite 1",
   "pdf.firstPageHint":
     "Dieses PDF hat keinen lesbaren Text. Beginne mit dem, was auf der ersten Seite steht. Die übrigen können später folgen.",

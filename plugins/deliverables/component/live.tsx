@@ -16,7 +16,7 @@ import {
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import {
   Button,
-  Callout,
+  Notice,
   Icon,
   Facts,
   FormActions,
@@ -465,39 +465,42 @@ export function RevisionNotices<T, Operation>({
   return (
     <>
       {viewed !== head && !draft && !live.switching && (
-        <Callout kind="note">{t("draft.historical")}</Callout>
+        <Notice>{t("draft.historical")}</Notice>
       )}
       {live.editedDraft && head !== viewed && (
-        <Callout kind="warning">
-          {t("draft.newer")}{" "}
-          <Button onClick={() => live.open(head)} variant="ghost">
-            {t("draft.compare")}
-          </Button>
-        </Callout>
+        <Notice
+          status="warning"
+          action={{ label: t("draft.compare"), onClick: () => live.open(head) }}
+        >
+          {t("draft.newer")}
+        </Notice>
       )}
       {pending && draft && (
         <RecordGroup>
           {viewed !== head ? (
-            <Callout kind="note">
-              {t("draft.elsewhere")}{" "}
-              <Button onClick={() => live.open(pending)} variant="ghost">
-                {t("draft.openDraft")}
-              </Button>
-            </Callout>
+            <Notice
+              action={{
+                label: t("draft.openDraft"),
+                onClick: () => live.open(pending),
+              }}
+            >
+              {t("draft.elsewhere")}
+            </Notice>
           ) : baseRead?.value && read?.value ? (
             reconcile(baseRead.value, read.value)
           ) : (
-            <SkeletonText label={t("common.loading")} />
+            failure === undefined &&
+            read && <SkeletonText label={t("common.loading")} />
           )}
         </RecordGroup>
       )}
       {failure !== undefined && (
-        <Callout kind="warning">
-          {failureText(failure, t)}{" "}
-          <Button onClick={live.retry} variant="ghost">
-            {t("common.retry")}
-          </Button>
-        </Callout>
+        <Notice
+          status="warning"
+          action={{ label: t("common.retry"), onClick: live.retry }}
+        >
+          {failureText(failure, t)}
+        </Notice>
       )}
       {!read && <SkeletonText label={t("common.loading")} />}
     </>

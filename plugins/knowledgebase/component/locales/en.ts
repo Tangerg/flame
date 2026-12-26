@@ -83,13 +83,12 @@ export const en = {
   "file.unreadable": "This file could not be read. Choose it again.",
   document: "Document",
   "document.hint":
-    "Open it in Professional deliverables, choose Copy research reference and paste that here.",
-  "document.invalid":
-    "This is not a research reference. Copy it in Professional deliverables.",
+    "Open it in Documents, choose Copy research reference and paste that here.",
+  "document.invalid": "This is not a research reference. Copy it in Documents.",
   "document.missing": "Paste the research reference.",
   "document.change": "Change",
   "pdf.unrendered":
-    "This reference has no pages of a PDF. Render the PDF in Professional deliverables, then copy its reference again.",
+    "This reference has no PDF pages. In Documents, generate a preview of the PDF and copy its reference again.",
   "pdf.firstPage": "Text of page 1",
   "pdf.firstPageHint":
     "This PDF has no readable text. Start with what its first page says. The others can follow later.",

@@ -1,8 +1,7 @@
 import type { en } from "./en";
 
 export const fr = {
-  "panel.title": "Livrables professionnels",
-  "panel.controls": "Actions sur les livrables",
+  "panel.title": "Documents",
   previous: "Précédent",
   next: "Suivant",
   yes: "Oui",
@@ -12,7 +11,7 @@ export const fr = {
   "format.xlsx": "Classeur · XLSX",
   "format.pptx": "Présentation · PPTX",
   "format.pdf": "Document PDF",
-  "author.new": "Créer un livrable",
+  "author.new": "Nouveau",
   "author.title": "Titre",
   "author.format": "Format",
   "author.mode": "Mode de création",
@@ -35,10 +34,8 @@ export const fr = {
   "author.loadExample": "Charger un exemple",
   "author.fromGuided": "Copier le brouillon en JSON",
   "author.schema": "Schéma de création",
-  "author.actions": "Créer le document",
-  "author.create": "Créer un document natif",
-  "author.created":
-    "La révision native a été créée. Le brouillon est conservé.",
+  "author.actions": "Nouveau document",
+  "author.create": "Créer",
   "author.titleRequired": "Saisissez un titre.",
   "author.tooLarge": "Le contenu dépasse la taille autorisée.",
   "provenance.title": "Sources et hypothèses",
@@ -52,9 +49,8 @@ export const fr = {
   "source.note": "Note sur la source",
   "source.add": "Ajouter une source",
   "source.remove": "Retirer la source",
-  "import.open": "Importer un fichier natif",
-  "import.help":
-    "Importez DOCX, XLSX, PPTX ou PDF. Les octets d’origine sont conservés dans une révision immuable.",
+  "import.open": "Importer",
+  "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "Fichier",
   "import.hashing": "Vérification du fichier local…",
   "import.limit": "Choisissez un fichier non vide de {{maximum}} Mio maximum.",
@@ -64,12 +60,10 @@ export const fr = {
     "Sélectionnez le fichier d’origine : sa taille et son SHA-256 doivent correspondre.",
   "import.resuming":
     "Reprend le transfert {{id}}, qui a déjà reçu {{received}}.",
-  "import.actions": "Actions d’importation",
+  "import.actions": "Importer un fichier",
   "import.new": "Commencer un autre transfert",
   "import.resume": "Reprendre et importer",
-  "import.submit": "Transférer et importer",
-  "import.finished":
-    "Le fichier d’origine a été importé comme nouvelle révision.",
+  "import.submit": "Importer",
   "import.staged": "Transferts temporaires",
   "import.stagedHelp":
     "Reprenez avec les mêmes octets ou supprimez le transfert. Récupérez les commandes incertaines avec leur identité d’origine.",
@@ -125,14 +119,12 @@ export const fr = {
   "content.paging": "Pages des éléments",
   "content.original": "Rapport d’inspection d’origine",
   "preview.actions": "Rendu et calcul",
-  "preview.render": "Produire le rendu de cette révision",
+  "preview.render": "Générer l’aperçu",
   "preview.recalculate": "Recalculer dans une nouvelle révision",
-  "preview.notRendered":
-    "Aucun rendu enregistré. Produire un PDF et des aperçus ne valide pas la qualité visuelle.",
-  "preview.renderChoice": "Rendu enregistré",
+  "preview.notRendered": "Cette version n’a pas encore d’aperçu.",
+  "preview.renderChoice": "Date de l’aperçu",
   "preview.help":
     "Ces images proviennent du PDF de cette révision exacte. Consultez les pages avant de noter vos observations.",
-  "preview.navigation": "Navigation des aperçus",
   "preview.pageLabel": "Page d’aperçu",
   "preview.imageFailed": "Impossible de décoder l’image de la page.",
   "preview.empty": "Ce rendu ne contient aucun aperçu.",
@@ -140,12 +132,12 @@ export const fr = {
     "La page ne correspond pas à l’identité enregistrée du rendu.",
   "preview.fonts":
     "La substitution des polices n’est pas vérifiée. Vérifiez espacements, coupures, sauts et graphiques.",
-  "preview.details": "Preuves du rendu",
+  "preview.details": "Détails de l’aperçu",
   "preview.platform": "Plateforme de rendu",
   "preview.engines": "Versions des moteurs",
   "preview.extracted": "Texte extrait du PDF",
   "preview.renderId": "Identifiant du rendu",
-  "review.title": "Enregistrer une vérification visuelle",
+  "review.title": "Vérifier les pages",
   "review.help":
     "Ajoutez uniquement les pages consultées. L’avis concerne ces pages de ce rendu et cette révision, sans autoriser la publication.",
   "review.pages": "Pages vérifiées",
@@ -158,21 +150,19 @@ export const fr = {
   "review.actions": "Actions de vérification",
   "review.submit": "Enregistrer la vérification",
   "review.recorded": "La vérification est liée à la source et au rendu exacts.",
-  "review.history": "Vérifications visuelles enregistrées",
-  "review.none": "Aucune vérification visuelle pour cette révision.",
+  "review.history": "Historique des vérifications",
   "review.choose": "Choisir une vérification",
   "review.origin": "Origine du réviseur",
   "origin.human": "Personne",
   "origin.model": "Modèle",
   "origin.automatic": "Automatique",
-  "list.title": "Livrables conservés",
-  "list.back": "Bibliothèque de documents",
-  "list.filters": "Filtres des livrables",
-  "list.search": "Rechercher les titres de cette page",
+  "list.back": "Retour aux documents",
+  "list.filters": "Filtrer les documents",
+  "list.search": "Chercher un titre sur cette page",
   "list.format": "Filtrer par format",
   "list.all": "Tous les formats",
-  "list.empty": "Aucun livrable correspondant",
-  "list.paging": "Pages de livrables",
+  "list.empty": "Aucun document pour le moment",
+  "list.paging": "Pages de la liste des documents",
   "history.title": "Historique des révisions",
   "history.choose": "Choisir la révision exacte",
   "history.paging": "Pages de l’historique",
@@ -210,13 +200,10 @@ export const fr = {
     "Téléchargement demandé : {{filename}}. Le navigateur ne peut pas confirmer l’écriture sur disque.",
   "save.saved": "{{filename}} a été écrit à l’emplacement choisi.",
   "save.canceled": "L’enregistrement de {{filename}} a été annulé.",
-  "remove.title": "Supprimer le document conservé",
   "remove.help":
-    "La suppression efface les révisions et preuves conservées. Elle exige la révision actuelle exacte.",
-  "remove.action": "Supprimer le document…",
-  "remove.confirmation": "Supprimer « {{title}} » et son historique ?",
-  "remove.actions": "Confirmer la suppression",
-  "remove.confirm": "Supprimer document et historique",
+    "Toutes les versions, tous les aperçus et toutes les vérifications seront supprimés définitivement.",
+  "remove.action": "Supprimer le document",
+  "remove.confirmation": "Supprimer « {{title}} » ?",
   "command.title": "Opérations à confirmer",
   "command.actions": "Opérations sur les documents",
   "command.canceled": "« {{action}} » a été annulée avant son envoi.",
@@ -239,8 +226,6 @@ export const fr = {
   "capabilities.engines": "Chemins des moteurs",
   "capabilities.limits": "Limites installées",
   "sheets.title": "Éditeur de classeur",
-  "sheets.help":
-    "Sélectionnez des cellules et tapez pour les modifier. Les changements restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
   "sheets.list": "Feuilles",
   "sheets.grid": "Cellules de {{name}}",
   "sheets.formula": "Contenu de {{ref}}",
@@ -257,8 +242,6 @@ export const fr = {
     "Les flèches déplacent, Entrée ou la saisie modifie, Suppr vide et Échap annule.",
   "sheets.actions": "Actions sur la sélection",
   "docs.title": "Éditeur de document",
-  "docs.help":
-    "Sélectionnez un paragraphe pour modifier son texte ou son style. Les modifications restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
   "docs.body": "Corps du document",
   "docs.text": "Texte du paragraphe",
   "docs.style": "Style de paragraphe",
@@ -286,8 +269,6 @@ export const fr = {
   "docs.op.setParagraphStyle": "Appliquer le style {{style}}",
   "docs.op.deleteBlock": "Supprimer le bloc",
   "slides.title": "Éditeur de diapositives",
-  "slides.help":
-    "Déplacez, redimensionnez et modifiez directement les éléments. Les changements restent dans un brouillon local jusqu’à leur enregistrement comme nouvelle révision.",
   "draft.historical":
     "Révision antérieure. Ouvrez la révision actuelle pour la modifier.",
   "draft.newer":
@@ -351,8 +332,7 @@ export const fr = {
   "slides.frame.y": "Haut (po)",
   "slides.frame.width": "Largeur (po)",
   "slides.frame.height": "Hauteur (po)",
-  "slides.frame.invalid":
-    "Saisissez des nombres ; largeur et hauteur ne peuvent pas être négatives.",
+  "slides.frame.invalid": "Saisissez une position valide.",
   "slides.run": "Texte {{number}}",
   "slides.notes": "Notes de l’orateur {{number}}",
   "slides.chart.category": "Catégorie",
@@ -420,7 +400,7 @@ export const fr = {
   "link.failed": "Impossible de copier le lien.",
   "link.unavailable": "Impossible d’ouvrir ce lien.",
   "link.result": "Résultat du livrable",
-  "revision.tools": "Export et preuves",
+  "revision.tools": "Exportation et autres actions",
   "viewed.done": "Consulté",
   "viewed.pending": "À consulter",
   "viewed.failed": "Impossible d’enregistrer l’état de consultation.",
@@ -486,4 +466,14 @@ export const fr = {
   "handoff.stale":
     "La session a changé ; la référence n’a pas été ajoutée. Réessayez.",
   "research.copySource": "Copier la référence de recherche",
+  "author.bodyRequired": "Saisissez du contenu.",
+  "author.sheetRequired": "Saisissez un nom de feuille.",
+  "preview.missing":
+    "La page {{page}} est absente de cet aperçu. La première page a été ouverte.",
+  "list.noMatch": "Aucun document correspondant sur cette page",
+  "command.recoverAfterClose":
+    "Fermez cette fenêtre pour vérifier si l’opération a abouti.",
+  "slides.frame.extent":
+    "Saisissez une taille valide supérieure ou égale à zéro.",
+  more: "Plus",
 } satisfies Record<keyof typeof en, string>;

@@ -1,10 +1,5 @@
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { Copy, Plus, Trash, Upload } from "@flame/icons/react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   type WorkbenchContext,
   type PluginComponentProps,
@@ -13,16 +8,18 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
-  Callout,
+  Notice,
   Checkbox,
   Disclosure,
-  Metadata,
-  Panel,
+  RecordActions,
+  RecordPanel,
   PanelHeader,
-  PanelSection,
-  Toolbar,
+  DialogPresence,
+  Icon,
+  MoreMenu,
   SkeletonText,
 } from "@flame/ui";
+import { DocumentDialog } from "./documentDialog";
 import { CreateForm } from "./authoring";
 import {
   ArchiveList,
@@ -41,7 +38,7 @@ import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { RevisionActivity } from "./activity";
 import { Inspector } from "./inspector";
-import { EvidencePanel } from "./evidence";
+import { EvidencePanel, ResearchReference } from "./evidence";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
 import { DraftStore } from "./draft-storage";
 import type { DraftUpdate } from "./live-draft";
@@ -61,70 +58,35 @@ function Workspace({ context, locale }: PluginComponentProps) {
     [locale],
   );
   const state = useDeliverables(context);
-  const bodyViewport = useRef<HTMLDivElement>(null);
-  const archiveSearchField = useRef<HTMLInputElement>(null);
-  const archiveOrigin = useRef<{
-    element: HTMLElement;
-    scrollTop: number;
-  }>(null);
-  const readerEntry = useRef<HTMLElement>(null);
+  const [row, setRow] = useState<HTMLElement>();
+  const [dialog, setDialog] = useState<
+    | { action: "new" | "import" }
+    | { action: "copy" | "remove"; revision: string }
+  >();
+  const menu = useRef<HTMLButtonElement>(null);
+  function closeDialog() {
+    setDialog((current) => (current === dialog ? undefined : current));
+    state.dismissError();
+  }
   const feedback = useRef<HTMLElement>(null);
   const selection = state.selection;
-  const archiveOpen = state.archiveOpen;
-  const readingId = selection?.id;
-  const previousDocument = useRef<string | undefined>(undefined);
-  const previousArchive = useRef(archiveOpen);
-  const openForReading: OpenForReading = (value, origin) => {
-    if (state.signal.aborted) return;
-    state.open(value);
-    if (selection && origin.ownerDocument.activeElement === origin) {
-      readerEntry.current?.focus({ preventScroll: true });
-      readerEntry.current?.scrollIntoView({
-        block: "start",
-        inline: "nearest",
-      });
-    }
-  };
   const openFromArchive: OpenForReading = (value, origin) => {
-    const viewport = bodyViewport.current;
-    if (viewport && !state.signal.aborted) {
-      archiveOrigin.current = {
-        element: origin,
-        scrollTop: viewport.scrollTop,
-      };
-    }
-    openForReading(value, origin);
+    setRow(origin);
+    state.open(value);
   };
-  useLayoutEffect(() => {
-    const viewport = bodyViewport.current;
-    if (
-      !viewport ||
-      (readingId === previousDocument.current &&
-        archiveOpen === previousArchive.current)
-    )
-      return;
-    previousDocument.current = readingId;
-    previousArchive.current = archiveOpen;
-    if (!archiveOpen) {
-      viewport.scrollTop = 0;
-      if (archiveOrigin.current)
-        readerEntry.current?.focus({ preventScroll: true });
-      return;
-    }
-    const origin = archiveOrigin.current;
-    archiveOrigin.current = null;
-    viewport.scrollTop = origin?.scrollTop ?? 0;
-    if (origin && viewport.contains(origin.element)) {
-      origin.element.focus({ preventScroll: true });
-      if (origin.element.ownerDocument.activeElement === origin.element) return;
-    }
-    archiveSearchField.current?.focus();
-  }, [archiveOpen, readingId]);
   const catalog = useMemo(
     () => readCatalog(state.catalog?.value),
     [state.catalog?.value],
   );
   const document = state.read?.value;
+  if (
+    dialog &&
+    "revision" in dialog &&
+    (dialog.revision !== document?.revision.id ||
+      (dialog.action === "remove" &&
+        dialog.revision !== document.document.head))
+  )
+    setDialog(undefined);
   const studioDocument = useStudioDocument(state);
   const focus =
     state.selection?.id === studioDocument?.document.id
@@ -137,9 +99,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
     () => inspectRevision(document),
     [document?.inspectionJSON, document?.revision.format],
   );
-  const refreshing =
-    (archiveOpen ? state.list?.loading : state.read?.loading) ||
-    state.catalog?.loading;
   const catalogError = state.catalog?.error ?? catalog?.error;
   const renderTarget = selection?.render;
   const preview = document && (
@@ -152,6 +111,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
       state={state}
       document={document}
       target={renderTarget}
+      dateTime={dateTime}
       t={t}
     />
   );
@@ -159,144 +119,81 @@ function Workspace({ context, locale }: PluginComponentProps) {
     renderTarget !== undefined || document?.revision.format === "pdf";
   const historical =
     document && document.revision.id !== document.document.head;
-  return (
-    <Panel
-      bodyViewportRef={bodyViewport}
-      label={t("panel.title")}
-      header={<PanelHeader title={t("panel.title")} />}
-      controls={
-        <Toolbar label={t("panel.controls")}>
-          {!archiveOpen && (
-            <Button onClick={state.showArchive} variant="ghost">
-              {t("list.back")}
-            </Button>
-          )}
-          {(archiveOpen || selection) && (
+  const title = t("panel.title");
+  const name =
+    document?.document.title ??
+    state.list?.value?.entries.find((entry) => entry.id === selection?.id)
+      ?.title ??
+    title;
+  const reader = (
+    <>
+      {document && (
+        <RecordActions>
+          {historical && (
             <Button
-              aria-busy={refreshing || undefined}
-              onClick={() => {
-                void state.refresh();
-              }}
+              onClick={() =>
+                state.open({
+                  id: document.document.id,
+                  revision: document.document.head,
+                })
+              }
               variant="ghost"
-              isPending={refreshing}
+              size="sm"
             >
-              {t("common.refresh")}
+              {t("revision.openHead")}
             </Button>
           )}
-        </Toolbar>
-      }
-    >
-      <Notices
-        state={state}
-        feedback={feedback}
-        onOpen={openForReading}
-        locale={locale}
-        t={t}
-      />
+          {document.revision.format !== "pdf" && (
+            <ResearchReference state={state} document={document} t={t} />
+          )}
+          <ViewedRevision
+            key={document.revision.id}
+            state={state}
+            document={document}
+            t={t}
+          />
+          <MoreMenu ref={menu} label={t("more")}>
+            <MoreMenu.Item
+              icon={Copy}
+              label={t("copy.action")}
+              disabled={state.blocked}
+              onAfterClose={() =>
+                setDialog({ action: "copy", revision: document.revision.id })
+              }
+            />
+            {!historical && (
+              <MoreMenu.Item
+                icon={Trash}
+                label={t("remove.action")}
+                disabled={state.blocked}
+                variant="danger"
+                onAfterClose={() =>
+                  setDialog({
+                    action: "remove",
+                    revision: document.revision.id,
+                  })
+                }
+              />
+            )}
+          </MoreMenu>
+        </RecordActions>
+      )}
+      {historical && document.revision.format === "pdf" && (
+        <Notice status="default">{t("revision.historical")}</Notice>
+      )}
       {state.link && state.link.status !== "opening" && (
-        <Callout kind="warning">
-          {t("link.unavailable")}{" "}
+        <Notice status="warning" title={t("link.unavailable")}>
           {state.link.status === "failed"
             ? failureText(state.link.error, t)
             : state.link.target}
-        </Callout>
-      )}
-      <PendingCommands state={state} feedback={feedback} t={t} />
-      <div
-        hidden={!archiveOpen}
-        style={archiveOpen ? { display: "contents" } : undefined}
-      >
-        {catalogError !== undefined && (
-          <Callout kind="warning">{failureText(catalogError, t)}</Callout>
-        )}
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("author.new")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content keepMounted>
-            <Disclosure.Body>
-              <CreateForm state={state} catalog={catalog?.formats} t={t} />
-            </Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("import.open")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content keepMounted>
-            <Disclosure.Body>
-              <ImportForm state={state} locale={locale} t={t} />
-            </Disclosure.Body>
-          </Disclosure.Content>
-        </Disclosure>
-        <ArchiveList
-          state={state}
-          dateTime={dateTime}
-          onOpen={openFromArchive}
-          searchFieldRef={archiveSearchField}
-          t={t}
-        />
-        <Capabilities
-          catalog={catalog}
-          limits={state.catalog?.value?.limitsJSON}
-          t={t}
-        />
-      </div>
-      {!archiveOpen && (
-        <PanelSection
-          ref={readerEntry}
-          tabIndex={-1}
-          title={
-            document ? <bdi>{document.document.title}</bdi> : t("panel.title")
-          }
-          description={
-            document &&
-            (historical
-              ? `${t(`format.${document.revision.format}`)} · ${t("revision.historical")}`
-              : t(`format.${document.revision.format}`))
-          }
-          actions={
-            document && (
-              <>
-                {historical && (
-                  <Button
-                    onClick={({ currentTarget }) =>
-                      openForReading(
-                        {
-                          id: document.document.id,
-                          revision: document.document.head,
-                        },
-                        currentTarget,
-                      )
-                    }
-                    variant="ghost"
-                    size="sm"
-                  >
-                    {t("revision.openHead")}
-                  </Button>
-                )}
-                <ViewedRevision
-                  key={document.revision.id}
-                  state={state}
-                  document={document}
-                  t={t}
-                />
-              </>
-            )
-          }
-        />
+        </Notice>
       )}
       {state.link?.status === "opening" && (
         <SkeletonText label={t("common.loading")} />
       )}
       <ArchiveReadStatus
         read={studioDocument === document ? state.read : undefined}
+        retry={state.refresh}
         t={t}
       />
       {previewFirst && preview}
@@ -334,23 +231,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
         />
       )}
       {selection && (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("history.title")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <RevisionHistory
-                state={state}
-                dateTime={dateTime}
-                t={t}
-                inspection={inspection.value}
-              />
-            </Disclosure.Body>
-          </Disclosure.Content>
+        <Disclosure summary={t("history.title")}>
+          <RevisionHistory
+            state={state}
+            dateTime={dateTime}
+            t={t}
+            inspection={inspection.value}
+          />
         </Disclosure>
       )}
       {document && (
@@ -375,7 +262,101 @@ function Workspace({ context, locale }: PluginComponentProps) {
           t={t}
         />
       )}
-    </Panel>
+    </>
+  );
+  return (
+    <RecordPanel
+      label={title}
+      header={<PanelHeader title={title} />}
+      feedback={
+        <>
+          {(!dialog || state.notice?.kind !== "error") && (
+            <Notices state={state} feedback={feedback} locale={locale} t={t} />
+          )}
+          <PendingCommands state={state} feedback={feedback} t={t} />
+        </>
+      }
+      opened={
+        state.archiveOpen
+          ? undefined
+          : {
+              id: selection?.id ?? "link",
+              view: selection?.revision,
+              row,
+              title: name,
+              backLabel: t("list.back"),
+              onBack: () => {
+                state.showArchive();
+                setRow(undefined);
+              },
+              children: reader,
+            }
+      }
+    >
+      {catalogError !== undefined && (
+        <Notice
+          status="warning"
+          action={{ label: t("common.retry"), onClick: state.refresh }}
+        >
+          {failureText(catalogError, t)}
+        </Notice>
+      )}
+      <ArchiveList
+        state={state}
+        onOpen={openFromArchive}
+        locale={locale}
+        actions={
+          <>
+            <Button
+              variant="tertiary"
+              onClick={() => setDialog({ action: "import" })}
+            >
+              <Icon glyph={Upload} size="sm" /> {t("import.open")}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => setDialog({ action: "new" })}
+            >
+              <Icon glyph={Plus} size="sm" /> {t("author.new")}
+            </Button>
+          </>
+        }
+        t={t}
+      />
+      <Capabilities
+        catalog={catalog}
+        limits={state.catalog?.value?.limitsJSON}
+        t={t}
+      />
+      <DialogPresence>
+        {dialog?.action === "new" && (
+          <CreateForm
+            state={state}
+            catalog={catalog?.formats}
+            onClose={closeDialog}
+            t={t}
+          />
+        )}
+        {dialog?.action === "import" && (
+          <ImportForm
+            state={state}
+            locale={locale}
+            onClose={closeDialog}
+            t={t}
+          />
+        )}
+        {dialog && "revision" in dialog && document && (
+          <DocumentDialog
+            action={dialog.action}
+            state={state}
+            document={document}
+            menu={menu}
+            onClose={closeDialog}
+            t={t}
+          />
+        )}
+      </DialogPresence>
+    </RecordPanel>
   );
 }
 
@@ -411,9 +392,9 @@ function ViewedRevision({
         {t("viewed.done")}
       </Checkbox>
       {error !== undefined && (
-        <Callout kind="warning">
+        <Notice status="warning">
           {t("viewed.failed")} {failureText(error, t)}
-        </Callout>
+        </Notice>
       )}
     </>
   );

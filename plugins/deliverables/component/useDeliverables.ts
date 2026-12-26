@@ -267,6 +267,12 @@ export function useDeliverables(context: WorkbenchContext) {
     historyPrevious: Boolean(history?.cursors.length),
     ...journal,
     notice,
+    dismissError: () =>
+      setNotice((previous) =>
+        previous === notice && previous?.kind === "error"
+          ? undefined
+          : previous,
+      ),
     refreshUploads: () => query(METHODS.uploads, {}),
     ...assets,
     clearSelection: navigation.clear,

@@ -18,6 +18,7 @@ import {
   PageStepper,
   PassageReader,
   passageText,
+  MoreMenu,
   RecordActions,
   RecordMeta,
   SelectionBar,
@@ -28,7 +29,7 @@ import type { Opened } from "./address";
 import { MAX_QUOTES } from "./draft";
 import type { Material, PDFSource } from "./operations";
 import { linesText, type Quote } from "./passages";
-import { CopyLinkItem, MenuItem, RecordMenu } from "./recordMenu";
+import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 import type { Task } from "./tasks";
 import type { MaterialReading } from "./useMaterial";
@@ -183,16 +184,16 @@ export function MaterialPage({
             next: t("common.nextPage"),
           }}
         />
-        <RecordMenu trigger={menu} t={t}>
+        <MoreMenu ref={menu} label={t("more")}>
           {showOriginal && (
-            <MenuItem
+            <MoreMenu.Item
               icon={FileText}
               label={t("page.original")}
               onAfterClose={() => showOriginal(menu.current!)}
             />
           )}
           {pdf && isNewest && value && (
-            <MenuItem
+            <MoreMenu.Item
               icon={Pencil}
               label={t("page.correct")}
               onAfterClose={() => correct(menu.current!)}
@@ -204,7 +205,7 @@ export function MaterialPage({
               t={t}
             />
           )}
-          <MenuItem
+          <MoreMenu.Item
             icon={Replace}
             label={t("replace")}
             onAfterClose={() =>
@@ -212,7 +213,7 @@ export function MaterialPage({
             }
           />
           {material.project && !material.pdf && (
-            <MenuItem
+            <MoreMenu.Item
               icon={Briefcase}
               label={t("move")}
               onAfterClose={() =>
@@ -220,7 +221,7 @@ export function MaterialPage({
               }
             />
           )}
-          <MenuItem
+          <MoreMenu.Item
             icon={Trash}
             label={t("common.delete")}
             variant="danger"
@@ -228,7 +229,7 @@ export function MaterialPage({
               onTask({ kind: "delete", material }, menu.current!)
             }
           />
-        </RecordMenu>
+        </MoreMenu>
       </RecordActions>
       {!isNewest && (
         <Notice

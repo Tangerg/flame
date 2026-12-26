@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { PROTOCOL, type CapabilityDescriptor } from "@flame/backend-sdk";
+import {
+  PROTOCOL,
+  type CapabilityDescriptor,
+  type Invocation,
+} from "@flame/backend-sdk";
 import { CURSOR_PATTERN } from "@flame/backend-sdk/sqlite";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 import {
@@ -14,6 +18,8 @@ import { authorSchema, reviewReportSchema } from "./evidence";
 
 import { METHODS, REVISION_OPERATIONS } from "./methods";
 export { METHODS } from "./methods";
+
+const author = authorSchema satisfies z.ZodType<Pick<Invocation, "origin">>;
 
 const stagedEdits = Object.entries(STAGED_OPERATIONS)
   .map(
@@ -101,7 +107,7 @@ const anchor = z.strictObject({
 });
 const threadMessage = z.strictObject({
   id,
-  author: authorSchema,
+  author,
   body: comment,
   createdAt: timestamp,
   // A revision the message points to, such as the one that addresses it.
@@ -133,7 +139,7 @@ const suggestionFields = z.strictObject({
   revision: id,
   note: z.string().max(FIELD_LIMITS.comment),
   operationsJSON: json,
-  author: authorSchema,
+  author,
   createdAt: timestamp,
 });
 const pendingStatus = z.literal("pending");

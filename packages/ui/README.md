@@ -184,8 +184,9 @@ offers the retry in its `Notice`.
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
 the state that needs a look; the usual state needs no word. A record without a
 name goes by the beginning of its text, cut by `shortName`. The whole row
-opens or leads somewhere. Its commands sit in one menu at its end, with a
-`danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
+opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end.
+Give each `MoreMenu.Item` a label, an icon if it helps, and `onAfterClose` when
+opening a dialog. The trigger ref takes focus back. Put a `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
 record goes. A `ListRow` that leaves with the focus in it hands the focus to the
 next record. The ref `bequeathFocus` does so for a card or a command that gives
 way to another; without records around it, the closest region with a `tabIndex`

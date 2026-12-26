@@ -5,8 +5,6 @@ import {
   Callout,
   Disclosure,
   Facts,
-  FormActions,
-  FormField,
   formatBytes,
   Metadata,
   RecordBody,
@@ -15,9 +13,7 @@ import {
   SearchField,
   Select,
   Toolbar,
-  Input,
   ListRow,
-  useCopy,
 } from "@flame/ui";
 import { type FormatCatalog, type Inspection } from "../contracts/content";
 import { METHODS } from "../contracts/methods";
@@ -202,173 +198,6 @@ function ProvenanceDisclosure({
   );
 }
 
-// A copy starts a new document from this exact revision, keeping its masters,
-// theme and styles; the source document is unaffected.
-function CopyDisclosure({
-  state,
-  document,
-  t,
-}: {
-  state: DeliverablesState;
-  document: DocumentRead;
-  t: Translate;
-}) {
-  const [title, setTitle] = useState(
-    t("copy.defaultTitle", { title: document.document.title }),
-  );
-  return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("copy.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <FormField label={t("copy.name")}>
-            <Input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </FormField>
-          <FormActions label={t("copy.action")}>
-            <Button
-              disabled={state.blocked || !title.trim()}
-              onClick={() =>
-                void state.run(
-                  METHODS.copy,
-                  {
-                    id: document.document.id,
-                    revision: document.revision.id,
-                    title: title.trim(),
-                  },
-                  (value) =>
-                    state.open({ id: value.documentId, revision: value.id }),
-                )
-              }
-              variant="ghost"
-            >
-              {t("copy.action")}
-            </Button>
-          </FormActions>
-        </Disclosure.Body>
-      </Disclosure.Content>
-    </Disclosure>
-  );
-}
-
-/** Hands a document to Project research, a PDF along with its newest rendering. */
-function CopyResearchReference({
-  installationId,
-  document: { document, revision, assessments },
-  t,
-}: {
-  installationId: string;
-  document: DocumentRead;
-  t: Translate;
-}) {
-  const render =
-    revision.format === "pdf"
-      ? assessments.find(({ kind }) => kind === "render")
-      : undefined;
-  const copy = useCopy(
-    JSON.stringify({
-      installationId,
-      id: document.id,
-      revision: revision.id,
-      render: render?.id,
-      title: document.title,
-    }),
-    t("research.copySource"),
-  );
-  return (
-    <Button variant="ghost" onClick={() => void copy()}>
-      {t("research.copySource")}
-    </Button>
-  );
-}
-
-type Removal = { id: string; revision: string };
-
-// Removal confirms against the head it was offered for; a newer head cancels it.
-function RemovalDisclosure({
-  state,
-  document,
-  current,
-  removal,
-  setRemoval,
-  t,
-}: {
-  state: DeliverablesState;
-  document: DocumentRead;
-  current: boolean;
-  removal: Removal | undefined;
-  setRemoval: (removal: Removal | undefined) => void;
-  t: Translate;
-}) {
-  return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("remove.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Metadata>{t("remove.help")}</Metadata>
-          {removal ? (
-            <RecordGroup>
-              <Callout kind="warning">
-                {t("remove.confirmation", { title: document.document.title })}
-              </Callout>
-              <FormActions label={t("remove.actions")}>
-                <Button
-                  disabled={state.blocked}
-                  onClick={() => setRemoval(undefined)}
-                  variant="ghost"
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  disabled={
-                    state.blocked || document.document.head !== removal.revision
-                  }
-                  onClick={() => {
-                    const captured = removal;
-                    void state.run(
-                      METHODS.remove,
-                      { id: captured.id, expectedRevision: captured.revision },
-                      () => state.clearSelection(captured),
-                    );
-                  }}
-                  variant="ghost"
-                >
-                  {t("remove.confirm")}
-                </Button>
-              </FormActions>
-            </RecordGroup>
-          ) : (
-            <Button
-              disabled={state.blocked || !current}
-              onClick={() =>
-                setRemoval({
-                  id: document.document.id,
-                  revision: document.revision.id,
-                })
-              }
-              variant="ghost"
-            >
-              {t("remove.action")}
-            </Button>
-          )}
-        </Disclosure.Body>
-      </Disclosure.Content>
-    </Disclosure>
-  );
-}
-
 export function Inspector({
   state,
   document,
@@ -390,11 +219,8 @@ export function Inspector({
   preview?: ReactNode;
   t: Translate;
 }) {
-  const [removal, setRemoval] = useState<Removal>();
   const [csvSheet, setCSVSheet] = useState<string>();
-  const current = document.document.head === document.revision.id;
   const provenance = document.revision.provenance;
-  const installationId = state.context.binding?.installationId;
   const sheets =
     inspection.value?.items.filter((item) => item.kind === "sheet") ?? [];
   const sheetPart = csvSheet ?? sheets[0]?.id;
@@ -482,13 +308,6 @@ export function Inspector({
                 </Button>
               </>
             )}
-            {document.document.project && installationId && (
-              <CopyResearchReference
-                installationId={installationId}
-                document={document}
-                t={t}
-              />
-            )}
           </Toolbar>
           <Metadata>{t("export.help")}</Metadata>
           {catalogError !== undefined && (
@@ -524,15 +343,6 @@ export function Inspector({
           )}
           {preview}
           <ProvenanceDisclosure provenance={provenance} t={t} />
-          <CopyDisclosure state={state} document={document} t={t} />
-          <RemovalDisclosure
-            state={state}
-            document={document}
-            current={current}
-            removal={removal}
-            setRemoval={setRemoval}
-            t={t}
-          />
         </Disclosure.Body>
       </Disclosure.Content>
     </Disclosure>

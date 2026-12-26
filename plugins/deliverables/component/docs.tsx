@@ -222,7 +222,7 @@ export function DocumentStudio({
   };
 
   return (
-    <PanelSection title={t("docs.title")} description={t("docs.help")}>
+    <PanelSection aria-label={t("docs.title")}>
       <RevisionNotices
         t={t}
         live={live}
