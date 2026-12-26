@@ -103,7 +103,6 @@ func registerValueConstraints(s *Shapes) {
 	registerProviderValues(s)
 	registerModelValues(s)
 	registerToolValues(s)
-	registerAuthoringContextValues(s)
 	registerGoalValues(s)
 	registerRuntimeValues(s)
 }

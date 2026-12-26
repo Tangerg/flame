@@ -857,7 +857,6 @@
   "rpcError.run_waiting": "保留中のリクエストに対応してから送信してください。",
   "rpcError.run_finished": "その実行はすでに終了しています。",
   "rpcError.session_busy": "セッションは実行中です — 現在の実行が終わるまで待ってください。",
-  "rpcError.prompt_source_too_large": "指示ファイルがサイズまたは数の上限を超えています。内容を短くするかファイル数を減らして、再試行してください。",
   "rpcError.binding_locked": "このセッションには作業があります。ワークスペース、プロジェクト、隔離設定を変更するには新しいセッションを開始してください。",
   "rpcError.binding_invalid": "セッションのワークスペースとプロジェクトを確認してください。",
   "rpcError.isolation_unavailable": "この Runtime は指定された隔離環境を提供できません。",

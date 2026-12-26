@@ -151,7 +151,7 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 }
 
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
-	ctx = executionctx.WithRun(runExecutionContext(ctx, o.session.scope, o.start), call.runID)
+	ctx = executionctx.WithRun(runExecutionContext(ctx, o.start), call.runID)
 	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.member.MemberID))
 	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
 }
@@ -326,8 +326,7 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	result, err := hookToolOutput(output)
 	if err == nil {
 		err = o.hooks.AfterToolUse(hookCtx, InteractionToolHookInput{
-			SessionID: o.start.SessionID, CWD: o.start.CWD, WorkspaceCWD: o.start.WorkspaceCWD,
-			ToolName: name, Arguments: arguments, Result: result, FailureKind: failureKind,
+			ExecutionScope: o.start.ExecutionScope, ToolName: name, Arguments: arguments, Result: result, FailureKind: failureKind,
 		})
 	}
 	if err != nil {

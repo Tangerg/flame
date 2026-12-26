@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -18,11 +21,17 @@ import (
 
 func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) {
 	const newPrompt = "Review new evidence with the read-only workspace profile."
-	const selectedInstructions = "Use the selected workspace's review guide."
-	const siblingInstructions = "Use the sibling workspace's release guide."
+	cfg := testRuntimeConfig(t)
+	parent := testsupport.Must(filesystem.CanonicalDirectory(cfg.defaultWorkspacePath))
+	for _, name := range []string{"review ", "review"} {
+		if err := os.Mkdir(filepath.Join(parent, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.defaultWorkspacePath = filepath.Join(parent, "review ")
 	checkWorkspaceTools := func(request *chat.Request, coding, shell bool) error {
-		if !requestContainsText(request, selectedInstructions) || requestContainsText(request, siblingInstructions) {
-			return fmt.Errorf("request did not retain the selected workspace instructions")
+		if !requestContainsText(request, "\nWorking directory: "+cfg.defaultWorkspacePath+"\n") {
+			return errors.New("the Run works in another directory")
 		}
 		for _, name := range []builtin.Name{builtin.Read, builtin.Glob, builtin.Grep} {
 			if !hasToolDefinition(request.Tools, string(name)) {
@@ -41,17 +50,6 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		}
 		return nil
 	}
-	cfg := testRuntimeConfig(t)
-	for _, source := range []struct{ name, instructions string }{{"review ", selectedInstructions}, {"review", siblingInstructions}} {
-		dir := filepath.Join(cfg.defaultWorkspacePath, source.name)
-		if err := os.Mkdir(dir, 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(source.instructions), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cfg.defaultWorkspacePath = filepath.Join(cfg.defaultWorkspacePath, "review ")
 	useModel := func(call chat.ModelFunc) {
 		client, err := chatclient.New(delegateRestartModel{call})
 		if err != nil {

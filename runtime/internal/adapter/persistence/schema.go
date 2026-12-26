@@ -61,7 +61,7 @@ func currentSchema() []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_project_background_recent
 			ON project_background_runs (project_id, admitted_at DESC, run_id DESC)`,
-		`CREATE TABLE IF NOT EXISTS plugin_initialization (id INTEGER PRIMARY KEY CHECK (id = 1))`,
+		`CREATE TABLE IF NOT EXISTS plugin_distribution_packages (name TEXT PRIMARY KEY CHECK (name <> ''))`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS projects (
 			id           TEXT    PRIMARY KEY,
 			name         TEXT    NOT NULL CHECK (name <> ''),

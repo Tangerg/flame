@@ -1594,9 +1594,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       writeFile(join(workspaceRoot, "nested", "bravo.txt"), "workspace-side-api-marker\n"),
       writeFile(join(workspaceRoot, ".gitignore"), "ignored.log\n"),
       writeFile(join(workspaceRoot, "ignored.log"), "ignored marker\n"),
-      writeFile(join(repositoryRoot, "AGENTS.md"), "project-root instructions\n"),
-      writeFile(join(workspaceRoot, ".flame", "AGENTS.md"), "workspace instructions\n"),
-      writeFile(join(fixture.runtimeHome, ".flame", "AGENTS.md"), "home instructions\n"),
+      writeFile(join(repositoryRoot, "packages", "outside.txt"), "outside\n"),
       writeFile(
         join(fixture.runtimeHome, ".flame", "hooks.json"),
         JSON.stringify({ hooks: [{ event: "SessionStart", inject: "global hook context" }] }),
@@ -1691,19 +1689,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(files.list({ ...plain, directory: "escape" })).rejects.toSatisfy(
       (error: unknown) => error instanceof RpcError && error.data.code === "path_forbidden",
     );
-    await expect(files.read({ workspaceId, path: "../AGENTS.md", mode: "text" })).rejects.toSatisfy(
+    await expect(
+      files.read({ workspaceId, path: "../outside.txt", mode: "text" }),
+    ).rejects.toSatisfy(
       (error: unknown) => error instanceof RpcError && error.data.code === "path_forbidden",
     );
 
-    const guidance = await fixture.client.guidance
-      .list({ workspaceId, limit: 1 })
-      .autoPagingToArray();
-    expect(guidance.map((doc) => doc.scope)).toEqual(["home", "repositoryRoot", "cwd"]);
-    for (const doc of guidance)
-      expect(doc).toMatchObject({
-        version: expect.any(String),
-        rootId: expect.any(String),
-      });
     const untrusted = await fixture.client.hooks.list({ workspaceId });
     expect(untrusted).toMatchObject({
       root: { id: repository.root.id, hostPath: canonicalRepository },
@@ -1796,34 +1787,5 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(fixture.client.hooks.list({ workspaceId })).resolves.toMatchObject({
       trusted: false,
     });
-    const sources = await fixture.client.guidance.list({ workspaceId }).autoPagingToArray();
-    const first = await fixture.client.guidance.list({ workspaceId, limit: 1 });
-    if (!first.next) throw new Error("the workspace has no instruction cascade");
-    expect(first.items).toEqual(sources.slice(0, 1));
-    await writeFile(join(workspaceRoot, ".flame", "AGENTS.md"), "updated workspace instructions\n");
-    const rest = await fixture.client.guidance
-      .list({ workspaceId, cursor: first.next })
-      .autoPagingToArray();
-    expect(rest.map(({ path }) => path)).toEqual(sources.slice(1).map(({ path }) => path));
-    expect(rest.at(-1)?.version).not.toEqual(sources.at(-1)?.version);
-    await writeFile(join(workspaceRoot, ".flame", "AGENTS.md"), "a".repeat(32 * 1024));
-    const tooLong = { data: { code: "prompt_source_too_large" } };
-    await expect(fixture.client.guidance.list({ workspaceId })).rejects.toMatchObject(tooLong);
-    await expect(
-      fixture.client.runs.start({
-        target: {
-          kind: "new",
-          opening: {
-            workspaceId,
-            model: {
-              provider: "openai-compatible",
-              model: "e2e-model",
-              reasoningEffort: "medium",
-            },
-          },
-        },
-        input: [{ kind: "text", text: "Hello." }],
-      }),
-    ).rejects.toMatchObject(tooLong);
   }, 30_000);
 });

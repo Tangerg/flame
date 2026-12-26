@@ -103,8 +103,6 @@ import type {
   GetDiffRequest,
   Hooks,
   SetHookTrustRequest,
-  ListGuidanceRequest,
-  Guidance,
   DiscoverResponse,
   GetModelRoleRequest,
   Rule,
@@ -420,9 +418,6 @@ export interface Methods {
   hooks: {
     list: (request: WorkspaceRequest, signal?: AbortSignal) => Promise<Hooks>;
     setTrust: (request: SetHookTrustRequest) => MutationPromise<Hooks>;
-  };
-  guidance: {
-    list: (request: ListGuidanceRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Guidance>>;
   };
   skills: {
     discover: (query: DiscoverSkillsRequest, signal?: AbortSignal) => AutoPagingPromise<Discovered>;
@@ -804,9 +799,6 @@ export function createMethods(
     hooks: {
       list: (request, signal) => call("hooks.list", request, { signal }),
       setTrust: (request) => call("hooks.setTrust", request),
-    },
-    guidance: {
-      list: (request, signal) => call("guidance.list", request, { signal }),
     },
     skills: {
       discover: (q, signal) => call("skills.discover", q, { signal }),

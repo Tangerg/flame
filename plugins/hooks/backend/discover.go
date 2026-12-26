@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
+	"github.com/Tangerg/flame/sdk/go/repository"
 
 	"github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -32,7 +32,11 @@ func discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, e
 		}
 	}
 	if input.IncludeRepository {
-		for _, dir := range projectChain(filepath.Clean(input.CWD), filepath.Clean(input.RepositoryRoot)) {
+		directories, err := repository.Descent(input.RepositoryRoot, input.CWD)
+		if err != nil {
+			return nil, err
+		}
+		for _, dir := range directories {
 			if err := cascade.add(ctx, filepath.Join(dir, hook.ConfigurationPath), hook.ScopeRepository); err != nil {
 				return nil, err
 			}
@@ -74,16 +78,6 @@ func (c *hookCascade) add(ctx context.Context, path string, scope hook.Scope) er
 		c.hooks = append(c.hooks, rule)
 	}
 	return nil
-}
-
-func projectChain(cwd, root string) []string {
-	chain := []string{cwd}
-	for dir := cwd; dir != root; {
-		dir = filepath.Dir(dir)
-		chain = append(chain, dir)
-	}
-	slices.Reverse(chain)
-	return chain
 }
 
 type hooksFile struct {

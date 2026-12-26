@@ -26,7 +26,6 @@ type interactionSession struct {
 	toolResults    originalToolResults
 	ref            runs.ExecutorRef
 	rootID         scoperun.ProcessID
-	scope          runs.ExecutionScope
 	deployment     scoperun.Program[scoperun.Payload, scoperun.Payload]
 	input          scoperun.Payload
 	engine         *scoperun.Runtime
@@ -124,7 +123,7 @@ func (i *InteractionExecutor) newSession(
 		steerAdmissions: keylock.NewSet(),
 		executionTrees:  config.ExecutionTrees,
 		toolResults:     config.OriginalToolResults,
-		ref:             ref, scope: rootExecutionScope(start), lifetime: newInteractionLifetime(i.lifetime),
+		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
 		rootID: interactionStartID(start.SessionID, start.RunID).Root(),
 		state: interactionState{
 			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),

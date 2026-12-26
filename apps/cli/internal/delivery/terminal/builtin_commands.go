@@ -84,7 +84,6 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tools", Title: "See the tools and where they come from", Arguments: extensions.Optional("[name|source]")}, Run: func(a *app, name string) error { a.screens.tools.ShowTools(name); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "tool", Title: "Enable, disable, allow or deny a tool", Arguments: extensions.Required("<name> <enable|disable|allow|deny>")}, Run: func(a *app, args string) error { return a.screens.tools.ConfigureTool(args) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: diagnosticCommand, Title: "Run a diagnostic tool yourself", Arguments: extensions.Required("<name> [json-object]")}, Run: func(a *app, argument string) error { return a.screens.tools.InvokeDiagnosticTool(argument) }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "agent-docs", Title: "See which AGENTS.md files apply"}, Run: func(a *app, _ string) error { a.screens.authoringContext.ShowAgentDocuments(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "status", Title: "See errors, model and approvals"}, Run: func(a *app, _ string) error {
 				a.screens.options.ShowRuntimeStatus(a.runs.conversation().Outcome())
 				return nil

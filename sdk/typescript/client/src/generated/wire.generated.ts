@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45";
+export const PROTOCOL_VERSION = "flame.rpc.011259f34aa2eafe92336fad51652c770b8dccff76181c49e02fa1dd49287c25";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -239,7 +239,6 @@ export const PROBLEM_CODES = {
   "policy_invalid": -32010,
   "preview_changed": -32004,
   "preview_expired": -32004,
-  "prompt_source_too_large": -32010,
   "proposal_changed": -32010,
   "quota_exceeded": -32006,
   "range_invalid": -32010,
@@ -366,7 +365,6 @@ export const PROBLEM_RECOVERY = {
   "policy_invalid": "fix",
   "preview_changed": "refresh",
   "preview_expired": "refresh",
-  "prompt_source_too_large": "fix",
   "proposal_changed": "refresh",
   "quota_exceeded": "wait",
   "range_invalid": "fix",
@@ -1338,15 +1336,6 @@ export interface GoalUsage {
   unknown: number;
 }
 
-export interface Guidance {
-  path: string;
-  rootId: string;
-  scope: GuidanceScope;
-  version: string;
-}
-
-export type GuidanceScope = "cwd" | "repositoryRoot" | "home";
-
 export interface HTTPProblem {
   failure: FailureData;
   requestId: string;
@@ -1537,12 +1526,6 @@ export interface ListFilesRequest {
   nameQuery?: string;
   recursive?: boolean;
   revision?: string;
-  workspaceId: string;
-}
-
-export interface ListGuidanceRequest {
-  cursor?: string;
-  limit?: number;
   workspaceId: string;
 }
 
@@ -1980,8 +1963,6 @@ export type PageOfExecutable = Page<Executable>;
 export type PageOfFileChange = Page<FileChange>;
 
 export type PageOfFileEntry = Page<FileEntry>;
-
-export type PageOfGuidance = Page<Guidance>;
 
 export type PageOfItem = Page<Item>;
 
@@ -3795,7 +3776,6 @@ export const WIRE_ENUMS = {
   GoalEndCause: ["fulfilled", "revised", "cleared"],
   GoalReasonCode: ["stoppedByUser", "pursuitInterrupted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"],
   GoalStatus: ["active", "paused", "blocked", "completing"],
-  GuidanceScope: ["cwd", "repositoryRoot", "home"],
   HistoryKind: ["fork", "rollback"],
   HookEvent: ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "PreCompact", "Stop", "Notification"],
   HookScope: ["global", "repository"],

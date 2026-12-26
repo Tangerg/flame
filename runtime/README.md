@@ -85,10 +85,10 @@ executable. See [distribution lookup](../packages/local-runtime/README.md).
 The [plugin preset](../plugins/README.md#build-a-distribution) supplies initial
 enablement, provider choices, distribution instructions, workspace Tool policy
 and native adapters. Runtime preflights the preset before exposing operations.
-Interrupted initialization reuses its admitted installation identities. The
-preset seeds installation and role choices once. A later startup never
-restores a removed installation or reapplies enablement or provider defaults.
-New packages in a later bundle are available through `plugins.catalog`.
+A home receives every package once, with the enablement and the roles that the
+preset gives it, also a package that a later build adds. The next start finishes
+an interrupted one. Runtime never restores a removed installation. A role that
+was decided before keeps its decision, also the one to choose nobody.
 
 A seeded installation has `management: "distribution"`. After recovery,
 before admitting new work, Runtime compares that installation with its
@@ -474,7 +474,7 @@ Pass `previews: false` to omit them.
 Mutable catalog cursors retain the first page's ordered range of IDs. Each
 continuation rechecks membership, visibility and current values. Follow
 `next` even on an empty page. IDs sort in ascending order unless the
-catalog has its own ordering. Guidance files follow the admitted cascade. A trajectory
+catalog has its own ordering. A trajectory
 cursor keeps the original evidence snapshot for its history.
 
 `runtime.watch` invalidates catalog topics separately. Subscribe before
@@ -741,9 +741,11 @@ remain in history.
 
 ### Instructions and installed packages
 
-Agent guidance includes the complete admitted `AGENTS.md` cascade under its
-repository or configured home. A rendered cascade over 32 KiB fails preparation
-with `prompt_source_too_large`. Shorten its source files before retrying.
+A Run keeps the instructions it started with. They come from the distribution,
+the Project, the environment and every plugin that contributes standing text to
+`flame.run-context.v2`, such as [AGENTS.md documents](../plugins/agentdocs/README.md).
+When a contributor refuses, no Run starts and the user reads its reason
+(`plugin_refused`).
 
 `skills.library` reads the host-managed files. Their IDs identify a name
 in a captured library. `skills.setState` requires the current content and

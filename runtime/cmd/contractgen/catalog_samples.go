@@ -83,7 +83,6 @@ func contractSamples() []contractSample {
 		{"skill.json", reflect.TypeFor[protocol.Skill]()},
 		{"managedSkill.json", reflect.TypeFor[protocol.ManagedSkill]()},
 		{"skillProposal.json", reflect.TypeFor[protocol.SkillProposal]()},
-		{"guidance.json", reflect.TypeFor[protocol.Guidance]()},
 		{"mcpAuthorization.json", reflect.TypeFor[protocol.MCPAuthorization]()},
 		{"mcpServer.json", reflect.TypeFor[protocol.MCPServer]()},
 		{"method.hooks.list.resp.json", reflect.TypeFor[protocol.Hooks]()},

@@ -132,7 +132,6 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrPluginInUse, rpcDomain, RecoverLookup),
 	declaredProblem(ErrPluginRefused, rpcDomain, RecoverReview),
 	declaredProblem(ErrPolicyInvalid, rpcDomain, RecoverFix),
-	declaredProblem(ErrPromptSourceTooLarge, rpcDomain, RecoverFix),
 	declaredProblem(ErrProposalChanged, rpcDomain, RecoverRefresh),
 	declaredProblem(ErrRangeInvalid, rpcDomain, RecoverFix),
 	declaredProblem(ErrRealmInvalid, rpcDomain, RecoverReauthorize),

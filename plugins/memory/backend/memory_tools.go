@@ -128,11 +128,11 @@ func buildMemoryTools(t memoryTools, db framesqlite.Database) ([]pluginsdk.Tool,
 }
 
 func toolLocation(ctx context.Context) (coordination.Location, error) {
-	scope, err := pluginsdk.ToolContextFromContext(ctx)
+	execution, err := pluginsdk.ExecutionFrom(ctx)
 	if err != nil {
 		return coordination.Location{}, coordination.ErrWorkspaceUnavailable.Wrap(err)
 	}
-	return coordination.Location{CWD: scope.Workspace, Project: scope.Project}, nil
+	return coordination.Location{CWD: execution.Workspace, Project: execution.Project}, nil
 }
 
 func (t memoryTools) list(ctx context.Context, input listMemoryArgs) (memoryPage, error) {

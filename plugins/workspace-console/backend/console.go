@@ -473,11 +473,11 @@ func (c *console) inspect(ctx context.Context, kind, reference string) (observat
 	if !found || invocation.Origin != extension.Model {
 		return observation{}, unavailable
 	}
-	captured, err := pluginsdk.ToolContextFromContext(ctx)
+	execution, err := pluginsdk.ExecutionFrom(ctx)
 	if err != nil {
 		return observation{}, unavailable
 	}
-	folder, err := os.Stat(captured.CWD)
+	folder, err := os.Stat(execution.CWD)
 	if err != nil {
 		return observation{}, unavailable
 	}
@@ -487,7 +487,7 @@ func (c *console) inspect(ctx context.Context, kind, reference string) (observat
 		v = nil
 	}
 	c.mu.Unlock()
-	if v == nil || v.lifetime.Err() != nil || v.kind != kind || v.session != captured.SessionID || v.project != captured.Project || !os.SameFile(v.folder, folder) {
+	if v == nil || v.lifetime.Err() != nil || v.kind != kind || v.session != execution.SessionID || v.project != execution.Project || !os.SameFile(v.folder, folder) {
 		return observation{}, unavailable
 	}
 	result, err := v.surface.observe(ctx)

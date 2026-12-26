@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 )
 
 func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, plan workspaceapp.DirectoryListPlan) (_ workspaceapp.DirectoryPage, err error) {
@@ -92,7 +93,7 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 			break
 		}
 		result.ScannedEntries++
-		if child.name == git.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name] || len(glob) > 0 && !glob.matches(child.name) || !plan.NameQuery.Matches(child.name) {
+		if child.name == repository.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name] || len(glob) > 0 && !glob.matches(child.name) || !plan.NameQuery.Matches(child.name) {
 			result.ExcludedEntries++
 			continue
 		}
@@ -160,7 +161,7 @@ func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory
 			return nil, fmt.Errorf("read directory page: %w", err)
 		}
 		for _, entry := range entries {
-			if entry.Name() != git.MetadataDirectory {
+			if entry.Name() != repository.MetadataDirectory {
 				// A child can be rewritten without updating its parent directory timestamp.
 				name := path.Join(scope.logical, entry.Name())
 				found, exists, err := scope.find(name)

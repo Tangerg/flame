@@ -249,7 +249,7 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[
 		if _, attempted := attempts[callID]; attempted {
 			continue
 		}
-		_, published, err := i.executionTrees.PublishedResult(ctx, i.scope.SessionID, callID)
+		_, published, err := i.executionTrees.PublishedResult(ctx, i.start.SessionID, callID)
 		if err != nil {
 			return err
 		}

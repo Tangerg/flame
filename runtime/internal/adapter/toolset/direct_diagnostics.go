@@ -107,30 +107,11 @@ func directPath(root, path string) (string, error) {
 			return "", fmt.Errorf("%w: %w", workspaceapp.ErrPathOutsideRoot, err)
 		}
 	}
-	// Resolve both values first. On macOS, temporary directories commonly have
-	// a lexical /var/... spelling but a physical /private/var/... spelling;
-	// comparing only a resolved target to an unresolved root would reject an
-	// in-root file (or make the policy platform-dependent).
-	resolvedRoot, err := filesystem.ResolvePath("", root)
+	physical, err := filesystem.ResolveInside(root, path)
 	if err != nil {
-		return "", fmt.Errorf("%w: resolve root %q: %w", workspaceapp.ErrPathOutsideRoot, root, err)
+		return "", fmt.Errorf("%w: %w", workspaceapp.ErrPathOutsideRoot, err)
 	}
-	resolved, err := filesystem.ResolvePath(resolvedRoot, path)
-	if err != nil {
-		return "", fmt.Errorf("%w: resolve %q: %w", workspaceapp.ErrPathOutsideRoot, path, err)
-	}
-	inside, err := filesystem.ContainsPath(resolvedRoot, resolved)
-	if err != nil {
-		return "", fmt.Errorf("%w: compare %q: %w", workspaceapp.ErrPathOutsideRoot, path, err)
-	}
-	if !inside {
-		return "", fmt.Errorf("%w: %q", workspaceapp.ErrPathOutsideRoot, path)
-	}
-	relative, err := filepath.Rel(resolvedRoot, resolved)
-	if err != nil {
-		return "", fmt.Errorf("%w: %q: %w", workspaceapp.ErrPathOutsideRoot, path, err)
-	}
-	return relative, nil
+	return physical.Relative, nil
 }
 
 func directResult(output toolcontract.Output) (tool.Result, error) {

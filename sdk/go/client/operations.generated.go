@@ -217,9 +217,6 @@ func (r *Client) SetSkillState(ctx context.Context, request protocol.SetSkillSta
 func (r *Client) ReviewSkill(ctx context.Context, request protocol.ReviewSkillRequest, options protocol.CommandOptions) (*protocol.Publication, error) {
 	return r.invoke[protocol.ReviewSkillRequest, *protocol.Publication](ctx, "skills.review", request, options)
 }
-func (r *Client) ListGuidance(ctx context.Context, request protocol.ListGuidanceRequest) (*protocol.Page[protocol.Guidance], error) {
-	return r.invoke[protocol.ListGuidanceRequest, *protocol.Page[protocol.Guidance]](ctx, "guidance.list", request, protocol.CommandOptions{})
-}
 func (r *Client) ListExecutables(ctx context.Context, request protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
 	return r.invoke[protocol.PageQuery, *protocol.Page[protocol.Executable]](ctx, "host.executables", request, protocol.CommandOptions{})
 }

@@ -10,10 +10,10 @@ import (
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
+	"github.com/Tangerg/flame/sdk/go/repository"
 
 	"github.com/samber/lo"
 )
@@ -164,15 +164,14 @@ func sourceVersion(root, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	canonical, err := filepath.EvalSymlinks(path)
+	source, err := filesystem.ResolveInside(root, path)
+	if errors.Is(err, filesystem.ErrOutside) {
+		return "", apphooks.ErrNoAuthority
+	}
 	if err != nil {
 		return "", err
 	}
-	relative, err := filepath.Rel(root, canonical)
-	if err != nil || !filepath.IsLocal(relative) {
-		return "", apphooks.ErrNoAuthority
-	}
-	file, err := filesystem.At(canonical).Expect(found).Open(hook.MaxConfigurationFileBytes)
+	file, err := filesystem.At(source.Path()).Expect(found).Open(hook.MaxConfigurationFileBytes)
 	if err != nil {
 		return "", err
 	}
@@ -181,5 +180,5 @@ func sourceVersion(root, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%q:%s:%d:%d", canonical, id, file.Info().ModTime().UnixNano(), file.Info().Size()), nil
+	return fmt.Sprintf("%q:%s:%d:%d", source.Path(), id, file.Info().ModTime().UnixNano(), file.Info().Size()), nil
 }

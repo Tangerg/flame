@@ -38,7 +38,7 @@ func (m MethodMeta) serves(ctx context.Context) bool {
 		served = backend
 	case HostOpenRealm, HostAcquire, HostSeal, PluginsInstall, PluginsStage, PluginsSelect, PluginsSetManagement, PluginsSetReleaseTracking, PluginsConfigure, PluginsSetEnablement, PluginsUninstall, PluginsRetention, BackendsRestart, BindingsChoose, BindingsCompose:
 		served = !backend && !component
-	case SessionsAcknowledgeEffects, feedbackCreate, guidanceList, hooksList, hooksSetTrust, hostExecutables, mcpServersTest, providersTest,
+	case SessionsAcknowledgeEffects, feedbackCreate, hooksList, hooksSetTrust, hostExecutables, mcpServersTest, providersTest,
 		SkillsDiscoveredGet, SkillsDiscoveredList, SkillsLibraryList, SkillsProposalsList, SkillsReview, SkillsSetState:
 		served = !backend
 	}

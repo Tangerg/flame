@@ -10,8 +10,8 @@ import (
 
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
-	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 )
 
 const (
@@ -125,7 +125,7 @@ func (r taskRecord) registrationAt(path string) (*taskRegistration, error) {
 	}
 	// Git retains this backlink when the checkout disappears.
 	link := strings.TrimSuffix(string(backlink), "\n")
-	if filepath.Base(link) != git.MetadataDirectory {
+	if filepath.Base(link) != repository.MetadataDirectory {
 		return nil, errors.New("workspace: invalid task Git registration backlink")
 	}
 	if !filepath.IsAbs(link) {

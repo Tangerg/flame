@@ -155,12 +155,12 @@ func (l *library) operations(contracts rpc.Contracts) ([]frame.Implementation, e
 // The model reads only the documents of the Project its Run captured.
 func projectTool[P, R any](config pluginsdk.ToolConfig, read func(ctx context.Context, project string, input P) (R, error)) (pluginsdk.Tool, error) {
 	return pluginsdk.NewQueryTool(config, func(ctx context.Context, input P) (R, error) {
-		captured, err := pluginsdk.ToolContextFromContext(ctx)
+		execution, err := pluginsdk.ExecutionFrom(ctx)
 		if err != nil {
 			var zero R
 			return zero, err
 		}
-		result, err := read(ctx, captured.Project, input)
+		result, err := read(ctx, execution.Project, input)
 		return result, pluginsdk.Refuse(err, classify)
 	})
 }

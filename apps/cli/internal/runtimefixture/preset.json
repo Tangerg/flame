@@ -1,5 +1,6 @@
 {
   "packages": {
+    "agentdocs": true,
     "feedback": true,
     "filewatch": true,
     "hooks": true,

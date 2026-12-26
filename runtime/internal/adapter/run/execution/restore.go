@@ -67,7 +67,7 @@ func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState
 }
 
 func (i *interactionSession) recoverTree() error {
-	process, err := i.engine.Recover(runExecutionContext(i.lifetime.execution, i.scope, i.start), i.deployment, i.rootID)
+	process, err := i.engine.Recover(runExecutionContext(i.lifetime.execution, i.start), i.deployment, i.rootID)
 	if err != nil {
 		return fmt.Errorf("execution: recover acknowledged Interaction tree: %w", err)
 	}

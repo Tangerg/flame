@@ -5,11 +5,12 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -19,7 +20,7 @@ import (
 // ContributeRunContext asks every enabled contributor at the same time. One that
 // cannot answer keeps the Run from starting, because only the plugin knows
 // whether the model may work without its text.
-func (c *CommandCalls) ContributeRunContext(ctx context.Context, started session.Session, message string) ([]execution.PluginContext, error) {
+func (c *CommandCalls) ContributeRunContext(ctx context.Context, scope runs.ExecutionScope, message string) ([]execution.PluginContext, error) {
 	contract, err := pluginsdk.RunContextContract()
 	if err != nil {
 		return nil, err
@@ -32,11 +33,9 @@ func (c *CommandCalls) ContributeRunContext(ctx context.Context, started session
 	if err != nil {
 		return nil, err
 	}
-	request := pluginsdk.RunContextRequest{
-		SessionID: started.ID().String(), Workspace: started.Workspace().Path(), Project: started.Project().String(), Message: message,
-	}
+	request := pluginsdk.RunContextRequest{Execution: backend.Execution(scope), Message: message}
 	contributed := make([]execution.PluginContext, len(contributors))
-	asking, asked := errgroup.WithContext(executionctx.WithSessionScope(ctx, started.ID(), request.Workspace))
+	asking, asked := errgroup.WithContext(executionctx.WithRunScope(ctx, scope, run.Capabilities{}))
 	for index, contributor := range contributors {
 		asking.Go(func() error {
 			text, err := c.askContributor(asked, contributor, method, request)

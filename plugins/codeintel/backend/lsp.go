@@ -133,11 +133,11 @@ func (l *lspRunner) query(ctx context.Context, in lspInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	captured, err := pluginsdk.ToolContextFromContext(ctx)
+	execution, err := pluginsdk.ExecutionFrom(ctx)
 	if err != nil {
 		return "", err
 	}
-	root := captured.CWD
+	root := execution.CWD
 	switch query.operation {
 	case LSPDefinition:
 		return l.analyzer.Definition(ctx, root, query.path, query.position.line, query.position.character)

@@ -236,7 +236,7 @@ func wireRunStartErr(err error) error {
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrCommandKeyConflict):
 		return protocol.NewFailure(protocol.ErrKeyConflict, errIdempotencyRebound.Error(), err)
-	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge), errors.Is(err, workspaceapp.ErrCWDUnavailable):
+	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
 		return wireWorkspaceError(err)
 	case flamemodel.IsInvalid(err),
 		errors.Is(err, runs.ErrInvalidRunOptions),

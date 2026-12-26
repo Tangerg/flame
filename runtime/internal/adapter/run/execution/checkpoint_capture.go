@@ -19,7 +19,7 @@ func (i *interactionSession) executorCheckpoint(
 	}
 	checkpoint := runs.ExecutorCheckpoint{
 		Plugins:      i.pluginReleases(),
-		RootMemberID: inspection.Root.String(), SessionID: i.scope.SessionID,
+		RootMemberID: inspection.Root.String(), SessionID: i.start.SessionID,
 		Payload: payload, BuildID: i.buildID.String(),
 	}
 	if err := checkpoint.Validate(); err != nil {

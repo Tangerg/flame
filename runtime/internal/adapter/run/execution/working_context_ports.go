@@ -3,8 +3,8 @@ package execution
 import (
 	"context"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -35,5 +35,5 @@ type PluginContext struct {
 }
 
 type runContextPlugins interface {
-	ContributeRunContext(ctx context.Context, session session.Session, message string) ([]PluginContext, error)
+	ContributeRunContext(ctx context.Context, scope runs.ExecutionScope, message string) ([]PluginContext, error)
 }

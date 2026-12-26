@@ -70,7 +70,6 @@ export const WIRE_SAMPLES: readonly WireSample[] = [
   { file: "skill.json", shape: "Skill" },
   { file: "managedSkill.json", shape: "ManagedSkill" },
   { file: "skillProposal.json", shape: "SkillProposal" },
-  { file: "guidance.json", shape: "Guidance" },
   { file: "mcpAuthorization.json", shape: "MCPAuthorization" },
   { file: "mcpServer.json", shape: "MCPServer" },
   { file: "method.hooks.list.resp.json", shape: "Hooks" },

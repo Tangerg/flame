@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -23,7 +23,7 @@ type workflowOffers struct {
 
 type Capture struct {
 	ScriptEngine extension.ContributionSource `json:"scriptEngine,omitzero"`
-	Skills       promptsource.SkillSelection  `json:"skills,omitempty"`
+	Skills       skillcatalog.Selection       `json:"skills,omitempty"`
 	// Tools are those of plugins and MCP servers, in the order of their
 	// references.
 	Tools     []tool.Identity `json:"tools,omitempty"`

@@ -22,8 +22,6 @@ func workspaceFailure(err error) (error, bool) {
 	switch {
 	case err == nil:
 		return nil, false
-	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge):
-		return protocol.NewFailure(protocol.ErrPromptSourceTooLarge, "AGENTS.md instructions exceed the supported document or complete guidance budget; shorten the source documents before retrying", err), true
 	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
 		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, folderProblem(err), err), true
 	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):

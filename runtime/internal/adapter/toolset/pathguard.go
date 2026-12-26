@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/flame/sdk/go/repository"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
 // Mutating Git metadata (a hook, the config) is a remote-code-execution vector,
 // so it stays read-only regardless of approval mode.
-var protectedDirs = []string{git.MetadataDirectory}
+var protectedDirs = []string{repository.MetadataDirectory}
 
 func withPathGuard(inner toolcontract.Tool, root *filesystemRoot) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {

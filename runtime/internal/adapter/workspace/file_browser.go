@@ -81,11 +81,6 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.FileReadResult{}, cause
 	}
-	canonicalRoot := root.Path()
-	path := input.Path
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(canonicalRoot, path)
-	}
 	rootHandle, err := openBoundRoot(root)
 	if err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: open read root: %w", err)
@@ -93,18 +88,14 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	defer func() {
 		err = errors.Join(err, rootHandle.Close())
 	}()
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: resolve read file %q: %w", path, err)
-	}
-	relative, err := filepath.Rel(canonicalRoot, resolved)
-	if err != nil {
-		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: relativize read file %q: %w", path, err)
-	}
-	if !filepath.IsLocal(relative) || insideGitMetadata(filepath.ToSlash(relative)) {
+	selected, err := filesystem.ResolveInside(root.Path(), input.Path)
+	if errors.Is(err, filesystem.ErrOutside) || insideGitMetadata(filepath.ToSlash(selected.Relative)) {
 		return workspaceapp.FileReadResult{}, workspaceapp.ErrPathOutsideRoot
 	}
-	file, err := filesystem.In(rootHandle, relative).Open(workspaceapp.MaxFileReadSourceBytes)
+	if err != nil {
+		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: resolve read file %q: %w", input.Path, err)
+	}
+	file, err := filesystem.In(rootHandle, selected.Relative).Open(workspaceapp.MaxFileReadSourceBytes)
 	if err != nil {
 		return workspaceapp.FileReadResult{}, openFailure(err)
 	}
@@ -112,7 +103,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 		err = errors.Join(err, file.Close())
 	}()
 
-	name := filepath.ToSlash(relative)
+	name := filepath.ToSlash(selected.Relative)
 	version := fileVersion(name, file.Info())
 	if input.Version != "" && input.Version != version {
 		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
@@ -141,8 +132,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	if err := file.Verify(); err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
 	}
-	verified, err := filepath.EvalSymlinks(path)
-	if err != nil || verified != resolved {
+	if current, err := filesystem.ResolveInside(root.Path(), input.Path); err != nil || current != selected {
 		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
 	}
 	return result, nil

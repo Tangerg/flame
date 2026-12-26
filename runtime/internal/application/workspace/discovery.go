@@ -20,7 +20,6 @@ type Discovery struct {
 	scope       *Scope
 	sessions    workspaceCatalog
 	locations   workspaceLocations
-	agentDocs   agentDocFinder
 }
 
 type workspaceCatalog interface {
@@ -40,7 +39,7 @@ type workspaceLocations interface {
 	Bind(path string) (session.Workspace, error)
 }
 
-func NewDiscovery(scope *Scope, sessions workspaceCatalog, locations workspaceLocations, agentDocs agentDocFinder) (*Discovery, error) {
+func NewDiscovery(scope *Scope, sessions workspaceCatalog, locations workspaceLocations) (*Discovery, error) {
 	for _, required := range []struct {
 		name  string
 		value any
@@ -48,13 +47,12 @@ func NewDiscovery(scope *Scope, sessions workspaceCatalog, locations workspaceLo
 		{name: "scope", value: scope},
 		{name: "session usage reader", value: sessions},
 		{name: "workspace locations", value: locations},
-		{name: "agent document finder", value: agentDocs},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("workspace: discovery %s is required", required.name)
 		}
 	}
-	d := &Discovery{scope: scope, sessions: sessions, locations: locations, agentDocs: agentDocs}
+	d := &Discovery{scope: scope, sessions: sessions, locations: locations}
 	root, err := locations.Bind(scope.defaultWorkspacePath)
 	if errors.Is(err, ErrCWDUnavailable) {
 		return d, nil
@@ -312,16 +310,4 @@ func (d *Discovery) Workspaces(ctx context.Context, projectID, workspaceID, curs
 		out.Rows = append(out.Rows, Summary{SessionUsage: value, DirectoryInspection: info})
 	}
 	return out, nil
-}
-
-type agentDocFinder interface {
-	Find(ctx context.Context, cwd, home string) (Guidance, error)
-}
-
-func (d *Discovery) Guidance(ctx context.Context, workspaceID string) (Guidance, error) {
-	location, err := d.Require(ctx, workspaceID)
-	if err != nil {
-		return Guidance{}, err
-	}
-	return d.agentDocs.Find(ctx, location.Path(), d.scope.userHome)
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 )
@@ -64,7 +64,7 @@ func (l *SkillLibraries) store(scope skills.Scope, repositoryRoot string) (*skil
 			}
 			return store, nil
 		}
-		created, err := skillauthoring.NewRepositoryStore(repositoryRoot, promptsource.RepositorySkillDir(repositoryRoot))
+		created, err := skillauthoring.NewRepositoryStore(repositoryRoot, skillcatalog.RepositoryDirectory(repositoryRoot))
 		if err != nil {
 			return nil, err
 		}

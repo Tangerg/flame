@@ -1,4 +1,4 @@
-package promptsource
+package skillcatalog
 
 import (
 	"bytes"
@@ -16,20 +16,20 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-type PackageSkillBundle struct {
+type Bundle struct {
 	Root       string
 	Dependency plugin.Dependency
 	Skills     []plugin.Skill
 }
-type PackageSkills interface {
-	SkillBundles(context.Context) ([]PackageSkillBundle, error)
-	// KeptSkillBundles supplies exactly the named releases or fails.
-	KeptSkillBundles(context.Context, []plugin.Dependency) ([]PackageSkillBundle, error)
-	ReadSkillResource(context.Context, plugin.Dependency, string, string) ([]byte, error)
+type Packages interface {
+	Bundles(context.Context) ([]Bundle, error)
+	// KeptBundles supplies exactly the named releases or fails.
+	KeptBundles(context.Context, []plugin.Dependency) ([]Bundle, error)
+	ReadResource(context.Context, plugin.Dependency, string, string) ([]byte, error)
 }
 type packageSkillSource struct {
-	bundle    PackageSkillBundle
-	authority PackageSkills
+	bundle    Bundle
+	authority Packages
 }
 
 func (s *packageSkillSource) Lookup(ctx context.Context, name string) (skillspec.Summary, error) {
@@ -48,7 +48,7 @@ func (s *packageSkillSource) document(ctx context.Context, name string) (*skills
 	if err := skillSourceContextError(ctx, skillSourceLoad); err != nil {
 		return nil, nil, err
 	}
-	content, err := s.authority.ReadSkillResource(ctx, s.bundle.Dependency, name, skillspec.SkillFile)
+	content, err := s.authority.ReadResource(ctx, s.bundle.Dependency, name, skillspec.SkillFile)
 	if cancelErr := skillSourceContextError(ctx, skillSourceLoad); cancelErr != nil {
 		return nil, nil, errors.Join(err, cancelErr)
 	}
@@ -71,7 +71,7 @@ func (s *packageSkillSource) OpenResource(ctx context.Context, name, resource st
 	if err := skillSourceContextError(ctx, skillSourceOpenResource); err != nil {
 		return nil, err
 	}
-	content, err := s.authority.ReadSkillResource(ctx, s.bundle.Dependency, name, resource)
+	content, err := s.authority.ReadResource(ctx, s.bundle.Dependency, name, resource)
 	if cancelErr := skillSourceContextError(ctx, skillSourceOpenResource); cancelErr != nil {
 		return nil, errors.Join(err, cancelErr)
 	}

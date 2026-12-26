@@ -144,7 +144,7 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 		i.state.mu.Unlock()
 	}
 	accepted, deliverErr := process.DeliverSignals(
-		runExecutionContext(ctx, i.scope, i.start), signal,
+		runExecutionContext(ctx, i.start), signal,
 	)
 	if deliverErr != nil {
 		// A context error only reports that the caller stopped waiting. Engine may
@@ -191,7 +191,7 @@ func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.Re
 	i.state.mu.Lock()
 	i.state.pendingInputs[signal.ID()] = input
 	i.state.mu.Unlock()
-	if _, err := i.engine.Process(i.rootID).DeliverSignals(runExecutionContext(ctx, i.scope, i.start), signal); err != nil {
+	if _, err := i.engine.Process(i.rootID).DeliverSignals(runExecutionContext(ctx, i.start), signal); err != nil {
 		return fmt.Errorf("execution: deliver Resume input Signal: %w", err)
 	}
 	return nil

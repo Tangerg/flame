@@ -214,10 +214,10 @@ Success omits the kind. Retain the reported kind and output, even when the
 output is empty. A private diagnostic stays with the reporting process. Use
 `ToolOutcome` to restore the Scope outcome.
 
-`ToolContextFromContext` returns the captured `SessionID`, the directory the Run
-works in as `CWD`, and the Session's own directory as `Workspace`. The two differ
-while a Run works in an isolated worktree. Use the captured `Project` identity
-for project data.
+`ExecutionFrom` returns where the Run that calls the Tool works: its `SessionID`,
+its directory as `CWD`, and the Session's own directory as `Workspace`. The two
+differ while a Run works in an isolated worktree. Use the `Project` identity for
+project data.
 
 ## Host methods
 

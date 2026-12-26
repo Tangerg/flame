@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -15,10 +16,12 @@ import (
 	"github.com/google/uuid"
 )
 
-type initializationStore interface {
+type distributionStore interface {
 	Store
-	Initialized(context.Context) (bool, error)
-	MarkInitialized(context.Context) error
+	// ReceivedPackages names the packages that this home got from a distribution,
+	// also those that a person has removed since.
+	ReceivedPackages(context.Context) ([]string, error)
+	MarkReceived(context.Context, []string) error
 }
 
 type DefaultProvider struct {
@@ -46,28 +49,46 @@ func (d Distribution) Find(name string) (DistributionPackage, bool) {
 	return DistributionPackage{}, false
 }
 
-func (d Distribution) Activate(ctx context.Context, framework *FrameworkDefinitions, store initializationStore, packages packages, selections SelectionStore, compositions CompositionStore) error {
+func (d Distribution) Activate(ctx context.Context, framework *FrameworkDefinitions, store distributionStore, packages packages, selections SelectionStore, compositions CompositionStore) error {
 	if framework == nil || len(d.Packages) > plugin.MaxInstallations {
 		return plugin.ErrInvalid
 	}
-	initialized, err := store.Initialized(ctx)
+	if err := d.receive(ctx, framework, store, packages, selections); err != nil {
+		return err
+	}
+	return d.reconcile(ctx, framework, store, packages, selections, compositions)
+}
+
+// receive installs what the preset lists and this home never got: everything in
+// a new home, and later what an update adds. A package comes once, so one that a
+// person removed stays away. An interrupted start is finished by the next one.
+func (d Distribution) receive(ctx context.Context, framework *FrameworkDefinitions, store distributionStore, packages packages, selections SelectionStore) error {
+	received, err := store.ReceivedPackages(ctx)
 	if err != nil {
 		return err
 	}
-	if initialized {
-		return d.reconcile(ctx, framework, store, packages, selections, compositions)
+	if d.Packages == nil && len(received) == 0 {
+		return errors.New("plugins: a new home requires a distribution with preset.json")
 	}
-	if d.Packages == nil {
-		return errors.New("plugins: initial distribution requires preset.json")
+	var added []DistributionPackage
+	var names []string
+	for _, item := range d.Packages {
+		if !slices.Contains(received, item.Entry.Name) {
+			added = append(added, item)
+			names = append(names, item.Entry.Name)
+		}
 	}
-	defaults, err := installDistribution(ctx, framework, store, packages, d)
+	if len(added) == 0 {
+		return nil
+	}
+	defaults, err := d.install(ctx, framework, store, packages, added)
 	if err != nil {
 		return err
 	}
-	if err := selectInitialProviders(ctx, store, selections, defaults); err != nil {
+	if err := selectDefaults(ctx, selections, defaults); err != nil {
 		return err
 	}
-	return store.MarkInitialized(ctx)
+	return store.MarkReceived(ctx, names)
 }
 
 func (item DistributionPackage) Acquire(ctx context.Context, packages packages) (Candidate, error) {
@@ -81,8 +102,10 @@ func (item DistributionPackage) Acquire(ctx context.Context, packages packages) 
 	return candidate, nil
 }
 
-func installDistribution(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages, distribution Distribution) (_ []plugin.SelectionRecord, err error) {
-	candidates := make([]distributionCandidate, 0, len(distribution.Packages))
+// install publishes nothing unless every package is intact, and returns the
+// roles that the packages take by default.
+func (d Distribution) install(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages, added []DistributionPackage) (_ []plugin.SelectionRecord, err error) {
+	candidates := make([]distributionCandidate, 0, len(added))
 	defer func() {
 		failed := err != nil
 		for _, source := range candidates {
@@ -93,24 +116,22 @@ func installDistribution(ctx context.Context, framework *FrameworkDefinitions, s
 			}
 		}
 	}()
-	byName := make(map[string]distributionCandidate, len(distribution.Packages))
-	for _, source := range distribution.Packages {
+	releases := make(map[string]plugin.Release, len(added))
+	for _, source := range added {
 		candidate, err := source.Acquire(ctx, packages)
 		if err != nil {
 			return nil, err
 		}
-		entry := distributionCandidate{DistributionPackage: source, candidate: candidate}
-		candidates = append(candidates, entry)
-		name := source.Entry.Name
-		byName[name] = entry
+		candidates = append(candidates, distributionCandidate{DistributionPackage: source, candidate: candidate})
+		releases[source.Entry.Name] = candidate.Release()
 	}
-	defaults, err := distributionSelections(distribution.Providers, byName)
+	defaults, err := d.defaults(releases)
 	if err != nil {
 		return nil, err
 	}
 	for _, source := range candidates {
 		if err := source.install(ctx, framework, store); err != nil {
-			return nil, fmt.Errorf("plugins: initialize distribution source %q: %w", source.Directory, err)
+			return nil, fmt.Errorf("plugins: install distribution source %q: %w", source.Directory, err)
 		}
 	}
 	return defaults, nil
@@ -123,20 +144,14 @@ type distributionCandidate struct {
 
 func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store) error {
 	release := entry.candidate.Release()
-	source := entry.Entry.Source
 	id, err := firstPartyID(release.Name())
 	if err != nil {
 		return err
 	}
-	if existing, found, err := store.Get(ctx, id); err != nil {
+	if _, found, err := store.Get(ctx, id); err != nil || found {
 		return err
-	} else if found {
-		if existing.Selected.Digest() != release.Digest() || existing.Installation.Snapshot().Source != source {
-			return fmt.Errorf("%w: unfinished distribution differs from its original source", plugin.ErrStale)
-		}
-		return nil
 	}
-	installation, err := plugin.New(id, source, release)
+	installation, err := plugin.New(id, entry.Entry.Source, release)
 	if err != nil {
 		return err
 	}
@@ -153,22 +168,27 @@ func firstPartyID(name string) (identity.InstallationID, error) {
 	return identity.ParseInstallation(uuid.NewSHA1(uuid.NameSpaceURL, []byte("io.github.tangerg.flame/first-party/"+name)).String())
 }
 
-func distributionSelections(defaults []DefaultProvider, byName map[string]distributionCandidate) ([]plugin.SelectionRecord, error) {
+// defaults are the roles that the preset gives to the added releases.
+func (d Distribution) defaults(added map[string]plugin.Release) ([]plugin.SelectionRecord, error) {
 	var records []plugin.SelectionRecord
-	seen := make(map[string]bool, len(defaults))
-	for _, initial := range defaults {
-		entry, found := byName[initial.Package]
+	seen := make(map[string]bool, len(d.Providers))
+	for _, initial := range d.Providers {
+		entry, found := d.Find(initial.Package)
 		if !found {
 			return nil, fmt.Errorf("plugins: distribution provider package %q is absent", initial.Package)
 		}
 		if !entry.Enabled {
 			return nil, fmt.Errorf("plugins: distribution provider package %q must be enabled", initial.Package)
 		}
+		release, found := added[initial.Package]
+		if !found {
+			continue
+		}
 		contribution, err := plugin.ParseContributionID(initial.Contribution)
 		if err != nil {
 			return nil, err
 		}
-		declared, found := entry.candidate.Release().Contribution(contribution)
+		declared, found := release.Contribution(contribution)
 		if !found {
 			return nil, fmt.Errorf("plugins: distribution package %q does not declare contribution %q", initial.Package, contribution)
 		}
@@ -184,50 +204,33 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 				return nil, fmt.Errorf("plugins: distribution declares multiple defaults for role %q", role)
 			}
 			seen[role] = true
-			records = append(records, plugin.SelectionRecord{Role: role, Choice: plugin.SourceOf(id, entry.candidate.Release(), declared).Choice()})
+			records = append(records, plugin.SelectionRecord{Role: role, Choice: plugin.SourceOf(id, release, declared).Choice()})
 		}
 	}
 	return records, nil
 }
 
-func selectInitialProviders(ctx context.Context, store Store, selections SelectionStore, defaults []plugin.SelectionRecord) error {
-	existing, err := selections.List(ctx)
+// selectDefaults leaves a role alone that was decided before, also when nobody
+// was chosen for it.
+func selectDefaults(ctx context.Context, selections SelectionStore, defaults []plugin.SelectionRecord) error {
+	decided, err := selections.List(ctx)
 	if err != nil {
 		return err
 	}
 	for _, record := range defaults {
-		chosen, found, err := store.Get(ctx, record.Choice.Installation)
+		if slices.ContainsFunc(decided, func(current plugin.ProviderSelection) bool { return current.Snapshot().Role == record.Role }) {
+			continue
+		}
+		record.Revision = rand.Text()
+		selection, err := plugin.NewProviderSelection(record)
 		if err != nil {
 			return err
 		}
-		if !found {
-			return fmt.Errorf("plugins: default provider installation %q is absent", record.Choice.Installation)
-		}
-		if chosen.Installation.Enabled() {
-			if err := initializeSelection(ctx, selections, existing, record); err != nil {
-				return err
-			}
+		if err := selections.Save(ctx, selection); err != nil {
+			return err
 		}
 	}
 	return nil
-}
-
-func initializeSelection(ctx context.Context, selections SelectionStore, existing []plugin.ProviderSelection, record plugin.SelectionRecord) error {
-	for _, current := range existing {
-		if current.Snapshot().Role != record.Role {
-			continue
-		}
-		if current.Snapshot().Choice != record.Choice {
-			return errors.New("plugins: unfinished distribution provider differs from its original choice")
-		}
-		return nil
-	}
-	record.Revision = rand.Text()
-	selection, err := plugin.NewProviderSelection(record)
-	if err != nil {
-		return err
-	}
-	return selections.Save(ctx, selection)
 }
 
 func DistributionSource(name string, digest framevalue.Digest) plugin.PackageSource {

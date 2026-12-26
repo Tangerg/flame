@@ -35,7 +35,7 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 		return err
 	}
 	defer session.releaseSubtreeCancellation()
-	if err := root.Cancel(runExecutionContext(ctx, session.scope, session.start), stopCancellation(processID, reason)); err != nil {
+	if err := root.Cancel(runExecutionContext(ctx, session.start), stopCancellation(processID, reason)); err != nil {
 		return fmt.Errorf("execution: cancel running Interaction member %s: %w", processID, err)
 	}
 	return nil

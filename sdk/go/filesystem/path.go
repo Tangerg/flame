@@ -9,7 +9,11 @@ import (
 	"syscall"
 )
 
-var ErrAbsolutePathRequired = errors.New("filesystem: absolute path required")
+var (
+	ErrAbsolutePathRequired = errors.New("filesystem: absolute path required")
+	// ErrOutside means that a path leads out of the directory it must stay in.
+	ErrOutside = errors.New("filesystem: the path leads out of its directory")
+)
 
 const resolveOperation = "resolve"
 
@@ -17,32 +21,19 @@ const resolveOperation = "resolve"
 // exactly the chains the kernel would.
 const MaxSymlinks = 40
 
-func absolute(root, path string) (string, error) {
-	if filepath.IsAbs(path) {
-		return path, nil
-	}
-	if root == "" {
-		return "", errors.New("resolve filesystem path: root is required for a relative path")
-	}
-	if !filepath.IsAbs(root) {
-		return "", errors.New("resolve filesystem path: root must be absolute")
-	}
-	if filepath.VolumeName(path) != "" {
-		return "", errors.New("resolve filesystem path: volume-relative paths are not supported")
-	}
-	if len(path) > 0 && os.IsPathSeparator(path[0]) {
-		return "", errors.New("resolve filesystem path: rooted paths require an explicit volume")
-	}
-	// Cleaning before following symlinks changes what a subsequent .. names.
-	return root + string(filepath.Separator) + path, nil
+// CanonicalPath is the physical spelling of an absolute path, whether or not
+// something is there.
+func CanonicalPath(path string) (string, error) {
+	return canonicalPath(path, nil)
 }
 
-// CanonicalPath is the physical spelling of an absolute path.
-func CanonicalPath(path string) (string, error) {
-	if !filepath.IsAbs(path) {
-		return "", ErrAbsolutePathRequired
-	}
-	return ResolvePath("", path)
+// CanonicalPathWithLinkParents also reports the physical containing directory of
+// each symbolic link traversed. Replacing an entry there can redirect the path
+// without changing the final target or its containing directory.
+func CanonicalPathWithLinkParents(path string) (string, []string, error) {
+	var parents []string
+	resolved, err := canonicalPath(path, &parents)
+	return resolved, parents, err
 }
 
 // CanonicalDirectory is the physical path of a directory that exists.
@@ -60,32 +51,56 @@ func CanonicalDirectory(path string) (string, error) {
 	return CanonicalPath(path)
 }
 
-func ResolvePath(root, path string) (string, error) {
-	return resolvePath(root, path, nil)
-}
-
-// ResolvePathWithLinkParents also reports the physical containing directory of
-// each symbolic link traversed. Replacing an entry there can redirect the path
-// without changing the final target or its containing directory.
-func ResolvePathWithLinkParents(root, path string) (string, []string, error) {
-	var parents []string
-	resolved, err := resolvePath(root, path, &parents)
-	return resolved, parents, err
-}
-
-func resolvePath(root, path string, linkParents *[]string) (string, error) {
-	abs, err := absolute(root, path)
-	if err != nil {
-		return "", err
+// ResolvePath is [CanonicalPath] for a path that may be relative to a directory.
+func ResolvePath(directory, path string) (string, error) {
+	if filepath.IsAbs(path) {
+		return CanonicalPath(path)
 	}
-	resolved, directory, err := resolve(abs, 0, linkParents)
+	if !filepath.IsAbs(directory) {
+		return "", ErrAbsolutePathRequired
+	}
+	if filepath.VolumeName(path) != "" || path != "" && os.IsPathSeparator(path[0]) {
+		return "", fmt.Errorf("filesystem: %q is relative to a volume", path)
+	}
+	// Cleaning before following symlinks changes what a subsequent .. names.
+	return CanonicalPath(directory + string(filepath.Separator) + path)
+}
+
+// Inside is the physical path of something within a physical directory.
+type Inside struct{ Directory, Relative string }
+
+func (i Inside) Path() string { return filepath.Join(i.Directory, i.Relative) }
+
+// ResolveInside is [ResolvePath] for a path that must not lead out of the
+// directory, neither by its name nor through a link.
+func ResolveInside(directory, path string) (Inside, error) {
+	canonical, err := CanonicalPath(directory)
 	if err != nil {
-		return "", &os.PathError{Op: resolveOperation, Path: abs, Err: err}
+		return Inside{}, err
+	}
+	resolved, err := ResolvePath(canonical, path)
+	if err != nil {
+		return Inside{}, err
+	}
+	relative, inside := RelativeTo(canonical, resolved)
+	if !inside {
+		return Inside{}, fmt.Errorf("%w: %q", ErrOutside, path)
+	}
+	return Inside{Directory: canonical, Relative: relative}, nil
+}
+
+func canonicalPath(path string, linkParents *[]string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", ErrAbsolutePathRequired
+	}
+	resolved, directory, err := resolve(path, 0, linkParents)
+	if err != nil {
+		return "", &os.PathError{Op: resolveOperation, Path: path, Err: err}
 	}
 	// Resolve the directory spelling without choosing another name for a hard-linked file.
 	spelling, err := directorySpelling(directory)
 	if err != nil {
-		return "", &os.PathError{Op: resolveOperation, Path: abs, Err: err}
+		return "", &os.PathError{Op: resolveOperation, Path: path, Err: err}
 	}
 	if spelling == directory {
 		return resolved, nil
@@ -97,27 +112,20 @@ func resolvePath(root, path string, linkParents *[]string) (string, error) {
 	return filepath.Join(spelling, suffix), nil
 }
 
-// Trust boundaries must pass resolved paths so symlink aliases cannot bypass confinement.
-func ContainsPath(root, target string) (bool, error) {
-	rel, err := filepath.Rel(root, target)
-	if err != nil {
-		return false, fmt.Errorf("compare filesystem paths: %w", err)
-	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)), nil
+// RelativeTo names a path from a directory that contains it. It compares the
+// spellings alone, so a trust boundary has to pass canonical paths.
+func RelativeTo(directory, path string) (string, bool) {
+	relative, err := filepath.Rel(directory, path)
+	return relative, err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
 func PathsOverlap(first, second string) (bool, error) {
 	if !filepath.IsAbs(first) || !filepath.IsAbs(second) {
 		return false, ErrAbsolutePathRequired
 	}
-	if !strings.EqualFold(filepath.VolumeName(first), filepath.VolumeName(second)) {
-		return false, nil
-	}
-	contains, err := ContainsPath(first, second)
-	if err != nil || contains {
-		return contains, err
-	}
-	return ContainsPath(second, first)
+	_, below := RelativeTo(first, second)
+	_, above := RelativeTo(second, first)
+	return below || above, nil
 }
 
 func resolve(abs string, depth int, linkParents *[]string) (resolved, directory string, err error) {

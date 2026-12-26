@@ -1,0 +1,64 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "AGENTS.md",
+  "localizedDescriptions": {
+    "zh": "把 AGENTS.md 文件里的说明交给模型。",
+    "zh-TW": "把 AGENTS.md 檔案裡的說明交給模型。",
+    "ja": "AGENTS.md ファイルに書いた指示をモデルに渡します。",
+    "ko": "AGENTS.md 파일에 적은 지침을 모델에 전달합니다.",
+    "es": "Da al modelo tus instrucciones de los archivos AGENTS.md.",
+    "fr": "Donne au modèle vos instructions des fichiers AGENTS.md.",
+    "de": "Gibt dem Modell deine Anweisungen aus AGENTS.md-Dateien."
+  },
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/agentdocs"
+  },
+  "contributions": [
+    {
+      "id": "documents",
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    },
+    {
+      "id": "documents-context",
+      "contract": "io.github.tangerg.flame/contracts/context.generated.json"
+    }
+  ],
+  "terminalViews": [
+    {
+      "id": "agent-docs",
+      "title": "AGENTS.md documents",
+      "contribution": "documents",
+      "list": {
+        "method": "flame.agentdocs/list.v1",
+        "rows": "/documents",
+        "key": "/path",
+        "input": {
+          "/cwd": {
+            "context": "workspace"
+          }
+        },
+        "summary": [
+          {
+            "title": "Bytes",
+            "field": "/bytes"
+          },
+          {
+            "title": "Limit",
+            "field": "/limit"
+          }
+        ],
+        "columns": [
+          {
+            "title": "Bytes",
+            "field": "/bytes"
+          },
+          {
+            "title": "Document",
+            "field": "/path"
+          }
+        ]
+      }
+    }
+  ]
+}

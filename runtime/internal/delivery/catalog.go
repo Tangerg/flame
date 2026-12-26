@@ -17,7 +17,6 @@ func buildContract() *Registry {
 	registerWorkspace(registry)
 	registerRuntimeSubscription(registry)
 	registerSkills(registry)
-	registerGuidance(registry)
 	registerMCP(registry)
 	registerPlugins(registry)
 	registerBackends(registry)

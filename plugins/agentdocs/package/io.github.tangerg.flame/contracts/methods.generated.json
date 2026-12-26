@@ -1,0 +1,10 @@
+[
+  {
+    "name": "flame.agentdocs/list.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "List the AGENTS.md documents that apply in a directory.",
+    "input": "schema.json#/$defs/ListV1Input",
+    "output": "schema.json#/$defs/ListV1Output"
+  }
+]

@@ -76,7 +76,6 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[ListSkillProposalsRequest, *Page[SkillProposal]]("skills.proposals", frame.Query),
 	unaryRuntimeMethod[SetSkillStateRequest, *ManagedSkill]("skills.setState", frame.Command),
 	unaryRuntimeMethod[ReviewSkillRequest, *Publication]("skills.review", frame.Command),
-	unaryRuntimeMethod[ListGuidanceRequest, *Page[Guidance]]("guidance.list", frame.Query),
 	unaryRuntimeMethod[PageQuery, *Page[Executable]]("host.executables", frame.Query),
 	unaryRuntimeMethod[ListMCPServersRequest, *Page[MCPServer]]("mcp.servers", frame.Query),
 	unaryRuntimeMethod[MCPServerDraft, *MCPServer]("mcp.create", frame.Command),

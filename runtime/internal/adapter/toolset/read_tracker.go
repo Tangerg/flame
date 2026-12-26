@@ -51,8 +51,7 @@ func (r *readTracker) forgetWorkspace(root string) {
 	defer r.mu.Unlock()
 	for session, paths := range r.seen {
 		for path := range paths {
-			inside, err := filesystem.ContainsPath(root, path)
-			if err == nil && inside {
+			if _, inside := filesystem.RelativeTo(root, path); inside {
 				delete(paths, path)
 			}
 		}

@@ -255,35 +255,20 @@ func runtimeSearchPath(root, requested string) (string, error) {
 	if root == "" || !filepath.IsAbs(root) {
 		return "", errors.New("toolset: search root must be absolute")
 	}
-	canonicalRoot, err := filesystem.ResolvePath("", root)
-	if err != nil {
-		return "", fmt.Errorf("toolset: resolve search root: %w", err)
+	target, err := filesystem.ResolveInside(root, requested)
+	if errors.Is(err, filesystem.ErrOutside) {
+		return "", fmt.Errorf("%w: %q", workspaceapp.ErrPathOutsideRoot, requested)
 	}
-	if requested == "" {
-		return "", nil
-	}
-	target, err := filesystem.ResolvePath(canonicalRoot, requested)
 	if err != nil {
 		return "", fmt.Errorf("toolset: resolve search path %q: %w", requested, err)
 	}
-	inside, err := filesystem.ContainsPath(canonicalRoot, target)
-	if err != nil {
-		return "", fmt.Errorf("toolset: compare search path %q: %w", requested, err)
-	}
-	if !inside {
-		return "", fmt.Errorf("%w: %q", workspaceapp.ErrPathOutsideRoot, requested)
-	}
-	if _, statErr := os.Stat(target); errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Stat(target.Path()); errors.Is(statErr, os.ErrNotExist) {
 		return "", fmt.Errorf("toolset: search path %q does not exist", requested)
 	} else if statErr != nil {
 		return "", fmt.Errorf("toolset: inspect search path %q: %w", requested, statErr)
 	}
-	relative, err := filepath.Rel(canonicalRoot, target)
-	if err != nil {
-		return "", fmt.Errorf("toolset: relativize search path %q: %w", requested, err)
-	}
-	if relative == "." {
+	if target.Relative == "." {
 		return "", nil
 	}
-	return filepath.ToSlash(relative), nil
+	return filepath.ToSlash(target.Relative), nil
 }

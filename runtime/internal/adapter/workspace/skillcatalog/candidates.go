@@ -1,4 +1,4 @@
-package promptsource
+package skillcatalog
 
 import (
 	"cmp"
@@ -14,16 +14,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
 
-type DiscoverSkills func(context.Context, skillprovider.Candidates) (skillprovider.Catalog, error)
+type Discover func(context.Context, skillprovider.Candidates) (skillprovider.Catalog, error)
 
-type SkillSources struct {
-	Packages PackageSkills
-	Discover DiscoverSkills
+type Sources struct {
+	Packages Packages
+	Discover Discover
 }
 
-func (s SkillSources) Validate() error {
+func (s Sources) Validate() error {
 	if lo.IsNil(s.Packages) || s.Discover == nil {
-		return errors.New("skill sources: package skills and discovery are required")
+		return errors.New("skillcatalog: packages and discovery are required")
 	}
 	return nil
 }
@@ -38,7 +38,7 @@ type candidates struct {
 func (c *candidates) add(name, source string, scope skill.Scope, reader selectedSkill) error {
 	ref := skillprovider.Choice{Name: name, Source: source}
 	if _, exists := c.readers[ref]; exists {
-		return errors.New("skill discovery: duplicate admitted source")
+		return errors.New("skillcatalog: two sources of a Skill have one identity")
 	}
 	c.readers[ref] = reader
 	c.items = append(c.items, skillprovider.Candidate{Name: name, Source: source, Scope: scope})
@@ -48,9 +48,9 @@ func (c *candidates) add(name, source string, scope skill.Scope, reader selected
 	return nil
 }
 
-func (c *candidates) directories(ctx context.Context, user, repository *SkillSource) error {
+func (c *candidates) directories(ctx context.Context, user, repository *Directory) error {
 	for _, layer := range []struct {
-		source *SkillSource
+		source *Directory
 		origin workspaceapp.SkillSource
 		scope  skill.Scope
 	}{
@@ -72,7 +72,7 @@ func (c *candidates) directories(ctx context.Context, user, repository *SkillSou
 	return nil
 }
 
-func (c *candidates) bundles(bundles []PackageSkillBundle, packages PackageSkills) error {
+func (c *candidates) bundles(bundles []Bundle, packages Packages) error {
 	for _, bundle := range bundles {
 		origin, err := workspaceapp.InstallationSkillSource(bundle.Dependency)
 		if err != nil {
@@ -88,7 +88,7 @@ func (c *candidates) bundles(bundles []PackageSkillBundle, packages PackageSkill
 	return nil
 }
 
-func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) (SkillSelection, error) {
+func (c *candidates) choose(ctx context.Context, discover Discover) (Selection, error) {
 	if len(c.items) == 0 {
 		return nil, nil
 	}
@@ -113,7 +113,7 @@ func (c *candidates) choose(ctx context.Context, discover DiscoverSkills) (Skill
 
 // read leaves out a chosen Skill whose directory is gone, so that a waiting
 // Run resumes and is told that the Skill no longer exists.
-func (c *candidates) read(choices SkillSelection) map[string]selectedSkill {
+func (c *candidates) read(choices Selection) map[string]selectedSkill {
 	byName := make(map[string]selectedSkill, len(choices))
 	for _, choice := range choices {
 		reader, found := c.readers[choice]

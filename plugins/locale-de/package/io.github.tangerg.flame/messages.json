@@ -870,7 +870,6 @@
   "rpcError.run_waiting": "Beantworte zuerst die offene Anfrage.",
   "rpcError.run_finished": "Dieser Lauf ist bereits beendet.",
   "rpcError.session_busy": "Sitzung ist beschäftigt — warte, bis der aktuelle Lauf endet.",
-  "rpcError.prompt_source_too_large": "Die Anweisungsdateien überschreiten die Größen- oder Anzahlgrenze. Kürze sie oder verwende weniger Dateien und versuche es erneut.",
   "rpcError.binding_locked": "Diese Sitzung enthält bereits Arbeit. Starte eine neue Sitzung, um Arbeitsbereich, Projekt oder Isolation zu ändern.",
   "rpcError.binding_invalid": "Prüfe den Arbeitsbereich und das Projekt dieser Sitzung.",
   "rpcError.isolation_unavailable": "Diese Runtime kann die angeforderte Isolation nicht bereitstellen.",

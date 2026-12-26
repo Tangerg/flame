@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -17,15 +17,10 @@ import (
 	"github.com/samber/lo"
 )
 
-func (w *WorkingContextComposer) instructions(
-	ctx context.Context,
-	executionCWD string,
-	projectID identity.ProjectID,
-	contributed []PluginContext,
-) (string, error) {
-	sections := []string{strings.TrimSpace(w.config.DistributionInstructions), environmentPrompt(executionCWD, w.config.Now())}
-	if !projectID.IsZero() {
-		current, err := w.config.Projects.Get(ctx, projectID)
+func (w *WorkingContextComposer) instructions(ctx context.Context, scope runs.ExecutionScope, contributed []PluginContext) (string, error) {
+	sections := []string{strings.TrimSpace(w.config.DistributionInstructions), environmentPrompt(scope.CWD, w.config.Now())}
+	if !scope.Project.IsZero() {
+		current, err := w.config.Projects.Get(ctx, scope.Project)
 		if err != nil {
 			return "", fmt.Errorf("execution: load Project instructions: %w", err)
 		}
@@ -36,11 +31,7 @@ func (w *WorkingContextComposer) instructions(
 	for _, contribution := range contributed {
 		sections = append(sections, contribution.Standing)
 	}
-	guidance, err := promptsource.AgentDocs{}.Find(ctx, executionCWD, w.config.UserHome)
-	if err != nil {
-		return "", fmt.Errorf("execution: load agent documents: %w", err)
-	}
-	return strings.Join(lo.Compact(append(sections, guidance.Text)), "\n\n"), nil
+	return strings.Join(lo.Compact(sections), "\n\n"), nil
 }
 
 func environmentPrompt(cwd string, now time.Time) string {

@@ -51,9 +51,10 @@ for people, a `description` whose first line explains when to use it, and an
 object `inputSchema`. Use `toolSummary` on the backend for the directory's
 one-sentence overview.
 
-A model Tool call's `context.toolContext.cwd` is the directory the Run works in,
-and `workspace` the Session's own directory. The two differ while a Run works in
-an isolated worktree. Use the captured `project` identity for project data.
+A model Tool call's `context.execution` is where the Run that calls it works:
+`cwd` is its directory and `workspace` the Session's own directory. The two differ
+while a Run works in an isolated worktree. Use the `project` identity for project
+data.
 
 The decoder receives the admitted input value. Commands and Tool calls also
 receive frozen evidence in `context.command`. Use `originalCommand(context)`

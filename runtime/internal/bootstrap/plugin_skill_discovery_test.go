@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -55,7 +55,7 @@ func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				write(promptsource.RepositorySkillDir(f.workspace()), project)
+				write(skillcatalog.RepositoryDirectory(f.workspace()), project)
 			}
 			f.poMCPRuntime = reopenPluginRuntime(t, f.poMCPRuntime, &f.cfg)
 			f.poMCPRuntime.respond(replyTo(question, "Go on."), fixtureCommandKey("go-on"))

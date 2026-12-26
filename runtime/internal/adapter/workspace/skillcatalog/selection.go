@@ -1,4 +1,4 @@
-package promptsource
+package skillcatalog
 
 import (
 	"context"
@@ -15,17 +15,17 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-var errPackageSkillConflict = errors.New("promptsource: package Skill name conflict")
+var errPackageSkillConflict = errors.New("skillcatalog: package Skill name conflict")
 
-// SkillSelection is what a Run chose to read when it started. The Run keeps
+// Selection is what a Run chose to read when it started. The Run keeps
 // it, so no later provider, release or directory replaces a choice.
-type SkillSelection []skillprovider.Choice
+type Selection []skillprovider.Choice
 
-func (s SkillSelection) Validate() error {
+func (s Selection) Validate() error {
 	names := make(map[string]bool, len(s))
 	for _, choice := range s {
 		if choice.Name == "" || names[choice.Name] {
-			return errors.New("promptsource: a Skill selection requires distinct names")
+			return errors.New("skillcatalog: a Skill selection requires distinct names")
 		}
 		names[choice.Name] = true
 	}
@@ -34,7 +34,7 @@ func (s SkillSelection) Validate() error {
 }
 
 // Packages are the plugin releases that supply the chosen Skills.
-func (s SkillSelection) Packages() ([]plugin.Dependency, error) {
+func (s Selection) Packages() ([]plugin.Dependency, error) {
 	var releases []plugin.Dependency
 	for _, choice := range s {
 		switch choice.Source {
@@ -63,12 +63,12 @@ type selectedSkill struct {
 }
 
 type resolvedSkills struct {
-	choices SkillSelection
+	choices Selection
 	byName  map[string]selectedSkill
 }
 
-func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources SkillSources, kept *SkillSelection) (*resolvedSkills, error) {
-	repository, err := openRuntimeSkillSource(RepositorySkillDir(workspaceRoot), workspaceRoot)
+func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources Sources, kept *Selection) (*resolvedSkills, error) {
+	repository, err := openRuntimeSkillSource(RepositoryDirectory(workspaceRoot), workspaceRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -97,15 +97,15 @@ func resolveSkills(ctx context.Context, workspaceRoot, userDir string, sources S
 	return &resolvedSkills{choices: choices, byName: set.read(choices)}, nil
 }
 
-func (s SkillSources) bundles(ctx context.Context, kept *SkillSelection) ([]PackageSkillBundle, error) {
+func (s Sources) bundles(ctx context.Context, kept *Selection) ([]Bundle, error) {
 	if kept == nil {
-		return s.Packages.SkillBundles(ctx)
+		return s.Packages.Bundles(ctx)
 	}
 	releases, err := kept.Packages()
 	if err != nil {
 		return nil, err
 	}
-	return s.Packages.KeptSkillBundles(ctx, releases)
+	return s.Packages.KeptBundles(ctx, releases)
 }
 
 func (s *resolvedSkills) names() []string {

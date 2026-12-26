@@ -267,18 +267,27 @@ func installationUpdated(result sql.Result, err error) error {
 	return err
 }
 
-func (s *InstallationStore) Initialized(ctx context.Context) (bool, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) (bool, error) {
-		var initialized bool
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM plugin_initialization WHERE id=1)`).Scan(&initialized)
-		return initialized, err
+func (s *InstallationStore) ReceivedPackages(ctx context.Context) ([]string, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]string, error) {
+		var names []string
+		err := s.db.eachRow(ctx, `SELECT name FROM plugin_distribution_packages ORDER BY name`, nil, func(row scanRow) error {
+			var name string
+			err := row.Scan(&name)
+			names = append(names, name)
+			return err
+		})
+		return names, err
 	})
 }
 
-func (s *InstallationStore) MarkInitialized(ctx context.Context) error {
+func (s *InstallationStore) MarkReceived(ctx context.Context, names []string) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
-		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_initialization(id) VALUES(1) ON CONFLICT(id) DO NOTHING`)
-		return err
+		for _, name := range names {
+			if _, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO plugin_distribution_packages(name) VALUES(?)`, name); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

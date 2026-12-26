@@ -26,7 +26,6 @@ const waitingHookReason = "interrupt"
 
 type WorkingContextConfig struct {
 	DistributionInstructions string
-	UserHome                 string
 	Now                      func() time.Time
 	Projects                 projectReader
 	Plugins                  runContextPlugins
@@ -49,9 +48,6 @@ type WorkingContextComposer struct {
 }
 
 func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComposer, error) {
-	if !filepath.IsAbs(config.UserHome) {
-		return nil, errors.New("execution: working context requires an absolute user home")
-	}
 	if config.Now == nil {
 		return nil, errors.New("execution: working context clock is required")
 	}
@@ -77,7 +73,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	ctx context.Context,
 	input runs.WorkingContextInput,
 ) (runs.WorkingContext, error) {
-	if err := input.Session.ID().Validate(); err != nil {
+	if err := input.SessionID.Validate(); err != nil {
 		return runs.WorkingContext{}, fmt.Errorf("execution: working context: %w", err)
 	}
 	if !filepath.IsAbs(input.CWD) {
@@ -87,11 +83,11 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
-	contributed, err := w.config.Plugins.ContributeRunContext(ctx, input.Session, input.Message.Text())
+	contributed, err := w.config.Plugins.ContributeRunContext(ctx, input.ExecutionScope, input.Message.Text())
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
-	instructions, err := w.instructions(ctx, input.CWD, input.Session.Project(), contributed)
+	instructions, err := w.instructions(ctx, input.ExecutionScope, contributed)
 	if err != nil {
 		return runs.WorkingContext{}, err
 	}
@@ -110,7 +106,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 // promptHookText is what lifecycle hooks add to the message. A hook can also
 // refuse it.
 func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.WorkingContextInput) (string, error) {
-	bound, err := w.config.Hooks.For(ctx, input.Session.Workspace().Path())
+	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
 	if err != nil {
 		return "", fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
 	}
@@ -118,11 +114,11 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 	var events []hookdata.Input
 	if input.FirstRun {
 		events = append(events, hookdata.Input{
-			Event: hookdata.SessionStart, SessionID: input.Session.ID().String(), CWD: input.CWD,
+			Event: hookdata.SessionStart, SessionID: input.SessionID.String(), CWD: input.CWD,
 		})
 	}
 	events = append(events, hookdata.Input{
-		Event: hookdata.UserPromptSubmit, SessionID: input.Session.ID().String(),
+		Event: hookdata.UserPromptSubmit, SessionID: input.SessionID.String(),
 		CWD: input.CWD, Prompt: input.Message.Text(),
 	})
 	var injected []string

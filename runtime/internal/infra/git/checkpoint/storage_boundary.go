@@ -12,11 +12,11 @@ func (s *Store) checkStorageBoundary(ctx context.Context, cwd string) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	workspace, err := filesystem.ResolvePath("", cwd)
+	workspace, err := filesystem.CanonicalPath(cwd)
 	if err != nil {
 		return fmt.Errorf("checkpoint: resolve workspace: %w", err)
 	}
-	storage, err := filesystem.ResolvePath("", s.root)
+	storage, err := filesystem.CanonicalPath(s.root)
 	if err != nil {
 		return fmt.Errorf("checkpoint: resolve storage: %w", err)
 	}

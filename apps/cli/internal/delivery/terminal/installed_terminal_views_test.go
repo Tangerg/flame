@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -12,11 +14,14 @@ import (
 
 func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	connection, session := openSessionNavigationRuntime(t)
+	if err := os.WriteFile(filepath.Join(session.Workspace.Path, "AGENTS.md"), []byte("Run every check.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	installed, err := pluginview.Packages(t.Context(), connection)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for pkg, command := range map[string]string{"flame.mcp": "mcp", "flame.skills": "skill-library", "flame.hooks": "hooks"} {
+	for pkg, command := range map[string]string{"flame.agentdocs": "agent-docs", "flame.mcp": "mcp", "flame.skills": "skill-library", "flame.hooks": "hooks"} {
 		index := slices.IndexFunc(installed, func(installation pluginview.Package) bool { return installation.Selected.Name == pkg })
 		if index < 0 {
 			t.Fatalf("distribution has no %s package", pkg)
@@ -48,6 +53,10 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 		press(input.Enter)
 	}
 
+	command("/agent-docs")
+	host.Shows(t, "Limit 32768")
+	host.Shows(t, "AGENTS.md documents")
+	press(input.Esc)
 	command("/mcp")
 	host.Shows(t, "MCP servers")
 	press(input.Esc)

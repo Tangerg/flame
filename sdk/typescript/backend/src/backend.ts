@@ -101,15 +101,15 @@ type ReadonlyWire<T> = T extends object
   ? { readonly [K in keyof T]: ReadonlyWire<T[K]> }
   : T;
 
-// The calling Run's scope on a model Tool call.
-export type ToolContext = ReadonlyWire<MethodInputs["call"]["context"]>;
+// Where the Run that calls a model Tool works.
+export type Execution = ReadonlyWire<MethodInputs["call"]["execution"]>;
 
 export interface CallContext {
   readonly signal: AbortSignal;
   readonly command?: CommandEvidence;
   // Relay it on every import call made for the same work.
   readonly invocation?: Invocation;
-  readonly toolContext?: ToolContext;
+  readonly execution?: Execution;
 }
 
 export interface CommandEvidence extends ReceiptRequest {
@@ -237,7 +237,7 @@ function callContext(
   frame: FrameCallContext<unknown>,
   method: string,
   input: unknown,
-  toolContext?: ToolContext,
+  execution?: Execution,
 ): CallContext {
   const { signal, commandID: id } = frame;
   const invocation = frame.invocation && flameInvocation(frame.invocation);
@@ -245,12 +245,12 @@ function callContext(
   const { canonical, digest } = identifyJSON(input);
   const command: CommandEvidence = Object.freeze({
     id,
-    kind: toolContext ? "tool" : "command",
+    kind: execution ? "tool" : "command",
     method,
     input: canonical,
     inputDigest: digest,
   });
-  return Object.freeze({ signal, invocation, command, toolContext });
+  return Object.freeze({ signal, invocation, command, execution });
 }
 
 export function originalCommand(context: CallContext): CommandEvidence {
@@ -580,7 +580,7 @@ export class Backend {
         cause instanceof Error ? cause.message : "invalid Tool arguments",
       );
     }
-    const context = callContext(frame, call.name, admitted, call.context);
+    const context = callContext(frame, call.name, admitted, call.execution);
     if ("command" in tool)
       return commandResult(tool, () =>
         this.#command(context, () => tool.command.execute(context, admitted)),

@@ -421,7 +421,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect(doc.source).toEqual(source);
       return doc.signatures!.find((entry) => entry.operation.name === operation)!;
     };
-    const reserved = await signature("memory-context", "flame.run-context/contribute.v1");
+    const reserved = await signature("memory-context", "flame.run-context/contribute.v2");
     expect(reserved).toMatchObject({
       operation: { audience: "host", callable: false, kind: "query" },
       input: expect.any(Object),
@@ -438,7 +438,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         source: reserved.source,
         operation: reserved.operation.name,
         target: { scope: "installation", reference: memory.id },
-        input: { sessionId: "ses_fixture", workspace: "/fixture", message: "fixture" },
+        input: {
+          execution: { sessionId: "ses_fixture", cwd: "/fixture", workspace: "/fixture" },
+          message: "fixture",
+        },
       }),
     ).rejects.toMatchObject({ data: { code: "audience_forbidden" } });
     await expect(

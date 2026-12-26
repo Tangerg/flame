@@ -66,8 +66,8 @@ func (l *localFiles) folder() (fileFolder, error) {
 }
 
 func inside(folder, path string) bool {
-	contains, err := filesystem.ContainsPath(folder, path)
-	return folder != "" && err == nil && contains
+	_, contained := filesystem.RelativeTo(folder, path)
+	return folder != "" && contained
 }
 
 func (a *app) localFiles(place func() string) *localFiles {

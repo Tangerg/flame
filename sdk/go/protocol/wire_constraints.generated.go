@@ -867,25 +867,6 @@ func (r ReviewSkillRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (l ListGuidanceRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("workspaceId", l.WorkspaceID),
-	)
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *l.Limit),
-			maximumNumber("limit", *l.Limit, 500),
-		)
-	}
-	if object.present("cursor") {
-		violations.add(
-			maxLength("cursor", l.Cursor, 65536),
-		)
-	}
-	return violations
-}
-
 func (p PageQuery) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("limit") {
@@ -3727,16 +3708,6 @@ func (t Tool) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("name", t.Name, "^[A-Za-z0-9_-]{1,64}$"),
-	)
-	return violations
-}
-
-func (g Guidance) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("version", g.Version),
-		nonEmptyText("rootId", g.RootID),
-		textPattern("path", g.Path, "\\S"),
 	)
 	return violations
 }

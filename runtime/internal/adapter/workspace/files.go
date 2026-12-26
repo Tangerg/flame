@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 
 	"github.com/Tangerg/frame/sdk/go"
 )
@@ -24,11 +25,11 @@ import (
 const maxListEntries = 100_000
 
 func insideGitMetadata(physical string) bool {
-	return slices.Contains(strings.Split(physical, "/"), git.MetadataDirectory)
+	return slices.Contains(strings.Split(physical, "/"), repository.MetadataDirectory)
 }
 
 var backstopExclude = map[string]bool{
-	git.MetadataDirectory: true, "node_modules": true, ".next": true, "dist": true,
+	repository.MetadataDirectory: true, "node_modules": true, ".next": true, "dist": true,
 	"build": true, "target": true, "vendor": true, ".venv": true,
 	"venv": true, "__pycache__": true, ".idea": true, ".vscode": true,
 	".cache": true, "coverage": true, ".turbo": true, ".svn": true, ".hg": true,
@@ -187,29 +188,21 @@ func resolveFileSelection(root session.Workspace, sub string) (fileSelection, er
 	if path.IsAbs(sub) {
 		return fileSelection{}, workspaceapp.ErrPathOutsideRoot
 	}
-	physicalRoot := root.Path()
-	physicalPath, err := filesystem.ResolvePath(physicalRoot, filepath.FromSlash(sub))
-	if err != nil {
-		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
-	}
-	inside, err := filesystem.ContainsPath(physicalRoot, physicalPath)
-	if err != nil {
-		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
-	}
-	if !inside {
+	selected, err := filesystem.ResolveInside(root.Path(), filepath.FromSlash(sub))
+	if errors.Is(err, filesystem.ErrOutside) {
 		return fileSelection{}, workspaceapp.ErrPathOutsideRoot
 	}
-	info, err := os.Stat(physicalPath)
+	if err != nil {
+		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
+	}
+	info, err := os.Stat(selected.Path())
 	if err != nil {
 		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
 	}
 	if !info.IsDir() && !info.Mode().IsRegular() {
 		return fileSelection{}, workspaceapp.ErrNotDirectory
 	}
-	physical, err := filepath.Rel(physicalRoot, physicalPath)
-	if err != nil {
-		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
-	}
+	physical := selected.Relative
 	if physical == "." {
 		physical = ""
 	}
@@ -322,7 +315,7 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 			if err := frame.ContextError(ctx); err != nil {
 				return nil, 0, err
 			}
-			if child.Name() == git.MetadataDirectory {
+			if child.Name() == repository.MetadataDirectory {
 				continue
 			}
 			candidate := path.Join(directory, child.Name())

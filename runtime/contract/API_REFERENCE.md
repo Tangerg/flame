@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45` · 135 methods
+Protocol `flame.rpc.011259f34aa2eafe92336fad51652c770b8dccff76181c49e02fa1dd49287c25` · 134 methods
 
 ## Methods
 
@@ -43,7 +43,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.get` | query | unary | none | none | — | — | `not_found` |
 | `projects.create` | command | unary | ownerRuntime | none | — | — | — |
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
-| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `prompt_source_too_large`, `hooks_invalid`, `plugin_refused` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked`, `identity_conflict`, `hooks_invalid`, `plugin_refused` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
@@ -82,7 +82,6 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `skills.proposals` | query | unary | none | cursor | — | `skills` | `not_found`, `source_changed`, `plugin_refused`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `skills.setState` | command | unary | ownerRuntime | none | — | `skills` | `source_changed`, `capability_unavailable`, `version_conflict` |
 | `skills.review` | command | unary | ownerRuntime | none | — | `skills` | `proposal_changed`, `plugin_refused`, `path_forbidden`, `capability_unavailable`, `version_conflict` |
-| `guidance.list` | query | unary | none | cursor | — | — | `path_forbidden`, `not_found`, `prompt_source_too_large`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `host.executables` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `mcp.servers` | query | unary | none | cursor | — | `mcp` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `mcp.create` | command | unary | ownerRuntime | none | — | `mcp` | `plugin_refused`, `server_exists`, `launch_forbidden`, `secret_invalid`, `endpoint_forbidden`, `capability_unavailable` |
@@ -235,7 +234,6 @@ All RPC operations inherit `common` failures. Requests carrying `_command` also 
 | `policy_invalid` | -32010 | `fix` | method |
 | `preview_changed` | -32004 | `refresh` | method |
 | `preview_expired` | -32004 | `refresh` | method |
-| `prompt_source_too_large` | -32010 | `fix` | method |
 | `proposal_changed` | -32010 | `refresh` | method |
 | `quota_exceeded` | -32006 | `wait` | common |
 | `range_invalid` | -32010 | `fix` | method |
@@ -1100,10 +1098,6 @@ TypeScript validator from this single registry projection.
 | `ToolID` | `server` | `pattern("^[a-z0-9][a-z0-9._-]{0,31}$")` |
 | `ToolID` | `name` | `nonEmpty` |
 | `ToolID` | `fingerprint` | `pattern("^[0-9a-f]{64}$")` |
-| `ListGuidanceRequest` | `workspaceId` | `nonEmpty` |
-| `Guidance` | `version` | `nonEmpty` |
-| `Guidance` | `rootId` | `nonEmpty` |
-| `Guidance` | `path` | `pattern("\\S")` |
 | `GoalTarget` | `goalId` | `nonEmpty` |
 | `GoalTarget` | `goalId` | `identity` |
 | `GoalTarget` | `goalId` | `maxLength(128)` |

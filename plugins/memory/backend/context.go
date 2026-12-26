@@ -21,7 +21,7 @@ const (
 type recaller struct{ read *coordination.ReadModel }
 
 func (r recaller) contribute(ctx context.Context, request pluginsdk.RunContextRequest) (pluginsdk.RunContext, error) {
-	project, err := coordination.Location{CWD: request.Workspace, Project: request.Project}.ProjectTarget()
+	project, err := coordination.Location{CWD: request.Execution.Workspace, Project: request.Execution.Project}.ProjectTarget()
 	if err != nil {
 		return pluginsdk.RunContext{}, pluginsdk.Refuse(err, classify)
 	}

@@ -38,9 +38,9 @@ const projectScoped: ReadonlySet<string> = new Set([
 ]);
 
 function runProject(context: CallContext): { project?: string } {
-  if (!context.toolContext)
-    throw new Error("deliverables: captured Tool context is required");
-  const { project } = context.toolContext;
+  if (!context.execution)
+    throw new Error("deliverables: a Tool call requires its execution");
+  const { project } = context.execution;
   return project ? { project } : {};
 }
 

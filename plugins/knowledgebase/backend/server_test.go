@@ -84,7 +84,7 @@ func callKnowledgeTool(t *testing.T, tools frame.Service, id, name string, input
 		t.Fatal(err)
 	}
 	workspace := t.TempDir()
-	result, err := methods.Call.Command(ctx, tools, command, pluginsdk.ToolCall{Name: name, Arguments: arguments.Bytes(), Context: pluginsdk.ToolContext{SessionID: "ses_tools", CWD: workspace, Workspace: workspace}})
+	result, err := methods.Call.Command(ctx, tools, command, pluginsdk.ToolCall{Name: name, Arguments: arguments.Bytes(), Execution: pluginsdk.Execution{SessionID: "ses_tools", CWD: workspace, Workspace: workspace}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	}
 	contribute := func(message string) pluginsdk.RunContext {
 		t.Helper()
-		contributed, err := contextMethod.Query(owner, exports[contextContribution], pluginsdk.RunContextRequest{SessionID: "ses_context", Workspace: t.TempDir(), Message: message})
+		contributed, err := contextMethod.Query(owner, exports[contextContribution], pluginsdk.RunContextRequest{Execution: pluginsdk.Execution{SessionID: "ses_context", CWD: data, Workspace: data}, Message: message})
 		if err != nil {
 			t.Fatal(err)
 		}

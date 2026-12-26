@@ -49,8 +49,7 @@ type modelAdmitter interface {
 }
 
 type WorkingContextInput struct {
-	Session  session.Session
-	CWD      string
+	ExecutionScope
 	Message  corechat.Message
 	FirstRun bool
 }
@@ -193,12 +192,8 @@ type ItemProjection interface {
 }
 
 type RootExecutionStart struct {
-	SessionID                identity.SessionID
+	ExecutionScope
 	RunID                    identity.RunID
-	CWD                      string
-	WorkspaceCWD             string
-	Project                  identity.ProjectID
-	Isolated                 bool
 	RestrictedTools          *tool.Restrictions
 	ModelSelection           flamemodel.Selection
 	Options                  *corechat.Options
@@ -206,7 +201,6 @@ type RootExecutionStart struct {
 	Conversation             []corechat.Message
 	InterruptTypes           []run.InterruptType
 	ChildRunAdmissionEnabled bool
-	GoalIncarnationID        goalref.IncarnationID
 }
 
 type ExecutionMember struct {

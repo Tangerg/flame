@@ -83,7 +83,8 @@ node tooling/plugins/build-packages.mjs --os darwin --arch arm64 --output /absol
 Use `--preset /absolute/preset.json` to choose another catalog. The shipped
 [`preset.json`](preset.json) declares the included package directories and
 their initial enablement, explicit provider selections, and optional Run
-instructions. An empty catalog is valid. The preset seeds choices once.
+instructions. An empty catalog is valid. A home receives every package once,
+also one that a later build adds.
 Startup checks enrolled installations against the bundled Frame manifests,
 including when a rebuild changes a release digest at the same version.
 Native builds omit repository revision metadata so unrelated commits alone
@@ -114,17 +115,17 @@ Two public contracts let every enabled plugin take part in Runs, without a role
 that the user has to choose. Export one with `flame-sdk contract run-context` or
 `run-maintenance`.
 
-- `flame.run-context.v1` is asked once, before a message starts a Run. Standing
-  text joins the instructions of the Run. Relevant text goes beside the message,
-  under the plugin's name. A contributor that cannot answer keeps the Run from
-  starting, and the user reads its refusal. Return nothing instead when the text
-  would only have helped.
+- `flame.run-context.v2` is asked once, before a message starts a Run, and learns
+  where the Run works. Standing text joins the instructions of the Run. Relevant
+  text goes beside the message, under the plugin's name. A contributor that cannot
+  answer keeps the Run from starting, and the user reads its refusal. Return
+  nothing instead when the text would only have helped.
 - `flame.run-maintenance.v2` tells what a completed root Run did. The user can
   already continue the conversation, also across a restart. Runtime tells one Run
   after the other and does not wait for a maintainer that failed.
 
-Knowledge base and Memory contribute context. Memory and Skills learn from
-completed Runs. They read the conversation and call a model through the
+[AGENTS.md documents](agentdocs/README.md), Knowledge base and Memory contribute
+context. Memory and Skills learn from completed Runs. They read the conversation and call a model through the
 [host methods](../sdk/go/plugin/README.md#host-methods) that every plugin has.
 
 ## Independent author projects and release packages

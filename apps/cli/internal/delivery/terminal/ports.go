@@ -36,7 +36,6 @@ type Runtime interface {
 	MCPManagement
 	Plugins
 	Tools
-	AuthoringContext
 	Hooks
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
@@ -154,10 +153,6 @@ type Tools interface {
 	Servers(context.Context) ([]protocol.MCPServer, error)
 	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
 	ListBackends(context.Context) ([]protocol.BackendStatus, error)
-}
-
-type AuthoringContext interface {
-	ListAgentDocuments(context.Context, string) ([]protocol.Guidance, error)
 }
 
 type Hooks interface {

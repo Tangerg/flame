@@ -21,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 
 	"github.com/google/uuid"
 )
@@ -399,7 +400,7 @@ func (r checkoutRemoval) restore(ctx context.Context, backend taskGit) error {
 	} else if err != nil {
 		return err
 	}
-	link, err := os.OpenFile(filepath.Join(r.Checkout, git.MetadataDirectory), os.O_WRONLY|os.O_CREATE|os.O_EXCL, filesystem.PrivateFileMode)
+	link, err := os.OpenFile(filepath.Join(r.Checkout, repository.MetadataDirectory), os.O_WRONLY|os.O_CREATE|os.O_EXCL, filesystem.PrivateFileMode)
 	if err == nil {
 		_, writeErr := fmt.Fprintf(link, "gitdir: %s\n", r.GitDirectory)
 		err = errors.Join(writeErr, link.Close())

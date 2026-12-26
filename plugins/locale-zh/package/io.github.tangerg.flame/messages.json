@@ -857,7 +857,6 @@
   "rpcError.run_waiting": "请先处理请求，再发送消息。",
   "rpcError.run_finished": "该运行已经结束。",
   "rpcError.session_busy": "会话正忙——请等当前运行结束。",
-  "rpcError.prompt_source_too_large": "指令文件超过大小或数量限制。请缩短内容或减少文件后重试。",
   "rpcError.binding_locked": "此会话已有工作。要更改工作区、项目或隔离设置，请新建会话。",
   "rpcError.binding_invalid": "请检查会话的工作区和项目选择。",
   "rpcError.isolation_unavailable": "当前 Runtime 无法提供所需的隔离环境。",

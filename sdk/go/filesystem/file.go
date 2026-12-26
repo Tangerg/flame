@@ -16,10 +16,10 @@ import (
 )
 
 var (
-	ErrNotRegular   = errors.New("file input: source is not a regular file")
-	ErrNotDirectory = errors.New("file input: source is not a directory")
-	ErrFileTooLarge = errors.New("file input: source exceeds its byte limit")
-	ErrChanged      = errors.New("file input: source changed")
+	ErrNotRegular   = errors.New("filesystem: not a regular file")
+	ErrNotDirectory = errors.New("filesystem: not a directory")
+	ErrFileTooLarge = errors.New("filesystem: the file is too large")
+	ErrChanged      = errors.New("filesystem: the file changed")
 )
 
 type FileSizeLimitError struct {
@@ -28,7 +28,7 @@ type FileSizeLimitError struct {
 }
 
 func (s FileSizeLimitError) Error() string {
-	return fmt.Sprintf("file input: source uses %d bytes; limit is %d", s.Size, s.Limit)
+	return fmt.Sprintf("filesystem: the file has %d bytes, the limit is %d", s.Size, s.Limit)
 }
 
 func (s FileSizeLimitError) Unwrap() error { return ErrFileTooLarge }

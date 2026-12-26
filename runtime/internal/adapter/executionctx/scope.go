@@ -37,6 +37,9 @@ func currentScope(ctx context.Context) executionScope {
 	return scope
 }
 
+// Scope is where the Run that a call belongs to works.
+func Scope(ctx context.Context) runs.ExecutionScope { return currentScope(ctx).target }
+
 // WithRun names the Run that owns the work of ctx. Its execution can hold more
 // Runs than one.
 func WithRun(ctx context.Context, id identity.RunID) context.Context {
@@ -74,12 +77,8 @@ func WorkspaceCWD(ctx context.Context) (string, bool) {
 	return cwd, cwd != ""
 }
 
-func Project(ctx context.Context) identity.ProjectID {
-	return currentScope(ctx).target.Project
-}
-
 func Isolated(ctx context.Context) bool {
-	return currentScope(ctx).target.Isolated
+	return currentScope(ctx).target.Isolated()
 }
 
 func GoalIncarnationID(ctx context.Context) (goalref.IncarnationID, bool) {

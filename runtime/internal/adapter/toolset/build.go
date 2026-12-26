@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -25,7 +25,7 @@ type BuildConfig struct {
 	GoalAvailable     func(context.Context) (bool, error)
 	Lifetime          context.Context
 	UserHome          string
-	SkillSources      promptsource.SkillSources
+	SkillSources      skillcatalog.Sources
 	SkillsUserDir     string
 	CodeIntelligence  CodeIntelligence
 	PlanAvailable     func(context.Context) (bool, error)

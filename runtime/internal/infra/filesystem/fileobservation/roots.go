@@ -23,10 +23,7 @@ func resolveObservationBoundary(index int, boundary string) (string, error) {
 	if boundary == "" {
 		return "", nil
 	}
-	if !filepath.IsAbs(boundary) {
-		return "", fmt.Errorf("observation target %d boundary must be absolute", index)
-	}
-	resolved, err := filesystem.ResolvePath("", boundary)
+	resolved, err := filesystem.CanonicalPath(boundary)
 	if err != nil {
 		return "", fmt.Errorf("resolve observation target %d boundary: %w", index, err)
 	}
@@ -34,7 +31,7 @@ func resolveObservationBoundary(index int, boundary string) (string, error) {
 }
 
 func resolveObservationPath(path, boundary string, dependencies map[string]struct{}) (string, error) {
-	physical, linkParents, err := filesystem.ResolvePathWithLinkParents("", path)
+	physical, linkParents, err := filesystem.CanonicalPathWithLinkParents(path)
 	if err != nil {
 		return "", err
 	}
@@ -47,14 +44,8 @@ func resolveObservationPath(path, boundary string, dependencies map[string]struc
 		dependencies[anchor] = struct{}{}
 	}
 	for _, parent := range append(linkParents, filepath.Dir(physical)) {
-		if boundary != "" {
-			inside, err := filesystem.ContainsPath(boundary, parent)
-			if err != nil {
-				return "", err
-			}
-			if !inside {
-				continue
-			}
+		if _, inside := filesystem.RelativeTo(boundary, parent); boundary != "" && !inside {
+			continue
 		}
 		current, err := NearestExistingDirectory(parent)
 		if err != nil {
@@ -126,15 +117,12 @@ func (r *observationRoots) access(boundary, physical string) (filesystem.Locatio
 			return filesystem.Location{}, false, fmt.Errorf("%w: %q", ErrBoundaryReplaced, boundary)
 		}
 	}
-	inside, err := filesystem.ContainsPath(boundary, physical)
-	if err != nil || !inside {
-		return filesystem.Location{}, false, err
-	}
-	name, err := filepath.Rel(boundary, physical)
-	if err != nil {
-		return filesystem.Location{}, false, err
+	name, inside := filesystem.RelativeTo(boundary, physical)
+	if !inside {
+		return filesystem.Location{}, false, nil
 	}
 	if root == nil {
+		var err error
 		root, err = os.OpenRoot(boundary)
 		if errors.Is(err, os.ErrNotExist) {
 			return filesystem.Location{}, false, nil

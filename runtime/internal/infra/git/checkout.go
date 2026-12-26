@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
@@ -25,7 +24,7 @@ func (c Checkout) Linked() bool { return c.Refs.GitDir != c.Refs.CommonDir }
 // worktreeAt reads an absent repository from the marker's layout. Once a
 // repository is there, every refusal by Git, such as unsafe ownership, is an error.
 func (w Workspace) worktreeAt(ctx context.Context, dir string) (*process.Worktree, error) {
-	if present, err := hasRepository(dir); err != nil || !present {
+	if present, err := hasRepository(ctx, dir); err != nil || !present {
 		return nil, err
 	}
 	worktree, answer, err := w.Command.WorktreeAt(ctx, dir)
@@ -52,7 +51,7 @@ func (w Workspace) WorktreeRoot(ctx context.Context, dir string) (string, error)
 }
 
 func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
-	if present, err := hasRepository(dir); err != nil || !present {
+	if present, err := hasRepository(ctx, dir); err != nil || !present {
 		return nil, err
 	}
 	// Git resolves the HEAD target and object together for each worktree.
@@ -170,16 +169,9 @@ func publicRemoteURL(value string) string {
 }
 
 func resolveMetadata(directory string) (string, error) {
-	resolved, err := filesystem.ResolvePath("", directory)
+	resolved, err := filesystem.CanonicalDirectory(directory)
 	if err != nil {
-		return "", fmt.Errorf("resolve git directory: %w", err)
-	}
-	info, err := os.Stat(resolved)
-	if err != nil {
-		return "", fmt.Errorf("stat git directory: %w", err)
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("git directory %q is not a directory", resolved)
+		return "", fmt.Errorf("resolve git directory %q: %w", directory, err)
 	}
 	return resolved, nil
 }

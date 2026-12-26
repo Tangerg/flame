@@ -10,7 +10,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
@@ -41,7 +41,7 @@ type toolEnvironment struct {
 type toolEnvironmentDependencies struct {
 	framework      *frameworkComposition
 	publish        invalidation.Publish
-	packageSkills  promptsource.PackageSkills
+	packageSkills  skillcatalog.Packages
 	lifetime       *runtimeLifetime
 	config         assemblyConfig
 	approvalPolicy *approvals.RuntimePolicy
@@ -90,25 +90,25 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	return errors.Join(generationErr, embeddingErr, conversationErr)
 }
 
-func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, reviews *pluginservices.SkillGovernance) (promptsource.SkillSources, error) {
+func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, reviews *pluginservices.SkillGovernance) (skillcatalog.Sources, error) {
 	personalLibrary := deps.workspace.skillStore
 	personalRoot := personalLibrary.Library()
-	skillSource, err := promptsource.NewSkillSource(personalRoot, personalRoot)
+	skillSource, err := skillcatalog.NewDirectory(personalRoot, personalRoot)
 	if err != nil {
-		return promptsource.SkillSources{}, fmt.Errorf("runtime: user skill source: %w", err)
+		return skillcatalog.Sources{}, fmt.Errorf("runtime: user skill source: %w", err)
 	}
-	skillSources := promptsource.SkillSources{Packages: deps.packageSkills, Discover: reviews.Discover}
-	skillCatalog, err := promptsource.NewSkills(personalRoot, skillSources)
+	skillSources := skillcatalog.Sources{Packages: deps.packageSkills, Discover: reviews.Discover}
+	skillCatalog, err := skillcatalog.New(personalRoot, skillSources)
 	if err != nil {
-		return promptsource.SkillSources{}, err
+		return skillcatalog.Sources{}, err
 	}
 	environment.skills, err = workspace.NewSkills(deps.workspace.scope, skillCatalog, personalLibrary, reviews)
 	if err != nil {
-		return promptsource.SkillSources{}, err
+		return skillcatalog.Sources{}, err
 	}
 	library, err := pluginservices.SkillLibraryImplementations(reviews, skillSource, personalLibrary)
 	if err != nil {
-		return promptsource.SkillSources{}, err
+		return skillcatalog.Sources{}, err
 	}
 	environment.publishedServices = append(environment.publishedServices, library...)
 	return skillSources, nil

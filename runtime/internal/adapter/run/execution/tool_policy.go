@@ -176,21 +176,13 @@ func fileMutationScope(
 	if strings.TrimSpace(cwd) == "" {
 		return tool.FileMutationUnknown
 	}
-	root, err := filesystem.ResolvePath("", cwd)
-	if err != nil {
-		return tool.FileMutationUnknown
-	}
 	for _, path := range paths {
-		target, err := filesystem.ResolvePath(root, path)
-		if err != nil {
-			return tool.FileMutationUnknown
-		}
-		inside, err := filesystem.ContainsPath(root, target)
-		if err != nil {
-			return tool.FileMutationUnknown
-		}
-		if !inside {
+		_, err := filesystem.ResolveInside(cwd, path)
+		if errors.Is(err, filesystem.ErrOutside) {
 			return tool.FileMutationOutsideWorkspace
+		}
+		if err != nil {
+			return tool.FileMutationUnknown
 		}
 	}
 	return tool.FileMutationWithinWorkspace

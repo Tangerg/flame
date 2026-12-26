@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/feedback"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -40,9 +39,7 @@ func assembleReadServices(
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace vcs: %w", err)
 	}
-	workspaceDiscovery, err := workspace.NewDiscovery(
-		workspaceServices.scope, cfg.stores.Sessions, workspaceadapter.Resolver{}, promptsource.AgentDocs{},
-	)
+	workspaceDiscovery, err := workspace.NewDiscovery(workspaceServices.scope, cfg.stores.Sessions, workspaceadapter.Resolver{})
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace discovery: %w", err)
 	}

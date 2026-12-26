@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func TestWorkspaceCommandsKeepInstructionsSkillsAndTrustInTheSelectedDirectory(t *testing.T) {
+func TestWorkspaceCommandsKeepSkillsAndTrustInTheSelectedDirectory(t *testing.T) {
 	configureIntegrationRuntime(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -19,9 +19,6 @@ func TestWorkspaceCommandsKeepInstructionsSkillsAndTrustInTheSelectedDirectory(t
 	sibling := filepath.Join(root, "review")
 	for _, dir := range []string{selected, sibling} {
 		if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(filepath.Base(dir)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -37,10 +34,6 @@ func TestWorkspaceCommandsKeepInstructionsSkillsAndTrustInTheSelectedDirectory(t
 	location, err := conn.Resolve(t.Context(), selected)
 	if err != nil {
 		t.Fatal(err)
-	}
-	docs, err := conn.ListAgentDocuments(t.Context(), location.ID)
-	if err != nil || len(docs) != 1 || docs[0].Path != filepath.Join(selected, "AGENTS.md") {
-		t.Errorf("selected instructions = %+v, %v", docs, err)
 	}
 	if _, err := conn.InspectSkill(t.Context(), location.ID, "selected-review"); err != nil {
 		t.Errorf("selected skill: %v", err)

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,9 +49,6 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "AGENTS.md"), []byte("Preserve the workspace review instructions.\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
 
 	var (
 		mu        sync.Mutex

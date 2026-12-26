@@ -73,12 +73,3 @@ func registerWorkspaceValues(s *Shapes) {
 	}})
 	nonEmpty[protocol.SearchFilesRequest](s, "workspaceId", "query")
 }
-
-func registerAuthoringContextValues(s *Shapes) {
-	nonEmpty[protocol.ListGuidanceRequest](s, "workspaceId")
-	const nonBlankText = `\S`
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.Guidance](),
-		Constraints: []FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "rootId", Kind: ConstraintNonEmpty}, {Field: "path", Kind: ConstraintPattern, Value: nonBlankText}},
-	})
-}

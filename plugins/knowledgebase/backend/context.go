@@ -21,7 +21,7 @@ func (l *library) contribute(ctx context.Context, request pluginsdk.RunContextRe
 	if len(message) == 0 {
 		return pluginsdk.RunContext{}, nil
 	}
-	documents, err := l.store.indexedDocuments(ctx, request.Project)
+	documents, err := l.store.indexedDocuments(ctx, request.Execution.Project)
 	if err != nil {
 		return pluginsdk.RunContext{}, err
 	}

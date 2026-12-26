@@ -857,7 +857,6 @@
   "rpcError.run_waiting": "請先處理待辦要求，再傳送訊息。",
   "rpcError.run_finished": "該執行已經結束。",
   "rpcError.session_busy": "工作階段正忙——請等目前的執行結束。",
-  "rpcError.prompt_source_too_large": "指令檔案超過大小或數量限制。請縮短內容或減少檔案後重試。",
   "rpcError.binding_locked": "此工作階段已有工作。若要變更工作區、專案或隔離設定，請建立新的工作階段。",
   "rpcError.binding_invalid": "請檢查工作階段的工作區與專案選擇。",
   "rpcError.isolation_unavailable": "目前的 Runtime 無法提供所需的隔離環境。",

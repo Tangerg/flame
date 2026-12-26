@@ -296,14 +296,6 @@ func (GoalStatus) wireEnumValues() []string {
 	}
 }
 
-func (GuidanceScope) wireEnumValues() []string {
-	return []string{
-		string(GuidanceScopeCWD),
-		string(GuidanceScopeRepositoryRoot),
-		string(GuidanceScopeHome),
-	}
-}
-
 func (HistoryKind) wireEnumValues() []string {
 	return []string{
 		string(HistoryFork),

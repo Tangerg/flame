@@ -1,4 +1,4 @@
-package promptsource
+package skillcatalog
 
 import (
 	"context"
@@ -17,36 +17,24 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-const (
-	repositorySkillsSubdir = identity.AuthoredDirectory + "/skills"
-)
-
-func RepositorySkillDir(workspaceRoot string) string {
+func RepositoryDirectory(workspaceRoot string) string {
 	if workspaceRoot == "" {
 		return ""
 	}
-	return filepath.Join(workspaceRoot, repositorySkillsSubdir)
+	return filepath.Join(workspaceRoot, identity.AuthoredDirectory, "skills")
 }
 
-// OverlaySkillSource answers no source when the selection is empty. A restored
-// Run passes the selection it kept.
-func OverlaySkillSource(ctx context.Context, workspaceRoot, userDir string, sources SkillSources, decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource, kept *SkillSelection) (skillspec.ResourceSource, SkillSelection, error) {
+// Select answers no source when nothing is selected. A restored Run passes the
+// selection it kept.
+func Select(ctx context.Context, workspaceRoot, userDir string, sources Sources, decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource, kept *Selection) (skillspec.ResourceSource, Selection, error) {
 	if decorateUser == nil {
-		return nil, nil, errors.New("skills: user source decorator is required")
+		return nil, nil, errors.New("skillcatalog: a decorator of the user's Skills is required")
 	}
 	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, kept)
 	if err != nil || len(selected.choices) == 0 {
 		return nil, nil, err
 	}
 	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.choices, nil
-}
-
-func listSkills(ctx context.Context, workspaceRoot, userDir string, sources SkillSources) (workspaceapp.SkillDiscovery, error) {
-	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, nil)
-	if err != nil {
-		return workspaceapp.SkillDiscovery{}, err
-	}
-	return selected.list(ctx)
 }
 
 type runtimeSkillOverlay struct {
@@ -150,12 +138,12 @@ func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery,
 	return out, out.Validate()
 }
 
-func openRuntimeSkillSource(root, boundary string) (*SkillSource, error) {
+func openRuntimeSkillSource(root, boundary string) (*Directory, error) {
 	present, err := skillSourceDirectory(root)
 	if err != nil || !present {
 		return nil, err
 	}
-	return NewSkillSource(root, boundary)
+	return NewDirectory(root, boundary)
 }
 
 // Existing aliases and non-directories must not silently become absence and expose
@@ -169,16 +157,16 @@ func skillSourceDirectory(path string) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("promptsource: inspect Skill source %q: %w", path, err)
+		return false, fmt.Errorf("skillcatalog: inspect Skill source %q: %w", path, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		info, err = os.Stat(path)
 		if err != nil {
-			return false, fmt.Errorf("promptsource: resolve Skill source %q: %w", path, err)
+			return false, fmt.Errorf("skillcatalog: resolve Skill source %q: %w", path, err)
 		}
 	}
 	if !info.IsDir() {
-		return false, fmt.Errorf("promptsource: Skill source %q is not a directory", path)
+		return false, fmt.Errorf("skillcatalog: Skill source %q is not a directory", path)
 	}
 	return true, nil
 }

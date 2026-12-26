@@ -1,4 +1,4 @@
-package promptsource
+package skillcatalog
 
 import (
 	"context"
@@ -19,41 +19,28 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-type SkillSource struct {
+type Directory struct {
 	root string
 }
 
-func NewSkillSource(root, boundary string) (*SkillSource, error) {
-	physicalRoot, err := filesystem.ResolvePath("", root)
+func NewDirectory(root, boundary string) (*Directory, error) {
+	physical, err := filesystem.ResolveInside(boundary, root)
+	if errors.Is(err, filesystem.ErrOutside) {
+		return nil, fmt.Errorf("skillcatalog: root %q resolves outside %q: %w", root, boundary, workspaceapp.ErrPathOutsideRoot)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("runtime skill source: resolve root %q: %w", root, err)
+		return nil, fmt.Errorf("skillcatalog: resolve root %q: %w", root, err)
 	}
-	physicalBoundary, err := filesystem.ResolvePath("", boundary)
-	if err != nil {
-		return nil, fmt.Errorf("runtime skill source: resolve boundary %q: %w", boundary, err)
-	}
-	inside, err := filesystem.ContainsPath(physicalBoundary, physicalRoot)
-	if err != nil {
-		return nil, fmt.Errorf("runtime skill source: confine root %q: %w", root, err)
-	}
-	if !inside {
-		return nil, fmt.Errorf(
-			"runtime skill source: root %q resolves outside %q: %w",
-			root,
-			boundary,
-			workspaceapp.ErrPathOutsideRoot,
-		)
-	}
-	return &SkillSource{root: physicalRoot}, nil
+	return &Directory{root: physical.Path()}, nil
 }
 
-func (r *SkillSource) openRoot() (*os.Root, error) {
-	volume := filepath.VolumeName(r.root)
+func (d *Directory) openRoot() (*os.Root, error) {
+	volume := filepath.VolumeName(d.root)
 	root, err := os.OpenRoot(volume + string(filepath.Separator))
 	if err != nil {
 		return nil, err
 	}
-	for part := range strings.SplitSeq(r.root[len(volume):], string(filepath.Separator)) {
+	for part := range strings.SplitSeq(d.root[len(volume):], string(filepath.Separator)) {
 		if part == "" {
 			continue
 		}
@@ -75,7 +62,7 @@ func openSkillDirectory(parent *os.Root, name string) (*os.Root, error) {
 		return nil, err
 	}
 	if before.Mode()&fs.ModeSymlink != 0 {
-		return nil, fmt.Errorf("runtime skill source: directory %q was redirected: %w", name, workspaceapp.ErrPathOutsideRoot)
+		return nil, fmt.Errorf("skillcatalog: directory %q was redirected: %w", name, workspaceapp.ErrPathOutsideRoot)
 	}
 	child, err := parent.OpenRoot(name)
 	if err != nil {
@@ -91,14 +78,14 @@ func openSkillDirectory(parent *os.Root, name string) (*os.Root, error) {
 	return child, nil
 }
 
-func (r *SkillSource) openRepository(ctx context.Context, name string) (*skillspec.Repository, *os.Root, error) {
+func (d *Directory) openRepository(ctx context.Context, name string) (*skillspec.Repository, *os.Root, error) {
 	if err := skillspec.ValidateName(name); err != nil {
 		return nil, nil, err
 	}
 	if err := frame.ContextError(ctx); err != nil {
 		return nil, nil, err
 	}
-	root, err := r.openRoot()
+	root, err := d.openRoot()
 	if err != nil {
 		if cancelErr := frame.ContextError(ctx); cancelErr != nil {
 			return nil, nil, errors.Join(err, cancelErr)
@@ -115,12 +102,12 @@ func (r *SkillSource) openRepository(ctx context.Context, name string) (*skillsp
 	return repository, root, nil
 }
 
-func (r *SkillSource) List(ctx context.Context) ([]skillspec.Summary, error) {
-	entries, err := r.directoryEntries(ctx)
+func (d *Directory) List(ctx context.Context) ([]skillspec.Summary, error) {
+	entries, err := d.directoryEntries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return r.loadSummaries(ctx, skillCandidateNames(entries))
+	return d.loadSummaries(ctx, skillCandidateNames(entries))
 }
 
 func skillCandidateNames(entries []fs.DirEntry) []string {
@@ -136,10 +123,10 @@ func skillCandidateNames(entries []fs.DirEntry) []string {
 	return names
 }
 
-func (r *SkillSource) loadSummaries(ctx context.Context, names []string) ([]skillspec.Summary, error) {
+func (d *Directory) loadSummaries(ctx context.Context, names []string) ([]skillspec.Summary, error) {
 	summaries := make([]skillspec.Summary, 0, len(names))
 	for _, name := range names {
-		summary, valid, err := r.loadSummary(ctx, name)
+		summary, valid, err := d.loadSummary(ctx, name)
 		if err != nil {
 			return nil, err
 		}
@@ -150,7 +137,7 @@ func (r *SkillSource) loadSummaries(ctx context.Context, names []string) ([]skil
 			return nil, fmt.Errorf(
 				"%w: source %q contains more than %d valid Skills",
 				domainskills.ErrLibraryCapacity,
-				r.root,
+				d.root,
 				domainskills.MaxSkillsPerSource,
 			)
 		}
@@ -159,22 +146,22 @@ func (r *SkillSource) loadSummaries(ctx context.Context, names []string) ([]skil
 	return summaries, nil
 }
 
-func (r *SkillSource) loadSummary(ctx context.Context, name string) (skillspec.Summary, bool, error) {
+func (d *Directory) loadSummary(ctx context.Context, name string) (skillspec.Summary, bool, error) {
 	if err := skillSourceContextError(ctx, skillSourceList); err != nil {
 		return skillspec.Summary{}, false, err
 	}
-	skill, err := r.Load(ctx, name)
+	skill, err := d.Load(ctx, name)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, skillspec.ErrInvalidSkill) {
 		return skillspec.Summary{}, false, nil
 	}
 	if err != nil {
-		return skillspec.Summary{}, false, fmt.Errorf("runtime skill source: list: %w", err)
+		return skillspec.Summary{}, false, fmt.Errorf("skillcatalog: list: %w", err)
 	}
 	return skill.Summary(), true, nil
 }
 
-func (r *SkillSource) Lookup(ctx context.Context, name string) (skillspec.Summary, error) {
-	repository, root, err := r.openRepository(ctx, name)
+func (d *Directory) Lookup(ctx context.Context, name string) (skillspec.Summary, error) {
+	repository, root, err := d.openRepository(ctx, name)
 	if err != nil {
 		return skillspec.Summary{}, err
 	}
@@ -185,29 +172,29 @@ func (r *SkillSource) Lookup(ctx context.Context, name string) (skillspec.Summar
 	return summary, nil
 }
 
-func (r *SkillSource) Load(ctx context.Context, name string) (*skillspec.Skill, error) {
-	skill, _, err := r.document(ctx, name)
+func (d *Directory) Load(ctx context.Context, name string) (*skillspec.Skill, error) {
+	skill, _, err := d.document(ctx, name)
 	return skill, err
 }
 
-func (r *SkillSource) CurrentDocument(ctx context.Context, name string) (*skillspec.Skill, string, error) {
-	skill, content, err := r.document(ctx, name)
+func (d *Directory) CurrentDocument(ctx context.Context, name string) (*skillspec.Skill, string, error) {
+	skill, content, err := d.document(ctx, name)
 	if err != nil {
 		return nil, "", err
 	}
 	return skill, fmt.Sprintf("%x", sha256.Sum256(content)), nil
 }
 
-func (r *SkillSource) document(ctx context.Context, name string) (*skillspec.Skill, []byte, error) {
+func (d *Directory) document(ctx context.Context, name string) (*skillspec.Skill, []byte, error) {
 	if !validRuntimeSkillName(name) {
 		return nil, nil, fmt.Errorf("%w %q: invalid name", skillspec.ErrInvalidSkill, name)
 	}
 	if err := skillSourceContextError(ctx, skillSourceLoad); err != nil {
 		return nil, nil, err
 	}
-	content, err := r.readDocument(ctx, name)
+	content, err := d.readDocument(ctx, name)
 	if errors.Is(err, fs.ErrNotExist) {
-		_, lookupErr := r.Lookup(ctx, name)
+		_, lookupErr := d.Lookup(ctx, name)
 		return nil, nil, errors.Join(err, lookupErr)
 	}
 	if err != nil {
@@ -217,10 +204,10 @@ func (r *SkillSource) document(ctx context.Context, name string) (*skillspec.Ski
 	return skill, content, err
 }
 
-func (r *SkillSource) readDocument(ctx context.Context, name string) (_ []byte, err error) {
-	root, err := r.openRoot()
+func (d *Directory) readDocument(ctx context.Context, name string) (_ []byte, err error) {
+	root, err := d.openRoot()
 	if err != nil {
-		return nil, fmt.Errorf("runtime skill source: open %q: %w", r.root, err)
+		return nil, fmt.Errorf("skillcatalog: open %q: %w", d.root, err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	content, err := filesystem.In(root, filepath.Join(name, skillspec.SkillFile)).Read(ctx, domainskills.MaxAuthoredSkillDocumentBytes)
@@ -230,13 +217,13 @@ func (r *SkillSource) readDocument(ctx context.Context, name string) (_ []byte, 
 	case errors.Is(err, filesystem.ErrFileTooLarge):
 		return nil, fmt.Errorf("%w: %q: %w", domainskills.ErrDocumentTooLarge, name, err)
 	case err != nil:
-		return nil, fmt.Errorf("runtime skill source: read %q: %w", name, err)
+		return nil, fmt.Errorf("skillcatalog: read %q: %w", name, err)
 	}
 	return content, nil
 }
 
-func (r *SkillSource) OpenResource(ctx context.Context, name, resource string) (fs.File, error) {
-	repository, root, err := r.openRepository(ctx, name)
+func (d *Directory) OpenResource(ctx context.Context, name, resource string) (fs.File, error) {
+	repository, root, err := d.openRepository(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +236,7 @@ func (r *SkillSource) OpenResource(ctx context.Context, name, resource string) (
 	}
 	info, err := file.Stat()
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("runtime skill source: inspect resource %q/%q: %w", name, resource, err), file.Close())
+		return nil, errors.Join(fmt.Errorf("skillcatalog: inspect resource %q/%q: %w", name, resource, err), file.Close())
 	}
 	if info.Size() > domainskills.MaxSkillResourceBytes {
 		return nil, errors.Join(
@@ -270,26 +257,26 @@ func (r *SkillSource) OpenResource(ctx context.Context, name, resource string) (
 	return &boundedSkillResource{File: file, ctx: ctx, name: name, resource: resource}, nil
 }
 
-func (r *SkillSource) directoryEntries(ctx context.Context) ([]fs.DirEntry, error) {
+func (d *Directory) directoryEntries(ctx context.Context) ([]fs.DirEntry, error) {
 	if err := skillSourceContextError(ctx, skillSourceList); err != nil {
 		return nil, err
 	}
-	root, err := r.openRoot()
+	root, err := d.openRoot()
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("runtime skill source: open %q: %w", r.root, err)
+		return nil, fmt.Errorf("skillcatalog: open %q: %w", d.root, err)
 	}
 	entries, more, err := filesystem.In(root, ".").List(domainskills.MaxSkillDirectoryEntries)
 	if err := errors.Join(err, root.Close()); err != nil {
-		return nil, fmt.Errorf("runtime skill source: list %q: %w", r.root, err)
+		return nil, fmt.Errorf("skillcatalog: list %q: %w", d.root, err)
 	}
 	if more {
 		return nil, fmt.Errorf(
 			"%w: source %q contains more than %d directory entries",
 			domainskills.ErrLibraryCapacity,
-			r.root,
+			d.root,
 			domainskills.MaxSkillDirectoryEntries,
 		)
 	}
@@ -316,7 +303,7 @@ const (
 
 func skillSourceContextError(ctx context.Context, operation skillSourceOperation) error {
 	if err := frame.ContextError(ctx); err != nil {
-		return fmt.Errorf("runtime skill source: %s: %w", operation, err)
+		return fmt.Errorf("skillcatalog: %s: %w", operation, err)
 	}
 	return nil
 }
@@ -363,6 +350,6 @@ func (b *boundedSkillResource) tooLarge() error {
 	)
 }
 
-func (r *SkillSource) documentPath(name string) string {
-	return filepath.Join(r.root, name, skillspec.SkillFile)
+func (d *Directory) documentPath(name string) string {
+	return filepath.Join(d.root, name, skillspec.SkillFile)
 }

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -40,12 +40,12 @@ func NewSkills(releases *Releases, installations skillInstallations) (*Skills, e
 	return &Skills{releases: releases, installations: installations}, nil
 }
 
-func (s *Skills) SkillBundles(ctx context.Context) ([]promptsource.PackageSkillBundle, error) {
+func (s *Skills) Bundles(ctx context.Context) ([]skillcatalog.Bundle, error) {
 	installations, err := s.installations.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var bundles []promptsource.PackageSkillBundle
+	var bundles []skillcatalog.Bundle
 	for _, snapshot := range installations {
 		bundle, err := s.bundle(snapshot)
 		if err != nil {
@@ -58,11 +58,11 @@ func (s *Skills) SkillBundles(ctx context.Context) ([]promptsource.PackageSkillB
 	return bundles, nil
 }
 
-func (s *Skills) KeptSkillBundles(ctx context.Context, dependencies []plugin.Dependency) ([]promptsource.PackageSkillBundle, error) {
+func (s *Skills) KeptBundles(ctx context.Context, dependencies []plugin.Dependency) ([]skillcatalog.Bundle, error) {
 	if err := plugin.ValidateDependencies(dependencies); err != nil {
 		return nil, err
 	}
-	bundles := make([]promptsource.PackageSkillBundle, 0, len(dependencies))
+	bundles := make([]skillcatalog.Bundle, 0, len(dependencies))
 	for _, dependency := range dependencies {
 		snapshot, found, err := s.installations.Get(ctx, dependency.InstallationID)
 		if err != nil {
@@ -84,23 +84,23 @@ func (s *Skills) KeptSkillBundles(ctx context.Context, dependencies []plugin.Dep
 }
 
 // bundle is empty while the installation offers no Skill.
-func (s *Skills) bundle(snapshot plugin.Snapshot) (promptsource.PackageSkillBundle, error) {
+func (s *Skills) bundle(snapshot plugin.Snapshot) (skillcatalog.Bundle, error) {
 	installation, release := snapshot.Installation, snapshot.Selected
 	if !installation.Enabled() {
-		return promptsource.PackageSkillBundle{}, nil
+		return skillcatalog.Bundle{}, nil
 	}
 	enabled, err := installation.EnabledSkills(release)
 	if err != nil {
-		return promptsource.PackageSkillBundle{}, err
+		return skillcatalog.Bundle{}, err
 	}
 	root, err := s.releases.Root(release.Digest())
 	if err != nil {
-		return promptsource.PackageSkillBundle{}, err
+		return skillcatalog.Bundle{}, err
 	}
-	return promptsource.PackageSkillBundle{Root: filepath.Join(root, skillsDirectory), Skills: enabled, Dependency: installation.Dependency()}, nil
+	return skillcatalog.Bundle{Root: filepath.Join(root, skillsDirectory), Skills: enabled, Dependency: installation.Dependency()}, nil
 }
 
-func (s *Skills) ReadSkillResource(ctx context.Context, dependency plugin.Dependency, name, resource string) ([]byte, error) {
+func (s *Skills) ReadResource(ctx context.Context, dependency plugin.Dependency, name, resource string) ([]byte, error) {
 	if err := skillspec.ValidateName(name); err != nil {
 		return nil, fmt.Errorf("%w: Skill name: %w", plugin.ErrInvalid, err)
 	}

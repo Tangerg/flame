@@ -80,7 +80,6 @@ import type {
   ListCompositionsRequest,
   ListFilePathsRequest,
   ListFilesRequest,
-  ListGuidanceRequest,
   ListInputsRequest,
   ListItemsRequest,
   ListMCPServersRequest,
@@ -120,7 +119,6 @@ import type {
   PageOfComposition,
   PageOfDelivery,
   PageOfExecutable,
-  PageOfGuidance,
   PageOfItem,
   PageOfMCPServer,
   PageOfManagedSkill,
@@ -335,7 +333,6 @@ const METHOD_NAMES = [
   "skills.proposals",
   "skills.setState",
   "skills.review",
-  "guidance.list",
   "host.executables",
   "mcp.servers",
   "mcp.create",
@@ -493,7 +490,6 @@ const VALUE_METHOD_NAMES = [
   "skills.proposals",
   "skills.setState",
   "skills.review",
-  "guidance.list",
   "host.executables",
   "mcp.servers",
   "mcp.create",
@@ -1070,13 +1066,6 @@ export const WIRE_METHOD_POLICY = {
     idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
-  },
-  "guidance.list": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "cursor",
   },
   "host.executables": {
     operation: "query",
@@ -1912,7 +1901,6 @@ export interface WireShapes {
   "skills.proposals": { params: ListSkillProposalsRequest; result: PageOfSkillProposal };
   "skills.setState": { params: SetSkillStateRequest; result: ManagedSkill };
   "skills.review": { params: ReviewSkillRequest; result: Publication };
-  "guidance.list": { params: ListGuidanceRequest; result: PageOfGuidance };
   "host.executables": { params: PageQuery; result: PageOfExecutable };
   "mcp.servers": { params: ListMCPServersRequest; result: PageOfMCPServer };
   "mcp.create": { params: MCPServerDraft; result: MCPServer };

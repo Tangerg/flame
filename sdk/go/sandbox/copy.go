@@ -43,11 +43,7 @@ func copyTree(ctx context.Context, source, destination string) error {
 	if err != nil {
 		return err
 	}
-	contained, err := filesystem.ContainsPath(resolvedSource.path, resolvedDestination.path)
-	if err != nil {
-		return err
-	}
-	if contained {
+	if _, inside := filesystem.RelativeTo(resolvedSource.path, resolvedDestination.path); inside {
 		return errors.New("workspace copy destination must not be inside source")
 	}
 

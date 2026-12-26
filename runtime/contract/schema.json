@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45",
+  "protocolVersion": "flame.rpc.011259f34aa2eafe92336fad51652c770b8dccff76181c49e02fa1dd49287c25",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -4594,41 +4594,6 @@
         "unknown"
       ]
     },
-    "Guidance": {
-      "type": "object",
-      "properties": {
-        "path": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "rootId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "scope": {
-          "$ref": "#/$defs/GuidanceScope"
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "path",
-        "rootId",
-        "scope",
-        "version"
-      ]
-    },
-    "GuidanceScope": {
-      "type": "string",
-      "enum": [
-        "cwd",
-        "repositoryRoot",
-        "home"
-      ]
-    },
     "HTTPProblem": {
       "type": "object",
       "properties": {
@@ -5845,28 +5810,6 @@
       "unevaluatedProperties": false,
       "required": [
         "directory",
-        "workspaceId"
-      ]
-    },
-    "ListGuidanceRequest": {
-      "type": "object",
-      "properties": {
-        "cursor": {
-          "type": "string",
-          "maxLength": 65536
-        },
-        "limit": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 500
-        },
-        "workspaceId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
         "workspaceId"
       ]
     },
@@ -8144,25 +8087,6 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Executable"
-          }
-        },
-        "next": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "items"
-      ]
-    },
-    "PageOfGuidance": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Guidance"
           }
         },
         "next": {

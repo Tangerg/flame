@@ -163,8 +163,6 @@ export type WireTypeName =
   | "GoalStatus"
   | "GoalTarget"
   | "GoalUsage"
-  | "Guidance"
-  | "GuidanceScope"
   | "HTTPProblem"
   | "Handoff"
   | "HandoffRequest"
@@ -199,7 +197,6 @@ export type WireTypeName =
   | "ListCompositionsRequest"
   | "ListFilePathsRequest"
   | "ListFilesRequest"
-  | "ListGuidanceRequest"
   | "ListInputsRequest"
   | "ListItemsRequest"
   | "ListMCPServersRequest"
@@ -273,7 +270,6 @@ export type WireTypeName =
   | "PageOfExecutable"
   | "PageOfFileChange"
   | "PageOfFileEntry"
-  | "PageOfGuidance"
   | "PageOfItem"
   | "PageOfMCPServer"
   | "PageOfManagedSkill"
@@ -1836,13 +1832,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     tokens: ref(() => CHECKS.TokenUsage),
     unknown: allOf([integer(), minimum("0")]),
   }, ["calls", "completed", "failed", "priced", "reported", "runs", "unknown"]),
-  Guidance: object({
-    path: allOf([text(), pattern("\\S")]),
-    rootId: allOf([text(), minLength(1)]),
-    scope: ref(() => CHECKS.GuidanceScope),
-    version: allOf([text(), minLength(1)]),
-  }, ["path", "rootId", "scope", "version"]),
-  GuidanceScope: enumOf(["cwd", "repositoryRoot", "home"]),
   HTTPProblem: object({
     failure: ref(() => CHECKS.FailureData),
     requestId: allOf([text(), minLength(1)]),
@@ -2303,11 +2292,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     revision: text(),
     workspaceId: allOf([text(), minLength(1)]),
   }, ["directory", "workspaceId"]),
-  ListGuidanceRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    workspaceId: allOf([text(), minLength(1)]),
-  }, ["workspaceId"]),
   ListInputsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     disposition: ref(() => CHECKS.InputDisposition),
@@ -3000,10 +2984,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["items"]),
   PageOfFileEntry: object({
     items: array(ref(() => CHECKS.FileEntry)),
-    next: allOf([text(), maxLength(65536)]),
-  }, ["items"]),
-  PageOfGuidance: object({
-    items: array(ref(() => CHECKS.Guidance)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfItem: object({
@@ -5308,7 +5288,6 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "skills.proposals": ref(() => CHECKS.ListSkillProposalsRequest),
   "skills.setState": ref(() => CHECKS.SetSkillStateRequest),
   "skills.review": ref(() => CHECKS.ReviewSkillRequest),
-  "guidance.list": ref(() => CHECKS.ListGuidanceRequest),
   "host.executables": ref(() => CHECKS.PageQuery),
   "mcp.servers": ref(() => CHECKS.ListMCPServersRequest),
   "mcp.create": ref(() => CHECKS.MCPServerDraft),
@@ -5453,7 +5432,6 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "skills.proposals": ref(() => CHECKS.PageOfSkillProposal),
   "skills.setState": ref(() => CHECKS.ManagedSkill),
   "skills.review": ref(() => CHECKS.Publication),
-  "guidance.list": ref(() => CHECKS.PageOfGuidance),
   "host.executables": ref(() => CHECKS.PageOfExecutable),
   "mcp.servers": ref(() => CHECKS.PageOfMCPServer),
   "mcp.create": ref(() => CHECKS.MCPServer),

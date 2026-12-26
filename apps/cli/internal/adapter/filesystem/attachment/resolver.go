@@ -97,7 +97,7 @@ func (r *Resolver) project(canonical string, info fs.FileInfo, header []byte) (a
 		return authoring.Attachment{}, false
 	}
 	name := filepath.Base(canonical)
-	if relative, ok := r.relative(canonical); ok {
+	if relative, inside := filesystem.RelativeTo(r.root, canonical); inside {
 		name = relative
 	}
 	digest := (attachmentIdentity{
@@ -192,14 +192,6 @@ func (r *Resolver) canonicalPath(input string) (string, error) {
 		return "", err
 	}
 	return filesystem.ResolvePath(r.root, expanded)
-}
-
-func (r *Resolver) relative(path string) (string, bool) {
-	relative, err := filepath.Rel(r.root, path)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return "", false
-	}
-	return relative, true
 }
 
 type attachmentFormat struct {

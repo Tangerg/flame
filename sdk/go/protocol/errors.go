@@ -126,7 +126,6 @@ const (
 	ErrPluginInUse           = ProblemKind("plugin_in_use")
 	ErrPluginRefused         = ProblemKind(PluginRefused)
 	ErrPolicyInvalid         = ProblemKind("policy_invalid")
-	ErrPromptSourceTooLarge  = ProblemKind("prompt_source_too_large")
 	ErrProposalChanged       = ProblemKind("proposal_changed")
 	ErrRangeInvalid          = ProblemKind("range_invalid")
 	ErrRealmInvalid          = ProblemKind("realm_invalid")

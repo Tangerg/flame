@@ -87,7 +87,7 @@ type workspaceComposition struct {
 }
 
 func buildWorkspaceComposition(ctx context.Context, cfg assemblyConfig) (workspaceComposition, error) {
-	scope, err := workspace.NewScope(cfg.defaultWorkspacePath, cfg.userHome, workspaceadapter.Resolver{})
+	scope, err := workspace.NewScope(cfg.defaultWorkspacePath, workspaceadapter.Resolver{})
 	if err != nil {
 		return workspaceComposition{}, fmt.Errorf("runtime: build workspace scope: %w", err)
 	}
@@ -202,7 +202,6 @@ func buildExecutionComposition(
 	modelServices := toolRuntime.models
 	workingContexts, err := executionadapter.NewWorkingContextComposer(executionadapter.WorkingContextConfig{
 		DistributionInstructions: cfg.distribution.Instructions,
-		UserHome:                 cfg.userHome,
 		Now:                      time.Now,
 		Projects:                 cfg.stores.Projects,
 		Plugins:                  toolRuntime.pluginCalls,

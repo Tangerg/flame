@@ -2,7 +2,7 @@
 
 export interface CallInput {
   arguments: {} | null;
-  context: ToolContext;
+  execution: Execution;
   name: string;
 }
 
@@ -57,6 +57,13 @@ export interface Definition {
 
 export type Digest = string;
 
+export interface Execution {
+  cwd: string;
+  project?: string;
+  sessionId: string;
+  workspace: string;
+}
+
 export type ListInput = Record<string, never>;
 
 export interface ListOutput {
@@ -107,13 +114,6 @@ export interface ReceiptOutputWireBlock {
   media?: ReceiptOutputMedia;
   metadata?: ReceiptOutputMap;
   text?: string;
-}
-
-export interface ToolContext {
-  cwd: string;
-  project?: string;
-  sessionId: string;
-  workspace: string;
 }
 
 export interface ToolResult {

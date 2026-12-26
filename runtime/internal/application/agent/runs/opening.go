@@ -191,8 +191,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 
 	cmd = preparation.command
 	draft := preparation.draft
-	draft.SessionID = preparation.session.ID()
-	hasRootRun, err := c.rootRuns.HasRootRun(ctx, draft.SessionID)
+	hasRootRun, err := c.rootRuns.HasRootRun(ctx, preparation.session.ID())
 	if err != nil {
 		return StartResult{}, err
 	}
@@ -203,19 +202,18 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			"runs: read conversation for session %q: %w", preparation.session.ID(), err,
 		)
 	}
-	execCWD, isolated, err := c.executionCWD(ctx, preparation.session)
+	directory, err := c.executionDirectory(ctx, preparation.session)
 	if err != nil {
 		return StartResult{}, err
 	}
-	draft.CWD = execCWD
-	draft.WorkspaceCWD = preparation.session.Workspace().Path()
-	draft.Project = preparation.session.Project()
-	draft.Isolated = isolated
+	draft.ExecutionScope = ExecutionScope{
+		SessionID: preparation.session.ID(), CWD: directory, WorkspaceCWD: preparation.session.Workspace().Path(),
+		Project: preparation.session.Project(), GoalIncarnationID: cmd.GoalIncarnationID,
+	}
 	composed, err := c.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
-		Session:  preparation.session,
-		CWD:      execCWD,
-		Message:  preparation.message,
-		FirstRun: !hasRootRun,
+		ExecutionScope: draft.ExecutionScope,
+		Message:        preparation.message,
+		FirstRun:       !hasRootRun,
 	})
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: compose working context: %w", err)
@@ -350,7 +348,6 @@ func (c *Openings) prepareRootStart(
 		Options:                  cmd.Options,
 		InterruptTypes:           cmd.Capabilities.InterruptTypes,
 		ChildRunAdmissionEnabled: cmd.Capabilities.ChildRuns,
-		GoalIncarnationID:        cmd.GoalIncarnationID,
 		RestrictedTools:          cmd.restrictedTools,
 	}
 	if err := draft.validateTerms(); err != nil {
@@ -442,16 +439,16 @@ func (c *Openings) activeRootConflict(ctx context.Context, sessionID identity.Se
 	return &ActiveRunConflictError{Root: *root}, nil
 }
 
-func (c *Openings) executionCWD(ctx context.Context, sess session.Session) (cwd string, isolated bool, err error) {
+func (c *Openings) executionDirectory(ctx context.Context, sess session.Session) (string, error) {
 	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
-		return "", false, err
+		return "", err
 	}
 	if !sess.Isolated() {
-		return sess.Workspace().Path(), false, nil
+		return sess.Workspace().Path(), nil
 	}
-	copyDir, err := c.isolation.Workspace(ctx, sess.ID(), sess.Workspace().Path())
+	isolated, err := c.isolation.Workspace(ctx, sess.ID(), sess.Workspace().Path())
 	if err != nil {
-		return "", false, fmt.Errorf("%w: %w", ErrIsolationUnavailable, err)
+		return "", fmt.Errorf("%w: %w", ErrIsolationUnavailable, err)
 	}
-	return copyDir, true, nil
+	return isolated, nil
 }

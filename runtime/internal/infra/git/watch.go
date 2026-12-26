@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 	"github.com/fsnotify/fsnotify"
 	"golang.org/x/sync/errgroup"
 )
@@ -279,7 +280,7 @@ func (inputs watchInputs) changed(event fsnotify.Event) bool {
 			return true
 		}
 		// A directory hint can be for an unrelated sibling of .git.
-		locator := filepath.Join(event.Name, MetadataDirectory)
+		locator := filepath.Join(event.Name, repository.MetadataDirectory)
 		_, err := os.Lstat(locator)
 		if err == nil {
 			return inputs[locator] == 0
@@ -289,7 +290,7 @@ func (inputs watchInputs) changed(event fsnotify.Event) bool {
 		return true
 	}
 	parent := inputs[filepath.Dir(event.Name)]
-	return parent == watchDirectoryContents || parent == watchGitMarker && filepath.Base(event.Name) == MetadataDirectory
+	return parent == watchDirectoryContents || parent == watchGitMarker && filepath.Base(event.Name) == repository.MetadataDirectory
 }
 
 func (w Workspace) observeComparison(lifetime context.Context, root string) (comparisonObservation, error) {
@@ -350,7 +351,7 @@ func discoveryInputs(workspace, worktree string) (watchInputs, error) {
 	// Git discovers the nearest .git entry, which may name an external store.
 	// Subscribe to its parent for creation and to the entry itself for in-place edits.
 	for directory := workspace; ; directory = filepath.Dir(directory) {
-		locator := filepath.Join(directory, MetadataDirectory)
+		locator := filepath.Join(directory, repository.MetadataDirectory)
 		isDirectory, err := inputs.addPath(locator, watchGitMarker)
 		if err != nil {
 			return nil, err
@@ -368,7 +369,7 @@ func discoveryInputs(workspace, worktree string) (watchInputs, error) {
 }
 
 func (inputs watchInputs) addPath(path string, parentKind watchInputKind) (isDirectory bool, err error) {
-	target, linkParents, err := filesystem.ResolvePathWithLinkParents("", path)
+	target, linkParents, err := filesystem.CanonicalPathWithLinkParents(path)
 	if err != nil {
 		return false, err
 	}

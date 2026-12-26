@@ -2,6 +2,7 @@
   "packages": {
     "a2a": true,
     "acp": true,
+    "agentdocs": true,
     "brand": true,
     "code-mode": true,
     "codeintel": true,

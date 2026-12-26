@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -31,7 +31,7 @@ import (
 type Resolver struct {
 	goalAvailable     func(context.Context) (bool, error)
 	telemetry         oteltool.Middleware
-	skillSources      promptsource.SkillSources
+	skillSources      skillcatalog.Sources
 	skillsUserDir     string
 	skillUsage        builtin.SkillUsageRecorder
 	codeIntel         CodeIntelligence
@@ -118,7 +118,7 @@ type resolverDeps struct {
 	PlanAvailable     func(context.Context) (bool, error)
 	InPlanMode        func(context.Context) (bool, error)
 	ProposalAvailable func(context.Context) (bool, error)
-	SkillSources      promptsource.SkillSources
+	SkillSources      skillcatalog.Sources
 	SkillsUserDir     string
 	SkillUsage        builtin.SkillUsageRecorder
 	Shell             []toolcontract.Tool
@@ -409,7 +409,7 @@ func (m *manifestBuilder) bindDiscovery() error {
 }
 
 func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, retained *Retained, tools *manifestBuilder) error {
-	var kept *promptsource.SkillSelection
+	var kept *skillcatalog.Selection
 	if retained != nil {
 		kept = &retained.Skills
 	}

@@ -20,18 +20,17 @@ type screenHost struct {
 }
 
 type screens struct {
-	options          *runOptionScreens
-	approvals        *approvalScreens
-	inspection       *workspaceScreens
-	goals            *goalScreens
-	modelConfig      *modelConfigScreens
-	usage            *usageScreens
-	mcp              *mcpScreens
-	skills           *skillScreens
-	hooks            *hookScreens
-	tools            *toolScreens
-	authoringContext *agentDocumentScreens
-	plugins          *pluginScreens
+	options     *runOptionScreens
+	approvals   *approvalScreens
+	inspection  *workspaceScreens
+	goals       *goalScreens
+	modelConfig *modelConfigScreens
+	usage       *usageScreens
+	mcp         *mcpScreens
+	skills      *skillScreens
+	hooks       *hookScreens
+	tools       *toolScreens
+	plugins     *pluginScreens
 }
 
 func (a *app) screenHost(replayPolicy mutation.ReplayPolicy) screenHost {
@@ -81,5 +80,4 @@ func (a *app) buildScreens(cfg appConfig) {
 		a.confirm.withdrawUnavailable()
 		a.registerCommands()
 	}}
-	a.screens.authoringContext = &agentDocumentScreens{screenHost: host, service: a.runtime}
 }

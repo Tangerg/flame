@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -21,18 +21,18 @@ type SkillUsageRecorder interface {
 
 type SkillReaders struct {
 	Tools     []toolcontract.Tool
-	Selection promptsource.SkillSelection
+	Selection skillcatalog.Selection
 	Summaries []skillspec.Summary
 }
 
-func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, sources promptsource.SkillSources, kept *promptsource.SkillSelection) (SkillReaders, error) {
+func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, sources skillcatalog.Sources, kept *skillcatalog.Selection) (SkillReaders, error) {
 	if lo.IsNil(recorder) {
 		return SkillReaders{}, errors.New("skill: usage recorder is required")
 	}
 	decorateUser := func(user skillspec.ResourceSource) skillspec.ResourceSource {
 		return recordingSource{ResourceSource: user, recorder: recorder}
 	}
-	source, selection, err := promptsource.OverlaySkillSource(ctx, cwd, userDir, sources, decorateUser, kept)
+	source, selection, err := skillcatalog.Select(ctx, cwd, userDir, sources, decorateUser, kept)
 	if err != nil {
 		return SkillReaders{}, fmt.Errorf("skill: build source: %w", err)
 	}

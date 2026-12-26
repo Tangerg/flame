@@ -19,6 +19,13 @@ func distributionRuntime(t *testing.T, preset string) assemblyConfig {
 	t.Helper()
 	cfg := testRuntimeConfig(t)
 	cfg.initializeDistribution = true
+	supplyDistribution(t, &cfg, preset)
+	return cfg
+}
+
+// supplyDistribution replaces the distribution as an update of Flame does.
+func supplyDistribution(t *testing.T, cfg *assemblyConfig, preset string) {
+	t.Helper()
 	cfg.deployment = testsupport.Must(localruntime.DistributionAt(t.TempDir()))
 	root := cfg.deployment.PluginDirectory()
 	if err := os.Mkdir(root, 0700); err != nil {
@@ -33,7 +40,6 @@ func distributionRuntime(t *testing.T, preset string) assemblyConfig {
 			t.Fatal(err)
 		}
 	}
-	return cfg
 }
 
 func listedInstallations(r *poMCPRuntime) map[string]protocol.PluginInstallation {
@@ -146,6 +152,45 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	}
 	if r.role("schedules").Version != active.Version || r.installation(schedules.ID).Version != second["flame.schedules"].Version || r.composition(ref).Version != current.Version {
 		t.Fatal("unchanged restart advanced an installation or binding")
+	}
+}
+
+// An update brings its new plugins to a home that exists already. They arrive as
+// in a new home, and nothing that a person decided changes.
+func TestAnUpdateBringsItsNewPluginsOnce(t *testing.T) {
+	cfg := distributionRuntime(t, `{
+        "packages":{"feedback":true,"brand":false},
+        "providers":[{"package":"flame.feedback","contribution":"feedback"}],
+        "workspaceTools":"read-only"
+    }`)
+	r := poMCPOpen(t, cfg)
+	before := listedInstallations(r)
+	feedback := r.role(pluginsdk.FeedbackReference)
+	r.must(delivery.BindingsChoose, protocol.ChooseRoleRequest{Role: feedback.Role, Version: feedback.Version}, fixtureCommandKey("clear-feedback"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(before["flame.brand"].ID), fixtureCommandKey("remove-brand"))
+
+	supplyDistribution(t, &cfg, `{
+        "packages":{"feedback":true,"brand":false,"schedules":true,"guardrails":false},
+        "providers":[{"package":"flame.feedback","contribution":"feedback"},{"package":"flame.schedules","contribution":"schedules-provider"}],
+        "workspaceTools":"read-only"
+    }`)
+	r = reopenPluginRuntime(t, r, &cfg)
+	updated := listedInstallations(r)
+	schedules, guardrails := updated["flame.schedules"], updated["flame.guardrails"]
+	if len(updated) != 3 || updated["flame.feedback"].ID != before["flame.feedback"].ID || !schedules.Enabled || guardrails.ID == "" || guardrails.Enabled {
+		t.Fatalf("installations after the update: %+v", updated)
+	}
+	if role := r.role("schedules"); role.Resolved == nil || role.Resolved.Release != schedules.Selected.Digest {
+		t.Fatalf("a new plugin did not get its role: %+v", role)
+	}
+	if role := r.role(feedback.Role); role.Choice != nil {
+		t.Fatalf("the update chose a plugin for a role that was cleared: %+v", role)
+	}
+
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(guardrails.ID), fixtureCommandKey("remove-guardrails"))
+	r = reopenPluginRuntime(t, r, &cfg)
+	if later := listedInstallations(r); len(later) != 2 || later["flame.guardrails"].ID != "" {
+		t.Fatalf("a removed plugin came back: %+v", later)
 	}
 }
 

@@ -235,7 +235,7 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 		return err
 	}
 	process, err := session.engine.Start(
-		runExecutionContext(session.lifetime.execution, session.scope, session.start),
+		runExecutionContext(session.lifetime.execution, session.start),
 		session.deployment,
 		scoperun.StartRequest[scoperun.Payload]{ID: interactionStartID(session.start.SessionID, session.start.RunID), Input: session.input},
 	)
@@ -248,19 +248,8 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 	return nil
 }
 
-func rootExecutionScope(start runs.RootExecutionStart) runs.ExecutionScope {
-	return runs.ExecutionScope{
-		SessionID: start.SessionID, CWD: start.CWD, WorkspaceCWD: start.WorkspaceCWD,
-		Project: start.Project, Isolated: start.Isolated, GoalIncarnationID: start.GoalIncarnationID,
-	}
-}
-
-func runExecutionContext(
-	ctx context.Context,
-	scope runs.ExecutionScope,
-	start runs.RootExecutionStart,
-) context.Context {
-	return executionctx.WithRunScope(ctx, scope, run.Capabilities{
+func runExecutionContext(ctx context.Context, start runs.RootExecutionStart) context.Context {
+	return executionctx.WithRunScope(ctx, start.ExecutionScope, run.Capabilities{
 		ChildRuns:      start.ChildRunAdmissionEnabled,
 		InterruptTypes: start.InterruptTypes,
 	})

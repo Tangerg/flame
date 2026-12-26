@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
+	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
@@ -21,7 +21,7 @@ type Manifest struct {
 	Plugins      []plugin.Dependency
 	Visible      []toolcontract.Tool
 	Deferred     []toolcontract.Tool
-	skills       promptsource.SkillSelection
+	skills       skillcatalog.Selection
 	scriptEngine extension.ContributionSource
 	workflows    workflowOffers
 	discovery    *Discovery
@@ -82,7 +82,7 @@ func (m Manifest) Close() error {
 }
 
 type manifestBuilder struct {
-	skills         promptsource.SkillSelection
+	skills         skillcatalog.Selection
 	skillDirectory string
 	script         ScriptTool
 	workflows      workflowOffers

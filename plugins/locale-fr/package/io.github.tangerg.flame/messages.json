@@ -883,7 +883,6 @@
   "rpcError.run_waiting": "Répondez à la demande en attente avant l’envoi.",
   "rpcError.run_finished": "Cette exécution est déjà terminée.",
   "rpcError.session_busy": "La session est occupée — attendez la fin de l’exécution en cours.",
-  "rpcError.prompt_source_too_large": "Les fichiers d’instructions dépassent la limite de taille ou de nombre. Raccourcissez-les ou utilisez moins de fichiers, puis réessayez.",
   "rpcError.binding_locked": "Cette session contient déjà du travail. Ouvrez une nouvelle session pour changer d’espace de travail, de projet ou d’isolation.",
   "rpcError.binding_invalid": "Vérifiez le choix de l’espace de travail et du projet de la session.",
   "rpcError.isolation_unavailable": "Ce Runtime ne peut pas fournir l’isolation demandée.",

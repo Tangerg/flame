@@ -190,7 +190,7 @@ func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, cwd, 
 	}
 	treeIdentity := ""
 	if cwd != "" {
-		resolved, resolveErr := filesystem.ResolvePath("", cwd)
+		resolved, resolveErr := filesystem.CanonicalPath(cwd)
 		if resolveErr != nil {
 			return nil, fmt.Errorf("shell: resolve working tree %q: %w", cwd, resolveErr)
 		}
@@ -412,7 +412,7 @@ func (s *Registry) StopWorkspace(root string) error {
 	if root == "" {
 		return errors.New("shell: workspace root is required")
 	}
-	physicalRoot, err := filesystem.ResolvePath("", root)
+	physicalRoot, err := filesystem.CanonicalPath(root)
 	if err != nil {
 		return fmt.Errorf("shell: resolve workspace root %q: %w", root, err)
 	}

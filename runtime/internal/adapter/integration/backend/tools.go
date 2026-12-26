@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -67,28 +68,21 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	execution, err := toolContext(ctx)
-	if err != nil {
+	execution := Execution(executionctx.Scope(ctx))
+	if err := execution.Validate(); err != nil {
 		return toolcontract.Result{}, err
 	}
 	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: l.release.Digest().String()}})
-	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: execution})
+	result, err := l.sendToolCall(ctx, captured.ID, listed.definition.Effect, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Execution: execution})
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
 	return result.ToolOutcome()
 }
 
-// toolContext is where the execution that makes the call runs.
-func toolContext(ctx context.Context) (pluginsdk.ToolContext, error) {
-	directory, running := executionctx.CWD(ctx)
-	workspace, owned := executionctx.WorkspaceCWD(ctx)
-	if !running || !owned {
-		return pluginsdk.ToolContext{}, errors.New("backend: a Tool call requires the execution that makes it")
-	}
-	return pluginsdk.ToolContext{
-		SessionID: executionctx.SessionID(ctx).String(), CWD: directory, Workspace: workspace, Project: executionctx.Project(ctx).String(),
-	}, nil
+// Execution tells a plugin where a Run works.
+func Execution(scope runs.ExecutionScope) pluginsdk.Execution {
+	return pluginsdk.Execution{SessionID: scope.SessionID.String(), CWD: scope.CWD, Workspace: scope.WorkspaceCWD, Project: scope.Project.String()}
 }
 
 var errToolInterrupted = fmt.Errorf("%w: the call was interrupted and may have taken effect", frame.ErrOutcomeUnknown)

@@ -122,14 +122,14 @@ func consume(ctx context.Context, runtime *flameruntime.Runtime, request protoco
 }
 
 func TestPublicToolCollaboratorsHaveNoFeatureDependency(t *testing.T) {
-	want := pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir(), Workspace: t.TempDir()}
-	ctx, err := pluginsdk.WithToolContext(t.Context(), want)
+	want := pluginsdk.Execution{SessionID: "ses_tools", CWD: t.TempDir(), Workspace: t.TempDir()}
+	ctx, err := pluginsdk.WithExecution(t.Context(), want)
 	if err != nil {
 		t.Fatal(err)
 	}
-	actual, err := pluginsdk.ToolContextFromContext(ctx)
+	actual, err := pluginsdk.ExecutionFrom(ctx)
 	if err != nil || actual != want {
-		t.Fatalf("public Tool context = %+v, %v", actual, err)
+		t.Fatalf("public execution = %+v, %v", actual, err)
 	}
 	method, err := pluginsdk.TextEmbeddingMethod()
 	if err != nil {

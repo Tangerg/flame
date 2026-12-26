@@ -229,23 +229,18 @@ func resolveEntry(ctx context.Context, directory, entry string) (executableSourc
 	if err != nil {
 		return executableSource{}, "", err
 	}
-	realDirectory, err := filepath.EvalSymlinks(directory)
-	if err != nil {
-		return executableSource{}, "", fmt.Errorf("resolve plugin directory: %w", err)
+	executable, err := filesystem.ResolveInside(directory, expected)
+	if errors.Is(err, filesystem.ErrOutside) {
+		return executableSource{}, "", fmt.Errorf("entry %q escapes its plugin directory", entry)
 	}
-	realExecutable, err := filepath.EvalSymlinks(expected)
 	if err != nil {
 		return executableSource{}, "", fmt.Errorf("resolve entry %q: %w", entry, err)
 	}
-	relative, err := filepath.Rel(realDirectory, realExecutable)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return executableSource{}, "", fmt.Errorf("entry %q escapes its plugin directory", entry)
-	}
-	source, err := captureExecutable(ctx, realDirectory, relative)
+	source, err := captureExecutable(ctx, executable.Directory, executable.Relative)
 	if err != nil {
 		return executableSource{}, "", err
 	}
-	return source, realDirectory, nil
+	return source, executable.Directory, nil
 }
 
 func validateEntryPath(directory, entry string) (string, string, error) {

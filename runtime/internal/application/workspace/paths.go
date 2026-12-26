@@ -47,15 +47,14 @@ type paths interface {
 
 type Scope struct {
 	defaultWorkspacePath string
-	userHome             string
 	paths                paths
 }
 
-func NewScope(defaultWorkspacePath, userHome string, paths paths) (*Scope, error) {
+func NewScope(defaultWorkspacePath string, paths paths) (*Scope, error) {
 	if lo.IsNil(paths) {
 		return nil, errors.New("workspace: path resolver is required")
 	}
-	return &Scope{defaultWorkspacePath: defaultWorkspacePath, userHome: userHome, paths: paths}, nil
+	return &Scope{defaultWorkspacePath: defaultWorkspacePath, paths: paths}, nil
 }
 
 func (s *Scope) ResolveRoot(cwd string) (string, error) {

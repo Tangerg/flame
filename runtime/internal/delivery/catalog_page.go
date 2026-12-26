@@ -28,10 +28,7 @@ func catalogPage[T any](ctx context.Context, s *Handler, rows []T, method Name, 
 		for i, row := range rows {
 			keys[i] = key(row)
 		}
-		// Guidance has a precedence order. Other catalogs use their public IDs.
-		if method != guidanceList {
-			slices.Sort(keys)
-		}
+		slices.Sort(keys)
 		return keys, nil
 	})
 	if err != nil {

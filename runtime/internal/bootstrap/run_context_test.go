@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -28,6 +29,12 @@ type contextRuntime struct {
 
 func openContextRuntime(t *testing.T) contextRuntime {
 	t.Helper()
+	cfg := testRuntimeConfig(t)
+	return openContextRuntimeIn(t, cfg, cfg.defaultWorkspacePath)
+}
+
+func openContextRuntimeIn(t *testing.T, cfg assemblyConfig, directory string) contextRuntime {
+	t.Helper()
 	requests := make(chan *chat.Request, 4)
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		requests <- request.Clone()
@@ -36,22 +43,27 @@ func openContextRuntime(t *testing.T) contextRuntime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Library"}}, fixtureCommandKey("library")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, r.api, directory), Title: "Library",
+	}}, fixtureCommandKey("library")).(*protocol.SessionInfo)
 	return contextRuntime{poMCPRuntime: r, session: session.ID, requests: requests}
 }
 
-// ask sends a message and requires that the model reads relevant beside it. It
-// returns the instructions of the Run.
-func (r contextRuntime) ask(message, relevant string) string {
+// ask sends a message and requires that the model reads exactly the relevant
+// texts beside it. It returns the instructions of the Run.
+func (r contextRuntime) ask(message string, relevant ...string) string {
 	r.t.Helper()
 	r.runText(r.session, message, fixtureCommandKey("ask "+message))
 	request := <-r.requests
 	user := request.Messages[len(request.Messages)-1]
-	if user.Role != chat.RoleUser || len(user.Parts) != 2 || user.Parts[0].Text != message || user.Parts[1].Text != relevant {
-		r.t.Fatalf("the message reached the model as %q", user.Text())
+	texts := make([]string, len(user.Parts))
+	for index, part := range user.Parts {
+		texts[index] = part.Text
+	}
+	if user.Role != chat.RoleUser || !slices.Equal(texts, append([]string{message}, relevant...)) {
+		r.t.Fatalf("the message reached the model as %q", texts)
 	}
 	return request.Messages[0].Text()
 }

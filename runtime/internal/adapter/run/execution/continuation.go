@@ -159,7 +159,7 @@ func (i *interactionSession) deliverContinuationAnswers(
 	if root == nil {
 		return runs.ErrExecutorNotLive
 	}
-	deliveryContext := runExecutionContext(ctx, i.scope, i.start)
+	deliveryContext := runExecutionContext(ctx, i.start)
 	slices.SortFunc(answers, func(a, b continuationAnswer) int {
 		if order := strings.Compare(a.answer.MemberID, b.answer.MemberID); order != 0 {
 			return order

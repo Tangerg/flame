@@ -15,14 +15,17 @@ var ErrExecutorCheckpointNotFound = errors.New("executor checkpoint not found")
 
 var ErrInvalidExecutorCheckpoint = errors.New("invalid executor checkpoint")
 
+// ExecutionScope is where a Run works. CWD follows it into an isolated copy, and
+// WorkspaceCWD stays the Session's own directory.
 type ExecutionScope struct {
 	SessionID         identity.SessionID
 	CWD               string
 	WorkspaceCWD      string
 	Project           identity.ProjectID
-	Isolated          bool
 	GoalIncarnationID goalref.IncarnationID
 }
+
+func (e ExecutionScope) Isolated() bool { return e.CWD != e.WorkspaceCWD }
 
 type ExecutorCheckpoint struct {
 	// Plugins are the releases that the execution was given.

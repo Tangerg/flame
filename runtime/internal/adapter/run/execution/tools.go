@@ -80,16 +80,14 @@ type interactionToolAuthorizer interface {
 	AsksForTool(ctx context.Context, sessionID identity.SessionID, offered tool.Identity) (bool, error)
 }
 
+// An isolated copy was never granted the project's hook trust, so hooks resolve
+// from the WorkspaceCWD.
 type InteractionToolHookInput struct {
-	SessionID identity.SessionID
-	// An isolated copy was never granted the project's hook trust, so hooks resolve
-	// from WorkspaceCWD.
-	CWD          string
-	WorkspaceCWD string
-	ToolName     string
-	Arguments    tool.Arguments
-	Result       string
-	FailureKind  toolcontract.FailureKind
+	runs.ExecutionScope
+	ToolName    string
+	Arguments   tool.Arguments
+	Result      string
+	FailureKind toolcontract.FailureKind
 }
 
 type InteractionToolHookDecision struct {

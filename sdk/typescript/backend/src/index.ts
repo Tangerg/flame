@@ -16,7 +16,7 @@ export {
   type ToolBlock,
   type ToolCitation,
   type ToolCommand,
-  type ToolContext,
+  type Execution,
   type ToolDescriptor,
   type ToolMedia,
   type ToolOutput,

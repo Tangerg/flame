@@ -906,8 +906,6 @@ export const en = {
   "rpcError.run_waiting": "Respond to the pending request before sending.",
   "rpcError.run_finished": "That run has already finished.",
   "rpcError.session_busy": "The session is busy. Try again when it’s ready.",
-  "rpcError.prompt_source_too_large":
-    "The instruction files exceed the size or count limit. Shorten them or use fewer files, then try again.",
   "rpcError.binding_locked":
     "This session already has work. Start a new session to change its workspace, project or isolation.",
   "rpcError.binding_invalid": "Check the session’s workspace and project selection.",

@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.503ea357c605aab1d06e2671ab458fbeae0fe91a4102f486bf43cb071b152f45",
+    "version": "flame.rpc.011259f34aa2eafe92336fad51652c770b8dccff76181c49e02fa1dd49287c25",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -3448,11 +3448,6 @@
           "code": -32010,
           "message": "identity_conflict",
           "x-flame-recovery": "review"
-        },
-        {
-          "code": -32010,
-          "message": "prompt_source_too_large",
-          "x-flame-recovery": "fix"
         },
         {
           "code": -32010,
@@ -8002,99 +7997,6 @@
           "version",
           "workspaceId",
           "_command"
-        ]
-      }
-    },
-    {
-      "name": "guidance.list",
-      "paramStructure": "by-name",
-      "params": [
-        {
-          "name": "limit",
-          "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        },
-        {
-          "name": "cursor",
-          "schema": {
-            "type": "string",
-            "maxLength": 65536
-          }
-        },
-        {
-          "name": "workspaceId",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      ],
-      "result": {
-        "name": "result",
-        "schema": {
-          "$ref": "schema.json#/$defs/PageOfGuidance"
-        }
-      },
-      "errors": [
-        {
-          "code": -32010,
-          "message": "path_forbidden",
-          "x-flame-recovery": "reauthorize"
-        },
-        {
-          "code": -32001,
-          "message": "not_found",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32010,
-          "message": "prompt_source_too_large",
-          "x-flame-recovery": "fix"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_invalid",
-          "x-flame-recovery": "fix"
-        },
-        {
-          "code": -32005,
-          "message": "cursor_expired",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32005,
-          "message": "access_changed",
-          "x-flame-recovery": "reauthorize"
-        }
-      ],
-      "x-flame-kind": "unary",
-      "x-flame-operation": "query",
-      "x-flame-idempotency": "none",
-      "x-flame-pagination": "cursor",
-      "x-flame-requestFrame": {
-        "type": "object",
-        "properties": {
-          "cursor": {
-            "type": "string",
-            "maxLength": 65536
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          },
-          "workspaceId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "unevaluatedProperties": false,
-        "required": [
-          "workspaceId"
         ]
       }
     },

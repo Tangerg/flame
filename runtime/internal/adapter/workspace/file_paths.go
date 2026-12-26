@@ -13,6 +13,7 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/flame/sdk/go/repository"
 
 	"github.com/Tangerg/frame/sdk/go"
 )
@@ -99,7 +100,7 @@ func (l *pathListing) addTracked(ctx context.Context, scope fileSelection, files
 			continue
 		}
 		if found.info.IsDir() {
-			if _, err := found.directory.Lstat(path.Join(found.name(), git.MetadataDirectory)); err == nil {
+			if _, err := found.directory.Lstat(path.Join(found.name(), repository.MetadataDirectory)); err == nil {
 				l.repositories = append(l.repositories, name)
 			}
 			continue
@@ -157,4 +158,4 @@ func (l *pathListing) walk(ctx context.Context, scope fileSelection) error {
 	return nil
 }
 
-func isGitMetadata(entry fs.DirEntry) bool { return entry.Name() == git.MetadataDirectory }
+func isGitMetadata(entry fs.DirEntry) bool { return entry.Name() == repository.MetadataDirectory }

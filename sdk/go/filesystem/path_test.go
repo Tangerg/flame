@@ -1,34 +1,40 @@
 package filesystem
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-func TestContainsRequiresPhysicalTargets(t *testing.T) {
-	root := t.TempDir()
-	inside := filepath.Join(root, "src", "file.go")
-	outside := filepath.Join(filepath.Dir(root), "outside", "file.go")
-
-	for _, test := range []struct {
-		name   string
-		target string
-		want   bool
-	}{
-		{name: "root", target: root, want: true},
-		{name: "descendant", target: inside, want: true},
-		{name: "sibling", target: outside, want: false},
+func TestNoLinkLeadsAConfinedPathOutOfItsDirectory(t *testing.T) {
+	directory, outside := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(directory, "docs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		"moved": filepath.Join(directory, "docs"), "secret": filepath.Join(outside, "key"), "above": "..",
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			got, err := ContainsPath(root, test.target)
-			if err != nil {
-				t.Fatalf("Contains: %v", err)
-			}
-			if got != test.want {
-				t.Fatalf("Contains(%q, %q) = %v, want %v", root, test.target, got, test.want)
-			}
-		})
+		if err := os.Symlink(target, filepath.Join(directory, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	physical, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, relative := range map[string]string{
+		"": ".", "docs": "docs", "moved/guide.md": filepath.Join("docs", "guide.md"),
+		"above/" + filepath.Base(physical) + "/docs": "docs", filepath.Join(directory, "missing"): "missing",
+	} {
+		if inside, err := ResolveInside(directory, path); err != nil || inside != (Inside{Directory: physical, Relative: relative}) {
+			t.Errorf("ResolveInside(%q) = %+v, %v; want %q", path, inside, err, relative)
+		}
+	}
+	for _, path := range []string{"..", "above", "secret", "docs/../secret", directory + "-other", filepath.Join(outside, "key")} {
+		if inside, err := ResolveInside(directory, path); !errors.Is(err, ErrOutside) {
+			t.Errorf("ResolveInside(%q) = %+v, %v; want ErrOutside", path, inside, err)
+		}
 	}
 }
 

@@ -23,7 +23,7 @@ const unknownToolCode = "unknown_tool"
 type ToolCall struct {
 	Name      string         `json:"name"`
 	Arguments jsontext.Value `json:"arguments"`
-	Context   ToolContext    `json:"context"`
+	Execution Execution      `json:"execution"`
 }
 
 // ToolCatalog is a backend's model Tools. Summary tells a model what the group
@@ -198,7 +198,7 @@ func (t Tool) ended(reply jsontext.Value, admitted bool, cause error) (*ToolResu
 }
 
 func (t Tool) prepare(ctx context.Context, id string, call ToolCall) (context.Context, tool.Invocation, error) {
-	ctx, err := WithToolContext(ctx, call.Context)
+	ctx, err := WithExecution(ctx, call.Execution)
 	if err != nil {
 		return ctx, tool.Invocation{}, err
 	}

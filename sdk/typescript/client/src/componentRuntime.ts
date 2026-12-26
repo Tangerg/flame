@@ -87,7 +87,6 @@ function workbenchRuntime(client: FlameClient) {
     files: client.files,
     tasks: client.tasks,
     hooks: client.hooks,
-    guidance: client.guidance,
     skills: client.skills,
     mcp: client.mcp,
     rules: client.rules,

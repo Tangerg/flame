@@ -79,7 +79,7 @@ func (b *TaskWorktrees) resolveTaskSource(ctx context.Context, path string) (str
 	if source == "" {
 		return "", "", work.ErrVCSUnavailable
 	}
-	if _, inside := relativeInTree(source, b.root); inside {
+	if _, inside := filesystem.RelativeTo(source, b.root); inside {
 		return "", "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
 	}
 	common, err := b.git.commonDirectory(ctx, source)

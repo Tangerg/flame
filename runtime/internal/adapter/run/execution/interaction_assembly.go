@@ -143,7 +143,7 @@ func (i *InteractionExecutor) assembleInteraction(
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
 	}
 	deployments, err := i.buildInteractionDeployments(
-		runExecutionContext(ctx, rootExecutionScope(start), start), session, start, observed, counter, checkpoint,
+		runExecutionContext(ctx, start), session, start, observed, counter, checkpoint,
 	)
 	if err != nil {
 		return nil, err

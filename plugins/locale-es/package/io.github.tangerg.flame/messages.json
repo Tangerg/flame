@@ -883,7 +883,6 @@
   "rpcError.run_waiting": "Responde a la solicitud pendiente antes de enviar.",
   "rpcError.run_finished": "Esa ejecución ya ha terminado.",
   "rpcError.session_busy": "La sesión está ocupada — espera a que termine la ejecución actual.",
-  "rpcError.prompt_source_too_large": "Los archivos de instrucciones superan el límite de tamaño o cantidad. Acórtalos o usa menos archivos y vuelve a intentarlo.",
   "rpcError.binding_locked": "Esta sesión ya tiene trabajo. Inicia otra para cambiar el espacio de trabajo, el proyecto o el aislamiento.",
   "rpcError.binding_invalid": "Comprueba el espacio de trabajo y el proyecto de la sesión.",
   "rpcError.isolation_unavailable": "Este Runtime no puede ofrecer el aislamiento solicitado.",

@@ -5,14 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
-	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 )
 
 type Resolver struct{}
@@ -48,21 +47,16 @@ func (Resolver) ResolveInRoot(root, path string) (string, error) {
 	if !filepath.IsAbs(abs) {
 		abs = filepath.Join(root, path)
 	}
-	rel, inside := relativeInTree(root, abs)
+	rel, inside := filesystem.RelativeTo(root, abs)
 	if !inside {
 		return "", workspaceapp.ErrPathOutsideRoot
 	}
 	return rel, nil
 }
 
-func relativeInTree(root, path string) (string, bool) {
-	rel, err := filepath.Rel(root, path)
-	return rel, err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-}
-
 func (r Resolver) RemovalAffectsDirectory(root, address string) (bool, error) {
 	// The saved address can be lost even if it currently points outside the tree.
-	if _, inside := relativeInTree(root, address); inside {
+	if _, inside := filesystem.RelativeTo(root, address); inside {
 		return true, nil
 	}
 	current, err := r.ResolveExistingDir(address)
@@ -72,7 +66,7 @@ func (r Resolver) RemovalAffectsDirectory(root, address string) (bool, error) {
 	case err != nil:
 		return false, err
 	}
-	_, inside := relativeInTree(root, current)
+	_, inside := filesystem.RelativeTo(root, current)
 	return inside, nil
 }
 
@@ -81,22 +75,11 @@ func (r Resolver) ResolveExistingInRoot(root, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	physicalRoot, err := filesystem.ResolvePath("", root)
-	if err != nil {
-		return "", err
-	}
-	physicalTarget, err := filesystem.ResolvePath(physicalRoot, rel)
-	if err != nil {
-		return "", err
-	}
-	inside, err := filesystem.ContainsPath(physicalRoot, physicalTarget)
-	if err != nil {
-		return "", err
-	}
-	if !inside {
+	_, err = filesystem.ResolveInside(root, rel)
+	if errors.Is(err, filesystem.ErrOutside) {
 		return "", workspaceapp.ErrPathOutsideRoot
 	}
-	return rel, nil
+	return rel, err
 }
 
 func (r Resolver) Inspect(path string) (workspaceapp.DirectoryInspection, error) {
@@ -127,7 +110,7 @@ func (r Resolver) Resolve(path string) (workspaceapp.Info, error) {
 	if err != nil {
 		return workspaceapp.Info{}, unavailableWorkspace(path, err)
 	}
-	marker, err := git.FindMarker(cwd)
+	marker, err := repository.Marker(cwd)
 	if err != nil {
 		return workspaceapp.Info{}, err
 	}

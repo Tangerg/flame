@@ -14,8 +14,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-// Only existing installations enrolled in the distribution advance. A preset
-// is a first-run decision, so absence never creates an installation on restart.
+// Only installations that follow the distribution advance.
 func (d Distribution) reconcile(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages, selections SelectionStore, compositions CompositionStore) (err error) {
 	snapshots, err := store.List(ctx)
 	if err != nil {

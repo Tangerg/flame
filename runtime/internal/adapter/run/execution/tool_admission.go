@@ -41,8 +41,7 @@ func (o *observedInteractionTool) bindCall(arguments tool.Arguments, admission t
 
 func (o *observedInteractionTool) admit(ctx context.Context, callID string, arguments tool.Arguments, admission toolcontract.Admission) (toolAdmission, error) {
 	hook, err := o.hooks.BeforeToolUse(ctx, InteractionToolHookInput{
-		SessionID: o.start.SessionID, CWD: o.start.CWD, WorkspaceCWD: o.start.WorkspaceCWD,
-		ToolName: o.contract.Name(), Arguments: arguments,
+		ExecutionScope: o.start.ExecutionScope, ToolName: o.contract.Name(), Arguments: arguments,
 	})
 	if err != nil {
 		return toolAdmission{}, fmt.Errorf("run the hooks before it: %w", err)

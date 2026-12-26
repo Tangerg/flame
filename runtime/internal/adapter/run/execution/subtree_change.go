@@ -181,7 +181,7 @@ func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control s
 	defer cancelDeadline()
 	target := i.engine.Process(control.Target)
 	// A restart repeats the request: the target keeps the termination it first got.
-	err := target.Cancel(runExecutionContext(ctx, i.scope, i.start), control)
+	err := target.Cancel(runExecutionContext(ctx, i.start), control)
 	if err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
 		return fmt.Errorf("execution: cancel waiting Interaction subtree: %w", err)
 	}

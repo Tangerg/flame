@@ -1,4 +1,4 @@
-package promptsource
+package skillcatalog
 
 import (
 	"context"
@@ -10,29 +10,33 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-type Skills struct {
+type Catalog struct {
 	userDir string
-	sources SkillSources
+	sources Sources
 }
 
-func NewSkills(userDir string, sources SkillSources) (Skills, error) {
+func New(userDir string, sources Sources) (Catalog, error) {
 	if err := sources.Validate(); err != nil {
-		return Skills{}, err
+		return Catalog{}, err
 	}
-	return Skills{userDir: userDir, sources: sources}, nil
+	return Catalog{userDir: userDir, sources: sources}, nil
 }
 
-var _ workspaceapp.SkillCatalog = Skills{}
+var _ workspaceapp.SkillCatalog = Catalog{}
 
-func (w Skills) List(ctx context.Context, cwd string) (workspaceapp.SkillDiscovery, error) {
-	return listSkills(ctx, cwd, w.userDir, w.sources)
+func (c Catalog) List(ctx context.Context, cwd string) (workspaceapp.SkillDiscovery, error) {
+	selected, err := resolveSkills(ctx, cwd, c.userDir, c.sources, nil)
+	if err != nil {
+		return workspaceapp.SkillDiscovery{}, err
+	}
+	return selected.list(ctx)
 }
 
-func (w Skills) Get(ctx context.Context, cwd, name string) (workspaceapp.SkillDetail, error) {
+func (c Catalog) Get(ctx context.Context, cwd, name string) (workspaceapp.SkillDetail, error) {
 	if err := domainskills.ValidateName(name); err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}
-	selected, err := resolveSkills(ctx, cwd, w.userDir, w.sources, nil)
+	selected, err := resolveSkills(ctx, cwd, c.userDir, c.sources, nil)
 	if err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}

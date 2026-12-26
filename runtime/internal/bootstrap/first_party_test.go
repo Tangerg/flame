@@ -65,9 +65,9 @@ func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
 	if err := initialize(catalog); err == nil {
 		t.Fatal("invalid distribution appeared initialized")
 	}
-	initialized, err := stores.Installations.Initialized(t.Context())
-	if err != nil || initialized {
-		t.Fatalf("partial catalog marked initialized: %t, %v", initialized, err)
+	received, err := stores.Installations.ReceivedPackages(t.Context())
+	if err != nil || len(received) != 0 {
+		t.Fatalf("a refused distribution counts as received: %v, %v", received, err)
 	}
 	original, err := stores.Installations.List(t.Context())
 	if err != nil || len(original) != 0 {
