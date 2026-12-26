@@ -59,6 +59,24 @@ export function numeric(value: unknown): number | undefined {
   }
 }
 
+function decimals(n: number) {
+  const [digits, exponent] = String(n).split("e");
+  return Math.max(
+    0,
+    (digits!.split(".")[1]?.length ?? 0) - Number(exponent ?? 0),
+  );
+}
+
+export function decimalScale(...values: number[]) {
+  return 10 ** Math.max(...values.map(decimals));
+}
+
+// Recover a tick only when the decimal grid represents the input exactly.
+export function decimalTick(value: number, scale: number) {
+  const tick = Math.round(value * scale);
+  if (Number.isSafeInteger(tick) && tick / scale === value) return tick;
+}
+
 export const operand = z.union([DynamicNumberSchema, z.string(), z.null()]);
 
 export const arithmeticOperator = z.enum([

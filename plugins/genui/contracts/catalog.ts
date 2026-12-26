@@ -29,10 +29,11 @@ import {
 import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
 import { actionPattern } from "./operations.ts";
+import { diagramSchema } from "./diagram.ts";
 import { sliderHandle } from "./slider.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v9";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v10";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -131,6 +132,7 @@ const EvidenceApi = {
     })
     .strict(),
 };
+const gap = z.enum(["none", "tight", "normal", "loose"]).optional();
 const visibility = { visible: DynamicBooleanSchema.optional() };
 const interaction = {
   disabled: DynamicBooleanSchema.optional(),
@@ -152,76 +154,6 @@ function control<Shape extends z.ZodRawShape>(api: {
 
 const tone = z.enum(["default", "accent", "success", "warning", "danger"]);
 const label = DynamicStringSchema;
-const point = z
-  .object({ x: DynamicNumberSchema, y: DynamicNumberSchema })
-  .strict();
-const mark = point.extend({
-  tone: tone.optional(),
-  emphasis: DynamicBooleanSchema.optional(),
-  key: z.string().trim().min(1).optional(),
-  label: label.optional(),
-});
-const diagram = z
-  .object({
-    label,
-    width: z.number().positive().finite(),
-    height: z.number().positive().finite(),
-    shapes: z
-      .array(
-        z.union([
-          mark.extend({ kind: z.literal("point") }),
-          mark.extend({
-            kind: z.enum(["line", "arrow"]),
-            dashed: z.boolean().optional(),
-            x2: DynamicNumberSchema,
-            y2: DynamicNumberSchema,
-          }),
-          mark.extend({
-            kind: z.enum(["dimension", "callout"]),
-            x2: DynamicNumberSchema,
-            y2: DynamicNumberSchema,
-            text: label,
-          }),
-          mark.extend({
-            kind: z.literal("rect"),
-            width: DynamicNumberSchema,
-            height: DynamicNumberSchema,
-          }),
-          mark.extend({ kind: z.literal("circle"), r: DynamicNumberSchema }),
-          mark.extend({
-            kind: z.enum(["arc", "angle"]),
-            r: DynamicNumberSchema,
-            start: DynamicNumberSchema,
-            end: DynamicNumberSchema,
-          }),
-          mark.omit({ x: true, y: true }).extend({
-            kind: z.literal("trace"),
-            rows: plot.shape.rows,
-            xField: rowField,
-            yField: rowField,
-          }),
-          mark.omit({ x: true, y: true }).extend({
-            kind: z.literal("polygon"),
-            points: z.array(point).min(3),
-          }),
-          mark.omit({ x: true, y: true }).extend({
-            kind: z.literal("polyline"),
-            points: z.array(point).min(2),
-          }),
-          mark.extend({
-            kind: z.literal("label"),
-            text: label,
-            align: z.enum(["start", "middle", "end"]).optional(),
-          }),
-        ]),
-      )
-      .min(1)
-      .describe(
-        "Logical coordinates, y increases down. Use clockwise degrees for arcs.",
-      ),
-    selection: z.object({ value: DynamicStringSchema }).strict().optional(),
-  })
-  .strict();
 const message = z
   .object({ text: DynamicStringSchema, tone: tone.optional() })
   .strict();
@@ -310,8 +242,11 @@ export const fieldNames: ReadonlySet<string> = new Set(
 export const trustedComponentApis = {
   ...inputs,
   text: view(TextApi),
-  row: view(RowApi),
-  column: view(ColumnApi),
+  row: view({ name: RowApi.name, schema: RowApi.schema.extend({ gap }) }),
+  column: view({
+    name: ColumnApi.name,
+    schema: ColumnApi.schema.extend({ gap }),
+  }),
   list: view(ListApi),
   card: view(CardApi),
   divider: view(DividerApi),
@@ -357,15 +292,26 @@ export const trustedComponentApis = {
       })
       .strict(),
   }),
-  diagram: view({ name: "Diagram", schema: diagram }),
+  diagram: view({ name: "Diagram", schema: diagramSchema }),
   facts: view({
     name: "Facts",
     schema: z
       .object({
         entries: z
-          .array(z.object({ label, value: DynamicValueSchema }).strict())
+          .array(
+            z
+              .object({
+                label,
+                value: DynamicValueSchema,
+                unit: label.optional(),
+              })
+              .strict(),
+          )
           .min(1)
-          .describe("Labeled scalar values for a record detail."),
+          .describe(
+            "Related scalar readings copied together, each with an optional unit.",
+          ),
+        layout: z.enum(["columns", "rows"]).optional(),
       })
       .strict(),
   }),
@@ -376,6 +322,7 @@ export const trustedComponentApis = {
       .object({
         children: ChildListSchema,
         columns: z.number().int().min(1).max(6).optional(),
+        gap,
       })
       .strict(),
   }),

@@ -1,4 +1,26 @@
-import type { Transition } from "motion/react";
+import { MotionConfigContext, type Transition } from "motion/react";
+import { use, useSyncExternalStore } from "react";
+
+const reduced = "(prefers-reduced-motion: reduce)";
+function subscribe(listener: () => void) {
+  const query = window.matchMedia(reduced);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+function prefersReduced() {
+  return window.matchMedia(reduced).matches;
+}
+
+// A running interaction must notice a preference change without a remount.
+export function useMotionDisabled() {
+  const { reducedMotion, skipAnimations } = use(MotionConfigContext);
+  const system = useSyncExternalStore(subscribe, prefersReduced, () => true);
+  return (
+    !!skipAnimations ||
+    reducedMotion === "always" ||
+    (reducedMotion !== "never" && system)
+  );
+}
 
 export function selectionDurationMs(): number {
   if (typeof document === "undefined") return 0;

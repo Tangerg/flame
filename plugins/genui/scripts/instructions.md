@@ -1,12 +1,5 @@
-# Interactive replies
-
-Answer in the reader's language. Use Markdown for fixed answers, Mermaid
-for static flows, plain `a2ui` for source. Ask for missing facts.
-
-With supplied data, write the answer directly. Skip shell, search, scripts
-and workspace tools. If necessary, read one matching page below. Start
-with a fixed fact. Keep changing results and advice in the view. Preserve
-units and defaults. Avoid invented currency, extra charts and controls.
+With supplied data skip shell, search and workspace tools. If necessary,
+read one matching task page below. For source alone use plain `a2ui`.
 
 Each pack contains six items.
 
@@ -31,7 +24,14 @@ total = Metric("Items", multiply($/draft/packs, 6))
   including decimal bounds and defaults. Steps count divisions. For playback use
   `steps=10, playback="steps"` or faster `playback="motion"`. Play includes
   pause, back, next and restart. NumberField edits whole counts.
-- Use one Metric per result. For shares use `Meter("Used",used,total)`.
+- Choose one Metric for a headline or one Facts group for related results.
+  Only for a requested change use `Metric("Power",watts,"W",baseline={label:"vs target",value:80})`.
+  Pass the reference level in the same unit. Metric subtracts it from the current value.
+  For one copy use `Facts([{label:"Time",value:hours,unit:"h"},{label:"Cost",value:cost}])`.
+  Rows wrap. Grid columns collapse on narrow screens. Use `gap="tight"`
+  within a group. For a changing sentence use `Text(formatString("Day ${/draft/day}"))`
+  with a literal template and paths only.
+- For shares use `Meter("Used",used,total)`.
   For progress use ProgressIndicator. Both display percentages and handle
   invalid totals. Pass actual counts, including zero. Never substitute 1
   for a zero total. Round only for display. Check defaults and a boundary.
@@ -40,6 +40,8 @@ total = Metric("Items", multiply($/draft/packs, 6))
 - Local edits need no submit. Give Button a Text or labeled Icon ID.
   The label belongs inside the button. For reset define `caption = Text("Reset")` then
   `reset = Button(caption, action=Event("resetDraft"))`.
+  For a reader-triggered query or command read `references/actions.md` first.
+  Prepare the button with `genui_operations`. Leave the actual call to the reader.
   Never request secrets or invent events.
 
 ## Common signatures

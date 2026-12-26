@@ -159,14 +159,15 @@ export const readings = {
   },
   facts: ({ props }) => {
     const { t, locale } = useDisplay();
-    const entries = props.entries.map(({ label, value }) => ({
+    const entries = props.entries.map(({ label, value, unit }) => ({
       label: text(label),
-      ...reading(value, locale),
+      ...reading(value, locale, unit && text(unit)),
     }));
     return (
       <div style={resultLayout}>
         <div style={{ color: token.color.foreground }}>
           <Facts
+            layout={props.layout}
             values={entries.map(({ label, element }) => [label, element])}
           />
         </div>

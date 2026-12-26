@@ -44,6 +44,9 @@ export const es: Record<string, string> = {
     "Revisa el mensaje y los datos que se enviarán a esta conversación.",
   "interaction.sendMessage": "Enviar mensaje",
   "block.incomplete": "La generación de la interfaz se interrumpió.",
+  "block.copyRepair": "Copiar solicitud de corrección",
+  "block.repairRequest":
+    "Devuelve solo el bloque A2UI corregido ({{reason}}). Conserva los datos y las unidades, simplifica la vista y comprueba los valores iniciales y los límites. No ejecutes acciones.",
   "block.source": "Ver el código original",
   "data.noTotal": "No se puede calcular la proporción con un total de cero.",
   "data.outOfRange": "El valor debe estar entre cero y un total positivo.",
@@ -66,6 +69,9 @@ export const es: Record<string, string> = {
     "Las coordenadas o los límites no son válidos. Revisa los valores siguientes.",
   "plot.capacity":
     "Hay demasiados valores para el gráfico. Filtra los registros.",
+  "diagram.targets":
+    "Cada figura seleccionable necesita una clave de texto única y un nombre.",
+  "diagram.capacity": "Hay demasiadas figuras o muestras. Reduce la cantidad.",
   "diagram.unavailable":
     "Las dimensiones o coordenadas del diagrama no son válidas.",
   "diff.changes": "Cambios",

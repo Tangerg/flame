@@ -43,6 +43,9 @@ export const de: Record<string, string> = {
     "Prüfen Sie die Nachricht und die Daten für diese Unterhaltung.",
   "interaction.sendMessage": "Nachricht senden",
   "block.incomplete": "Die Erstellung der Ansicht wurde unterbrochen.",
+  "block.copyRepair": "Korrekturanfrage kopieren",
+  "block.repairRequest":
+    "Gib nur den korrigierten A2UI-Block mit dem Fehler ({{reason}}) zurück. Behalte Daten und Einheiten bei, vereinfache die Ansicht und prüfe Anfangs- und Grenzwerte. Führe keine Aktionen aus.",
   "block.source": "Quelltext anzeigen",
   "data.noTotal": "Kein Anteil bei einer Summe von null",
   "data.outOfRange":
@@ -65,6 +68,9 @@ export const de: Record<string, string> = {
   "plot.data": "Daten anzeigen",
   "plot.invalid": "Koordinaten oder Grenzen ungültig. Prüfe die Werte unten.",
   "plot.capacity": "Zu viele Werte im Diagramm. Filtere zuerst die Daten.",
+  "diagram.targets":
+    "Jede auswählbare Form braucht einen eindeutigen Textschlüssel und einen Namen.",
+  "diagram.capacity": "Zu viele Formen oder Messpunkte. Reduziere die Anzahl.",
   "diagram.unavailable":
     "Abmessungen oder Koordinaten der Grafik sind ungültig.",
   "diff.changes": "Änderungen",

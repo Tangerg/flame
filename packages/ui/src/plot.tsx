@@ -10,6 +10,7 @@ import {
   useState,
   type MouseEvent,
 } from "react";
+import { readingMotion } from "./reading-motion.stylex";
 import { useFontSize } from "./font-scale";
 import {
   color,
@@ -290,6 +291,7 @@ function Datum({
           const size = Math.max(1, Math.abs(p - q));
           const breadth = Math.max(1, slot * 0.88);
           const paint = {
+            ...stylex.props(readingMotion.sample),
             fill: ink,
             fillOpacity: selected || active ? 1 : recedes ? 0.4 : 0.85,
             stroke: v.highlighted ? color.warningSoftForeground : "none",
@@ -324,6 +326,7 @@ function Datum({
         return (
           <circle
             key={j}
+            {...stylex.props(readingMotion.sample)}
             cx={at}
             cy={p}
             r={active || selected ? 4.5 : marked ? 3.5 : 2}

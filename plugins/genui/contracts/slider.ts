@@ -1,4 +1,5 @@
 import { z } from "zod3";
+import { decimalScale, decimalTick } from "./quantities.ts";
 
 const coordinate = z.number().finite();
 const interval = { start: coordinate, end: coordinate };
@@ -15,14 +16,6 @@ export const sliderHandle = z.union([
     .strict(),
 ]);
 
-function decimals(n: number) {
-  const [digits, exponent] = String(n).split("e");
-  return Math.max(
-    0,
-    (digits!.split(".")[1]?.length ?? 0) - Number(exponent ?? 0),
-  );
-}
-
 export function sliderRange(min: number, max: number, steps = 1000) {
   const span = max - min;
   if (
@@ -34,15 +27,15 @@ export function sliderRange(min: number, max: number, steps = 1000) {
     return;
   // Interpolate on integer decimal endpoints when possible. A repeated addition
   // of the rounded step would drift across the same stops in the other direction.
-  const unit = 10 ** Math.max(decimals(min), decimals(max));
-  const low = Math.round(min * unit);
-  const high = Math.round(max * unit);
+  const unit = decimalScale(min, max);
+  const low = decimalTick(min, unit);
+  const high = decimalTick(max, unit);
   const exact =
+    low !== undefined &&
+    high !== undefined &&
     Number.isSafeInteger(low * steps) &&
     Number.isSafeInteger(high * steps) &&
-    high > low &&
-    low / unit === min &&
-    high / unit === max;
+    high > low;
   const step = exact ? (high - low) / steps / unit : span / steps;
   if (!step || min + step === min || max - step === max) return;
   function at(index: number) {

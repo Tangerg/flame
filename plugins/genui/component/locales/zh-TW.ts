@@ -33,6 +33,9 @@ export const zhTW: Record<string, string> = {
   "interaction.messageDescription": "請核對將傳送到目前對話的訊息和資料。",
   "interaction.sendMessage": "傳送訊息",
   "block.incomplete": "介面生成已中斷。",
+  "block.copyRepair": "複製修正請求",
+  "block.repairRequest":
+    "請只重新產生上一則回覆中出錯的 A2UI 區塊（{{reason}}）。保留原始資料和單位，簡化介面並核對初始值和邊界值。請勿執行操作。",
   "block.source": "檢視原文",
   "data.noTotal": "總量為零，無法計算比例",
   "data.outOfRange": "總量須大於零，數值須介於零與總量之間。",
@@ -52,6 +55,8 @@ export const zhTW: Record<string, string> = {
   "plot.data": "檢視資料",
   "plot.invalid": "座標或區間無效，請檢查下方資料。",
   "plot.capacity": "資料點過多，請先篩選記錄。",
+  "diagram.targets": "每個可選圖形都需要唯一的文字識別碼和名稱。",
+  "diagram.capacity": "圖形或取樣點過多，請減少數量。",
   "diagram.unavailable": "示意圖的尺寸或座標無效。",
   "diff.changes": "差異",
   "diff.original": "原文",

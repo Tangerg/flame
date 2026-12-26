@@ -1,5 +1,9 @@
 # Plot measurements
 
+Choose a plot when the relationship matters. Write units once in the
+title and keep labels short. Preserve gaps, irregular spacing and signs.
+Use a threshold for a decision and a band for an interval.
+
 Use Plot to show relationships that a table alone would hide. Keep supplied units
 and give each series a short label. Each series uses the same rows and unit.
 Use one of these literal shapes in the series array.
@@ -41,8 +45,8 @@ $/data/hours = [{city:"London",start:8,end:16},{city:"Boston",start:13,end:21}]
 ```
 
 Compute rows in a named expression, never assign derive to a data path.
-For an explanatory curve choose a small integer range and a nonzero integer
-step. Sequence includes the end when reachable and yields one numeric
+For an explanatory curve choose a small range and a nonzero step.
+Decimal steps are fine. Sequence includes the end when reachable and yields one numeric
 `value` per row. Derive a fresh numeric field with add, subtract, multiply,
 divide or power. Unary abs, sqrt, sinDeg and cosDeg take only one operand.
 Angles use degrees. Use `{field:"value"}` for a direct row operand, a numeric literal
@@ -77,7 +81,6 @@ wave = Plot("Sine", "value", [{kind:"line",field:"y",label:"Amplitude"}], curve,
 
 ## Additional signatures
 
-• Facts(entries*, visible?)
 • lookup(items, selection)
 • get(record, field)
 • Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"

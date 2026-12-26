@@ -23,12 +23,27 @@ The plugin ships [flame-genui](package/skills/flame-genui/SKILL.md).
 The selected Skills provider contributes its description to the Run's
 directory. The model loads instructions with `load_skill` and optional
 [examples](package/skills/flame-genui/references) with `read_skill_resource`.
+[DESIGN.md](scripts/DESIGN.md) owns the advice for choosing and composing
+views. Its opening travels with the core Skill. Each `##` section names
+one task and travels with just that reference. The generator rejects
+missing, extra or repeated sections. This is an authoring source. The
+Host owns theme, density, type and motion. The model gets semantic
+options and needs no extra resource call for styling.
+
 Edit the [instructions](scripts/instructions.md), task examples in
 [scripts](scripts), [task directory](scripts/generate-skill.mjs) and
 [catalog](contracts/catalog.ts). The core covers adjustable estimates,
-shares, progress, playback and text revisions. Keep summaries stable and
-put the changing conclusion in the same surface as its inputs. Each task page supplies an example
-and the extra signatures needed for that job. Names can recur across tasks.
+shares, progress, playback and text revisions. Row wraps, Grid collapses
+and Column stacks. Use a semantic `gap` to group items. Use one Metric
+for a headline and Facts for related readings with one copy. Entries
+may carry individual units. Choose `layout="rows"` for aligned names or
+the default responsive columns. For changing sentences use the SDK's
+`formatString` with a literal template containing paths. Use ordinary
+Express calls for math.
+
+Keep summaries stable. Put the changing conclusion in the same surface
+as its inputs. Each task page supplies an example and the extra
+signatures needed for that job. Names can recur across tasks.
 Their sole definitions live in the renderer catalog.
 Run `make generate` to refresh the Skill. Each SDK signature includes the
 literal choices from its catalog schema. A star marks literal structure. Examples must pass the strict
@@ -214,9 +229,10 @@ requests an indeterminate progress bar.
   `aggregate`. Missing keys and field collisions leave the view unavailable.
   Source inspection follows all original indices through groups, derivations,
   filters and sorting. This metadata never becomes part of an action payload.
-- `sequence(start,end,step?)` samples safe integers in either direction and
-  yields records with a numeric `value`. The default step is 1. The range
-  includes the end if reached exactly. Sampling is bounded before allocation.
+- `sequence(start,end,step?)` samples in either direction and yields records
+  with a numeric `value`. The default step is 1. Values must share a decimal
+  scale with safe integer ticks. The end is included if reached exactly.
+  Sample counts are bounded before allocation.
   All projections that create new records must fit the surface content budget.
 - `sqrt` and `power` follow estimate semantics. `addDays` and `daysBetween`
   operate on ISO calendar dates, independent of local clock changes. A Metric
@@ -233,9 +249,30 @@ requests an indeterminate progress bar.
   leaves the selected point marked until the user commits a new choice.
   Missing and all-zero measurements have distinct presentations.
 - [Diagram](scripts/explain.md) binds logical coordinates, emphasis and labels
-  with the SDK. A selectable shape needs a unique key and a description.
+  with the SDK. Tones, fills, strokes and line styles are literal choices.
+  A selectable shape needs a unique key and a description.
   Keys update a draft selection. A Slider may render a Diagram child and
   move its handle with the same bound value and limits.
+- [Drawing contracts](contracts/diagram.ts) admit typed marks. A group
+  scales and rotates clockwise about a local origin, then translates its
+  children. A repeat reads row-relative transform fields through the SDK
+  data model. A template contains only primitive marks. Its label may
+  read a scalar with `textField`. Use a group around a repeat for moving
+  parts. There are no recursive templates. Use the regular A2UI child
+  list for whole components. A mark, group or repeat with an explicit
+  `visible` condition appears only when it resolves to true. Hidden layers
+  retain their position in the drawing and count toward the geometry
+  limit. Conditions in a repeat apply to every row.
+- Give repeated targets both `keyField` and `labelField`. Keys are
+  nonempty strings unique across the drawing, including literal targets.
+  No nested buttons. An edit that produces duplicate keys or invalid
+  geometry replaces the figure with an explanation. The inputs remain
+  usable. A trace with one sample is a point. A zero sector is empty.
+- Preflight fixed rows against the structural limit across a block.
+  Recompute the cost of each bound drawing before expanding it, charging
+  every instance, primitive and vertex including trace samples. Resolved
+  labels share the content byte limit per drawing. There is no partial
+  truncation. SVG paths and painting stay inside the shared UI.
 - [Comparison](scripts/review.md) covers Diff and Image. Diff calculates
   changes locally. Selecting a version or copying it never edits a file.
 - Image resolves the requested one-based image from the latest preceding
@@ -252,11 +289,21 @@ requests an indeterminate progress bar.
 ## Controlled demonstrations
 
 A Slider with explicit divisions can opt into `playback="steps"` (slow)
-or `playback="motion"` (discrete motion). Playback advances the same
-draft value used by exact entry and chart selection. There is no autoplay
-or persistent clock. A gesture in that surface, hidden control, background document,
-or unmount interrupts playback. Reduced motion uses slow steps. A timer
-cannot activate an event or an installed operation.
+or `playback="motion"` (a continuous demonstration). The surface
+owns one active playback. Slow playback visits each division every
+800 ms. Motion samples elapsed time on animation frames, at 100 ms per
+division for short ranges and four seconds per full sweep for denser
+ones. It can skip intermediate samples under load. Both modes write only
+to the slider's draft value. Exact entry and manual steps always address
+individual stops. An edit, hidden control, background document, preference
+change or unmount interrupts playback. A reduced-motion user can explicitly
+play slow steps. No autoplay, stored clock, action execution or invocation
+on a timer.
+
+At first paint and during a streamed preview, values appear in place.
+A drag or continuous playback suppresses reading transitions in this
+surface. Discrete changes use the theme's timing. Text, copy and submitted
+values always reflect the bound data. A transition cannot write back.
 
 A Slider can display a Diagram child with or without direct dragging.
 To drag between fixed endpoints use `handle={axis:"x",start:20,end:300,y:40}`
@@ -293,15 +340,17 @@ in a new answer. Drafts, timers and invocation targets do not cross turns.
 
 ## Migration and verification
 
-Publish the 12.0.0 renderer and generated Skill together with catalog v9.
-Deploy the preset and Host together with the matching `@flame/ui` figure
-props and `@flame/component-sdk` interaction observers. Migrate authored
-buttons to passive labels and keep copies outside button actions. Use `Meter`
-for bounded measurements. Pass an explicit positive total for progress
-outside the default 0–100 range. Slider bounds must span a positive interval.
+Publish the 13.0.0 renderer and generated Skill together with catalog v10
+and the matching Host `@flame/ui`. Migrate `dashed:true` to
+`lineStyle:"dashed"`. Name `visible` on Row, Column, Grid and Facts because
+their optional layout parameters precede it. Move expressions out of
+`formatString` and keep its template literal.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
-Rejected blocks remain available to read or copy. No old catalogs or
-task aliases are installed.
+Rejected blocks remain available to read or copy. For a completed answer
+the reader can copy a correction request from the source disclosure.
+It includes only the category and available line number. It excludes
+the block text, draft, service output and action identifiers.
+Copying sends nothing. No older catalog or compatibility adapter is installed.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect

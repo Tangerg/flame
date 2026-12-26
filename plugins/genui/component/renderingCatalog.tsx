@@ -111,6 +111,12 @@ function useChildren(
     );
   });
 }
+const spacing = {
+  none: "0px",
+  tight: token.space.s1,
+  normal: token.space.s3,
+  loose: token.space.s5,
+};
 const justification = {
   start: "flex-start",
   end: "flex-end",
@@ -170,20 +176,23 @@ export function displayCatalog(locale: string) {
 const components = createReactComponents(trustedComponentApis, {
   ...controls,
   ...readings,
-  grid: ({ props, buildChild }) => (
-    <TileGrid
-      style={{
-        minWidth: 0,
-        alignItems: "start",
-        gridTemplateColumns: props.columns
-          ? `repeat(auto-fit,minmax(min(100%,max(${tileInlineSize},calc((100% - ${props.columns - 1} * ${token.space.s3}) / ${props.columns}))),1fr))`
-          : `repeat(auto-fit,minmax(min(100%,${tileInlineSize}),1fr))`,
-        gap: token.space.s3,
-      }}
-    >
-      {useChildren(props.children, buildChild)}
-    </TileGrid>
-  ),
+  grid: ({ props, buildChild }) => {
+    const gap = spacing[props.gap ?? "normal"];
+    return (
+      <TileGrid
+        style={{
+          minWidth: 0,
+          alignItems: "start",
+          gridTemplateColumns: props.columns
+            ? `repeat(auto-fit,minmax(min(100%,max(${tileInlineSize},calc((100% - ${props.columns - 1} * ${gap}) / ${props.columns}))),1fr))`
+            : `repeat(auto-fit,minmax(min(100%,${tileInlineSize}),1fr))`,
+          gap,
+        }}
+      >
+        {useChildren(props.children, buildChild)}
+      </TileGrid>
+    );
+  },
   disclosure: ({ props, buildChild, context }) => {
     const [expanded, change] = usePreference(
       context,
@@ -295,8 +304,7 @@ const components = createReactComponents(trustedComponentApis, {
         maxWidth: "100%",
         justifyContent: justification[props.justify ?? "start"],
         alignItems: props.align,
-        columnGap: token.space.s3,
-        rowGap: token.space.s2,
+        gap: spacing[props.gap ?? "normal"],
         minWidth: 0,
       }}
     >
@@ -312,7 +320,7 @@ const components = createReactComponents(trustedComponentApis, {
         maxWidth: "100%",
         justifyContent: justification[props.justify ?? "start"],
         alignItems: props.align,
-        gap: token.space.s3,
+        gap: spacing[props.gap ?? "normal"],
         minWidth: 0,
       }}
     >

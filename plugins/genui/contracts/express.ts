@@ -49,7 +49,14 @@ export function diagnostic(error: unknown) {
           .filter((value) => value !== undefined)
           .join(":")
       : error.path;
-  return { kind, detail: [error.code, location].filter(Boolean).join(" · ") };
+  return {
+    kind,
+    detail: [error.code, location].filter(Boolean).join(" · "),
+    ...(error instanceof A2uiCompilationError &&
+      error.line !== undefined && {
+        line: error.line,
+      }),
+  };
 }
 
 // Authoring and offline capture review use the same strict, single-block
@@ -65,7 +72,11 @@ export function validateBlock(source: string, allowed: typeof catalog) {
       wrapped: false,
       state: RendererState.of(processor),
     });
-    admitSurface(processor.model.surfacesMap, true);
+    const surfaces = processor.model.surfacesMap;
+    admitSurface(surfaces, true);
+    // Keep review data structural. Never retain a model, field value or label.
+    const surface = surfaces.values().next().value!;
+    return [...surface.componentsModel.values].map(({ type }) => type);
   } finally {
     processor.dispose();
   }

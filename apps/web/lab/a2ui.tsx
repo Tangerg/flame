@@ -21,6 +21,12 @@ import {
   diagram,
   geometry,
   bearings,
+  fares,
+  gears,
+  stations,
+  sweep,
+  binary,
+  expansion,
   orbit,
   comparison,
   images,
@@ -91,8 +97,24 @@ const examples: Record<string, string> = {
   diagram,
   geometry,
   bearings,
+  fares,
+  gears,
+  stations,
+  sweep,
+  binary,
+  expansion,
   orbit,
   images,
+  "invalid-instances":
+    'root = Diagram("Duplicate keys",120,100,[{kind:"repeat",rows:[{x:25,id:"a"},{x:90,id:"a"}],xField:"x",keyField:"id",labelField:"id",shapes:[{kind:"circle",x:0,y:50,r:14}]}],selection={value:$/draft/id})\n$/draft/id = "a"',
+  "invalid-repeat":
+    'root = Diagram("Repeated identity",120,100,[{kind:"repeat",rows:sequence(1,3),xField:"value",shapes:[{kind:"point",x:30,y:32,key:"one",label:"One"}]}],selection={value:$/draft/key})\n$/draft/key = "one"',
+  "invalid-group":
+    'root = Diagram("Nested button",120,100,[{kind:"group",key:"a",label:"A",shapes:[{kind:"point",x:60,y:50,key:"b",label:"B"}]}],selection={value:$/draft/key})\n$/draft/key = "a"',
+  "invalid-shape": 'root = Diagram("Raw path",120,100,[{kind:"path",d:"M0 0 L20 30"}])',
+  "invalid-rotation":
+    'root = Diagram("No scale",120,100,[{kind:"group",scale:0,shapes:[{kind:"circle",x:50,y:50,r:8}]}])',
+  "invalid-format": 'root = Text(formatString($/data/answer))\n$/data/answer = "Not a template"',
   "invalid-diagram":
     'root = Diagram("Locked", 100, 80, [{kind:"point",x:10,y:10,key:"a",label:"A"}], {value:$/data/key})',
   "invalid-row-binding":
@@ -269,6 +291,7 @@ function Fixture() {
   const [visible, setVisible] = useState(true);
   const [prepended, setPrepended] = useState(false);
   const [code, setCode] = useState(false);
+  const [motion, setMotion] = useState(appearance.motion);
   const [probes, setProbes] = useState<readonly string[]>([]);
   const rows = [
     ...(prepended ? ["prepended"] : []),
@@ -307,6 +330,16 @@ function Fixture() {
         </Button>
         <Button onClick={() => setPrepended(true)} variant="ghost">
           Prepend
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            const next = motion === "off" ? "full" : "off";
+            setMotion(next);
+            void environment.update({ ...appearance, motion: next });
+          }}
+        >
+          {motion === "off" ? "Enable motion" : "Disable motion"}
         </Button>
         <Button onClick={() => setVisible((value) => !value)} variant="ghost">
           Toggle activity

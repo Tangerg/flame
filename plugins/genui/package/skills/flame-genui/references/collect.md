@@ -1,5 +1,9 @@
 # Collect and validate input
 
+Use persistent labels with units. Group related short fields together.
+Explain how to fix a failed check at the field. Name the effect of a
+submit button. A local preview needs no submit.
+
 Use only the fields and constraints the user requested. For a message,
 label the button as sending a message. A local form needs no button. Never imply that a follow-up will
 run an installed command. Use the actions page for a real operation.
@@ -56,4 +60,3 @@ reminder = Switch("Include reminder", $/draft/remind)
 • not(value)
 • contains(items, value)
 • areComponentsValid(componentIds)
-• formatString(value)

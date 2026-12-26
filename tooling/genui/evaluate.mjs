@@ -33,7 +33,7 @@ if (mode === "--list") {
   );
 }
 
-async function score([id, expected, prompt, review], timed) {
+async function score([id, expected, prompt, review, , suite], timed) {
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
   const arrivals = new Map();
@@ -95,6 +95,9 @@ async function score([id, expected, prompt, review], timed) {
     responses.length > 0 &&
     responses.every((block) => block.status === "completed");
   const blocks = [];
+  const components = new Map();
+  let renderBytes = 0;
+  let lastClosedMs;
   let firstTextMs;
   let firstClosedMs;
   let firstFenceMs;
@@ -112,19 +115,19 @@ async function score([id, expected, prompt, review], timed) {
       if (fence.language !== "a2ui") continue;
       if (!blocks.length)
         firstFenceMs = parts.find((part) => part.through >= fence.body)?.ms;
+      const source = response.text.slice(fence.body, fence.close?.start);
+      renderBytes += Buffer.byteLength(source);
       if (!fence.close) {
         blocks.push("incomplete");
         continue;
       }
       try {
-        validateBlock(
-          response.text.slice(fence.body, fence.close.start),
-          catalog,
-        );
-        if (!blocks.includes("accepted"))
-          firstClosedMs = parts.find(
-            (part) => part.through >= fence.close.end,
-          )?.ms;
+        for (const name of validateBlock(source, catalog))
+          components.set(name, (components.get(name) ?? 0) + 1);
+        lastClosedMs = parts.find(
+          (part) => part.through >= fence.close.end,
+        )?.ms;
+        if (!blocks.includes("accepted")) firstClosedMs = lastClosedMs;
         blocks.push("accepted");
       } catch (cause) {
         blocks.push(diagnostic(cause).kind);
@@ -147,8 +150,19 @@ async function score([id, expected, prompt, review], timed) {
         tool.status === "ok" &&
         tool.arguments?.name === "flame-genui",
     ).length;
+  const accepted =
+    complete &&
+    blocks.length > 0 &&
+    blocks.every((value) => value === "accepted");
   return {
     id,
+    suite: suite?.name,
+    renderBytes,
+    components: Object.fromEntries(components),
+    ...(suite?.blocks !== undefined && {
+      expectedBlocks: suite.blocks,
+      compositionPassed: accepted && blocks.length === suite.blocks,
+    }),
     sessionId,
     runId,
     provider: run?.provider,
@@ -160,10 +174,7 @@ async function score([id, expected, prompt, review], timed) {
     expected,
     selectionCorrect: complete && (expected === "ui") === blocks.length > 0,
     blocks,
-    accepted:
-      complete &&
-      blocks.length > 0 &&
-      blocks.every((value) => value === "accepted"),
+    accepted,
     toolCalls: tools.length,
     firstTool,
     firstToolCanceled: first?.status === "canceled",
@@ -175,7 +186,13 @@ async function score([id, expected, prompt, review], timed) {
     canceledTools: tools.filter((tool) => tool.status === "canceled").length,
     usage: snapshot.usage,
     activeMs: snapshot.activeMs,
-    ...(timed && { firstTextMs, firstFenceMs, firstClosedMs, finishedMs }),
+    ...(timed && {
+      firstTextMs,
+      firstFenceMs,
+      firstClosedMs,
+      allClosedMs: accepted ? lastClosedMs : undefined,
+      finishedMs,
+    }),
     review,
   };
 }

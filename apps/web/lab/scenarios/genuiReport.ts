@@ -44,7 +44,7 @@ total = Metric("Total change", aggregate(hits, "sum", "change"), "records")
 average = Metric("Average change", round(aggregate(hits, "avg", "change"), 1), "records")
 table = DataTable("Matching changes", [{field:"month", label:"Month", kind:"rowHeader"}, {field:"change", label:"Change (records)", kind:"quantity"}], hits, choice)
 chart = Plot("Largest changes first", "month", [{kind:"bar",field:"change",label:"Change (records)"}], sort(hits, "change", "desc", "quantity"), _, choice)
-detail = Facts([{label:"Selected month", value:get(current, "month")}, {label:"Change (records)", value:get(current, "change")}], required(current))
+detail = Facts([{label:"Selected month", value:get(current, "month")}, {label:"Change (records)", value:get(current, "change")}], visible=required(current))
 submit = Button(caption, _, Event("followup", {message:"Review this month", payload:{threshold:$/draft/threshold, month:get(current,"month")}}), _, not(areComponentsValid(["parameter"])), _, ?required(current, "Select a matching month."))
 caption = Text("Review selected month")
 line = Plot("Full period, including months below the threshold", "month", [{kind:"line",field:"change",label:"Change (records)"}], $/data/months, _, _, $/draft/threshold)
@@ -59,7 +59,7 @@ choice = {field:"date",value:$/draft/date}
 chart = Plot("Request latency by release (ms)", "date", [{field:"p50",label:"Median",kind:"line"},{field:"p95",label:"P95",kind:"line"}], $/data/releases, "time", choice, $/draft/target, {from:100,to:130,label:"Goal"})
 selected = lookup($/data/releases, choice)
 p95 = get(selected,"p95")
-detail = Facts([{label:"Release",value:get(selected,"date")},{label:"Median (ms)",value:get(selected,"p50")},{label:"P95 (ms)",value:select(required(p95),p95,"Not measured")}],required(selected))
+detail = Facts([{label:"Release",value:get(selected,"date")},{label:"Median (ms)",value:get(selected,"p50")},{label:"P95 (ms)",value:select(required(p95),p95,"Not measured")}], visible=required(selected))
 overview = Sparkline("Median by release", "date", "p50", sort($/data/releases, "date", "asc", "text"), choice)
 `;
 
@@ -89,7 +89,7 @@ export const geometry = `root = Column([radius, area, reset])
 $/draft/r = 30
 radius = Slider("Radius", 10, 70, $/draft/r, steps=60, playback="motion", diagram=drawing, handle={axis:"radius",x:110,y:90})
 edge = add(110,$/draft/r)
-drawing = Diagram("Drag the point on the circle",220,180,[{kind:"circle",x:110,y:90,r:$/draft/r,tone:"accent"},{kind:"circle",x:110,y:90,r:30},{kind:"dimension",x:110,y:90,x2:edge,y2:90,text:"r"},{kind:"point",x:110,y:90}])
+drawing = Diagram("Drag the point on the circle",220,180,[{kind:"circle",x:110,y:90,r:$/draft/r,tone:"accent"},{kind:"circle",x:110,y:90,r:30},{kind:"dimension",x:110,y:90,x2:edge,y2:90,text:"r",stroke:"thin",visible:compare($/draft/r,20,"gte")},{kind:"point",x:110,y:90}])
 area = Metric("Area relative to the initial circle",round(power(divide($/draft/r,30),2),2),"×")
 reset = Button(caption, action=Event("resetDraft"))
 caption = Text("Reset radius")
@@ -100,13 +100,13 @@ $/draft/angle = 30
 direction = Slider("Angle", 0, 90, $/draft/angle, steps=9, playback="steps",diagram=compass, handle={axis:"x",x:25,y:164,scale:2})
 x = add(60,multiply(80,cosDeg($/draft/angle)))
 y = add(40,multiply(80,sinDeg($/draft/angle)))
-compass = Diagram("Clockwise from the east",250,190,[{kind:"polygon",points:[{x:60,y:40},{x:x,y:40},{x:x,y:y}]},{kind:"line",x:60,y:40,x2:155,y2:40,dashed:true},{kind:"angle",x:60,y:40,r:32,start:0,end:$/draft/angle},{kind:"arrow",x:60,y:40,x2:x,y2:y,tone:"accent"},{kind:"callout",x:x,y:y,x2:175,y2:90,text:"Tip"}])
+compass = Diagram("Clockwise from the east",250,190,[{kind:"polygon",points:[{x:60,y:40},{x:x,y:40},{x:x,y:y}]},{kind:"line",x:60,y:40,x2:155,y2:40,lineStyle:"dashed"},{kind:"angle",x:60,y:40,r:32,start:0,end:$/draft/angle},{kind:"arrow",x:60,y:40,x2:x,y2:y,tone:"accent"},{kind:"callout",x:x,y:y,x2:175,y2:90,text:"Tip"}])
 note = Metric("Bearing",round(atan2Deg(subtract(y,40),subtract(x,60)),1),"°")
 `;
 
 export const orbit = `root = Column([position,angle])
 $/draft/end = 180
-position = Slider("Sweep",10,360,$/draft/end,steps=35,playback="motion",diagram=path, handle={axis:"y",x:15,y:10,scale:0.4})
+position = Slider("Sweep",0,360,$/draft/end,steps=36,playback="motion",diagram=path, handle={axis:"y",x:15,y:10,scale:0.4})
 samples = sequence(0,$/draft/end,10)
 cosines = derive(samples,"c","cosDeg",{field:"value"})
 sines = derive(cosines,"s","sinDeg",{field:"value"})
@@ -331,12 +331,69 @@ reset = Button(clear, _, Event("resetDraft"))
 clear = Text("Reset")
 `;
 
+export const fares = `root = Column([trips, decision, costs],gap="tight")
+$/draft/trips = 8
+trips = NumberField("Trips this week",$/draft/trips,0,20)
+single = multiply(3,$/draft/trips)
+saving = subtract(single,18)
+result = select(compare(saving,0,"gt"),"The pass costs less.",select(equals(saving,0),"Both cost the same.","Single trips cost less."))
+decision = Text(result, visible=required($/draft/trips))
+costs = Facts([{label:"Single trips",value:single,unit:"credits"},{label:"Weekly pass",value:18,unit:"credits"},{label:"Savings with the pass",value:saving,unit:"credits"}],layout="rows")
+`;
+
+export const gears = `root = Column([turn, readings],gap="tight")
+$/draft/angle = 0
+turn = Slider("Input rotation (degrees)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
+output = multiply(-1.5,$/draft/angle)
+a = sequence(0,330,30)
+b = sequence(22.5,337.5,45)
+pair = Diagram("12 teeth drive 8 in the opposite direction",270,150,[{kind:"group",translateX:99.5,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[{kind:"circle",x:0,y:0,r:47},{kind:"repeat",rows:a,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-57,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-34,stroke:"strong"},{kind:"point",x:0,y:0}]},{kind:"group",translateX:187.5,translateY:75,rotate:output,shapes:[{kind:"circle",x:0,y:0,r:30},{kind:"repeat",rows:b,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-40,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-22,stroke:"strong"},{kind:"point",x:0,y:0}]}])
+readings = Facts([{label:"Input",value:$/draft/angle,unit:"°"},{label:"Output",value:output,unit:"°"},{label:"Ratio",value:"−1.5×"}])
+`;
+
+export const stations = `root = Column([map, details])
+$/data/stations = [{id:"A",name:"Hilltop",x:52,y:68,size:1},{id:"B",name:"Midtown",x:162,y:94,size:1.2},{id:"C",name:"Harbor",x:270,y:44,size:0.85}]
+$/draft/place = "A"
+map = Diagram("Choose a stop",320,140,[{kind:"curve",x:67,y:54.4,x2:144,y2:77.7,control:{x:96,y:15},tone:"muted",lineStyle:"dotted"},{kind:"curve",x:186,y:106.2,x2:253,y2:35.3,control:{x:211,y:120},control2:{x:222,y:18},lineStyle:"dashed"},{kind:"repeat",rows:$/data/stations,xField:"x",yField:"y",scaleField:"size",keyField:"id",labelField:"name",shapes:[{kind:"ellipse",x:0,y:0,rx:25,ry:17},{kind:"label",x:0,y:0,textField:"id"}]},{kind:"label",x:2,y:18,text:"West"},{kind:"callout",x:289,y:42,x2:316,y2:18,text:"East"}],selection={value:$/draft/place})
+selected = lookup($/data/stations,{field:"id",value:$/draft/place})
+details = Facts([{label:"Station",value:get(selected,"name")},{label:"Code",value:get(selected,"id")}],visible=required(selected))
+`;
+
+export const sweep = `root = Column([amount, share, caption])
+$/draft/degrees = 90
+amount = Slider("Sweep (degrees)",-360,360,$/draft/degrees,steps=24,playback="steps",diagram=sector)
+sector = Diagram("Clockwise from the top",240,160,[{kind:"circle",x:120,y:80,r:60,tone:"muted",fill:"none",stroke:"thin"},{kind:"sector",x:120,y:80,r:60,start:-90,end:subtract($/draft/degrees,90),tone:"accent"},{kind:"group",originX:120,originY:80,rotate:$/draft/degrees,shapes:[{kind:"arrow",x:120,y:80,x2:120,y2:20,stroke:"strong"}]}])
+share = Meter("Fraction of a turn",abs($/draft/degrees),360)
+caption = Text(formatString("Signed rotation: \${/draft/degrees}°"),variant="caption")
+`;
+
+export const binary = `root = Column([step, reason, progress])
+$/draft/step = 1
+step = Slider("Search step",1,3,$/draft/step,steps=2,playback="steps",diagram=search)
+first = equals($/draft/step,1)
+second = equals($/draft/step,2)
+at = select(first,140,select(second,220,180))
+items = derive(sequence(1,13,2),"x","multiply",{field:"value"},20)
+search = Diagram("Binary search for 9",280,82,[{kind:"group",translateX:at,tone:"accent",shapes:[{kind:"rect",x:-17,y:30,width:34,height:32,stroke:"strong"},{kind:"arrow",x:0,y:5,x2:0,y2:24},{kind:"line",x:-12,y:71,x2:12,y2:71,tone:"success",stroke:"strong",visible:equals($/draft/step,3)}]},{kind:"repeat",rows:items,xField:"x",shapes:[{kind:"rect",x:-17,y:30,width:34,height:32,stroke:"thin",tone:"muted",fill:"none"},{kind:"label",x:0,y:46,textField:"value"}]}])
+reason = Text(select(first,"7 is too small. Keep the right half.",select(second,"11 is too large. Check the remaining value on its left.","Found 9 at index 4.")))
+progress = ProgressIndicator("Comparisons",$/draft/step,3)
+`;
+
+export const expansion = `root = Column([count, drawing])
+$/draft/n = 5000
+count = NumberField("Sample count",$/draft/n,1,5000)
+drawing = Diagram("Repeated triangles",220,72,[{kind:"repeat",rows:sequence(1,$/draft/n),xField:"value",shapes:[{kind:"polygon",points:[{x:12,y:12},{x:15,y:60},{x:18,y:12}]}]}])
+`;
+
 export const GENUI_REPORT = [
   "## Plugin delivery review",
   "The package contents and component activation were verified.",
   "```a2ui render",
   review(false, "Captured delivery review") + "```",
   "You can send a note above or reply in the chat.",
+  "The animation is independent of the review.",
+  "```a2ui render",
+  gears + "```",
   "```a2ui render",
   plot + "```",
   "  ```a2ui render",
@@ -359,7 +416,7 @@ usage = Metric("Usage per year", round(get(current,"annual"),2), "USD", baseline
 offer = Metric("Fixed annual offer", get(current,"offer"), "USD", visible=required(current))
 result = Text(select(compare(change,0,"gt"),"The annual offer costs less.",select(compare(change,0,"lt"),"Pay as you go costs less.","Both cost the same.")), visible=required(current))
 savings = Plot("Annual savings by plan (USD)", "plan", [{kind:"bar",field:"savings",label:"Savings"}], sort(offers,"savings","desc","quantity"), selection=choice)
-detail = Facts([{label:"Plan",value:get(current,"plan")},{label:"Hourly rate (USD)",value:get(current,"rate")}],required(current))
+detail = Facts([{label:"Plan",value:get(current,"plan")},{label:"Hourly rate (USD)",value:get(current,"rate")}], visible=required(current))
 reset = Button(caption,"borderless",Event("resetDraft"))
 caption = Text("Reset comparison")
 `;
@@ -376,7 +433,7 @@ ranked = sort(groups,"value","asc","quantity")
 current = lookup(ranked,choice)
 total = Metric("Combined hours", aggregate(groups,"sum","value"), "h")
 chart = DataTable("Coverage by team", [{field:"key",label:"Team",kind:"rowHeader"},{field:"value",label:"Hours",kind:"quantity"}], ranked, choice)
-detail = Facts([{label:"Team",value:get(current,"key")},{label:"Hours",value:get(current,"value")}], required(current))
+detail = Facts([{label:"Team",value:get(current,"key")},{label:"Hours",value:get(current,"value")}], visible=required(current))
 send = Button(caption, "primary", Event("followup", {message:"Review coverage",payload:{team:get(current,"key"),hours:get(current,"value")}}), ?required(current,"Choose a team."))
 caption = Text("Review selected team")
 `;
@@ -392,7 +449,7 @@ choice = {field:"value",value:$/draft/x}
 curve = Plot("Scaled square", "value", [{kind:"line",field:"y",label:"y"}], points, "number", choice)
 position = Slider("Sample x", -3, 3, $/draft/x, 6)
 current = lookup(points,choice)
-detail = Facts([{label:"x",value:get(current,"value")},{label:"y",value:get(current,"y")}],required(current))
+detail = Facts([{label:"x",value:get(current,"value")},{label:"y",value:get(current,"y")}], visible=required(current))
 `;
 
 export const signed = `root = Column([position, value, altitude, clear])
@@ -402,7 +459,7 @@ position = Slider("Position", -0.3, 0.3, $/draft/x, steps=6, playback="steps", d
 line = Diagram("Signed distance from the origin", 300, 60, [{kind:"line", x:0, y:30, x2:300, y2:30},{kind:"label", x:150, y:50, text:"0"}])
 value = Metric("Distance", abs($/draft/x))
 altitude = Slider("Altitude", -20, 20, $/draft/y, steps=40, diagram=gauge, handle={axis:"y", start:120, end:0, x:120})
-gauge = Diagram("Height above or below ground", 240, 120, [{kind:"line", x:120, y:0, x2:120, y2:120}, {kind:"line", x:30, y:60, x2:210, y2:60, dashed:true}])
+gauge = Diagram("Height above or below ground", 240, 120, [{kind:"line", x:120, y:0, x2:120, y2:120}, {kind:"line", x:30, y:60, x2:210, y2:60, lineStyle:"dashed"}])
 clear = Button(caption, action=Event("resetDraft"))
 caption = Text("Reset both")
 `;

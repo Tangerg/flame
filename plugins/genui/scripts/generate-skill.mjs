@@ -11,6 +11,7 @@ import {
 const root = new URL("../package/skills/flame-genui/", import.meta.url);
 const common = [
   "Column",
+  "Row",
   "Grid",
   "Tabs",
   "Text",
@@ -19,6 +20,7 @@ const common = [
   "NumberField",
   "TextField",
   "Metric",
+  "Facts",
   "Meter",
   "ProgressIndicator",
   "Diff",
@@ -36,12 +38,13 @@ const common = [
   "compare",
   "equals",
   "select",
+  "formatString",
   "formatNumber",
   "formatCurrency",
 ];
 const math = ["power", "sqrt", "mod"];
 const angles = ["sinDeg", "cosDeg", "atan2Deg"];
-const selected = ["Facts", "lookup", "get"];
+const selected = ["lookup", "get"];
 const dates = [
   "DateTimeInput",
   "dateEquals",
@@ -117,10 +120,11 @@ const tasks = {
     ],
   },
   explain: {
-    goal: "Diagrams, draggable tracks, traces, geometry, angles or playback",
+    goal: "Diagrams, groups, repeating shapes, drags, angles or playback",
     entries: [
       ...math,
       "Diagram",
+      ...selected,
       ...angles,
       "sequence",
       "derive",
@@ -154,7 +158,6 @@ const tasks = {
       "not",
       "contains",
       "areComponentsValid",
-      "formatString",
     ],
   },
   checklist: {
@@ -162,7 +165,6 @@ const tasks = {
     entries: [
       "List",
       "CheckBox",
-      "Row",
       "ButtonGroup",
       "append",
       "remove",
@@ -170,7 +172,6 @@ const tasks = {
       "@index",
       "aggregate",
       "pluralize",
-      "formatString",
     ],
   },
   actions: {
@@ -209,7 +210,7 @@ function section(names) {
 const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
   name: "flame-genui",
   description:
-    "Use A2UI Express when readers want to change values, shift dates, explore data, compare options, filter, sort, select, drag a diagram, control playback, edit lists, fill forms or toggle original and revised text in the reply. No code execution or workspace needed. Use Markdown for fixed answers.",
+    "Answer directly in chat with interactive diagrams, animation, play/pause and manual steps, what-if estimates, adjustable counts, shifting dates, copyable totals, variable costs, filtering and selecting records, plots, checklists, forms, revision review or buttons to query installed plugins. Use this Skill before workspace tools for an interactive reply. A2UI Express needs no code execution or files. Keep fixed answers in Markdown.",
 });
 
 // The SDK's short signatures omit literal choices. Read them from its JSON
@@ -243,11 +244,35 @@ function reference(names) {
     .join("\n");
 }
 
+// Design advice travels with the signatures it needs. Reading the Skill
+// never requires a separate design resource or an extra model round trip.
+const [core, ...sections] = (
+  await readFile(new URL("./DESIGN.md", import.meta.url), "utf8")
+)
+  .trim()
+  .split(/^## /m);
+const design = new Map([["instructions", core.trim()]]);
+for (const section of sections) {
+  const [task, ...lines] = section.split("\n");
+  if (!Object.hasOwn(tasks, task) || design.has(task))
+    throw new Error(`genui: unexpected DESIGN section ${task}`);
+  design.set(task, lines.join("\n").trim());
+}
+
 async function instructions(name, catalog) {
   const prose = (
     await readFile(new URL(`./${name}.md`, import.meta.url), "utf8")
   ).trim();
-  for (const [, source] of prose.matchAll(
+  const guidance = design.get(name);
+  if (!guidance) throw new Error(`genui: missing DESIGN section ${name}`);
+  let content = guidance + "\n\n" + prose;
+  if (name !== "instructions") {
+    const [title, ...body] = prose.split("\n");
+    if (!title.startsWith("# ") || !body.length)
+      throw new Error(`genui: missing task heading or body in ${name}.md`);
+    content = [title, guidance, body.join("\n").trim()].join("\n\n");
+  }
+  for (const [, source] of content.matchAll(
     /^```a2ui render\n([\s\S]*?)^```$/gm,
   )) {
     try {
@@ -256,7 +281,7 @@ async function instructions(name, catalog) {
       throw new Error(`genui: invalid example in ${name}.md`, { cause });
     }
   }
-  return prose;
+  return content;
 }
 
 const base = section(common);
