@@ -21,6 +21,7 @@ export const en: Record<string, string> = {
   "pages.label": "Trajectory pages",
   "pages.newer": "Newer records",
   "pages.older": "Older records",
+  "pages.failed": "Couldn’t load newer records.",
   "records.count_one": "{{count}} record",
   "records.count_other": "{{count}} records",
   attention_one: "{{count}} needs attention",

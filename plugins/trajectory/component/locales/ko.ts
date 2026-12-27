@@ -21,6 +21,7 @@ export const ko: Record<string, string> = {
   "pages.label": "궤적 페이지",
   "pages.newer": "최신 레코드",
   "pages.older": "이전 레코드",
+  "pages.failed": "새 기록을 불러오지 못했습니다.",
   "records.count_other": "레코드 {{count}}개",
   attention_other: "{{count}}개 주의 필요",
   "empty.filtered.title": "이 페이지에 이 필터와 일치하는 레코드가 없습니다",

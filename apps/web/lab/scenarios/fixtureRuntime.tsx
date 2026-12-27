@@ -341,6 +341,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       shell?: VisualShellSessions,
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
+        interruptTrajectory:
+          workspaceState === "dock-trajectory" && query.get("trajectory") === "interrupted",
         failUsageRefresh:
           fixture === "workspace" &&
           workspaceState === "dock-usage" &&

@@ -6,6 +6,7 @@ import type { Translate } from "./translate";
 /** The way to the pages before and after the one shown. A single page has none. */
 export function PageControls({
   label,
+  labels,
   previous,
   next,
   loading,
@@ -14,10 +15,11 @@ export function PageControls({
   t,
 }: {
   label: string;
+  labels?: Record<PageDirection, string>;
   /** Whether there is such a page. */
   previous: boolean;
   next: boolean;
-  loading?: boolean;
+  loading?: boolean | PageDirection;
   start?: { page: number; first: RefObject<HTMLElement | null> };
   onMove(direction: PageDirection): void;
   t: Translate;
@@ -30,8 +32,12 @@ export function PageControls({
   }, [start?.page, start?.first]);
   if (!previous && !next) return null;
   const pages = [
-    { to: "previous", exists: previous, name: t("common.previousPage") },
-    { to: "next", exists: next, name: t("common.nextPage") },
+    {
+      to: "previous",
+      exists: previous,
+      name: labels?.previous ?? t("common.previousPage"),
+    },
+    { to: "next", exists: next, name: labels?.next ?? t("common.nextPage") },
   ] as const;
   return (
     <Toolbar ref={controls} label={label}>
@@ -40,7 +46,8 @@ export function PageControls({
           key={to}
           variant="ghost"
           size="sm"
-          disabled={loading || !exists}
+          disabled={Boolean(loading) || !exists}
+          isPending={loading === to}
           focusableWhenDisabled
           onClick={() => onMove(to)}
         >

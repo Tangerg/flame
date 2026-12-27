@@ -14,6 +14,9 @@ range. Use a complete trajectory export for a single consistent document.
   Session without a Run, and the Session-only filter includes these records.
 - A Tool's executions are read with their call. More than one execution is listed
   with its times. One whose call is on another page stands alone.
+- The filters and page controls stay in place while you read. A Run keeps
+  its start time and opening request when it spans pages. If a page fails
+  to load, retry it without losing the page on screen.
 - The attention filter highlights records for investigation. Approval decisions
   and execution outcomes are independent. A rejected Tool does not by itself
   prove the user denied it. An incomplete execution is ordinary: a Tool gives

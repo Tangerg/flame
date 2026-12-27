@@ -21,6 +21,7 @@ export const zh: Record<string, string> = {
   "pages.label": "轨迹分页",
   "pages.newer": "更新的记录",
   "pages.older": "更早的记录",
+  "pages.failed": "无法读取更新的记录。",
   "records.count_other": "{{count}} 条记录",
   attention_other: "{{count}} 条需要关注",
   "empty.filtered.title": "此页没有记录与此筛选匹配",

@@ -21,6 +21,7 @@ export const ja: Record<string, string> = {
   "pages.label": "履歴ページ",
   "pages.newer": "新しいレコード",
   "pages.older": "古いレコード",
+  "pages.failed": "新しい記録を読み込めませんでした。",
   "records.count_other": "{{count}} 件の記録",
   attention_other: "{{count}} 件が要対応",
   "empty.filtered.title":

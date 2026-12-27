@@ -21,6 +21,7 @@ export const zhTW: Record<string, string> = {
   "pages.label": "軌跡分頁",
   "pages.newer": "較新的記錄",
   "pages.older": "較舊的記錄",
+  "pages.failed": "無法讀取較新的記錄。",
   "records.count_other": "{{count}} 條記錄",
   attention_other: "{{count}} 條需要關注",
   "empty.filtered.title": "此頁沒有記錄符合此篩選",

@@ -448,6 +448,7 @@ export function createVisualRuntimeTransport(
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>,
   configuration: {
     failUsageRefresh?: boolean;
+    interruptTrajectory?: boolean;
     modelFacts?: VisualModelFacts;
     providers?: VisualProviderState;
     tools?: VisualToolState;
@@ -483,6 +484,7 @@ export function createVisualRuntimeTransport(
     { topics: WatchRuntimeRequest["topics"]; signal?: AbortSignal }
   >();
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
+  let interruptTrajectory = configuration.interruptTrajectory;
   const publish = (
     name:
       | "workspace"
@@ -595,6 +597,17 @@ export function createVisualRuntimeTransport(
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
   const answer = async (request: TransportRequest, signal?: AbortSignal): Promise<unknown> => {
+    if (
+      configuration.interruptTrajectory &&
+      request.method === "trajectory.list" &&
+      (request.params as ListTrajectoryRequest).cursor
+    ) {
+      if (interruptTrajectory) {
+        interruptTrajectory = false;
+        throw new VisualRefusal("unavailable", "The next trajectory page is unavailable.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
     if (
       refuseSevenDayRead &&
       request.method === "usage.report" &&

@@ -203,7 +203,9 @@ through `context.interaction`. Use `context.message` for the original message.
   for invalidation. `PageControls` leads from the list to the pages before and
   after it. Pass `start={{ page: read.cursors.length, first }}` with a ref
   to the first visible record to continue reading there after a page turn.
-  A refresh or a failed request leaves the reader in place.
+  A refresh or a failed request leaves the reader in place. Set `labels` to
+  name the directions when a page moves through time. Pass a direction as
+  `loading` to mark just that button as pending while both stay locked.
 
 ## Call an installed contribution
 

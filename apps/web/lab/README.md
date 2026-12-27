@@ -56,6 +56,11 @@ captured link:
   schedule. Enter 32 as the day and try to create it. Narrow the window until
   the panel closes. Widen it again and correct the entry without losing the
   instructions. Changing the repeat setting to daily removes the day field.
+- `/lab/fixture.html?fixture=workspace&state=dock-trajectory&trajectory=interrupted`
+  to filter the first page to Session-only calls, then to its last Run.
+  Request newer records, retry the interrupted read and check the Run's
+  time on the next page. Go back and turn the page again. Tab away during
+  the read to check that focus stays with the control you chose.
 - `/lab/fixture.html?fixture=workspace&state=project-research` for research
   drafts. Start a conclusion and return to the list. Open the conclusion about
   support priorities. Its evidence has moved one line. Accept it again and
