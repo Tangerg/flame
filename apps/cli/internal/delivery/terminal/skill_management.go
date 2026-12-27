@@ -27,7 +27,7 @@ func (s *skillScreens) ShowDiscoveredSkills(name string) {
 }
 
 func (s *skillScreens) skillDetailReaderQuery(name string) *readerQuery {
-	bound := s.session.current.Workspace
+	bound := s.session.Workspace
 	return &readerQuery{subject: "the skill " + name, follows: followsTopic(protocol.TopicSkills), read: func(ctx context.Context) (readerDocument, error) {
 		detail, err := s.service.InspectSkill(ctx, bound.ID, name)
 		if err != nil {
@@ -41,7 +41,7 @@ func (s *skillScreens) skillDetailReaderQuery(name string) *readerQuery {
 }
 
 func (s *skillScreens) discoveredSkillsReaderQuery() *readerQuery {
-	bound := s.session.current.Workspace
+	bound := s.session.Workspace
 	return &readerQuery{
 		subject: "the skills",
 		follows: followsTopic(protocol.TopicSkills),
@@ -81,7 +81,7 @@ func (s *skillScreens) ShowSkillProposals() {
 }
 
 func (s *skillScreens) skillProposalsReaderQuery() *readerQuery {
-	bound := s.session.current.Workspace
+	bound := s.session.Workspace
 	return &readerQuery{
 		subject: "the skill proposals",
 		follows: followsTopic(protocol.TopicSkills),
@@ -185,7 +185,7 @@ func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict ski
 	if identity == "" {
 		return errors.New("a proposal name, scope/name or scope/name@version is required")
 	}
-	bound := s.session.current.Workspace
+	bound := s.session.Workspace
 	started := s.tasks.announcing(s, "loading the skill proposal "+identity).session(skillOperation,
 		func(ctx context.Context) (protocol.SkillProposal, error) {
 			proposals, err := s.service.Proposals(ctx, bound.ID)

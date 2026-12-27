@@ -215,7 +215,7 @@ export function SlideStudio({
   );
 
   return (
-    <PanelSection title={t("slides.title")} description={t("slides.help")}>
+    <PanelSection aria-label={t("slides.title")}>
       <RevisionNotices
         t={t}
         live={live}

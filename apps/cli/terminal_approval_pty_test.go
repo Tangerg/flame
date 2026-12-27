@@ -101,8 +101,8 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	writeTerminalInput(t, s, "\rnext!\x1b[D")
 	waitForVisibleTerminalText(t, s, "1 queued", "next!", "tab approval")
 	pending := readPTYSession(t, connection)
-	if len(pending.Runs) != 1 || len(pending.Interrupts) != 1 {
-		t.Fatalf("queueing changed the waiting run: %d runs, %d interrupts", len(pending.Runs), len(pending.Interrupts))
+	if len(pending.Items.Runs) != 1 || len(pending.Interrupts) != 1 {
+		t.Fatalf("queueing changed the waiting run: %d runs, %d interrupts", len(pending.Items.Runs), len(pending.Interrupts))
 	}
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "printf original", "esc back")
@@ -112,8 +112,8 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "next turn!")
 	snapshot := readPTYSession(t, connection)
 	messages := submittedUserTexts(snapshot)
-	if len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 || len(messages) != 2 || messages[0] != prompt || messages[1] != paste {
-		t.Fatalf("got %d runs, %d interrupts, prompts %q", len(snapshot.Runs), len(snapshot.Interrupts), messages)
+	if len(snapshot.Items.Runs) != 2 || len(snapshot.Interrupts) != 0 || len(messages) != 2 || messages[0] != prompt || messages[1] != paste {
+		t.Fatalf("got %d runs, %d interrupts, prompts %q", len(snapshot.Items.Runs), len(snapshot.Interrupts), messages)
 	}
 	quitInteractiveSession(t, s)
 }
@@ -135,8 +135,8 @@ func TestInteractiveApprovalDoesNotTakeTheNextMessage(t *testing.T) {
 	writeTerminalInput(t, s, "\x1b[200~notes\nfor later\x1b[201~")
 	waitForVisibleTerminalText(t, s, "notes", "for later", "tab approval")
 	pending := readPTYSession(t, connection)
-	if len(pending.Runs) != 1 || len(pending.Interrupts) != 1 {
-		t.Fatalf("writing answered the request: %d runs, %d interrupts", len(pending.Runs), len(pending.Interrupts))
+	if len(pending.Items.Runs) != 1 || len(pending.Interrupts) != 1 {
+		t.Fatalf("writing answered the request: %d runs, %d interrupts", len(pending.Items.Runs), len(pending.Interrupts))
 	}
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once")
@@ -144,8 +144,8 @@ func TestInteractiveApprovalDoesNotTakeTheNextMessage(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "item 你好", "for later", "enter send")
 	snapshot := readPTYSession(t, connection)
 	messages := submittedUserTexts(snapshot)
-	if len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 || !slices.Equal(messages, []string{prompt, next}) {
-		t.Fatalf("got %d runs, %d interrupts, prompts %q", len(snapshot.Runs), len(snapshot.Interrupts), messages)
+	if len(snapshot.Items.Runs) != 2 || len(snapshot.Interrupts) != 0 || !slices.Equal(messages, []string{prompt, next}) {
+		t.Fatalf("got %d runs, %d interrupts, prompts %q", len(snapshot.Items.Runs), len(snapshot.Interrupts), messages)
 	}
 	quitInteractiveSession(t, s)
 }
@@ -157,7 +157,7 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the question branch\r")
 	waitForVisibleTerminalText(t, session, "╭─ Question ", "Describe intent", "enter submit")
-	asked := readPTYSession(t, connection).Session
+	asked := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "ship safely\r")
 	waitForVisibleTerminalText(t, session, "Choose platform", "● 1. Linux")
 	writeTerminalInput(t, session, "2\x1c")
@@ -216,7 +216,7 @@ func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) 
 	}
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Not answered", "Canceled", "tab read")
-	requireSingleCanceledRun(t, readPTYSession(t, connection).Runs)
+	requireSingleCanceledRun(t, readPTYSession(t, connection).Items.Runs)
 	writeTerminalInput(t, session, "\x1b[A")
 	waitForVisibleTerminalText(t, session, "❯ a later note")
 	quitInteractiveSession(t, session)
@@ -245,7 +245,7 @@ func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once", "esc read chat")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "branch completed", "draft more!", "enter send")
-	if rules, err := connection.ListRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules) != 0 {
+	if rules, err := connection.ListRules(t.Context(), readPTYSession(t, connection).Info.ID); err != nil || len(rules) != 0 {
 		t.Fatalf("reading changed the approval scope: %v, %v", rules, err)
 	}
 	quitInteractiveSession(t, s)
@@ -270,7 +270,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "branch completed", "tab read")
 	snapshot := readPTYSession(t, connection)
-	if rules, err := connection.ListRules(t.Context(), snapshot.Session.ID); err != nil || len(rules) != 0 {
+	if rules, err := connection.ListRules(t.Context(), snapshot.Info.ID); err != nil || len(rules) != 0 {
 		t.Fatalf("default decision persisted a rule: %v, %v", rules, err)
 	}
 	for _, block := range snapshot.Transcript {
@@ -556,7 +556,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 30}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame", "Safe")
 	connection := observePTYRuntime(t, hosted.remote)
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	checkSession := func(want string) {
 		t.Helper()
 		result := decodeCommandJSON[protocol.EffectiveMode](t, runTestBinary(t, binary, env, "approvals", "mode", "--session", id, "--json"), "session approval mode")

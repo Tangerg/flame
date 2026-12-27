@@ -11,15 +11,14 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-// outcomeBlock ends a turn that stopped without its answer. The status row
-// describes only the latest Run, so the conversation has to keep this itself.
+// outcomeBlock links an unanswered turn to its Run for the reader.
 type outcomeBlock struct {
 	kit.Stack
-	run conversation.Run
+	run *protocol.Run
 }
 
-func newOutcomeBlock(presentation blockPresentation, run conversation.Run) *outcomeBlock {
-	summary := outcomeSummary(run.Outcome)
+func newOutcomeBlock(presentation blockPresentation, run *protocol.Run) *outcomeBlock {
+	summary := outcomeSummary(conversation.OutcomeOf(*run))
 	if summary == "" {
 		return nil
 	}
@@ -35,8 +34,8 @@ func newOutcomeBlock(presentation blockPresentation, run conversation.Run) *outc
 }
 
 func (b *outcomeBlock) readerDocument() readerDocument {
-	outcome := b.run.Outcome
-	document := readerDocument{Title: "Run " + conversation.Ending(outcome.Kind), Detail: b.run.Model}
+	outcome := conversation.OutcomeOf(*b.run)
+	document := readerDocument{Title: "Run " + conversation.Ending(outcome.Kind), Detail: b.run.Model.Model}
 	document.Sections = append(document.Sections, toolSection{Style: toolSectionParagraph, Text: text.JoinRows(b.Rows(readingColumns))})
 	if diagnostic := outcome.Diagnostic(); diagnostic != "" {
 		document.Sections = append(document.Sections, toolSection{Title: "Diagnostic", Style: toolSectionCode, Text: diagnostic})

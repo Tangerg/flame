@@ -69,23 +69,23 @@ func (a *agent) resumeSession(ctx context.Context, session *acp.AgentSession, re
 	return &acp.ResumeSessionResponse{}, nil
 }
 
-func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer, read func(context.Context, string) (conversation.SessionSnapshot, error)) (conversation.SessionSnapshot, error) {
+func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer, read func(context.Context, string) (conversation.View, error)) (conversation.View, error) {
 	if err := checkSessionServers(servers); err != nil {
-		return conversation.SessionSnapshot{}, err
+		return conversation.View{}, err
 	}
 	if err := protocol.ValidateSessionID(string(id)); err != nil {
-		return conversation.SessionSnapshot{}, invalidParams("invalid session identifier")
+		return conversation.View{}, invalidParams("invalid session identifier")
 	}
 	resolved, err := a.runtime.Resolve(ctx, cwd)
 	if err != nil {
-		return conversation.SessionSnapshot{}, runtimeError(err)
+		return conversation.View{}, runtimeError(err)
 	}
 	snapshot, err := read(ctx, string(id))
 	if err != nil {
-		return conversation.SessionSnapshot{}, runtimeError(err)
+		return conversation.View{}, runtimeError(err)
 	}
-	if resolved.Path != snapshot.Session.Workspace.Path {
-		return conversation.SessionSnapshot{}, invalidParams("cwd does not match the Flame session workspace")
+	if resolved.Path != snapshot.Workspace.Path {
+		return conversation.View{}, invalidParams("cwd does not match the Flame session workspace")
 	}
 	return snapshot, nil
 }

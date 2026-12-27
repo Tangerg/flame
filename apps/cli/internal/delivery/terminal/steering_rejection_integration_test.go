@@ -104,14 +104,14 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	waitForTerminalState(t, ctx, "the late instruction to become the next prompt", func() (bool, error) {
 		snapshot, err := connection.GetSession(ctx, source.ID)
 		_, active := snapshot.ActiveRun()
-		return len(snapshot.Runs) == 2 && !active, err
+		return len(snapshot.Items.Runs) == 2 && !active, err
 	})
 	snapshot, err := connection.GetSession(ctx, source.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := slices.IndexFunc(snapshot.Transcript, func(block conversation.Block) bool {
-		return block.Kind == conversation.BlockUser && block.RunID == snapshot.Runs[1].ID
+		return block.Kind == conversation.BlockUser && block.RunID == snapshot.Items.Runs[1].ID
 	})
 	if at < 0 || snapshot.Transcript[at].UserPrompt != "keep the rejected input" || len(snapshot.Transcript[at].Attachments) != 1 {
 		t.Fatalf("the next run did not start from the late instruction: %+v", snapshot.Transcript)

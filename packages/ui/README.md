@@ -74,47 +74,50 @@ promise settles.
 
 ## Choose a pattern
 
-| Intent | Use | Keep in the caller |
-| --- | --- | --- |
-| Perform an action | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu | Command, accessible name, pending state and outcome |
-| Choose a value | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more | Options, selection and validation |
-| Turn independent options on or off | `Switch`, or `ToggleButtonGroup` for a compact set | Each option's state |
-| Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
-| Find a file by its name | `FileFilter` around the files it looks through | Query, results and what stands in for them |
-| Find text on a page | `FindBar`, floating over the page's top corner | Matches, the one that is shown and where focus returns |
-| Go somewhere or run something by its name | `SearchOverlay` | Results for a query, what each does and what stands in for them |
-| Adjust a quantity | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds | Bounds, precision and names for the step buttons |
-| Write what is often the same | `SuggestField`, or `TimeField` for a time of day | The texts to offer |
-| Choose a color | `ColorField` | Which colors are accepted, what they apply to and wording |
-| Take a file from the disk | `FileField` | Accepted types, checks on the file and wording |
-| Choose which figure to examine | `StatSwitch` | The figures, how they are written and what follows the choice |
-| Show a measured share | `Meter` | Measured value, positive range and handling of unavailable values |
-| Show task completion | `ProgressBar` | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
-| Follow work through its steps | `Steps` | Order, each step's status and that status in words |
-| Add or edit a record | `FormDialog`, or `TextEditorDialog` for one text | Values, the command and what became of it |
-| Edit a record in place | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
-| Ask before taking something away | `ConfirmDialog` | Which record goes, what that leads to and the command |
-| Say what came of an action | `Notice` | What happened, its status and the way forward |
-| Hold the place of what is being read | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one |
-| Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
-| Read a record in place | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger | Expanded content and any retained editor state |
-| Show how things stand without leaving the page | `Glance` in a `Popover`, with a `GlanceRow` for each thing | What each row says, where it leads and what can be done from it |
-| Follow a text that grows at its end | `ReadingList` with a `LatestButton` | The lines, and whether the reader is at the end |
-| Look back on what happened | `DaySections`, each record a `Disclosure` | The records in their order and how earlier ones are reached |
-| Compare records | `Table`, or `Facts` for one record's values | Row order, units, missing values and accessible labels |
-| Read long content | `DocumentBody` or `ReadingList` | Stable row IDs, source material and navigation |
-| Cite from an exact text | `PassageReader`, and a `SelectionBar` for what can be done with the passage | The text, the passage and how its place is called |
-| Turn the pages of a document | `PageStepper` | The page, how many there are and labels |
-| Show what somebody wrote in Markdown | `Markdown`, or `InlineMarkdown` for a line | Whether its line breaks count and whether its HTML is layout or text |
-| Explore observations | `Plot` | Series fields, units, exact labels, selection and a table of the values |
-| Explain a shape or process | `Diagram` | Logical geometry, translated description and optional target keys |
-| Review two versions | `TextDiff` | Original and revised text, language extension for code, localized labels |
-| Review many files on one page | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor` | Patches, folds, what each note is about and its text |
-| Show an edit before it is made | `FileEdit` | The path, both texts and the words for a new or rewritten file |
-| Inspect an image | `EvidenceImage` and `ImageViewport` | Source, dimensions, alt text and labels |
-| Talk with an agent | `Conversation` with a `Transcript` and a `MessageField` | What was said and done, the draft and its commands |
-| Say what an agent did on the way | `ActivityLine` | What was done, to which file or by which command, and how it stands |
-| Ask before the work goes on | `RequestCard` | The question, what it is about and the answers |
+| Intent                                         | Use                                                                                                   | Keep in the caller                                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Perform an action                              | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu                        | Command, accessible name, pending state and outcome                                     |
+| Choose a value                                 | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
+| Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
+| Find an item                                   | `SearchField` with a catalog or list                                                                  | Controlled query, filtering and empty state                                             |
+| Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
+| Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
+| Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
+| Go somewhere or run something by its name      | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
+| Adjust a quantity                              | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
+| Adjust a value with a slider and exact input   | `RangeField`                                                                                          | Bounds, increments, number formatting and any unaccepted edit                           |
+| Write what is often the same                   | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
+| Choose a color                                 | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
+| Take a file from the disk                      | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
+| Choose which figure to examine                 | `StatSwitch`                                                                                          | The figures, how they are written and what follows the choice                           |
+| Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
+| Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
+| Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
+| Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
+| Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
+| Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
+| Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
+| Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
+| Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
+| Navigate to a record                           | `RecordSummary` inside the navigation control                                                         | Destination, history and sibling actions                                                |
+| Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
+| Show how things stand without leaving the page | `Glance` in a `Popover`, with a `GlanceRow` for each thing                                            | What each row says, where it leads and what can be done from it                         |
+| Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
+| Look back on what happened                     | `DaySections`, each record a `Disclosure`                                                             | The records in their order and how earlier ones are reached                             |
+| Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
+| Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
+| Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
+| Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
+| Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
+| Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
+| Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
+| Review two versions                            | `TextDiff`                                                                                            | Original and revised text, language extension for code, localized labels                |
+| Review many files on one page                  | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor`                                  | Patches, folds, what each note is about and its text                                    |
+| Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
+| Inspect an image                               | `EvidenceImage` and `ImageViewport`                                                                   | Source, dimensions, alt text and labels                                                 |
+| Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
+| Say what an agent did on the way               | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
+| Ask before the work goes on                    | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
 
 ## Forms and feedback
 
@@ -127,6 +130,14 @@ aligns controls when a label wraps and
 stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
+
+`ChoiceField` labels its own options. Pass `compact` for short choices.
+Filtering keeps all selections and names those outside the results through
+`search.hiddenSelection`. A `NumberField` reports the displayed text through
+`onInputValueChange`, including unfinished input and formatting on blur.
+In a `RangeField`, keep `value` at the last accepted number and supply
+`input.edit` while the reader corrects a rejected value. Use the same
+`formatValue` for bounds and corrections.
 
 In a list of settings that apply at once, a `SettingField` puts the name and
 what the setting is for beside its control. A `SettingGroup` does so for
@@ -184,8 +195,9 @@ offers the retry in its `Notice`.
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
 the state that needs a look; the usual state needs no word. A record without a
 name goes by the beginning of its text, cut by `shortName`. The whole row
-opens or leads somewhere. Its commands sit in one menu at its end, with a
-`danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
+opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end.
+Give each `MoreMenu.Item` a label, an icon if it helps, and `onAfterClose` when
+opening a dialog. The trigger ref takes focus back. Put a `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
 record goes. A `ListRow` that leaves with the focus in it hands the focus to the
 next record. The ref `bequeathFocus` does so for a card or a command that gives
 way to another; without records around it, the closest region with a `tabIndex`
@@ -202,6 +214,10 @@ record that has several with the `view` of what is `opened`. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
+A `FindBar` shows the current match and the total. For an engine that can only
+say whether it found anything, pass that message in `status` instead. Leave out
+`labels.previous` when the engine can only search forward.
+
 In a history, `DaySections` lists the records under the days they happened on.
 A `RecordSummary` takes the `time` and shows it at the end of the title's line;
 with the day said, that is the clock alone. Elsewhere `formatMoment` says when
@@ -210,6 +226,8 @@ it took with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
+Give a `Disclosure` its `summary` and put what it opens in its children. Compose
+the parts when the heading also holds actions or the trigger needs its own props.
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there.
 
@@ -383,15 +401,15 @@ trigger disappears on activation.
   [size](src/icon-scale.ts).
 - Give one meaning one icon, and an icon one meaning.
 
-  | Meaning | Icon |
-  | --- | --- |
-  | Project, plugin | `Briefcase`, `Plug` |
-  | Subagent, thinking, skill | `Bot`, `Brain`, `BookOpen` |
-  | A command and its output | `Terminal` |
-  | Open beside the conversation | `PanelRight` |
-  | Open in another application | `ExternalLink` |
-  | Back to the list, leave the page | `BackButton`, `ArrowLeft` |
-  | Reload, run again, restore | `Refresh`, `RotateRight`, `History` |
+  | Meaning                          | Icon                                |
+  | -------------------------------- | ----------------------------------- |
+  | Project, plugin                  | `Briefcase`, `Plug`                 |
+  | Subagent, thinking, skill        | `Bot`, `Brain`, `BookOpen`          |
+  | A command and its output         | `Terminal`                          |
+  | Open beside the conversation     | `PanelRight`                        |
+  | Open in another application      | `ExternalLink`                      |
+  | Back to the list, leave the page | `BackButton`, `ArrowLeft`           |
+  | Reload, run again, restore       | `Refresh`, `RotateRight`, `History` |
 
 - Respect reduced motion even for hover and selection highlights.
 

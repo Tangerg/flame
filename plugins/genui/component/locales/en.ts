@@ -50,7 +50,8 @@ export const en: Record<string, string> = {
   "number.decrease": "Decrease {{label}}",
   "number.increase": "Increase {{label}}",
   "choice.label": "Options",
-  "choice.filter": "Filter options",
+  "choice.filter": "Filter {{label}}",
+  "choice.hidden": "{{labels}} still selected",
   "date.label": "Date or time",
   "data.hiddenSelection": "The selected row is outside this view.",
   "data.selectRow": "Select row {{number}}",
@@ -90,5 +91,5 @@ export const en: Record<string, string> = {
   "slider.label": "Parameter value",
   "slider.exact": "Exact value: {{label}}",
   "slider.invalid.range": "Enter a number from {{min}} to {{max}}.",
-  "slider.invalid.step": "Enter a value on one of the slider’s increments.",
+  "slider.invalid.step": "The nearest values are {{lower}} and {{upper}}.",
 };

@@ -12,6 +12,7 @@ import {
   formatMoment,
   Notice,
   PanelSection,
+  MoreMenu,
   RecordActions,
   RecordBody,
   RecordGroup,
@@ -24,7 +25,7 @@ import { EvidenceRow } from "./evidenceRow";
 import { revisionOf, type Draft } from "./draft";
 import type { Claim, ClaimText, Material, Operations } from "./operations";
 import { evidencePlace, findAgain, quotesOf } from "./passages";
-import { CopyLinkItem, MenuItem, RecordMenu } from "./recordMenu";
+import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 
 export function ClaimPage({
@@ -119,9 +120,9 @@ export function ClaimPage({
                 <Tooltip.Content>{t("claim.revise.held")}</Tooltip.Content>
               </Tooltip>
             )}
-            <RecordMenu t={t}>
+            <MoreMenu label={t("more")}>
               {onQuote && claim.statement && (
-                <MenuItem
+                <MoreMenu.Item
                   icon={QuoteIcon}
                   label={t("quote")}
                   onClick={() => onQuote(claim)}
@@ -137,7 +138,7 @@ export function ClaimPage({
                   t={t}
                 />
               )}
-            </RecordMenu>
+            </MoreMenu>
           </RecordActions>
           {!isNewest ? (
             <Notice

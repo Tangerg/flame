@@ -115,7 +115,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			}
 			return
 		}
-		if !command && session.Status == protocol.SessionStatusWaiting {
+		if !command && session.Activity == protocol.SessionStatusWaiting {
 			d.notices.warn("return to the list to review pending decisions")
 			return
 		}
@@ -170,7 +170,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 			return true
 		case !ok:
 			d.dispatchIn(d.workspace)
-		case selected.Status == protocol.SessionStatusWaiting:
+		case selected.Activity == protocol.SessionStatusWaiting:
 			d.review()
 		default:
 			d.help = false
@@ -216,7 +216,7 @@ func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 	case agentStop:
 		if selected && d.stoppable(session) {
 			d.stopRun(session, d.activeRunID)
-		} else if selected && session.Status == protocol.SessionStatusIdle {
+		} else if selected && session.Activity == protocol.SessionStatusIdle {
 			s.delete(session)
 		}
 	case agentFavorite:

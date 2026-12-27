@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
-  Callout,
+  Notice,
+  Icon,
+  useCopy,
   Disclosure,
   Facts,
   Metadata,
@@ -12,6 +14,8 @@ import {
   Toolbar,
   SkeletonText,
 } from "@flame/ui";
+import { Copy } from "@flame/icons/react";
+import { formatTimestamp } from "./archive";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
 import {
@@ -22,6 +26,56 @@ import {
 import type { Assessment, DocumentRead } from "./types";
 import { type EvidenceState, RenderedPages } from "./renderedPages";
 import type { RenderTarget } from "./targets";
+
+export function ResearchReference({
+  state,
+  document: { document, revision },
+  render,
+  t,
+}: {
+  state: EvidenceState;
+  document: DocumentRead;
+  render?: string;
+  t: Translate;
+}) {
+  const installationId = state.context.binding?.installationId;
+  const label = t("research.copySource");
+  const copy = useCopy(
+    JSON.stringify({
+      installationId,
+      id: document.id,
+      revision: revision.id,
+      render,
+      title: document.title,
+    }),
+    label,
+  );
+  if (!installationId || !document.project) return null;
+  return (
+    <Button variant="ghost" size="sm" onClick={() => void copy()}>
+      <Icon glyph={Copy} size="sm" />
+      {label}
+    </Button>
+  );
+}
+
+function assessmentChoices(
+  entries: DocumentRead["assessments"],
+  dateTime: Intl.DateTimeFormat,
+) {
+  const choices = entries.map(({ id, createdAt }) => ({
+    value: id,
+    label: formatTimestamp(createdAt, dateTime),
+  }));
+  const counts = new Map<string, number>();
+  for (const { label } of choices)
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  for (const choice of choices) {
+    if (counts.get(choice.label)! > 1)
+      choice.label += " · " + choice.value.slice(0, 8);
+  }
+  return choices;
+}
 
 function useAssessment(
   state: EvidenceState,
@@ -34,6 +88,7 @@ function useAssessment(
     error?: unknown;
     loading: boolean;
   }>();
+  const [attempt, setAttempt] = useState(0);
   const { operations, signal } = state;
   const documentId = document.document.id;
   const revision = document.revision.id;
@@ -65,8 +120,10 @@ function useAssessment(
         if (!lifetime.aborted) setRead({ id, error, loading: false });
       });
     return () => request.abort();
-  }, [operations, signal, documentId, revision, hash, id]);
-  return read?.id === id ? read : undefined;
+  }, [operations, signal, documentId, revision, hash, id, attempt]);
+  return read && read.id === id
+    ? { ...read, retry: () => setAttempt((current) => current + 1) }
+    : undefined;
 }
 
 function ReviewRecord({
@@ -106,7 +163,12 @@ function ReviewRecord({
     <RecordGroup>
       {read?.loading && <SkeletonText label={t("common.loading")} />}
       {failure !== undefined && (
-        <Callout kind="warning">{failureText(failure, t)}</Callout>
+        <Notice
+          status="warning"
+          action={read && { label: t("common.retry"), onClick: read.retry }}
+        >
+          {failureText(failure, t)}
+        </Notice>
       )}
       {parsed?.report && (
         <>
@@ -128,7 +190,6 @@ function ReviewRecord({
   );
 }
 
-// A render report must describe the captured revision, numbering each page once.
 function renderReport(
   assessment: Assessment,
   revision: DocumentRead["revision"],
@@ -142,8 +203,7 @@ function renderReport(
     if (
       report.sourceRevision !== revision.id ||
       report.sourceSha256 !== revision.sha256 ||
-      new Set(report.pages.map((entry) => entry.number)).size !==
-        report.pages.length
+      report.pages.some((page, index) => page.number !== index + 1)
     )
       throw new Error(
         "deliverables: render report differs from the captured revision",
@@ -156,17 +216,20 @@ function renderReport(
 
 function ReviewHistory({
   state,
+  dateTime,
   document,
   t,
 }: {
   state: EvidenceState;
   document: DocumentRead;
+  dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
   const [reviewId, setReviewId] = useState<string>();
   const reviews = document.assessments.filter(
     (entry) => entry.kind === "review",
   );
+  if (!reviews.length) return null;
   return (
     <Disclosure>
       <Disclosure.Heading>
@@ -177,19 +240,13 @@ function ReviewHistory({
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body>
-          {!reviews.length && <Metadata>{t("review.none")}</Metadata>}
-          {reviews.length > 0 && (
-            <Select
-              aria-label={t("review.choose")}
-              placeholder={t("review.choose")}
-              value={reviewId ?? null}
-              onValueChange={setReviewId}
-              options={reviews.map((entry) => ({
-                value: entry.id,
-                label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
-              }))}
-            />
-          )}
+          <Select
+            aria-label={t("review.choose")}
+            placeholder={t("review.choose")}
+            value={reviewId ?? null}
+            onValueChange={setReviewId}
+            options={assessmentChoices(reviews, dateTime)}
+          />
           {reviewId && (
             <ReviewRecord
               key={reviewId}
@@ -207,6 +264,7 @@ function ReviewHistory({
 
 export function EvidencePanel({
   state,
+  dateTime,
   document,
   target,
   t,
@@ -214,18 +272,14 @@ export function EvidencePanel({
   state: EvidenceState;
   document: DocumentRead;
   target?: RenderTarget;
+  dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
-  const [renderId, setRenderId] = useState(target?.id);
   const renders = document.assessments.filter(
     (entry) => entry.kind === "render",
   );
-  const hasRenderChoices = renders.some(
-    (entry) => entry.id !== (renderId ?? renders[0]?.id),
-  );
-  useEffect(() => {
-    if (!renderId && renders[0]) setRenderId(renders[0].id);
-  }, [renderId, renders]);
+  const [selected, setRenderId] = useState(target?.id ?? renders[0]?.id);
+  const renderId = selected ?? renders[0]?.id;
   const read = useAssessment(state, document, renderId);
   const parsed = useMemo(
     () => read?.value && renderReport(read.value, document.revision),
@@ -235,6 +289,16 @@ export function EvidencePanel({
   return (
     <RecordGroup>
       <Toolbar label={t("preview.actions")}>
+        {(renders.length > 1 ||
+          (renderId && !renders.some((entry) => entry.id === renderId))) && (
+          <Select
+            aria-label={t("preview.renderChoice")}
+            placeholder={t("preview.renderChoice")}
+            value={renderId ?? null}
+            onValueChange={setRenderId}
+            options={assessmentChoices(renders, dateTime)}
+          />
+        )}
         <Button
           disabled={state.blocked}
           onClick={() => {
@@ -248,6 +312,15 @@ export function EvidencePanel({
         >
           {t("preview.render")}
         </Button>
+        {document.revision.format === "pdf" &&
+          (!renderId || parsed?.report) && (
+            <ResearchReference
+              state={state}
+              document={document}
+              render={renderId}
+              t={t}
+            />
+          )}
         {document.revision.format === "xlsx" && (
           <Button
             disabled={
@@ -261,21 +334,14 @@ export function EvidencePanel({
         )}
       </Toolbar>
       {!renders.length && <Metadata>{t("preview.notRendered")}</Metadata>}
-      {hasRenderChoices && (
-        <Select
-          aria-label={t("preview.renderChoice")}
-          placeholder={t("preview.renderChoice")}
-          value={renderId ?? null}
-          onValueChange={setRenderId}
-          options={renders.map((entry) => ({
-            value: entry.id,
-            label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
-          }))}
-        />
-      )}
       {read?.loading && <SkeletonText label={t("common.loading")} />}
       {failure !== undefined && (
-        <Callout kind="warning">{failureText(failure, t)}</Callout>
+        <Notice
+          status="warning"
+          action={read && { label: t("common.retry"), onClick: read.retry }}
+        >
+          {failureText(failure, t)}
+        </Notice>
       )}
       {read?.value && parsed?.report && (
         <RenderedPages
@@ -288,7 +354,12 @@ export function EvidencePanel({
           t={t}
         />
       )}
-      <ReviewHistory state={state} document={document} t={t} />
+      <ReviewHistory
+        state={state}
+        document={document}
+        dateTime={dateTime}
+        t={t}
+      />
     </RecordGroup>
   );
 }

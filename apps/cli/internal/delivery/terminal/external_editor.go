@@ -114,7 +114,7 @@ func (c *promptComposer) editExternally() error {
 	if err != nil {
 		return err
 	}
-	edited, err := c.editor.Edit(c.ctx, c.terminal, authoringDirectory(c.localDirectory, c.session.current.Workspace.Path), message.Text)
+	edited, err := c.editor.Edit(c.ctx, c.terminal, authoringDirectory(c.localDirectory, c.session.Workspace.Path), message.Text)
 	if err != nil && edited == "" {
 		return err
 	}

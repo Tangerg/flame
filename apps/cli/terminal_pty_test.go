@@ -338,10 +338,10 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "child complete", "completed", "$0.")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Work.Usage.Cost == nil {
-		t.Fatalf("missing Run cost in %v", snapshot.Runs)
+	if len(snapshot.Items.Runs) != 1 || snapshot.Items.Runs[0].Usage.Cost == nil {
+		t.Fatalf("missing Run cost in %v", snapshot.Items.Runs)
 	}
-	cost := snapshot.Runs[0].Work.Usage.Cost
+	cost := snapshot.Items.Runs[0].Usage.Cost
 	if amount, ok := new(big.Rat).SetString(cost.Amount); !ok || amount.Sign() <= 0 || cost.Currency != "USD" {
 		t.Fatalf("expected positive USD cost, got %+v", cost)
 	}
@@ -417,11 +417,11 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	}
 	waitForVisibleTerminalText(t, session, "Canceled", "❯ unfinished text", "enter send")
 	snapshot := readPTYSession(t, connection)
-	requireSingleCanceledRun(t, snapshot.Runs)
+	requireSingleCanceledRun(t, snapshot.Items.Runs)
 	quitInteractiveSession(t, session)
 }
 
-func requireSingleCanceledRun(t *testing.T, runs []conversation.Run) {
+func requireSingleCanceledRun(t *testing.T, runs []protocol.Run) {
 	t.Helper()
 	if len(runs) != 1 || runs[0].Status != protocol.RunStatusFinished ||
 		runs[0].Outcome.Kind != runoutcome.Canceled || runs[0].Outcome.LossReason != "" {
@@ -551,7 +551,7 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	writeTerminalInput(t, session, "选区\r")
 	waitForVisibleTerminalText(t, session, "unsent edit", "Ask flame", "complete", "tab read")
 	connection := observePTYRuntime(t, hosted.remote)
-	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Info.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -796,7 +796,7 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
 	connection := observePTYRuntime(t, hosted.remote)
-	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Info.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -984,7 +984,7 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 	writeTerminalInput(t, session, "/rename Code review\r")
 	waitForVisibleTerminalText(t, session, "Flame  Code review")
 	connection := observePTYRuntime(t, hosted.remote)
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -1006,8 +1006,8 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Flame  Documentation", "Ask flame")
 	active, err := connection.GetSession(t.Context(), source.ID)
-	if err != nil || active.Session.Status != protocol.SessionStatusRunning {
-		t.Fatalf("left session = %+v, %v", active.Session, err)
+	if err != nil || active.Info.Activity != protocol.SessionStatusRunning {
+		t.Fatalf("left session = %+v, %v", active.Session(), err)
 	}
 	writeTerminalInput(t, session, "notes draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 running")
@@ -1043,7 +1043,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 26}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	connection := observePTYRuntime(t, hosted.remote)
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "original draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+n new")
 	writeTerminalInput(t, session, "\x0e")
@@ -1069,7 +1069,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 			continue
 		}
 		snapshot, err := connection.GetSession(t.Context(), item.ID)
-		if err != nil || snapshot.Session.Status != protocol.SessionStatusRunning || len(snapshot.Runs) != 1 {
+		if err != nil || snapshot.Info.Activity != protocol.SessionStatusRunning || len(snapshot.Items.Runs) != 1 {
 			t.Fatalf("dispatched agent = %+v, %v", snapshot, err)
 		}
 		for _, block := range snapshot.Transcript {
@@ -1098,7 +1098,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireSingleCanceledRun(t, stopped.Runs)
+	requireSingleCanceledRun(t, stopped.Items.Runs)
 	writeTerminalInput(t, session, "\x06\x1b[H")
 	waitForVisibleTerminalText(t, session, "❯ "+target, other, "2 queued")
 	close(resume)
@@ -1136,7 +1136,7 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	writeTerminalInput(t, session, "/rename Design\r")
 	waitForVisibleTerminalText(t, session, "Flame  Design")
 	connection := observePTYRuntime(t, hosted.remote)
-	design := readPTYSession(t, connection).Session
+	design := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "design draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	writeTerminalInput(t, session, "\x0echeck docs\x13")
@@ -1160,7 +1160,7 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	writeTerminalInput(t, session, "\x13")
 	waitForVisibleTerminalText(t, session, "❯ design draft", "input received")
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), design.ID)
-	if err != nil || len(snapshot.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+	if err != nil || len(snapshot.Items.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
 		return block.Kind == conversation.BlockUser && block.Text == "review colors"
 	}) {
 		t.Fatalf("target after reply = %+v, %v", snapshot, err)
@@ -1175,7 +1175,7 @@ func TestInteractiveAgentDashboardKeepsTheReplyWhileAnotherSessionChanges(t *tes
 	writeTerminalInput(t, session, "/rename Design\r")
 	waitForVisibleTerminalText(t, session, "Flame  Design")
 	connection := observePTYRuntime(t, hosted.remote)
-	design := readPTYSession(t, connection).Session
+	design := readPTYSession(t, connection).Session()
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -1223,7 +1223,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "\x0e/att")
 	// The command can already be offered for "/a". Tab accepts only the
 	// selection presented for the editor's current query.
@@ -1431,7 +1431,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "\x0e/cd missing\r")
 	waitForVisibleTerminalText(t, session, "/missing:", "does not exist", "New agent in ")
 	writeTerminalInput(t, session, "/cd mobile\r")
@@ -1484,10 +1484,10 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 		if item.ID == source.ID {
-			if item.Title != source.Title || item.Favorite || len(snapshot.Runs) != 0 {
+			if item.Title != source.Title || item.Favorite || len(snapshot.Items.Runs) != 0 {
 				t.Fatalf("dashboard command changed foreground session: %+v", snapshot)
 			}
-		} else if item.Title != "Phone QA" || !item.Favorite || len(snapshot.Runs) != 1 {
+		} else if item.Title != "Phone QA" || !item.Favorite || len(snapshot.Items.Runs) != 1 {
 			t.Fatalf("agent command missed its target: %+v", snapshot)
 		}
 	}
@@ -1502,7 +1502,7 @@ func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
 	link := breakConnection(t, &hosted)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
-	current := readPTYSession(t, connection).Session
+	current := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "\x0eCheck the phone\r")
 	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
@@ -1521,8 +1521,8 @@ func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "● * ")
 	writeTerminalInput(t, session, "then the tablet\r")
 	finished := waitForFinishedRuns(t, connection, page.Items[agent].ID, 2)
-	if prompts := submittedUserTexts(finished); !finished.Session.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
-		t.Fatalf("agent after a pin and a reply = %+v, prompts %q", finished.Session, prompts)
+	if prompts := submittedUserTexts(finished); !finished.Info.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
+		t.Fatalf("agent after a pin and a reply = %+v, prompts %q", finished.Session(), prompts)
 	}
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
@@ -1549,7 +1549,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 27}, nil, "--cwd", dir, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "\x0e/attach diagram.png\r")
 	waitForVisibleTerminalText(t, session, "attached diagram.png", "image/png")
 	if err := os.Remove(path); err != nil {
@@ -1557,7 +1557,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	}
 	writeTerminalInput(t, session, "Review diagram\r")
 	waitForVisibleTerminalText(t, session, "could not start the agent, ctrl+y to review it", "could not attach diagram.png")
-	if current := readPTYSession(t, connection); current.Session.ID != source.ID || len(current.Runs) != 0 {
+	if current := readPTYSession(t, connection); current.Info.ID != source.ID || len(current.Items.Runs) != 0 {
 		t.Fatal("dispatched partial input without the required image")
 	}
 	if err := os.WriteFile(path, pixel, 0600); err != nil {
@@ -1578,7 +1578,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 			continue
 		}
 		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
-		if err != nil || len(snapshot.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+		if err != nil || len(snapshot.Items.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
 			return block.Kind == conversation.BlockUser && block.Text == "Review diagram" &&
 				len(block.Images) == 1 && bytes.Equal(block.Images[0].Data, pixel)
 		}) {
@@ -1666,7 +1666,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 2 || task.Workspace.ID == catalog.Source.ID ||
 		!slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
-			return item.Workspace.Path == task.Workspace.Path && item.Status == protocol.SessionStatusIdle
+			return item.Workspace.Path == task.Workspace.Path && item.Activity == protocol.SessionStatusIdle
 		}) {
 		t.Fatalf("isolated agent = %+v, task = %+v, %v", page, task, err)
 	}
@@ -1686,7 +1686,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	connection := observePTYRuntime(t, hosted.remote)
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "untouched draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	writeTerminalInput(t, session, "\x0eexercise interrupt review\r")
@@ -1704,7 +1704,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("agent list = %+v, %v", page, err)
 	}
-	var target conversation.SessionSnapshot
+	var target conversation.View
 	for _, item := range page.Items {
 		if item.ID == source.ID {
 			continue
@@ -1722,7 +1722,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	answerPTYReview(t, session, target.Interrupts, false)
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "review completed", "2 idle")
-	finished, err := connection.GetRun(t.Context(), protocol.GetRunRequest{SessionKey: target.Session.Key(), RunID: root.ID})
+	finished, err := connection.GetRun(t.Context(), protocol.GetRunRequest{SessionKey: target.Info.Key(), RunID: root.ID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("reviewed root = %+v, %v", finished, err)
 	}
@@ -1762,7 +1762,7 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	writeTerminalInput(t, session, "check the release\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
 	connection := observePTYRuntime(t, hosted.remote)
-	source := readPTYSession(t, connection).Session
+	source := readPTYSession(t, connection).Session()
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -1789,10 +1789,10 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ then document it", "completed", "tab read")
 	for id, count := range map[string]int{source.ID: 2, other.ID: 0} {
 		snapshot, err := connection.GetSession(t.Context(), id)
-		if err != nil || len(snapshot.Runs) != count {
-			t.Fatalf("runs for %s = %v, %v", id, snapshot.Runs, err)
+		if err != nil || len(snapshot.Items.Runs) != count {
+			t.Fatalf("runs for %s = %v, %v", id, snapshot.Items.Runs, err)
 		}
-		for _, run := range snapshot.Runs {
+		for _, run := range snapshot.Items.Runs {
 			if run.Status != protocol.RunStatusFinished || run.Outcome.Kind != runoutcome.Completed {
 				t.Fatalf("prompt advertised readiness before follow-up settled: %+v", run)
 			}
@@ -1946,7 +1946,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reply to ", "enter open")
-	if snapshot := readPTYSession(t, connection); len(snapshot.Runs) != 0 {
+	if snapshot := readPTYSession(t, connection); len(snapshot.Items.Runs) != 0 {
 		t.Fatalf("draft editing sent a prompt: %+v", snapshot)
 	}
 	const newAgent = "\x1bOQ\x1bOR"
@@ -1992,7 +1992,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "❯ 你好 world")
-	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Runs) != 0 {
+	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Items.Runs) != 0 {
 		t.Fatal("dictation submitted a Run without the user's send gesture")
 	}
 	writeTerminalInput(t, session, "\r")
@@ -2053,8 +2053,8 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 		t.Fatal("the status report leaked into the conversation")
 	}
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Kind != runoutcome.Failed {
-		t.Fatalf("reading the error changed the run: %+v", snapshot.Runs)
+	if len(snapshot.Items.Runs) != 1 || snapshot.Items.Runs[0].Outcome.Kind != runoutcome.Failed {
+		t.Fatalf("reading the error changed the run: %+v", snapshot.Items.Runs)
 	}
 	quitInteractiveSession(t, session)
 }
@@ -2229,7 +2229,7 @@ func TestInteractiveQueueWaitsForTheUserAfterAFailedRun(t *testing.T) {
 	fail()
 	waitForVisibleTerminalText(t, session, "The API key was rejected", "1 queued", "enter send now")
 	writeTerminalInput(t, session, "check it again\r")
-	finished := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 3)
+	finished := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Info.ID, 3)
 	waitForVisibleTerminalText(t, session, "❯ then document it", "completed", "tab read")
 	want := []string{"check the release", "check it again", "then document it"}
 	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, want) {
@@ -2254,7 +2254,7 @@ func TestInteractivePromptWrittenWhileARunStopsGoesNext(t *testing.T) {
 	writeTerminalInput(t, session, "read the notes instead\r")
 	waitForVisibleTerminalText(t, session, "2 queued", "read the notes instead")
 	link.away.Store(false)
-	finished := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 3)
+	finished := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Info.ID, 3)
 	waitForVisibleTerminalText(t, session, "❯ then document it", "completed", "tab read")
 	want := []string{"check the release", "read the notes instead", "then document it"}
 	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, want) {
@@ -2272,7 +2272,7 @@ func TestInteractiveQueueBehindAFailedRunWaitsInTheDashboard(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ check the release", "working")
 	writeTerminalInput(t, session, "then document it\r")
 	waitForVisibleTerminalText(t, session, "1 queued", "then document it")
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	writeTerminalInput(t, session, "/new\r")
 	waitForVisibleTerminalText(t, session, "Quick actions")
 	fail()
@@ -2323,7 +2323,7 @@ func TestInteractivePromptsDoNotWaitForASessionUpdate(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "1 queued", "then document it")
 	fail()
 	waitForVisibleTerminalText(t, session, "The API key was rejected", "enter send now")
-	current := readPTYSession(t, connection).Session
+	current := readPTYSession(t, connection).Session()
 	update := &heldRequest{method: "sessions.snapshot", arrived: make(chan struct{})}
 	link.holding.Store(update)
 	title := "Release check"
@@ -2356,7 +2356,7 @@ func TestInteractiveReopenedSessionDoesNotSendItsQueueByItself(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "1 queued", "then document it")
 	quitInteractiveSession(t, session)
 	close(resume)
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	waitForFinishedRuns(t, connection, id, 1)
 	session = open("--session", id)
 	waitForVisibleTerminalText(t, session, "All clear", "1 queued", "enter send now")
@@ -2369,7 +2369,7 @@ func TestInteractiveReopenedSessionDoesNotSendItsQueueByItself(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
-func waitForFinishedRuns(t *testing.T, connection *runtimebinding.Connection, sessionID string, count int) conversation.SessionSnapshot {
+func waitForFinishedRuns(t *testing.T, connection *runtimebinding.Connection, sessionID string, count int) conversation.View {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -2384,12 +2384,12 @@ func waitForFinishedRuns(t *testing.T, connection *runtimebinding.Connection, se
 		if err != nil {
 			t.Fatal(err)
 		}
-		active := slices.ContainsFunc(snapshot.Runs, func(run conversation.Run) bool { return run.Status != protocol.RunStatusFinished })
-		if len(snapshot.Runs) == count && !active {
+		active := slices.ContainsFunc(snapshot.Items.Runs, func(run protocol.Run) bool { return run.Status != protocol.RunStatusFinished })
+		if len(snapshot.Items.Runs) == count && !active {
 			return snapshot
 		}
 		if _, err, open := next(); err != nil || !open {
-			t.Fatalf("session never came to rest after %d runs: %d, %v", count, len(snapshot.Runs), errors.Join(err, context.Cause(ctx)))
+			t.Fatalf("session never came to rest after %d runs: %d, %v", count, len(snapshot.Items.Runs), errors.Join(err, context.Cause(ctx)))
 		}
 	}
 }
@@ -2425,8 +2425,8 @@ func TestInteractiveQueueOutlivesALostModelReply(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "input received", "completed", "Ask flame")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 2 || snapshot.Runs[0].Outcome.Kind != runoutcome.Failed || snapshot.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Session.Unresolved) != 0 {
-		t.Fatalf("a lost model reply stopped the session: %+v, runs = %+v", snapshot.Session, snapshot.Runs)
+	if len(snapshot.Items.Runs) != 2 || snapshot.Items.Runs[0].Outcome.Kind != runoutcome.Failed || snapshot.Items.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Info.Current.Unresolved) != 0 {
+		t.Fatalf("a lost model reply stopped the session: %+v, runs = %+v", snapshot.Session(), snapshot.Items.Runs)
 	}
 	quitInteractiveSession(t, session)
 }
@@ -2450,7 +2450,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\x13\r")
 	waitForVisibleTerminalText(t, session, "saved draft", "input received", "complete")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if snapshot.Session.Title != "Morning review" || len(snapshot.Runs) != 1 {
+	if snapshot.Info.Title != "Morning review" || len(snapshot.Items.Runs) != 1 {
 		t.Fatalf("command or original prompt was lost: %+v", snapshot)
 	}
 	writeTerminalInput(t, session, "/history\r")
@@ -2510,7 +2510,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	connection := observePTYRuntime(t, hosted.remote)
 	pending := stagePTYReview(t, session, connection, "exercise interrupt review", true)
 	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
-	id := readPTYSession(t, connection).Session.ID
+	id := readPTYSession(t, connection).Info.ID
 	requireSaved := func(lines ...string) {
 		t.Helper()
 		saved := string(runTestBinary(t, binary, env, "sessions", "show", id))
@@ -2590,7 +2590,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if output, err := stale.CombinedOutput(); err == nil {
 		t.Fatalf("stale rule deletion succeeded: %s", output)
 	}
-	remaining, err := connection.ListRules(t.Context(), snapshot.Session.ID)
+	remaining, err := connection.ListRules(t.Context(), snapshot.Info.ID)
 	if err != nil || len(remaining) != 1 || remaining[0].ID != rule.ID {
 		t.Fatalf("mismatched version removed a reviewed rule: %v, %v", remaining, err)
 	}
@@ -2600,7 +2600,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	waitForVisibleTerminalText(t, session, "Forget this rule?", "without asking again in this workspace", "printf edited")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "there are no remembered approval rules")
-	remaining, err = connection.ListRules(t.Context(), snapshot.Session.ID)
+	remaining, err = connection.ListRules(t.Context(), snapshot.Info.ID)
 	if err != nil || len(remaining) != 0 {
 		t.Fatalf("forgotten rules = %v, %v", remaining, err)
 	}
@@ -2619,7 +2619,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	// The parked Run can finish naming the Session after cancellation is visible.
 	waitForVisibleTerminalText(t, session, "Canceled", "tab read", runtimefixture.MaintenanceReply)
 
-	ended := readPTYSession(t, connection).Session
+	ended := readPTYSession(t, connection).Session()
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
 		SessionID: ended.ID, Version: ended.Version, Title: &title,
 	}); err != nil {
@@ -2630,13 +2630,13 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	writeTerminalInput(t, session, "run after cancellation\r")
 	waitForVisibleTerminalText(t, session, "input received", "tab read")
 	snapshot := readPTYSession(t, connection)
-	runs, err := connection.ReadSessionRuns(t.Context(), snapshot.Session.ID)
+	runs, err := connection.ReadSessionRuns(t.Context(), snapshot.Info.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var outcomes []runoutcome.Kind
 	for _, run := range runs {
-		if run.Lineage.IsRoot() {
+		if run.ParentRunID == "" {
 			outcomes = append(outcomes, run.Outcome.Kind)
 		}
 	}
@@ -2779,7 +2779,7 @@ func observePTYRuntime(t *testing.T, remote runtimeclient.RemoteConfig) *runtime
 	return connection
 }
 
-func readPTYSession(t *testing.T, connection *runtimebinding.Connection) conversation.SessionSnapshot {
+func readPTYSession(t *testing.T, connection *runtimebinding.Connection) conversation.View {
 	t.Helper()
 	ctx := t.Context()
 	page, err := connection.ListSessions(ctx, conversation.SessionQuery{})
@@ -2794,7 +2794,7 @@ func readPTYSession(t *testing.T, connection *runtimebinding.Connection) convers
 }
 
 // A finished turn stays on screen, so its status cannot tell that the next one ended.
-func submitPTYTurn(t *testing.T, session *ptytest.Session, connection *runtimebinding.Connection, turn int) conversation.SessionSnapshot {
+func submitPTYTurn(t *testing.T, session *ptytest.Session, connection *runtimebinding.Connection, turn int) conversation.View {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -2808,12 +2808,12 @@ func submitPTYTurn(t *testing.T, session *ptytest.Session, connection *runtimebi
 			t.Fatalf("observing turn %d: %v", turn, err)
 		}
 		snapshot := readPTYSession(t, connection)
-		if len(snapshot.Runs) == turn && snapshot.Runs[turn-1].Status == protocol.RunStatusFinished {
+		if len(snapshot.Items.Runs) == turn && snapshot.Items.Runs[turn-1].Status == protocol.RunStatusFinished {
 			return snapshot
 		}
 	}
 	t.Fatalf("turn %d never finished: %v", turn, context.Cause(ctx))
-	return conversation.SessionSnapshot{}
+	return conversation.View{}
 }
 
 func writeTerminalInput(t *testing.T, session *ptytest.Session, value string) {

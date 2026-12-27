@@ -345,7 +345,7 @@ export function WorkbookStudio({
   const focusLock = sheet && lockOf(sheet, focus);
 
   return (
-    <PanelSection title={t("sheets.title")} description={t("sheets.help")}>
+    <PanelSection aria-label={t("sheets.title")}>
       {missingCell && <Callout kind="warning">{t("link.unavailable")}</Callout>}
       <RevisionNotices
         t={t}

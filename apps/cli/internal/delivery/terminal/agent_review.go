@@ -7,7 +7,6 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 // A catalog refresh can reorder or replace the selected row while a form is
@@ -46,7 +45,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	target := &agentReview{browser: b, sessionID: session.ID, runID: d.activeRunID, cancel: func(runID, reason string) { a.stopAgentRun(session, runID, reason) }}
-	b.review = a.interruptForms(target, target, func() *transcriptHistory { return &d.waitingRuns }, b.closeAgentReview)
+	b.review = a.interruptForms(target, target, func() transcriptHistory { return d.waitingRuns }, b.closeAgentReview)
 	b.review.open(d.waiting)
 }
 
@@ -95,11 +94,7 @@ func (r *agentReview) submit(ctx context.Context, review *interruptReview) error
 	if err != nil {
 		return err
 	}
-	source := conversation.New()
-	if err := source.RestoreSnapshot(snapshot); err != nil {
-		return err
-	}
-	decisions, err := review.answers(source, r.runID)
+	decisions, err := review.answers(snapshot, r.runID)
 	if err != nil {
 		return err
 	}

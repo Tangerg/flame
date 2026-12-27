@@ -81,7 +81,7 @@ func (q *queueEditor) rows() int {
 }
 
 func (q *queueEditor) sync() []workbench.WaitingPrompt {
-	prompts := q.queue.View(q.session.current.ID)
+	prompts := q.queue.View(q.session.Info.ID)
 	q.view.Set(prompts)
 	q.drawer.Set(prompts.Waiting)
 	q.dialog.SetTitle("Queue · " + countedNoun(len(prompts.Waiting), promptNoun))
@@ -122,7 +122,7 @@ func (q *queueEditor) editWaiting(id authoring.PromptID) {
 }
 
 func (q *queueEditor) holdPrompt(id authoring.PromptID) (heldPrompt, error) {
-	held := heldPrompt{sessionID: q.session.current.ID, id: id}
+	held := heldPrompt{sessionID: q.session.Info.ID, id: id}
 	if err := q.queue.Hold(held.sessionID, id); err != nil {
 		return heldPrompt{}, err
 	}
@@ -146,7 +146,7 @@ func (q *queueEditor) releasePrompt(held heldPrompt) error {
 	if err := q.queue.Release(held.sessionID, held.id); err != nil {
 		return err
 	}
-	if held.sessionID == q.session.current.ID {
+	if held.sessionID == q.session.Info.ID {
 		q.sync()
 		q.run.drainQueue()
 	}
@@ -154,7 +154,7 @@ func (q *queueEditor) releasePrompt(held heldPrompt) error {
 }
 
 func (q *queueEditor) removePrompt(id authoring.PromptID) error {
-	if _, err := q.queue.Remove(q.session.current.ID, id); err != nil {
+	if _, err := q.queue.Remove(q.session.Info.ID, id); err != nil {
 		return err
 	}
 	q.sync()
@@ -162,7 +162,7 @@ func (q *queueEditor) removePrompt(id authoring.PromptID) error {
 }
 
 func (q *queueEditor) movePrompt(id authoring.PromptID, offset int) error {
-	if err := q.queue.Move(q.session.current.ID, id, offset); err != nil {
+	if err := q.queue.Move(q.session.Info.ID, id, offset); err != nil {
 		return err
 	}
 	q.sync()
@@ -173,7 +173,7 @@ func (q *queueEditor) sendQueuedNow(id authoring.PromptID) error {
 	if err := q.run.queueSendBlocked(); err != nil {
 		return err
 	}
-	if err := q.queue.Promote(q.session.current.ID, id); err != nil {
+	if err := q.queue.Promote(q.session.Info.ID, id); err != nil {
 		return err
 	}
 	q.sync()

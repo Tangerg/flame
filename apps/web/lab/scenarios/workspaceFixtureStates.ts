@@ -4,6 +4,7 @@ export const VISUAL_REVIEW_DOCK_WIDTH_RATIO = 0.36;
 
 export const VISUAL_SETTINGS_PANES = [
   "appearance",
+  "notifications",
   "brand",
   "providers",
   "approvals",
@@ -70,6 +71,10 @@ export const VISUAL_WORKSPACE_SCENARIOS = [
   { id: "project-background", title: { en: "Background work", "zh-CN": "后台工作" } },
   { id: "project-reviews", title: { en: "Pull request reviews", "zh-CN": "PR 复审" } },
   { id: "project-research", title: { en: "Project research", "zh-CN": "项目研究" } },
+  { id: "dock-terminal", title: { en: "Terminal", "zh-CN": "终端" } },
+  { id: "dock-browser", title: { en: "Browser", "zh-CN": "浏览器" } },
+  { id: "dock-documents", title: { en: "Documents", "zh-CN": "文档" } },
+  { id: "dock-work-inbox", title: { en: "Work inbox", "zh-CN": "工作收件箱" } },
   { id: "dock-acp", title: { en: "ACP sessions", "zh-CN": "ACP 会话" } },
   { id: "dock-file-watch", title: { en: "File watch", "zh-CN": "文件跟进" } },
   { id: "dock-worktrees", title: { en: "Task worktrees", "zh-CN": "任务工作树" } },

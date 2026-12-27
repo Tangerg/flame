@@ -5,8 +5,7 @@ import {
   Callout,
   Facts,
   FileField,
-  Form,
-  FormActions,
+  FormDialog,
   FormField,
   FormRow,
   formatBytes,
@@ -24,6 +23,7 @@ import {
   type Format,
 } from "../contracts/content";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
+import { DialogNotice } from "./notices";
 import { METHODS } from "../contracts/methods";
 import { cleanProvenance, ProvenanceEditor } from "./provenance";
 import { boundedInteger, encodeChunk, sha256 } from "./transfer";
@@ -35,6 +35,7 @@ type ImportState = Pick<
   DeliverablesState,
   | "blocked"
   | "commands"
+  | "notice"
   | "refreshUploads"
   | "run"
   | "selectRevision"
@@ -54,7 +55,6 @@ type FileSelection =
 type Submission =
   | { kind: "idle" }
   | { kind: "transferring"; progress?: { received: number; total: number } }
-  | { kind: "finished" }
   | { kind: "failed"; error: string };
 
 type ChosenFile = Extract<FileSelection, { kind: "chosen" }>;
@@ -147,23 +147,23 @@ function SubmissionFeedback({
           })}
         </Metadata>
       )}
-      {submission.kind === "finished" && (
-        <Metadata role="status">{t("import.finished")}</Metadata>
-      )}
     </>
   );
 }
 
 export function ImportForm({
   state,
+  onClose,
   locale,
   t,
 }: {
   state: ImportState;
+  onClose(): void;
   locale: string;
   t: Translate;
 }) {
   const [title, setTitle] = useState("");
+  const [sent, setSent] = useState(false);
   const [format, setFormat] = useState<Format>("docx");
   const [provenance, setProvenance] = useState(emptyProvenance);
   const [selection, setSelection] = useState<FileSelection>({
@@ -183,6 +183,7 @@ export function ImportForm({
     const request = new AbortController();
     hashingRequest.current = request;
     setSubmission({ kind: "idle" });
+    setSent(false);
     if (!file) {
       setSelection({ kind: "empty" });
       return;
@@ -219,7 +220,8 @@ export function ImportForm({
   }
 
   async function submit() {
-    if (blocked || selection.kind !== "chosen") return;
+    setSent(true);
+    if (blocked || selection.kind !== "chosen" || !title.trim()) return;
     const captured = {
       local: selection,
       title: title.trim(),
@@ -228,10 +230,6 @@ export function ImportForm({
       uploadId,
       selection: state.selection,
     };
-    if (!captured.title) {
-      setSubmission({ kind: "failed", error: t("author.titleRequired") });
-      return;
-    }
     setSubmission({ kind: "transferring" });
     try {
       const current = await state.refreshUploads();
@@ -261,8 +259,7 @@ export function ImportForm({
           provenance: captured.provenance,
         },
         (revision) => {
-          setUploadId(undefined);
-          setSubmission({ kind: "finished" });
+          onClose();
           state.selectRevision(revision, captured.selection);
         },
       );
@@ -280,90 +277,97 @@ export function ImportForm({
   }
 
   return (
-    <RecordGroup>
-      <Metadata>{t("import.help")}</Metadata>
-      <Form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+    <FormDialog
+      open
+      title={t("import.actions")}
+      size="lg"
+      submitLabel={t(uploadId ? "import.resume" : "import.submit")}
+      cancelLabel={t("common.cancel")}
+      onSubmit={() => void submit()}
+      onClose={onClose}
+      disabled={blocked || selection.kind !== "chosen"}
+      isPending={transferring}
+      secondaryAction={
+        uploadId
+          ? {
+              label: t("import.new"),
+              disabled: blocked,
+              onClick: () => setUploadId(undefined),
+            }
+          : undefined
+      }
+      feedback={
+        <>
+          <SubmissionFeedback submission={submission} locale={locale} t={t} />
+          <DialogNotice state={state} t={t} />
+        </>
+      }
+    >
+      <FormField
+        label={t("import.file")}
+        hint={
+          selection.kind === "hashing" ? t("import.hashing") : t("import.help")
+        }
+        error={selection.kind === "rejected" ? selection.error : undefined}
       >
+        <FileField
+          accept={ACCEPTED_FILES}
+          placeholder={t("common.chooseFile")}
+          clearLabel={t("common.removeFile")}
+          locale={locale}
+          disabled={blocked}
+          value={selection.file}
+          onValueChange={(file) => void choose(file)}
+        />
+      </FormField>
+      <FormRow>
         <FormField
-          label={t("import.file")}
-          hint={selection.kind === "hashing" ? t("import.hashing") : undefined}
-          error={selection.kind === "rejected" ? selection.error : undefined}
+          label={t("author.title")}
+          error={sent && !title.trim() ? t("author.titleRequired") : undefined}
         >
-          <FileField
-            accept={ACCEPTED_FILES}
-            placeholder={t("common.chooseFile")}
-            clearLabel={t("common.removeFile")}
-            locale={locale}
+          <Input
+            value={title}
+            required
             disabled={blocked}
-            value={selection.file}
-            onValueChange={(file) => void choose(file)}
+            onChange={(event) => setTitle(event.target.value)}
           />
         </FormField>
-        <FormRow>
-          <FormField label={t("author.title")}>
-            <Input
-              value={title}
-              required
-              disabled={blocked}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("author.format")}>
-            <Select
-              disabled={blocked}
-              value={format}
-              onValueChange={(value) => setFormat(formatSchema.parse(value))}
-              options={FORMATS.map((value) => ({
-                value,
-                label: t(`format.${value}`),
-              }))}
-            />
-          </FormField>
-        </FormRow>
-        {selected && (
-          <Callout kind="note">
-            {t("import.resuming", {
-              id: selected.id.slice(0, 12),
-              received: formatBytes(locale, Number(selected.received)),
-            })}
-          </Callout>
-        )}
-        <ProvenanceEditor
-          value={provenance}
-          change={setProvenance}
-          disabled={blocked}
-          t={t}
-        />
-        <FormActions
-          label={t("import.actions")}
-          feedback={
-            <SubmissionFeedback submission={submission} locale={locale} t={t} />
-          }
-        >
-          {uploadId && (
-            <Button
-              disabled={blocked}
-              onClick={() => setUploadId(undefined)}
-              variant="ghost"
-            >
-              {t("import.new")}
-            </Button>
-          )}
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={blocked || selection.kind !== "chosen"}
-          >
-            {t(uploadId ? "import.resume" : "import.submit")}
-          </Button>
-        </FormActions>
-      </Form>
+        <FormField label={t("author.format")}>
+          <Select
+            disabled={blocked}
+            value={format}
+            onValueChange={(value) => setFormat(formatSchema.parse(value))}
+            options={FORMATS.map((value) => ({
+              value,
+              label: t(`format.${value}`),
+            }))}
+          />
+        </FormField>
+      </FormRow>
+      {selected && (
+        <Callout kind="note">
+          {t("import.resuming", {
+            id: selected.id.slice(0, 12),
+            received: formatBytes(locale, Number(selected.received)),
+          })}
+        </Callout>
+      )}
+      <ProvenanceEditor
+        value={provenance}
+        change={setProvenance}
+        disabled={blocked}
+        t={t}
+      />
       {state.uploads?.error !== undefined && (
-        <Callout kind="warning">{failureText(state.uploads.error, t)}</Callout>
+        <Notice
+          status="warning"
+          action={{
+            label: t("common.retry"),
+            onClick: () => void state.refreshUploads(),
+          }}
+        >
+          {failureText(state.uploads.error, t)}
+        </Notice>
       )}
       {uploads.length > 0 && (
         <RecordGroup aria-label={t("import.staged")}>
@@ -422,6 +426,6 @@ export function ImportForm({
           ))}
         </RecordGroup>
       )}
-    </RecordGroup>
+    </FormDialog>
   );
 }

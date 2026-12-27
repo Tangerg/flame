@@ -305,6 +305,19 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       return isVisualNativeSessionState(requested) ? requested : undefined;
     };
 
+    const consoleUnavailable: Record<string, string> = {
+      zh: "Lab 无法启动本机进程。",
+      "zh-TW": "Lab 無法啟動本機程序。",
+      ja: "Lab ではローカルプロセスを起動できません。",
+      ko: "Lab에서는 로컬 프로세스를 시작할 수 없습니다.",
+      es: "Lab no puede iniciar procesos locales.",
+      fr: "Lab ne peut pas démarrer de processus locaux.",
+      de: "Lab kann keine lokalen Prozesse starten.",
+    };
+    const documents = query.get("documents");
+    const inbox = workspaceState === "dock-work-inbox";
+    const emptyInbox = inbox && query.get("inbox") === "empty";
+
     const requestedResearch = () => {
       const requested = query.get("research");
       return isVisualResearchState(requested) ? requested : undefined;
@@ -327,13 +340,16 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           workspaceState === "dock-usage" &&
           query.has("usage-refresh-error"),
         sessionCatalog,
+        consoleUnavailable: consoleUnavailable[requestedLocale],
         worktrees: workspaceState === "dock-worktrees",
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
         usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),
         pullRequests: requestedPullRequests(),
         nativeSessions: requestedNativeSessions(),
-        research: requestedResearch(),
+        workInbox: inbox && !emptyInbox,
+        documents: documents === "empty" || documents === "unread" ? documents : undefined,
+        research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
         modelFacts:
           workspaceState === "dock-schedules-models"
@@ -435,7 +451,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           import("./VisualWorkspaceFixture"),
           import("./installVisualWorkspaceFixture"),
         ]);
-        const agentState = query.get("agent-state");
+        const agentState = query.get("agent-state") ?? (inbox && !emptyInbox ? "question" : null);
         const runtimeInput = visualWorkspaceRuntime(
           workspaceState,
           isVisualAgentState(agentState) ? agentState : undefined,

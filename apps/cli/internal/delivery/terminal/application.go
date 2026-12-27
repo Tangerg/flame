@@ -134,7 +134,7 @@ type appConfig struct {
 	runtime       Runtime
 	pluginViews   pluginview.ViewCatalog
 	clientVersion string
-	snapshot      conversation.SessionSnapshot
+	snapshot      conversation.View
 
 	pluginHost   *extensions.Host
 	pluginIssues []error
@@ -162,10 +162,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		ctx: cfg.context, loop: loop, scope: scope, runtime: cfg.runtime,
 
 		operations:     newOperationOwner(scope.Context()),
-		header:         newSessionHeader(appearance.theme, cfg.snapshot.Session),
-		activity:       newActivityView(appearance.theme),
 		queueView:      newQueueView(appearance.theme),
-		status:         newStatusView(appearance.theme),
 		queue:          cfg.queue,
 		workbench:      cfg.workbench,
 		localDirectory: cfg.localDirectory,
@@ -184,10 +181,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 			a.prompt.Element().Invalidate()
 		})
 	})
-	a.lifecycle = &sessionLifecycle{state: sessionState{current: cfg.snapshot.Session, context: newSessionContextLease()}}
+	a.lifecycle = &sessionLifecycle{state: sessionState{View: cfg.snapshot, context: newSessionContextLease()}}
+	a.header = &sessionHeader{theme: appearance.theme, session: &a.lifecycle.state}
+	a.activity = &activityView{theme: appearance.theme, session: &a.lifecycle.state}
+	a.status = &statusView{theme: appearance.theme, session: &a.lifecycle.state, doing: idleActivity}
 	a.runs = &runs{
-		execution: executionState{conversation: conversation.New()},
-		runtime:   cfg.runtime, workbench: cfg.workbench, queue: cfg.queue,
+		runtime: cfg.runtime, workbench: cfg.workbench, queue: cfg.queue,
 		session: &a.lifecycle.state, every: a.every, setProgress: a.setProgress,
 		report: a.reportWorkbenchIssue, link: a, transcript: func() *transcriptView { return a.transcript },
 		status: a.status, activity: a.activity,
@@ -195,7 +194,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.tasks = taskRunner{loop: loop, operations: a.operations, dispatch: loop.Dispatcher(), scene: loop.Scene(), settled: func() { a.runs.drainQueue() }}
 	a.runs.tasks = a.tasks
 	a.names = &fileNames{tasks: a.tasks, list: a.listFileNames}
-	sessionWorkspace := func() string { return a.lifecycle.state.current.Workspace.Path }
+	sessionWorkspace := func() string { return a.lifecycle.state.Workspace.Path }
 	a.composer = &promptComposer{
 		composerContent: composerContent{ctx: cfg.context, local: a.localFiles(sessionWorkspace), validate: a.validateMessageCapabilities},
 		workbench:       cfg.workbench, session: &a.lifecycle.state,
@@ -244,14 +243,14 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	*a.lifecycle = sessionLifecycle{
 		state: a.lifecycle.state, root: a, runtime: a.runtime,
 		workbench: a.workbench, queue: a.queue, localDirectory: a.localDirectory.Path, tasks: a.tasks,
-		report: a.reportWorkbenchIssue, status: a.status, prompt: a.prompt, header: a.header, activity: a.activity,
+		report: a.reportWorkbenchIssue, status: a.status, prompt: a.prompt, activity: a.activity,
 		runs: a.runs, composer: a.composer, prompts: a.prompts, steering: a.steering, reader: a.reader, confirm: a.confirm,
 		sessions: a.sessions, workspaceChoices: a.workspaceChoices,
 	}
 	a.runs.sessions = a.lifecycle
 	a.buildScreens(cfg)
 	a.registerCommands()
-	a.lifecycle.restore(cfg.snapshot)
+	a.lifecycle.restore()
 	a.runs.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
@@ -330,7 +329,7 @@ func (a *app) configureCompletion(appearance terminalAppearance, workspace func(
 	})
 }
 
-func (a *app) interruptForms(run interruptRun, to notices, history func() *transcriptHistory, leave func()) *interruptPrompts {
+func (a *app) interruptForms(run interruptRun, to notices, history func() transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, notices: to, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		held: a.heldReviews, stack: a.stack, appearance: a.appearance,
@@ -375,8 +374,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.reader = newReaderSurface(readerConfig)
 	a.reviewReader = newReaderSurface(readerConfig)
 	a.activity.reader = a.reader
-	a.activity.working = func() bool { return a.runs.conversation().Busy() }
-	a.prompts = a.interruptForms(a.runs, a.status, func() *transcriptHistory { return &a.transcript.history }, nil)
+	a.prompts = a.interruptForms(a.runs, a.status, func() transcriptHistory { return a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker()
 	a.buildTimeline()
@@ -417,7 +415,7 @@ func (a *app) buildSessionPicker(theme kit.Theme) {
 		promptDrafts: make(map[string]promptDraft), away: make(awaySessions),
 		runtime: a.runtime, workbench: a.workbench,
 		session: &a.lifecycle.state, tasks: a.tasks, stack: a.stack, theme: theme,
-		clipboard: a.loop.Clipboard(), notices: a.status, confirm: a.confirm, adoptCurrent: func(session conversation.Session) { a.lifecycle.setActiveSession(session) },
+		clipboard: a.loop.Clipboard(), notices: a.status, confirm: a.confirm,
 		switchTo: a.lifecycle.switchSession, awaited: a.announceAway,
 		presentation: func() blockPresentation { return a.transcript.blockPresentation.passive() },
 	}
@@ -466,7 +464,7 @@ func (a *app) submit() {
 		return
 	}
 	if !message.HasInput() {
-		if a.lifecycle.state.current.Held() {
+		if a.lifecycle.state.Session().Held() {
 			a.lifecycle.continueHeld(a.sendNextQueued)
 			return
 		}
@@ -495,7 +493,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.status.warn(errSessionRequiredForPrompt.Error())
 		return
 	}
-	if a.lifecycle.state.current.Held() {
+	if a.lifecycle.state.Session().Held() {
 		a.continueWith(message)
 		return
 	}
@@ -505,7 +503,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		return
 	}
 	var prompt authoring.PromptID
-	sessionID, options, place := a.lifecycle.state.current.ID, a.options, a.runs.nextPlace()
+	sessionID, options, place := a.lifecycle.state.Info.ID, a.options, a.runs.nextPlace()
 	if err := a.composer.commitAuthoring(func() error {
 		var err error
 		prompt, err = a.queue.Enqueue(sessionID, message, options, place)
@@ -548,7 +546,7 @@ func (a *app) sendNextQueued() {
 	if a.prompts.parked() {
 		return
 	}
-	id, ok := a.queue.View(a.lifecycle.state.current.ID).Next()
+	id, ok := a.queue.View(a.lifecycle.state.Info.ID).Next()
 	if !ok {
 		return
 	}

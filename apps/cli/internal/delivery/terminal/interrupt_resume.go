@@ -15,19 +15,20 @@ import (
 )
 
 // answers are the decisions of a review that the Run still waits for.
-func (review *interruptReview) answers(source *conversation.Conversation, runID string) (conversation.InterruptDecisions, error) {
+func (review *interruptReview) answers(source conversation.View, runID string) (conversation.InterruptDecisions, error) {
 	if !review.completed() {
 		return nil, errors.New("interrupt review is incomplete")
 	}
-	if err := source.ValidateInterruptReview(runID, review.decisions.Interrupts()); err != nil {
-		return nil, fmt.Errorf("resume blocked: %w", err)
+	current, _ := source.ActiveRun()
+	if current.ID != runID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, review.decisions.Interrupts()) {
+		return nil, errors.New("resume blocked: interrupt review no longer matches the waiting root")
 	}
 	return review.decisions, nil
 }
 
 func (r *runs) resumeInterrupts(review *interruptReview) {
-	id, command := r.session.current.ID, r.runtime.NewCommand()
-	decisions, err := review.answers(r.conversation(), r.conversation().RunID())
+	id, command := r.session.Info.ID, r.runtime.NewCommand()
+	decisions, err := review.answers(r.session.View, r.session.runID())
 	if err == nil {
 		err = r.workbench.StageAnswers(id, command, decisions)
 	}
@@ -46,7 +47,7 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 		accepted: func(admitted runworkflow.Admission) {
 			r.prompts.release()
 			r.settleAnswers(command.ID)
-			if r.execution.conversation.RunID() != admitted.RootRunID {
+			if r.session.runID() != admitted.RootRunID {
 				r.followRecoveredSession()
 			}
 		},
@@ -74,8 +75,7 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 func (r *runs) reopenReview(review *interruptReview, reason string) {
 	review.submissionFailure = reason
 	r.prompts.adopt(review)
-	r.transcript().showAwaitedDecisions(r.execution.conversation.Interrupts())
-	r.observeCurrentRunStatus()
+	r.transcript().showAwaitedDecisions(r.session.Interrupts)
 	r.status.note(statusWaitingForAnswers)
 	r.syncAnimation()
 	if err := r.prompts.reopenCompletedInterruptReview(review); err != nil {
@@ -86,7 +86,7 @@ func (r *runs) reopenReview(review *interruptReview, reason string) {
 }
 
 func (r *runs) settleAnswers(id mutation.CommandID) {
-	retire := func() error { return r.workbench.RetireAnswers(r.session.current.ID, id) }
+	retire := func() error { return r.workbench.RetireAnswers(r.session.Info.ID, id) }
 	err := retire()
 	r.report(workbenchResumeOutbox, err)
 	if err != nil {
@@ -96,27 +96,26 @@ func (r *runs) settleAnswers(id mutation.CommandID) {
 
 func (r *runs) abortRun(reason string) {
 	r.prompts.restoreDraftFocus()
-	if runID := r.execution.conversation.RunID(); runID != "" {
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: reason})
+	if runID := r.session.runID(); runID != "" {
+		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: reason})
 	}
 }
 
 // awaitAnswers asks for what the Run waits for, unless a stop is about to end it.
 func (r *runs) awaitAnswers() {
-	r.observeCurrentRunStatus()
 	if r.stopping() {
 		r.prompts.suspend()
 		r.status.active(statusStopping)
 		return
 	}
 	if r.prompts.review == nil {
-		r.openInterrupts(r.execution.conversation.Interrupts())
+		r.openInterrupts(r.session.Interrupts)
 	}
 	r.status.note(statusWaitingForAnswers)
 }
 
 func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
-	if pending, found := r.workbench.PendingAnswers(r.session.current.ID); found {
+	if pending, found := r.workbench.PendingAnswers(r.session.Info.ID); found {
 		if _, given := pending.Decisions(interrupts); given {
 			return
 		}

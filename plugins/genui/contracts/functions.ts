@@ -108,7 +108,7 @@ function editPosition(
     throw new A2uiExpressionError("the selected list item is unavailable");
   if (hasUnfinishedEdit(context.dataModel, path))
     throw new A2uiExpressionError("finish the pending list edit", undefined, {
-      unfinished: true,
+      unfinishedList: path,
     });
   const next = items.slice();
   const [item] = next.splice(index, 1);

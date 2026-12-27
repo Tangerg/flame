@@ -104,9 +104,9 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	committed, err := connection.GetSession(ctx, created.ID)
-	if err != nil || len(committed.Runs) != 1 || committed.Runs[0].ID != kept ||
-		committed.Session.HistoryID == before.Session.HistoryID || committed.Session.Version == before.Session.Version || committed.Session.ID != before.Session.ID || committed.Session.Title != before.Session.Title {
-		t.Fatalf("committed rollback = %+v, %v; want original surviving run and a fresh history version", committed.Runs, err)
+	if err != nil || len(committed.Items.Runs) != 1 || committed.Items.Runs[0].ID != kept ||
+		committed.Info.HistoryID == before.Info.HistoryID || committed.Info.Version == before.Info.Version || committed.Info.ID != before.Info.ID || committed.Info.Title != before.Info.Title {
+		t.Fatalf("committed rollback = %+v, %v; want original surviving run and a fresh history version", committed.Items.Runs, err)
 	}
 	later := startRun("This later prompt must survive recovery.")
 	reopened := openTestWorkbench(t, directory)
@@ -117,7 +117,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err := sessionworkflow.ResumeRollback(ctx, connection, reopened, pending); err != nil {
 		t.Fatal(err)
 	}
-	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Session.Workspace.Path}
+	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Workspace.Path}
 	restored, err := reopened.ActivateSession(activation)
 	wantDraft := droppedInput + "\n\n" + newerDraft
 	if err != nil || restored.Rollback == nil || restored.Rollback.DroppedCount != 1 || !restored.Rollback.Merged || restored.Draft.Text != wantDraft {
@@ -135,8 +135,8 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatalf("prepare oversized recovered draft = %v; want the send limit before dispatch", err)
 	}
 	current, err := connection.GetSession(ctx, created.ID)
-	if err != nil || len(current.Runs) != 2 || current.Runs[0].ID != kept || current.Runs[1].ID != later {
-		t.Fatalf("Runs after recovery = %+v, %v; want the surviving and later Runs", current.Runs, err)
+	if err != nil || len(current.Items.Runs) != 2 || current.Items.Runs[0].ID != kept || current.Items.Runs[1].ID != later {
+		t.Fatalf("Runs after recovery = %+v, %v; want the surviving and later Runs", current.Items.Runs, err)
 	}
 	if err := restarted.StashDraft(created.ID, repeated.Draft); err != nil {
 		t.Fatal(err)

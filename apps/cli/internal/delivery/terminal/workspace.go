@@ -87,7 +87,7 @@ func (l *sessionLifecycle) chooseWorkspace(argument string) error {
 		l.loadWorkspaceChoices()
 		return nil
 	}
-	location, err := hostPath(l.runtime, l.state.current.Workspace.Path, argument)
+	location, err := hostPath(l.runtime, l.state.Workspace.Path, argument)
 	if err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 }
 
 func (l *sessionLifecycle) loadWorkspaceChoices() {
-	currentWorkspace := l.state.current.Workspace.Path
+	currentWorkspace := l.state.Workspace.Path
 	var dashboard *agentDashboard
 	if l.sessions.dashboardOpen() {
 		dashboard = l.sessions.pane.dashboard
@@ -208,15 +208,15 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 	if err := l.root.requireRuntimeFeature(protocol.FeatureRelocate); err != nil {
 		return err
 	}
-	path, err := hostPath(l.runtime, l.state.current.Workspace.Path, typed)
+	path, err := hostPath(l.runtime, l.state.Workspace.Path, typed)
 	if err != nil {
 		return err
 	}
-	if path == l.state.current.Workspace.Path {
+	if path == l.state.Workspace.Path {
 		l.status.tell("the session is already in " + path)
 		return nil
 	}
-	target := l.state.current
+	target := l.state.Session()
 	text := wording{doing: "relocating the session", done: "relocated the session", do: "relocate the session"}
 	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
 		return l.runtime.UpdateSession(ctx, conversation.UpdateSession{

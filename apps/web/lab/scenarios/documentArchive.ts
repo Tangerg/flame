@@ -1,0 +1,387 @@
+import type { CallPluginRequest } from "@flame/runtime-client/wire";
+import type { JSONNumber } from "@frame/sdk/json";
+import type {
+  MethodOutputs,
+  HistoryV1Input,
+  ListV1Input,
+  ReadV1Input,
+  AssessmentV1Input,
+  DownloadV1Input,
+} from "../../../../plugins/deliverables/component/methods.generated";
+import { sha256, encodeChunk } from "../../../../plugins/deliverables/component/transfer";
+import { FORMATS, emptyProvenance } from "../../../../plugins/deliverables/contracts/content";
+import { METHODS } from "../../../../plugins/deliverables/contracts/methods";
+import { MIME, ASSET_MIME } from "../../../../plugins/deliverables/contracts/media";
+import type {
+  DocumentLayout,
+  SlideLayout,
+  WorkbookLayout,
+} from "../../../../plugins/deliverables/contracts/layouts";
+import { VISUAL_NOW } from "./agentFixtureFacts";
+import { REPORT, REPORT_PAGES } from "./annualReport";
+import { VISUAL_DOCUMENTS_BINDING } from "./componentSnapshots";
+import { visualPluginRefusal } from "./visualRefusal";
+
+type Plain<T> = T extends JSONNumber
+  ? number
+  : T extends object
+    ? { [K in keyof T]: Plain<T[K]> }
+    : T;
+type Result<M extends keyof typeof METHODS> = Plain<MethodOutputs[(typeof METHODS)[M]]>;
+type Document = Result<"read">["document"];
+type Revision = Result<"read">["revision"];
+
+const refuse = visualPluginRefusal(VISUAL_DOCUMENTS_BINDING);
+const ago = (hours: number) => new Date(VISUAL_NOW - hours * 3_600_000).toISOString();
+const PROJECT = "project-reports";
+const report: Document = {
+  id: "a".repeat(64),
+  head: "b".repeat(64),
+  title: "Annual report 2025",
+  format: "pdf",
+  project: PROJECT,
+  createdAt: ago(3),
+};
+
+export const DOCUMENTS: Document[] = [
+  report,
+  {
+    id: "d".repeat(64),
+    head: "1".repeat(64),
+    title: "Hosting offers 2027.docx",
+    format: "docx",
+    project: PROJECT,
+    createdAt: ago(6),
+  },
+  {
+    id: "e".repeat(64),
+    head: "9".repeat(64),
+    title: "Outage briefing.pptx",
+    format: "pptx",
+    project: PROJECT,
+    createdAt: ago(36),
+  },
+  {
+    id: "4".repeat(64),
+    head: "5".repeat(64),
+    title: "Regional revenue and forecast.xlsx",
+    format: "xlsx",
+    createdAt: ago(72),
+  },
+];
+
+function history(doc: Document): Revision[] {
+  const previous = doc.format === "pptx" ? "2".repeat(64) : undefined;
+  function revision(id: string, parent?: string): Revision {
+    const size = 84312;
+    const filename = doc.format === "pdf" ? doc.title + ".pdf" : doc.title;
+    return {
+      id,
+      documentId: doc.id,
+      format: doc.format,
+      createdAt: parent ? ago(4) : doc.createdAt,
+      operation: parent ? "edit" : "import",
+      ...(parent && { parent }),
+      sha256: id,
+      size,
+      provenance: emptyProvenance(),
+      native: { id, filename, mime: MIME[doc.format], size, sha256: id },
+    };
+  }
+  return [revision(doc.head, previous), ...(previous ? [revision(previous)] : [])];
+}
+
+const layouts = {
+  docx: {
+    blocks: [
+      "Hosting offers for 2027",
+      "Northwind guarantees recovery within five minutes. Both offers keep 35 daily backups.",
+      "The price stays fixed until the end of 2027.",
+    ].map((text, i) => ({
+      kind: "paragraph",
+      id: "p" + i,
+      expect: String(i).repeat(64),
+      style: i ? "Normal" : "Heading1",
+      list: false,
+      runs: [{ id: "run" + i, text, bold: i === 0, italic: false, underline: false }],
+    })),
+  } satisfies DocumentLayout,
+  pptx: {
+    width: 12192000,
+    height: 6858000,
+    layouts: [{ id: "title", name: "Title and text" }],
+    slides: ["What an outage costs", "Time to recover"].map((text, i) => ({
+      id: "slide" + i,
+      number: i + 1,
+      name: text,
+      hidden: false,
+      notes: [],
+      elements: [
+        {
+          id: "slide" + i + "#element:1",
+          name: "Title",
+          kind: "text",
+          frame: { x: 840000, y: 640000, width: 10100000, height: 1200000 },
+          frameSource: "slide",
+          text: [{ id: "text-1", text }],
+        },
+        i
+          ? {
+              id: "slide1#element:2",
+              name: "Note",
+              kind: "text",
+              frame: { x: 840000, y: 2800000, width: 10100000, height: 1200000 },
+              frameSource: "slide",
+              text: [{ id: "text-2", text: "Service restored within five minutes" }],
+            }
+          : {
+              id: "slide0#element:2",
+              name: "Downtime costs",
+              kind: "chart",
+              frame: { x: 840000, y: 2300000, width: 10100000, height: 3760000 },
+              frameSource: "slide",
+              text: [{ id: "chart-title", text: "€42,000 per hour" }],
+              chart: {
+                type: "bar",
+                workbook: "chart",
+                data: {
+                  categories: ["15 min", "30 min", "60 min"],
+                  series: [{ name: "Cost (€)", values: [10500, 21000, 42000] }],
+                },
+              },
+            },
+      ],
+    })),
+  } satisfies SlideLayout,
+  xlsx: {
+    sheets: [
+      {
+        id: "revenue",
+        name: "Revenue",
+        rows: 4,
+        columns: 3,
+        frozen: { rows: 1, columns: 0 },
+        locked: [],
+        cells: [
+          ["Region", "2024", "2025"],
+          ["Europe", 41.2, 48.9],
+          ["North America", 28.5, 27.9],
+          ["Asia", 9.8, 14.3],
+        ].flatMap((row, i) =>
+          row.map((value, j) => {
+            const shown =
+              typeof value === "string"
+                ? { type: "string" as const, value }
+                : { type: "number" as const, value };
+            return { ref: "ABC".charAt(j) + (i + 1), expect: String(value), shown, input: shown };
+          }),
+        ),
+      },
+    ],
+  } satisfies WorkbookLayout,
+};
+
+async function renderPage(text: string, index: number): Promise<Result<"download">> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 960;
+  canvas.height = 680;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, 960, 680);
+  context.fillStyle = "#216452";
+  context.font = "600 19px system-ui";
+  context.fillText("NORTHWIND     /     2025", 60, 70);
+  context.fillText(String(index + 1).padStart(2, "0"), 866, 70);
+  const [heading, ...body] = text.split("\n");
+  context.fillStyle = "#152925";
+  context.font = "bold 44px Georgia";
+  context.fillText(heading || "Our offices", 60, 169);
+  context.font = "18px monospace";
+  body.forEach((line, i) => context.fillText(line, 60, 204 + 30 * i, 840));
+  const amounts = [41.2, 48.9, 28.5, 27.9, 9.8, 14.3];
+  amounts.forEach((n, i) => {
+    context.fillStyle = i % 2 ? "#216452" : "#b2d5c7";
+    context.fillRect(60 + Math.floor(i / 2) * 285 + 104 * (i % 2), 590 - 3 * n, 97, 3 * n);
+  });
+  context.font = "18px system-ui";
+  ["Europe", "North America", "Asia"].forEach((label, i) =>
+    context.fillText(label, 60 + i * 285, 625),
+  );
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((value) => (value ? resolve(value) : reject(new Error("No document page")))),
+  );
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const id = await sha256(bytes);
+  return {
+    asset: {
+      id,
+      filename: "page-" + (index + 1) + ".png",
+      sha256: id,
+      mime: ASSET_MIME.png,
+      size: bytes.length,
+    },
+    base64: encodeChunk(bytes),
+    offset: 0,
+    next: bytes.length,
+    done: true,
+  };
+}
+
+export type VisualDocumentState = "empty" | "unread";
+
+export class VisualDocuments {
+  #pages?: Promise<Result<"download">[]>;
+  constructor(private readonly state: VisualDocumentState | undefined) {}
+
+  async call({ operation, input }: CallPluginRequest): Promise<unknown> {
+    switch (operation) {
+      case METHODS.catalog:
+        return {
+          formatsJSON: JSON.stringify({
+            formats: FORMATS.map((format) => ({ format, editSchemaJSON: "{}", limitations: [] })),
+          }),
+          enginesJSON: JSON.stringify({
+            platform: "darwin",
+            configured: true,
+            configuration: {},
+            limitations: [],
+          }),
+          limitsJSON: "{}",
+        } satisfies Result<"catalog">;
+      case METHODS.list: {
+        if (this.state === "unread") {
+          return refuse("unavailable", "The document library is unavailable.", operation);
+        }
+        const { project } = input as ListV1Input;
+        return {
+          entries:
+            this.state === "empty"
+              ? []
+              : DOCUMENTS.filter((doc) => !project || doc.project === project).map((doc) => ({
+                  ...doc,
+                  openThreads: doc === report ? 1 : 0,
+                  pendingSuggestions: 0,
+                })),
+        } satisfies Result<"list">;
+      }
+      case METHODS.uploads:
+        return [];
+      case METHODS.download: {
+        const { assetId, offset } = input as DownloadV1Input;
+        const page = (await this.#pages)?.find(({ asset }) => asset.id === assetId);
+        if (!page || Number(offset) !== 0)
+          return refuse("not_found", "This asset is unavailable.", operation);
+        return page;
+      }
+    }
+    if (!input || typeof input !== "object" || !("id" in input))
+      return refuse(
+        "unavailable",
+        "This action is not recorded in the document fixture.",
+        operation,
+      );
+    const { id, revision: version } = input as ReadV1Input;
+    const doc = DOCUMENTS.find((item) => item.id === id);
+    if (!doc || this.state === "empty")
+      return refuse("not_found", "Document not found.", operation);
+    const revisions = history(doc);
+    const revision = revisions.find((entry) => entry.id === (version ?? doc.head));
+    if (!revision) return refuse("not_found", "Revision not found.", operation);
+    switch (operation) {
+      case METHODS.history:
+        return {
+          entries: revisions.slice(0, Number((input as HistoryV1Input).limit)),
+        } satisfies Result<"history">;
+      case METHODS.threads:
+        return {
+          entries:
+            doc === report && (input as { status?: string }).status !== "resolved"
+              ? [
+                  {
+                    id: "6".repeat(64),
+                    documentId: id,
+                    anchor: { revision: doc.head },
+                    status: "open",
+                    version: 1,
+                    createdAt: ago(2),
+                    updatedAt: ago(2),
+                    messages: [
+                      {
+                        id: "7".repeat(64),
+                        author: { origin: "human", invocationId: "review" },
+                        body: "Can we separate new customers from renewals on page 5?",
+                        createdAt: ago(2),
+                      },
+                    ],
+                  },
+                ]
+              : [],
+        } satisfies Result<"threads">;
+      case METHODS.suggestions:
+        return { entries: [] };
+      case METHODS.blocks:
+      case METHODS.slides:
+      case METHODS.sheets:
+        if (doc.format !== "pdf")
+          return {
+            document: doc,
+            revision: revision.id,
+            sourceSha256: revision.sha256,
+            layoutJSON: JSON.stringify(layouts[doc.format]),
+          } satisfies Result<"blocks">;
+        break;
+      case METHODS.read:
+      case METHODS.assessment: {
+        const pages =
+          doc === report ? await (this.#pages ??= Promise.all(REPORT_PAGES.map(renderPage))) : [];
+        const assessments =
+          doc === report
+            ? ["c", "8"].map((render, i) => ({
+                id: render.repeat(64),
+                revision: revision.id,
+                sourceSha256: revision.sha256,
+                kind: "render" as const,
+                createdAt: ago(i + 1),
+                assets: pages.map((page) => page.asset),
+              }))
+            : [];
+        if (operation === METHODS.read)
+          return {
+            document: doc,
+            revision,
+            assessments,
+            inspectionJSON: JSON.stringify({
+              format: doc.format,
+              items: [],
+              facts: {},
+              checks: [],
+              truncated: false,
+            }),
+          } satisfies Result<"read">;
+        const assessment = assessments.find(
+          (entry) => entry.id === (input as AssessmentV1Input).assessmentId,
+        );
+        if (!assessment) return refuse("not_found", "Preview not found.", operation);
+        return {
+          ...assessment,
+          reportJSON: JSON.stringify({
+            sourceRevision: revision.id,
+            sourceSha256: revision.sha256,
+            pdfSha256: revision.sha256,
+            platform: "darwin",
+            engines: [],
+            checks: [],
+            fontStatus: "unverified",
+            extractedText: REPORT,
+            pages: pages.map(({ asset }, index) => ({
+              number: index + 1,
+              assetId: asset.id,
+              sha256: asset.sha256,
+            })),
+          }),
+        } satisfies Result<"assessment">;
+      }
+    }
+    return refuse("unavailable", "This action is not recorded in the document fixture.", operation);
+  }
+}

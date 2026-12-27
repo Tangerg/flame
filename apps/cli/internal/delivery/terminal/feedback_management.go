@@ -13,7 +13,7 @@ func (a *app) recordLatestFeedback(source protocol.Source, argument string) erro
 	if payload == "" {
 		return errors.New("provide the feedback payload as JSON")
 	}
-	key := a.lifecycle.state.current.Key()
+	key := a.lifecycle.state.Info.Key()
 	if !a.tasks.announcing(a.status, "recording the feedback").application(feedbackOperation,
 		func(ctx context.Context) (string, error) {
 			return a.runtime.RecordLatestFeedback(ctx, key, source, []byte(payload))

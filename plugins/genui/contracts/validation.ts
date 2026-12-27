@@ -81,7 +81,7 @@ export function rejectEdit({ dataContext, componentModel }: ComponentContext) {
 }
 
 export function hasUnfinishedEdit(model: DataModel, list: string) {
-  return peekValue(form(model).invalidEdits).some(({ scope }) =>
+  return getValue(form(model).invalidEdits).some(({ scope }) =>
     scope.startsWith(list + "/"),
   );
 }

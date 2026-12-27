@@ -1,14 +1,15 @@
 export const en: Record<string, string> = {
-  title: "Brand identity",
   assets: "Brand assets",
   "mark.title": "Primary logo",
   "companion.title": "3D companion",
   "plush.title": "Plush character",
   "color.title": "Brand color",
   "color.name": "Flame Orange",
-  downloadPng: "Download PNG",
-  downloadFailed: "Couldn’t save the image. Try again.",
+  downloadPng: "Download {{name}} as PNG",
+  downloadFailed: "Couldn’t save {{name}}.",
   copyHex: "Copy HEX",
+  preview: "Preview {{name}}",
+  copyRgb: "Copy RGB",
   "guidelines.title": "Using the identity",
   "guidelines.shape":
     "Keep the original proportions, expression and flame tips, with room around the mark.",

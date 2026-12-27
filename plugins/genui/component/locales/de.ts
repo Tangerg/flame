@@ -54,7 +54,8 @@ export const de: Record<string, string> = {
   "number.decrease": "{{label}} verringern",
   "number.increase": "{{label}} erhöhen",
   "choice.label": "Optionen",
-  "choice.filter": "Optionen filtern",
+  "choice.filter": "{{label}} filtern",
+  "choice.hidden": "{{labels}} weiterhin ausgewählt",
   "date.label": "Datum oder Uhrzeit",
   "data.hiddenSelection":
     "Die ausgewählte Zeile ist in dieser Ansicht nicht sichtbar.",
@@ -96,5 +97,5 @@ export const de: Record<string, string> = {
   "slider.exact": "Genauer Wert: {{label}}",
   "slider.invalid.range": "Gib eine Zahl von {{min}} bis {{max}} ein.",
   "slider.invalid.step":
-    "Gib einen Wert in der Schrittweite des Schiebereglers ein.",
+    "Die nächsten gültigen Werte sind {{lower}} und {{upper}}.",
 };

@@ -1,14 +1,15 @@
 export const es: Record<string, string> = {
-  title: "Identidad de marca",
   assets: "Recursos de marca",
   "mark.title": "Logotipo principal",
   "companion.title": "Compañero 3D",
   "plush.title": "Personaje de peluche",
   "color.title": "Color de marca",
   "color.name": "Flame Orange",
-  downloadPng: "Descargar PNG",
-  downloadFailed: "No se pudo guardar la imagen. Inténtalo de nuevo.",
+  downloadPng: "Descargar {{name}} en PNG",
+  downloadFailed: "No se ha podido guardar {{name}}.",
   copyHex: "Copiar HEX",
+  preview: "Vista previa de {{name}}",
+  copyRgb: "Copiar RGB",
   "guidelines.title": "Uso de la identidad",
   "guidelines.shape":
     "Conserva las proporciones, la expresión y las puntas de la llama, dejando espacio alrededor.",

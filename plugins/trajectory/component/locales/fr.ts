@@ -57,20 +57,6 @@ export const fr: Record<string, string> = {
   "state.canceled": "Annulé",
   "state.lost": "Irrécupérable",
   "state.unknown": "Résultat inconnu",
-  "loss.restart":
-    "Le Runtime s’est arrêté pendant que cette exécution était active, son résultat n’a donc pas été enregistré.",
-  "loss.isolatedWorkspace":
-    "L’espace de travail isolé de cette exécution ne survit pas à un redémarrage.",
-  "loss.workspaceUnavailable":
-    "L’espace de travail de cette exécution n’est plus disponible.",
-  "loss.otherBuild":
-    "Cette exécution attendait dans un état écrit par une autre version du Runtime.",
-  "loss.waitingStateUnavailable":
-    "L’état d’attente de cette exécution n’a pas pu être restauré.",
-  "loss.configurationChanged":
-    "La configuration de cette exécution a changé pendant son attente.",
-  "loss.unresolvedEffects": "Le résultat d’une action est inconnu.",
-  "loss.unresolvedModelCall": "La réponse du modèle reste à confirmer.",
   "image.alt": "Image {{mime}} enregistrée",
   "fact.settlement": "Marqué comme inconnu",
   "fact.active": "Temps de travail",

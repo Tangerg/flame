@@ -12,6 +12,7 @@ import {
   Metadata,
   Notice,
   PanelSection,
+  MoreMenu,
   RecordActions,
   RecordBody,
   RecordButton,
@@ -23,7 +24,7 @@ import {
 import type { Opened } from "./address";
 import type { Claim, Operations, Work } from "./operations";
 import { claimProblem, newerDocument } from "./problems";
-import { CopyLinkItem, MenuItem, RecordMenu } from "./recordMenu";
+import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 import type { Task } from "./tasks";
 
@@ -100,9 +101,9 @@ export function WorkPage({
             {t("work.renew")}
           </Button>
         )}
-        <RecordMenu t={t}>
+        <MoreMenu label={t("more")}>
           {onQuote && title && (
-            <MenuItem
+            <MoreMenu.Item
               icon={QuoteIcon}
               label={t("quote")}
               onClick={() => onQuote(work)}
@@ -114,7 +115,7 @@ export function WorkPage({
               t={t}
             />
           )}
-        </RecordMenu>
+        </MoreMenu>
       </RecordActions>
       {isEarlier ? (
         <Notice

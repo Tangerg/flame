@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -23,22 +24,21 @@ type resultJSONRenderer struct {
 	out   io.Writer
 	err   error
 	phase resultPhase
-	scope outputRunScope
 	frame resultFrame
 }
 
 type resultFrame struct {
-	Type       recordType            `json:"type"`
-	Status     string                `json:"status"`
-	Stopping   bool                  `json:"stopping"`
-	Recovering bool                  `json:"recovering"`
-	RunID      string                `json:"runId"`
-	SessionID  string                `json:"sessionId"`
-	Text       string                `json:"text,omitzero"`
-	Images     []imageFrame          `json:"images,omitzero"`
-	Options    *runOptionsJSON       `json:"options,omitzero"`
-	Interrupts []interruptJSON       `json:"requests,omitzero"`
-	Outcome    *conversation.Outcome `json:"outcome,omitzero"`
+	Type       recordType        `json:"type"`
+	Status     string            `json:"status"`
+	Stopping   bool              `json:"stopping"`
+	Recovering bool              `json:"recovering"`
+	RunID      string            `json:"runId"`
+	SessionID  string            `json:"sessionId"`
+	Text       string            `json:"text,omitzero"`
+	Images     []imageFrame      `json:"images,omitzero"`
+	Options    *runOptionsJSON   `json:"options,omitzero"`
+	Interrupts []interruptJSON   `json:"requests,omitzero"`
+	Outcome    *protocol.Outcome `json:"outcome,omitzero"`
 	workJSON
 }
 
@@ -46,7 +46,7 @@ func newResultJSONRenderer(w io.Writer) *resultJSONRenderer {
 	return &resultJSONRenderer{out: w}
 }
 
-func (r *resultJSONRenderer) Begin(run conversation.Run, options authoring.RunOptions) error {
+func (r *resultJSONRenderer) Begin(opened runworkflow.Admission, options authoring.RunOptions) error {
 	if r.err != nil {
 		return r.err
 	}
@@ -54,18 +54,10 @@ func (r *resultJSONRenderer) Begin(run conversation.Run, options authoring.RunOp
 		r.err = errors.New("begin result after close")
 		return r.err
 	}
-	if err := run.Validate(); err != nil {
-		r.err = fmt.Errorf("begin result: %w", err)
-		return r.err
-	}
-	if err := r.scope.bind(run); err != nil {
-		r.err = fmt.Errorf("begin result: %w", err)
-		return r.err
-	}
 	r.phase = resultStarted
 	r.frame = resultFrame{
-		Type: recordResult, Status: string(protocol.RunStatusRunning), RunID: run.ID, Stopping: run.Stopping, Recovering: run.Recovering,
-		SessionID: run.SessionID, Options: encodeRunOptions(options),
+		Type: recordResult, Status: string(protocol.RunStatusRunning), RunID: opened.RootRunID,
+		SessionID: opened.SessionID, Options: encodeRunOptions(options),
 	}
 	return nil
 }
@@ -82,10 +74,6 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 		r.err = errors.New("reconcile result after close")
 		return r.err
 	}
-	if err := snapshot.Validate(); err != nil {
-		r.err = fmt.Errorf("reconcile result snapshot: %w", err)
-		return r.err
-	}
 	r.phase = resultStarted
 	var text []string
 	r.frame.Images = nil
@@ -94,13 +82,8 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 		r.err = fmt.Errorf("render result snapshot: %w", err)
 		return r.err
 	}
-	targetRunID := target.ID
-	if err := r.scope.restore(snapshot, targetRunID); err != nil {
-		r.err = fmt.Errorf("render result snapshot: %w", err)
-		return r.err
-	}
 	for _, block := range snapshot.Transcript {
-		if block.RunID == targetRunID && block.Status != conversation.BlockStatusRunning && block.Kind == conversation.BlockAssistant {
+		if block.RunID == target.ID && block.Status != conversation.BlockStatusRunning && block.Kind == conversation.BlockAssistant {
 			if block.Text != "" {
 				text = append(text, block.Text)
 			}
@@ -108,18 +91,16 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 		}
 	}
 	r.frame.Text = strings.Join(text, "\n\n")
-	r.frame.RunID = targetRunID
-	r.frame.SessionID = snapshot.Session.ID
 	r.frame.Status = string(target.Status)
 	r.frame.Stopping, r.frame.Recovering = target.Stopping, target.Recovering
 	r.frame.Interrupts = nil
 	r.frame.Outcome = nil
-	r.frame.workJSON = encodeWork(target.Work)
+	r.frame.workJSON = encodeWork(target)
 	switch target.Status {
 	case protocol.RunStatusWaiting:
 		r.frame.Interrupts = encodeInterrupts(snapshot.Interrupts)
 	case protocol.RunStatusFinished:
-		r.frame.Outcome = new(target.Outcome.Clone())
+		r.frame.Outcome = target.Outcome
 	}
 	return nil
 }

@@ -1,14 +1,14 @@
 {
   "protocol": "io.github.tangerg.flame/plugin/2",
-  "title": "Professional deliverables",
+  "title": "Documents",
   "localizedTitles": {
-    "zh": "专业成果交付",
-    "zh-TW": "專業成果交付",
-    "ja": "成果物",
-    "ko": "전문 결과물",
-    "es": "Entregables profesionales",
-    "fr": "Livrables professionnels",
-    "de": "Arbeitsergebnisse"
+    "zh": "文档",
+    "zh-TW": "文件",
+    "ja": "ドキュメント",
+    "ko": "문서",
+    "es": "Documentos",
+    "fr": "Documents",
+    "de": "Dokumente"
   },
   "localizedDescriptions": {
     "zh": "创建、编辑并导出文档、表格和演示文稿。",
@@ -54,15 +54,15 @@
     },
     {
       "id": "deliverables",
-      "title": "Professional deliverables",
+      "title": "Documents",
       "localizedTitles": {
-        "zh": "专业成果交付",
-        "zh-TW": "專業成果交付",
-        "de": "Arbeitsergebnisse",
-        "fr": "Livrables professionnels",
-        "es": "Entregables profesionales",
-        "ja": "成果物",
-        "ko": "전문 결과물"
+        "zh": "文档",
+        "zh-TW": "文件",
+        "de": "Dokumente",
+        "fr": "Documents",
+        "es": "Documentos",
+        "ja": "ドキュメント",
+        "ko": "문서"
       },
       "scope": "client",
       "placement": "workspaceView",

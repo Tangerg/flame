@@ -54,7 +54,8 @@ export const es: Record<string, string> = {
   "number.decrease": "Disminuir {{label}}",
   "number.increase": "Aumentar {{label}}",
   "choice.label": "Opciones",
-  "choice.filter": "Filtrar opciones",
+  "choice.filter": "Filtrar {{label}}",
+  "choice.hidden": "Se mantiene la selección de {{labels}}",
   "date.label": "Fecha u hora",
   "data.hiddenSelection": "La fila seleccionada no aparece en esta vista.",
   "data.selectRow": "Seleccionar la fila {{number}}",
@@ -96,6 +97,5 @@ export const es: Record<string, string> = {
   "slider.label": "Valor del parámetro",
   "slider.exact": "Valor exacto: {{label}}",
   "slider.invalid.range": "Introduce un número de {{min}} a {{max}}.",
-  "slider.invalid.step":
-    "Introduce un valor que coincida con los incrementos del control.",
+  "slider.invalid.step": "Los valores más cercanos son {{lower}} y {{upper}}.",
 };

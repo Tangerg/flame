@@ -3,19 +3,23 @@ import { useRef, useState } from "react";
 import { companion, FLAME_ORANGE, mark, plush } from "@flame/brand-assets";
 import {
   failureText,
+  imageLabels,
   type PluginComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import { Copy, Download } from "@flame/icons/react";
+import { Download } from "@flame/icons/react";
 import {
   Button,
+  ButtonPrimitive,
+  CopyButton,
+  Disclosure,
   DocumentBody,
-  Facts,
   Icon,
+  ImagePreview,
+  Notice,
   PanelSection,
   Tile,
   TileGrid,
-  useCopy,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -48,10 +52,14 @@ function pngBytes(source: string): Uint8Array {
 
 export function Brand({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const copy = useCopy(hex, t("copyHex"));
+  const labels = imageLabels(t);
   const saving = useRef(false);
+  const retryTarget = useRef<HTMLButtonElement>(null);
   const [savingID, setSavingID] = useState<string>();
-  const [failure, setFailure] = useState<unknown>();
+  const [failure, setFailure] = useState<{
+    asset: (typeof assets)[number];
+    error: unknown;
+  }>();
 
   async function download(asset: (typeof assets)[number]) {
     if (saving.current || context.signal.aborted) return;
@@ -65,7 +73,7 @@ export function Brand({ context, locale }: PluginComponentProps) {
         bytes: pngBytes(asset.source),
       });
     } catch (error) {
-      if (!context.signal.aborted) setFailure(error);
+      if (!context.signal.aborted) setFailure({ asset, error });
     } finally {
       saving.current = false;
       if (!context.signal.aborted) setSavingID(undefined);
@@ -74,109 +82,156 @@ export function Brand({ context, locale }: PluginComponentProps) {
 
   return (
     <>
-      {failure !== undefined && (
-        <p role="alert">
-          {t("downloadFailed")} {failureText(failure, t)}
-        </p>
-      )}
       <PanelSection title={t("assets")}>
-        <TileGrid aria-label={t("title")}>
-          {assets.map((asset) => (
-            <Tile
-              key={asset.id}
-              visual={
-                <img
-                  src={asset.source}
-                  alt={t(`${asset.id}.title`)}
-                  width={1024}
-                  height={1024}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    height: "auto",
-                    aspectRatio: "1",
-                    objectFit: "contain",
-                  }}
-                />
-              }
-            >
-              <strong>{t(`${asset.id}.title`)}</strong>
-              <Button
-                disabled={savingID !== undefined && savingID !== asset.id}
-                aria-label={`${t("downloadPng")} — ${t(`${asset.id}.title`)}`}
-                style={{ marginBlockStart: "auto" }}
-                onClick={() => void download(asset)}
-                variant="tertiary"
-                size="sm"
-                isPending={savingID === asset.id}
+        {failure && (
+          <Notice
+            status="danger"
+            title={t("downloadFailed", {
+              name: t(`${failure.asset.id}.title`),
+            })}
+            action={{
+              label: t("common.retry"),
+              onClick: () => {
+                retryTarget.current?.focus();
+                void download(failure.asset);
+              },
+            }}
+          >
+            {failureText(failure.error, t)}
+          </Notice>
+        )}
+        <TileGrid
+          aria-label={t("assets")}
+          style={{
+            gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+            maxWidth: "42rem",
+          }}
+        >
+          {assets.map((asset) => {
+            const name = t(`${asset.id}.title`);
+            return (
+              <Tile
+                key={asset.id}
+                unframed
+                visual={
+                  <ImagePreview
+                    src={asset.source}
+                    alt={name}
+                    label={name}
+                    labels={labels}
+                    trigger={
+                      <ButtonPrimitive
+                        aria-label={t("preview", { name })}
+                        data-focus-outset=""
+                        style={{
+                          width: "100%",
+                          maxWidth: "11rem",
+                          cursor: "zoom-in",
+                          borderRadius: token.radius.lg,
+                        }}
+                      >
+                        <img
+                          src={asset.source}
+                          alt=""
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            aspectRatio: "1",
+                            objectFit: "contain",
+                          }}
+                        />
+                      </ButtonPrimitive>
+                    }
+                  />
+                }
               >
-                {/* The glyph says download and the label names the format; the full
-                    phrase broke onto two lines in narrow tiles, so it lives in the name. */}
-                <Icon glyph={Download} />
-                PNG
-              </Button>
-            </Tile>
-          ))}
+                <strong>{name}</strong>
+                <Button
+                  disabled={savingID !== undefined && savingID !== asset.id}
+                  aria-label={t("downloadPng", { name })}
+                  ref={failure?.asset === asset ? retryTarget : undefined}
+                  onClick={() => void download(asset)}
+                  variant="tertiary"
+                  size="sm"
+                  isPending={savingID === asset.id}
+                >
+                  <Icon glyph={Download} />
+                  PNG
+                </Button>
+              </Tile>
+            );
+          })}
         </TileGrid>
       </PanelSection>
       <PanelSection title={t("color.title")}>
         <div
           style={{
             display: "flex",
-            flexWrap: "wrap",
             alignItems: "center",
             gap: token.layout.contentGap,
           }}
         >
           <span
-            aria-hidden="true"
+            aria-hidden
             style={{
-              width: "6rem",
-              height: "6rem",
+              width: "clamp(2.5rem, 16%, 4rem)",
+              aspectRatio: "1",
               flexShrink: 0,
               borderRadius: token.radius.lg,
               backgroundColor: FLAME_ORANGE,
             }}
           />
-          <div style={{ flex: "1 1 12rem", minWidth: 0 }}>
+          <div style={{ minWidth: 0 }}>
             <strong>{t("color.name")}</strong>
-            <Facts
-              values={[
-                [
-                  "HEX",
-                  <code key="hex" style={{ userSelect: "all" }}>
-                    {hex}
-                  </code>,
-                ],
-                [
-                  "RGB",
-                  <code key="rgb" style={{ userSelect: "all" }}>
-                    {rgb}
-                  </code>,
-                ],
-              ]}
-            />
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                columnGap: token.space.s4,
+              }}
+            >
+              {[
+                [hex, t("copyHex")],
+                [`rgb(${rgb})`, t("copyRgb")],
+              ].map(([value, label]) => (
+                <div
+                  key={value}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: token.space.s1,
+                    minWidth: 0,
+                  }}
+                >
+                  <code
+                    style={{
+                      userSelect: "all",
+                      overflowWrap: "anywhere",
+                      fontSize: token.fontSize.uiSm,
+                      fontFamily: token.font.mono,
+                    }}
+                  >
+                    {value}
+                  </code>
+                  <CopyButton
+                    material={value}
+                    label={label}
+                    copiedLabel={t("common.copied")}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
-          <Button
-            onClick={() => {
-              if (!context.signal.aborted) void copy();
-            }}
-            variant="tertiary"
-            size="sm"
-          >
-            <Icon glyph={Copy} />
-            {t("copyHex")}
-          </Button>
         </div>
       </PanelSection>
-      <PanelSection title={t("guidelines.title")}>
+      <Disclosure summary={t("guidelines.title")} style={{ maxWidth: "42rem" }}>
         <DocumentBody>
           <ul>
             <li>{t("guidelines.shape")}</li>
             <li>{t("guidelines.color")}</li>
           </ul>
         </DocumentBody>
-      </PanelSection>
+      </Disclosure>
     </>
   );
 }

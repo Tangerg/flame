@@ -42,7 +42,8 @@ export const zhTW: Record<string, string> = {
   "number.decrease": "減少{{label}}",
   "number.increase": "增加{{label}}",
   "choice.label": "選項",
-  "choice.filter": "篩選選項",
+  "choice.filter": "篩選{{label}}",
+  "choice.hidden": "仍選取{{labels}}",
   "date.label": "日期或時間",
   "data.hiddenSelection": "已選取的資料列不在目前的檢視中。",
   "data.selectRow": "選取第 {{number}} 列",
@@ -80,5 +81,5 @@ export const zhTW: Record<string, string> = {
   "slider.label": "參數值",
   "slider.exact": "精確數值：{{label}}",
   "slider.invalid.range": "請輸入 {{min}} 到 {{max}} 之間的數值。",
-  "slider.invalid.step": "請輸入符合滑桿間距的數值。",
+  "slider.invalid.step": "最接近的可用值是 {{lower}} 和 {{upper}}。",
 };

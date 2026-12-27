@@ -26,16 +26,15 @@ type sessionPreview struct {
 	activity  []grid.Drawable
 }
 
-func previewSession(snapshot conversation.SessionSnapshot, unsent authoring.Message, presentation blockPresentation) (*sessionPreview, error) {
+func previewSession(snapshot conversation.View, unsent authoring.Message, presentation blockPresentation) (*sessionPreview, error) {
 	theme := presentation.theme
 	preview := &sessionPreview{}
 	add := func(value string, style grid.Style) { preview.attend(theme, value, style) }
-	history := newTranscriptHistory()
-	history.ReplaceRuns(snapshot.Runs)
+	history := indexRuns(snapshot.Items.Runs)
 	for _, interrupt := range snapshot.Interrupts {
 		add(history.requestTitle(interrupt, presentation.theme.Glyphs), theme.Warning)
 	}
-	if goal := snapshot.Goal; goal != nil {
+	if goal := snapshot.Info.Current.Goal; goal != nil {
 		add("Goal · "+string(goal.Status)+" · "+goal.Objective, theme.Accent)
 		if reason := goal.Reason; reason != nil && reason.Code != goalworkflow.GoalReasonStoppedByUser {
 			add(goalReason(*reason), theme.Text)
@@ -59,21 +58,21 @@ func previewSession(snapshot conversation.SessionSnapshot, unsent authoring.Mess
 		return preview, nil
 	}
 	var children, active int
-	for _, run := range snapshot.Runs {
-		if !run.Lineage.IsRoot() && run.Lineage.RootRunID() == latest.ID {
+	for _, run := range snapshot.Items.Runs {
+		if run.ParentRunID != "" && run.RootRunID == latest.ID {
 			children++
 			if run.Status != protocol.RunStatusFinished {
 				active++
 			}
 		}
 	}
-	usage := latest.Work.Usage
+	usage := latest.Usage
 	preview.stats = joinStatusLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.theme.Glyphs))
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}
-	if outcomeWarning(latest.Outcome) != "" {
-		preview.attention = append(preview.attention, newOutcomeBlock(presentation, latest))
+	if outcomeWarning(conversation.OutcomeOf(latest)) != "" {
+		preview.attention = append(preview.attention, newOutcomeBlock(presentation, history[latest.ID]))
 	}
 	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript)) {
 		if block.RunID != latest.ID {
@@ -133,9 +132,9 @@ func (b *sessionBrowser) refreshPreview() {
 
 func (b *sessionBrowser) loadPreview(sessionID string) {
 	pane := b.pane
-	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.SessionSnapshot, error) {
+	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.View, error) {
 		return b.runtime.GetSession(ctx, sessionID)
-	}, func(snapshot conversation.SessionSnapshot, err error) {
+	}, func(snapshot conversation.View, err error) {
 		if d := pane.dashboard; d != nil {
 			d.activeRunID = ""
 			d.waiting = nil
@@ -143,7 +142,7 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 				if run, ok := snapshot.ActiveRun(); ok {
 					d.activeRunID = run.ID
 					d.waiting = snapshot.Interrupts
-					d.waitingRuns.ReplaceRuns(snapshot.Runs)
+					d.waitingRuns = indexRuns(snapshot.Items.Runs)
 				}
 			}
 		}
@@ -164,9 +163,9 @@ func (b *sessionBrowser) loadPreview(sessionID string) {
 // facts come behind what the session did. Its row has its state.
 func (s *sessionCenterPane) facts(session conversation.Session) string {
 	if s.preview == nil {
-		return session.Model
+		return session.DefaultModel().Model
 	}
-	return joinStatusLabels(session.Model, s.preview.stats)
+	return joinStatusLabels(session.DefaultModel().Model, s.preview.stats)
 }
 
 func (s *sessionCenterPane) previewLine(value string, style grid.Style) kit.Split {

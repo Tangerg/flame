@@ -61,16 +61,6 @@ func (r QuestionRecord) Validate() error {
 	return nil
 }
 
-func (r QuestionRecord) Clone() QuestionRecord {
-	r.Fields, r.Values = question.CloneAll(r.Fields), question.CloneAll(r.Values)
-	return r
-}
-
-func (r QuestionRecord) Equal(other QuestionRecord) bool {
-	return r.Kind == other.Kind && r.Decision == other.Decision && r.Reason == other.Reason &&
-		slices.EqualFunc(r.Fields, other.Fields, question.Field.Equal) && slices.EqualFunc(r.Values, other.Values, question.Value.Equal)
-}
-
 // Readable leaves out of a transcript what a reader finds elsewhere. A request
 // that still waits is an interrupt, and the record of a settled one stands for
 // the call that asked.

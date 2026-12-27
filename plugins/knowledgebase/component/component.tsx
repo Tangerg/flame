@@ -18,7 +18,11 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export function WorkInbox({ context, locale }: PluginComponentProps) {
   return (
-    <WorkspaceInbox context={context} t={useTranslator(CATALOGS, locale)} />
+    <WorkspaceInbox
+      context={context}
+      locale={locale}
+      t={useTranslator(CATALOGS, locale)}
+    />
   );
 }
 

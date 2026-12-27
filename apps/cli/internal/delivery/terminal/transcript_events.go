@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 )
 
-func acceptsTextPreview(snapshot conversation.SessionSnapshot, runID, itemID string) bool {
+func acceptsTextPreview(snapshot conversation.View, runID, itemID string) bool {
 	for _, block := range snapshot.Transcript {
 		if block.ID == itemID {
 			return false
@@ -23,7 +23,7 @@ func acceptsTextPreview(snapshot conversation.SessionSnapshot, runID, itemID str
 
 // Only carry unfinished previews within a single watch. Other commits (including
 // a sibling finishing) replace the session window without restarting the output.
-func (t *transcriptView) retainPreviews(snapshot conversation.SessionSnapshot, previous *transcriptView, ended string) error {
+func (t *transcriptView) retainPreviews(snapshot conversation.View, previous *transcriptView, ended string) error {
 	for key, live := range t.tools {
 		old, ok := previous.tools[key]
 		if !ok || old.previewID == "" || old.previewID == ended {

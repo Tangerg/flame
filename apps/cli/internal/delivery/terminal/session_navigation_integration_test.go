@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -153,8 +154,8 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 		}
 	}
 	snapshot, err := connection.GetSession(ctx, source.ID)
-	if err != nil || snapshot.Session.Workspace.Path != selected {
-		t.Fatalf("relocated workspace = %q, %v, want %q", snapshot.Session.Workspace.Path, err, selected)
+	if err != nil || snapshot.Workspace.Path != selected {
+		t.Fatalf("relocated workspace = %q, %v, want %q", snapshot.Workspace.Path, err, selected)
 	}
 }
 
@@ -180,8 +181,8 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	host.Shows(t, otherWorkspace)
 	host.Shows(t, "could not relocate the session:")
 	stored, err := connection.GetSession(t.Context(), source.ID)
-	if err != nil || !stored.Session.Equal(other) {
-		t.Fatalf("stale relocation replaced the committed session: %+v, %v", stored.Session, err)
+	if err != nil || !reflect.DeepEqual(stored.Session(), other) {
+		t.Fatalf("stale relocation replaced the committed session: %+v, %v", stored.Session(), err)
 	}
 	invokeTerminalAction(t, host, "/model")
 	host.Shows(t, "search models")
@@ -195,10 +196,11 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err = connection.SetSessionDefaults(t.Context(), protocol.SetSessionDefaultsRequest{
-		SessionID: source.ID, Version: source.DefaultsVersion, MaxModelCalls: protocol.Set(int64(7)),
+	defaults, err := connection.SetSessionDefaults(t.Context(), protocol.SetSessionDefaultsRequest{
+		SessionID: source.ID, Version: source.Defaults.Version, MaxModelCalls: protocol.Set(int64(7)),
 	})
-	if err != nil || other.Title != title || other.Version == source.Version || other.DefaultMaxModelCalls != 7 {
+	other = defaults.Session()
+	if err != nil || other.Title != title || other.Version == source.Version || other.Defaults.MaxModelCalls != 7 {
 		t.Fatalf("independent model defaults lost the new metadata: %+v, %v", other, err)
 	}
 	if !host.Press(input.Enter) {
@@ -207,8 +209,8 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	host.Shows(t, title)
 	host.Shows(t, "could not change the model:")
 	stored, err = connection.GetSession(t.Context(), source.ID)
-	if err != nil || !stored.Session.Equal(other) {
-		t.Fatalf("stale terminal edits replaced the committed session: %+v, %v", stored.Session, err)
+	if err != nil || !reflect.DeepEqual(stored.Session(), other) {
+		t.Fatalf("stale terminal edits replaced the committed session: %+v, %v", stored.Session(), err)
 	}
 
 	title = "Before subscription"
@@ -346,15 +348,15 @@ type unavailableForkSnapshot struct {
 	injected atomic.Bool
 }
 
-func (r *unavailableForkSnapshot) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
+func (r *unavailableForkSnapshot) GetSession(ctx context.Context, id string) (conversation.View, error) {
 	snapshot, err := r.Connection.GetSession(ctx, id)
-	if err == nil && snapshot.Session.Title == r.title && r.injected.CompareAndSwap(false, true) {
+	if err == nil && snapshot.Info.Title == r.title && r.injected.CompareAndSwap(false, true) {
 		r.captured <- id
 		select {
 		case <-r.release:
-			return conversation.SessionSnapshot{}, errors.New("snapshot unavailable")
+			return conversation.View{}, errors.New("snapshot unavailable")
 		case <-ctx.Done():
-			return conversation.SessionSnapshot{}, context.Cause(ctx)
+			return conversation.View{}, context.Cause(ctx)
 		}
 	}
 	return snapshot, err
@@ -368,15 +370,15 @@ type heldNavigationReads struct {
 	fork      heldSessionRead
 }
 
-func (r *heldNavigationReads) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
+func (r *heldNavigationReads) GetSession(ctx context.Context, id string) (conversation.View, error) {
 	snapshot, err := r.Connection.GetSession(ctx, id)
 	if err != nil {
 		return snapshot, err
 	}
 	switch {
-	case id == r.source.ID && snapshot.Session.Workspace != r.source.Workspace:
+	case id == r.source.ID && snapshot.Workspace != r.source.Workspace:
 		return r.refresh.wait(ctx, snapshot)
-	case snapshot.Session.Title == r.forkTitle:
+	case snapshot.Info.Title == r.forkTitle:
 		return r.fork.wait(ctx, snapshot)
 	default:
 		return snapshot, nil
@@ -388,7 +390,7 @@ type heldSessionRead struct {
 	release  <-chan struct{}
 }
 
-func (r heldSessionRead) wait(ctx context.Context, snapshot conversation.SessionSnapshot) (conversation.SessionSnapshot, error) {
+func (r heldSessionRead) wait(ctx context.Context, snapshot conversation.View) (conversation.View, error) {
 	select {
 	case r.captured <- ctx:
 	default:
@@ -397,7 +399,7 @@ func (r heldSessionRead) wait(ctx context.Context, snapshot conversation.Session
 	case <-r.release:
 		return snapshot, nil
 	case <-ctx.Done():
-		return conversation.SessionSnapshot{}, context.Cause(ctx)
+		return conversation.View{}, context.Cause(ctx)
 	}
 }
 

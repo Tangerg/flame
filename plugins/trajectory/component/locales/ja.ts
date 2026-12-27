@@ -53,18 +53,6 @@ export const ja: Record<string, string> = {
   "state.canceled": "キャンセル済み",
   "state.lost": "復旧不可",
   "state.unknown": "結果不明",
-  "loss.restart":
-    "この実行中に Runtime が停止したため、結果は保存されていません。",
-  "loss.isolatedWorkspace":
-    "この実行の分離ワークスペースは再起動後に残りません。",
-  "loss.workspaceUnavailable":
-    "この実行のワークスペースは利用できなくなりました。",
-  "loss.otherBuild":
-    "この実行は別の Runtime バージョンが書き込んだ状態で待機していました。",
-  "loss.waitingStateUnavailable": "この実行の待機状態を復元できませんでした。",
-  "loss.configurationChanged": "待機中にこの実行の構成が変更されました。",
-  "loss.unresolvedEffects": "結果が不明な操作があります。",
-  "loss.unresolvedModelCall": "モデルの応答は未確認です。",
   "image.alt": "記録された {{mime}} 画像",
   "fact.settlement": "結果不明とした時刻",
   "fact.active": "作業時間",

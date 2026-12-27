@@ -182,7 +182,9 @@ function SegmentedControlItem<Value extends SegmentValue>({
       {...props}
       value={value}
       nativeButton
-      render={<ButtonPrimitive ref={ref} />}
+      render={
+        <ButtonPrimitive ref={ref} aria-labelledby={props["aria-labelledby"]} />
+      }
       {...stylex.props(
         styles.segment,
         track.size === "sm" ? type.uiSm : type.uiMd,

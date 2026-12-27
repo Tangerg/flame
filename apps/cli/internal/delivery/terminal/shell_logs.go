@@ -88,7 +88,7 @@ func (a *app) openShell(sh protocol.Shell) {
 		},
 	}
 	r.enableAlternate(readerOutput)
-	key := a.lifecycle.state.current.Key()
+	key := a.lifecycle.state.Info.Key()
 	shell := r.shell
 	ctx, cancel := context.WithCancel(a.operations.ctx)
 	shell.cancelDetails = cancel
@@ -118,7 +118,7 @@ func (r *readerSurface) followRetainedCommand() {
 }
 
 func (a *app) followShell(id, title string) {
-	shell := &shellReading{ref: protocol.ShellKey{SessionID: a.lifecycle.state.current.ID, ShellID: id}}
+	shell := &shellReading{ref: protocol.ShellKey{SessionID: a.lifecycle.state.Info.ID, ShellID: id}}
 	r := a.reader
 	r.shell = shell
 	theme := a.appearance.theme
@@ -220,7 +220,7 @@ func (a *app) confirmShell(action keymap.Action) {
 		if !ok || shellAction(sh) != action {
 			return
 		}
-		ref = protocol.ShellKey{SessionID: a.lifecycle.state.current.ID, ShellID: sh.ID}
+		ref = protocol.ShellKey{SessionID: a.lifecycle.state.Info.ID, ShellID: sh.ID}
 		dialog, problem = d.dialog.Dialog, d.dialog.warn
 		available = func() bool {
 			selected, ok := d.picker.List().Current()

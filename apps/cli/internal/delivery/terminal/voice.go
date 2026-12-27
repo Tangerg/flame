@@ -52,8 +52,8 @@ func (a *app) startVoice() error {
 			return fmt.Errorf("could not focus the prompt: %w", err)
 		}
 	}
-	sessionID := a.lifecycle.state.current.ID
-	return a.captureVoice(a.composer.Controller(), func() bool { return a.lifecycle.state.current.ID == sessionID }, a.status)
+	sessionID := a.lifecycle.state.Info.ID
+	return a.captureVoice(a.composer.Controller(), func() bool { return a.lifecycle.state.Info.ID == sessionID }, a.status)
 }
 
 func (a *app) captureVoice(editor *base.Editor, current func() bool, to notices) error {

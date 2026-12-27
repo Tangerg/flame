@@ -67,7 +67,7 @@ func (a *app) openSidebarTarget(target sidebarTarget) {
 		a.showWorkspaceChanges()
 	case target.file != "":
 		a.screens.inspection.showDiff(workspace.DiffRequest{
-			Workspace: a.lifecycle.state.current.Workspace.Path, Path: target.file,
+			Workspace: a.lifecycle.state.Workspace.Path, Path: target.file,
 			Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
 		}, nil)
 	}
@@ -142,7 +142,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 }
 
 func (a *app) showWorkspaceChanges() {
-	a.screens.inspection.ShowWorkspaceChanges(a.lifecycle.state.current.Workspace.Path)
+	a.screens.inspection.ShowWorkspaceChanges(a.lifecycle.state.Workspace.Path)
 }
 
 func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {

@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 // restoreSessionOutbox settles what an earlier visit sent without an answer.
@@ -21,7 +20,7 @@ func (r *runs) restoreSessionOutbox() {
 
 func (r *runs) restorePendingStart() {
 	r.syncQueue()
-	start, sent := r.queue.PendingStart(r.session.current.ID)
+	start, sent := r.queue.PendingStart(r.session.Info.ID)
 	switch {
 	case !sent:
 		r.drainQueue()
@@ -39,7 +38,7 @@ func (r *runs) reconcileStart(start workbench.PendingStart) {
 			err = r.retirePrompt(start.Prompt.ID)
 		case !errors.Is(err, mutation.ErrOutcomeUnknown):
 			// Nobody has seen it refused, so it is sent once more.
-			err = r.queue.Requeue(r.session.current.ID, start.Prompt.ID)
+			err = r.queue.Requeue(r.session.Info.ID, start.Prompt.ID)
 		}
 		if err != nil {
 			r.fail(err)
@@ -53,7 +52,7 @@ func (r *runs) reconcileStart(start workbench.PendingStart) {
 // Saved answers never go out by themselves, because the requests may have been
 // waiting for long.
 func (r *runs) restorePendingAnswers() {
-	pending, found := r.workbench.PendingAnswers(r.session.current.ID)
+	pending, found := r.workbench.PendingAnswers(r.session.Info.ID)
 	if !found {
 		return
 	}
@@ -64,10 +63,10 @@ func (r *runs) restorePendingAnswers() {
 		if err == nil {
 			return
 		}
-		current := r.execution.conversation
-		if decisions, asked := pending.Decisions(current.Interrupts()); asked {
+		current := r.session
+		if decisions, asked := pending.Decisions(current.Interrupts); asked {
 			r.reopenReview(answeredReview(decisions), "Not sent yet")
-		} else if current.Phase() == conversation.Waiting {
+		} else if current.waiting() {
 			r.awaitAnswers()
 		}
 	})

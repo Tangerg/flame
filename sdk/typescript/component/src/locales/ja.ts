@@ -34,6 +34,20 @@ export const ja: Record<string, string> = {
   "common.openSession": "セッションを開く",
   "common.sessionMissing": "このセッションはもう利用できません。",
   "common.untitledSession": "新規セッション",
+  "common.loss.restart":
+    "この実行中に Runtime が停止したため、結果は保存されていません。",
+  "common.loss.isolatedWorkspace":
+    "この実行の分離ワークスペースは再起動後に残りません。",
+  "common.loss.workspaceUnavailable":
+    "この実行のワークスペースは利用できなくなりました。",
+  "common.loss.otherBuild":
+    "この実行は別の Runtime バージョンが書き込んだ状態で待機していました。",
+  "common.loss.waitingStateUnavailable":
+    "この実行の待機状態を復元できませんでした。",
+  "common.loss.configurationChanged":
+    "待機中にこの実行の構成が変更されました。",
+  "common.loss.unresolvedEffects": "結果が不明な操作があります。",
+  "common.loss.unresolvedModelCall": "モデルの応答は未確認です。",
   "common.image.view": "画像を表示",
   "common.image.close": "画像プレビューを閉じる",
   "common.image.fit": "全体を表示",

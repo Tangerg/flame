@@ -45,6 +45,7 @@ export {
   type TextAreaProps,
 } from "./text-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
+export { MoreMenu, type MoreMenuProps } from "./more-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { BarField, FindBar, type FindBarProps } from "./find-bar";
 export { NumberField, type NumberFieldProps } from "./number-field";
@@ -135,6 +136,7 @@ export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
 export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
+export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export { ChoiceList, ChoiceOption } from "./choice-list";
 export { searchWithWordSegmentation } from "./search-words";
 export { InlineAutocomplete } from "./inline-autocomplete";
@@ -195,6 +197,8 @@ export {
   SettingField,
   SettingGroup,
   FormGroup,
+  RangeField,
+  type RangeFieldProps,
 } from "./form";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {

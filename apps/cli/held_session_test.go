@@ -73,17 +73,17 @@ func startUnansweredRuntime(t *testing.T) (hostedTestRuntime, *runtimebinding.Co
 func requireHeldSession(t *testing.T, connection *runtimebinding.Connection) conversation.Session {
 	t.Helper()
 	snapshot := readPTYSession(t, connection)
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Kind != runoutcome.Lost || len(snapshot.Session.Unresolved) != 1 {
-		t.Fatalf("session after an unanswered action = %+v, runs = %+v", snapshot.Session, snapshot.Runs)
+	if len(snapshot.Items.Runs) != 1 || snapshot.Items.Runs[0].Outcome.Kind != runoutcome.Lost || len(snapshot.Info.Current.Unresolved) != 1 {
+		t.Fatalf("session after an unanswered action = %+v, runs = %+v", snapshot.Session(), snapshot.Items.Runs)
 	}
-	return snapshot.Session
+	return snapshot.Session()
 }
 
 func requireContinuedSession(t *testing.T, connection *runtimebinding.Connection) {
 	t.Helper()
-	snapshot := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Session.ID, 2)
-	if snapshot.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Session.Unresolved) != 0 {
-		t.Fatalf("continued session = %+v, runs = %+v", snapshot.Session, snapshot.Runs)
+	snapshot := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Info.ID, 2)
+	if snapshot.Items.Runs[1].Outcome.Kind != runoutcome.Completed || len(snapshot.Info.Current.Unresolved) != 0 {
+		t.Fatalf("continued session = %+v, runs = %+v", snapshot.Session(), snapshot.Items.Runs)
 	}
 	var sent int
 	for _, block := range snapshot.Transcript {

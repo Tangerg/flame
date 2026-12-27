@@ -1,10 +1,8 @@
 import type { WorkbenchContext } from "@flame/component-sdk";
-import { asSessionId, RpcError } from "@flame/runtime-client";
-import type { Request, Run } from "@flame/runtime-client/wire";
+import type { Outcome, Request } from "@flame/runtime-client/wire";
 
-export function runAttention(status: string, outcome?: string) {
-  if (status === "waiting") return "inboxWaiting";
-  switch (outcome) {
+export function runAttention(outcome?: Outcome) {
+  switch (outcome?.kind) {
     case "failed":
       return "inboxFailed";
     case "timedOut":
@@ -14,59 +12,71 @@ export function runAttention(status: string, outcome?: string) {
   }
 }
 
+interface Issue {
+  id: string;
+  title: string;
+  at: string;
+  outcome: Outcome;
+  state: NonNullable<ReturnType<typeof runAttention>>;
+}
+
 export async function readWorkInboxRuns(
-  runtime: Pick<WorkbenchContext["runtime"], "requests" | "runs" | "sessions">,
+  runtime: Pick<WorkbenchContext["runtime"], "requests" | "sessions">,
   signal: AbortSignal,
 ) {
-  const pending: Request[] = [];
-  const issues: {
-    run: Run;
-    state: NonNullable<ReturnType<typeof runAttention>>;
-  }[] = [];
-  const checked = await Promise.allSettled([
-    runtime.requests.list(undefined, signal).autoPagingEach((request) => {
-      pending.push(request);
-    }),
-    runtime.runs
-      .list({ status: ["finished"] }, signal)
-      .autoPagingEach((run) => {
-        const state = runAttention(run.status, run.outcome?.kind);
-        if (state) issues.push({ run, state });
-      }),
-  ]);
-  signal.throwIfAborted();
-  const failures = checked.flatMap((result): unknown[] =>
-    result.status === "rejected" ? [result.reason] : [],
-  );
-
-  const sessionIds = new Set([
-    ...pending.map(({ sessionId }) => sessionId),
-    ...issues.map(({ run }) => run.sessionId),
-  ]);
+  const issues: Issue[] = [];
   const titles = new Map<string, string>();
-  for (const id of sessionIds) {
+  const failures: unknown[] = [];
+  try {
+    await runtime.sessions
+      .list({}, signal)
+      .autoPagingEach(
+        ({
+          session,
+          openRequests,
+          activeRootId,
+          lastRootId,
+          lastRootOutcome,
+        }) => {
+          // A child may be waiting even when its root has no requests of its own.
+          if (activeRootId || openRequests) {
+            titles.set(session.id, session.title);
+            return;
+          }
+          const state = runAttention(lastRootOutcome);
+          if (state && lastRootId && lastRootOutcome)
+            issues.push({
+              id: lastRootId,
+              title: session.title,
+              at: session.lastActivityAt,
+              outcome: lastRootOutcome,
+              state,
+            });
+        },
+      );
+  } catch (error) {
+    signal.throwIfAborted();
+    failures.push(error);
+  }
+  const pending: Request[] = [];
+  if (titles.size || failures.length) {
     try {
-      const session = await runtime.sessions.get(asSessionId(id), signal);
-      if (session.card.session.title)
-        titles.set(id, session.card.session.title);
+      await runtime.requests
+        .list(undefined, signal)
+        .autoPagingEach((request) => {
+          pending.push(request);
+        });
     } catch (error) {
       signal.throwIfAborted();
-      if (!(error instanceof RpcError && error.data.code === "not_found"))
-        failures.push(error);
+      failures.push(error);
     }
   }
   return {
     requests: pending.map((request) => ({
-      sessionId: request.sessionId,
-      title: titles.get(request.sessionId) ?? request.sessionId,
-      childRunId: request.runId === request.rootRunId ? null : request.runId,
+      title: titles.get(request.sessionId),
       request,
     })),
-    issues: issues.map(({ run, state }) => ({
-      run,
-      state,
-      title: titles.get(run.sessionId),
-    })),
+    issues: issues.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     failures,
   };
 }

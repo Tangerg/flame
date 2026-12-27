@@ -3,9 +3,15 @@ import {
   useTranslator,
   failureText,
 } from "@flame/component-sdk";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  catalogs,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  type Capture,
   styles,
   ConsoleToggle,
   ShareButton,
@@ -13,6 +19,7 @@ import {
   sendText,
   useLaunchFocus,
 } from "./surface";
+import { catalogs } from "./catalogs";
 import { Terminal } from "@xterm/xterm";
 import { SearchAddon } from "@xterm/addon-search";
 import {
@@ -25,8 +32,6 @@ import { FitAddon } from "@xterm/addon-fit";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
 import {
   Bell,
-  ChevronDown,
-  ChevronUp,
   Columns,
   FileTerminal,
   Folder,
@@ -38,22 +43,30 @@ import {
   RectangleHorizontal,
   Rows,
   Search,
+  SquareStop,
+  TerminalSquare,
+  Unplug,
   TextSelect,
   X,
 } from "@flame/icons/react";
 import {
   Button,
-  type ButtonProps,
+  ConfirmDialog,
+  DialogPresence,
+  EmptyState,
+  FindBar,
+  FormDialog,
+  FormField,
   Icon,
   Input,
-  SearchField,
-  handoffFocus,
-  isImeKey,
+  MoreMenu,
+  Notice,
+  ToggleButtonGroup,
   ToggleButton,
   Tooltip,
   useContentVisible,
 } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { color, space } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useConsoleChannel } from "./channel";
 
@@ -71,7 +84,8 @@ const terminalStyles = `${terminalCSS}
 export function TerminalView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
-  if (!context.sessionId || !context.workspace) return <p>{t("choose")}</p>;
+  if (!context.sessionId || !context.workspace)
+    return <EmptyState icon={TerminalSquare} title={t("choose")} />;
   const path = context.workspace.hostPath;
   return (
     <TerminalTabs
@@ -90,16 +104,26 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const [tabs, setTabs] = useState<Tab[]>([{ id: 1, process: 0 }]);
   const [selected, select] = useState(1);
   const [split, setSplit] = useState<number>();
-  const renameButton = useRef<HTMLButtonElement>(null);
-  const [renaming, setRenaming] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  const active = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<"rename" | "close">();
+  const [name, setName] = useState("");
   const current = tabs.find((tab) => tab.id === selected)!;
   const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.id;
+  useLayoutEffect(() => {
+    active.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [selected, current.name]);
+
+  function activate(id: number) {
+    if (id === selected) return;
+    if (split === id) setSplit(selected);
+    select(id);
+  }
   function add(side: boolean) {
     const id = next.current++;
     setTabs([...tabs, { id, process: 1 }]);
     setSplit(side ? selected : undefined);
     select(id);
-    setRenaming(false);
   }
   return (
     <section
@@ -107,28 +131,46 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
       aria-label={t("terminal")}
     >
       <style>{terminalStyles}</style>
-      <div style={styles.toolbar}>
-        {tabs.map((tab) => (
-          <ToggleButton
-            key={tab.id}
+      <div style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflowX: "auto",
+            scrollbarWidth: "none",
+          }}
+        >
+          <ToggleButtonGroup
             size="sm"
-            variant="ghost"
-            pressed={selected === tab.id}
-            onPressedChange={() => {
-              if (split === tab.id) setSplit(selected);
-              select(tab.id);
-              setRenaming(false);
-            }}
+            aria-label={t("terminal")}
+            value={[String(selected)]}
+            isDetached
+            disallowEmptySelection
+            onValueChange={([value]) => activate(Number(value))}
           >
-            {title(tab)}
-            {tab.last?.status ? (
-              <span aria-label={t("status") + " " + tab.last.status}>
-                {" "}
-                · {tab.last.status}
-              </span>
-            ) : null}
-          </ToggleButton>
-        ))}
+            {tabs.map((tab) => (
+              <ToggleButton
+                key={tab.id}
+                ref={selected === tab.id ? active : undefined}
+                variant="ghost"
+                value={String(tab.id)}
+                title={title(tab)}
+              >
+                <bdi style={{ ...styles.directoryName, maxWidth: "16ch" }}>
+                  {title(tab)}
+                </bdi>
+                {!!tab.last?.status && (
+                  <span
+                    aria-label={t("status") + " " + tab.last.status}
+                    style={{ color: color.dangerSoftForeground }}
+                  >
+                    {tab.last.status}
+                  </span>
+                )}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        </div>
         <Tooltip.Button
           size="sm"
           variant="ghost"
@@ -158,68 +200,76 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             </>
           )}
         </Tooltip.Button>
-        <Tooltip.Button
-          size="sm"
-          variant="ghost"
-          isIconOnly
-          ref={renameButton}
-          aria-expanded={renaming}
-          aria-label={t("rename")}
-          onClick={() => setRenaming(!renaming)}
-        >
-          <Icon glyph={Pencil} />
-        </Tooltip.Button>
-        {tabs.length > 1 && (
-          <Button
+        <MoreMenu ref={menu} label={t("tabActions") + " · " + title(current)}>
+          <MoreMenu.Item
+            label={t("rename")}
+            icon={Pencil}
+            onAfterClose={() => {
+              setName(title(current));
+              setDialog("rename");
+            }}
+          />
+          {tabs.length > 1 && (
+            <MoreMenu.Item
+              label={t("remove")}
+              icon={X}
+              variant="danger"
+              onAfterClose={() => setDialog("close")}
+            />
+          )}
+        </MoreMenu>
+      </div>
+      <DialogPresence>
+        {dialog === "rename" && (
+          <FormDialog
+            open
+            title={t("rename")}
             size="sm"
-            variant="ghost"
-            aria-label={t("stopTab")}
-            title={t("stopTab")}
-            onClick={() => {
+            submitLabel={t("common.save")}
+            cancelLabel={t("common.cancel")}
+            finalFocus={menu}
+            onClose={() => setDialog(undefined)}
+            onSubmit={() => {
+              setTabs((items) =>
+                items.map((tab) =>
+                  tab.id === selected
+                    ? { ...tab, name: name.trim() || undefined }
+                    : tab,
+                ),
+              );
+              setDialog(undefined);
+            }}
+          >
+            <FormField label={t("name")}>
+              <Input
+                fullWidth
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={60}
+              />
+            </FormField>
+          </FormDialog>
+        )}
+        {dialog === "close" && (
+          <ConfirmDialog
+            open
+            destructive
+            title={t("remove") + " · " + title(current)}
+            description={t("stopTab")}
+            confirmLabel={t("remove")}
+            cancelLabel={t("common.cancel")}
+            finalFocus={menu}
+            onCancel={() => setDialog(undefined)}
+            onConfirm={() => {
               const kept = tabs.filter((tab) => tab.id !== selected);
               select(split ?? kept[0]!.id);
               setSplit(undefined);
               setTabs(kept);
-              setRenaming(false);
-            }}
-          >
-            {t("remove")}
-          </Button>
-        )}
-      </div>
-      {renaming && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const name = String(
-              new FormData(event.currentTarget).get("name"),
-            ).trim();
-            setTabs(
-              tabs.map((tab) =>
-                tab.id === selected ? { ...tab, name: name || undefined } : tab,
-              ),
-            );
-            handoffFocus(event.currentTarget, renameButton.current);
-            setRenaming(false);
-          }}
-        >
-          <Input
-            name="name"
-            autoFocus
-            defaultValue={title(current)}
-            onFocus={(event) => event.currentTarget.select()}
-            maxLength={60}
-            aria-label={t("rename")}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
-              event.preventDefault();
-              event.stopPropagation();
-              handoffFocus(event.currentTarget, renameButton.current);
-              setRenaming(false);
+              setDialog(undefined);
             }}
           />
-        </form>
-      )}
+        )}
+      </DialogPresence>
       <div
         data-terminal-split={split ? "" : undefined}
         style={{
@@ -233,45 +283,59 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
       >
         {tabs.map((tab) => {
           const shown = selected === tab.id || split === tab.id;
+          const startNew = () =>
+            setTabs((items) =>
+              items.map((item) =>
+                item.id === tab.id
+                  ? { ...item, process: item.process + 1, last: undefined }
+                  : item,
+              ),
+            );
           return (
             <div
               key={tab.id}
+              onFocusCapture={() => activate(tab.id)}
               style={{
-                display: shown ? "block" : "none",
+                display: shown ? "flex" : "none",
+                flexDirection: "column",
                 minWidth: 0,
                 minHeight: 0,
               }}
             >
-              {/* A fresh PTY needs a new parser and write queue. Reattachment
-                  keeps this instance, including any writes still being parsed. */}
-              <TerminalPane
-                key={tab.process}
-                {...props}
-                shown={shown}
-                title={title(tab)}
-                last={tab.last}
-                setLast={(last) =>
-                  setTabs((current) =>
-                    current.map((value) =>
-                      value.id === tab.id ? { ...value, last } : value,
-                    ),
-                  )
-                }
-                start={tab.process > 0}
-                startNew={() =>
-                  setTabs((current) =>
-                    current.map((value) =>
-                      value.id === tab.id
-                        ? {
-                            ...value,
-                            process: value.process + 1,
-                            last: undefined,
-                          }
-                        : value,
-                    ),
-                  )
-                }
-              />
+              {tab.process === 0 ? (
+                <div style={styles.start}>
+                  <EmptyState
+                    icon={TerminalSquare}
+                    title={
+                      workspaceLabels([props.path]).get(props.path) ??
+                      props.path
+                    }
+                    style={{ marginBlock: "auto" }}
+                    action={
+                      <Button variant="primary" onClick={startNew}>
+                        {t("openTerminal")}
+                      </Button>
+                    }
+                  />
+                </div>
+              ) : (
+                <TerminalPane
+                  key={tab.process}
+                  {...props}
+                  shown={shown}
+                  split={!!split}
+                  title={title(tab)}
+                  last={tab.last}
+                  setLast={(last) =>
+                    setTabs((items) =>
+                      items.map((item) =>
+                        item.id === tab.id ? { ...item, last } : item,
+                      ),
+                    )
+                  }
+                  startNew={startNew}
+                />
+              )}
             </div>
           );
         })}
@@ -288,7 +352,7 @@ function TerminalPane({
   shown,
   last,
   setLast,
-  start,
+  split,
   startNew,
 }: PluginComponentProps & {
   path: string;
@@ -296,7 +360,7 @@ function TerminalPane({
   shown: boolean;
   last?: CommandResult;
   setLast: (value: CommandResult) => void;
-  start: boolean;
+  split: boolean;
   startNew(): void;
 }) {
   const t = useTranslator(catalogs, locale);
@@ -312,19 +376,20 @@ function TerminalPane({
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
   const snapshotTrigger = useRef<HTMLElement>(null);
-  const [snapshot, setSnapshot] = useState<{ label: string; text: string }>();
+  const [snapshot, setSnapshot] = useState<Capture>();
+  const [stopping, setStopping] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [fontSize, setFontSize] = useState(13);
   const search = useRef<SearchAddon | null>(null);
   const findInput = useRef<HTMLInputElement>(null);
   const queued = useRef(0);
   const written = useRef(0);
-  const initial = useRef(start);
+  const initial = useRef(true);
   const holder = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
   const lastSize = useRef<string>("");
-  const { state, send, open, close } = useConsoleChannel(
+  const { state, send, open, close, dismissError } = useConsoleChannel(
     context,
     "terminal",
     (message) => {
@@ -349,10 +414,12 @@ function TerminalPane({
     t,
   );
   const ready = state?.phase === "ready";
+  const actions = useRef<HTMLButtonElement>(null);
   const connectionButton = useRef<HTMLButtonElement>(null);
+  const inputLabel = t("input") + " · " + title;
   useLaunchFocus(
     ready,
-    () => findInput.current ?? terminal.current?.textarea,
+    () => (visible ? (findInput.current ?? terminal.current?.textarea) : null),
     connectionButton,
   );
   const reminder = useRef<AbortController | null>(null);
@@ -363,7 +430,10 @@ function TerminalPane({
     setAsking(false);
   }
   useEffect(() => {
-    if (!ready) cancelReminder();
+    if (!ready) {
+      cancelReminder();
+      setStopping(false);
+    }
     return () => reminder.current?.abort();
   }, [ready, context.signal]);
 
@@ -419,7 +489,16 @@ function TerminalPane({
   useEffect(() => {
     const element = holder.current;
     if (!element) return;
-    const color = getComputedStyle(element);
+    const theme = () => {
+      const style = getComputedStyle(element);
+      return {
+        background: style.backgroundColor,
+        foreground: style.color,
+        cursor: style.color,
+        selectionBackground: style.getPropertyValue("--accent"),
+        selectionForeground: style.getPropertyValue("--accent-foreground"),
+      };
+    };
     const screen = new Terminal({
       cursorBlink: true,
       scrollback: 10000,
@@ -427,11 +506,7 @@ function TerminalPane({
       lineHeight: 1.15,
       macOptionIsMeta: true,
       screenReaderMode: true,
-      theme: {
-        background: color.backgroundColor,
-        foreground: color.color,
-        cursor: color.color,
-      },
+      theme: theme(),
     });
     const addon = new FitAddon();
     screen.loadAddon(addon);
@@ -470,12 +545,7 @@ function TerminalPane({
       return true;
     });
     const appearance = new MutationObserver(() => {
-      const style = getComputedStyle(element);
-      screen.options.theme = {
-        background: style.backgroundColor,
-        foreground: style.color,
-        cursor: style.color,
-      };
+      screen.options.theme = theme();
     });
     appearance.observe(element.ownerDocument.documentElement, {
       attributes: true,
@@ -497,6 +567,13 @@ function TerminalPane({
       fit.current = null;
     };
   }, [send, context, path]);
+  useEffect(() => {
+    const screen = terminal.current;
+    if (screen) {
+      screen.options.disableStdin = !ready;
+      screen.textarea?.setAttribute("aria-label", inputLabel);
+    }
+  }, [inputLabel, ready, context, path, send]);
   useEffect(() => {
     const element = holder.current;
     if (!element || !visible) return;
@@ -528,6 +605,12 @@ function TerminalPane({
     return () => observer.disconnect();
   }, [visible, ready, send, fontSize]);
 
+  useLayoutEffect(() => {
+    if (searching) {
+      findInput.current?.focus();
+      findInput.current?.select();
+    }
+  }, [searching]);
   function find(value: string, previous = false) {
     setQuery(value);
     const match = previous
@@ -546,149 +629,154 @@ function TerminalPane({
     lastSize.current = screen.cols + "x" + screen.rows;
     open({ width: screen.cols, height: screen.rows }, true);
   };
-  const connecting = state?.phase === "connecting";
-  const connection: ButtonProps = ready
-    ? {
-        variant: "ghost",
-        children: t("detach"),
-        onClick: () => send({ type: "detach" }),
-      }
-    : state?.phase === "detached"
-      ? { variant: "primary", children: t("reconnect"), onClick: reconnect }
-      : {
-          variant: "tertiary",
-          children: connecting ? t("opening") : t("openTerminal"),
-          onClick: startNew,
-        };
+  const connecting = !state || state.phase === "connecting";
+  const hasScreen = ready || queued.current > 0;
+  const detached = state?.phase === "detached";
   const capture = (
     trigger: HTMLElement,
     label: string,
     text: string,
     at = cwd,
   ) => {
-    if (!text) return;
+    if (!text) {
+      setFeedback(t("noContent"));
+      return;
+    }
     snapshotTrigger.current = trigger;
     setFeedback("");
     setSnapshot({ label: title + " · " + label, text: at + "\n" + text });
   };
   return (
     <section aria-label={title} style={{ ...styles.pane, padding: 0 }}>
-      <div style={styles.toolbar}>
-        <span title={cwd} style={styles.directory}>
-          <Icon glyph={Folder} size="sm" style={{ flexShrink: 0 }} />
-          <bdi style={styles.directoryName}>
-            {workspaceLabels([cwd]).get(cwd) ?? cwd}
-          </bdi>
-        </span>
-        {last && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={(event) =>
-              capture(
-                event.currentTarget,
-                t("command") + " · " + t("status") + " " + last.status,
-                last.clipped ? t("clipped") + "\n" + last.text : last.text,
-                last.directory,
-              )
-            }
-          >
-            {t("status")} {last.status}
-          </Button>
-        )}
-        <Tooltip.Button
-          size="sm"
-          variant="ghost"
-          isIconOnly
-          aria-label={t("find")}
-          aria-expanded={searching}
-          onClick={() => (searching ? closeFind() : setSearching(true))}
-        >
-          <Icon glyph={Search} />
-        </Tooltip.Button>
-        <Button
-          ref={connectionButton}
-          size="sm"
-          {...connection}
-          autoFocus={visible && start && !state}
-          isPending={connecting}
-        />
-        {ready && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={(event) => {
-              handoffFocus(event.currentTarget, connectionButton.current);
-              close();
-            }}
-          >
-            {t("close")}
-          </Button>
-        )}
-      </div>
-      {searching && (
+      {searching ? (
         <div
-          style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}
-          onKeyDownCapture={(event) => {
-            if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            closeFind();
+          style={{
+            display: "flex",
+            height: "var(--control-height-sm)",
+            alignItems: "center",
+            justifyContent: "flex-end",
           }}
         >
-          <SearchField
-            ref={findInput}
-            aria-label={t("find")}
-            variant="secondary"
-            value={query}
-            onValueChange={find}
-            autoFocus
-            onFocus={(event) => event.currentTarget.select()}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
-              event.preventDefault();
-              find(query, event.shiftKey);
+          <FindBar
+            inputRef={findInput}
+            labels={{
+              find: t("find"),
+              previous: t("previous"),
+              next: t("next"),
+              close: t("closeFind"),
             }}
-            style={{ flex: 1, minWidth: 0 }}
-          >
-            <span role="status" style={styles.findStatus}>
-              {found ? "" : t("empty")}
-            </span>
-          </SearchField>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("previous")}
-            shortcut="⇧⏎"
-            disabled={!query}
-            onClick={() => find(query, true)}
-          >
-            <Icon glyph={ChevronUp} />
-          </Tooltip.Button>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("next")}
-            shortcut="⏎"
-            disabled={!query}
-            onClick={() => find(query)}
-          >
-            <Icon glyph={ChevronDown} />
-          </Tooltip.Button>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("closeFind")}
-            shortcut="Esc"
-            onClick={closeFind}
-          >
-            <Icon glyph={X} />
-          </Tooltip.Button>
+            query={query}
+            onQueryChange={find}
+            status={found ? "" : t("common.noMatches")}
+            onMove={(direction) => find(query, direction === "previous")}
+            onClose={closeFind}
+          />
+        </div>
+      ) : (
+        <div style={{ ...styles.toolbar, gap: space.s1 }}>
+          <span title={cwd} style={styles.directory}>
+            <Icon glyph={Folder} size="sm" style={{ flexShrink: 0 }} />
+            <bdi style={styles.directoryName}>
+              {split && title + " · "}
+              {workspaceLabels([cwd]).get(cwd) ?? cwd}
+            </bdi>
+          </span>
+          {last && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={(event) =>
+                capture(
+                  event.currentTarget,
+                  t("command") + " · " + t("status") + " " + last.status,
+                  last.clipped ? t("clipped") + "\n" + last.text : last.text,
+                  last.directory,
+                )
+              }
+            >
+              {t("status")} {last.status}
+            </Button>
+          )}
+          {hasScreen && (
+            <Tooltip.Button
+              size="sm"
+              variant="ghost"
+              isIconOnly
+              aria-label={t("find")}
+              onClick={() => setSearching(true)}
+            >
+              <Icon glyph={Search} />
+            </Tooltip.Button>
+          )}
+          {!ready && (
+            <Button
+              ref={connectionButton}
+              size="sm"
+              variant={detached ? "primary" : "tertiary"}
+              onClick={detached ? reconnect : startNew}
+              autoFocus={visible && !state}
+              isPending={connecting}
+            >
+              {connecting
+                ? t("opening")
+                : detached
+                  ? t("reconnect")
+                  : t("openTerminal")}
+            </Button>
+          )}
+          {hasScreen && (
+            <MoreMenu ref={actions} label={t("more") + " · " + title}>
+              <MoreMenu.Item
+                icon={FontDecrease}
+                label={t("decreaseText")}
+                disabled={fontSize <= 9}
+                closeOnClick={false}
+                onClick={() => setFontSize((n) => n - 1)}
+              />
+              <MoreMenu.Item
+                icon={FontIncrease}
+                label={t("increaseText")}
+                disabled={fontSize >= 28}
+                closeOnClick={false}
+                onClick={() => setFontSize((n) => n + 1)}
+              />
+              {ready && (
+                <MoreMenu.Item
+                  icon={Unplug}
+                  label={t("detach")}
+                  onClick={() => send({ type: "detach" })}
+                />
+              )}
+              {ready && (
+                <MoreMenu.Item
+                  icon={SquareStop}
+                  label={t("close")}
+                  variant="danger"
+                  onAfterClose={() => setStopping(true)}
+                />
+              )}
+            </MoreMenu>
+          )}
         </div>
       )}
+      <DialogPresence>
+        {stopping && ready && (
+          <ConfirmDialog
+            open
+            destructive
+            title={t("close") + " · " + title}
+            description={t("stopProcess")}
+            confirmLabel={t("close")}
+            cancelLabel={t("common.cancel")}
+            finalFocus={() => connectionButton.current ?? actions.current}
+            onCancel={() => setStopping(false)}
+            onConfirm={() => {
+              setStopping(false);
+              close();
+            }}
+          />
+        )}
+      </DialogPresence>
       {origins && (
         <div style={{ ...styles.toolbar, maxHeight: "25%", overflow: "auto" }}>
           {!origins.length && <span role="status">{t("noLinks")}</span>}
@@ -707,15 +795,34 @@ function TerminalPane({
         </div>
       )}
       {state?.error && (
-        <p role="alert" style={styles.error}>
+        <Notice
+          status="danger"
+          action={
+            ready
+              ? { label: t("common.close"), onClick: dismissError }
+              : undefined
+          }
+        >
           {state.error}
-        </p>
+        </Notice>
       )}
-      {state?.phase === "detached" && (
-        <span role="status">{t("detached")}</span>
+      {detached && <Notice>{t("detached")}</Notice>}
+      {feedback && (
+        <Notice
+          status="warning"
+          action={{ label: t("common.close"), onClick: () => setFeedback("") }}
+        >
+          {feedback}
+        </Notice>
       )}
-      <div ref={holder} style={styles.terminal} />
-      {(ready || queued.current > 0) && (
+      <div
+        ref={holder}
+        style={{
+          ...styles.terminal,
+          visibility: hasScreen ? undefined : "hidden",
+        }}
+      />
+      {hasScreen && (
         <div style={{ ...styles.toolbar, gap: space.s1 }}>
           {ready && integrated && (
             <ConsoleToggle
@@ -766,26 +873,6 @@ function TerminalPane({
               {t("jump")}
             </Button>
           )}
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("decreaseText")}
-            disabled={fontSize <= 9}
-            onClick={() => setFontSize((n) => n - 1)}
-          >
-            <Icon glyph={FontDecrease} />
-          </Tooltip.Button>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("increaseText")}
-            disabled={fontSize >= 28}
-            onClick={() => setFontSize((n) => n + 1)}
-          >
-            <Icon glyph={FontIncrease} />
-          </Tooltip.Button>
           {context.composer && (
             <>
               <Tooltip.Button
@@ -824,30 +911,24 @@ function TerminalPane({
               {ready && (
                 <ShareButton
                   label={t("raw")}
-                  reference={state.reference}
-                  toggle={() =>
-                    send({ type: "share", enabled: !state.reference })
-                  }
+                  description={t("rawDetail")}
+                  shared={!!state.reference}
+                  onShare={(enabled) => send({ type: "share", enabled })}
                   t={t}
-                  supported
                 />
               )}
             </>
           )}
-          {feedback && <span role="status">{feedback}</span>}
         </div>
       )}
-      {snapshot && (
-        <Snapshot
-          value={snapshot}
-          trigger={snapshotTrigger}
-          returnFocus={() => findInput.current ?? terminal.current?.textarea}
-          dismiss={() => setSnapshot(undefined)}
-          onFeedback={setFeedback}
-          context={context}
-          locale={locale}
-        />
-      )}
+      <Snapshot
+        value={shown ? snapshot : undefined}
+        trigger={snapshotTrigger}
+        returnFocus={() => findInput.current ?? terminal.current?.textarea}
+        dismiss={() => setSnapshot(undefined)}
+        context={context}
+        locale={locale}
+      />
     </section>
   );
 }

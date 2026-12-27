@@ -7,15 +7,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func ClonePlan(plan *protocol.Plan) *protocol.Plan {
-	if plan == nil {
-		return nil
-	}
-	cloned := *plan
-	cloned.Steps = slices.Clone(plan.Steps)
-	return &cloned
-}
-
 func equalPlans(left, right *protocol.Plan) bool {
 	if left == nil || right == nil {
 		return left == right

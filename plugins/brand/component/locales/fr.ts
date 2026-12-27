@@ -1,14 +1,15 @@
 export const fr: Record<string, string> = {
-  title: "Identité visuelle",
   assets: "Ressources de marque",
   "mark.title": "Logo principal",
   "companion.title": "Compagnon 3D",
   "plush.title": "Personnage en peluche",
   "color.title": "Couleur de marque",
   "color.name": "Flame Orange",
-  downloadPng: "Télécharger le PNG",
-  downloadFailed: "Impossible d’enregistrer l’image. Réessayez.",
+  downloadPng: "Télécharger {{name}} en PNG",
+  downloadFailed: "Impossible d’enregistrer {{name}}.",
   copyHex: "Copier le HEX",
+  preview: "Aperçu de {{name}}",
+  copyRgb: "Copier le RGB",
   "guidelines.title": "Utiliser l’identité",
   "guidelines.shape":
     "Conservez les proportions, l’expression et les pointes de la flamme, en laissant de l’espace autour.",

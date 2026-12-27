@@ -47,7 +47,8 @@ export const ko: Record<string, string> = {
   "number.decrease": "{{label}} 줄이기",
   "number.increase": "{{label}} 늘리기",
   "choice.label": "선택 항목",
-  "choice.filter": "선택 항목 필터링",
+  "choice.filter": "{{label}} 필터링",
+  "choice.hidden": "{{labels}} 선택 유지",
   "date.label": "날짜 또는 시간",
   "data.hiddenSelection": "선택한 행이 현재 보기에 없습니다.",
   "data.selectRow": "{{number}}행 선택",
@@ -86,5 +87,5 @@ export const ko: Record<string, string> = {
   "slider.label": "매개변수 값",
   "slider.exact": "정확한 값: {{label}}",
   "slider.invalid.range": "{{min}}에서 {{max}} 사이의 숫자를 입력하세요.",
-  "slider.invalid.step": "슬라이더의 간격에 맞는 값을 입력하세요.",
+  "slider.invalid.step": "가장 가까운 값은 {{lower}} 및 {{upper}}입니다.",
 };

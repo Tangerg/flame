@@ -18,7 +18,7 @@ import (
 type Runtime interface {
 	runworkflow.Runtime
 	CreateSession(context.Context, string) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.Session, error)
+	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	Resolve(context.Context, string) (workspace.Workspace, error)
 }
@@ -133,8 +133,8 @@ func (a *agent) continueHeld(ctx context.Context, view *projection, id string) (
 	if err != nil {
 		return false, err
 	}
-	held := snapshot.Session
-	checked, err := view.confirmChecked(ctx, held.Unresolved)
+	held := snapshot.Session()
+	checked, err := view.confirmChecked(ctx, held.Current.Unresolved)
 	if err != nil || !checked {
 		return false, err
 	}

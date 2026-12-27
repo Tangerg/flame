@@ -62,8 +62,8 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 		t.Fatalf("withdrawn export created a file: %v", err)
 	}
 	snapshot, err := connection.GetSession(t.Context(), source.ID)
-	if err != nil || snapshot.Session.Title != changed {
-		t.Fatalf("withdrawn import altered the Session: %q, %v", snapshot.Session.Title, err)
+	if err != nil || snapshot.Info.Title != changed {
+		t.Fatalf("withdrawn import altered the Session: %q, %v", snapshot.Info.Title, err)
 	}
 
 	host.Press(input.Esc)
@@ -86,8 +86,8 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	}
 	host.Shows(t, "imported the session · "+original)
 	snapshot, err = connection.GetSession(t.Context(), source.ID)
-	if err != nil || snapshot.Session.Title != original {
-		t.Fatalf("confirmed import did not restore the original archive: %q, %v", snapshot.Session.Title, err)
+	if err != nil || snapshot.Info.Title != original {
+		t.Fatalf("confirmed import did not restore the original archive: %q, %v", snapshot.Info.Title, err)
 	}
 }
 

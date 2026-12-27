@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { imageLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
+  PageStepper,
+  Notice,
   Callout,
   Disclosure,
   EvidenceImage,
@@ -176,7 +178,9 @@ export function RenderedPages({
   initialPage?: number;
   t: Translate;
 }) {
-  const [page, setPage] = useState(initialPage ?? report.pages[0]?.number ?? 1);
+  const [page, setPage] = useState(
+    initialPage && initialPage <= report.pages.length ? initialPage : 1,
+  );
   const [loadedPages, setLoadedPages] = useState<number[]>([]);
   const [reviewedPages, setReviewedPages] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<"accepted" | "changes_requested">(
@@ -188,9 +192,6 @@ export function RenderedPages({
   const asset = assessment.assets.find(
     (entry) => entry.id === selected?.assetId,
   );
-  const position = report.pages.findIndex((entry) => entry.number === page);
-  const previousPage = report.pages[position - 1];
-  const nextPage = report.pages[position + 1];
   const valid =
     selected &&
     asset &&
@@ -212,47 +213,24 @@ export function RenderedPages({
   );
   return (
     <RecordGroup>
-      {report.pages.length > 0 && (
-        <Metadata>
-          {remaining.length
-            ? t("review.remaining", {
-                pages: remaining.map((entry) => entry.number).join(", "),
-              })
-            : t("review.covered")}
-        </Metadata>
+      {initialPage !== undefined && initialPage > report.pages.length && (
+        <Notice status="warning">
+          {t("preview.missing", { page: initialPage })}
+        </Notice>
       )}
       {report.pages.length ? (
-        <Toolbar label={t("preview.navigation")}>
-          <Button
-            disabled={!previousPage}
-            onClick={() => {
-              if (previousPage) setPage(previousPage.number);
-            }}
-            variant="ghost"
-          >
-            {t("previous")}
-          </Button>
-          <Select
-            aria-label={t("preview.pageLabel")}
-            value={String(page)}
-            onValueChange={(value) => setPage(Number(value))}
-            options={report.pages.map((entry) => ({
-              value: String(entry.number),
-              label: t("common.page", { page: entry.number }),
-            }))}
-          />
-          <Button
-            disabled={position < 0 || !nextPage}
-            onClick={() => {
-              if (nextPage) setPage(nextPage.number);
-            }}
-            variant="ghost"
-          >
-            {t("next")}
-          </Button>
-        </Toolbar>
+        <PageStepper
+          page={page}
+          pages={report.pages.length}
+          onPageChange={setPage}
+          labels={{
+            page: t("preview.pageLabel"),
+            previous: t("common.previousPage"),
+            next: t("common.nextPage"),
+          }}
+        />
       ) : (
-        <Callout kind="warning">{t("preview.empty")}</Callout>
+        <Notice status="warning">{t("preview.empty")}</Notice>
       )}
       {valid ? (
         <PageImage
@@ -280,6 +258,15 @@ export function RenderedPages({
         </Disclosure.Heading>
         <Disclosure.Content keepMounted>
           <Disclosure.Body>
+            {report.pages.length > 0 && (
+              <Metadata>
+                {remaining.length
+                  ? t("review.remaining", {
+                      pages: remaining.map((entry) => entry.number).join(", "),
+                    })
+                  : t("review.covered")}
+              </Metadata>
+            )}
             <Metadata>{t("preview.help")}</Metadata>
             <Metadata>{t("review.help")}</Metadata>
             <Toolbar label={t("review.pages")}>
@@ -402,6 +389,7 @@ export function RenderedPages({
             <Metadata>{t("preview.fonts")}</Metadata>
             <Facts
               values={[
+                [t("preview.renderId"), assessment.id],
                 [t("revision.id"), report.sourceRevision],
                 [t("file.hash"), report.sourceSha256],
                 [t("preview.platform"), report.platform],

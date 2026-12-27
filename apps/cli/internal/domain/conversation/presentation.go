@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -92,29 +91,6 @@ func writeBlockKeyField(encoded *strings.Builder, value string) {
 	encoded.WriteString(value)
 }
 
-func (b Block) Clone() Block {
-	b.Attachments = slices.Clone(b.Attachments)
-	b.Images = cloneInlineImages(b.Images)
-	if b.Record != nil {
-		b.Record = new(b.Record.Clone())
-	}
-	if b.Tool != nil {
-		tool := b.Tool.Clone()
-		b.Tool = &tool
-	}
-	return b
-}
-
-func (b Block) Equal(other Block) bool {
-	if b.ID != other.ID || b.RunID != other.RunID || b.Status != other.Status || b.Kind != other.Kind ||
-		!b.CreatedAt.Equal(other.CreatedAt) ||
-		b.Title != other.Title || b.Text != other.Text || b.UserPrompt != other.UserPrompt ||
-		!slices.Equal(b.Attachments, other.Attachments) || !equalInlineImages(b.Images, other.Images) {
-		return false
-	}
-	return equalOptionalValue(b.Record, other.Record) && equalOptionalValue(b.Tool, other.Tool)
-}
-
 type InlineImage struct {
 	ID       string
 	Name     string
@@ -122,29 +98,24 @@ type InlineImage struct {
 	Data     []byte
 }
 
-func (i InlineImage) Clone() InlineImage {
-	i.Data = bytes.Clone(i.Data)
-	return i
-}
-
-func (i InlineImage) Equal(other InlineImage) bool {
-	return i.ID == other.ID && i.Name == other.Name && i.MIMEType == other.MIMEType &&
-		bytes.Equal(i.Data, other.Data)
-}
-
-func cloneInlineImages(images []InlineImage) []InlineImage {
-	if images == nil {
-		return nil
+func (i InlineImage) Validate() error {
+	var problems []error
+	if strings.TrimSpace(i.ID) == "" {
+		problems = append(problems, errors.New("id is empty"))
 	}
-	cloned := make([]InlineImage, len(images))
-	for index, image := range images {
-		cloned[index] = image.Clone()
+	if strings.TrimSpace(i.Name) == "" {
+		problems = append(problems, errors.New("name is empty"))
 	}
-	return cloned
-}
-
-func equalInlineImages(left, right []InlineImage) bool {
-	return slices.EqualFunc(left, right, func(left, right InlineImage) bool { return left.Equal(right) })
+	if !authoring.IsImageMediaType(i.MIMEType) {
+		problems = append(problems, errors.New("MIME type is not an image"))
+	}
+	if len(i.Data) == 0 {
+		problems = append(problems, errors.New("data is empty"))
+	}
+	if err := errors.Join(problems...); err != nil {
+		return fmt.Errorf("inline image: %w", err)
+	}
+	return nil
 }
 
 type ToolStatus string
@@ -157,6 +128,17 @@ const (
 	// ToolUnknown may have taken effect.
 	ToolUnknown ToolStatus = "unknown"
 )
+
+func (t ToolStatus) BlockStatus() BlockStatus {
+	switch t {
+	case ToolRunning:
+		return BlockStatusRunning
+	case ToolOK:
+		return BlockStatusCompleted
+	default:
+		return BlockStatusIncomplete
+	}
+}
 
 func (s ToolStatus) valid() bool {
 	return s == ToolRunning || s == ToolOK || s.failed()
@@ -305,11 +287,6 @@ func (t ToolCall) validatePayloads() error {
 }
 
 type Outcome protocol.Outcome
-
-func (o Outcome) Clone() Outcome {
-	o.Problem = o.Problem.Clone()
-	return o
-}
 
 func (o Outcome) Equal(other Outcome) bool {
 	return reflect.DeepEqual(o, other)

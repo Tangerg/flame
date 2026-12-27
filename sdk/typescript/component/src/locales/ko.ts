@@ -34,6 +34,20 @@ export const ko: Record<string, string> = {
   "common.openSession": "세션 열기",
   "common.sessionMissing": "이 세션은 더 이상 사용할 수 없습니다.",
   "common.untitledSession": "새 세션",
+  "common.loss.restart":
+    "이 실행이 진행 중일 때 Runtime이 중지되어 결과가 저장되지 않았습니다.",
+  "common.loss.isolatedWorkspace":
+    "이 실행의 격리된 작업 공간은 재시작 후 유지되지 않습니다.",
+  "common.loss.workspaceUnavailable":
+    "이 실행의 작업 공간을 더 이상 사용할 수 없습니다.",
+  "common.loss.otherBuild":
+    "이 실행은 다른 Runtime 버전이 기록한 상태로 대기 중이었습니다.",
+  "common.loss.waitingStateUnavailable":
+    "이 실행의 대기 상태를 복원할 수 없습니다.",
+  "common.loss.configurationChanged":
+    "대기하는 동안 이 실행의 구성이 변경되었습니다.",
+  "common.loss.unresolvedEffects": "결과를 알 수 없는 작업이 있습니다.",
+  "common.loss.unresolvedModelCall": "모델 응답은 미확인 상태입니다.",
   "common.image.view": "이미지 보기",
   "common.image.close": "이미지 미리보기 닫기",
   "common.image.fit": "창에 맞추기",

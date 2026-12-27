@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
@@ -26,7 +27,7 @@ var runtimeRecoveryBackoff = func() retry.Backoff {
 func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	a.reader.follow(event)
 	if event.Affects(protocol.TopicShells) &&
-		(mayReferToSession(event, a.lifecycle.state.current.ID)) {
+		(mayReferToSession(event, a.lifecycle.state.Info.ID)) {
 		a.refreshShells()
 	}
 	if event.Affects(protocol.TopicPolicy) {
@@ -47,7 +48,7 @@ func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	if event.Affects(protocol.TopicRequests, protocol.TopicRuns) {
 		a.sessions.followAway(event)
 	}
-	if invalidationAffectsSession(event, a.lifecycle.state.current.ID, a.runs.conversation().RunID()) {
+	if invalidationAffectsSession(event, a.lifecycle.state.Info.ID, a.runs.session.runID()) {
 		a.lifecycle.invalidateCurrentSession()
 	}
 }
@@ -58,7 +59,7 @@ func goalInvalidationAffectsSession(event protocol.CatalogEvent, sessionID strin
 }
 
 func (l *sessionLifecycle) invalidateCurrentSession() {
-	if !l.state.invalidate() || l.runs.conversation().Phase() == conversation.Running || l.runs.following() || l.runs.cancelPending() ||
+	if !l.state.invalidate() || l.state.running() || l.runs.following() || l.runs.cancelPending() ||
 		l.tasks.operations.Active(inputPreparationOperation) || l.tasks.operations.Active(sessionChangeOperation) {
 		return
 	}
@@ -103,17 +104,17 @@ func (l *sessionLifecycle) supersedeSessionRefresh() {
 }
 
 func (l *sessionLifecycle) refreshInvalidatedSession(purpose sessionRefresh) {
-	sessionID := l.state.current.ID
+	sessionID := l.state.Info.ID
 	l.state.freshness = sessionObserved
 	read := l.sessionReader(sessionID)
-	apply := func(snapshot conversation.SessionSnapshot, err error) {
+	apply := func(snapshot conversation.View, err error) {
 		l.applyInvalidatedSessionRefresh(sessionID, purpose, snapshot, err)
 	}
 	// The next prompt depends on how a Run has ended, and on no other change. Its
 	// Run brings the whole Session.
-	slot, refresh := sessionInvalidationOperation, l.tasks.session[conversation.SessionSnapshot]
+	slot, refresh := sessionInvalidationOperation, l.tasks.session[conversation.View]
 	if purpose.settles() {
-		slot, refresh = slot.superseding(), l.tasks.sessionFence[conversation.SessionSnapshot]
+		slot, refresh = slot.superseding(), l.tasks.sessionFence[conversation.View]
 	}
 	if !refresh(slot, read, apply) {
 		l.state.invalidate()
@@ -123,10 +124,10 @@ func (l *sessionLifecycle) refreshInvalidatedSession(purpose sessionRefresh) {
 func (l *sessionLifecycle) applyInvalidatedSessionRefresh(
 	sessionID string,
 	purpose sessionRefresh,
-	snapshot conversation.SessionSnapshot,
+	snapshot conversation.View,
 	err error,
 ) {
-	if l.state.current.ID != sessionID {
+	if l.state.Info.ID != sessionID {
 		return
 	}
 	if l.state.freshness == sessionStale {
@@ -137,7 +138,7 @@ func (l *sessionLifecycle) applyInvalidatedSessionRefresh(
 		l.failInvalidatedRefresh(err)
 		return
 	}
-	if !purpose.settles() && (l.runs.conversation().Phase() == conversation.Running || l.runs.following()) {
+	if !purpose.settles() && (l.state.running() || l.runs.following()) {
 		l.state.invalidate()
 		return
 	}
@@ -147,37 +148,33 @@ func (l *sessionLifecycle) applyInvalidatedSessionRefresh(
 	}
 	if !purpose.settles() {
 		l.runs.drainQueue()
-	} else if l.runs.conversation().Phase() == conversation.Idle {
+	} else if !l.state.busy() {
 		l.runs.settleObservedRun()
 	}
 }
 
 func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
-	if errors.Is(err, conversation.ErrNotFound) && l.runs.conversation().Phase() == conversation.Idle && !l.runs.following() {
+	if errors.Is(err, conversation.ErrNotFound) && !l.state.busy() && !l.runs.following() {
 		l.state.freshness = sessionMissing
-		l.startSessionInWorkspace(l.state.current.Workspace.Path)
+		l.startSessionInWorkspace(l.state.Workspace.Path)
 		return
 	}
 	l.state.invalidate()
 	warnFailed(l.status, "refresh the session", err)
 }
 
-func (l *sessionLifecycle) installRefreshedSnapshot(snapshot conversation.SessionSnapshot) error {
-	if l.runs.conversation().Phase() == conversation.Running && !l.runs.following() {
-		return l.installSnapshot(snapshot)
-	}
-	if l.state.current.Workspace == snapshot.Session.Workspace && l.runs.conversation().MatchesSnapshot(snapshot) {
-		l.header.SetGoal(snapshot.Goal)
-		if !l.state.current.Equal(snapshot.Session) {
-			l.setActiveSession(snapshot.Session)
-		}
+func (l *sessionLifecycle) installRefreshedSnapshot(view conversation.View) error {
+	// A catalog edit leaves the local page, notices and forms in place.
+	if !l.state.running() && l.state.Info.Key() == view.Info.Key() && l.state.Workspace == view.Workspace &&
+		reflect.DeepEqual(l.state.Items, view.Items) && reflect.DeepEqual(l.state.Requests, view.Requests) {
+		l.adopt(view)
 		return nil
 	}
-	return l.installSnapshot(snapshot)
+	return l.installSnapshot(view)
 }
 
-func (l *sessionLifecycle) sessionReader(sessionID string) func(context.Context) (conversation.SessionSnapshot, error) {
-	return retry.UntilReached(func(ctx context.Context) (conversation.SessionSnapshot, error) {
+func (l *sessionLifecycle) sessionReader(sessionID string) func(context.Context) (conversation.View, error) {
+	return retry.UntilReached(func(ctx context.Context) (conversation.View, error) {
 		return l.runtime.GetSession(ctx, sessionID)
 	})
 }

@@ -1,7 +1,7 @@
-# Professional deliverables
+# Documents
 
 `flame.deliverables` stores editable Office documents and imported PDFs on the
-Runtime host. Open **Deliverables** to create or import a file. Choose a
+Runtime host. Open **Documents** to create or import a file. Choose a
 revision to edit it, review changes, hand a selection to the Agent or export it.
 
 ## Working with revisions
@@ -17,18 +17,21 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 - Creation and import capture the Project from the Run or active Session.
   Project lists filter discovery. A known document ID can still be opened
   directly. Archiving a Project leaves its documents intact.
+- **Copy research reference** identifies the project document and its open
+  revision. For a PDF, choose a preview first to include that rendering. In
+  Project research, a page of the imported material leads to the same preview.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.
 
 ## Supported files
 
-| Format | Create or import | Typical changes |
-| --- | --- | --- |
-| DOCX | Styled paragraphs, lists, tables, images and references | Replace exact runs, insert paragraphs, restyle or remove blocks |
-| XLSX | Typed values, formulas, styles, tables and charts | Set cells, recalculate, export a sheet as CSV |
-| PPTX | Editable text, shapes, tables, images, charts, notes and masters | Move objects, update chart data, insert, duplicate or reorder slides |
-| PDF | Import passive classic-xref files or render Office documents | Rotate or reorder pages and fill supported AcroForm fields |
+| Format | Create or import                                                 | Typical changes                                                      |
+| ------ | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| DOCX   | Styled paragraphs, lists, tables, images and references          | Replace exact runs, insert paragraphs, restyle or remove blocks      |
+| XLSX   | Typed values, formulas, styles, tables and charts                | Set cells, recalculate, export a sheet as CSV                        |
+| PPTX   | Editable text, shapes, tables, images, charts, notes and masters | Move objects, update chart data, insert, duplicate or reorder slides |
+| PDF    | Import passive classic-xref files or render Office documents     | Rotate or reorder pages and fill supported AcroForm fields           |
 
 The [native format handlers](backend/formats) preserve untouched parts on
 supported edits. Admission rejects unsafe relationships, active content and
@@ -64,23 +67,23 @@ It identifies the exact revision, render and original page evidence.
 The managed Node backend bundles its dependencies. Configure absolute paths
 through installation inputs. The `engines` catalog section reports availability.
 
-| Task | Prerequisites |
-| --- | --- |
-| Create, import, inspect, edit or export native bytes | Supported OS confinement |
-| Recalculate a workbook | LibreOffice |
-| Render Office files | LibreOffice and Poppler `pdfinfo` and `pdftoppm` |
-| Render a PDF | Poppler `pdfinfo` and `pdftoppm` |
-| Extract text and recognize scans | Poppler `pdftotext`, Tesseract and `eng.traineddata` |
+| Task                                                 | Prerequisites                                        |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| Create, import, inspect, edit or export native bytes | Supported OS confinement                             |
+| Recalculate a workbook                               | LibreOffice                                          |
+| Render Office files                                  | LibreOffice and Poppler `pdfinfo` and `pdftoppm`     |
+| Render a PDF                                         | Poppler `pdfinfo` and `pdftoppm`                     |
+| Extract text and recognize scans                     | Poppler `pdftotext`, Tesseract and `eng.traineddata` |
 
-| Installation input        | Backend projection              | Value                                                                                        |
-| ------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------- |
-| `office-executable`       | `FLAME_DELIVERABLES_OFFICE`     | Absolute staged `dsoffice` path on macOS; distribution LibreOffice entry point on Linux      |
-| `pdfinfo-executable`      | `FLAME_DELIVERABLES_PDFINFO`    | Absolute Poppler `pdfinfo` path                                                              |
-| `pdftoppm-executable`     | `FLAME_DELIVERABLES_PDFTOPPM`   | Absolute Poppler `pdftoppm` path                                                             |
-| `pdftotext-executable`    | `FLAME_DELIVERABLES_PDFTOTEXT`  | Absolute Poppler `pdftotext` path; optional text extraction                                  |
-| `tesseract-executable`      | `FLAME_DELIVERABLES_TESSERACT` | Absolute Tesseract executable for PDF scan recognition                                        |
-| `tesseract-data-directory`  | `FLAME_DELIVERABLES_TESSDATA`   | Absolute admitted directory containing `eng.traineddata`                                      |
-| `tool-installation-roots` | `FLAME_DELIVERABLES_TOOL_ROOTS` | JSON array of specific read-only installation directories when system roots are insufficient |
+| Installation input         | Backend projection              | Value                                                                                        |
+| -------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------- |
+| `office-executable`        | `FLAME_DELIVERABLES_OFFICE`     | Absolute staged `dsoffice` path on macOS; distribution LibreOffice entry point on Linux      |
+| `pdfinfo-executable`       | `FLAME_DELIVERABLES_PDFINFO`    | Absolute Poppler `pdfinfo` path                                                              |
+| `pdftoppm-executable`      | `FLAME_DELIVERABLES_PDFTOPPM`   | Absolute Poppler `pdftoppm` path                                                             |
+| `pdftotext-executable`     | `FLAME_DELIVERABLES_PDFTOTEXT`  | Absolute Poppler `pdftotext` path; optional text extraction                                  |
+| `tesseract-executable`     | `FLAME_DELIVERABLES_TESSERACT`  | Absolute Tesseract executable for PDF scan recognition                                       |
+| `tesseract-data-directory` | `FLAME_DELIVERABLES_TESSDATA`   | Absolute admitted directory containing `eng.traineddata`                                     |
+| `tool-installation-roots`  | `FLAME_DELIVERABLES_TOOL_ROOTS` | JSON array of specific read-only installation directories when system roots are insufficient |
 
 Each operation verifies the executables it uses. PDF previews do not require
 Office, and workbook recalculation does not require Poppler. Tesseract and its

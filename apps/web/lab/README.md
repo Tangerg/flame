@@ -18,6 +18,22 @@ captured link:
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
+  close a picture with the keyboard. Use `pane=notifications` to check the
+  current permission and preview the chime. Enabling system notifications
+  can request browser permission.
+- `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
+  question, failed runs and project reviews. Open a run and return with Escape.
+  Follow a review into the project and back. Use `&target=run-export` for a direct
+  link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
+- `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
+  split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
+  to open the address from the terminal. Lab cannot start a shell or browser.
+- `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
+  their editors. Open the annual report, change previews, type a page number and
+  return with Escape. The presentation includes a chart and an earlier revision.
+  Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
+  Only reads are recorded. Commands such as creating a document are refused.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the
@@ -61,6 +77,11 @@ captured link:
   threshold must leave **Send review** usable. In `validation` it must
   disable submission until corrected or reset. In `scopes`, check a hidden
   tab's required note and edit each row independently.
+- In `choices`, filter City by `montreal`, tab to Montréal and press Space.
+  Search for `bike cargo` under Transport. Select the result and submit.
+  Check that the captured payload includes both the train and the bike.
+  Try `&locale=de&font-size=17` on a narrow screen. The standalone A2UI
+  page accepts the same eight locale tags as the workspace fixture.
 - In `numbers`, add one and check that submission captures a string.
   Empty input and division by zero must show a dash. Zero and the empty
   count remain visible. Check the larger of two adjacent exact integers.
@@ -75,8 +96,8 @@ captured link:
   The source index still identifies A and the comparison follows the selection.
   Reset to B and verify the same results after reflow. Try `&stream` and a
   narrow viewport with enlarged text. In `teams` inspect the grouped
-  rows. Blue covers 12 hours from indices 0 and 2, Red covers 6 from index
-  1. Change the day count and submit one team. Only the selected team name
+  rows. Blue covers 12 hours from indices 0 and 2, Red covers 6 from index 1.
+  Change the day count and submit one team. Only the selected team name
   and updated hours should be sent.
 - In `samples`, check both endpoints at 18 and a zero at the center. Increase
   the scale to 3 and check the peak, delta and table at 27, +18 and 27.
@@ -122,7 +143,10 @@ captured link:
 - In `budget` edit monthly costs and durations, add an item and compare
   each share with the weighted total. Set all costs to zero and check for
   missing percentages. Check the top two monthly costs. Try moving a row during an
-  unfinished number edit. In `tasks` edit two labels to match, tick one,
+  unfinished number edit. Enter 40 months, try removing the item, return to
+  the field and press Escape. Both errors clear and focus stays in the field.
+  After deletion, Tab should enter the remaining list or reach Add item.
+  In `tasks` edit two labels to match, tick one,
   reorder, remove it, add another, filter the summaries and reset.
   Keep the edited record and focus distinct across changes in both themes.
   The `invalid`, `invalid-list`, `invalid-keys`, `invalid-action`, `invalid-template`,
@@ -225,10 +249,10 @@ release. Stop its workers and remove the disposable profile and app afterward.
 
 ## Design comparisons
 
-| Inspect | Lab example | Production owner |
-| --- | --- | --- |
-| Separate selection from commands | Foundation `select` and `dropdown` | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx) |
-| Read or open a record | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx) |
-| Confirm changes and return focus | Foundation `modal` | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
-| Handle waiting input and streaming changes | Agent `question` and `long-content` fixtures | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx) |
-| Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports` | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md) |
+| Inspect                                          | Lab example                                          | Production owner                                                                                                                                |
+| ------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Separate selection from commands                 | Foundation `select` and `dropdown`                   | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                     |
+| Read or open a record                            | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                              |
+| Confirm changes and return focus                 | Foundation `modal`                                   | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
+| Handle waiting input and streaming changes       | Agent `question` and `long-content` fixtures         | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx)                                                                        |
+| Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports`     | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                         |

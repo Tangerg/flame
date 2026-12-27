@@ -47,9 +47,9 @@ func (s *steerDesk) steerRun(instruction string) error {
 	if strings.TrimSpace(instruction) == "" {
 		return errors.New("/steer needs a non-empty instruction")
 	}
-	session, observed := s.session.current, s.runs.conversation()
+	session, observed := s.session.Session(), s.runs.session
 	target := authoring.SteerTarget{
-		SessionID: session.ID, HistoryID: session.HistoryID, RunID: observed.RunID(), Condition: observed.SteerCondition(),
+		SessionID: session.ID, HistoryID: session.HistoryID, RunID: observed.runID(), Condition: observed.steerCondition(),
 	}
 	if target.Condition == "" {
 		return errors.New("nothing is running")
@@ -107,7 +107,7 @@ func (s *steerDesk) send(steer workbench.PendingSteer, source authoring.Message)
 
 // deliverSaved goes on with a message that an earlier visit left on its way.
 func (s *steerDesk) deliverSaved() {
-	if steer, found := s.workbench.PendingSteer(s.session.current.ID); found && !s.tasks.operations.Active(steerRunOperation) {
+	if steer, found := s.workbench.PendingSteer(s.session.Info.ID); found && !s.tasks.operations.Active(steerRunOperation) {
 		s.deliver(steer, runworkflow.ResumeSteer)
 	}
 }
@@ -162,22 +162,22 @@ func (s *steerDesk) acknowledge(steer unreadSteer) {
 
 // stopped reports that the user ended the Run, so its messages end with it.
 func (s *steerDesk) stopped(runID string) bool {
-	current, found := s.runs.conversation().CurrentRun()
-	return found && current.ID == runID && (s.runs.stopping() || current.Outcome.Kind == runoutcome.Canceled)
+	current, found := s.runs.session.currentRun()
+	return found && current.ID == runID && (s.runs.stopping() || conversation.OutcomeOf(current).Kind == runoutcome.Canceled)
 }
 
 // follow decides every message that the snapshot shows, and asks for the fate
 // of one that it does not.
-func (s *steerDesk) follow(snapshot conversation.SessionSnapshot) {
+func (s *steerDesk) follow(snapshot conversation.View) {
 	var shown, missing []unreadSteer
 	var deliveries []protocol.Delivery
 	for _, steer := range s.accepted() {
-		at := slices.IndexFunc(snapshot.Deliveries, func(delivery protocol.Delivery) bool { return delivery.UserItemID == steer.userItemID })
-		if at < 0 {
+		delivery, ok := snapshot.Delivery(steer.userItemID)
+		if !ok {
 			missing = append(missing, steer)
 			continue
 		}
-		shown, deliveries = append(shown, steer), append(deliveries, snapshot.Deliveries[at])
+		shown, deliveries = append(shown, steer), append(deliveries, delivery)
 	}
 	s.decide(shown, deliveries)
 	s.resolve(missing)
@@ -295,7 +295,7 @@ func (s *steerDesk) forget(steer unreadSteer) {
 func (s *steerDesk) accepted() []unreadSteer {
 	var steers []unreadSteer
 	for _, steer := range s.unread {
-		if steer.key == s.session.current.Key() && steer.userItemID != "" {
+		if steer.key == s.session.Info.Key() && steer.userItemID != "" {
 			steers = append(steers, steer)
 		}
 	}
@@ -305,7 +305,7 @@ func (s *steerDesk) accepted() []unreadSteer {
 func (s *steerDesk) present() {
 	var messages []authoring.Message
 	for _, steer := range s.unread {
-		if steer.key == s.session.current.Key() {
+		if steer.key == s.session.Info.Key() {
 			messages = append(messages, steer.message)
 		}
 	}

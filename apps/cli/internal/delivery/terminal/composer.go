@@ -356,12 +356,12 @@ func (c *promptComposer) scheduleDraftPersistence() {
 	}
 	c.drafts.schedule(c.after, func() (string, workbench.Draft, error) {
 		draft, err := c.unsentDraft()
-		return c.session.current.ID, draft, err
+		return c.session.Info.ID, draft, err
 	}, func(err error) { c.report(workbenchDraft, err) })
 }
 
 func (c *promptComposer) saveDraft(draft workbench.Draft) error {
-	sessionID := c.session.current.ID
+	sessionID := c.session.Info.ID
 	return c.commitAuthoring(func() error {
 		if sessionID == "" {
 			return nil

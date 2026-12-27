@@ -217,12 +217,12 @@ func (r *runs) drainQueue() bool {
 	if r.link.terminalClosed() {
 		return false
 	}
-	id := r.session.current.ID
+	id := r.session.Info.ID
 	if r.queue.Sending(id) && (r.runAdmissionBlocked() || r.execution.opening == nil ||
 		r.tasks.operations.Active(pendingRunRecoveryOperation) || !r.closeStart(r.execution.opening.Prompt)) {
 		return false
 	}
-	if !r.nextPromptDue() || r.runAdmissionBlocked() || r.session.current.Held() ||
+	if !r.nextPromptDue() || r.runAdmissionBlocked() || r.session.Session().Held() ||
 		r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
 	}
@@ -236,7 +236,7 @@ func (r *runs) drainQueue() bool {
 		r.syncQueue()
 		return false
 	}
-	r.execution.advanceQueue()
+	r.advanceQueue()
 	return true
 }
 
@@ -249,8 +249,8 @@ func (r *runs) nextPlace() workbench.QueuePlace {
 }
 
 func (r *runs) nextPromptDue() bool {
-	next, waiting := r.queue.View(r.session.current.ID).Next()
-	latest, _ := r.conversation().CurrentRun()
+	next, waiting := r.queue.View(r.session.Info.ID).Next()
+	latest, _ := r.session.currentRun()
 	return waiting && r.execution.queue.due(next, latest)
 }
 
@@ -268,7 +268,7 @@ func (r *runs) occupied() bool {
 	if r.stopping() {
 		return false
 	}
-	return r.queue.Sending(r.session.current.ID) || r.blocksAdmission()
+	return r.queue.Sending(r.session.Info.ID) || r.blocksAdmission()
 }
 
 // closeStart ends a prompt whose Run exists. It tries again as long as the
@@ -287,7 +287,7 @@ func (r *runs) closeStart(prompt authoring.PromptID) bool {
 }
 
 func (r *runs) settleStart(prompt authoring.PromptID) error {
-	settled, err := r.queue.Settle(r.session.current.ID, prompt)
+	settled, err := r.queue.Settle(r.session.Info.ID, prompt)
 	if err == nil {
 		r.releaseObservedOpening()
 	}
@@ -295,7 +295,7 @@ func (r *runs) settleStart(prompt authoring.PromptID) error {
 }
 
 func (r *runs) retirePrompt(prompt authoring.PromptID) error {
-	return r.presentRetired(r.queue.Retire(r.session.current.ID, prompt))
+	return r.presentRetired(r.queue.Retire(r.session.Info.ID, prompt))
 }
 
 func (r *runs) presentRetired(retired bool, err error) error {
@@ -318,7 +318,7 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 	if r.tasks.operations.Active(slot) {
 		return
 	}
-	sessionID := r.session.current.ID
+	sessionID := r.session.Info.ID
 	r.tasks.operations.GoSessionSettlement(slot, func(ctx context.Context, lease *operationLease) {
 		for failures := 1; ; failures++ {
 			if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
@@ -326,7 +326,7 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 			}
 			completed := false
 			if err := r.tasks.deliver(ctx, func() {
-				if !r.tasks.operations.Current(lease) || r.link.terminalClosed() || r.session.current.ID != sessionID {
+				if !r.tasks.operations.Current(lease) || r.link.terminalClosed() || r.session.Info.ID != sessionID {
 					return
 				}
 				if settle() != nil || !r.tasks.operations.Release(lease) {
@@ -356,7 +356,7 @@ func (r *runs) finishAuthoringSettlementRecovery() {
 	if r.runAdmissionBlocked() || r.drainQueue() {
 		return
 	}
-	if r.execution.conversation.Outcome().Kind != "" {
+	if r.session.outcome().Kind != "" {
 		r.settleCurrentRunStatus()
 		r.syncAnimation()
 	}
@@ -369,7 +369,7 @@ func (r *runs) queueSendBlocked() error {
 	if r.session.freshness == sessionMissing {
 		return errSessionRequiredForPrompt
 	}
-	if r.session.current.Held() {
+	if r.session.Session().Held() {
 		return conversation.ErrSessionHeld
 	}
 	return nil

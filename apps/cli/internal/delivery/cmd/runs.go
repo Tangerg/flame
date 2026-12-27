@@ -90,9 +90,6 @@ func (r *runsListFlags) execute(cmd *cobra.Command, provider runtimeProvider) er
 	if err != nil {
 		return err
 	}
-	if err := page.Validate(); err != nil {
-		return fmt.Errorf("list runs: %w", err)
-	}
 	if r.asJSON {
 		return writeRunPageJSON(cmd.OutOrStdout(), page)
 	}
@@ -105,9 +102,9 @@ func (r *runsListFlags) execute(cmd *cobra.Command, provider runtimeProvider) er
 	return err
 }
 
-func writeRunList(cmd *cobra.Command, page conversation.RunPage) error {
+func writeRunList(cmd *cobra.Command, page protocol.Page[protocol.Run]) error {
 	writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-	for _, run := range page.Items {
+	for _, run := range page.Data {
 		if _, err := fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\n",
 			run.ID, runScope(run), run.Status, runModel(run), run.SessionID,
 		); err != nil {
@@ -280,11 +277,11 @@ func completeFirstRunArgument(provider runtimeProvider) cobra.CompletionFunc {
 		page, err := runtime.ListRuns(cmd.Context(), conversation.RunQuery{
 			IncludeDescendants: runtime.SupportsFeature(protocol.FeatureChildRuns), PageSize: conversation.MaximumPageSize(),
 		})
-		if err != nil || page.Validate() != nil {
+		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
-		items := make([]string, 0, len(page.Items))
-		for _, run := range page.Items {
+		items := make([]string, 0, len(page.Data))
+		for _, run := range page.Data {
 			items = append(items, fmt.Sprintf("%s\t%s · %s · %s", run.ID, runScope(run), run.Status, runModel(run)))
 		}
 		return filterCompletionPrefix(items, toComplete), cobra.ShellCompDirectiveNoFileComp
@@ -302,16 +299,16 @@ func filterCompletionPrefix(items []string, prefix string) []string {
 	return filtered
 }
 
-func runScope(run conversation.Run) string {
-	if run.Lineage.IsRoot() {
+func runScope(run protocol.Run) string {
+	if run.ParentRunID == "" {
 		return "root"
 	}
-	return "child of " + run.Lineage.ParentRunID()
+	return "child of " + run.ParentRunID
 }
 
-func runModel(run conversation.Run) string {
-	if run.Provider == "" {
+func runModel(run protocol.Run) string {
+	if run.Model.Provider == "" {
 		return "-"
 	}
-	return run.Provider + "/" + run.Model
+	return run.Model.Provider + "/" + run.Model.Model
 }

@@ -10,7 +10,7 @@ import (
 )
 
 func (r *runs) followRecoveredSession() {
-	sessionID := r.session.current.ID
+	sessionID := r.session.Info.ID
 	r.startFollowing(func(ctx context.Context, lease *operationLease) {
 		streamFollower{runs: r, ctx: ctx, lease: lease, sessionID: sessionID}.follow()
 	})
@@ -60,14 +60,14 @@ func (s streamFollower) end(apply func() error) {
 // The terminal tracks the selected session, including work admitted by another
 // client before our own acknowledgement reached the UI.
 func (s streamFollower) follow() {
-	var committed *conversation.SessionSnapshot
+	attached := false
 	follow := runworkflow.Follow{Source: s.runs.runtime, SessionID: s.sessionID}
 	follow.Reconnecting = func(int) {
 		_ = s.runs.tasks.deliver(s.ctx, func() {
 			if !s.current() {
 				return
 			}
-			committed = nil
+			attached = false
 			if !s.runs.stopUnconfirmed() {
 				s.runs.status.active("reconnecting")
 			}
@@ -84,24 +84,24 @@ func (s streamFollower) follow() {
 			switch {
 			case update.Snapshot != nil:
 				var previews *transcriptView
-				if committed != nil && committed.Session.Key() == update.Snapshot.Session.Key() {
+				if attached && s.runs.session.Info.Key() == update.Snapshot.Info.Key() {
 					previews = s.runs.transcript()
 				}
-				committed = update.Snapshot
-				applyErr = s.runs.sessions.reconcileRunSnapshot(*committed, previews, "")
-			case update.Preview != nil && committed != nil:
+				attached = true
+				applyErr = s.runs.sessions.reconcileRunSnapshot(*update.Snapshot, previews, "")
+			case update.Preview != nil && attached:
 				delta := update.Preview
-				if delta.Channel == protocol.PreviewText && !acceptsTextPreview(*committed, delta.RunID, delta.ItemID) {
+				if delta.Channel == protocol.PreviewText && !acceptsTextPreview(s.runs.session.View, delta.RunID, delta.ItemID) {
 					return
 				}
 				applyErr = s.runs.transcript().preview(*delta)
-				if applyErr == nil && delta.Offset == "0" && s.runs.conversation().Phase() == conversation.Running {
-					active, _ := s.runs.conversation().CurrentRun()
+				if applyErr == nil && delta.Offset == "0" && s.runs.session.running() {
+					active, _ := s.runs.session.currentRun()
 					s.runs.showRunProgress(active)
 				}
-			case update.PreviewEnd != nil && committed != nil:
+			case update.PreviewEnd != nil && attached:
 				if s.runs.transcript().hasPreview(update.PreviewEnd.PreviewID) {
-					applyErr = s.runs.sessions.reconcileRunSnapshot(*committed, s.runs.transcript(), update.PreviewEnd.PreviewID)
+					applyErr = s.runs.sessions.reconcileRunSnapshot(s.runs.session.View, s.runs.transcript(), update.PreviewEnd.PreviewID)
 				}
 			}
 		})

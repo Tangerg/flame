@@ -161,8 +161,8 @@ func TestInteractiveStopOfARunningCommandKeepsTheSession(t *testing.T) {
 	writeTerminalInput(t, session, "run after cancellation\r")
 	waitForVisibleTerminalText(t, session, "run after cancellation", "input received", "complete")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 2 || snapshot.Runs[0].Outcome.Kind != runoutcome.Canceled || snapshot.Runs[1].Outcome.Kind != runoutcome.Completed {
-		t.Fatalf("stopping the command cost the session its next Run: %+v", snapshot.Runs)
+	if len(snapshot.Items.Runs) != 2 || snapshot.Items.Runs[0].Outcome.Kind != runoutcome.Canceled || snapshot.Items.Runs[1].Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("stopping the command cost the session its next Run: %+v", snapshot.Items.Runs)
 	}
 	quitInteractiveSession(t, session)
 }
@@ -388,7 +388,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	}
 	writeTerminalInput(t, session, "d")
 	waitForVisibleTerminalText(t, session, "Discard this log?", "Cancel")
-	sessionID := readPTYSession(t, other).Session.ID
+	sessionID := readPTYSession(t, other).Info.ID
 	shells, err := other.ListSessionShells(t.Context(), sessionID)
 	if err != nil || len(shells) != 1 {
 		t.Fatalf("second client could not find the log: %+v %v", shells, err)
@@ -460,7 +460,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "Start the build watcher")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "[1 shell]")
-	sessionID := readPTYSession(t, connection).Session.ID
+	sessionID := readPTYSession(t, connection).Info.ID
 	shells, err := connection.ListSessionShells(t.Context(), sessionID)
 	if err != nil || len(shells) != 1 || shells[0].State != protocol.ShellRunning {
 		t.Fatalf("running watcher: %+v, %v", shells, err)
@@ -582,7 +582,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	snapshot := readPTYSession(t, connection)
 	list := func() []protocol.Shell {
 		t.Helper()
-		shells, err := connection.ListSessionShells(t.Context(), snapshot.Session.ID)
+		shells, err := connection.ListSessionShells(t.Context(), snapshot.Info.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

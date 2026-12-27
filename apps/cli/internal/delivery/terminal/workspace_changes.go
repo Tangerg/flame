@@ -96,7 +96,7 @@ func (w *workspaceScreens) ShowWorkspaceChanges(path string) {
 
 // followChanges keeps the list current, also while one of its diffs is read.
 func (w *workspaceScreens) followChanges(files []workspace.FileDiff) {
-	if w.changed == w.session.current.Workspace.Path {
+	if w.changed == w.session.Workspace.Path {
 		w.changes.picker.List().SetItems(changeChoices(files))
 	}
 }

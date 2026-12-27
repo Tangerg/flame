@@ -170,16 +170,12 @@ export function RecordPlot({
       {invalid || !hasValue ? (
         table
       ) : (
-        <Disclosure open={expanded} onOpenChange={change}>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("plot.data")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>{table}</Disclosure.Body>
-          </Disclosure.Content>
+        <Disclosure
+          summary={t("plot.data")}
+          open={expanded}
+          onOpenChange={change}
+        >
+          {table}
         </Disclosure>
       )}
     </>

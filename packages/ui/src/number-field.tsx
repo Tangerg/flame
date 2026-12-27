@@ -1,7 +1,11 @@
 import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
 import { Minus, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentPropsWithRef } from "react";
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  type ComponentPropsWithRef,
+} from "react";
 import { composeClassName } from "./class-name";
 import { controlStyles } from "./control.styles";
 import type { InputVariants } from "./field-control.styles";
@@ -68,8 +72,21 @@ export interface NumberFieldProps
     Pick<InputVariants, "variant"> {
   value: number | null;
   onValueChange(value: number | null): void;
+  onInputValueChange?(text: string): void;
   decreaseLabel: string;
   increaseLabel: string;
+}
+
+function NumberInput({
+  onInputValueChange,
+  ...input
+}: ComponentPropsWithRef<"input"> &
+  Pick<NumberFieldProps, "onInputValueChange">) {
+  const report = useEffectEvent((text: string) => onInputValueChange?.(text));
+  useLayoutEffect(() => {
+    report(String(input.value ?? ""));
+  }, [input.value]);
+  return <input {...input} />;
 }
 
 const stepClass =
@@ -94,6 +111,7 @@ export function NumberField({
   max,
   min,
   onValueChange,
+  onInputValueChange,
   required,
   smallStep,
   snapOnStep,
@@ -140,6 +158,11 @@ export function NumberField({
       </BaseNumberField.Decrement>
       <BaseNumberField.Input
         {...props}
+        render={
+          onInputValueChange && (
+            <NumberInput onInputValueChange={onInputValueChange} />
+          )
+        }
         {...stylex.props(field.input, styles.input)}
       />
       <BaseNumberField.Increment

@@ -35,6 +35,9 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 			if item.RunID != runID {
 				return nil, runtimeContractViolation("list items for run %q returned item %q from %q", runID, item.ID, item.RunID)
 			}
+			if err := r.resolveItemBody(ctx, &item); err != nil {
+				return nil, err
+			}
 			block, err := r.projectItem(ctx, item)
 			if err != nil {
 				return nil, runtimeContractViolation("list run items: %v", err)
@@ -164,9 +167,6 @@ func (r *Connection) resolveItemBody(ctx context.Context, item *protocol.Item) e
 }
 
 func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conversation.Block, error) {
-	if err := r.resolveItemBody(ctx, &item); err != nil {
-		return conversation.Block{}, err
-	}
 	body := item.Body
 	b := conversation.Block{EvidenceDigest: item.EvidenceDigest, ID: item.ID, RunID: item.RunID, CreatedAt: item.CreatedAt, Status: conversation.BlockStatusCompleted}
 	switch body.Type {
@@ -196,7 +196,11 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conve
 		b.Kind, b.Tool, b.CreatedAt = conversation.BlockTool, &tool, time.Time{}
 		b.Status = tool.Status.BlockStatus()
 	case protocol.BodyQuestion, protocol.BodyPlanReview:
-		b.Kind, b.Record = conversation.BlockQuestion, new(questionRecord(item))
+		record := questionRecord(item)
+		if err := record.Validate(); err != nil {
+			return conversation.Block{}, fmt.Errorf("project item %s: %w", item.ID, err)
+		}
+		b.Kind, b.Record = conversation.BlockQuestion, &record
 		if item.State == protocol.ItemOpen {
 			b.Status = conversation.BlockStatusRunning
 		}
@@ -206,9 +210,6 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conve
 		b.Kind, b.Title = conversation.BlockNotice, "The agent called a tool that is not available"
 	default:
 		return conversation.Block{}, runtimeContractViolation("unsupported item body %q", body.Type)
-	}
-	if err := b.Validate(); err != nil {
-		return conversation.Block{}, fmt.Errorf("project item %s: %w", item.ID, err)
 	}
 	return b, nil
 }
@@ -242,10 +243,18 @@ func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 				if err != nil {
 					return err
 				}
-				b.Images = append(b.Images, conversation.InlineImage{ID: id, Name: name, MIMEType: ref.MediaType, Data: data})
+				image := conversation.InlineImage{ID: id, Name: name, MIMEType: ref.MediaType, Data: data}
+				if err := image.Validate(); err != nil {
+					return fmt.Errorf("item %s image %d: %w", b.ID, i+1, err)
+				}
+				b.Images = append(b.Images, image)
 			}
 			if b.Kind == conversation.BlockUser {
-				b.Attachments = append(b.Attachments, authoring.Attachment{ID: id, Name: name, MimeType: ref.MediaType, Kind: kind, Size: size})
+				attachment := authoring.Attachment{ID: id, Name: name, MimeType: ref.MediaType, Kind: kind, Size: size}
+				if err := attachment.Validate(); err != nil {
+					return fmt.Errorf("item %s attachment %d: %w", b.ID, i+1, err)
+				}
+				b.Attachments = append(b.Attachments, attachment)
 			} else if part.Kind == protocol.BlockAttachment {
 				notes = append(notes, name)
 			}
@@ -332,7 +341,7 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		tool.Feedback = resolution.Reason
 	}
 	tool.Problem = body.Problem.Clone()
-	return tool, nil
+	return tool, tool.Validate()
 }
 
 const toolSummaryRuneLimit = 120

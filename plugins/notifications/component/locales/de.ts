@@ -1,11 +1,17 @@
 export const de: Record<string, string> = {
   "settings.completionSound": "Abschlusston",
+  "settings.preview": "Probehören",
+  "settings.previewFailed": "Der Ton konnte nicht abgespielt werden.",
+  "settings.readFailed":
+    "Die Benachrichtigungseinstellungen konnten nicht gelesen werden.",
+  "settings.permissionFailed":
+    "Die Berechtigung für Mitteilungen konnte nicht überprüft werden.",
   "settings.background": "Wenn Flame im Hintergrund ist",
   "settings.notifications": "Systembenachrichtigungen",
   "settings.notifications.authorization.default":
-    "Beim Einschalten fragt das System nach der Erlaubnis, Benachrichtigungen zu senden.",
+    "Beim Einschalten fragt Flame nach der Berechtigung für Benachrichtigungen.",
   "settings.notifications.authorization.denied":
-    "Vom System blockiert. Erlaube Flame unter Systemeinstellungen › Mitteilungen.",
+    "Erlaube Benachrichtigungen für Flame in den System- oder Browsereinstellungen.",
   "settings.notifications.authorization.unsupported":
     "Diese Plattform bietet keine Systembenachrichtigungen.",
   "notify.finished.title": "{{product}} ist fertig",

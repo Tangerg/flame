@@ -2,12 +2,10 @@ import { useLayoutEffect, useState } from "react";
 import { useSignalValue } from "@a2ui/react";
 import * as token from "@flame/ui/tokens.stylex";
 import type { ComponentContext, Signal } from "@a2ui/web_core";
-import { Ellipsis } from "@flame/icons/react";
 import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import {
   Button,
-  Dropdown,
-  Icon,
+  MoreMenu,
   RecordHeading,
   useCopy,
   Metadata,
@@ -367,30 +365,24 @@ export function DataTable(
       <RecordHeading
         title={label}
         actions={
-          <Dropdown>
-            <Button aria-label={actions} variant="ghost" isIconOnly size="sm">
-              <Icon glyph={Ellipsis} />
-            </Button>
-            <Dropdown.Popover placement="bottom end" aria-label={actions}>
-              <Dropdown.Menu>
-                <CopyItem
-                  label={t("data.copyTable")}
-                  content={() => markdown(rows)}
-                />
-                {selectedRow && (
-                  <CopyItem
-                    label={t("data.copyRow")}
-                    content={() => markdown([selectedRow])}
-                  />
-                )}
-                {source && (
-                  <Dropdown.Item onClick={source.toggle}>
-                    {t(source.details ? "data.hideSource" : "data.source")}
-                  </Dropdown.Item>
-                )}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+          <MoreMenu label={actions}>
+            <CopyItem
+              label={t("data.copyTable")}
+              content={() => markdown(rows)}
+            />
+            {selectedRow && (
+              <CopyItem
+                label={t("data.copyRow")}
+                content={() => markdown([selectedRow])}
+              />
+            )}
+            {source && (
+              <MoreMenu.Item
+                label={t(source.details ? "data.hideSource" : "data.source")}
+                onClick={source.toggle}
+              />
+            )}
+          </MoreMenu>
         }
       />
       {source?.details}
@@ -487,5 +479,5 @@ function markdownRow(values: string[]) {
 
 function CopyItem({ label, content }: { label: string; content(): string }) {
   const copy = useCopy(content, label);
-  return <Dropdown.Item onClick={() => void copy()}>{label}</Dropdown.Item>;
+  return <MoreMenu.Item label={label} onClick={() => void copy()} />;
 }

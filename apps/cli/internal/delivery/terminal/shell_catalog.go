@@ -113,7 +113,7 @@ func (d *shellCatalog) hints() []keyHint {
 const noShells = "there are no shells in this session"
 
 func (a *app) showShells() {
-	if a.lifecycle.state.current.ID == "" {
+	if a.lifecycle.state.Info.ID == "" {
 		a.status.tell(noShells)
 		return
 	}
@@ -154,7 +154,7 @@ func (d *shellCatalog) display() {
 }
 
 func (a *app) refreshShells() {
-	sessionID := a.lifecycle.state.current.ID
+	sessionID := a.lifecycle.state.Info.ID
 	if sessionID == "" {
 		return
 	}
@@ -162,7 +162,7 @@ func (a *app) refreshShells() {
 	a.tasks.application(shellCatalogOperation, retry.UntilReached(func(ctx context.Context) ([]protocol.Shell, error) {
 		return a.runtime.ListSessionShells(ctx, sessionID)
 	}), func(shells []protocol.Shell, err error) {
-		if a.lifecycle.state.current.ID != sessionID {
+		if a.lifecycle.state.Info.ID != sessionID {
 			return
 		}
 		defer a.confirm.withdrawUnavailable()

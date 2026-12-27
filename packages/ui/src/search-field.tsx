@@ -85,7 +85,7 @@ export function SearchBox({
         <CloseButton
           aria-label={clearLabel}
           tabIndex={-1}
-          disabled={empty}
+          disabled={empty || disabled || input.readOnly}
           onClick={() => {
             onClear?.();
             field.current?.focus();

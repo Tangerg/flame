@@ -10,6 +10,7 @@ import (
 
 	"github.com/dustin/go-humanize"
 
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -23,7 +24,7 @@ type textRenderer struct {
 	planVersion string
 	w           io.Writer
 	err         error
-	scope       outputRunScope
+	rootID      string
 	seen        map[string]struct{}
 	shown       map[string]struct{}
 	settled     bool
@@ -38,19 +39,9 @@ func newTextRenderer(w io.Writer) *textRenderer {
 	}
 }
 
-func (t *textRenderer) Begin(run conversation.Run, _ authoring.RunOptions) error {
-	if t.err != nil {
-		return t.err
-	}
-	if err := run.Validate(); err != nil {
-		t.err = fmt.Errorf("begin text: %w", err)
-		return t.err
-	}
-	if err := t.scope.bind(run); err != nil {
-		t.err = fmt.Errorf("begin text: %w", err)
-		return t.err
-	}
-	return nil
+func (t *textRenderer) Begin(opened runworkflow.Admission, _ authoring.RunOptions) error {
+	t.rootID = opened.RootRunID
+	return t.err
 }
 
 func (t *textRenderer) Close() error {
@@ -58,13 +49,13 @@ func (t *textRenderer) Close() error {
 	return t.err
 }
 
-func (t *textRenderer) finish(b conversation.Block) {
+func (t *textRenderer) finish(b conversation.Block, child bool) {
 	key := conversation.BlockKey(b.RunID, b.ID)
 	if _, seen := t.seen[key]; seen {
 		return
 	}
 	t.seen[key] = struct{}{}
-	t.renderCompletedBlock(b, b.Text)
+	t.renderCompletedBlock(b, b.Text, child)
 }
 
 func (t *textRenderer) Update(update conversation.SessionUpdate) error {
@@ -75,38 +66,30 @@ func (t *textRenderer) Update(update conversation.SessionUpdate) error {
 	if t.err != nil {
 		return t.err
 	}
-	if err := snapshot.Validate(); err != nil {
-		t.err = fmt.Errorf("render text snapshot: %w", err)
-		return t.err
-	}
-	target, err := resolveSnapshotRun(snapshot, t.scope.rootID)
+	target, err := resolveSnapshotRun(snapshot, t.rootID)
 	if err != nil {
 		t.err = fmt.Errorf("render text snapshot: %w", err)
 		return t.err
 	}
-	targetRunID := target.ID
-	if err := t.scope.restore(snapshot, targetRunID); err != nil {
-		t.err = fmt.Errorf("render text snapshot: %w", err)
-		return t.err
-	}
+	roots := snapshot.Roots()
 	for _, block := range conversation.Readable(snapshot.Transcript) {
-		if t.scope.contains(block.RunID) && block.Status != conversation.BlockStatusRunning {
-			t.finish(block)
+		if roots[block.RunID] == t.rootID && block.Status != conversation.BlockStatusRunning {
+			t.finish(block, block.RunID != t.rootID)
 		}
 	}
-	if snapshot.Plan != nil && t.planVersion != snapshot.Plan.Version {
-		t.planVersion = snapshot.Plan.Version
-		t.plan(snapshot.Plan.Steps)
+	if snapshot.Info.Current.Plan != nil && t.planVersion != snapshot.Info.Current.Plan.Version {
+		t.planVersion = snapshot.Info.Current.Plan.Version
+		t.plan(snapshot.Info.Current.Plan.Steps)
 	}
 	if target.Status == protocol.RunStatusWaiting {
 		for _, interrupt := range snapshot.Interrupts {
 			t.showInterrupt(interrupt)
 		}
-		t.showWork(target.Work)
+		t.showWork(target)
 	}
 	if target.Status == protocol.RunStatusFinished && !t.settled {
 		t.blank()
-		t.showWork(target.Work)
+		t.showWork(target)
 		t.settled = true
 	}
 	return t.err
@@ -121,12 +104,12 @@ func (t *textRenderer) showInterrupt(interrupt conversation.Interrupt) {
 	t.interrupted(interrupt)
 }
 
-func (t *textRenderer) renderCompletedBlock(b conversation.Block, text string) {
+func (t *textRenderer) renderCompletedBlock(b conversation.Block, text string, child bool) {
 	switch b.Kind {
 	case conversation.BlockUser:
 		t.userBlock(b, text)
 	case conversation.BlockAssistant:
-		t.proseBlock(b, text)
+		t.proseBlock(b, text, child)
 	case conversation.BlockTool:
 		t.tool(b)
 	case conversation.BlockQuestion:
@@ -150,9 +133,9 @@ func (t *textRenderer) userBlock(block conversation.Block, text string) {
 	}
 }
 
-func (t *textRenderer) proseBlock(block conversation.Block, text string) {
+func (t *textRenderer) proseBlock(block conversation.Block, text string, child bool) {
 	t.blank()
-	if t.scope.isChild(block.RunID) {
+	if child {
 		t.line("subagent · " + block.RunID)
 	}
 	t.write(text)
@@ -299,10 +282,15 @@ func (t *textRenderer) answered(record conversation.QuestionRecord) {
 	}
 }
 
-func (t *textRenderer) showWork(work conversation.Work) {
+func (t *textRenderer) showWork(work protocol.Run) {
+	active, err := conversation.ActiveDuration(work)
+	if err != nil {
+		t.err = err
+		return
+	}
 	summary := format.Usage(work.Usage)
-	if work.ActiveDuration > 0 {
-		summary += "  " + format.Duration(work.ActiveDuration)
+	if active > 0 {
+		summary += "  " + format.Duration(active)
 	}
 	if summary = strings.TrimSpace(summary); summary != "" {
 		t.line(summary)

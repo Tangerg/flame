@@ -55,20 +55,6 @@ export const de: Record<string, string> = {
   "state.canceled": "Abgebrochen",
   "state.lost": "Nicht wiederherstellbar",
   "state.unknown": "Ergebnis unbekannt",
-  "loss.restart":
-    "Die Runtime wurde beendet, während dieser Lauf aktiv war, daher wurde sein Ergebnis nicht gespeichert.",
-  "loss.isolatedWorkspace":
-    "Der isolierte Arbeitsbereich dieses Laufs übersteht keinen Neustart.",
-  "loss.workspaceUnavailable":
-    "Der Arbeitsbereich dieses Laufs ist nicht mehr verfügbar.",
-  "loss.otherBuild":
-    "Dieser Lauf wartete in einem Zustand, den eine andere Runtime-Version geschrieben hat.",
-  "loss.waitingStateUnavailable":
-    "Der Wartezustand dieses Laufs konnte nicht wiederhergestellt werden.",
-  "loss.configurationChanged":
-    "Die Konfiguration dieses Laufs hat sich geändert, während er wartete.",
-  "loss.unresolvedEffects": "Das Ergebnis einer Aktion ist unbekannt.",
-  "loss.unresolvedModelCall": "Die Modellantwort ist unbestätigt.",
   "image.alt": "Erfasstes {{mime}}-Bild",
   "fact.settlement": "Als unbekannt vermerkt",
   "fact.active": "Arbeitszeit",

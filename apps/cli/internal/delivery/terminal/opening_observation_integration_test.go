@@ -184,7 +184,7 @@ func (o *openingObservationFault) ObserveSession(ctx context.Context, request st
 	return stream, err
 }
 
-func (o *openingObservationFault) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
+func (o *openingObservationFault) GetSession(ctx context.Context, id string) (conversation.View, error) {
 	snapshot, err := o.Connection.GetSession(ctx, id)
 	if err == nil && len(snapshot.Interrupts) != 0 {
 		return o.waitingRead.wait(ctx, snapshot)

@@ -14,10 +14,13 @@ write only the chosen preference, and settlement handling reads the current
 records. No second in-memory preference store, synchronization or alternative
 storage decoder is installed.
 
-The settings pane uses the shared record rows. The system notification switch
+The settings pane offers a retry when stored preferences cannot be read.
+The system notification switch
 reflects both the saved preference and the current OS authorization. An explicit
 enable action requests authorization in context. Returning to the window
 refreshes authorization so system settings changes appear in the switch.
+The preview plays the same completion chime once without enabling it or
+sending a notification. It is available when the platform supports Web Audio.
 
 The effect observes the Host's root settlement projection. It stays quiet while
 the document has focus and honors each channel's preference. It checks existing

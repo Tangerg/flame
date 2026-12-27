@@ -21,7 +21,7 @@ const (
 )
 
 func (r *runs) cancel() {
-	id := r.session.current.ID
+	id := r.session.Info.ID
 	steering := r.preparingSteer()
 	if r.tasks.operations.Cancel(inputPreparationOperation) {
 		if prompt := r.queue.View(id).Sending; prompt != nil && !steering {
@@ -29,12 +29,12 @@ func (r *runs) cancel() {
 		}
 		return
 	}
-	if r.stopping() || !r.execution.conversation.Busy() {
+	if r.stopping() || !r.session.busy() {
 		return
 	}
-	if runID := r.execution.cancelTarget(); runID != "" {
+	if runID := r.cancelTarget(); runID != "" {
 		r.prompts.suspend()
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: "canceled by the terminal user"})
+		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: "canceled by the terminal user"})
 		return
 	}
 	start, err := r.queue.StageCancellation(id, r.runtime.NewCommand())
@@ -79,7 +79,7 @@ func (r *runs) takeBack(prompt authoring.PromptID) {
 		err = r.retirePrompt(prompt)
 	}
 	if err != nil {
-		r.queue.ReleasePreparation(r.session.current.ID)
+		r.queue.ReleasePreparation(r.session.Info.ID)
 	}
 	r.syncQueue()
 	r.withdrawPrompt()
@@ -100,7 +100,7 @@ type pendingCancellation struct {
 
 func (r *runs) openingCancellation(start workbench.PendingStart, runID string) pendingCancellation {
 	return pendingCancellation{
-		request:  conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: unconfirmedStartCancellationReason},
+		request:  conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: unconfirmedStartCancellationReason},
 		opening:  start.Prompt.ID,
 		original: start.Cancellation,
 	}
@@ -156,8 +156,8 @@ func (r *runs) handleRuntimeCancellation(
 	if r.link.terminalClosed() || r.execution.pendingCancel != pending || !r.releaseCancellation(pending) {
 		return
 	}
-	current := r.conversation()
-	active, observed := current.CurrentRun()
+	current := r.session
+	active, observed := current.currentRun()
 	if observed && active.ID != pending.request.RunID {
 		return
 	}
@@ -168,7 +168,7 @@ func (r *runs) handleRuntimeCancellation(
 	}
 	r.execution.opening = nil
 	if err != nil {
-		if current.Phase() == conversation.Waiting {
+		if current.waiting() {
 			r.awaitAnswers()
 		} else if observed {
 			r.showRunProgress(active)
@@ -191,7 +191,7 @@ func (r *runs) handleRuntimeCancellation(
 // is lost. It never settles an unconfirmed write in the command journal.
 func (r *runs) releaseCancellation(pending *pendingCancellation) bool {
 	r.execution.pendingCancel = nil
-	if pending.request.SessionKey != r.session.current.Key() {
+	if pending.request.SessionKey != r.session.Info.Key() {
 		return false
 	}
 	if err := r.retireCanceledRuntimeOwnership(pending.request.RunID, pending.opening); err != nil {
@@ -204,7 +204,7 @@ func (r *runs) releaseCancellation(pending *pendingCancellation) bool {
 }
 
 func (r *runs) retireCanceledRuntimeOwnership(runID string, opening authoring.PromptID) error {
-	id := r.session.current.ID
+	id := r.session.Info.ID
 	var err error
 	if answers, found := r.workbench.PendingAnswers(id); found && answers.RunID == runID {
 		err = r.workbench.RetireAnswers(id, answers.ID)

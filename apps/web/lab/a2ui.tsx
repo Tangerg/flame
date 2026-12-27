@@ -33,12 +33,13 @@ import {
   tasks,
   local,
   forms,
+  choices,
   numbers,
   scopes,
 } from "./scenarios/genuiReport";
 import { recordedImageTransport } from "./scenarios/genuiImages";
 import { createLabEnvironment } from "./environment";
-import { failureSelection } from "./selection";
+import { failureSelection, FIXTURE_DEFAULT_LOCALE } from "./selection";
 import { PierreCode } from "@/lib/highlight/PierreCode";
 import { disposeOnHmr } from "@/lib/hmr";
 import "@flame/ui/styles.css";
@@ -115,6 +116,7 @@ const examples: Record<string, string> = {
     'root = Button(name, _, remove("/draft/items", "a"))\n$/draft/items = [{id:"a"}, {id:"a"}]\nname = Text("Delete")',
   local,
   forms,
+  choices,
   numbers,
   scopes,
   stream: local,
@@ -133,7 +135,10 @@ const text =
     : review(scenario === "validation");
 const blockId = "original-block";
 const identity = Object.freeze({});
-const appearance = failureSelection(query, "fixture");
+const appearance = {
+  ...failureSelection(query, "fixture"),
+  locale: query.get("locale") ?? FIXTURE_DEFAULT_LOCALE,
+};
 const environment = await createLabEnvironment(appearance);
 type Arrival = number | "complete" | "incomplete";
 function Document({

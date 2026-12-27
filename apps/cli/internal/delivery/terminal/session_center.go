@@ -142,12 +142,12 @@ func (s *sessionCenterPane) detail(session conversation.Session) string {
 
 func (s *sessionCenterPane) indicator(session conversation.Session) text.Line {
 	dot, style := s.theme.Glyphs.Taken, s.theme.Accent
-	switch session.Status {
+	switch session.Activity {
 	case protocol.SessionStatusWaiting:
 		style = s.theme.Warning
 	case protocol.SessionStatusIdle:
-		style = outcomeStyle(s.theme, session.LastRootOutcome)
-		switch session.LastRootOutcome {
+		style = outcomeStyle(s.theme, session.LastEnding())
+		switch session.LastEnding() {
 		case runoutcome.Failed, runoutcome.Lost:
 			dot = "!"
 		case runoutcome.Canceled, runoutcome.TimedOut, "":
@@ -247,7 +247,9 @@ func underWorkspaces(sessions []conversation.Session) []conversation.Session {
 			if i > 0 {
 				rows = append(rows, conversation.Session{})
 			}
-			rows = append(rows, conversation.Session{Title: displayWorkspace(session.Workspace)})
+			var heading conversation.Session
+			heading.Title = displayWorkspace(session.Workspace)
+			rows = append(rows, heading)
 		}
 		rows = append(rows, session)
 	}
@@ -267,7 +269,7 @@ func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter s
 	case "id":
 		return contains(session.ID)
 	case "m":
-		return contains(session.Provider + "/" + session.Model)
+		return contains(session.DefaultModel().Provider + "/" + session.DefaultModel().Model)
 	}
 	return false
 }
@@ -314,17 +316,17 @@ func (s *sessionCenterPane) hints() []keyHint {
 // standing is what a session means to the user. One whose queue rests waits for
 // them as much as one with a question.
 func (s *sessionCenterPane) standing(session conversation.Session) protocol.SessionStatus {
-	if session.Status == protocol.SessionStatusIdle && s.queueRests(session.ID) {
+	if session.Activity == protocol.SessionStatusIdle && s.queueRests(session.ID) {
 		return protocol.SessionStatusWaiting
 	}
-	return session.Status
+	return session.Activity
 }
 
 func agentState(session conversation.Session) string {
-	if session.Status == protocol.SessionStatusIdle && session.LastRootOutcome != "" {
-		return conversation.Ending(session.LastRootOutcome)
+	if session.Activity == protocol.SessionStatusIdle && session.LastEnding() != "" {
+		return conversation.Ending(session.LastEnding())
 	}
-	return string(session.Status)
+	return string(session.Activity)
 }
 
 // notableState leaves out settled agents, which need no word. The others must

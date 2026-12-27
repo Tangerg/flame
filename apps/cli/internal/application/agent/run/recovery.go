@@ -12,7 +12,7 @@ import (
 
 type Observer interface {
 	ObserveSession(context.Context, string) (conversation.Observation, error)
-	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
+	LoadHistory(context.Context, conversation.View) (conversation.View, error)
 }
 
 type Follow struct {
@@ -25,23 +25,23 @@ type Follow struct {
 
 // A watch only transports state. Its EOF never decides the outcome of a run.
 // Reconnect by replacing the committed baseline, without resending the command.
-func (f Follow) UntilBoundary(ctx context.Context) (conversation.SessionSnapshot, error) {
+func (f Follow) UntilBoundary(ctx context.Context) (conversation.View, error) {
 	failures := 0
 	for {
 		watchCtx, cancel := context.WithCancel(ctx)
 		observed, err := f.Source.ObserveSession(watchCtx, f.SessionID)
 		if err == nil {
-			var last conversation.SessionSnapshot
+			var last conversation.View
 			apply := func(update conversation.SessionUpdate) (bool, error) {
 				done := false
 				if snapshot := update.Snapshot; snapshot != nil {
-					if snapshot.Session.ID != f.SessionID {
+					if snapshot.Info.ID != f.SessionID {
 						return false, errors.New("watch returned another session")
 					}
 					if f.RootRunID != "" {
 						current, ok := snapshot.RunByID(f.RootRunID)
-						if !ok && snapshot.BeforeItems != "" || ok && current.Status != protocol.RunStatusRunning && !snapshot.HasWhole(current) {
-							full, err := f.Source.ReadSessionTranscript(watchCtx, f.SessionID)
+						if !ok && snapshot.Items.NextCursor != "" || ok && current.Status != protocol.RunStatusRunning && !snapshot.HasWhole(current) {
+							full, err := f.Source.LoadHistory(watchCtx, *snapshot)
 							if err != nil {
 								return false, err
 							}
@@ -83,21 +83,21 @@ func (f Follow) UntilBoundary(ctx context.Context) (conversation.SessionSnapshot
 		}
 		cancel()
 		if ctx.Err() != nil {
-			return conversation.SessionSnapshot{}, context.Cause(ctx)
+			return conversation.View{}, context.Cause(ctx)
 		}
 		failures++
 		delay, again, policyErr := retry.ReconnectDelay(failures, err)
 		if policyErr != nil {
-			return conversation.SessionSnapshot{}, policyErr
+			return conversation.View{}, policyErr
 		}
 		if !again {
-			return conversation.SessionSnapshot{}, err
+			return conversation.View{}, err
 		}
 		if f.Reconnecting != nil {
 			f.Reconnecting(failures)
 		}
 		if err := retry.Wait(ctx, delay); err != nil {
-			return conversation.SessionSnapshot{}, err
+			return conversation.View{}, err
 		}
 	}
 }

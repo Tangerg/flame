@@ -54,7 +54,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.inspection.buildChangeList()
 	a.screens.inspection.buildFileList()
 	a.screens.inspection.buildMatchList()
-	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options, header: a.header}
+	a.screens.goals = &goalScreens{screenHost: host, service: a.runtime, options: &a.options}
 	a.screens.modelConfig = &modelConfigScreens{
 		screenHost: host, service: a.runtime, catalog: &a.catalog,
 		current: func() string { return a.displayOptions().Provider }, missing: a.missingProvider,

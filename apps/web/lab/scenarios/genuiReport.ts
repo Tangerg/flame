@@ -296,6 +296,19 @@ send = Button(label, "primary", Event("followup", {message:"Review services", pa
 label = Text("Review services")
 `;
 
+export const choices = `root = Column([delivery, destination, methods, extras, send])
+$/draft/delivery = ["pickup"]
+$/draft/destination = ["lyon"]
+$/draft/methods = ["train"]
+$/draft/extras = ["returns"]
+delivery = ChoicePicker("Delivery", "mutuallyExclusive", [{label:"Pick up",value:"pickup"},{label:"Courier",value:"courier"}], $/draft/delivery, "chips")
+destination = ChoicePicker("City", "mutuallyExclusive", [{label:"Lyon",value:"lyon"},{label:"Montréal",value:"montreal"},{label:"Zürich",value:"zurich"},{label:"Berlin",value:"berlin"}], $/draft/destination, filterable=true)
+methods = ChoicePicker("Transport", "multipleSelection", [{label:"Train",value:"train"},{label:"Cargo bike",value:"bike"},{label:"Express van",value:"van"}], $/draft/methods, filterable=true, ?required($/draft/methods,"Choose a mode of transport."))
+extras = ChoicePicker("Services", "multipleSelection", [{label:"Returns",value:"returns"},{label:"Notify the recipient when the parcel is ready for pickup",value:"notify"},{label:"Insurance",value:"insurance"}], $/draft/extras, "chips", true)
+send = Button(label, "primary", Event("followup", {message:"Review delivery", payload:{delivery:$/draft/delivery, city:$/draft/destination, transport:$/draft/methods, extras:$/draft/extras}}), ?areComponentsValid(["delivery", "destination", "methods", "extras"],"Check delivery options."))
+label = Text("Review delivery")
+`;
+
 export const numbers = `root = Column([units, controls, ratio, total, average, zero, exact, submit])
 $/draft/units = "12"
 $/data/empty = []

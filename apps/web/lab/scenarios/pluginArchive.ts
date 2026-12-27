@@ -4,7 +4,7 @@ import type {
   CatalogEntry,
   ChooseRoleRequest,
   ConfigurePluginRequest,
-  Dependency,
+  Resolved,
   InstallPluginRequest,
   PackageSource,
   PluginBackend,
@@ -518,11 +518,14 @@ export class VisualPlugins {
     });
   }
 
-  async requirements(owner: Source): Promise<{ requirements: Dependency[] }> {
+  async requirements(owner: Source): Promise<Resolved> {
     await this.#load();
     const { contributions } = this.#releases.get(owner.release)!;
     const { requirements } = contributions.find(({ id }) => id === owner.contributionId)!;
     return {
+      bindings: [],
+      ready: true,
+      version: owner.release,
       requirements: requirements.map(({ id }) => ({ id, state: "optionalEmpty", bindings: [] })),
     };
   }

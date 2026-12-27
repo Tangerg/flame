@@ -1,11 +1,14 @@
 export const zh: Record<string, string> = {
   "settings.completionSound": "完成提示音",
+  "settings.preview": "试听",
+  "settings.previewFailed": "无法播放提示音。",
+  "settings.readFailed": "无法读取通知设置。",
+  "settings.permissionFailed": "无法确认通知权限。",
   "settings.background": "Flame 在后台时",
   "settings.notifications": "系统通知",
-  "settings.notifications.authorization.default":
-    "开启时，系统会询问是否允许 Flame 发送通知。",
+  "settings.notifications.authorization.default": "开启时将请求通知权限。",
   "settings.notifications.authorization.denied":
-    "已被系统阻止。请在“系统设置 › 通知”中允许 Flame 后再开启。",
+    "请在系统或浏览器设置中允许 Flame 发送通知。",
   "settings.notifications.authorization.unsupported": "此平台不支持系统通知。",
   "notify.finished.title": "{{product}} 已完成",
   "notify.finished.body": "智能体已完成本轮任务。",

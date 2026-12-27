@@ -161,7 +161,7 @@ func pluginViewUsage(view pluginview.View) string {
 
 func (p *pluginScreens) pluginViewContext() pluginview.Context {
 	zone, _ := timezone.Host()
-	return pluginview.Context{Workspace: p.session.current.Workspace.Path, WorkspaceID: p.session.current.Workspace.ID, TimeZone: zone}
+	return pluginview.Context{Workspace: p.session.Workspace.Path, WorkspaceID: p.session.Workspace.ID, TimeZone: zone}
 }
 
 func (p *pluginScreens) runPluginView(view pluginview.View, argument string) error {

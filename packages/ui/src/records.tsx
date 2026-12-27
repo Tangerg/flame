@@ -20,6 +20,8 @@ import { Icon, type IconGlyph } from "./font-scale";
 import type { Tone } from "./tone";
 import { toneInk } from "./tone-ink";
 
+const narrowTiles = "@container tiles (width < 24rem)";
+
 const styles = stylex.create({
   recordButton: {
     display: "flex",
@@ -243,6 +245,8 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   grid: {
+    containerType: "inline-size",
+    containerName: "tiles",
     display: "grid",
     gridTemplateColumns:
       "repeat(auto-fill,minmax(min(100%,calc(10em + 2 * var(--layout-card-padding))),1fr))",
@@ -259,12 +263,29 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
     textAlign: "center",
   },
+  unframed: {
+    paddingBlock: 0,
+    paddingInline: 0,
+    gridColumn: { default: null, [narrowTiles]: "1 / -1" },
+    gridTemplateColumns: {
+      default: "minmax(0,1fr)",
+      [narrowTiles]: "min(30%,5rem) minmax(0,1fr)",
+    },
+    gridTemplateRows: { default: "auto 1fr", [narrowTiles]: "auto" },
+    textAlign: { default: "center", [narrowTiles]: "start" },
+  },
+  unframedBody: {
+    alignItems: { default: "center", [narrowTiles]: "flex-start" },
+    alignSelf: { default: null, [narrowTiles]: "center" },
+    justifyContent: "space-between",
+  },
   visual: {
     display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
     placeItems: "center",
     minHeight: space.s12,
     color: color.foreground,
-    marginBlockEnd: space.s2,
+    marginBlockEnd: { default: space.s2, [narrowTiles]: 0 },
   },
   tileBody: {
     display: "flex",
@@ -570,11 +591,20 @@ export function TileGrid({
 }
 export function Tile({
   visual,
+  unframed = false,
   children,
   className,
   ...props
-}: ComponentPropsWithRef<"article"> & { visual: ReactNode }) {
-  const styled = stylex.props(CARD_SURFACE.face, styles.tile, type.uiSm);
+}: ComponentPropsWithRef<"article"> & {
+  visual: ReactNode;
+  unframed?: boolean;
+}) {
+  const styled = stylex.props(
+    !unframed && CARD_SURFACE.face,
+    styles.tile,
+    unframed && styles.unframed,
+    type.uiSm,
+  );
   return (
     <article
       {...props}
@@ -583,7 +613,9 @@ export function Tile({
     >
       <div {...stylex.props(styles.visual)}>{visual}</div>
       {/* A tall visual must not make the text and action too tall to reveal. */}
-      <div {...stylex.props(styles.tileBody)}>{children}</div>
+      <div {...stylex.props(styles.tileBody, unframed && styles.unframedBody)}>
+        {children}
+      </div>
     </article>
   );
 }

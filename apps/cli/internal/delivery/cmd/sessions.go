@@ -103,7 +103,7 @@ func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return about("session", args[0], err)
 			}
-			return writeSessionJSON(cmd.OutOrStdout(), updated)
+			return writeSessionJSON(cmd.OutOrStdout(), updated.Session())
 		},
 	}
 	cmd.Flags().StringVar(&version, "defaults-version", "", "Use defaultsVersion from the session listing")
@@ -243,9 +243,6 @@ func newSessionsShowCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return about("session", args[0], err)
 			}
-			if err := snapshot.Validate(); err != nil {
-				return fmt.Errorf("show session: %w", err)
-			}
 			return writeSessionSnapshot(cmd, snapshot, asJSON)
 		},
 	}
@@ -254,11 +251,11 @@ func newSessionsShowCommand(provider runtimeProvider) *cobra.Command {
 	return cmd
 }
 
-func writeSessionSnapshot(cmd *cobra.Command, snapshot conversation.SessionSnapshot, asJSON bool) error {
+func writeSessionSnapshot(cmd *cobra.Command, snapshot conversation.View, asJSON bool) error {
 	if asJSON {
 		return writeSessionSnapshotJSON(cmd.OutOrStdout(), snapshot)
 	}
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s · %s\n", snapshot.Session.Title, sessionWorkspaceLabel(snapshot.Session)); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s · %s\n", snapshot.Info.Title, sessionWorkspaceLabel(snapshot.Session())); err != nil {
 		return err
 	}
 	return writeSessionTranscript(cmd.OutOrStdout(), snapshot)
@@ -339,11 +336,11 @@ func newSessionsAcknowledgeCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return about("session", args[0], err)
 			}
-			held := snapshot.Session
-			if len(held.Unresolved) == 0 {
+			held := snapshot.Session()
+			if len(held.Current.Unresolved) == 0 {
 				return nil
 			}
-			if _, err := fmt.Fprintln(cmd.OutOrStdout(), format.Unresolved(held.Unresolved)); err != nil {
+			if _, err := fmt.Fprintln(cmd.OutOrStdout(), format.Unresolved(held.Current.Unresolved)); err != nil {
 				return err
 			}
 			if !yes {
@@ -397,7 +394,7 @@ func deleteSession(ctx context.Context, runtime Runtime, id string) error {
 	if err != nil {
 		return err
 	}
-	return runtime.DeleteSession(ctx, snapshot.Session.Deletion())
+	return runtime.DeleteSession(ctx, snapshot.Session().Deletion())
 }
 
 func completeFirstSessionArgument(provider runtimeProvider) cobra.CompletionFunc {

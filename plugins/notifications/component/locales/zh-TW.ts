@@ -1,11 +1,14 @@
 export const zhTW: Record<string, string> = {
   "settings.completionSound": "完成提示音",
+  "settings.preview": "試聽",
+  "settings.previewFailed": "無法播放提示音。",
+  "settings.readFailed": "無法讀取通知設定。",
+  "settings.permissionFailed": "無法確認通知權限。",
   "settings.background": "Flame 在背景時",
   "settings.notifications": "系統通知",
-  "settings.notifications.authorization.default":
-    "開啟時，系統會詢問是否允許 Flame 傳送通知。",
+  "settings.notifications.authorization.default": "開啟時會要求通知權限。",
   "settings.notifications.authorization.denied":
-    "已被系統阻擋。請在「系統設定 › 通知」中允許 Flame 後再開啟。",
+    "請在系統或瀏覽器設定中允許 Flame 傳送通知。",
   "settings.notifications.authorization.unsupported": "此平台不支援系統通知。",
   "notify.finished.title": "{{product}} 已完成",
   "notify.finished.body": "代理已完成本輪任務。",

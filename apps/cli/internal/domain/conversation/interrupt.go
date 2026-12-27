@@ -18,7 +18,6 @@ type Interrupt interface {
 	Validate() error
 	// Accept checks an answer to the request.
 	Accept(Answer) error
-	Clone() Interrupt
 	Equal(Interrupt) bool
 }
 
@@ -82,14 +81,6 @@ func ValidateInterrupts(interrupts []Interrupt) error {
 	return nil
 }
 
-func CloneInterrupts(interrupts []Interrupt) []Interrupt {
-	out := make([]Interrupt, len(interrupts))
-	for i, interrupt := range interrupts {
-		out[i] = interrupt.Clone()
-	}
-	return out
-}
-
 func InterruptsEqual(left, right []Interrupt) bool {
 	return slices.EqualFunc(left, right, Interrupt.Equal)
 }
@@ -138,16 +129,6 @@ func (a Approval) Accept(answer Answer) error {
 	return given.Validate()
 }
 
-func (a Approval) Clone() Interrupt {
-	a.Reasons = slices.Clone(a.Reasons)
-	a.EditablePaths = slices.Clone(a.EditablePaths)
-	a.Remember = slices.Clone(a.Remember)
-	if a.Tool != nil {
-		a.Tool = new(a.Tool.Clone())
-	}
-	return a
-}
-
 func (a Approval) Equal(interrupt Interrupt) bool {
 	other, ok := interrupt.(Approval)
 	return ok && a.ReviewTarget == other.ReviewTarget && a.Title == other.Title && a.Risk == other.Risk &&
@@ -191,11 +172,6 @@ func (q Question) Accept(answer Answer) error {
 	return question.Accept(q.Fields, given.Values)
 }
 
-func (q Question) Clone() Interrupt {
-	q.Fields = question.CloneAll(q.Fields)
-	return q
-}
-
 func (q Question) Equal(interrupt Interrupt) bool {
 	other, ok := interrupt.(Question)
 	return ok && q.ReviewTarget == other.ReviewTarget && slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal)
@@ -218,11 +194,6 @@ func (p PlanReview) Accept(answer Answer) error {
 		return errors.New("plan review requires a plan answer")
 	}
 	return given.Validate()
-}
-
-func (p PlanReview) Clone() Interrupt {
-	p.Plan = *ClonePlan(&p.Plan)
-	return p
 }
 
 func (p PlanReview) Equal(interrupt Interrupt) bool {

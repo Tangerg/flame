@@ -32,7 +32,7 @@ func (m *mcpScreens) openMCPServerForm(mode mcpFormMode, server protocol.MCPServ
 		}
 		flow := newMCPFormFlow(mode, server)
 		flow.programs = programs
-		flow.workspaceID = m.session.current.Workspace.ID
+		flow.workspaceID = m.session.Workspace.ID
 		m.showMCPFormStep(flow)
 	}) {
 		m.warn(mcpOperation.busy().Error())

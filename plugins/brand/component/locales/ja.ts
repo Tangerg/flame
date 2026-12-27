@@ -1,14 +1,15 @@
 export const ja: Record<string, string> = {
-  title: "ブランドアイデンティティ",
   assets: "ブランド素材",
   "mark.title": "メインロゴ",
   "companion.title": "3D キャラクター",
   "plush.title": "ぬいぐるみキャラクター",
   "color.title": "ブランドカラー",
   "color.name": "Flame Orange",
-  downloadPng: "PNG をダウンロード",
-  downloadFailed: "画像を保存できませんでした。もう一度お試しください。",
+  downloadPng: "{{name}}を PNG でダウンロード",
+  downloadFailed: "{{name}}を保存できませんでした。",
   copyHex: "HEX をコピー",
+  preview: "{{name}}をプレビュー",
+  copyRgb: "RGB をコピー",
   "guidelines.title": "使用ガイド",
   "guidelines.shape":
     "元の比率、表情、炎の先端を保ち、周囲に余白を設けてください。",

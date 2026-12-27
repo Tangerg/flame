@@ -8,13 +8,13 @@ import (
 
 // Session updates replace a committed projection or affect only live presentation.
 type SessionUpdate struct {
-	Snapshot   *SessionSnapshot
+	Snapshot   *View
 	Preview    *protocol.PreviewDelta
 	PreviewEnd *protocol.PreviewEnd
 }
 
 type Observation struct {
-	Snapshot SessionSnapshot
+	Snapshot View
 	Updates  iter.Seq2[SessionUpdate, error]
 }
 

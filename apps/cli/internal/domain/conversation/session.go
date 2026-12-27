@@ -3,10 +3,7 @@ package conversation
 import (
 	"errors"
 	"fmt"
-	"reflect"
-	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -17,50 +14,26 @@ import (
 )
 
 type Session struct {
-	Start protocol.Action
-	// Unresolved lists the actions that may have taken effect and that nobody
-	// has checked yet.
-	Unresolved      []protocol.Effect
-	HistoryID       string
-	LastRootID      string
-	ID              string
-	Title           string
-	Status          protocol.SessionStatus
-	LastRootOutcome runoutcome.Kind
-	Provider        string
-	Model           string
-	ReasoningEffort string
-	Workspace       workspace.Workspace
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	// LastActivityAt orders the catalog. A Run moves it and leaves UpdatedAt alone.
-	LastActivityAt       time.Time
-	DefaultsVersion      string
-	DefaultMaxModelCalls int64
-	PreferencesVersion   string
-	Favorite             bool
-	Version              string
+	protocol.SessionInfo
+	Workspace workspace.Workspace
 }
 
-func (s Session) Key() protocol.SessionKey {
-	return protocol.SessionKey{SessionID: s.ID, HistoryID: s.HistoryID}
-}
-
-// Held reports a Session that takes no message until the user has checked its
-// unresolved actions.
 func (s Session) Held() bool {
-	return s.Start.Reason == string(protocol.ErrEffectUnresolved)
+	return s.Current.Start.Reason == string(protocol.ErrEffectUnresolved)
 }
 
-func (s Session) Equal(other Session) bool {
-	return s.Start == other.Start && reflect.DeepEqual(s.Unresolved, other.Unresolved) &&
-		s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
-		s.LastRootOutcome == other.LastRootOutcome &&
-		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
-		s.Workspace == other.Workspace &&
-		s.CreatedAt.Equal(other.CreatedAt) && s.UpdatedAt.Equal(other.UpdatedAt) && s.LastActivityAt.Equal(other.LastActivityAt) &&
-		s.DefaultsVersion == other.DefaultsVersion && s.DefaultMaxModelCalls == other.DefaultMaxModelCalls &&
-		s.PreferencesVersion == other.PreferencesVersion && s.Favorite == other.Favorite && s.Version == other.Version
+func (s Session) DefaultModel() protocol.SessionModel {
+	if s.Defaults.Model == nil {
+		return protocol.SessionModel{}
+	}
+	return *s.Defaults.Model
+}
+
+func (s Session) LastEnding() runoutcome.Kind {
+	if s.LastRootOutcome == nil {
+		return ""
+	}
+	return s.LastRootOutcome.Kind
 }
 
 type ModelRef struct {
@@ -122,298 +95,6 @@ func (s SessionQuery) Normalize() (SessionQuery, error) {
 type SessionPage struct {
 	Items      []Session
 	NextCursor string
-}
-
-type SessionSnapshot struct {
-	Deliveries  []protocol.Delivery
-	Session     Session
-	Transcript  []Block
-	BeforeItems string
-	Runs        []Run
-	Plan        *protocol.Plan
-	Goal        *protocol.Goal
-	Interrupts  []Interrupt
-}
-
-func (s SessionSnapshot) LatestRun() (Run, bool) {
-	for _, run := range slices.Backward(s.Runs) {
-		if run.Lineage.IsRoot() {
-			return run.Clone(), true
-		}
-	}
-	return Run{}, false
-}
-
-func (s SessionSnapshot) ActiveRun() (Run, bool) {
-	for _, run := range slices.Backward(s.Runs) {
-		if run.Lineage.IsRoot() && run.Status != protocol.RunStatusFinished {
-			return run.Clone(), true
-		}
-	}
-	return Run{}, false
-}
-
-func (s SessionSnapshot) RunByID(id string) (Run, bool) {
-	for _, run := range s.Runs {
-		if run.ID == id {
-			return run.Clone(), true
-		}
-	}
-	return Run{}, false
-}
-
-// HasWhole reports whether the transcript begins with a Run or before it.
-func (s SessionSnapshot) HasWhole(run Run) bool {
-	return s.BeforeItems == "" || slices.ContainsFunc(s.Transcript, func(block Block) bool { return block.ID == run.OpeningItemID })
-}
-
-func (s SessionSnapshot) Validate() error {
-	transcript, err := s.validateTranscript()
-	if err != nil {
-		return err
-	}
-	runs, err := s.validateRuns()
-	if err != nil {
-		return err
-	}
-	if err := s.validateReferences(transcript, runs); err != nil {
-		return err
-	}
-	if s.Plan != nil {
-		if err := validatePlan(*s.Plan); err != nil {
-			return fmt.Errorf("session snapshot: %w", err)
-		}
-		if s.Plan.SessionID != s.Session.ID {
-			return fmt.Errorf("session snapshot: plan belongs to session %q, want %q", s.Plan.SessionID, s.Session.ID)
-		}
-	}
-	if s.Goal != nil {
-		if s.Goal.SessionID != s.Session.ID {
-			return fmt.Errorf(
-				"session snapshot: goal belongs to session %q, want %q",
-				s.Goal.SessionID, s.Session.ID,
-			)
-		}
-	}
-	return s.validateLifecycle(transcript, runs)
-}
-
-type snapshotTranscript struct {
-	byIdentity map[string]Block
-	running    []Block
-}
-
-func (s SessionSnapshot) validateTranscript() (snapshotTranscript, error) {
-	indexed := snapshotTranscript{byIdentity: make(map[string]Block, len(s.Transcript))}
-	for i, block := range s.Transcript {
-		if err := block.Validate(); err != nil {
-			return snapshotTranscript{}, fmt.Errorf("session snapshot: transcript block %d: %w", i+1, err)
-		}
-		identity := BlockKey(block.RunID, block.ID)
-		if _, duplicate := indexed.byIdentity[identity]; duplicate {
-			return snapshotTranscript{}, fmt.Errorf("session snapshot: transcript repeats block %q in run %q", block.ID, block.RunID)
-		}
-		indexed.byIdentity[identity] = block
-		if block.Status != BlockStatusRunning {
-			continue
-		}
-		if block.Kind != BlockTool && block.Kind != BlockQuestion {
-			return snapshotTranscript{}, fmt.Errorf("session snapshot: transcript block %d: only a tool call or a question can be durably running", i+1)
-		}
-		indexed.running = append(indexed.running, block)
-	}
-	return indexed, nil
-}
-
-type snapshotRuns struct {
-	byID        map[string]Run
-	position    map[string]int
-	activeIndex int
-}
-
-func (s SessionSnapshot) validateRuns() (snapshotRuns, error) {
-	indexed := snapshotRuns{
-		byID: make(map[string]Run, len(s.Runs)), position: make(map[string]int, len(s.Runs)),
-		activeIndex: -1,
-	}
-	lastRootIndex, err := indexed.index(s.Session.ID, s.Runs)
-	if err != nil {
-		return snapshotRuns{}, err
-	}
-	if indexed.activeIndex >= 0 && indexed.activeIndex != lastRootIndex {
-		return snapshotRuns{}, errors.New("session snapshot: active run is not the latest root run")
-	}
-	if err := indexed.validateChildLineages(s.Runs); err != nil {
-		return snapshotRuns{}, err
-	}
-	return indexed, nil
-}
-
-func (s *snapshotRuns) index(sessionID string, runs []Run) (int, error) {
-	lastRootIndex := -1
-	for i, run := range runs {
-		if err := run.Validate(); err != nil {
-			return -1, fmt.Errorf("session snapshot: run %d: %w", i+1, err)
-		}
-		if run.SessionID != sessionID {
-			return -1, fmt.Errorf("session snapshot: run %s belongs to session %s", run.ID, run.SessionID)
-		}
-		if _, duplicate := s.byID[run.ID]; duplicate {
-			return -1, fmt.Errorf("session snapshot: repeats run %q", run.ID)
-		}
-		s.byID[run.ID] = run
-		s.position[run.ID] = i
-		if !run.Lineage.IsRoot() {
-			continue
-		}
-		lastRootIndex = i
-		if run.Status == protocol.RunStatusFinished {
-			continue
-		}
-		if s.activeIndex >= 0 {
-			return -1, errors.New("session snapshot: more than one root run is active")
-		}
-		s.activeIndex = i
-	}
-	return lastRootIndex, nil
-}
-
-func (s *snapshotRuns) validateChildLineages(runs []Run) error {
-	for i, run := range runs {
-		if run.Lineage.IsRoot() {
-			continue
-		}
-		if err := s.validateChildLineage(run, i); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *snapshotRuns) validateChildLineage(run Run, position int) error {
-	parent, parentExists := s.byID[run.Lineage.ParentRunID()]
-	root, rootExists := s.byID[run.Lineage.RootRunID()]
-	if !parentExists || !rootExists || !root.Lineage.IsRoot() {
-		return fmt.Errorf("session snapshot: child run %s has an incomplete lineage", run.ID)
-	}
-	parentRootID := parent.Lineage.RootRunID()
-	if parent.Lineage.IsRoot() {
-		parentRootID = parent.ID
-	}
-	if parentRootID != run.Lineage.RootRunID() {
-		return fmt.Errorf("session snapshot: child run %s crosses run trees", run.ID)
-	}
-	if s.position[parent.ID] >= position {
-		return fmt.Errorf("session snapshot: child run %s precedes parent %s", run.ID, parent.ID)
-	}
-	if root.Status == protocol.RunStatusFinished && run.Status != protocol.RunStatusFinished {
-		return fmt.Errorf("session snapshot: child run %s outlives finished root %s", run.ID, root.ID)
-	}
-	if root.Status == protocol.RunStatusRunning && run.Status == protocol.RunStatusWaiting {
-		return fmt.Errorf("session snapshot: child run %s is waiting beneath running root %s", run.ID, root.ID)
-	}
-	if root.Status == protocol.RunStatusWaiting && run.Status == protocol.RunStatusRunning {
-		return fmt.Errorf("session snapshot: child run %s is running beneath waiting root %s", run.ID, root.ID)
-	}
-	return nil
-}
-
-func (s SessionSnapshot) validateReferences(transcript snapshotTranscript, runs snapshotRuns) error {
-	for _, block := range s.Transcript {
-		if _, exists := runs.byID[block.RunID]; !exists {
-			return fmt.Errorf("session snapshot: block %s references unknown run %s", block.ID, block.RunID)
-		}
-	}
-	if runs.activeIndex < 0 {
-		return nil
-	}
-	for _, block := range transcript.running {
-		run := runs.byID[block.RunID]
-		rootID := run.Lineage.RootRunID()
-		if run.Lineage.IsRoot() {
-			rootID = run.ID
-		}
-		active := s.Runs[runs.activeIndex]
-		if rootID != active.ID || run.Status == protocol.RunStatusFinished {
-			return fmt.Errorf("session snapshot: running block %s belongs to inactive run %s", block.ID, block.RunID)
-		}
-	}
-	return nil
-}
-
-func (s SessionSnapshot) validateLifecycle(transcript snapshotTranscript, runs snapshotRuns) error {
-	if runs.activeIndex < 0 {
-		return s.validateIdleLifecycle(transcript)
-	}
-	active := s.Runs[runs.activeIndex]
-	switch active.Status {
-	case protocol.RunStatusRunning:
-		if len(s.Interrupts) != 0 {
-			return errors.New("session snapshot: running run carries pending interrupts")
-		}
-	case protocol.RunStatusWaiting:
-		return s.validateWaitingLifecycle(active, transcript, runs)
-	case protocol.RunStatusFinished:
-	}
-	return nil
-}
-
-func (s SessionSnapshot) validateIdleLifecycle(transcript snapshotTranscript) error {
-	if len(transcript.running) != 0 {
-		return errors.New("session snapshot: idle session carries a running transcript block")
-	}
-	if len(s.Interrupts) != 0 {
-		return errors.New("session snapshot: idle session carries pending interrupts")
-	}
-	return nil
-}
-
-func (s SessionSnapshot) validateWaitingLifecycle(active Run, transcript snapshotTranscript, runs snapshotRuns) error {
-	if err := ValidateInterrupts(s.Interrupts); err != nil {
-		return fmt.Errorf("session snapshot: waiting run: %w", err)
-	}
-	for _, interrupt := range s.Interrupts {
-		itemID := interrupt.Target().ItemID
-		runID := interrupt.Target().RunID
-		run, runExists := runs.byID[runID]
-		block, exists := transcript.byIdentity[BlockKey(runID, itemID)]
-		rootID := run.Lineage.RootRunID()
-		if run.Lineage.IsRoot() {
-			rootID = run.ID
-		}
-		if !runExists || rootID != active.ID || run.Status != protocol.RunStatusWaiting {
-			return fmt.Errorf("session snapshot: waiting interrupt references inactive run %s", runID)
-		}
-		if !exists {
-			return fmt.Errorf("session snapshot: waiting interrupt references unknown item %s", itemID)
-		}
-		if err := validateInterruptItem(interrupt, block); err != nil {
-			return fmt.Errorf("session snapshot: waiting run: %w", err)
-		}
-	}
-	return nil
-}
-
-func (c *Conversation) RestoreSnapshot(snapshot SessionSnapshot) error {
-	if err := snapshot.Validate(); err != nil {
-		return err
-	}
-	next := New()
-	next.blocks = make([]Block, len(snapshot.Transcript))
-	for i, block := range snapshot.Transcript {
-		next.blocks[i] = block.Clone()
-	}
-	next.plan = ClonePlan(snapshot.Plan)
-	for _, run := range snapshot.Runs {
-		next.runs[run.ID] = run.Clone()
-		next.runOrder = append(next.runOrder, run.ID)
-	}
-	if latest, ok := snapshot.LatestRun(); ok {
-		next.runID = latest.ID
-	}
-	next.interrupts = CloneInterrupts(snapshot.Interrupts)
-	*c = *next
-	return nil
 }
 
 type UpdateSession struct {

@@ -138,10 +138,10 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if _, given := pending.Decisions(snapshot.Interrupts); !given || pending.RunID != root.ID || pending.ID == saved.ID {
 				t.Fatalf("answers on their way = %+v", pending)
 			}
-			if len(finished.Runs) != 2 || !slices.ContainsFunc(finished.Runs, func(run conversation.Run) bool {
+			if len(finished.Items.Runs) != 2 || !slices.ContainsFunc(finished.Items.Runs, func(run protocol.Run) bool {
 				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Kind == runoutcome.Completed
 			}) {
-				t.Fatalf("resumed tree = %+v", finished.Runs)
+				t.Fatalf("resumed tree = %+v", finished.Items.Runs)
 			}
 			store, err := openTestWorkbench(t, stateDirectory)
 			if err != nil {

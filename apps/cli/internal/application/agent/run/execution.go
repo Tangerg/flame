@@ -20,14 +20,14 @@ var ErrViewDetached = errors.New("run observer detached")
 const cancellationTimeout = 5 * time.Second
 
 type Renderer interface {
-	Begin(conversation.Run, authoring.RunOptions) error
+	Begin(Admission, authoring.RunOptions) error
 	Update(conversation.SessionUpdate) error
 	Close() error
 }
 
 type SessionReader interface {
-	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
-	ReadSessionTranscript(context.Context, string) (conversation.SessionSnapshot, error)
+	GetSession(context.Context, string) (conversation.View, error)
+	ReadSessionTranscript(context.Context, string) (conversation.View, error)
 }
 
 type Lifecycle interface {
@@ -116,8 +116,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	}
 	watcher := watchCancellation(ctx, invocation, opened.SessionID, opened.RootRunID)
 	defer func() { runErr = errors.Join(runErr, watcher.Finish()) }()
-	run := conversation.Run{ID: opened.RootRunID, SessionID: opened.SessionID, Lineage: conversation.RootRunLineage()}
-	if beginErr := invocation.Renderer.Begin(run, invocation.Options); beginErr != nil {
+	if beginErr := invocation.Renderer.Begin(opened, invocation.Options); beginErr != nil {
 		return beginErr
 	}
 
@@ -132,7 +131,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 			return conversation.ErrNotFound
 		}
 		if root.Status == protocol.RunStatusFinished {
-			return errorForOutcome(root.Outcome)
+			return errorForOutcome(conversation.OutcomeOf(root))
 		}
 		if cause := context.Cause(ctx); cause != nil {
 			return cause
@@ -205,7 +204,7 @@ func cancelRequestedRun(
 		return err
 	}
 	_, err = invocation.Runtime.CancelRun(cancelCtx, conversation.CancelRun{
-		SessionKey: snapshot.Session.Key(), RunID: runID, Reason: "CLI execution canceled",
+		SessionKey: snapshot.Info.Key(), RunID: runID, Reason: "CLI execution canceled",
 	})
 	if err != nil {
 		return fmt.Errorf("cancel requested run %s: %w", runID, err)

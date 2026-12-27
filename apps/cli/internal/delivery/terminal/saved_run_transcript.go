@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 )
 
-func (a *app) showSavedRunTranscript(run conversation.Run) {
+func (a *app) showSavedRunTranscript(run protocol.Run) {
 	presentation := a.transcript.blockPresentation.passive()
 	width := a.transcript.readerWidth()
 	a.reader.show(&readerQuery{
@@ -28,13 +28,12 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 
 // A saved Run opens the way the conversation showed it. Its arguments, times
 // and complete results stay one key away.
-func savedRunDocument(run conversation.Run, blocks []conversation.Block, presentation blockPresentation, width int) (readerDocument, error) {
+func savedRunDocument(run protocol.Run, blocks []conversation.Block, presentation blockPresentation, width int) (readerDocument, error) {
 	facts := func(last string) string {
-		state := cmp.Or(conversation.Ending(run.Outcome.Kind), string(run.Status))
-		return strings.Join(nonEmptyStrings([]string{state, run.Model, last}), format.Separator)
+		state := cmp.Or(conversation.Ending(conversation.OutcomeOf(run).Kind), string(run.Status))
+		return strings.Join(nonEmptyStrings([]string{state, run.Model.Model, last}), format.Separator)
 	}
-	history := newTranscriptHistory()
-	history.Observe(run)
+	history := transcriptHistory{run.ID: &run}
 	document := readerDocument{
 		Title:  cmp.Or(history.task(run.ID), "Saved run"),
 		Detail: facts(compactRelativeAge(run.CreatedAt)),
@@ -56,7 +55,7 @@ func savedRunDocument(run conversation.Run, blocks []conversation.Block, present
 			document.entries = append(document.entries, entry)
 		}
 	}
-	if outcome := newOutcomeBlock(presentation, run); outcome != nil {
+	if outcome := newOutcomeBlock(presentation, &run); outcome != nil {
 		details.Sections = append(details.Sections, savedRunDetails(outcome, width)...)
 		document.entries = append(document.entries, &transcriptEntry{content: outcome, lead: entryLead{gap: min(1, len(document.entries))}})
 	}

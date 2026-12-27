@@ -22,7 +22,14 @@ import { ACPSessions } from "../../../../plugins/acp/component/component";
 import acpDeclaration from "../../../../plugins/acp/package/io.github.tangerg.flame/declaration.json";
 import { GitHubReviews } from "../../../../plugins/github/component/component";
 import gitHubDeclaration from "../../../../plugins/github/package/io.github.tangerg.flame/declaration.json";
-import { ProjectResearch } from "../../../../plugins/knowledgebase/component/component";
+import {
+  TerminalView,
+  BrowserView,
+} from "../../../../plugins/workspace-console/component/component";
+import consoleDeclaration from "../../../../plugins/workspace-console/package/io.github.tangerg.flame/declaration.json";
+import { Deliverables } from "../../../../plugins/deliverables/component/component";
+import documentsDeclaration from "../../../../plugins/deliverables/package/io.github.tangerg.flame/declaration.json";
+import { ProjectResearch, WorkInbox } from "../../../../plugins/knowledgebase/component/component";
 import researchDeclaration from "../../../../plugins/knowledgebase/package/io.github.tangerg.flame/declaration.json";
 import fileWatchDeclaration from "../../../../plugins/filewatch/package/io.github.tangerg.flame/declaration.json";
 import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/component";
@@ -102,6 +109,8 @@ import {
   VISUAL_MEMORY_BINDING,
   VISUAL_NATIVE_SESSIONS_BINDING,
   VISUAL_PULL_REQUESTS_BINDING,
+  VISUAL_CONSOLE_BINDING,
+  VISUAL_DOCUMENTS_BINDING,
   VISUAL_RESEARCH_BINDING,
   VISUAL_SCHEDULES_BINDING,
   VISUAL_USAGE_REPORTS_BINDING,
@@ -151,6 +160,10 @@ const VIEW_BINDINGS: Readonly<Record<string, Source>> = {
   filewatch: VISUAL_FILE_WATCH_BINDING,
   "github-reviews": VISUAL_PULL_REQUESTS_BINDING,
   "project-research": VISUAL_RESEARCH_BINDING,
+  "work-inbox": VISUAL_RESEARCH_BINDING,
+  terminal: VISUAL_CONSOLE_BINDING,
+  browser: VISUAL_CONSOLE_BINDING,
+  deliverables: VISUAL_DOCUMENTS_BINDING,
   "acp-sessions": VISUAL_NATIVE_SESSIONS_BINDING,
 };
 
@@ -189,6 +202,10 @@ const DOCK_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
   "dock-agent-memory-recorded": viewId("memory"),
   "dock-schedules": viewId("schedules"),
   "dock-schedules-models": viewId("schedules"),
+  "dock-work-inbox": viewId("work-inbox"),
+  "dock-terminal": viewId("terminal"),
+  "dock-browser": viewId("browser"),
+  "dock-documents": viewId("deliverables"),
   "dock-acp": viewId("acp-sessions"),
   "dock-file-watch": viewId("filewatch"),
   "dock-worktrees": viewId("tasks"),
@@ -635,6 +652,10 @@ function workspaceDataPlugin(
         const entry = create(sources);
         lifetime.add(WORKSPACE_VIEW, {
           id: viewId(id),
+          release: {
+            installationId: sources.component.installationId,
+            release: sources.component.release,
+          },
           title: { text: view.title },
           localizedTitles: view.localizedTitles,
           ...workspaceViewDestination({ placement, scope, material: view.material }),
@@ -675,6 +696,10 @@ function workspaceDataPlugin(
       addView(fileWatchDeclaration, "filewatch", () => FileWatch);
       addView(gitHubDeclaration, "github-reviews", () => GitHubReviews);
       addView(researchDeclaration, "project-research", () => ProjectResearch);
+      addView(researchDeclaration, "work-inbox", () => WorkInbox);
+      addView(consoleDeclaration, "terminal", () => TerminalView);
+      addView(consoleDeclaration, "browser", () => BrowserView);
+      addView(documentsDeclaration, "deliverables", () => Deliverables);
       addView(acpDeclaration, "acp-sessions", () => ACPSessions);
       addView(backgroundDeclaration, "background", () => ProjectBackground);
       addView(taskWorktreesDeclaration, "tasks", (sources) =>
@@ -835,6 +860,10 @@ const OPENED_BY_ITS_OWN_STATE = new Set([
   viewId("schedules"),
   viewId("skills"),
   viewId("tasks"),
+  viewId("work-inbox"),
+  viewId("terminal"),
+  viewId("browser"),
+  viewId("deliverables"),
   viewId("filewatch"),
 ]);
 
@@ -934,6 +963,9 @@ export async function installVisualWorkspaceFixture(
     snapshot,
     capabilities,
   );
+
+  // The fixture publishes its own session view, including on the first catalog refresh.
+  visual.agent.projection.store.getState().setSynchronize(VISUAL_SESSION_ID, async () => false);
 
   const dockViewId =
     state === "dock-launcher"

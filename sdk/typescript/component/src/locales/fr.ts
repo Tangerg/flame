@@ -34,6 +34,20 @@ export const fr: Record<string, string> = {
   "common.openSession": "Ouvrir la session",
   "common.sessionMissing": "Cette session n’est plus disponible.",
   "common.untitledSession": "Nouvelle session",
+  "common.loss.restart":
+    "Le Runtime s’est arrêté pendant que cette exécution était active, son résultat n’a donc pas été enregistré.",
+  "common.loss.isolatedWorkspace":
+    "L’espace de travail isolé de cette exécution ne survit pas à un redémarrage.",
+  "common.loss.workspaceUnavailable":
+    "L’espace de travail de cette exécution n’est plus disponible.",
+  "common.loss.otherBuild":
+    "Cette exécution attendait dans un état écrit par une autre version du Runtime.",
+  "common.loss.waitingStateUnavailable":
+    "L’état d’attente de cette exécution n’a pas pu être restauré.",
+  "common.loss.configurationChanged":
+    "La configuration de cette exécution a changé pendant son attente.",
+  "common.loss.unresolvedEffects": "Le résultat d’une action est inconnu.",
+  "common.loss.unresolvedModelCall": "La réponse du modèle reste à confirmer.",
   "common.image.view": "Voir l’image",
   "common.image.close": "Fermer l’aperçu de l’image",
   "common.image.fit": "Ajuster l’image",
