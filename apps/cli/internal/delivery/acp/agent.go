@@ -17,7 +17,7 @@ import (
 
 type Runtime interface {
 	runworkflow.Runtime
-	CreateSession(context.Context, string) (conversation.Session, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	Resolve(context.Context, string) (workspace.Workspace, error)

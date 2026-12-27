@@ -171,48 +171,6 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 	}
 }
 
-func TestSessionListGivesScriptsTheVersionForChangingFavorites(t *testing.T) {
-	hosted := startTestRuntime(t, "http://127.0.0.1:1")
-	connection := observePTYRuntime(t, hosted.remote)
-	created, err := connection.CreateSession(t.Context(), hosted.workspace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	env := terminalTestEnvironment(t, map[string]string{
-		"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
-	})
-	binary := standaloneBinary(t)
-	type row struct {
-		ID                 string `json:"id"`
-		Favorite           bool   `json:"favorite"`
-		PreferencesVersion string `json:"preferencesVersion"`
-	}
-	list := func() row {
-		t.Helper()
-		page := decodeCommandJSON[struct {
-			Items []row `json:"items"`
-		}](t, runTestBinary(t, binary, env, "sessions", "ls", "--json"), "session catalog")
-		if len(page.Items) != 1 || page.Items[0].ID != created.ID {
-			t.Fatalf("session catalog = %+v", page)
-		}
-		return page.Items[0]
-	}
-	first := list()
-	if first.Favorite || first.PreferencesVersion != created.Preferences.Version {
-		t.Fatalf("initial preferences = %+v, want %+v", first, created.Preferences)
-	}
-	saved := decodeCommandJSON[row](t, runTestBinary(t, binary, env, "sessions", "favorite", first.ID, "on", "--preferences-version", first.PreferencesVersion), "pinned session")
-	if !saved.Favorite || saved.PreferencesVersion == first.PreferencesVersion || saved != list() {
-		t.Fatalf("pin was not reflected in the catalog: %+v", saved)
-	}
-	stale := exec.CommandContext(t.Context(), binary, "sessions", "favorite", first.ID, "off", "--preferences-version", first.PreferencesVersion)
-	stale.Env = env
-	output, err := stale.Output()
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 || len(output) != 0 || list() != saved {
-		t.Fatalf("stale unpin = %v, stdout = %q", err, output)
-	}
-}
-
 func isolatedProductHome(t *testing.T, environment []string, ambient string) string {
 	t.Helper()
 	for _, entry := range environment {

@@ -42,6 +42,13 @@ Keep the full opaque value for each edit. A new Session uses the
 Runtime's default workspace when `--workspace` is omitted. `-C` selects the CLI's
 local configuration and the folder that attachments, imports and exports start
 from, in place of the current one.
+
+`sessions rename` prints the ID, version and title committed by that command.
+`sessions fork` prints the new ID. The JSON from `sessions update`,
+`sessions favorite` and `sessions defaults` describes the Session read after
+the change and may include later edits. If that read fails, the CLI reports
+that the change was saved.
+
 Commands, the Workbench and ACP use the same Runtime Protocol client. If the
 endpoint is unavailable, check the service and the selected URL. The CLI
 never starts a Runtime or opens its database.

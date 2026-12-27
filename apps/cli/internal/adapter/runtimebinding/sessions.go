@@ -3,7 +3,6 @@ package runtimebinding
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
@@ -92,31 +91,23 @@ func projectSessionCard(value protocol.SessionCard, bound workspace.Workspace) c
 	return conversation.Session{SessionInfo: protocol.SessionInfo{SessionCard: value}, Workspace: bound}
 }
 
-func (r *Connection) projectSession(ctx context.Context, value protocol.SessionInfo) (conversation.Session, error) {
-	bound, err := r.sessionWorkspace(ctx, value.WorkspaceID)
-	if err != nil {
-		return conversation.Session{}, err
-	}
-	return conversation.Session{SessionInfo: value, Workspace: bound}, nil
-}
-
-func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {
+func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {
 	var request protocol.CreateSessionRequest
 	if workspacePath != "" {
 		resolved, err := r.Resolve(ctx, workspacePath)
 		if err != nil {
-			return conversation.Session{}, err
+			return protocol.Session{}, err
 		}
 		request.WorkspaceID = resolved.ID
 	}
 	created, err := r.submit(ctx, "sessions.create", request, r.client.CreateSession)
 	if err != nil {
-		return conversation.Session{}, err
+		return protocol.Session{}, err
 	}
 	if created == nil || created.ID == "" {
-		return conversation.Session{}, runtimeContractViolation("create session returned no identity")
+		return protocol.Session{}, runtimeContractViolation("create session returned no identity")
 	}
-	return r.projectSession(ctx, *created)
+	return created.Session, nil
 }
 
 func (r *Connection) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
@@ -152,14 +143,6 @@ func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.Se
 	return *saved, nil
 }
 
-func (r *Connection) refreshSession(ctx context.Context, sessionID, change string) (conversation.Session, error) {
-	current, err := r.ReadSessionInfo(ctx, sessionID)
-	if err != nil {
-		return conversation.Session{}, fmt.Errorf("%s saved, refresh session: %w", change, err)
-	}
-	return current, nil
-}
-
 func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (conversation.Session, error) {
 	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID})
 	if err != nil {
@@ -168,16 +151,20 @@ func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (con
 	if current == nil || current.ID != sessionID {
 		return conversation.Session{}, runtimeContractViolation("session lookup did not return %q", sessionID)
 	}
-	return r.projectSession(ctx, *current)
+	bound, err := r.sessionWorkspace(ctx, current.WorkspaceID)
+	if err != nil {
+		return conversation.Session{}, err
+	}
+	return conversation.Session{SessionInfo: *current, Workspace: bound}, nil
 }
 
-func (r *Connection) UpdateSession(ctx context.Context, input conversation.UpdateSession) (conversation.Session, error) {
+func (r *Connection) UpdateSession(ctx context.Context, input conversation.UpdateSession) (protocol.Session, error) {
 	if err := input.Validate(); err != nil {
-		return conversation.Session{}, err
+		return protocol.Session{}, err
 	}
 	if input.Workspace != nil {
 		if err := r.requireFeature(protocol.FeatureRelocate); err != nil {
-			return conversation.Session{}, err
+			return protocol.Session{}, err
 		}
 	}
 	request := protocol.UpdateSessionRequest{
@@ -190,27 +177,30 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 		} else {
 			resolved, err := r.Resolve(ctx, *input.Workspace)
 			if err != nil {
-				return conversation.Session{}, err
+				return protocol.Session{}, err
 			}
 			request.WorkspaceID = protocol.Set(resolved.ID)
 		}
 	}
 	updated, err := r.change(ctx, "sessions.update", input.SessionID, request, r.client.UpdateSession)
-	return r.projectSessionResult(ctx, "update session", input.SessionID, updated, err)
+	if err != nil {
+		return protocol.Session{}, err
+	}
+	return sessionReceipt("update session", input.SessionID, updated)
 }
 
-func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (conversation.Session, error) {
+func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (protocol.Session, error) {
 	return r.fork(ctx, input, nil)
 }
 
-func (r *Connection) ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (conversation.Session, error) {
+func (r *Connection) ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error) {
 	input := conversation.ForkSession{SessionID: source.ID, FromRunID: through, Title: title}
 	return r.fork(ctx, input, &source)
 }
 
-func (r *Connection) fork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (conversation.Session, error) {
+func (r *Connection) fork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Session, error) {
 	if err := input.Validate(); err != nil {
-		return conversation.Session{}, err
+		return protocol.Session{}, err
 	}
 	const method = "history.fork"
 	forked, err := r.carryOut(ctx, journal.Write{Method: method, Action: input}, r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Forked, error) {
@@ -221,9 +211,9 @@ func (r *Connection) fork(ctx context.Context, input conversation.ForkSession, s
 		return r.client.ForkHistory(ctx, protocol.Confirmation{Preview: preview}, options)
 	}, resultOf[protocol.Forked](method)))
 	if err != nil {
-		return conversation.Session{}, err
+		return protocol.Session{}, err
 	}
-	return r.refreshSession(ctx, forked.Session.ID, "fork session")
+	return sessionReceipt("fork session", "", &forked.Session)
 }
 
 func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Preview, error) {
@@ -251,17 +241,14 @@ func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSes
 	return review.Preview, nil
 }
 
-func (r *Connection) projectSessionResult(ctx context.Context, operation, expectedID string, result *protocol.Session, err error) (conversation.Session, error) {
-	if err != nil {
-		return conversation.Session{}, err
+func sessionReceipt(operation, expectedID string, value *protocol.Session) (protocol.Session, error) {
+	if value == nil {
+		return protocol.Session{}, runtimeContractViolation("%s returned nil", operation)
 	}
-	if result == nil {
-		return conversation.Session{}, runtimeContractViolation("%s returned nil", operation)
+	if err := requireIdentity(operation, value.ID, expectedID); err != nil {
+		return protocol.Session{}, err
 	}
-	if err := requireIdentity(operation, result.ID, expectedID); err != nil {
-		return conversation.Session{}, err
-	}
-	return r.refreshSession(ctx, result.ID, operation)
+	return *value, nil
 }
 
 const deleteSession = "sessions.delete"

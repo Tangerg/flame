@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type sessionRoot interface {
@@ -76,7 +77,7 @@ func (l *sessionLifecycle) ForkSession(title string) {
 func (l *sessionLifecycle) forkSession(through, title string) {
 	source := l.state.Info.Session
 	text := wording{doing: "forking the session", done: "forked the session", do: "fork the session"}
-	l.runSessionMutation(sessionChangeText{wording: text}, editSession, func(ctx context.Context) (conversation.Session, error) {
+	l.runSessionMutation(sessionChangeText{wording: text}, editSession, func(ctx context.Context) (protocol.Session, error) {
 		return l.runtime.ForkFromSession(ctx, source, through, title)
 	})
 }

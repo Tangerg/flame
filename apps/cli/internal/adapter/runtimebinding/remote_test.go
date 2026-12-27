@@ -26,6 +26,57 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
+func TestSessionReceiptsSurviveUnavailableSessionAndWorkspaceReads(t *testing.T) {
+	configureIntegrationRuntime(t)
+	workspace := t.TempDir()
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	observer := connectTestRuntime(t, remote.RemoteConfig)
+	var reads atomic.Int32
+	remote.Endpoint = loseReplies(t, remote.Endpoint, func(request *http.Request) bool {
+		switch request.Header.Get("X-Method") {
+		case "sessions.get", "sessions.snapshot", "workspaces.list":
+			reads.Add(1)
+			return true
+		}
+		return false
+	})
+	writer := connectTestRuntime(t, remote.RemoteConfig)
+	ctx := t.Context()
+	created, err := writer.CreateSession(ctx, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := writer.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: created.ID, Version: created.Version, Title: new("Reviewed"),
+	})
+	if err != nil || updated.ID != created.ID || updated.Version == created.Version || updated.Title != "Reviewed" {
+		t.Fatalf("rename receipt = %+v, %v", updated, err)
+	}
+	fork, err := writer.ForkFromSession(ctx, updated, "", "Review copy")
+	if err != nil || fork.ID == updated.ID || fork.Title != "Review copy" {
+		t.Fatalf("fork receipt = %+v, %v", fork, err)
+	}
+	archive, err := observer.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: fork.Key(), Format: protocol.ExportArchive})
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices, err := observer.PreviewImport(ctx, archive, fork.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := writer.ImportSession(ctx, choices.Current)
+	if err != nil || restored.ID != fork.ID || restored.HistoryID == fork.HistoryID {
+		t.Fatalf("restore receipt = %+v, %v", restored, err)
+	}
+	if reads.Load() != 0 {
+		t.Fatalf("session writes requested %d session or workspace reads", reads.Load())
+	}
+	current, err := observer.ReadSessionInfo(ctx, fork.ID)
+	if err != nil || current.Session != restored {
+		t.Fatalf("restored session = %+v, want %+v, err %v", current, restored, err)
+	}
+}
+
 func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	configureIntegrationRuntime(t)
 	workspace := t.TempDir()
@@ -45,7 +96,11 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.DeleteSession(t.Context(), created.Deletion()); err != nil {
+	current, err := connection.ReadSessionInfo(t.Context(), created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := connection.DeleteSession(t.Context(), current.Deletion()); err != nil {
 		t.Fatalf("delete after a lost reply: %v", err)
 	}
 	if deletes.Load() != 1 || lookups.Load() != 1 {

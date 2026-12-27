@@ -48,7 +48,7 @@ func TestTerminalRetiresTheSourceWatchWhenTheForkOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Workspace == source.Workspace {
+	if updated.WorkspaceID == source.WorkspaceID {
 		t.Fatal("Runtime kept the original workspace")
 	}
 	refreshCtx := awaitSessionRead(t, ctx, gotRefresh, "source refresh")
@@ -187,13 +187,17 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	relocated, err := connection.ReadSessionInfo(t.Context(), source.ID)
+	if err != nil || !reflect.DeepEqual(relocated.Session, other) {
+		t.Fatalf("relocated session = %+v, want %+v, err %v", relocated, other, err)
+	}
 	invokeTerminalAction(t, host, "/relocate "+t.TempDir())
 	host.Shows(t, "could not relocate the session:")
 	allowRelocation()
 	host.Shows(t, otherWorkspace)
 	host.Shows(t, "could not relocate the session:")
 	stored, err := connection.GetSession(t.Context(), source.ID)
-	if err != nil || !reflect.DeepEqual(stored.Session(), other) {
+	if err != nil || !reflect.DeepEqual(stored.Session(), relocated) {
 		t.Fatalf("stale relocation replaced the committed session: %+v, %v", stored.Session(), err)
 	}
 	invokeTerminalAction(t, host, "/model")
@@ -219,7 +223,6 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	if err != nil || committed.Info.Title != title || committed.Info.Version != other.Version || !reflect.DeepEqual(committed.Info.Defaults, defaults) {
 		t.Fatalf("independent model defaults lost the new metadata: %+v, %v", committed.Session(), err)
 	}
-	other = committed.Session()
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused the model selection")
 	}
@@ -228,7 +231,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	host.Shows(t, title)
 	host.Shows(t, "could not change the model:")
 	stored, err = connection.GetSession(t.Context(), source.ID)
-	if err != nil || !reflect.DeepEqual(stored.Session(), other) {
+	if err != nil || !reflect.DeepEqual(stored.Session(), committed.Session()) {
 		t.Fatalf("stale terminal edits replaced the committed session: %+v, %v", stored.Session(), err)
 	}
 
@@ -353,7 +356,11 @@ func connectTerminal(t *testing.T, remote runtimeclient.RemoteConfig, workspace 
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := connection.CreateSession(t.Context(), workspace)
+	created, err := connection.CreateSession(t.Context(), workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := connection.ReadSessionInfo(t.Context(), created.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

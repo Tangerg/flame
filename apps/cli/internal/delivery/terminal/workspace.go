@@ -218,11 +218,11 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 	}
 	target := l.state.Session()
 	text := wording{doing: "relocating the session", done: "relocated the session", do: "relocate the session"}
-	l.runSessionChange(text, editSession, func(ctx context.Context) (conversation.Session, error) {
+	l.runSessionChange(text, editSession, func(ctx context.Context) (protocol.Session, error) {
 		return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: target.ID, Version: target.Version, Workspace: &path,
 		})
-	}, func(conversation.Session) error {
+	}, func(protocol.Session) error {
 		l.status.tell(text.done)
 		return nil
 	})
@@ -235,7 +235,7 @@ func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
 	if l.state.missing {
 		text = sessionChangeText{wording: wording{doing: "this session is gone, creating another", done: "created another session", do: create}}
 	}
-	l.runSessionMutation(text, attachSession, func(ctx context.Context) (conversation.Session, error) {
+	l.runSessionMutation(text, attachSession, func(ctx context.Context) (protocol.Session, error) {
 		return l.runtime.CreateSession(ctx, workspace)
 	})
 }

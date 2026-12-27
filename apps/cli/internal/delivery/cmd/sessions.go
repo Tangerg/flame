@@ -155,11 +155,10 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 			if update.Workspace != nil && !runtime.SupportsFeature(protocol.FeatureRelocate) {
 				return fmt.Errorf("runtime capability %q was not negotiated", protocol.FeatureRelocate)
 			}
-			updated, err := runtime.UpdateSession(cmd.Context(), update)
-			if err != nil {
+			if _, err := runtime.UpdateSession(cmd.Context(), update); err != nil {
 				return about("session", args[0], err)
 			}
-			return writeSessionJSON(cmd.OutOrStdout(), updated)
+			return writeSavedSession(cmd, runtime, update.SessionID)
 		},
 	}
 	cmd.Flags().StringVar(&title, titleFlag, "", "Replace the session title")
@@ -341,11 +340,10 @@ func newSessionsAcknowledgeCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			snapshot, err := runtime.GetSession(cmd.Context(), args[0])
+			held, err := runtime.ReadSessionInfo(cmd.Context(), args[0])
 			if err != nil {
 				return about("session", args[0], err)
 			}
-			held := snapshot.Session()
 			if len(held.Current.Unresolved) == 0 {
 				return nil
 			}
@@ -399,11 +397,11 @@ func deleteSession(ctx context.Context, runtime Runtime, id string) error {
 	if err != nil || deleted {
 		return err
 	}
-	snapshot, err := runtime.GetSession(ctx, id)
+	current, err := runtime.ReadSessionInfo(ctx, id)
 	if err != nil {
 		return err
 	}
-	return runtime.DeleteSession(ctx, snapshot.Session().Deletion())
+	return runtime.DeleteSession(ctx, current.Deletion())
 }
 
 func completeFirstSessionArgument(provider runtimeProvider) cobra.CompletionFunc {

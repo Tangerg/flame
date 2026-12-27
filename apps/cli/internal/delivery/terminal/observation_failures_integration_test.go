@@ -141,7 +141,11 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg = sessionNavigationConfig(connection, other)
+	info, err := connection.ReadSessionInfo(t.Context(), other.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg = sessionNavigationConfig(connection, info)
 	cfg.OpenWorkbench = persistentTestWorkbench(directory)
 	second, _, _ := runUIFromConfig(t, cfg)
 	second.Shows(t, "Ask flame")
@@ -267,13 +271,14 @@ func TestTerminalGitFailuresCannotEndRuntimeObservation(t *testing.T) {
 	})
 	host := openSessionNavigationTerminal(t, connection, source)
 	host.Shows(t, "could not read the workspace changes")
+	version := source.Version
 	rename := func(title string) {
 		t.Helper()
-		next, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: source.ID, Version: source.Version, Title: &title})
+		next, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: source.ID, Version: version, Title: &title})
 		if err != nil {
 			t.Fatal(err)
 		}
-		source = next
+		version = next.Version
 		host.Shows(t, title)
 	}
 	rename("After cold failure")

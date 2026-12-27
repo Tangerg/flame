@@ -80,7 +80,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	create := func(title string) conversation.Session {
+	create := func(title string) protocol.Session {
 		t.Helper()
 		created, err := connection.CreateSession(ctx, "")
 		if err != nil {
@@ -188,7 +188,11 @@ func TestFavoriteUsesTheVersionShownInTheCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitSessionRead(t, ctx, captured, "renamed Session")
-	current := target.Preferences
+	info, err := connection.ReadSessionInfo(ctx, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := info.Preferences
 	for _, pin := range []bool{true, false} {
 		current, err = connection.SetFavorite(ctx, protocol.SetFavoriteRequest{
 			SessionID: target.ID, Preferences: protocol.Preferences{Version: current.Version, Favorite: pin},

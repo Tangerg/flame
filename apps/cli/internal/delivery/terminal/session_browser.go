@@ -139,7 +139,7 @@ func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
 }
 
 func (b *sessionBrowser) renameFromCenter(session conversation.Session, title string, settled func(error)) bool {
-	return b.updateSessionFromCenter(sessionTitleOperation.forTarget(session.ID), func(ctx context.Context) (conversation.Session, error) {
+	return b.updateSessionFromCenter(sessionTitleOperation.forTarget(session.ID), func(ctx context.Context) (protocol.Session, error) {
 		return b.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: session.ID, Title: &title, Version: session.Version,
 		})

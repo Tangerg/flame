@@ -18,7 +18,8 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	destination, err := connection.CreateSession(ctx, t.TempDir())
+	destinationPath := t.TempDir()
+	destination, err := connection.CreateSession(ctx, destinationPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 		t.Fatal(err)
 	}
 	assertUnchanged(reopened)
-	activated, err := reopened.ActivateSession(workbench.SessionActivation{SessionID: destination.ID, WorkspacePath: destination.Workspace.Path})
+	activated, err := reopened.ActivateSession(workbench.SessionActivation{SessionID: destination.ID, WorkspacePath: destinationPath})
 	if err != nil || activated.Rollback == nil || activated.Draft.Text != destinationDraft {
 		t.Fatalf("the next activation = %+v, %v, want the result of the rollback", activated, err)
 	}

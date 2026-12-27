@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var (
@@ -37,13 +37,13 @@ type sessionChangeText struct {
 }
 
 type sessionChangeReceipt struct {
-	session conversation.Session
+	title   string
 	action  string
 	evident bool
 }
 
 func (r sessionChangeReceipt) summary() string {
-	if title := statusLineText(r.session.Title); title != "" {
+	if title := statusLineText(r.title); title != "" {
 		return r.action + format.Separator + title
 	}
 	return r.action
@@ -56,17 +56,17 @@ const (
 	attachSession
 )
 
-func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, kind sessionChangeKind, command func(context.Context) (conversation.Session, error)) {
+func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, kind sessionChangeKind, command func(context.Context) (protocol.Session, error)) {
 	if !l.beginSessionChange(text.do, kind) {
 		return
 	}
-	l.runSessionChangeStep(text.doing, command, func(committed conversation.Session, err error) {
+	l.runSessionChangeStep(text.doing, command, func(committed protocol.Session, err error) {
 		if err != nil {
 			warnFailed(l.status, text.do, err)
 			l.state.change = nil
 			return
 		}
-		receipt := &sessionChangeReceipt{session: committed, action: text.done, evident: text.evident}
+		receipt := &sessionChangeReceipt{title: committed.Title, action: text.done, evident: text.evident}
 		l.state.change.receipt = receipt
 		l.openSession(committed.ID, receipt.summary()+" · opening")
 	})

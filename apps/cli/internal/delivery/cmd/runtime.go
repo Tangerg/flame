@@ -34,12 +34,12 @@ type Runtime interface {
 	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
 	ReadSessionInfo(context.Context, string) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	CreateSession(context.Context, string) (conversation.Session, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
 	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
-	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
+	UpdateSession(context.Context, conversation.UpdateSession) (protocol.Session, error)
+	ForkSession(context.Context, conversation.ForkSession) (protocol.Session, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	SettleDeletion(context.Context, string) (bool, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)

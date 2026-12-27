@@ -93,8 +93,12 @@ Timeline pages, rollback choices and forks use the history key from the
 displayed Session or Run. Capture the fork destination from the same view.
 Only a standalone fork by ID looks up its source, after checking for an
 unanswered command.
-During navigation the previous watch stays available until the new Session
-and its draft have opened.
+
+Create, update, fork and import return the Session from the command receipt.
+Its identity and title describe what committed even if opening it fails or
+a later edit has already arrived. During navigation the previous watch stays
+available until the new Session and its draft have opened. Script commands
+that print the current Session read its metadata separately after the write.
 
 The terminal keeps local state such as an outgoing prompt that has no Run
 yet, a cleared screen and the reading position. Completed Items replace

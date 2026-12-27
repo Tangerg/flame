@@ -1367,7 +1367,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 		t.Fatalf("sessions = %+v, %v", page, err)
 	}
 	for _, item := range page.Items {
-		if item.Workspace.Path != other.Workspace.Path {
+		if item.WorkspaceID != other.WorkspaceID {
 			continue
 		}
 		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
@@ -1619,11 +1619,11 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 3 || !slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
-		return item.ID != other.ID && item.Workspace.Path == other.Workspace.Path
+		return item.ID != other.ID && item.WorkspaceID == other.WorkspaceID
 	}) {
 		t.Fatalf("new workspace agent = %+v, %v", page, err)
 	}
-	current := page.Items[slices.IndexFunc(page.Items, func(item conversation.Session) bool { return item.Workspace.Path != other.Workspace.Path })]
+	current := page.Items[slices.IndexFunc(page.Items, func(item conversation.Session) bool { return item.WorkspaceID != other.WorkspaceID })]
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	writeTerminalInput(t, session, "preserve me\x1c")

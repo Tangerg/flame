@@ -195,12 +195,12 @@ func refusedImport(blockedBy []string) error {
 	return errors.New(strings.Join(reasons, ", "))
 }
 
-func (r *Connection) ImportSession(ctx context.Context, selection journal.RestoreSelection) (conversation.Session, error) {
+func (r *Connection) ImportSession(ctx context.Context, selection journal.RestoreSelection) (protocol.Session, error) {
 	const method = "history.restore"
 	request := protocol.Confirmation{Preview: selection.Preview}
 	result, err := r.carryOut(ctx, journal.Write{Method: method, Action: request, Restore: &selection}, r.command(method, request, r.client.RestoreHistory))
 	if err != nil {
-		return conversation.Session{}, err
+		return protocol.Session{}, err
 	}
-	return r.projectSessionResult(ctx, "import session", selection.SessionID, &result.Session, nil)
+	return sessionReceipt("import session", selection.SessionID, &result.Session)
 }

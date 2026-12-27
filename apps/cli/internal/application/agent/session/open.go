@@ -5,10 +5,11 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type runtime interface {
-	CreateSession(context.Context, string) (conversation.Session, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
 	ObserveSession(context.Context, string) (conversation.Observation, error)
 }
 

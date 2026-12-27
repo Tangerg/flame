@@ -59,12 +59,12 @@ type Runtime interface {
 	ReleaseSessionShell(context.Context, protocol.ReleaseShellRequest) error
 	ReadShellCommand(context.Context, protocol.SessionKey, protocol.Shell) (string, error)
 	ReadRunTranscript(context.Context, protocol.SessionKey, string) ([]conversation.Block, error)
-	CreateSession(context.Context, string) (conversation.Session, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
 	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
-	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (conversation.Session, error)
+	UpdateSession(context.Context, conversation.UpdateSession) (protocol.Session, error)
+	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error)
 	ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error)
 	RollbackSession(conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration]
 	DeleteSession(context.Context, conversation.DeleteSession) error

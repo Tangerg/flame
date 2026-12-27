@@ -153,7 +153,7 @@ func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.C
 		case err != nil:
 			warnFailed(l.status, text.do, err)
 		default:
-			l.state.change.receipt = &sessionChangeReceipt{session: l.state.Session(), action: "rolled back the session", evident: true}
+			l.state.change.receipt = &sessionChangeReceipt{title: l.state.Info.Title, action: "rolled back the session", evident: true}
 			l.openSession(l.state.Info.ID, "opening the rolled back session")
 			return
 		}
