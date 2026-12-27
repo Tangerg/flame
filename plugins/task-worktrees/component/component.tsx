@@ -10,12 +10,14 @@ import {
 import {
   defineComponent,
   failureText,
+  SnapshotStatus,
   type PluginComponentProps,
   type Translate,
   useRuntimeSnapshot,
   useTranslator,
 } from "@flame/component-sdk";
-import { DialogPresence, Notice } from "@flame/ui";
+import { Plus } from "@flame/icons/react";
+import { Button, DialogPresence, Icon, Notice } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
@@ -31,8 +33,12 @@ import {
 } from "./commands";
 import { CreateWorktree, type DraftRefusal, ReleaseWorktree } from "./dialogs";
 import type { HandoffPosition } from "./useHandoff";
-import { type ScopeOption, WorktreeList } from "./WorktreeList";
-import { type Staging, WorktreePage } from "./WorktreePage";
+import {
+  type ScopeOption,
+  WorktreeControls,
+  WorktreeList,
+} from "./WorktreeList";
+import { type Staging, type Visit, WorktreePage } from "./WorktreePage";
 import {
   readWorktrees,
   type WorktreeCatalog,
@@ -63,15 +69,11 @@ interface Bookmark {
 type View =
   | { kind: "list" }
   | { kind: "creating" }
-  | {
+  | (Visit & {
       kind: "worktree";
-      id: string;
-      /** Where a reader who comes back to the pane left this page. */
-      resume?: HandoffPosition;
-      /** What became of the changes the reader staged from this page. */
       outcome?: "staged" | "stale";
       releasing?: boolean;
-    };
+    });
 
 interface Reading {
   scope: string;
@@ -194,12 +196,10 @@ function TaskWorktreePane({
   useLayoutEffect(() => {
     shownView.current = view;
   }, [view]);
-  const list = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [row, setRow] = useState<HTMLButtonElement | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
   const releaseButton = useRef<HTMLElement>(null);
-  const nextFocus = useRef<"page" | "create" | { row: string }>(undefined);
-
   const known = reading.value;
   const home = known?.home;
   const worktrees = known?.scope === scope ? known.result.items : undefined;
@@ -207,25 +207,6 @@ function TaskWorktreePane({
   const openedId = page?.id;
   const resume = page?.resume;
   const opened = worktrees?.find(({ task }) => task.id === openedId);
-  const presenting = opened !== undefined;
-
-  useLayoutEffect(() => {
-    const target = nextFocus.current;
-    if (!target || presenting !== (target === "page")) return;
-    nextFocus.current = undefined;
-    if (target === "page") {
-      heading.current?.focus({ preventScroll: true });
-      return;
-    }
-    const row =
-      target !== "create" &&
-      Array.from(
-        list.current?.querySelectorAll<HTMLButtonElement>("[data-worktree]") ??
-          [],
-      ).find((button) => button.dataset.worktree === target.row);
-    (row || createButton.current)?.focus();
-  }, [presenting, view]);
-
   useEffect(() => {
     commands.restorePending();
   }, [commands]);
@@ -238,16 +219,13 @@ function TaskWorktreePane({
 
   useEffect(() => position(resume), [position, resume]);
 
-  const show = (next: View, focus: typeof nextFocus.current) => {
+  const show = (next: View) => {
     commands.dismiss();
-    nextFocus.current = focus;
     setView(next);
   };
 
-  const closeDialog = () => {
-    commands.dismiss();
-    setView(page ? { ...page, releasing: false } : { kind: "list" });
-  };
+  const closeDialog = () =>
+    show(page ? { ...page, releasing: false } : { kind: "list" });
 
   // The worktree a command answers with can belong to a repository that the
   // list is not showing.
@@ -255,7 +233,7 @@ function TaskWorktreePane({
     const shown = scope === CURRENT_REPOSITORY ? home?.id : scope;
     if (shown !== ALL_REPOSITORIES && shown !== sourceId)
       setScope(sourceId === home?.id ? CURRENT_REPOSITORY : sourceId);
-    show({ kind: "worktree", id, outcome }, "page");
+    show({ kind: "worktree", id, outcome });
   };
 
   const sources = known?.result.sources ?? [];
@@ -298,12 +276,12 @@ function TaskWorktreePane({
     const settled = commands.snapshot();
     if (task) reveal(task, "staged");
     else if (page && settled.phase === "failed" && isStale(settled.error))
-      show({ ...page, outcome: "stale" }, "page");
+      show({ ...page, outcome: "stale" });
   };
 
   const release = async ({ id: taskId, version }: TaskTree) => {
     const released = await commands.release({ taskId, version });
-    if (released && !signal.aborted) show({ kind: "list" }, "create");
+    if (released && !signal.aborted) show({ kind: "list" });
   };
 
   const recover = async () => {
@@ -311,7 +289,7 @@ function TaskWorktreePane({
     const { operation } = command;
     const task = await commands.recover();
     if (!task || signal.aborted) return;
-    if (operation === "release") show({ kind: "list" }, "create");
+    if (operation === "release") show({ kind: "list" });
     else reveal(task, operation === "apply" ? "staged" : undefined);
   };
 
@@ -329,55 +307,90 @@ function TaskWorktreePane({
     <CommandFeedback t={t} command={command} onRecover={() => void recover()} />
   );
 
+  const createAction = (
+    <Button
+      ref={createButton}
+      variant="primary"
+      onClick={() => show({ kind: "creating" })}
+    >
+      <Icon glyph={Plus} size="sm" /> {t("create")}
+    </Button>
+  );
+  const empty = worktrees?.length === 0 && scopes.length === 0;
+
   return (
     <>
-      <div hidden={presenting} ref={list}>
-        <WorktreeList
-          t={t}
-          locale={locale}
-          worktrees={worktrees}
-          reading={reading}
-          emptyReason={
-            scope === CURRENT_REPOSITORY && !home
-              ? t("noCurrentRepository")
-              : undefined
-          }
-          scope={scope}
-          scopes={scopes}
-          onScope={setScope}
-          feedback={view.kind !== "creating" && feedback}
-          createButton={createButton}
-          onCreate={() => {
-            commands.dismiss();
-            setView({ kind: "creating" });
-          }}
-          onOpen={(id) => show({ kind: "worktree", id }, "page")}
-        />
-      </div>
-      {page && opened && (
-        <WorktreePage
-          key={opened.task.id}
-          t={t}
-          context={context}
-          worktree={opened}
-          resume={resume}
-          remember={position}
-          heading={heading}
-          staging={staging}
-          feedback={!page.releasing && feedback}
-          onStage={(handoff) => void stage(handoff)}
-          onRestart={() => {
-            commands.dismiss();
-            setView({ ...page, outcome: undefined });
-          }}
-          onRelease={(opener) => {
-            commands.dismiss();
-            releaseButton.current = opener;
-            setView({ ...page, releasing: true });
-          }}
-          onClose={() => show({ kind: "list" }, { row: opened.task.id })}
-        />
-      )}
+      <WorktreePage
+        t={t}
+        context={context}
+        scope={scope}
+        viewport={viewport}
+        visit={page && { ...page, row: row ?? undefined }}
+        worktree={opened}
+        missing={
+          !!worktrees &&
+          !opened &&
+          !reading.loading &&
+          reading.error === undefined
+        }
+        remember={position}
+        staging={staging}
+        feedback={
+          <>
+            {view.kind !== "creating" && !page?.releasing && feedback}
+            <SnapshotStatus
+              snapshot={{ ...reading, value: worktrees }}
+              failed={t("read.failed")}
+              t={t}
+            />
+          </>
+        }
+        controls={
+          !empty &&
+          (known || reading.error !== undefined) && (
+            <WorktreeControls
+              t={t}
+              scope={scope}
+              scopes={scopes}
+              onScope={setScope}
+              create={createAction}
+            />
+          )
+        }
+        onStage={(handoff) => void stage(handoff)}
+        onRestart={() => {
+          if (page) show({ ...page, outcome: undefined });
+        }}
+        onRelease={(opener) => {
+          if (!page) return;
+          releaseButton.current = opener;
+          show({ ...page, releasing: true });
+        }}
+        onClose={() => show({ kind: "list" })}
+      >
+        {worktrees && (
+          <WorktreeList
+            t={t}
+            locale={locale}
+            worktrees={worktrees}
+            emptyReason={
+              scope === CURRENT_REPOSITORY && !home
+                ? t("noCurrentRepository")
+                : undefined
+            }
+            create={empty && createAction}
+            selected={openedId}
+            selectedRow={setRow}
+            onOpen={(worktree) =>
+              show({
+                kind: "worktree",
+                id: worktree.task.id,
+                name: worktreeTitle(worktree, t),
+              })
+            }
+          />
+        )}
+      </WorktreePage>
       <DialogPresence>
         {view.kind === "creating" && (
           <CreateWorktree
@@ -391,8 +404,11 @@ function TaskWorktreePane({
             locked={locked}
             feedback={feedback}
             refusal={refusal}
-            // The new worktree's page has the focus while the list is hidden.
-            finalFocus={() => !list.current?.hidden && createButton.current}
+            finalFocus={() =>
+              shownView.current.kind === "worktree"
+                ? viewport.current
+                : createButton.current
+            }
             onSubmit={() => void create()}
             onClose={closeDialog}
           />
@@ -404,7 +420,11 @@ function TaskWorktreePane({
             releasing={pending("release")}
             locked={locked}
             feedback={feedback}
-            finalFocus={releaseButton}
+            finalFocus={() =>
+              releaseButton.current?.isConnected
+                ? releaseButton.current
+                : createButton.current
+            }
             onConfirm={() => void release(opened.task)}
             onClose={closeDialog}
           />

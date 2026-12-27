@@ -224,7 +224,10 @@ focus, or the `initialFocus` where its reader goes on. The commands go in
 `RecordActions`, inside whichever part of the record knows them. Put notices
 that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
-record that has several with the `view` of what is `opened`. A panel that
+record that has several with the `view` of what is `opened`. A structured
+`heading` such as `DiffFileHeader` can stand in for the visible title.
+Set `backDisabled` while an operation has to finish on that page. It covers
+the button and Escape together. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 

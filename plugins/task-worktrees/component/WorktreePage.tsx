@@ -1,12 +1,12 @@
 import {
   type ReactNode,
-  type Ref,
+  type RefObject,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
-import { ChevronLeft, Refresh } from "@flame/icons/react";
+import { Refresh } from "@flame/icons/react";
 import {
   Button,
   CodeBlock,
@@ -19,18 +19,18 @@ import {
   type DiffFileSummary,
   Facts,
   Icon,
-  isImeKey,
+  bequeathFocus,
   Metadata,
   Notice,
-  Panel,
+  PanelHeader,
+  RecordPanel,
+  RecordActions,
   PanelSection,
-  PanelTitle,
   RecordMeta,
   Select,
   Toolbar,
   Tooltip,
   useContentVisible,
-  BackButton,
   SkeletonList,
 } from "@flame/ui";
 import type { Handoff, Setup } from "@flame/runtime-client/wire";
@@ -75,80 +75,101 @@ function fileSummary(file: HandoffFile, t: Translate): DiffFileSummary {
   };
 }
 
-export function WorktreePage({
-  t,
-  context,
-  worktree,
-  resume,
-  remember,
-  heading,
-  staging,
-  feedback,
-  onStage,
-  onRestart,
-  onRelease,
-  onClose,
-}: {
-  t: Translate;
-  context: WorktreeContext;
-  worktree: Worktree;
+export interface Visit {
+  id: string;
+  row?: HTMLElement;
+  name?: string;
   resume?: HandoffPosition;
-  remember(position: HandoffPosition | undefined): void;
-  heading: Ref<HTMLHeadingElement>;
+}
+
+interface PageActions {
   staging: Staging;
-  feedback: ReactNode;
   onStage(handoff: Handoff): void;
   onRestart(): void;
   onRelease(opener: HTMLElement): void;
+}
+
+export function WorktreePage({
+  t,
+  context,
+  visit,
+  worktree,
+  missing,
+  remember,
+  viewport,
+  scope,
+  controls,
+  feedback,
+  children,
+  onClose,
+  ...actions
+}: PageActions & {
+  t: Translate;
+  context: WorktreeContext;
+  visit?: Visit;
+  worktree?: Worktree;
+  missing: boolean;
+  remember(position: HandoffPosition | undefined): void;
+  viewport: RefObject<HTMLDivElement | null>;
+  scope: string;
+  controls: ReactNode;
+  feedback: ReactNode;
+  children: ReactNode;
   onClose(): void;
 }) {
   const visible = useContentVisible();
-  const { task, location } = worktree;
-  const title = worktreeTitle(worktree, t);
-  const session = useTaskSession(context, worktree);
-  const changes = useHandoff({ t, context, worktree, resume, remember });
+  const changes = useHandoff({
+    t,
+    context,
+    worktree,
+    resume: visit?.resume,
+    remember,
+  });
   const { accepted } = changes;
   const reading = accepted?.reading;
   const file = accepted?.files.find((item) => item.path === reading?.path);
   const scrollKey = file ?? accepted?.handoff;
-  const viewport = useRef<HTMLDivElement>(null);
   const positioned = useRef<typeof scrollKey>(undefined);
   const fileHeading = useRef<HTMLHeadingElement>(null);
   const fileList = useRef<HTMLElement>(null);
   const pendingFocus = useRef<
     { target: "file" } | { target: "list"; path: string }
   >(undefined);
-  const refresh = () => {
-    onRestart();
-    changes.refresh();
-  };
 
   useLayoutEffect(() => {
     const body = viewport.current;
+    if (!reading) {
+      positioned.current = undefined;
+      pendingFocus.current = undefined;
+      return;
+    }
     if (!visible || !body?.clientHeight || positioned.current === scrollKey)
       return;
     positioned.current = scrollKey;
-    body.scrollTop = reading?.top ?? 0;
     const focus = pendingFocus.current;
     pendingFocus.current = undefined;
-    if (focus?.target === "file")
-      fileHeading.current?.focus({ preventScroll: true });
-    else if (focus?.target === "list" && fileList.current)
+    if (focus?.target === "list" && fileList.current)
       diffFileRow(fileList.current, focus.path)?.focus();
-  }, [visible, scrollKey, reading]);
+    else {
+      body.scrollTop = reading.top;
+      if (focus?.target === "file")
+        fileHeading.current?.focus({ preventScroll: true });
+    }
+  }, [visible, scrollKey, reading, viewport]);
 
   function back() {
-    if (file && reading) {
-      pendingFocus.current = { target: "list", path: file.path };
-      changes.read({ layout: reading.layout, top: 0 });
-    } else {
-      onClose();
-    }
+    if (!file || !reading) return onClose();
+    pendingFocus.current = { target: "list", path: file.path };
+    changes.read({ layout: reading.layout, top: 0 });
   }
 
   return (
-    <Panel
-      label={title}
+    <RecordPanel
+      label={t("title")}
+      header={<PanelHeader title={t("title")} />}
+      controls={controls}
+      view={scope}
+      feedback={feedback}
       bodyViewportRef={viewport}
       bodyScrollKey={scrollKey}
       style={file ? { maxWidth: "none" } : undefined}
@@ -157,239 +178,279 @@ export function WorktreePage({
         if (visible && body?.clientHeight && event.target === body && reading)
           changes.read({ ...reading, top: body.scrollTop });
       }}
-      onKeyDown={(event) => {
-        if (
-          staging === "sending" ||
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        back();
-      }}
-      controls={
-        file && reading ? (
-          <>
+      opened={
+        visit && {
+          id: visit.id,
+          row: visit.row,
+          title:
+            file?.path ??
+            (worktree
+              ? worktreeTitle(worktree, t)
+              : (visit.name ?? t("unnamed", { id: visit.id.slice(0, 7) }))),
+          heading: file && (
             <DiffFileHeader
               ref={fileHeading}
               compact
               file={fileSummary(file, t)}
             />
-            <Toolbar
-              label={t("changes")}
-              actions={
-                file.patches.some(
-                  (patch) => patch.hasLines && !patch.binary,
-                ) && (
-                  <DiffLayoutActions
-                    t={t}
-                    layout={reading.layout}
-                    onChange={(layout) =>
-                      changes.read({
-                        ...reading,
-                        layout,
-                        top: viewport.current?.scrollTop ?? reading.top,
-                      })
-                    }
-                  />
-                )
-              }
-            >
-              <Button variant="ghost" size="sm" onClick={back}>
-                <Icon glyph={ChevronLeft} size="sm" />
-                {t("changes")}
-              </Button>
-            </Toolbar>
-          </>
-        ) : (
-          <Toolbar
-            label={title}
-            actions={
-              task.available &&
-              session && (
-                <Button
-                  variant="tertiary"
-                  isPending={session.opening}
-                  onClick={() => void session.open()}
-                >
-                  {t(worktree.session ? "common.openSession" : "start")}
-                </Button>
-              )
-            }
-          >
-            <BackButton
-              label={t("back")}
-              onClick={back}
-              disabled={staging === "sending"}
-            />
-            <PanelTitle
-              ref={heading}
-              tabIndex={-1}
-              size="sm"
-              aria-level={2}
-              style={{ flexBasis: 0 }}
-            >
-              {title}
-            </PanelTitle>
-          </Toolbar>
-        )
-      }
-    >
-      {file && reading ? (
-        // The panel owns vertical scrolling. Keep its horizontal code regions
-        // from shrinking into vertical scrollers as direct flex children.
-        <div>
-          {file.previousPath && (
-            <Metadata>
-              {t("renamedFrom")} <DiffFilePath path={file.previousPath} />
-            </Metadata>
-          )}
-          {file.patches.map((patch) =>
-            patch.hasLines && !patch.binary ? (
-              <DiffBody
-                key={`${file.path}:${patch.type}`}
-                patch={patch.source}
+          ),
+          view: file
+            ? `file ${file.path}`
+            : actions.staging === "staged" || actions.staging === "stale"
+              ? actions.staging
+              : undefined,
+          backLabel: t(file ? "backToChanges" : "back"),
+          backDisabled: actions.staging === "sending",
+          onBack: back,
+          children:
+            file && reading ? (
+              <PatchReader
+                t={t}
+                file={file}
                 layout={reading.layout}
-                label={file.path}
+                onChange={(layout) =>
+                  changes.read({
+                    ...reading,
+                    layout,
+                    top: viewport.current?.scrollTop ?? reading.top,
+                  })
+                }
+              />
+            ) : worktree ? (
+              <WorktreeDetails
+                t={t}
+                context={context}
+                worktree={worktree}
+                changes={changes}
+                fileList={fileList}
+                onOpen={(path) => {
+                  if (!reading) return;
+                  pendingFocus.current = { target: "file" };
+                  changes.read({ path, layout: reading.layout, top: 0 });
+                }}
+                {...actions}
               />
             ) : (
-              (patch.binary || !file.previousPath) && (
-                <Metadata key={`${file.path}:${patch.type}`}>
-                  {t(patch.binary ? "binary" : "noTextChanges")}
-                </Metadata>
-              )
+              missing && <Notice>{t("about.released")}</Notice>
             ),
-          )}
-        </div>
-      ) : (
-        <>
-          {session?.error !== undefined && (
-            <Notice status="danger" title={t("sessionFailed")}>
-              {failureText(session.error, t)}
-            </Notice>
-          )}
-          {feedback}
-          {task.available ? (
-            <PanelSection
-              title={t("changes")}
-              description={
-                accepted &&
-                staging !== "staged" &&
-                accepted.files.length > 0 && (
-                  <Destination
-                    t={t}
-                    handoff={accepted.handoff}
-                    worktree={worktree}
-                  />
-                )
-              }
-              actions={
-                accepted &&
-                staging !== "staged" &&
-                staging !== "stale" && (
-                  <>
-                    <Tooltip.Button
-                      aria-label={t("previewRefresh")}
-                      onClick={refresh}
-                      disabled={staging !== "idle"}
-                      isPending={changes.phase === "loading"}
-                      variant="ghost"
-                      isIconOnly
-                    >
-                      <Icon glyph={Refresh} />
-                    </Tooltip.Button>
-                    {accepted.files.length > 0 && (
-                      <Button
-                        variant="primary"
-                        disabled={
-                          staging !== "idle" || changes.phase === "loading"
-                        }
-                        isPending={staging === "sending"}
-                        onClick={() => onStage(accepted.handoff)}
-                      >
-                        {t("apply")}
-                      </Button>
-                    )}
-                  </>
-                )
-              }
-            >
-              {staging === "staged" ? (
-                <Notice status="success">
-                  {t("applied", { repository: repositoryName(worktree) })}
-                </Notice>
-              ) : staging === "stale" || changes.problem ? (
-                <Notice
-                  status="warning"
-                  action={{ label: t("previewRefresh"), onClick: refresh }}
-                >
-                  {changes.problem ?? t("previewStale")}
-                </Notice>
-              ) : !accepted ? (
-                <SkeletonList variant="compact" label={t("common.loading")} />
-              ) : accepted.files.length ? (
-                <DiffFileList
-                  ref={fileList}
-                  files={accepted.files.map((item) => fileSummary(item, t))}
-                  label={t("changes")}
-                  onSelect={(path) => {
-                    pendingFocus.current = { target: "file" };
-                    changes.read({
-                      path,
-                      layout: accepted.reading.layout,
-                      top: 0,
-                    });
-                  }}
-                />
-              ) : (
-                <Metadata>{t("noChanges")}</Metadata>
-              )}
-            </PanelSection>
-          ) : (
-            <ConditionNotice t={t} worktree={worktree} />
-          )}
-          {task.setup && task.state !== "preparing" && (
-            <SetupResult t={t} setup={task.setup} />
-          )}
-          <PanelSection title={t("details")}>
-            <Facts
-              layout="rows"
-              values={[
-                [
-                  t("folder"),
-                  location && (
-                    <bdi dir="ltr">
-                      {location.root.hostPath ?? location.root.label}
-                    </bdi>
-                  ),
-                ],
-                [
-                  t("repository"),
-                  <bdi dir="ltr">
-                    {worktree.source.root.hostPath ??
-                      worktree.source.root.label}
-                  </bdi>,
-                ],
-                [t("base"), <code dir="ltr">{task.baseCommit}</code>],
-              ]}
-            />
-          </PanelSection>
-          {task.state === "ready" && (
-            <Toolbar label={t("release")}>
-              <Button
-                variant="danger-soft"
-                disabled={staging === "sending" || staging === "locked"}
-                onClick={(event) => onRelease(event.currentTarget)}
-              >
-                {t("release")}
-              </Button>
-            </Toolbar>
-          )}
-        </>
+        }
+      }
+    >
+      {children}
+    </RecordPanel>
+  );
+}
+
+function PatchReader({
+  t,
+  file,
+  layout,
+  onChange,
+}: {
+  t: Translate;
+  file: HandoffFile;
+  layout: HandoffReading["layout"];
+  onChange(layout: HandoffReading["layout"]): void;
+}) {
+  return (
+    <>
+      {file.patches.some((patch) => patch.hasLines && !patch.binary) && (
+        <RecordActions>
+          <Select
+            aria-label={t("layout")}
+            value={layout}
+            onValueChange={(value) =>
+              onChange(value === "split" ? "split" : "unified")
+            }
+            options={[
+              { value: "unified", label: t("unified") },
+              { value: "split", label: t("split") },
+            ]}
+          />
+          <CodeWrapButton
+            labels={{ wrap: t("common.wrap"), unwrap: t("common.unwrap") }}
+          />
+        </RecordActions>
       )}
-    </Panel>
+      <div>
+        {file.previousPath && (
+          <Metadata>
+            {t("renamedFrom")} <DiffFilePath path={file.previousPath} />
+          </Metadata>
+        )}
+        {file.patches.map((patch) =>
+          patch.hasLines && !patch.binary ? (
+            <DiffBody
+              key={`${file.path}:${patch.type}`}
+              patch={patch.source}
+              layout={layout}
+              label={file.path}
+            />
+          ) : (
+            (patch.binary || !file.previousPath) && (
+              <Metadata key={`${file.path}:${patch.type}`}>
+                {t(patch.binary ? "binary" : "noTextChanges")}
+              </Metadata>
+            )
+          ),
+        )}
+      </div>
+    </>
+  );
+}
+
+function WorktreeDetails({
+  t,
+  context,
+  worktree,
+  changes,
+  staging,
+  fileList,
+  onOpen,
+  onStage,
+  onRestart,
+  onRelease,
+}: PageActions & {
+  t: Translate;
+  context: WorktreeContext;
+  worktree: Worktree;
+  changes: ReturnType<typeof useHandoff>;
+  fileList: RefObject<HTMLElement | null>;
+  onOpen(path: string): void;
+}) {
+  const { task, location } = worktree;
+  const session = useTaskSession(context, worktree);
+  const { accepted } = changes;
+  const refresh = () => {
+    onRestart();
+    changes.refresh();
+  };
+  return (
+    <>
+      {task.available && session && (
+        <RecordActions>
+          <Button
+            variant="tertiary"
+            isPending={session.opening}
+            onClick={() => void session.open()}
+          >
+            {t(worktree.session ? "common.openSession" : "start")}
+          </Button>
+        </RecordActions>
+      )}
+      {session?.error !== undefined && (
+        <Notice status="danger" title={t("sessionFailed")}>
+          {failureText(session.error, t)}
+        </Notice>
+      )}
+      {task.available ? (
+        <PanelSection
+          title={t("changes")}
+          description={
+            accepted &&
+            staging !== "staged" &&
+            accepted.files.length > 0 && (
+              <Destination
+                t={t}
+                handoff={accepted.handoff}
+                worktree={worktree}
+              />
+            )
+          }
+          actions={
+            accepted &&
+            staging !== "staged" &&
+            staging !== "stale" && (
+              <>
+                <Tooltip.Button
+                  aria-label={t("previewRefresh")}
+                  onClick={refresh}
+                  disabled={staging !== "idle"}
+                  isPending={changes.phase === "loading"}
+                  variant="ghost"
+                  isIconOnly
+                >
+                  <Icon glyph={Refresh} />
+                </Tooltip.Button>
+                {accepted.files.length > 0 && (
+                  <Button
+                    ref={bequeathFocus}
+                    variant="primary"
+                    disabled={staging !== "idle" || changes.phase === "loading"}
+                    isPending={staging === "sending"}
+                    onClick={() => onStage(accepted.handoff)}
+                  >
+                    {t("apply")}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
+          {staging === "staged" ? (
+            <Notice status="success">
+              {t("applied", { repository: repositoryName(worktree) })}
+            </Notice>
+          ) : staging === "stale" || changes.problem ? (
+            <Notice
+              status="warning"
+              action={{ label: t("previewRefresh"), onClick: refresh }}
+            >
+              {changes.problem ?? t("previewStale")}
+            </Notice>
+          ) : !accepted ? (
+            <SkeletonList variant="compact" label={t("common.loading")} />
+          ) : accepted.files.length ? (
+            <DiffFileList
+              ref={fileList}
+              files={accepted.files.map((item) => fileSummary(item, t))}
+              label={t("changes")}
+              onSelect={onOpen}
+            />
+          ) : (
+            <Metadata>{t("noChanges")}</Metadata>
+          )}
+        </PanelSection>
+      ) : (
+        <ConditionNotice t={t} worktree={worktree} />
+      )}
+      {task.setup && task.state !== "preparing" && (
+        <SetupResult t={t} setup={task.setup} />
+      )}
+      <PanelSection title={t("details")}>
+        <Facts
+          layout="rows"
+          values={[
+            [
+              t("folder"),
+              location && (
+                <bdi dir="ltr">
+                  {location.root.hostPath ?? location.root.label}
+                </bdi>
+              ),
+            ],
+            [
+              t("repository"),
+              <bdi dir="ltr">
+                {worktree.source.root.hostPath ?? worktree.source.root.label}
+              </bdi>,
+            ],
+            [t("base"), <code dir="ltr">{task.baseCommit}</code>],
+          ]}
+        />
+      </PanelSection>
+      {task.state === "ready" && (
+        <Toolbar label={t("release")}>
+          <Button
+            variant="danger-soft"
+            disabled={staging === "sending" || staging === "locked"}
+            onClick={(event) => onRelease(event.currentTarget)}
+          >
+            {t("release")}
+          </Button>
+        </Toolbar>
+      )}
+    </>
   );
 }
 
@@ -487,34 +548,5 @@ function SetupResult({ t, setup }: { t: Translate; setup: Setup }) {
         {output || setup.problem?.message || t("setupSilent")}
       </CodeBlock>
     </PanelSection>
-  );
-}
-
-function DiffLayoutActions({
-  t,
-  layout,
-  onChange,
-}: {
-  t: Translate;
-  layout: HandoffReading["layout"];
-  onChange(layout: HandoffReading["layout"]): void;
-}) {
-  return (
-    <>
-      <Select
-        aria-label={t("layout")}
-        value={layout}
-        onValueChange={(value) =>
-          onChange(value === "split" ? "split" : "unified")
-        }
-        options={[
-          { value: "unified", label: t("unified") },
-          { value: "split", label: t("split") },
-        ]}
-      />
-      <CodeWrapButton
-        labels={{ wrap: t("common.wrap"), unwrap: t("common.unwrap") }}
-      />
-    </>
   );
 }

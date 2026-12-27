@@ -35,6 +35,7 @@ export const zhTW: Record<string, string> = {
   "about.missing":
     "目錄已不存在，或原位置已被其他內容占用。回收工作樹即可清除這筆記錄。",
   back: "返回工作樹清單",
+  backToChanges: "返回變更清單",
   start: "開始工作階段",
   sessionFailed: "無法開啟工作階段。",
   changes: "變更",
@@ -70,9 +71,9 @@ export const zhTW: Record<string, string> = {
   release: "回收工作樹",
   releaseTitle: "回收「{{name}}」？",
   releaseDescription:
-    "將刪除它的目錄。內容不會遺失：仍有工作階段或自有檔案的工作樹會被保留。",
+    "回收會刪除目錄。仍有關聯工作階段、本機提交或檔案變更的工作樹會保留。",
   releaseInUse:
-    "這個工作樹仍有工作階段，或含有基準提交中沒有的檔案。請先刪除它們。",
+    "工作樹仍在使用中或有本機變更。請檢查關聯的工作階段和檔案後再試。",
   releaseMoved:
     "這個工作樹有自己的提交，或目錄已被移動。請先儲存需要的內容，再用 Git 移除它。",
   failed: "工作樹操作失敗。",

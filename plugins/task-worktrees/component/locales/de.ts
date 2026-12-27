@@ -37,6 +37,7 @@ export const de: Record<string, string> = {
   "about.missing":
     "Der Ordner ist verschwunden oder etwas anderes liegt an seiner Stelle. Gib den Worktree frei, um den Eintrag zu entfernen.",
   back: "Zurück zu den Worktrees",
+  backToChanges: "Zurück zu den Änderungen",
   start: "Sitzung starten",
   sessionFailed: "Die Sitzung konnte nicht geöffnet werden.",
   changes: "Änderungen",
@@ -76,9 +77,9 @@ export const de: Record<string, string> = {
   release: "Worktree freigeben",
   releaseTitle: "„{{name}}“ freigeben?",
   releaseDescription:
-    "Der Ordner wird entfernt. Es geht nichts verloren: Ein Worktree mit Sitzungen oder eigenen Dateien bleibt erhalten.",
+    "Der Ordner wird entfernt. Worktrees mit Sitzungen, lokalen Commits oder Dateiänderungen bleiben erhalten.",
   releaseInUse:
-    "Dieser Worktree hat noch Sitzungen oder Dateien, die im Basis-Commit fehlen. Lösche sie zuerst.",
+    "Der Worktree wird noch verwendet oder enthält lokale Änderungen. Prüfe die Sitzungen und Dateien vor einem erneuten Versuch.",
   releaseMoved:
     "Dieser Worktree hat eigene Commits oder sein Ordner wurde verschoben. Sichere, was du brauchst, und entferne ihn dann mit Git.",
   failed: "Der Worktree-Vorgang ist fehlgeschlagen.",
