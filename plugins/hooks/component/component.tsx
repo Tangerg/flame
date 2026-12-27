@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   codeLabels,
@@ -5,6 +6,7 @@ import {
   isErrorType,
   mutationSettlementIsUnknown,
   type PluginComponentProps,
+  ResultCheck,
   SnapshotStatus,
   type Translate,
   useContextState,
@@ -78,12 +80,34 @@ function FolderHooks({
     [{ name: "hooks", workspaceId }],
     (signal) => runtime.hooks.list({ workspaceId }, signal),
   );
+  const trust = useTrust(context, workspaceId, reading);
+  const toggle = useRef<HTMLElement>(null);
   const rules = reading.value;
   const files = rules && Map.groupBy(rules.items, ({ source }) => source);
   const reviewed = rules?.items.find(({ scope }) => scope === "repository");
+  const { unsettled } = trust;
+  const feedback =
+    unsettled &&
+    (unsettled.phase === "refused" ? (
+      <Notice status="danger">
+        {isErrorType(unsettled.error, "workspace_changed")
+          ? t("trust.changed")
+          : failureText(unsettled.error, t)}
+      </Notice>
+    ) : (
+      <ResultCheck
+        t={t}
+        error={unsettled.error}
+        checking={unsettled.phase === "checking"}
+        finalFocus={toggle}
+        title={reviewed ? undefined : t("trust")}
+        check={() => trust.check(unsettled)}
+      />
+    ));
   return (
     <>
       <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />
+      {!reviewed && feedback}
       {files?.size === 0 && (
         <PanelSection title={t("empty")} description={t("empty.sub")}>
           <CodeBlock
@@ -107,19 +131,25 @@ function FolderHooks({
             }
           >
             <RecordGroup variant="list">
-              {source === reviewed?.source && (
-                <TrustRow
-                  context={context}
-                  workspaceId={workspaceId}
-                  rules={rules}
-                  onAnswer={(answer) =>
-                    reading.adopt((current) =>
-                      current?.version === rules.version ? answer : current,
-                    )
-                  }
-                  onChanged={reading.reload}
-                  t={t}
-                />
+              {rules && source === reviewed?.source && (
+                <ListRow tabIndex={-1}>
+                  <RecordHeading
+                    title={t("trust")}
+                    description={t("trust.sub")}
+                    actions={
+                      <Switch
+                        ref={toggle}
+                        aria-label={t("trust")}
+                        checked={rules.trusted}
+                        disabled={unsettled && unsettled.phase !== "refused"}
+                        onCheckedChange={(trusted) =>
+                          trust.change(rules.version, trusted)
+                        }
+                      />
+                    }
+                  />
+                  {feedback}
+                </ListRow>
               )}
               {hooks.map((hook) => (
                 <HookRow key={hook.id} hook={hook} t={t} />
@@ -131,96 +161,62 @@ function FolderHooks({
   );
 }
 
-/** What became of a change of trust that has not worked. */
 interface Unsettled {
+  version: Rules["version"];
   phase: "refused" | "unanswered" | "checking";
   error: unknown;
   answer: MutationPromise<Rules>;
 }
 
-function TrustRow({
-  context,
-  workspaceId,
-  rules: { version, trusted },
-  onAnswer,
-  onChanged,
-  t,
-}: {
-  context: WorkbenchContext;
-  workspaceId: string;
-  rules: Rules;
-  onAnswer(answer: Rules): void;
-  /** The hooks are no longer the ones that were shown. */
-  onChanged(): void;
-  t: Translate;
-}) {
+function useTrust(
+  context: WorkbenchContext,
+  workspaceId: string,
+  reading: ReturnType<typeof useRuntimeSnapshot<Rules>>,
+) {
   const [unsettled, setUnsettled] = useContextState<Unsettled>(context);
 
-  async function settle(answer: MutationPromise<Rules>, reply = answer) {
+  async function settle(
+    version: Rules["version"],
+    answer: MutationPromise<Rules>,
+    reply = answer,
+  ) {
     try {
-      onAnswer(await reply);
+      const saved = await reply;
+      if (context.signal.aborted) return;
+      reading.adopt((current) =>
+        current?.version === version ? saved : current,
+      );
       setUnsettled(undefined);
     } catch (error) {
+      if (context.signal.aborted) return;
       const phase = mutationSettlementIsUnknown(error)
         ? "unanswered"
         : "refused";
-      setUnsettled({ phase, error, answer });
-      if (isErrorType(error, "workspace_changed")) onChanged();
+      setUnsettled({ phase, version, error, answer });
+      if (isErrorType(error, "workspace_changed")) reading.reload();
     }
   }
-  function trust(trusted: boolean) {
-    setUnsettled(undefined);
-    return settle(
-      context.track(() =>
-        context.runtime.hooks.setTrust({ workspaceId, version, trusted }),
-      ),
-    );
-  }
-  function check({ answer, error }: Unsettled) {
-    setUnsettled({ phase: "checking", error, answer });
-    void settle(
-      answer,
-      context.track(() => answer.retry({ signal: context.signal })),
-    );
-  }
-
-  const refused = unsettled?.phase === "refused";
-  return (
-    <ListRow tabIndex={-1}>
-      <RecordHeading
-        title={t("trust")}
-        description={t("trust.sub")}
-        actions={
-          <Switch
-            aria-label={t("trust")}
-            checked={trusted}
-            disabled={unsettled && !refused}
-            onCheckedChange={trust}
-          />
-        }
-      />
-      {unsettled &&
-        (refused ? (
-          <Notice status="danger">
-            {isErrorType(unsettled.error, "workspace_changed")
-              ? t("trust.changed")
-              : failureText(unsettled.error, t)}
-          </Notice>
-        ) : (
-          <Notice
-            status="warning"
-            title={t("common.commandUnknown")}
-            action={{
-              label: t("common.checkResult"),
-              onClick: () => check(unsettled),
-              isPending: unsettled.phase === "checking",
-            }}
-          >
-            {failureText(unsettled.error, t)}
-          </Notice>
-        ))}
-    </ListRow>
-  );
+  return {
+    unsettled,
+    change(version: Rules["version"], trusted: boolean) {
+      setUnsettled(undefined);
+      return settle(
+        version,
+        context.track(() =>
+          context.runtime.hooks.setTrust({ workspaceId, version, trusted }),
+        ),
+      );
+    },
+    check(pending: Unsettled) {
+      const { answer, version } = pending;
+      setUnsettled({ ...pending, phase: "checking" });
+      void settle(
+        version,
+        answer,
+        context.track(() => answer.retry({ signal: context.signal })),
+      );
+    },
+  };
 }
 
 const EXAMPLE = `{

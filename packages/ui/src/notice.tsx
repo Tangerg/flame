@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useCallback,
+  useLayoutEffect,
   useRef,
   type ReactNode,
   type RefObject,
@@ -50,7 +51,7 @@ const styles = stylex.create({
 
 export type NoticeAction = {
   label: string;
-  finalFocus?: RefObject<HTMLElement | null>;
+  finalFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 } & (
   | {
       onClick: NonNullable<ButtonProps["onClick"]>;
@@ -107,13 +108,25 @@ export const NoticeFocus = createContext<{
 function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
   const hadFocus = useRef(false);
   const panel = useContext(NoticeFocus);
+  const destination = useRef(finalFocus);
+  useLayoutEffect(() => {
+    destination.current = finalFocus;
+  }, [finalFocus]);
   return useCallback(
     (action: HTMLElement | null) => {
       if (!action) return;
       if (hadFocus.current) action.focus({ preventScroll: true });
       return () => {
         hadFocus.current = action.contains(action.ownerDocument.activeElement);
-        if (handoffFocus(action, finalFocus?.current)) return;
+        if (!hadFocus.current) return;
+        const target = destination.current;
+        if (
+          handoffFocus(
+            action,
+            typeof target === "function" ? target() : target?.current,
+          )
+        )
+          return;
         if (handoffFocus(action, panel?.previous.current)) return;
         if (handoffFocus(action, panel?.body.current)) return;
         handoffFocus(
@@ -122,7 +135,7 @@ function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
         );
       };
     },
-    [finalFocus, panel],
+    [panel],
   );
 }
 

@@ -12,6 +12,8 @@ export const zhTW: Record<string, string> = {
   "enabled.aria": "啟用 {{tool}}",
   autoApprove: "自動核准",
   "autoApprove.aria": "自動核准 {{tool}}",
+  "enabled.off": "停用 {{tool}}",
+  "autoApprove.off": "取消自動核准 {{tool}}",
   "refused.changed": "這個工具剛剛被變更。請看過最新內容後再試。",
   "read.failed": "無法載入工具",
 };

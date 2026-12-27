@@ -20,7 +20,9 @@ Trust permits shell execution. Commands see the variables of the user's
 account, such as the home directory, `PATH`, the language and the proxies. Set
 any other required variable in the trusted command. If a trust change loses its
 reply, reconcile the original command before making another change. A failed
-refresh keeps the last accepted rules.
+refresh keeps the last accepted rules. Checking a change of trust still works
+if all repository hooks disappear. A receipt covers only the version that
+was reviewed. It cannot replace newer rules or their trust status.
 
 ## Choose a failure policy
 

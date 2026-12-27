@@ -15,5 +15,7 @@ commands and shows the answers.
   a change of either, the Tool asks again.
 - The two switches of a Tool are separate commands. A refused one says why and
   reads the page again. An unanswered one can be checked with its original key,
-  and only that switch waits for it.
+  and only that switch waits for it. Result checks stay below the search
+  field even when the source is collapsed or filtered out. Checking returns
+  focus to the switch if it is visible, otherwise to search.
 - An answer never replaces what a later read has shown.

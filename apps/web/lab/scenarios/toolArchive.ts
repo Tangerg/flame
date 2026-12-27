@@ -15,7 +15,7 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 // What the first command meets: a tool changed elsewhere, or a connection that
 // closes before the answer. The last one is about the catalog itself.
-const VISUAL_TOOL_STATES = ["changed", "lost", "empty"] as const;
+const VISUAL_TOOL_STATES = ["changed", "lost", "checking", "empty"] as const;
 export type VisualToolState = (typeof VISUAL_TOOL_STATES)[number];
 
 export const isVisualToolState = (value: string | null): value is VisualToolState =>
@@ -169,6 +169,7 @@ export class VisualTools {
       throw new VisualRefusal(conflict, "The tool changed after it was read.", true);
     const value = run();
     this.changed(topic);
+    if (mishap === "checking") throw VisualLostReply.checking(value);
     if (mishap === "lost") throw new VisualLostReply(value);
     return value;
   }

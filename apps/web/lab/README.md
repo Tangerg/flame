@@ -71,6 +71,16 @@ captured link:
   With either lost reply, remove a connection or delete a server, close
   the dialog and filter out the row. The result check should remain
   under the search field and name the affected provider or server.
+- On `state=settings&pane=tools&tools=checking`, expand **linear** and
+  turn off **Update issue**. Keep the switch in view as the result check
+  appears. Check three times for a failed lookup, work in progress and
+  the final result. Filter out the tool before checking to return focus
+  to search. Resize the window with the table open and tab between switches.
+- On `state=settings&pane=hooks&hooks=superseded`, change repository
+  trust. One file then disappears. Check the result and verify that the
+  new rules stay untrusted. With `&hooks=removed`, all repository files
+  disappear. You can still check the action. With `&hooks=checking`, move
+  focus away during the third check and verify that it stays there.
 - `/lab/fixture.html?fixture=workspace&state=dock-worktrees&worktrees=lost`
   drops the first response to creating, staging or releasing a worktree.
   Check the result to reach the affected worktree or return to the list.

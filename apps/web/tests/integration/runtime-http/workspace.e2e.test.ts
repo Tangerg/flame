@@ -1,6 +1,6 @@
 import { releaseID } from "@/features/plugins/adapters/packages";
 import { openComponentRealm } from "./componentRealm";
-import { lookupKey } from "./transportFaults";
+import { faultUnaryResponse, lookupKey } from "./transportFaults";
 import { openWebSession } from "./webSessionFixture";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
@@ -21,6 +21,7 @@ import {
   createFlameClient,
   createHttpTransport,
   createSidecarClient,
+  mutationSettlementIsUnknown,
   type FlameClient,
 } from "@flame/runtime-client";
 import {
@@ -1576,6 +1577,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       queryClient.removeQueries({ queryKey, exact: true });
     }
   });
+
+  it("returns the original hook trust receipt without granting trust to changed files", async () => {
+    const root = join(fixture.root, "workspace-hook-trust-receipt");
+    const hooks = join(root, ".flame", "hooks.json");
+    await mkdir(join(root, ".flame"), { recursive: true });
+    await gitIn(root)("init", "--quiet", "--template=");
+    const writeHooks = (inject: string) =>
+      writeFile(hooks, JSON.stringify({ hooks: [{ event: "SessionStart", inject }] }));
+    await writeHooks("First version");
+    const workspaceId = await fixture.resolveWorkspaceId(root);
+    const read = () => fixture.client.hooks.list({ workspaceId });
+    const initial = await read();
+    const loss = faultUnaryResponse("hooks.setTrust", "afterCommit");
+    const client = fixture.createRuntimeClient(loss.fetch);
+    try {
+      const command = client.hooks.setTrust({
+        workspaceId,
+        version: initial.version,
+        trusted: true,
+      });
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      const granted = await read();
+      expect(granted.trusted).toBe(true);
+      await writeHooks("Second version");
+      const changed = await read();
+      expect(changed.trusted).toBe(false);
+      expect(changed.version).not.toBe(granted.version);
+      await expect(command.retry()).resolves.toEqual(granted);
+      expect(loss.attempts()).toBe(1);
+      expect(loss.lookups()).toEqual([command.idempotencyKey]);
+      await expect(read()).resolves.toEqual(changed);
+    } finally {
+      await client.close();
+    }
+  }, 30_000);
 
   it("consumes workspace files and hook trust through bound APIs", async () => {
     const repositoryRoot = join(fixture.root, "workspace-side-api-project");

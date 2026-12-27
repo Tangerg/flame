@@ -2,11 +2,14 @@ import { useLayoutEffect, type RefObject } from "react";
 import { useContentVisible } from "./content-visibility";
 
 // A form viewport owns only its own offset. Nested readers retain their own scrolling.
-export function useFieldVisibility(viewportRef: RefObject<HTMLElement | null>) {
+export function useFieldVisibility(
+  viewportRef: RefObject<HTMLElement | null>,
+  active = true,
+) {
   const visible = useContentVisible();
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    if (!visible || !viewport) return;
+    if (!active || !visible || !viewport) return;
     let field: HTMLElement | null = null;
     let following = false;
     let pressed = false;
@@ -135,5 +138,5 @@ export function useFieldVisibility(viewportRef: RefObject<HTMLElement | null>) {
         true,
       );
     };
-  }, [visible, viewportRef]);
+  }, [active, visible, viewportRef]);
 }

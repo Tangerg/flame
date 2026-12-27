@@ -12,6 +12,8 @@ export const ja: Record<string, string> = {
   "enabled.aria": "{{tool}} を有効化",
   autoApprove: "自動承認",
   "autoApprove.aria": "{{tool}} を自動承認",
+  "enabled.off": "{{tool}} を無効化",
+  "autoApprove.off": "{{tool}} の自動承認を解除",
   "refused.changed":
     "このツールはその間に変更されました。内容を確認して、もう一度お試しください。",
   "read.failed": "ツールを読み込めませんでした",

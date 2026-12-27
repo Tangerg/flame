@@ -170,7 +170,8 @@ text explains it further, and the way forward as its `action`: a command, or an
 `href` that opens in the browser. Keep what was entered. A success the view
 already shows needs no notice. Read it out with an `Announcement`.
 Set the action's `finalFocus` to return to an editor when the notice goes
-away. This only moves focus if it is still on the action.
+away. Use a function if the target can change, as when filtering out the
+row that held it. This only moves focus if it is still on the action.
 
 ## Dialogs
 
@@ -329,6 +330,10 @@ and stays in view while the others scroll sideways. Pass `fluid` when that name
 is a sentence, and `bar` when the rows share one scale that a glance should
 compare. Values that differ by orders of magnitude read better as numbers.
 A `Table.Cell` with `control` holds a switch or a button in line with that name.
+When all values are switches, use `layout="controls"`. Put the column name
+inside each switch in a `Table.ControlLabel`. In a narrow table the switches
+move below the row name and show these labels. Give each switch an accessible
+name that identifies both its row and its action.
 
 `useTableSort` orders the rows and tells each `Table.Column` how they are
 sorted. Call it above any condition that hides the table, so the order survives

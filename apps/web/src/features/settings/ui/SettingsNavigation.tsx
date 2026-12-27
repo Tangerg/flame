@@ -33,6 +33,7 @@ import {
   Surface,
   Tabs,
   useContentVisible,
+  useFieldVisibility,
   useHoverTrackItem,
   vocab,
   BackButton,
@@ -322,6 +323,7 @@ function RetainedPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const lastField = useRef<HTMLElement | null>(null);
   const settingsVisible = useContentVisible();
+  useFieldVisibility(panelRef, active);
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!settingsVisible || !active || !panel || isConcealed(panel)) return;

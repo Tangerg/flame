@@ -12,6 +12,8 @@ export const ko: Record<string, string> = {
   "enabled.aria": "{{tool}} 사용",
   autoApprove: "자동 승인",
   "autoApprove.aria": "{{tool}} 자동 승인",
+  "enabled.off": "{{tool}} 사용 중지",
+  "autoApprove.off": "{{tool}} 자동 승인 해제",
   "refused.changed":
     "그사이 이 도구가 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도하세요.",
   "read.failed": "도구를 불러올 수 없습니다",
