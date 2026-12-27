@@ -6,7 +6,7 @@ import {
   RecordBody,
   RecordGroup,
 } from "@flame/ui";
-import { pageRanges, revisionAssessments } from "./assessments";
+import { choiceRanges, pageRanges, revisionAssessments } from "./assessments";
 import { formatTimestamp } from "./archive";
 import type { DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
@@ -106,9 +106,7 @@ function Entries({ document, state, dateTime, t }: Props) {
             proposal.status === "dismissed"
               ? t("suggestions.dismissed")
               : t("suggestions.chosen", {
-                  items: proposal.chosen
-                    .map((index) => Number(index) + 1)
-                    .join(", "),
+                  items: choiceRanges(proposal.chosen, locale),
                 }),
           body: proposal.note,
         });
@@ -120,9 +118,7 @@ function Entries({ document, state, dateTime, t }: Props) {
         key: proposal.id,
         at: revision.createdAt,
         title: t("timeline.saved", {
-          items: proposal.publication.choices
-            .map((index) => Number(index) + 1)
-            .join(", "),
+          items: choiceRanges(proposal.publication.choices, locale),
         }),
         body: proposal.note,
         open: compare,

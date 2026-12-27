@@ -29,6 +29,13 @@ export function pageRanges(numbers: readonly JSONNumber[], locale: string) {
   return new Intl.ListFormat(locale, { style: "narrow" }).format(ranges);
 }
 
+export function choiceRanges(choices: readonly JSONNumber[], locale: string) {
+  return pageRanges(
+    choices.map((index) => Number(index) + 1),
+    locale,
+  );
+}
+
 export function renderReport(
   assessment: Assessment,
   revision: DocumentRead["revision"],

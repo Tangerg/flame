@@ -26,6 +26,7 @@ import {
   blockText,
   insert,
   mergeSuggestion,
+  numberedParagraphs,
   preview,
   reconcile,
   styleOf,
@@ -128,6 +129,44 @@ function blockLabel(block: BlockView, t: Translate): string {
   const text = blockText(block);
   if (!text) return blockTitle(block, t);
   return text.length > 40 ? `“${text.slice(0, 40)}…”` : `“${text}”`;
+}
+
+function docSuggestion(
+  operation: DocOperation,
+  { blocks }: DocumentLayout,
+  t: Translate,
+) {
+  if (operation.type === "insertParagraph") {
+    const previous = blocks.find((block) => block.id === operation.after);
+    const title = previous
+      ? t("suggestions.insertAfter", { block: blockLabel(previous, t) })
+      : t("docs.insertStart");
+    const style = operation.style && t(`docs.style.${operation.style}`);
+    return {
+      title: style ? title + " · " + style : title,
+      original: "",
+      revised: [operation.text, operation.url].filter(Boolean).join("\n"),
+    };
+  }
+  if (operation.type === "replaceText") {
+    let title = t("docs.text");
+    for (const [block, number] of numberedParagraphs(blocks)) {
+      if (block.runs.some((run) => run.id === operation.id)) {
+        title = t("docs.paragraph", { number });
+        break;
+      }
+    }
+    return { title, original: operation.expect, revised: operation.text };
+  }
+  const block = blocks.find((entry) => entry.id === operation.id);
+  const text = block ? blockText(block) : "";
+  if (operation.type === "deleteBlock")
+    return { title: t("docs.op.deleteBlock"), original: text, revised: "" };
+  return {
+    title: text || t("docs.style"),
+    original: block ? blockTitle(block, t) : "",
+    revised: t(`docs.style.${operation.style}`),
+  };
 }
 
 function blockComment(
@@ -249,7 +288,7 @@ export function DocumentStudio({
         state={state}
         live={live}
         merge={mergeSuggestion}
-        describe={(operation) => describeDocOperation(operation, t)}
+        describe={(operation, base) => docSuggestion(operation, base, t)}
         dateTime={dateTime}
         t={t}
       />

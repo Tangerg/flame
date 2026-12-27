@@ -33,6 +33,7 @@ import {
 import type { Focus } from "./targets";
 import {
   cellId,
+  cellOf,
   splitCellId,
   entryText,
   mergeSuggestion,
@@ -378,9 +379,11 @@ export function WorkbookStudio({
         state={state}
         live={live}
         merge={mergeSuggestion}
-        describe={(operation) =>
-          `${describeCellOperation(layout, operation, t)} = ${entryText(operation.value)}`
-        }
+        describe={(operation, base) => ({
+          title: describeCellOperation(base, operation, t),
+          original: entryText(cellOf(base, operation.id)?.input),
+          revised: entryText(operation.value),
+        })}
         dateTime={dateTime}
         t={t}
       />

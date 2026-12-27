@@ -5,6 +5,8 @@ import type {
   CommentV1Input,
   ReplyV1Input,
   ReviewV1Input,
+  SettleV1Input,
+  SuggestionsV1Input,
   ResolveV1Input,
   ThreadsV1Input,
   HistoryV1Input,
@@ -15,7 +17,11 @@ import type {
 } from "../../../../plugins/deliverables/component/methods.generated";
 import { sha256, encodeChunk } from "../../../../plugins/deliverables/component/transfer";
 import { encodeTarget } from "../../../../plugins/deliverables/component/targets";
-import { FORMATS, emptyProvenance } from "../../../../plugins/deliverables/contracts/content";
+import {
+  FORMATS,
+  emptyProvenance,
+  type DraftOperation,
+} from "../../../../plugins/deliverables/contracts/content";
 import { LIMITS } from "../../../../plugins/deliverables/contracts/limits";
 import { METHODS } from "../../../../plugins/deliverables/contracts/methods";
 import { MIME, ASSET_MIME } from "../../../../plugins/deliverables/contracts/media";
@@ -38,6 +44,7 @@ type Result<M extends keyof typeof METHODS> = Plain<MethodOutputs[(typeof METHOD
 type Document = Result<"read">["document"];
 type Revision = Result<"read">["revision"];
 type Thread = Result<"comment">;
+type Suggestion = Result<"suggestions">["entries"][number];
 
 const refuse = visualPluginRefusal(VISUAL_DOCUMENTS_BINDING);
 const newId = () => crypto.randomUUID().replaceAll("-", "").repeat(2);
@@ -132,7 +139,7 @@ const layouts = {
           kind: "text",
           frame: { x: 840000, y: 640000, width: 10100000, height: 1200000 },
           frameSource: "slide",
-          text: [{ id: "text-1", text }],
+          text: [{ id: "slide" + i + "#text:1", text }],
         },
         i
           ? {
@@ -141,7 +148,7 @@ const layouts = {
               kind: "text",
               frame: { x: 840000, y: 2800000, width: 10100000, height: 1200000 },
               frameSource: "slide",
-              text: [{ id: "text-2", text: "Service restored within five minutes" }],
+              text: [{ id: "slide1#text:2", text: "Service restored within five minutes" }],
             }
           : {
               id: "slide0#element:2",
@@ -189,6 +196,117 @@ const layouts = {
     ],
   } satisfies WorkbookLayout,
 };
+
+const earlierTitle = "Downtime costs";
+
+function documentLayout(doc: Document, revision: Revision) {
+  if (doc.format === "pdf") return;
+  if (doc.format !== "pptx" || revision.id === doc.head) return layouts[doc.format];
+  const previous = structuredClone(layouts.pptx);
+  const first = previous.slides[0]!;
+  first.name = earlierTitle;
+  first.elements[0]!.text[0]!.text = earlierTitle;
+  return previous;
+}
+
+function proposedEdits(): Suggestion[] {
+  const word = DOCUMENTS[1]!;
+  const slides = DOCUMENTS[2]!;
+  const earlier = history(slides)[1]!.id;
+  const sheet = DOCUMENTS[3]!;
+  const chart = layouts.pptx.slides[0]!.elements[1]!;
+  const offer = (
+    key: string,
+    doc: Document,
+    note: string,
+    operations: DraftOperation<"docx" | "xlsx" | "pptx">[],
+    revision = doc.head,
+  ) => ({
+    id: key.repeat(64),
+    documentId: doc.id,
+    revision,
+    note,
+    operationsJSON: JSON.stringify({ operations }),
+    author: { origin: "model" as const, invocationId: "editor" },
+    createdAt: ago(revision === doc.head ? 1 : 6),
+    status: "pending" as const,
+  });
+  return [
+    offer(
+      "f",
+      word,
+      "Update the backup policy and extend the price guarantee.",
+      [
+        "2027 hosting plans",
+        "Northwind guarantees recovery within five minutes. Both offers keep 90 daily backups.",
+        "The price stays fixed until the end of 2028.",
+      ].map((text, index) => {
+        const run = layouts.docx.blocks[index]!.runs[0]!;
+        return { type: "replaceText", id: run.id, expect: run.text, text };
+      }),
+    ),
+    offer("3", sheet, "Correct the baseline and use a 7% growth forecast.", [
+      { type: "setCell", id: "revenue!B2", expect: "41.2", value: { type: "number", value: 43.7 } },
+      {
+        type: "setCell",
+        id: "revenue!C2",
+        expect: "48.9",
+        value: { type: "formula", value: "=B2*1.07" },
+      },
+    ]),
+    offer("7", slides, "Include the support fees in the cost of downtime.", [
+      {
+        type: "setChartData",
+        id: chart.id,
+        expect: chart.chart!.data,
+        data: {
+          categories: chart.chart!.data.categories,
+          series: [{ name: "Cost (€)", values: [10500, 21000, 46200] }],
+        },
+      },
+      {
+        type: "replaceText",
+        id: "chart-title",
+        expect: "€42,000 per hour",
+        text: "€46,200 per hour",
+      },
+    ]),
+    offer(
+      "6",
+      slides,
+      "Shorten the recovery target.",
+      [
+        {
+          type: "replaceText",
+          id: "slide1#text:2",
+          expect: "Service restored within five minutes",
+          text: "Service restored within three minutes",
+        },
+      ],
+      earlier,
+    ),
+    {
+      ...offer(
+        "0",
+        slides,
+        "Clarify the opening slide.",
+        [
+          {
+            type: "replaceText",
+            id: "slide0#text:1",
+            expect: earlierTitle,
+            text: layouts.pptx.slides[0]!.name,
+          },
+        ],
+        earlier,
+      ),
+      status: "adopted",
+      chosen: [0],
+      settledAt: ago(5),
+      publication: { revision: slides.head, choices: [0] },
+    },
+  ];
+}
 
 async function renderPage(
   text: string,
@@ -245,6 +363,7 @@ const DOCUMENT_STATES = [
   "unread",
   "lost",
   "conflict",
+  "suggestions",
   "reviews",
   "page-failed",
   "linked",
@@ -292,6 +411,7 @@ function reviewed(
 }
 
 export class VisualDocuments {
+  #suggestions: Suggestion[] = [];
   #reviews: ReturnType<typeof reviewed>[] = [];
   #pages?: Promise<Result<"download">[]>;
   #threads: Thread[] = [
@@ -318,6 +438,8 @@ export class VisualDocuments {
     private state: VisualDocumentState | undefined,
     private readonly changed: () => void,
   ) {
+    if (state === "suggestions" || state === "lost" || state === "conflict")
+      this.#suggestions = proposedEdits();
     if (state === "reviews")
       this.#reviews = [
         reviewed(
@@ -353,7 +475,7 @@ export class VisualDocuments {
     return this.#confirm(thread);
   }
 
-  #confirm(output: Thread | Result<"review">) {
+  #confirm(output: Thread | Result<"review"> | Result<"settle">) {
     this.changed();
     if (this.state === "lost") {
       this.state = undefined;
@@ -395,7 +517,9 @@ export class VisualDocuments {
                   openThreads: this.#threads.filter(
                     (thread) => thread.documentId === doc.id && thread.status === "open",
                   ).length,
-                  pendingSuggestions: 0,
+                  pendingSuggestions: this.#suggestions.filter(
+                    (item) => item.documentId === doc.id && item.status === "pending",
+                  ).length,
                 })),
         } satisfies Result<"list">;
       }
@@ -513,8 +637,40 @@ export class VisualDocuments {
           status: operation === METHODS.resolve ? "resolved" : "open",
         });
       }
-      case METHODS.suggestions:
-        return { entries: [] };
+      case METHODS.suggestions: {
+        const { status, limit } = input as SuggestionsV1Input;
+        return {
+          entries: this.#suggestions
+            .filter((item) => item.documentId === id && (!status || status === item.status))
+            .slice(0, Number(limit)),
+        } satisfies Result<"suggestions">;
+      }
+      case METHODS.settle: {
+        const target = input as SettleV1Input;
+        const index = this.#suggestions.findIndex(
+          (item) => item.documentId === id && item.id === target.suggestion,
+        );
+        const item = this.#suggestions[index];
+        if (!item || item.status !== "pending")
+          return refuse("suggestion_state", "This suggestion is no longer pending.", operation);
+        const settledAt = ago(0);
+        if (this.state === "conflict") {
+          this.state = undefined;
+          this.#suggestions[index] = { ...item, status: "dismissed", chosen: [], settledAt };
+          this.changed();
+          return refuse("suggestion_state", "This suggestion was already dismissed.", operation);
+        }
+        const chosen = target.chosen.map(Number);
+        const count = JSON.parse(item.operationsJSON).operations.length;
+        if (
+          (target.outcome === "adopted") !== chosen.length > 0 ||
+          chosen.some((choice, i) => choice >= count || choice <= (chosen[i - 1] ?? -1))
+        )
+          return refuse("invalid_suggestion", "Choose edits in the original order.", operation);
+        const settled = { ...item, status: target.outcome, chosen, settledAt };
+        this.#suggestions[index] = settled;
+        return this.#confirm(settled);
+      }
       case METHODS.blocks:
       case METHODS.slides:
       case METHODS.sheets:
@@ -523,7 +679,7 @@ export class VisualDocuments {
             document: doc,
             revision: revision.id,
             sourceSha256: revision.sha256,
-            layoutJSON: JSON.stringify(layouts[doc.format]),
+            layoutJSON: JSON.stringify(documentLayout(doc, revision)),
           } satisfies Result<"blocks">;
         break;
       case METHODS.review: {

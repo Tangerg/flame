@@ -74,11 +74,17 @@ captured link:
   Open a past review and check that each preview keeps its own draft.
   With `&documents=page-failed`, retry page 2 after the first download fails.
   Page 3 has a damaged image. Only pages that load can be added to a review.
-  With `&documents=lost`, open **Operation details** after the first comment
-  or review loses its response. Recover it and check that a newer draft survives.
-  With `&documents=conflict`, another reply arrives when you resolve
-  a thread. Comments and reviews stay in Lab. Other writes, including
-  document creation, are refused.
+  With `&documents=suggestions`, deselect the second paragraph in the hosting
+  offers, close and reopen the document, then add the selection to the draft.
+  Undo and add it again from the history. Check the spreadsheet formula,
+  compare the chart data and open the original version of the older suggestion.
+  With `&documents=lost`, open **Operation details** after the first comment,
+  review or suggestion decision loses its response. Recover it and check
+  that a newer draft survives. With `&documents=conflict`, another reply
+  arrives when you resolve a thread, or another reviewer dismisses the
+  suggestion first. Your document should stay unchanged. Comments, reviews
+  and suggestions stay in Lab. Other writes, including saving a revision,
+  are refused.
 - `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
   follow-up from a tool. Open the original from the summary, search for
   `9007199254740993` and `Source block`, and check the previews in the turn rail.

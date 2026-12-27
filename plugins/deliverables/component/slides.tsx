@@ -44,7 +44,7 @@ import {
 import { Comments } from "./comments";
 import {
   SlideReconcile,
-  describeSlideOperation,
+  slideSuggestion,
   savedElement,
 } from "./slides-revisions";
 import { Suggestions } from "./suggestions";
@@ -253,9 +253,7 @@ export function SlideStudio({
         state={state}
         live={live}
         merge={mergeSuggestion}
-        describe={(operation) =>
-          describeSlideOperation(operation, savedLayout, t)
-        }
+        describe={(operation, base) => slideSuggestion(operation, base, t)}
         dateTime={dateTime}
         t={t}
       />

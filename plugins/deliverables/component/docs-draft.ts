@@ -23,6 +23,13 @@ export type InsertedParagraph = Of<"insertParagraph">;
 export type ParagraphStyle = Of<"setParagraphStyle">["style"];
 export const styleOf = (style: string) => style || DEFAULT_PARAGRAPH_STYLE;
 
+export function* numberedParagraphs(blocks: readonly BlockView[]) {
+  let number = 0;
+  for (const block of blocks) {
+    if (block.kind === "paragraph") yield [block, ++number] as const;
+  }
+}
+
 export const textOf = (runs: { text: string }[]) =>
   runs.map((run) => run.text).join("");
 
@@ -149,18 +156,22 @@ function mergeDocumentEdits(
         : [],
     ),
   );
-  return mergeDraftEdits(draft, incoming, (operation): EditTarget | undefined => {
-    switch (operation.type) {
-      case "insertParagraph":
-        return undefined;
-      case "deleteBlock":
-        return { kind: "object", owner: operation.id };
-      case "replaceText":
-        return fieldTarget(operation, parents.get(operation.id));
-      case "setParagraphStyle":
-        return fieldTarget(operation);
-    }
-  });
+  return mergeDraftEdits(
+    draft,
+    incoming,
+    (operation): EditTarget | undefined => {
+      switch (operation.type) {
+        case "insertParagraph":
+          return undefined;
+        case "deleteBlock":
+          return { kind: "object", owner: operation.id };
+        case "replaceText":
+          return fieldTarget(operation, parents.get(operation.id));
+        case "setParagraphStyle":
+          return fieldTarget(operation);
+      }
+    },
+  );
 }
 
 export function mergeSuggestion(
@@ -175,9 +186,11 @@ export function remove(
   draft: Draft<DocOperation>,
   block: BlockView,
 ): Draft<DocOperation> {
-  return mergeDocumentEdits(draft, [block], [
-    { type: "deleteBlock", id: block.id, expect: block.expect },
-  ]);
+  return mergeDocumentEdits(
+    draft,
+    [block],
+    [{ type: "deleteBlock", id: block.id, expect: block.expect }],
+  );
 }
 
 export function restore(

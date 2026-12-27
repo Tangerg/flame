@@ -11,8 +11,12 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   applying your draft. **Restore** publishes a copy of an older revision at the
   head and retains intervening history. To branch, create a new document from
   the selected revision.
-- Hand off a specific revision and selection. Agent suggestions are proposals.
-  Review them against that revision before applying them.
+- Hand off a specific revision and selection. Review suggestions against
+  the original revision and select the edits to keep. **Add to draft** records
+  your decision and stages the selection as one undo step after confirmation.
+  Save the draft to create a revision. You can add an accepted suggestion
+  again from its history if you undo or lose the draft. The history links
+  to the saved comparison for the edits you kept unchanged.
 - Comment on the whole document or an Office selection. A draft keeps the
   revision and selection where you started typing. Moving the selection leaves
   the draft in place until you choose **Move to selection**. Comments and

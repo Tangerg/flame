@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createTwoFilesPatch, diffArrays } from "diff";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CodeBody, CodeFrame, DiffBody } from "./code-block";
 import { CopyButton } from "./copy-button";
 import { ScrollRegion } from "./scroll-region";
@@ -30,6 +30,8 @@ const styles = stylex.create({
     backgroundColor: surface.dangerSoft,
     textDecorationLine: "line-through",
   },
+  replacement: { marginInlineStart: "0.25em" },
+  line: { display: "block" },
 });
 
 export interface TextDiffProps {
@@ -50,6 +52,90 @@ export interface TextDiffProps {
   };
 }
 
+type InlineDiffProps = Pick<TextDiffProps, "original" | "revised" | "locale">;
+
+const budget = { maxEditLength: 1024 };
+
+function Replacement({
+  original,
+  revised,
+  stacked,
+}: InlineDiffProps & { stacked: boolean }) {
+  return (
+    <>
+      {original && <del {...stylex.props(styles.removed)}>{original}</del>}
+      {revised && (
+        <span {...stylex.props(stacked && styles.line)}>
+          <ins
+            {...stylex.props(
+              styles.added,
+              !!original && !stacked && styles.replacement,
+            )}
+          >
+            {revised}
+          </ins>
+        </span>
+      )}
+    </>
+  );
+}
+
+function compareWords({ original, revised, locale }: InlineDiffProps) {
+  if (original === revised) return original;
+  const words = new Intl.Segmenter(locale, { granularity: "word" });
+  function tokens(value: string) {
+    return Array.from(words.segment(value), (piece) => piece.segment);
+  }
+  const changes = diffArrays(tokens(original), tokens(revised), budget);
+  if (!changes) return;
+  const parts: ReactNode[] = [];
+  let before = "";
+  let after = "";
+  function flush(last: boolean) {
+    if (!before && !after) return;
+    parts.push(
+      <Replacement
+        key={parts.length}
+        original={before}
+        revised={after}
+        stacked={last && !parts.length && !!before && !!after}
+      />,
+    );
+    before = after = "";
+  }
+  changes.forEach(({ value, removed, added }, i) => {
+    const text = value.join("");
+    if (removed) before += text;
+    else if (added) after += text;
+    else if (
+      before &&
+      after &&
+      /^[^\S\r\n]+$/u.test(text) &&
+      changes[i + 1]?.removed
+    ) {
+      before += text;
+      after += text;
+    } else {
+      flush(false);
+      parts.push(text);
+    }
+  });
+  flush(true);
+  return parts;
+}
+
+export function InlineDiff({ original, revised, locale }: InlineDiffProps) {
+  const words = useMemo(
+    () => compareWords({ original, revised, locale }),
+    [original, revised, locale],
+  );
+  return (
+    <span dir="auto" data-copyable="" {...stylex.props(styles.text)}>
+      {words ?? <Replacement original={original} revised={revised} stacked />}
+    </span>
+  );
+}
+
 function renderChanges({
   original,
   revised,
@@ -61,8 +147,6 @@ function renderChanges({
 }: Omit<TextDiffProps, "labels"> &
   Pick<TextDiffProps["labels"], "unchanged" | "tooLarge">) {
   if (original === revised) return <span role="status">{unchanged}</span>;
-  // Bound the quadratic edit search on unrelated texts. Both originals remain readable.
-  const budget = { maxEditLength: 1024 };
   const unavailable = <span role="status">{tooLarge}</span>;
   if (language) {
     const patch = createTwoFilesPatch(
@@ -82,30 +166,11 @@ function renderChanges({
       unavailable
     );
   }
-  const words = new Intl.Segmenter(locale, { granularity: "word" });
-  function tokens(value: string) {
-    return Array.from(words.segment(value), (piece) => piece.segment);
-  }
-  const changes = diffArrays(tokens(original), tokens(revised), budget);
-  if (!changes) return unavailable;
+  const words = compareWords({ original, revised, locale });
+  if (!words) return unavailable;
   return (
     <div dir="auto" data-copyable="" {...stylex.props(styles.text)}>
-      {changes.map(({ value, added, removed }, i) => {
-        const content = value.join("");
-        if (added)
-          return (
-            <ins key={i} {...stylex.props(styles.added)}>
-              {content}
-            </ins>
-          );
-        if (removed)
-          return (
-            <del key={i} {...stylex.props(styles.removed)}>
-              {content}
-            </del>
-          );
-        return content;
-      })}
+      {words}
     </div>
   );
 }

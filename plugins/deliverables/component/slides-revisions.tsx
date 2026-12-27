@@ -35,6 +35,51 @@ function show(operation: SlideOperation, value: unknown, t: Translate) {
   return String(value);
 }
 
+export function slideSuggestion(
+  operation: SlideOperation,
+  base: SlideLayout,
+  t: Translate,
+) {
+  const slide = base.slides.find(
+    (entry) =>
+      entry.elements.some(
+        (element) =>
+          element.id === operation.id ||
+          element.text.some((run) => run.id === operation.id),
+      ) || entry.notes.some((run) => run.id === operation.id),
+  );
+  const page = slide && t("slides.slide", { number: slide.number });
+  if (operation.type === "replaceText") {
+    const element = slide?.elements.find((el) =>
+      el.text.some((run) => run.id === operation.id),
+    );
+    const location = element
+      ? element.name || t(`slides.kind.${element.kind}`)
+      : t("changes.notes");
+    return {
+      title: [page, location].filter(Boolean).join(" · "),
+      original: operation.expect,
+      revised: operation.text,
+    };
+  }
+  const title = [page, describeSlideOperation(operation, base, t)]
+    .filter(Boolean)
+    .join(" · ");
+  if (operation.type === "deleteElement") {
+    const element = savedElement(base, operation.id);
+    const original =
+      element?.text.map((run) => run.text).join("\n") ||
+      (element?.chart ? chartText(element.chart.data) : element?.name) ||
+      "";
+    return { title, original, revised: "" };
+  }
+  return {
+    title,
+    original: show(operation, operation.expect, t),
+    revised: show(operation, proposedValue(operation), t),
+  };
+}
+
 export function SlideReconcile({
   base,
   head,

@@ -235,9 +235,14 @@ export function useLiveEditor<T, Operation>(
     open: false,
   });
   const selection = state.selection;
+  const comparisonTrigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (selection?.changes && document.revision.id === selection.revision)
-      setComparing({ open: true });
+    if (!selection?.changes || document.revision.id !== selection.revision)
+      return;
+    setComparing({ open: true });
+    const trigger = comparisonTrigger.current;
+    trigger?.focus({ preventScroll: true });
+    trigger?.scrollIntoView({ block: "start" });
   }, [selection, document.revision.id]);
   const history = state.history?.value?.entries ?? [];
   const comparedWith = (revision: Revision) =>
@@ -334,6 +339,7 @@ export function useLiveEditor<T, Operation>(
     read,
     baseRead,
     comparison: {
+      trigger: comparisonTrigger,
       open: comparing.open,
       setOpen: (open: boolean) =>
         setComparing((current) => ({ ...current, open })),

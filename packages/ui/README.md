@@ -112,7 +112,7 @@ promise settles.
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
-| Review two versions                            | `TextDiff`                                                                                            | Original and revised text, language extension for code, localized labels                |
+| Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor`                                  | Patches, folds, what each note is about and its text                                    |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
@@ -274,6 +274,7 @@ record starts.
 
 Give a `Disclosure` its `summary` and put what it opens in its children.
 Use `keepMounted` to retain an editor or a reading position while it is closed.
+Use `triggerRef` to bring the heading into focus from a link or action.
 Compose the parts when the heading also holds actions or the trigger needs its
 own props. In that case, pass `keepMounted` to `Disclosure.Content`.
 A `Disclosure` among the content of another, or below the text of a record,
@@ -365,7 +366,10 @@ value and keyboard step and snaps changes using the associated control.
 uses the Host's diff and source renderers. The changes view copies the
 revision, the original view copies the original. Long results scroll within
 the reader. Both full versions remain available when the edit budget is
-exceeded.
+exceeded. Use `InlineDiff` for a single change within a record. It uses the
+same word comparison and shows both complete values if the budget runs out.
+When the record is a choice, name the target and describe the old and new
+values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
 

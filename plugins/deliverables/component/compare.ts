@@ -1,4 +1,4 @@
-import { diffArrays, diffWords } from "diff";
+import { diffArrays } from "diff";
 import type {
   BlockView,
   DocumentLayout,
@@ -17,35 +17,7 @@ import { pointOf } from "./sheets-grid";
 // each projection's own rules: slide, element, run, sheet and cell identities
 // are stable, while document blocks are positions and are aligned by content.
 
-export type Segment = { text: string; change?: "added" | "removed" };
-
-// Comparison runs on the interface thread; a span that cannot be aligned within
-// this budget shows as replaced instead of blocking the view.
 const BUDGET_MS = 100;
-const WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
-
-function replaced(before: string, after: string): Segment[] {
-  return [
-    ...(before ? [{ text: before, change: "removed" as const }] : []),
-    ...(after ? [{ text: after, change: "added" as const }] : []),
-  ];
-}
-
-// Word segmentation keeps Chinese and Japanese changes to whole words.
-export function textChanges(before: string, after: string): Segment[] {
-  const changes = diffWords(before, after, {
-    intlSegmenter: WORDS,
-    timeout: BUDGET_MS,
-  });
-  if (!changes) return replaced(before, after);
-  return changes.map((change): Segment =>
-    change.added
-      ? { text: change.value, change: "added" }
-      : change.removed
-        ? { text: change.value, change: "removed" }
-        : { text: change.value },
-  );
-}
 
 type Pair<T> =
   | { before: T; after: T }
@@ -75,33 +47,6 @@ function pairs<T>(
       else if (change.added) result.push({ after: after[current++]! });
       else result.push({ before: before[old++]!, after: after[current++]! });
     }
-  return result;
-}
-
-// Identical items anchor the alignment; inside each changed span, similar
-// items pair as edits and the rest are removed or added.
-function align<T>(
-  before: T[],
-  after: T[],
-  identical: (left: T, right: T) => boolean,
-  similar: (left: T, right: T) => boolean,
-): Pair<T>[] {
-  const result: Pair<T>[] = [];
-  let removed: T[] = [];
-  let added: T[] = [];
-  const flush = () => {
-    result.push(...pairs(removed, added, similar));
-    removed = [];
-    added = [];
-  };
-  for (const pair of pairs(before, after, identical)) {
-    if (pair.before !== undefined && pair.after !== undefined) {
-      flush();
-      result.push(pair);
-    } else if (pair.before !== undefined) removed.push(pair.before);
-    else added.push(pair.after!);
-  }
-  flush();
   return result;
 }
 
@@ -300,26 +245,47 @@ export type BlockChange =
 
 const SIMILAR = 0.5;
 
-// Block identities are positions, so blocks are aligned by their exact XML and
-// then paired by text within each changed span, in document order.
 export function compareBlocks(
   before: DocumentLayout,
   after: DocumentLayout,
 ): BlockChange[] {
-  return align(
+  const result: BlockChange[] = [];
+  let removed: BlockView[] = [];
+  let added: BlockView[] = [];
+  const flush = () => {
+    if (!removed.length && !added.length) return;
+    const single = removed.length === 1 && added.length === 1;
+    for (const pair of pairs(
+      removed,
+      added,
+      (left, right) =>
+        left.kind === right.kind &&
+        ((single && left.kind === "paragraph") ||
+          similarity(blockText(left), blockText(right)) >= SIMILAR),
+    )) {
+      if (pair.before === undefined)
+        result.push({ type: "added", block: pair.after });
+      else if (pair.after === undefined)
+        result.push({ type: "removed", block: pair.before });
+      else if (pair.before.expect !== pair.after.expect)
+        result.push({
+          type: "changed",
+          block: pair.after,
+          before: pair.before,
+        });
+    }
+    removed = [];
+    added = [];
+  };
+  for (const pair of pairs(
     before.blocks,
     after.blocks,
-    (left, right) => left.expect === right.expect,
-    (left, right) =>
-      left.kind === right.kind &&
-      similarity(blockText(left), blockText(right)) >= SIMILAR,
-  ).flatMap((pair): BlockChange[] => {
-    if (pair.before === undefined)
-      return [{ type: "added", block: pair.after }];
-    if (pair.after === undefined)
-      return [{ type: "removed", block: pair.before }];
-    return pair.before.expect === pair.after.expect
-      ? []
-      : [{ type: "changed", block: pair.after, before: pair.before }];
-  });
+    (a, b) => a.expect === b.expect,
+  )) {
+    if (pair.before === undefined) added.push(pair.after);
+    else if (pair.after === undefined) removed.push(pair.before);
+    else flush();
+  }
+  flush();
+  return result;
 }

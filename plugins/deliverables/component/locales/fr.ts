@@ -250,6 +250,7 @@ export const fr = {
   "sheets.actions": "Actions sur la sélection",
   "docs.title": "Éditeur de document",
   "docs.body": "Corps du document",
+  "docs.paragraph": "Paragraphe {{number}}",
   "docs.text": "Texte du paragraphe",
   "docs.style": "Style de paragraphe",
   "docs.style.Normal": "Normal",
@@ -297,6 +298,7 @@ export const fr = {
   "draft.keepCurrent": "Garder l’actuel",
   "draft.rebase": "Réappliquer sur la révision actuelle",
   "changes.title": "Modifications",
+  "changes.comparison": "Avant « {{original}} ». Après « {{revised}} ».",
   "changes.base": "Comparé à",
   "changes.first":
     "C’est la première révision : il n’y a rien d’antérieur à comparer.",
@@ -465,18 +467,38 @@ export const fr = {
   "comments.resolve": "Résoudre",
   "comments.reopen": "Rouvrir",
   "comments.locate": "Afficher",
-  "suggestions.chosen": "Ajout au brouillon · {{items}}",
-  "suggestions.published": "Enregistré tel quel · {{items}} · Comparer {{id}}",
+  "suggestions.chosen": "Changements retenus · {{items}}",
+  "suggestions.published":
+    "Comparer les modifications enregistrées · {{items}}",
   "suggestions.dismissed": "Ignorée",
   "timeline.title": "Activité de cette version",
   "timeline.proposed": "Suggestion reçue",
   "timeline.saved": "Éléments enregistrés · {{items}}",
   "suggestions.title": "Suggestions · {{count}} en attente",
-  "suggestions.revision": "Faite sur la révision {{id}}",
+  "suggestions.history": "Modifications proposées",
+  "suggestions.insertAfter": "Insérer après {{block}}",
+  "suggestions.comparison":
+    "Texte initial « {{original}} ». Proposition « {{revised}} ».",
+  "suggestions.open": "Voir la version d’origine",
+  "suggestions.different": "Cette proposition concerne une autre version.",
+  "suggestions.decide": "Enregistrer la décision",
+  "suggestions.restore": "Remettre dans le brouillon",
+  "suggestions.selection": "Sélection {{selected}} / {{total}}",
+  "suggestions.dismissTitle": "Ignorer cette proposition ?",
+  "suggestions.dismissHelp":
+    "La proposition quittera la liste d’attente et restera consultable dans l’historique.",
+  "suggestions.replaceTitle": "Remplacer des modifications du brouillon ?",
+  "suggestions.replaceHelp":
+    "La sélection remplacera vos modifications aux mêmes endroits. Vous pourrez annuler cette action dans le brouillon.",
+  "suggestions.replace": "Remplacer",
+  "suggestions.draftChanged":
+    "Le brouillon a changé. Vérifiez à nouveau les modifications.",
+  "suggestions.changed":
+    "Cette proposition n’est plus en attente. Le brouillon reste inchangé.",
   "suggestions.elsewhere":
-    "Votre brouillon non enregistré porte sur une autre révision. Enregistrez-le ou abandonnez-le pour adopter cette suggestion.",
-  "suggestions.actions": "Actions de la suggestion",
-  "suggestions.adopt": "Adopter dans le brouillon",
+    "Enregistrez ou abandonnez le brouillon de l’autre version avant d’appliquer cette proposition.",
+  "suggestions.actions": "Examiner la proposition",
+  "suggestions.adopt": "Ajouter au brouillon",
   "suggestions.dismiss": "Ignorer",
   "handoff.handed":
     "Référence ajoutée. Complétez votre demande et envoyez le message.",

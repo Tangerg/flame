@@ -26,6 +26,9 @@ import type { DeliverablesState } from "./useDeliverables";
 function commandError(error: unknown, t: Translate) {
   if (error instanceof OperationFailure) {
     switch (error.code) {
+      case "suggestion_state":
+      case "suggestion_not_found":
+        return t("suggestions.changed");
       case "thread_capacity":
         return t("comments.full");
       case "thread_conflict":
@@ -55,8 +58,8 @@ const COMMAND_LABELS: Record<CommandMethod, string> = {
   [METHODS.reply]: "comments.reply",
   [METHODS.resolve]: "comments.resolve",
   [METHODS.reopen]: "comments.reopen",
-  [METHODS.suggest]: "suggestions.adopt",
-  [METHODS.settle]: "suggestions.adopt",
+  [METHODS.suggest]: "suggestions.history",
+  [METHODS.settle]: "suggestions.decide",
   [METHODS.review]: "review.submit",
   [METHODS.export]: "export.prepare",
   [METHODS.remove]: "remove.action",

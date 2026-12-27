@@ -13,7 +13,10 @@ export function splitCellId(id: string) {
   return { sheet: id.slice(0, separator), ref: id.slice(separator + 1) };
 }
 
-function cellOf(layout: WorkbookLayout, id: string): SheetCellView | undefined {
+export function cellOf(
+  layout: WorkbookLayout,
+  id: string,
+): SheetCellView | undefined {
   const { sheet, ref } = splitCellId(id);
   return layout.sheets
     .find((entry) => entry.id === sheet)
