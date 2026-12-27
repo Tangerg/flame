@@ -129,6 +129,10 @@ captured link:
   page 4. The first read of page 4 fails. Check that page 3 cannot be
   edited from there, that the original opens on page 4 and that you can
   still turn the page. Retry to correct page 4.
+  With `&research=conflict`, move the service agreement to a different
+  Project. A refusal keeps the chosen destination visible and blocks another
+  submission. Close the dialog and check focus on More. With `&research=lost`,
+  the same move succeeds. Check its result without sending a second move.
 - On `state=dock-agent-memory-recorded&memory=checking`, approve the
   second pending memory. The result check stays above the list when the
   item moves. Check three times to see a failed lookup, a pending result

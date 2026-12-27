@@ -197,7 +197,10 @@ writing after a secondary action. Pass `readOnly` while checking a save
 that will close the dialog, so the submitted text stays selectable. If a
 submission leaves the submit button disabled, focus moves from it to Cancel.
 The same applies when the focused field disappears. A field that stays in
-place keeps its focus.
+place keeps its focus. When the record being edited changes or disappears,
+pass the reason as `invalidated`. It replaces the description and feedback
+and blocks both submit and secondary actions. Leave the entered values
+readable. Check any outstanding command before invalidating the form.
 
 For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
 window hides the panel, the dialog leaves without canceling the edit. It

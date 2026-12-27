@@ -9,6 +9,7 @@ export function DocumentField({
   onValueChange,
   hint,
   error,
+  readOnly,
   t,
 }: {
   value: DocumentReference | undefined;
@@ -16,6 +17,7 @@ export function DocumentField({
   /** About the document that is chosen. */
   hint?: ReactNode;
   error?: ReactNode;
+  readOnly?: boolean;
   t: Translate;
 }) {
   const [text, setText] = useState("");
@@ -32,7 +34,11 @@ export function DocumentField({
       hint={hint}
       error={error}
       action={
-        <Button variant="tertiary" onClick={() => change("")}>
+        <Button
+          variant="tertiary"
+          disabled={readOnly}
+          onClick={() => change("")}
+        >
           {t("document.change")}
         </Button>
       }
@@ -50,6 +56,7 @@ export function DocumentField({
         autoFocus={isUsed}
         spellCheck={false}
         value={text}
+        readOnly={readOnly}
         onChange={({ target }) => change(target.value)}
       />
     </FormField>

@@ -183,52 +183,58 @@ export function MaterialPage({
             next: t("common.nextPage"),
           }}
         />
-        <MoreMenu label={t("more")}>
-          {showOriginal && (
-            <MoreMenu.Item
-              icon={FileText}
-              label={t("page.original")}
-              onAfterClose={showOriginal}
-            />
-          )}
-          {pdf && isNewest && value && (
-            <MoreMenu.Item
-              icon={Pencil}
-              label={t("page.correct")}
-              onAfterClose={correct}
-            />
-          )}
-          {linkTo && value && (
-            <CopyLinkItem
-              link={linkTo({ ...newest, revision, page, passage })}
-              t={t}
-            />
-          )}
-          <MoreMenu.Item
-            icon={Replace}
-            label={t("replace")}
-            onAfterClose={(opener) =>
-              onTask({ kind: "replace", material }, opener)
-            }
-          />
-          {material.project && !material.pdf && (
-            <MoreMenu.Item
-              icon={Briefcase}
-              label={t("move")}
-              onAfterClose={(opener) =>
-                onTask({ kind: "move", material }, opener)
-              }
-            />
-          )}
-          <MoreMenu.Item
-            icon={Trash}
-            label={t("common.delete")}
-            variant="danger"
-            onAfterClose={(opener) =>
-              onTask({ kind: "delete", material }, opener)
-            }
-          />
-        </MoreMenu>
+        {(isNewest || showOriginal || (linkTo && value)) && (
+          <MoreMenu label={t("more")}>
+            {showOriginal && (
+              <MoreMenu.Item
+                icon={FileText}
+                label={t("page.original")}
+                onAfterClose={showOriginal}
+              />
+            )}
+            {pdf && isNewest && value && (
+              <MoreMenu.Item
+                icon={Pencil}
+                label={t("page.correct")}
+                onAfterClose={correct}
+              />
+            )}
+            {linkTo && value && (
+              <CopyLinkItem
+                link={linkTo({ ...newest, revision, page, passage })}
+                t={t}
+              />
+            )}
+            {isNewest && (
+              <>
+                <MoreMenu.Item
+                  icon={Replace}
+                  label={t("replace")}
+                  onAfterClose={(opener) =>
+                    onTask({ kind: "replace", material }, opener)
+                  }
+                />
+                {material.project && !material.pdf && (
+                  <MoreMenu.Item
+                    icon={Briefcase}
+                    label={t("move")}
+                    onAfterClose={(opener) =>
+                      onTask({ kind: "move", material }, opener)
+                    }
+                  />
+                )}
+                <MoreMenu.Item
+                  icon={Trash}
+                  label={t("common.delete")}
+                  variant="danger"
+                  onAfterClose={(opener) =>
+                    onTask({ kind: "delete", material }, opener)
+                  }
+                />
+              </>
+            )}
+          </MoreMenu>
+        )}
       </RecordActions>
       {!isNewest && (
         <Notice

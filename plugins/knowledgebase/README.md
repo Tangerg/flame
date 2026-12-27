@@ -24,6 +24,11 @@ Reading a stored source requires no embedding.
   Run's captured Project. A PDF stays with the Project that granted access.
   Archiving a Project leaves its documents intact.
 
+Open the latest revision to replace, move or delete a material. The dialog
+keeps the revision you opened. If someone changes the material, review the
+latest revision and start again. A destination must still be an active Project
+when you submit a move.
+
 See the [operation reference](package/io.github.tangerg.flame/contracts/API_REFERENCE.md)
 for typed requests. A shared text import can use the following input.
 

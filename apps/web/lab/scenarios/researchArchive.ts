@@ -422,15 +422,15 @@ export class VisualResearch {
         });
       case METHODS.move:
         return this.#command(operation, () => {
-          const { id, targetProject } = input as Input<"move">;
-          const kept = this.#find(id, operation);
-          kept.project = targetProject;
+          const move = input as Input<"move">;
+          const kept = this.#current(move, operation);
+          kept.project = move.targetProject;
           kept.texts.push(kept.texts.at(-1)!);
           return this.#header(kept);
         });
       case METHODS.remove:
         return this.#command(operation, () => {
-          const kept = this.#find((input as Input<"remove">).id, operation);
+          const kept = this.#current(input as Input<"remove">, operation);
           this.#materials.splice(this.#materials.indexOf(kept), 1);
           return true;
         });
@@ -470,6 +470,13 @@ export class VisualResearch {
     const kept = this.#materials.find((kept) => kept.id === id);
     if (!kept || (kept.project && kept.project !== PROJECT))
       return refuse("not_found", "knowledge base: document not found", operation);
+    return kept;
+  }
+
+  #current({ id, expectedRevision }: { id: string; expectedRevision: number }, operation: string) {
+    const kept = this.#find(id, operation);
+    if (kept.texts.length !== expectedRevision)
+      return refuse("revision_conflict", "knowledge base: document revision changed", operation);
     return kept;
   }
 

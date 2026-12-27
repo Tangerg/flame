@@ -56,6 +56,7 @@ type Content = Omit<Request<"importText">["content"], "id" | "project">;
 /** Adds a material, or the next version of one. */
 export function MaterialDialog({
   material,
+  invalidated,
   onText,
   onPDF,
   locale,
@@ -63,6 +64,7 @@ export function MaterialDialog({
 }: DialogProps & {
   /** The one to replace. It stays of its kind. */
   material?: Material;
+  invalidated?: string | false;
   onText(content: Content, isShared: boolean): void;
   onPDF(
     selection: Pick<Request<"importPDF">, "source" | "firstPageText">,
@@ -87,6 +89,7 @@ export function MaterialDialog({
   }
   const isAboutPDF = kind === "pdf" && ABOUT_PDF.has(code ?? "");
   const read = chosen?.read;
+  const locked = !!invalidated || command.busy;
 
   function choose(file: File | undefined) {
     command.dismiss();
@@ -127,6 +130,7 @@ export function MaterialDialog({
       title={
         material ? t("replace.title", { title: material.title }) : t("add")
       }
+      invalidated={invalidated}
       description={
         material && t(material.project ? "replace.hint" : "replace.sharedHint")
       }
@@ -137,6 +141,7 @@ export function MaterialDialog({
         <FormField label={t("add.kind")}>
           <SegmentedControl
             value={kind}
+            disabled={locked}
             onValueChange={(kind) => {
               command.dismiss();
               setKind(kind);
@@ -163,6 +168,7 @@ export function MaterialDialog({
           >
             <FileField
               accept={TEXT_FILES}
+              disabled={locked}
               placeholder={t("common.chooseFile")}
               clearLabel={t("common.removeFile")}
               locale={locale}
@@ -173,13 +179,18 @@ export function MaterialDialog({
           <FormField label={t("material.title")} hint={t("material.titleHint")}>
             <Input
               value={title}
+              readOnly={locked}
               maxLength={MAX_TITLE}
               placeholder={chosen?.file.name}
               onChange={({ target }) => setTitle(target.value)}
             />
           </FormField>
           {!material && (
-            <Checkbox checked={isShared} onCheckedChange={setShared}>
+            <Checkbox
+              checked={isShared}
+              onCheckedChange={setShared}
+              disabled={locked}
+            >
               {t("add.shared")}
             </Checkbox>
           )}
@@ -188,6 +199,7 @@ export function MaterialDialog({
         <>
           <DocumentField
             value={pdf}
+            readOnly={locked}
             error={
               isAboutPDF
                 ? refusalText(command.error, t)
@@ -213,6 +225,7 @@ export function MaterialDialog({
                 rows={4}
                 autoFocus
                 value={firstPage}
+                readOnly={locked}
                 onChange={({ target }) => {
                   setFirstPage(target.value);
                   setSent(false);
@@ -230,12 +243,14 @@ export function MoveDialog({
   context,
   projectId,
   material: { title },
+  invalidated,
   onMove,
   ...dialog
 }: DialogProps & {
   context: WorkbenchContext;
   projectId: string;
   material: Material;
+  invalidated: string | false;
   onMove(target: string): void;
 }) {
   const { command, t } = dialog;
@@ -250,13 +265,16 @@ export function MoveDialog({
         .autoPagingToArray(),
   );
   const others = projects.value?.filter(({ id }) => id !== projectId);
+  const selected = others?.find(({ id }) => id === target);
+  const unavailable = !!target && !selected;
   return (
     <FormDialog
       {...running(dialog)}
       title={t("move.title", { title })}
+      invalidated={invalidated}
       description={t("move.hint")}
       feedback={
-        projects.error !== undefined ? (
+        projects.error !== undefined && !command.unanswered ? (
           <Notice
             status="danger"
             action={{
@@ -272,21 +290,31 @@ export function MoveDialog({
         )
       }
       submitLabel={t("move.confirm")}
-      disabled={command.busy || others?.length === 0}
+      disabled={
+        command.busy ||
+        !others?.length ||
+        unavailable ||
+        projects.error !== undefined
+      }
       onSubmit={() => {
         setSent(true);
-        if (target) onMove(target);
+        if (selected) onMove(selected.id);
       }}
     >
       <FormField
         label={t("move.project")}
         hint={others?.length === 0 && t("move.noProject")}
-        error={sent && !target && t("move.missing")}
+        error={
+          !!others?.length &&
+          !selected &&
+          (sent || unavailable) &&
+          t("move.missing")
+        }
       >
         <Select
-          value={target ?? null}
+          value={selected?.id ?? null}
           placeholder={t("move.choose")}
-          disabled={!others?.length}
+          disabled={!!invalidated || command.busy || !others?.length}
           options={(others ?? []).map(({ id, name }) => ({
             value: id,
             label: name,
@@ -301,18 +329,25 @@ export function MoveDialog({
 
 export function DeleteDialog({
   material: { title, project },
+  invalidated,
   command,
   finalFocus,
   onDelete,
   onClose,
   t,
-}: DialogProps & { material: Material; onDelete(): void }) {
+}: DialogProps & {
+  material: Material;
+  invalidated: string | false;
+  onDelete(): void;
+}) {
   return (
     <ConfirmDialog
       open
       destructive
       title={t("delete.title", { title })}
       description={t(project ? "delete.hint" : "delete.sharedHint")}
+      invalidated={invalidated}
+      feedback={<CommandStatus command={command} explain={refusalText} t={t} />}
       confirmLabel={t("common.delete")}
       cancelLabel={t("common.cancel")}
       isPending={command.running}
@@ -320,9 +355,7 @@ export function DeleteDialog({
       finalFocus={finalFocus}
       onConfirm={onDelete}
       onCancel={onClose}
-    >
-      <CommandStatus command={command} explain={refusalText} t={t} />
-    </ConfirmDialog>
+    />
   );
 }
 

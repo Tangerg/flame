@@ -1,4 +1,4 @@
-import type { WorkbenchContext } from "@flame/component-sdk";
+import { confirmationIssue, type WorkbenchContext } from "@flame/component-sdk";
 import type { DialogProps } from "./dialogProps";
 import {
   CorrectDialog,
@@ -7,6 +7,7 @@ import {
   MoveDialog,
 } from "./materialDialogs";
 import type { Claim, Material } from "./operations";
+import { refusalCode } from "./refusals";
 import type { Task } from "./tasks";
 import { AcceptDialog } from "./workDialog";
 
@@ -88,10 +89,22 @@ export function TaskDialog({
         }
       />
     );
-  // One that is gone already may be what the unanswered command has come to.
-  const material =
-    materials.find(({ id }) => id === task.material.id) ?? task.material;
+  const { material } = task;
   const { id, project, revision: expectedRevision } = material;
+  const latest = materials.find((item) => item.id === id);
+  const refusal = refusalCode(dialog.command.error);
+  const invalidated =
+    !dialog.command.busy &&
+    (!latest ||
+    refusal === "retired_document" ||
+    (task.kind === "delete" && refusal === "not_found")
+      ? dialog.t("material.gone")
+      : confirmationIssue(
+          dialog.t,
+          expectedRevision,
+          latest.revision,
+          refusal === "revision_conflict",
+        ));
   switch (task.kind) {
     case "replace":
       return (
@@ -99,6 +112,7 @@ export function TaskDialog({
           {...dialog}
           locale={locale}
           material={material}
+          invalidated={invalidated}
           onText={(content) =>
             void send(
               "importText",
@@ -125,6 +139,7 @@ export function TaskDialog({
           context={context}
           projectId={projectId}
           material={material}
+          invalidated={invalidated}
           onMove={(targetProject) =>
             void send(
               "move",
@@ -139,6 +154,7 @@ export function TaskDialog({
         <DeleteDialog
           {...dialog}
           material={material}
+          invalidated={invalidated}
           onDelete={() =>
             void send("remove", { id, expectedRevision }, (_, isAwaited) =>
               onEnd({ kind: "deleted", id }, isAwaited),
@@ -151,7 +167,7 @@ export function TaskDialog({
         <CorrectDialog
           {...dialog}
           {...task}
-          material={material}
+          material={latest ?? material}
           onSave={(text, base) =>
             void send(
               "correctPage",
