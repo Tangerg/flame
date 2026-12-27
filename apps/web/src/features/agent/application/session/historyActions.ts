@@ -129,8 +129,8 @@ export function resendRunMessage(
       const sent = owner.run(() => send(sending, message && messageRowKey(message)));
       resent();
       const opening = await sent;
-      if (opening?.status === "unknown") await opening.answered;
-      else if (opening?.status !== "accepted") return handedBack();
+      const admission = opening?.status === "unknown" ? await opening.answered : opening;
+      if (admission?.status !== "accepted") return handedBack();
     } catch (error) {
       owner.assertCurrent();
       return handedBack({ error });

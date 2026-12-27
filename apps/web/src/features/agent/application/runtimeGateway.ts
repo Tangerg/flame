@@ -21,7 +21,7 @@ import { type RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
 import type { AgentRunView } from "@/features/agent/public/sessionView";
 import { type AgentPlan } from "@/features/agent/public/sessionView";
-import { type AgentOpeningAcceptance } from "@/features/agent/application/input/inputSubmission";
+import type { RunAdmission } from "@flame/runtime-client";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 export type AgentSteerInput = { runId: string; userItemId: string; input: DraftPart[] };
 
@@ -43,12 +43,16 @@ export interface AgentSessionSnapshot {
 export interface AgentSessionMaterialRead {
   snapshot: AgentSessionSnapshot;
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
-  acknowledgeRecoveredCommands?: () => void;
-  retiredSteers?: AgentSteerInput[];
-  recordedSteers?: Array<{ idempotencyKey: string; userItemId: string }>;
-  unresolvedSteers?: AgentUnresolvedSteer[];
-  unresolvedOpenings?: AgentOpeningCommand[];
+  recorded: RecordedRunCommand[];
+  unresolvedSteers: AgentUnresolvedSteer[];
+  unresolvedOpenings: AgentOpeningCommand[];
 }
+
+export type RecordedRunCommand = {
+  idempotencyKey: string;
+  admission: RunAdmission;
+  acknowledge(): void;
+} & ({ operation: "steer"; input: DraftPart[] } | { operation: "start" | "respond" });
 
 export type AgentOpeningCommand = (
   | { operation: "start"; input: DraftPart[]; options?: RunOptions }
@@ -58,7 +62,7 @@ export type AgentOpeningCommand = (
   receipt: "notRecorded" | "unknown";
   /** What can go back into the Composer. An earlier window left no more than its text. */
   returnable: DraftPart[];
-  retry(): Promise<AgentOpeningAcceptance>;
+  retry(): Promise<RunAdmission>;
 };
 
 export interface AgentSteerSubmission extends Promise<Delivery> {
@@ -149,7 +153,6 @@ export interface AgentRuntimeGateway {
     input: DraftPart[],
     condition: string,
   ): Promise<() => AgentSteerSubmission>;
-  isInputReceiptUnknown(error: unknown): boolean;
   previewAnswer(request: PreviewRequest, signal?: AbortSignal): Promise<ApprovalPreview>;
   setApprovalMode(request: SetApprovalModeRequest): Promise<Policy>;
   forgetApprovalRule(id: string, version: string): Promise<void>;

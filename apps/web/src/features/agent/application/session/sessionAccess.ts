@@ -1,6 +1,7 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
 import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
+import type { RunAdmission } from "@flame/runtime-client";
 import type { RespondRunRequest } from "@flame/runtime-client/wire";
 import {
   type AgentRunView,
@@ -16,7 +17,6 @@ import {
 } from "@/features/agent/application/runtimeGateway";
 import {
   type AgentInputSettlement,
-  type AgentOpeningAcceptance,
   type InputTarget,
 } from "@/features/agent/application/input/inputSubmission";
 import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
@@ -91,9 +91,7 @@ export type SendAgentInputAction = (
   rowKey?: string,
 ) => Promise<AgentInputSettlement> | null;
 
-export type RetryOpeningAction = (
-  command: AgentOpeningCommand,
-) => Promise<AgentOpeningAcceptance> | null;
+export type RetryOpeningAction = (command: AgentOpeningCommand) => Promise<RunAdmission> | null;
 
 export type RespondAction = (
   request: RespondRunRequest,

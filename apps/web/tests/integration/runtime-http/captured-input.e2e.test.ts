@@ -170,6 +170,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
             body.blocks.some((block) => block.kind === "text" && block.text === instruction),
         );
         expect(applied).toHaveLength(1);
+        await expect(
+          within(result.answered, "the original Steer receipt after retirement"),
+        ).resolves.toEqual({
+          status: "accepted",
+          sessionId,
+          runId: started.runId,
+          userItemId: applied[0]!.id,
+        });
+        expect(view.getCurrentView().messages.some((msg) => msg.steer?.delivery)).toBe(false);
         expect(receipt).toMatchObject({
           state: "accepted",
           decision: {

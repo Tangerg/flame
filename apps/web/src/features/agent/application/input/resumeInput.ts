@@ -1,3 +1,4 @@
+import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import { lostConnection } from "@/features/agent/application/acrossConnections";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 
@@ -7,7 +8,7 @@ export function resumeInput({ commands, connection, runtime, view }: AgentDepend
   for (const { sessionId, opening } of runtime.resumeOpenings()) {
     void opening.catch((error: unknown) => {
       if (generation && lostConnection(connection, generation, error)) return;
-      if (runtime.isInputReceiptUnknown(error))
+      if (mutationSettlementIsUnknown(error))
         void view.getSession(sessionId)?.synchronize?.("after-live");
     });
   }

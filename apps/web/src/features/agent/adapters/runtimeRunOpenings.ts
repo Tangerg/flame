@@ -1,5 +1,7 @@
 import {
   createMutationSettler,
+  RunHistoryRemovedError,
+  type RunAdmission,
   MutationLookupError,
   mutationSettlementIsUnknown,
   type MutationPromise,
@@ -10,7 +12,6 @@ import {
   type RespondRunRequest,
 } from "@flame/runtime-client";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type AgentOpeningAcceptance } from "@/features/agent/application/input/inputSubmission";
 import { stageInput } from "./runtimeContent";
 
 /** A command the Runtime has, or is asked about until it says. */
@@ -19,14 +20,11 @@ export interface SentOpening {
   readonly sessionId: string;
   readonly input?: DraftPart[];
   /** What the Runtime says in the end, over whichever connection. */
-  readonly answered: Promise<AgentOpeningAcceptance>;
-  retry(): Promise<AgentOpeningAcceptance>;
+  readonly answered: Promise<RunAdmission>;
+  retry(): Promise<RunAdmission>;
 }
 
-export function acceptedOpening(
-  sessionId: string,
-  result: Started | Responded,
-): AgentOpeningAcceptance {
+export function acceptedOpening(sessionId: string, result: Started | Responded): RunAdmission {
   return {
     status: "accepted",
     sessionId,
@@ -40,7 +38,7 @@ export class RuntimeRunOpenings {
   readonly #settler = createMutationSettler();
   readonly #unanswered = new Map<
     string,
-    { opening: SentOpening; answer: PromiseWithResolvers<AgentOpeningAcceptance> }
+    { opening: SentOpening; answer: PromiseWithResolvers<RunAdmission> }
   >();
   #connection = new AbortController();
 
@@ -59,20 +57,21 @@ export class RuntimeRunOpenings {
     }));
   }
 
-  accepted(idempotencyKey: string, acceptance: AgentOpeningAcceptance): void {
+  settle(idempotencyKey: string, acceptance: RunAdmission): void {
     this.#unanswered.get(idempotencyKey)?.answer.resolve(acceptance);
     this.#unanswered.delete(idempotencyKey);
   }
 
-  async follow(
-    idempotencyKey: string,
-    attempt: Promise<AgentOpeningAcceptance>,
-  ): Promise<AgentOpeningAcceptance> {
+  async follow(idempotencyKey: string, attempt: Promise<RunAdmission>): Promise<RunAdmission> {
     try {
-      const acceptance = await attempt;
-      this.accepted(idempotencyKey, acceptance);
-      return acceptance;
+      const admission = await attempt;
+      this.settle(idempotencyKey, admission);
+      return admission;
     } catch (error) {
+      if (error instanceof RunHistoryRemovedError) {
+        this.settle(idempotencyKey, error.admission);
+        return error.admission;
+      }
       if (!mutationSettlementIsUnknown(error)) {
         this.#unanswered.get(idempotencyKey)?.answer.reject(error);
         this.#unanswered.delete(idempotencyKey);
@@ -86,7 +85,7 @@ export class RuntimeRunOpenings {
     open: (signal: AbortSignal) => MutationPromise<T>,
     input?: DraftPart[],
     onSent?: (opening: SentOpening) => void,
-  ): Promise<AgentOpeningAcceptance> {
+  ): Promise<RunAdmission> {
     const attempt = async (
       open: (signal: AbortSignal) => MutationPromise<T>,
       onCommand?: (command: MutationPromise<T>) => void,
@@ -97,7 +96,7 @@ export class RuntimeRunOpenings {
       );
     let sent: SentOpening | undefined;
     const first = attempt(open, ({ idempotencyKey, retry }) => {
-      const answer = Promise.withResolvers<AgentOpeningAcceptance>();
+      const answer = Promise.withResolvers<RunAdmission>();
       void answer.promise.catch(() => {});
       sent = {
         idempotencyKey,

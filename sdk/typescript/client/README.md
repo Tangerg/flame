@@ -168,6 +168,12 @@ lists after reservations and settlements.
 | Task handoff or release                     | Use `retry()` on the entry in `tasks.pendingCommands()` to send its captured task and any approved digest.                                                                                                                                                                                                               |
 | Installed plugin                            | Check `plugins.commands()`. Only a recoverable entry offers `recover()` and `retire()`. Recovery uses the original route and receipt. Retirement requires confirmation of non-dispatch.                                                                                                                                  |
 
+For a recorded Run command, `observation.admission` names the original
+Session, Run and optional user Item. Its status is `retired` when Runtime
+accepted the command and its history was later removed. A retry that needs
+the original result then raises `RunHistoryRemovedError` with that admission
+and receipt. Never send it again or attach it to a replacement Run.
+
 Use `plugins.call` for a query and `plugins.invoke` for a command. Both
 accept the captured source, operation, target and input in one request.
 `plugins.queryStream` consumes query chunks and decodes the final output.

@@ -2,9 +2,6 @@ import {
   asSessionId,
   createMutationSettler,
   isErrorType,
-  mutationSettlementIsUnknown,
-  RpcError,
-  RpcTransportError,
   type FlameClient,
   type SessionView,
   readTaskCatalog,
@@ -14,7 +11,7 @@ import {
   type PendingHistoryAction,
   type RecoveredOpening,
   type AgentOpeningCommand,
-  type AgentSteerInput,
+  type RecordedRunCommand,
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
@@ -174,35 +171,30 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         signal,
       );
       const unresolvedOpenings: AgentOpeningCommand[] = [];
-      const retiredSteers: AgentSteerInput[] = [];
-      const recordedSteers: NonNullable<typeof material.recordedSteers> = [];
       const unresolvedSteers: AgentUnresolvedSteer[] = [];
-      const acknowledge: Array<() => void> = [];
+      const recorded: RecordedRunCommand[] = [];
       for (const command of commands) {
-        const { observation } = command;
+        const { observation, idempotencyKey, operation } = command;
         if (observation.type === "recorded") {
-          acknowledge.push(observation.acknowledge);
-          const recorded = (type: string) =>
-            observation.receipt.refs.find((ref) => ref.type === type)?.id;
-          const { idempotencyKey } = command;
-          const userItemId = recorded("Item");
-          if (command.operation === "steer") {
-            if (!userItemId) throw new Error("steer receipt omitted the input item");
-            const { rootRunId: runId, input } = command.params;
-            if (observation.expired)
-              retiredSteers.push({ runId, userItemId, input: pendingInput(input) });
-            else recordedSteers.push({ idempotencyKey, userItemId });
+          const { admission, acknowledge } = observation;
+          if (operation === "steer") {
+            recorded.push({
+              operation,
+              idempotencyKey,
+              admission,
+              input: pendingInput(command.params.input),
+              acknowledge,
+            });
           } else {
-            const runId = recorded("Run");
-            if (!runId) throw new Error("opening receipt omitted its Run");
-            acknowledge.push(() =>
-              this.runOpenings.accepted(idempotencyKey, {
-                status: "accepted",
-                sessionId,
-                runId,
-                userItemId,
-              }),
-            );
+            recorded.push({
+              operation,
+              idempotencyKey,
+              admission,
+              acknowledge: () => {
+                this.runOpenings.settle(idempotencyKey, admission);
+                acknowledge();
+              },
+            });
           }
         } else if (command.operation === "steer") {
           if (observation.type === "unknown")
@@ -216,15 +208,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
           );
         }
       }
-      material.retiredSteers = retiredSteers;
-      material.recordedSteers = recordedSteers;
-      material.unresolvedSteers = unresolvedSteers;
-      material.unresolvedOpenings = unresolvedOpenings;
-      if (acknowledge.length)
-        material.acknowledgeRecoveredCommands = () => {
-          for (const command of acknowledge) command();
-        };
-      return material;
+      return { ...material, recorded, unresolvedSteers, unresolvedOpenings };
     } catch (error) {
       if (isErrorType(error, "not_found")) return null;
       throw error;
@@ -385,12 +369,6 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const staged = await stageInput(client, input);
     const command = { sessionId, historyId, rootRunId, condition, input: staged };
     return () => client.runs.steer(command);
-  }
-
-  isInputReceiptUnknown(error: unknown): boolean {
-    // The Runtime can turn a command away before it reads it, in the reply to the request itself.
-    const replied = error instanceof RpcError || error instanceof RpcTransportError;
-    return !replied || mutationSettlementIsUnknown(error);
   }
 
   previewAnswer(

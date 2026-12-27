@@ -396,7 +396,6 @@ function visualAgentRuntimeGateway(
       });
       return mutation;
     },
-    isInputReceiptUnknown: () => false,
     previewAnswer: async (request) => {
       const pending = snapshot.requests?.find((r) => r.id === request.requestId);
       if (pending?.kind !== "approval") throw new Error("No matching visual approval");

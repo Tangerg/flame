@@ -1,3 +1,5 @@
+import type { RecordedRunCommand } from "@/features/agent/application/runtimeGateway";
+import { openingMessageId } from "./optimisticMessageIdentity";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
 function assertSteerOwner(message: Message, runId: string): void {
@@ -101,17 +103,35 @@ export function reconcileMessageIdentity(
 export function retainLocalMessages(
   previous: AgentSessionView,
   authoritative: AgentSessionView,
+  recorded: readonly RecordedRunCommand[],
 ): AgentSessionView {
   const local = previous.messages.filter(({ localId }) => localId !== undefined);
   if (local.length === 0) return authoritative;
   const published = new Set(authoritative.messages.map(({ id }) => id));
+  const openings = new Map(
+    recorded
+      .filter(({ operation }) => operation === "start")
+      .map(({ idempotencyKey, admission }) => [openingMessageId(idempotencyKey), admission]),
+  );
   const rows = new Map<string, string | undefined>();
   const pending: Message[] = [];
   for (const message of local) {
-    if (published.has(message.id)) rows.set(message.id, message.localId);
+    const admission = openings.get(message.id);
+    if (admission?.status === "retired") continue;
+    const id = admission?.userItemId ?? message.id;
+    if (published.has(id)) rows.set(id, message.localId);
     else if (message.steer) {
       if (message.steer.delivery && !message.steer.receipt) pending.push(message);
+      else if (
+        message.steer.receipt === "retired" &&
+        previous.historyId === authoritative.historyId
+      )
+        pending.push(message);
     } else if (message.runId === null && previous.historyId === authoritative.historyId) {
+      if (admission) {
+        pending.push({ ...message, id });
+        continue;
+      }
       // The watch can publish an opening message before its receipt names it.
       const opening = authoritative.messages.findLast(
         ({ id, inputOrigin }) =>

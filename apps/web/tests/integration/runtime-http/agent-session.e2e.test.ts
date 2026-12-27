@@ -13,6 +13,7 @@ import {
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { retrySteerInput } from "@/features/agent/application/input/steering";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
@@ -667,85 +668,113 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     30000,
   );
 
-  it("keeps the rollback draft until a regenerated opening is acknowledged", async () => {
-    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
-    const sessionId = asSessionId(session.card.session.id);
-    const text = "Keep the original while checking the new opening";
-    const started = await fixture.client.runs.start({
-      target: await fixture.startTarget(sessionId),
-      input: [{ kind: "text", text }],
-    });
-    await awaitRun(fixture.client, started);
-    const replaced = Promise.withResolvers<void>();
-    const lost = Promise.withResolvers<void>();
-    let sends = 0;
-    let offline = false;
-    const client = fixture.createRuntimeClient(async (url, init) => {
-      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "commands.get" && offline) throw new TypeError("lookup interrupted");
-      const response = await fetch(url, init);
-      if (method === "history.rollback") await within(replaced.promise, "watching the new history");
-      if (method === "runs.start") {
-        sends++;
-        offline = true;
-        await response.arrayBuffer();
-        lost.resolve();
-        throw new TypeError("lost the regenerated opening");
-      }
-      return response;
-    });
-    const web = openWebSession(client, sessionId);
-    const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
-      "history",
-      (_, view) => {
-        const id = view.info.card.session.historyId;
-        if (id !== started.historyId) replaced.resolve();
-        return id;
-      },
-    );
-    const unbind = bindAgentSession(
-      web.agent.sessionDependencies(),
-      () => client,
-      sessionId,
-      () => {},
-    );
-    try {
-      await expect
-        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
-        .toBe(true);
-      const { runtime } = web.agent.dependencies;
-      const regenerated = web.agent.access.resendRunMessage(sessionId, started.runId, { handBack });
-      await within(lost.promise, "losing the regenerated opening");
-      const [unanswered] = runtime.resumeOpenings();
-      await expect(unanswered?.opening).rejects.toThrow();
-      expect(client.history.pendingRollbacks(sessionId)).toMatchObject([
-        { intent: { kind: "rollback", historyId: started.historyId, handoff: true } },
-      ]);
-
-      offline = false;
-      runtime.resumeOpenings();
-      await expect(within(regenerated, "the regenerated opening")).resolves.toEqual({
-        status: "submitted",
+  it.each(["accepted", "retired"] as const)(
+    "keeps the rollback draft until the regenerated opening is known to be %s",
+    async (outcome) => {
+      const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(session.card.session.id);
+      const text = "Keep the original while checking the new opening";
+      const started = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text }],
       });
-      expect(client.history.pendingRollbacks(sessionId)).toEqual([]);
-      const [replacement] = (await fixture.client.runs.list({ sessionId })).items;
-      if (!replacement || replacement.id === started.runId)
-        throw new Error("missing regenerated Run");
-      await awaitRun(fixture.client, {
+      await awaitRun(fixture.client, started);
+      const replaced = Promise.withResolvers<void>();
+      const lost = Promise.withResolvers<void>();
+      let sends = 0;
+      let offline = false;
+      const client = fixture.createRuntimeClient(async (url, init) => {
+        const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+        if (method === "commands.get" && offline) throw new TypeError("lookup interrupted");
+        const response = await fetch(url, init);
+        if (method === "history.rollback")
+          await within(replaced.promise, "watching the new history");
+        if (method === "runs.start") {
+          sends++;
+          offline = true;
+          await response.arrayBuffer();
+          lost.resolve();
+          throw new TypeError("lost the regenerated opening");
+        }
+        return response;
+      });
+      const web = openWebSession(client, sessionId);
+      const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
+        "history",
+        (_, view) => {
+          const id = view.info.card.session.historyId;
+          if (id !== started.historyId) replaced.resolve();
+          return id;
+        },
+      );
+      const unbind = bindAgentSession(
+        web.agent.sessionDependencies(),
+        () => client,
         sessionId,
-        historyId: replacement.historyId,
-        runId: replacement.id,
-      });
-      expect(sends).toBe(1);
-    } finally {
-      replaced.resolve();
-      unbind();
-      unregister();
-      web.dispose();
-      await client.close();
-      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
-    }
-  }, 30000);
+        () => {},
+      );
+      try {
+        await expect
+          .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
+          .toBe(true);
+        const { runtime } = web.agent.dependencies;
+        const returned = vi.fn<typeof handBack>();
+        const regenerated = web.agent.access.resendRunMessage(sessionId, started.runId, {
+          handBack: returned,
+        });
+        await within(lost.promise, "losing the regenerated opening");
+        const [unanswered] = runtime.resumeOpenings();
+        await expect(unanswered?.opening).rejects.toThrow();
+        expect(client.history.pendingRollbacks(sessionId)).toMatchObject([
+          { intent: { kind: "rollback", historyId: started.historyId, handoff: true } },
+        ]);
+
+        const [replacement] = (await fixture.client.runs.list({ sessionId })).items;
+        if (!replacement || replacement.id === started.runId)
+          throw new Error("missing regenerated Run");
+        await awaitRun(fixture.client, {
+          sessionId,
+          historyId: replacement.historyId,
+          runId: replacement.id,
+        });
+        if (outcome === "retired") {
+          await fixture.client.history.rollback(
+            await fixture.client.history.preview({
+              sessionId,
+              historyId: replacement.historyId,
+              kind: "rollback",
+              scope: "history",
+              boundary: { position: "beginning" },
+            }),
+          );
+        }
+        offline = false;
+        runtime.resumeOpenings();
+        const result = await within(regenerated, "the regenerated opening");
+        if (outcome === "retired") {
+          expect(result).toEqual({ status: "handedBack" });
+          expect(returned.mock.calls.map(([input]) => input)).toEqual([[{ kind: "text", text }]]);
+          expect(client.history.pendingRollbacks(sessionId)).toHaveLength(1);
+          const acknowledge = returned.mock.calls[0]?.[2];
+          if (!acknowledge) throw new Error("missing rollback handoff");
+          acknowledge();
+        } else {
+          expect(result).toEqual({ status: "submitted" });
+          expect(returned).not.toHaveBeenCalled();
+        }
+        expect(client.history.pendingRollbacks(sessionId)).toEqual([]);
+        expect(sends).toBe(1);
+      } finally {
+        replaced.resolve();
+        unbind();
+        unregister();
+        web.dispose();
+        await client.close();
+        await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+      }
+    },
+    30000,
+  );
 
   it("shows an accepted but unapplied steer and its cancellation reason after a cold read", async () => {
     const gate = createProviderGate("E2E_CANCEL_STEER_OBSERVATION");
@@ -1314,9 +1343,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     30_000,
   );
 
-  it.each(["refresh", "explicit retry"] as const)(
-    "retires the displayed Start retry when %s confirms the original Run",
-    async (settlement) => {
+  it.each([
+    { settlement: "refresh", first: "receipt" },
+    { settlement: "refresh", first: "watch" },
+    { settlement: "explicit retry", first: "receipt" },
+  ])(
+    "settles a lost Start once by $settlement with the $first first",
+    async ({ settlement, first: delivered }) => {
       const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
       const sessionId = asSessionId(session.card.session.id);
       let loseAcknowledgement = true;
@@ -1362,6 +1395,12 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         const [first] = (await fixture.client.runs.list({ sessionId })).items;
         if (!first) throw new Error("acknowledgement loss discarded the Run");
         await awaitRun(fixture.client, { sessionId, historyId: first.historyId, runId: first.id });
+        if (delivered === "watch") {
+          releaseWatch.resolve();
+          await expect
+            .poll(() => view.getSession(sessionId)?.view.runsById.get(first.id)?.status)
+            .toBe("finished");
+        }
         await expect(
           within(entry.synchronize("after-live"), "the unconfirmed command"),
         ).resolves.toBe(true);
@@ -1389,7 +1428,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         expect(view.getSession(sessionId)?.openingCommands).toEqual([]);
         const staleRetry = projected.actions.retryOpening(pending);
         expect(staleRetry).toBeNull();
-        expect(view.getSession(sessionId)?.view.runsById.has(first.id)).toBe(false);
+        expect(view.getSession(sessionId)?.view.runsById.has(first.id)).toBe(delivered === "watch");
         expect(reads).toEqual(["sessions.watch"]);
         releaseWatch.resolve();
         await expect
@@ -1401,6 +1440,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           { role: "user", runId: first.id },
           { role: "assistant", runId: first.id },
         ]);
+        expect(selectInputTarget(view.getSession(sessionId)).kind).toBe("start");
         expect(starts).toBe(1);
         const runs = await fixture.client.runs.list({ sessionId });
         expect(runs.items).toHaveLength(1);
@@ -1410,6 +1450,136 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         unbind();
         web.dispose();
         await client.close();
+      }
+    },
+    30_000,
+  );
+
+  it.each([
+    { method: "runs.start", recovery: "refresh" },
+    { method: "runs.start", recovery: "retry" },
+    { method: "runs.steer", recovery: "refresh" },
+    { method: "runs.steer", recovery: "retry" },
+  ])(
+    "settles $method as retired on $recovery after its history was removed",
+    async ({ method, recovery }) => {
+      const steering = method === "runs.steer";
+      const gate = createProviderGate("E2E_REMOVE_PENDING_INPUT");
+      const session = await fixture.client.sessions.create({
+        workspaceId: fixture.workspaceId,
+        title: "Retire an acknowledged input",
+      });
+      const { id: sessionId, historyId } = session.card.session;
+      let unavailable = true;
+      let sends = 0;
+      const client = fixture.createRuntimeClient(async (url, init) => {
+        const request = new Headers(init?.headers).get(HTTP_HEADERS.method);
+        if (request === "commands.get" && unavailable)
+          throw new TypeError("receipt lookup unavailable");
+        if (request !== method) return fetch(url, init);
+        sends++;
+        const response = await fetch(url, init);
+        await response.arrayBuffer();
+        throw new TypeError("lost input acknowledgement");
+      });
+      const web = openWebSession(client, sessionId);
+      const { view } = web.agent.dependencies;
+      const replaced = Promise.withResolvers<void>();
+      const unsubscribe = view.subscribeSessions((sessions) => {
+        const entry = sessions[sessionId];
+        if (entry?.actions && entry.view.historyId !== historyId) replaced.resolve();
+      });
+      let unbind: (() => void) | undefined;
+      try {
+        if (steering) {
+          fixture.providerGate = gate;
+          await fixture.client.runs.start({
+            target: await fixture.startTarget(asSessionId(sessionId)),
+            input: [{ kind: "text", text: gate.marker }],
+          });
+          await within(gate.arrived.promise, "the turn to supplement");
+        }
+        unbind = bindAgentSession(
+          web.agent.sessionDependencies(),
+          () => client,
+          sessionId,
+          () => {},
+        );
+        const entry = () => view.getSession(sessionId);
+        await expect.poll(() => selectInputTarget(entry()).kind).toBe(steering ? "steer" : "start");
+        const input = [{ kind: "text" as const, text: "Do not replay this after rollback." }];
+        const pending = await submitAgentInput(web.agent.dependencies, sessionId, input);
+        if (pending?.status !== "unknown") throw new Error("the reply should be unavailable");
+        const { key, receipt } = await fixture.client.commands.get({ key: pending.idempotencyKey });
+        const runId = receipt?.refs.find((ref) => ref.type === "Run")?.id;
+        const userItemId = receipt?.refs.find((ref) => ref.type === "Item")?.id;
+        if (!runId || !userItemId) throw new Error("missing admitted input");
+        expect(key).toBe(pending.idempotencyKey);
+        gate.release.resolve();
+        await awaitRun(fixture.client, { sessionId, historyId, runId });
+        const review = await fixture.client.history.preview({
+          sessionId,
+          historyId,
+          kind: "rollback",
+          scope: "history",
+          boundary: { position: "beginning" },
+        });
+        await fixture.client.history.rollback(review);
+        await within(replaced.promise, "the replacement history");
+        await expect(fixture.client.commands.get({ key })).resolves.toMatchObject({
+          state: "accepted",
+          outcome: "done",
+          body: { state: "expired" },
+        });
+
+        const staleSteer = entry()?.view.messages.find(
+          (message) => message.steer?.delivery === "unknown",
+        );
+        const retired = { status: "retired", sessionId, runId, userItemId };
+        unavailable = false;
+        if (recovery === "retry") {
+          const [command] = await client.runs.recoverCommands(undefined, sessionId);
+          if (command?.observation.type !== "recorded") throw new Error("missing recorded input");
+          expect(command.observation.admission).toEqual(retired);
+          const replay = command.retry();
+          expect(replay.idempotencyKey).toBe(key);
+          await expect(replay).rejects.toMatchObject({
+            code: "result_unavailable",
+            receipt: { key, method },
+            admission: retired,
+          });
+          await expect(within(pending.recover(), "the original input retry")).resolves.toEqual(
+            retired,
+          );
+        } else {
+          await expect(entry()?.synchronize?.("after-live")).resolves.toBe(true);
+        }
+        await expect(within(pending.answered, "the final input receipt")).resolves.toEqual(retired);
+        await expect(entry()?.synchronize?.("after-live")).resolves.toBe(true);
+        expect(entry()?.view.runsById.size).toBe(0);
+        expect(entry()?.openingCommands).toEqual([]);
+        expect(selectInputTarget(entry()).kind).toBe("start");
+        if (steering) {
+          if (!staleSteer) throw new Error("missing unresolved steering message");
+          expect(retrySteerInput(web.agent.dependencies, staleSteer.id)).toBe(false);
+          expect(entry()?.view.messages).toMatchObject([
+            { role: "user", runId: null, blocks: input, steer: { runId, receipt: "retired" } },
+          ]);
+          expect(entry()?.view.messages[0]?.id).not.toBe(userItemId);
+        } else {
+          expect(entry()?.view.messages).toEqual([]);
+        }
+        expect(sends).toBe(1);
+        await expect(client.runs.recoverCommands()).resolves.toEqual([]);
+        expect((await fixture.client.runs.list({ sessionId })).items).toEqual([]);
+      } finally {
+        gate.release.resolve();
+        fixture.providerGate = undefined;
+        unsubscribe();
+        unbind?.();
+        web.dispose();
+        await client.close();
+        await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(sessionId)));
       }
     },
     30_000,

@@ -39,7 +39,7 @@ export type { Methods } from "./methods";
 export type { PendingComponentCommand } from "./componentJournal";
 export type { StreamingResult } from "./stream";
 export { applySessionChange, withEarlierHistory } from "./sessionView";
-export type { RunCommandRecovery } from "./runCommands";
+export { RunHistoryRemovedError, type RunAdmission, type RunCommandRecovery } from "./runCommands";
 export { createFlameClient, connectComponentClient } from "./sdk";
 export { reconnectPause } from "./componentTransport";
 export type { FlameClient, FlameClientOptions, ComponentClient } from "./sdk";
