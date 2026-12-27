@@ -18,6 +18,7 @@ import { Check } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
+import { RecordSummary } from "./records";
 import { Icon } from "./font-scale";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
@@ -40,6 +41,7 @@ const styles = stylex.create({
   bleed: {
     marginInline: `calc(-1 * ${space.s2})`,
   },
+  text: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   row: {
     display: "flex",
     minHeight: space.s8,
@@ -224,7 +226,7 @@ interface ChoiceOptionProps {
   disabled?: boolean;
   pending?: boolean;
   busy?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function ChoiceOption({
@@ -312,7 +314,17 @@ export function ChoiceOption({
           )}
         </span>
       </span>
-      {children}
+      {children ??
+        (description ? (
+          <RecordSummary
+            title={label}
+            description={
+              <span {...stylex.props(styles.text)}>{description}</span>
+            }
+          />
+        ) : (
+          <span {...stylex.props(styles.text)}>{label}</span>
+        ))}
     </>
   );
 

@@ -154,9 +154,7 @@ export function AcceptDialog({
                 value={id}
                 selected={chosen.includes(id)}
                 label={statement}
-              >
-                {statement}
-              </ChoiceOption>
+              />
             ))}
           </ChoiceList>
         ) : (

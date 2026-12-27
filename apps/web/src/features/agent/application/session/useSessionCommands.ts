@@ -5,6 +5,8 @@ import type { ObservedSession } from "@/features/agent/public/sessionView";
 import { type AgentRuntimeGateway, type SessionForkReview } from "../runtimeGateway";
 import { reportSessionError } from "./reportSessionError";
 import { forkSession, previewSessionFork } from "./forkSession";
+import { knownAgentSessions } from "./sessionQueries";
+import { isSessionHidden } from "./sessionListVisibility";
 
 export function useSetSessionModel() {
   const agent = useAgentDependencies();
@@ -43,7 +45,20 @@ export function useSessionFork() {
     listWorktrees: useCallback(
       (workspaceId: string, signal?: AbortSignal) => {
         const owner = agent.commands.current();
-        return owner.run(() => agent.runtime.listAvailableTaskWorktrees(workspaceId, signal));
+        return owner.run(async (active) => {
+          const trees = await agent.runtime.listAvailableTaskWorktrees(
+            workspaceId,
+            signal ? AbortSignal.any([active, signal]) : active,
+          );
+          const hidden = agent.state.getHiddenSessions();
+          const titles = new Map<string, string>();
+          for (const session of knownAgentSessions()) {
+            const id = session.workspace.id;
+            if (id && session.title && !titles.has(id) && !isSessionHidden(session, hidden))
+              titles.set(id, session.title);
+          }
+          return trees.map((tree) => ({ ...tree, title: titles.get(tree.workspaceId) }));
+        });
       },
       [agent],
     ),

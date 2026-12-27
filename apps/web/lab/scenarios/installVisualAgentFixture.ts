@@ -250,6 +250,7 @@ function visualAgentRuntimeGateway(
   initial: AgentSessionSummary,
   sessions: Map<string, AgentSessionSummary>,
   runtimeClient: () => FlameClient,
+  gateway: AgentRuntimeGateway,
   publish: () => void,
 ): AgentRuntimeGateway {
   const pending = new EventTarget();
@@ -338,30 +339,22 @@ function visualAgentRuntimeGateway(
       );
       publish();
     },
-    previewSessionFork: async (proposal) => {
-      if (proposal.newTask) throw new Error("The visual fixture has no repository checkout");
-      return {
-        kind: "shared",
-        review: {
-          proposal,
-          preview: {
-            id: crypto.randomUUID(),
-            condition: "visual",
-            expiresAt: "2026-07-31T08:05:00Z",
-          },
-          affectedRoots: [],
-          attachments: 0,
-          removed: 0,
-          retained: snapshot.runs.length,
-        },
-      };
-    },
-    listAvailableTaskWorktrees: async () => [],
-    forkSession: async ({ proposal: { sessionId } }) => {
+    previewSessionFork: (proposal, signal) => gateway.previewSessionFork(proposal, signal),
+    listAvailableTaskWorktrees: (source, signal) =>
+      gateway.listAvailableTaskWorktrees(source, signal),
+    forkSession: async ({ proposal: { sessionId }, worktree }) => {
       const session = sessions.get(sessionId);
       if (!session) throw new Error("Visual Session is unavailable");
       const id = `${session.id}_fork`;
-      sessions.set(id, { ...session, id, version: "visual_1" });
+      const target = worktree?.plannedRoot;
+      sessions.set(id, {
+        ...session,
+        id,
+        version: "visual_1",
+        workspace: target?.hostPath
+          ? { id: target.id, path: target.hostPath, availability: "available" }
+          : session.workspace,
+      });
       return id;
     },
     loadSessionMaterial: async () => {
@@ -640,12 +633,19 @@ export async function installVisualAgentFixture(
   });
   visual.agent.dependencies = {
     ...visual.agent.dependencies,
-    runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient, () =>
-      publishVisualView(
-        store,
-        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-        "Failed to publish the acknowledged outcomes",
-      ),
+    runtime: visualAgentRuntimeGateway(
+      state,
+      snapshot,
+      initial,
+      sessions,
+      runtimeClient,
+      visual.agent.dependencies.runtime,
+      () =>
+        publishVisualView(
+          store,
+          projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+          "Failed to publish the acknowledged outcomes",
+        ),
     ),
   };
 

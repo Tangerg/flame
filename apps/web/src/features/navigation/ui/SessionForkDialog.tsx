@@ -1,18 +1,20 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Button,
-  FormField,
-  Metadata,
-  Select,
-  vocab,
-  Modal,
   ChoiceList,
   ChoiceOption,
+  CodeBlock,
+  Disclosure,
+  FormDialog,
+  FormField,
+  Metadata,
+  Notice,
+  Select,
   Skeleton,
   SkeletonGroup,
 } from "@flame/ui";
-import { color, radius, space, type, weight } from "@flame/ui/tokens.stylex";
+import { useCodeActionLabels } from "@/ui/index";
+import { radius, space } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
 import type { ObservedSession } from "@/features/agent/public/sessionView";
@@ -24,13 +26,10 @@ import { useT } from "@/lib/i18n";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
 const styles = stylex.create({
-  option: { display: "grid", minWidth: 0, gap: space.s0_5 },
-  label: { color: color.foreground, fontWeight: weight.medium },
-  description: { color: color.muted },
-  destination: { display: "grid", gap: space.s2, minWidth: 0 },
+  destination: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0 },
   pending: { height: "var(--control-height-md)", borderRadius: radius.field },
   path: { display: "block", overflowWrap: "anywhere", userSelect: "text" },
-  patch: { maxHeight: "32vh", overflow: "auto", overscrollBehavior: "contain" },
+  patch: { "--code-max-height": "min(24rem, 40dvh)" },
 });
 
 type Location = "shared" | "existing" | "new";
@@ -66,8 +65,8 @@ export function SessionForkDialog({
   const t = useT();
   const { workspaceId, workspacePath, projectId } = session;
   const title = t("session.fork.title");
-  const locationLabel = useId();
-  const firstLocation = useRef<HTMLButtonElement>(null);
+  const codeLabels = useCodeActionLabels();
+  const selectedLocation = useRef<HTMLButtonElement>(null);
   const { preview, listWorktrees, confirm } = useSessionFork();
   const actions = useWorkIndexActions();
   const available = useRuntimeCommandsAvailable();
@@ -148,7 +147,10 @@ export function SessionForkDialog({
       if (selectedWorktree && workspaceId) {
         const worktrees = await listWorktrees(workspaceId);
         const current = worktrees.find((tree) => tree.id === selectedWorktree.id);
-        if (current?.workspaceId !== selectedWorktree.workspaceId) {
+        if (
+          current?.workspaceId !== selectedWorktree.workspaceId ||
+          current.path !== selectedWorktree.path
+        ) {
           setReview({ kind: "existing", worktrees });
           setExistingId(null);
           setError({ message: t("session.fork.worktreeChanged") });
@@ -183,142 +185,126 @@ export function SessionForkDialog({
     }
   };
 
+  const failure = !available
+    ? t("rpcError.unreachable")
+    : !workspaceId || (location === "shared" && !workspacePath)
+      ? t("rpcError.workspace_unavailable")
+      : error?.message;
+  const retry = available && error && !reopen && !review;
+
   return (
-    <Modal
+    <FormDialog
       open={open}
-      onOpenChange={setOpen}
+      title={title}
+      initialFocus={selectedLocation}
+      finalFocus={finalFocus}
+      onClose={() => setOpen(false)}
       onOpenChangeComplete={(visible) => {
         if (visible) return;
         close();
         onClosed.current?.();
       }}
+      submitLabel={t(location === "existing" ? "session.fork.start" : "session.fork.confirm")}
+      cancelLabel={t("common.cancel")}
+      onSubmit={() => void apply()}
+      disabled={!canSubmit}
+      isPending={submitting}
+      feedback={
+        failure && (
+          <Notice
+            status="danger"
+            action={
+              retry
+                ? {
+                    label: t("common.retry"),
+                    onClick: () => setError(undefined),
+                    finalFocus: selectedLocation,
+                  }
+                : undefined
+            }
+          >
+            {failure}
+          </Notice>
+        )
+      }
     >
-      <Modal.Backdrop isDismissable={!submitting} isKeyboardDismissDisabled={!!submitting}>
-        <Modal.Container size="md" initialFocus={firstLocation} finalFocus={finalFocus}>
-          <Modal.Dialog>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void apply();
-              }}
-              style={{ display: "contents" }}
-            >
-              <Modal.CloseTrigger aria-label={t("common.close")} disabled={!!submitting} />
-              <Modal.Header>
-                <Modal.Heading>{title}</Modal.Heading>
-              </Modal.Header>
-              <Modal.Body>
-                <span id={locationLabel} className="sr-only">
-                  {t("session.directory.path")}
-                </span>
-                <ChoiceList
-                  multiple={false}
-                  value={[location]}
-                  values={choices.map(({ value }) => value)}
-                  aria-labelledby={locationLabel}
-                  pending={submitting || reopen}
-                  onValueChange={([value]) => {
-                    const next = choices.find((entry) => entry.value === value)?.value;
-                    if (next && next !== location) {
-                      setChoice(next);
-                      setReview(undefined);
-                      setError(undefined);
-                    }
-                  }}
-                >
-                  {choices.map(({ value, label, description }) => (
-                    <ChoiceOption
-                      key={value}
-                      ref={value === "shared" ? firstLocation : undefined}
-                      multiple={false}
-                      value={value}
-                      selected={value === location}
-                      label={label}
-                      description={description}
-                      pending={submitting || reopen}
-                    >
-                      <span {...stylex.props(styles.option)}>
-                        <span {...stylex.props(vocab.wrapText, styles.label)}>{label}</span>
-                        <span {...stylex.props(vocab.wrapText, styles.description, type.uiSm)}>
-                          {description}
-                        </span>
-                      </span>
-                    </ChoiceOption>
-                  ))}
-                </ChoiceList>
-                <div {...stylex.props(styles.destination)}>
-                  {loading && (
-                    <SkeletonGroup label={t("common.loading")}>
-                      <Skeleton {...stylex.props(styles.pending)} />
-                    </SkeletonGroup>
-                  )}
-                  {existing &&
-                    (existing.length > 0 ? (
-                      <FormField label={t("session.fork.chooseWorktree")}>
-                        <Select
-                          placeholder={t("session.fork.chooseWorktree")}
-                          disabled={submitting}
-                          value={selectedWorktree?.id ?? null}
-                          onValueChange={setExistingId}
-                          options={existing.map((tree) => ({
-                            value: tree.id,
-                            label: existingLabels.get(tree.path) ?? tree.path,
-                            title: tree.path,
-                          }))}
-                        />
-                      </FormField>
-                    ) : (
-                      <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>
-                    ))}
-                  {destination && (
-                    <Metadata>
-                      <code dir="ltr" {...stylex.props(styles.path)}>
-                        {destination}
-                      </code>
-                    </Metadata>
-                  )}
-                  {proposal?.kind === "new" && proposal.patch && (
-                    <details>
-                      <summary>{t("session.fork.reviewPatch")}</summary>
-                      <pre {...stylex.props(styles.patch)}>{proposal.patch}</pre>
-                    </details>
-                  )}
-                  {error && <Metadata role="alert">{error.message}</Metadata>}
-                  {error && !reopen && !review && available && (
-                    <Button
-                      type="button"
-                      onClick={() => setError(undefined)}
-                      variant="tertiary"
-                      size="sm"
-                    >
-                      {t("common.retry")}
-                    </Button>
-                  )}
-                </div>
-              </Modal.Body>
-              <Modal.Footer>
-                <Button
-                  type="button"
-                  variant="tertiary"
-                  onClick={() => setOpen(false)}
-                  disabled={submitting}
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={!canSubmit}
-                  isPending={submitting}
-                  aria-busy={submitting}
-                >
-                  {t(location === "existing" ? "session.fork.start" : "session.fork.confirm")}
-                </Button>
-              </Modal.Footer>
-            </form>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </Modal>
+      <ChoiceList
+        multiple={false}
+        value={[location]}
+        values={choices.map(({ value }) => value)}
+        aria-label={t("session.directory.path")}
+        pending={submitting || reopen}
+        onValueChange={([value]) => {
+          const next = choices.find((entry) => entry.value === value)?.value;
+          if (next && next !== location) {
+            setChoice(next);
+            setReview(undefined);
+            setError(undefined);
+            setExistingId(null);
+          }
+        }}
+      >
+        {choices.map(({ value, label, description }) => (
+          <ChoiceOption
+            key={value}
+            ref={value === location ? selectedLocation : undefined}
+            multiple={false}
+            value={value}
+            selected={value === location}
+            label={label}
+            description={description}
+            pending={submitting || reopen}
+          />
+        ))}
+      </ChoiceList>
+      <div {...stylex.props(styles.destination)}>
+        {loading && (
+          <SkeletonGroup label={t("common.loading")}>
+            <Skeleton {...stylex.props(styles.pending)} />
+          </SkeletonGroup>
+        )}
+        {existing &&
+          (existing.length > 0 ? (
+            <FormField label={t("session.fork.chooseWorktree")}>
+              <Select
+                placeholder={t("session.fork.chooseWorktree")}
+                disabled={submitting}
+                value={selectedWorktree?.id ?? null}
+                onValueChange={(id) => {
+                  setExistingId(id);
+                  setError(undefined);
+                }}
+                options={existing.map((tree) => {
+                  const folder = existingLabels.get(tree.path) ?? tree.path;
+                  return {
+                    value: tree.id,
+                    label: tree.title ?? folder,
+                    description: tree.title && folder,
+                    title: tree.path,
+                  };
+                })}
+              />
+            </FormField>
+          ) : (
+            <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>
+          ))}
+        {destination && (
+          <Metadata>
+            <code dir="ltr" {...stylex.props(styles.path)}>
+              {destination}
+            </code>
+          </Metadata>
+        )}
+        {proposal?.kind === "new" && proposal.patch && (
+          <Disclosure summary={t("session.fork.reviewPatch")}>
+            <div {...stylex.props(styles.patch)}>
+              <CodeBlock label={t("session.fork.reviewPatch")} language="diff" labels={codeLabels}>
+                {proposal.patch}
+              </CodeBlock>
+            </div>
+          </Disclosure>
+        )}
+      </div>
+    </FormDialog>
   );
 }

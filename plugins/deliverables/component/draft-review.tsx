@@ -95,14 +95,7 @@ function Conflict({
             selected={choice === value}
             label={label}
             description={text}
-          >
-            <RecordSummary
-              title={label}
-              description={
-                <span style={{ whiteSpace: "pre-wrap" }}>{text}</span>
-              }
-            />
-          </ChoiceOption>
+          />
         ))}
       </ChoiceList>
     </RecordGroup>

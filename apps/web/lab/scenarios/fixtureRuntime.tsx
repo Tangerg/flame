@@ -347,7 +347,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           query.has("usage-refresh-error"),
         shell,
         consoleUnavailable: consoleUnavailable[requestedLocale],
-        worktrees: workspaceState === "dock-worktrees" ? requestedWorktrees() : undefined,
+        worktrees:
+          shell || fixture === "agent"
+            ? "ready"
+            : workspaceState === "dock-worktrees"
+              ? requestedWorktrees()
+              : undefined,
+        fork: shell || fixture === "agent" ? query.get("fork") : null,
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
         usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),

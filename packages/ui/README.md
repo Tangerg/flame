@@ -132,7 +132,10 @@ the control or beside the label when a `TextArea` takes the full line.
 `FormRow` aligns controls when a label wraps and
 stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
-`bleed={false}` inside an unpadded surface or a grid cell.
+`bleed={false}` inside an unpadded surface or a grid cell. A `ChoiceOption`
+shows its `label` and optional `description`, preserving line breaks in
+the description. Give it children for richer content and keep the text
+props for the accessible name and description.
 
 `ChoiceField` labels its own options. Pass `compact` for short choices.
 Filtering keeps all selections and names those outside the results through

@@ -26,6 +26,12 @@ captured link:
   failed refresh or a lost reply. Resize across 760px while editing or
   checking the result. The draft and focus should stay in the dialog. Close
   to return to the same row, or the sidebar toggle if the drawer is closed.
+- `/lab/fixture.html?fixture=shell&fork=moved` to start a parallel session.
+  Pick a worktree by its session title or folder and confirm. The recorded path changes before
+  confirmation, so select a destination again. Try `fork=empty` for no
+  available worktrees, `fork=unread` for a failed preview or `fork=expired`
+  for a rejected confirmation. Choose a new worktree to inspect the full
+  patch, including a rename and a binary file.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications

@@ -61,6 +61,9 @@ import {
   type UsageReportRequest,
   type CreateTaskRequest,
   type HandoffRequest,
+  type HistoryPreview,
+  type HistoryProposal,
+  type Confirmation,
   type ListSessionsRequest,
   type ListTasksRequest,
   type ListWorkspacesRequest,
@@ -212,6 +215,8 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     );
     return {
       items: [...ids].map((id) => {
+        const source = worktrees?.workspace(id);
+        if (source) return source;
         const path = id.slice("workspace-".length);
         return {
           id,
@@ -236,9 +241,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "tasks.release": (params, facts) => recordedWorktrees(facts).release(params as TaskKey),
   "sessions.list": (params, { sessionCatalog, worktrees }) => {
     const { workspaceId } = (params ?? {}) as ListSessionsRequest;
-    return {
-      items: workspaceId && worktrees ? worktrees.sessions(workspaceId) : sessionCatalog,
-    };
+    if (!workspaceId) return { items: sessionCatalog };
+    if (worktrees?.workspace(workspaceId)?.kind === "task")
+      return { items: worktrees.sessions(workspaceId) };
+    return { items: sessionCatalog.filter(({ session }) => session.workspaceId === workspaceId) };
   },
   "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
     const id = (params as GetSessionRequest).sessionId;
@@ -452,6 +458,7 @@ export function createVisualRuntimeTransport(
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
     shell?: VisualShellSessions;
+    fork?: string | null;
     worktrees?: "ready" | "lost" | "changed";
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
@@ -520,6 +527,10 @@ export function createVisualRuntimeTransport(
   const worktrees = configuration.worktrees
     ? new VisualWorktrees(() => publish("tasks"), configuration.worktrees)
     : undefined;
+  let forkScenario = configuration.fork;
+  if (forkScenario && worktrees) configuration.shell?.includeWorktrees(worktrees);
+  let forkReview: HistoryPreview | undefined;
+  let listedTrees = false;
   const fileWatch =
     configuration.fileWatch &&
     new VisualFileWatch(configuration.fileWatch, () =>
@@ -592,6 +603,34 @@ export function createVisualRuntimeTransport(
     ) {
       refuseSevenDayRead = false;
       throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
+    }
+    if (worktrees) {
+      if (request.method === "history.preview") {
+        const proposal = request.params as HistoryProposal;
+        if (proposal.kind !== "fork") throw new Error("Only session forks have a recorded preview");
+        if (forkScenario === "unread") {
+          forkScenario = undefined;
+          throw new VisualRefusal("unavailable", "Preview unavailable");
+        }
+        forkReview = worktrees.previewFork(proposal, snapshot.runs.length);
+        return forkReview;
+      }
+      if (configuration.shell && request.method === "history.fork") {
+        const { preview } = request.params as Confirmation;
+        if (!forkReview || preview.id !== forkReview.preview.id || forkScenario === "expired") {
+          forkScenario = undefined;
+          throw new VisualRefusal("preview_expired", "Preview expired", true);
+        }
+        return configuration.shell.fork(forkReview, worktrees);
+      }
+      if (request.method === "tasks.list") {
+        if (forkScenario === "empty") return { items: [], sources: [] };
+        if (listedTrees && forkScenario === "moved") {
+          worktrees.move();
+          forkScenario = undefined;
+        }
+        listedTrees = true;
+      }
     }
     if (configuration.shell && request.method === "sessions.update") {
       return configuration.shell.update(request.params as UpdateSessionRequest);
@@ -668,7 +707,8 @@ export function createVisualRuntimeTransport(
       stage: transport.content.stage,
       read: async (content, signal, scope) =>
         visualAnswer(snapshot, content) ??
-        (worktrees ? worktrees.patch(content) : transport.content.read(content, signal, scope)),
+        worktrees?.patch(content) ??
+        transport.content.read(content, signal, scope),
     },
     recv: transport.recv,
     close() {

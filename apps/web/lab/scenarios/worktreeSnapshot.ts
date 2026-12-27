@@ -4,6 +4,8 @@ import type {
   CreateTaskRequest,
   Handoff,
   HandoffRequest,
+  HistoryPreview,
+  HistoryProposal,
   ListTasksRequest,
   SessionCard,
   TaskKey,
@@ -234,10 +236,50 @@ export class VisualWorktrees {
     );
   }
 
+  move() {
+    for (const { location } of this.#trees) {
+      if (location?.root.hostPath) location.root.hostPath = location.root.hostPath + "-moved";
+    }
+  }
+
   sessions(workspaceId: string): SessionCard[] {
     return this.#trees.flatMap(({ location, session }) =>
       session && location?.id === workspaceId ? [session] : [],
     );
+  }
+
+  previewFork(proposal: HistoryProposal, retained: number): HistoryPreview {
+    const id = crypto.randomUUID();
+    const review: HistoryPreview = {
+      proposal,
+      preview: { id, condition: "visual", expiresAt: new Date(Date.now() + 600_000).toISOString() },
+      affectedRoots: [],
+      attachments: 0,
+      removed: 0,
+      retained,
+    };
+    if (proposal.newTask) {
+      const tree = this.#trees.find(({ patch }) => patch);
+      if (!tree) throw new VisualRefusal("workspace_changed", "No recorded checkout");
+      const planned = visualTree({ id, sourceId: tree.task.sourceId, changed: 0 });
+      review.worktree = {
+        ...this.preview({ taskId: tree.task.id, version: tree.task.version }),
+        task: planned.task,
+        plannedRoot: planned.location?.root,
+      };
+    }
+    return review;
+  }
+
+  registerFork({ task, patch }: Handoff, session: SessionCard) {
+    const tree = visualTree({
+      id: task.id,
+      sourceId: task.sourceId,
+      changed: 0,
+      title: session.session.title,
+      patch: this.#patch(patch),
+    });
+    this.#trees.push({ ...tree, session });
   }
 
   list({ sourceId, workspaceId, taskId }: ListTasksRequest): TreeCatalog {
@@ -281,10 +323,15 @@ export class VisualWorktrees {
     };
   }
 
-  patch({ ref }: Content): Uint8Array<ArrayBuffer> {
+  patch({ ref }: Content): Uint8Array<ArrayBuffer> | undefined {
+    if (!ref.startsWith(PATCH_REF)) return;
+    return new TextEncoder().encode(this.#patch({ ref }));
+  }
+
+  #patch({ ref }: Pick<Content, "ref">) {
     const tree = this.#trees.find(({ task }) => PATCH_REF + task.id === ref);
     if (tree?.patch === undefined) throw new Error(`Visual worktrees have no patch "${ref}"`);
-    return new TextEncoder().encode(tree.patch);
+    return tree.patch;
   }
 
   handoff({ preview }: HandoffRequest): TaskTree {
