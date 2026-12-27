@@ -5,56 +5,76 @@ import { ButtonGroup } from "./button-group";
 import { Dropdown } from "./dropdown";
 import { Icon } from "./font-scale";
 
-export interface SplitButtonProps extends Omit<
+export type SplitButtonProps = Omit<
   ButtonProps,
   "fullWidth" | "id" | "isIconOnly" | "render"
-> {
-  /** `Dropdown.Item`s for the other ways. Without any it is a plain button. */
-  menu: ReactNode;
-  /** Names the menu and the button that opens it. */
-  menuLabel: string;
-  /** The button that opens the menu, for a dialog opened from there to return to. */
-  menuRef?: Ref<HTMLButtonElement>;
-}
+> &
+  (
+    | {
+        menu: ReactNode;
+        menuLabel: string;
+        menuRef?: Ref<HTMLButtonElement>;
+        picker?: never;
+      }
+    | {
+        menu?: never;
+        menuLabel?: never;
+        menuRef?: never;
+        picker: { label: string; open: boolean; onOpen(): void } | undefined;
+      }
+  );
 
-/** The usual way to do something, and a menu of the others beside it. */
 export function SplitButton({
   menu,
   menuLabel,
   menuRef,
+  picker,
   variant,
   size,
   disabled,
   ...props
 }: SplitButtonProps) {
   const id = useId();
-  if (Children.toArray(menu).length === 0)
+  if (!picker && Children.toArray(menu).length === 0)
     return (
       <Button {...props} variant={variant} size={size} disabled={disabled} />
     );
+  const buttons = (
+    <ButtonGroup
+      aria-labelledby={id}
+      variant={variant}
+      size={size}
+      disabled={disabled}
+    >
+      <Button {...props} id={id} />
+      <Button
+        ref={menuRef}
+        {...(picker
+          ? {
+              "aria-haspopup": "dialog" as const,
+              "aria-expanded": picker.open,
+              onClick: (event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                picker.onOpen();
+              },
+            }
+          : { render: <Dropdown.Trigger /> })}
+        aria-label={picker?.label ?? menuLabel}
+        disabled={disabled || props.isPending}
+        focusableWhenDisabled={props.focusableWhenDisabled}
+        isIconOnly
+      >
+        <ButtonGroup.Separator />
+        <Icon glyph={ChevronDown} size="xs" />
+      </Button>
+    </ButtonGroup>
+  );
+  if (picker) return buttons;
   return (
     <Dropdown>
       {() => (
         <>
-          <ButtonGroup
-            aria-labelledby={id}
-            variant={variant}
-            size={size}
-            disabled={disabled}
-          >
-            <Button {...props} id={id} />
-            <Button
-              ref={menuRef}
-              render={<Dropdown.Trigger />}
-              aria-label={menuLabel}
-              disabled={disabled || props.isPending}
-              focusableWhenDisabled={props.focusableWhenDisabled}
-              isIconOnly
-            >
-              <ButtonGroup.Separator />
-              <Icon glyph={ChevronDown} size="xs" />
-            </Button>
-          </ButtonGroup>
+          {buttons}
           <Dropdown.Popover placement="bottom end" aria-label={menuLabel}>
             <Dropdown.Menu>{menu}</Dropdown.Menu>
           </Dropdown.Popover>

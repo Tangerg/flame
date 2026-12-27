@@ -106,7 +106,7 @@ import { visualWorkInbox } from "./workInboxSnapshot";
 import { VisualDocuments, type VisualDocumentState } from "./documentArchive";
 import { VisualResearch, type VisualResearchState } from "./researchArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
-import { visualCheckout, VisualWorktrees } from "./worktreeSnapshot";
+import { visualCheckout, VisualWorktrees, type VisualWorktreeState } from "./worktreeSnapshot";
 import {
   VISUAL_FOLLOWED_SESSION,
   VisualFileWatch,
@@ -241,10 +241,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "tasks.handoff": (params, facts) => recordedWorktrees(facts).handoff(params as HandoffRequest),
   "tasks.release": (params, facts) => recordedWorktrees(facts).release(params as TaskKey),
   "sessions.list": (params, { sessionCatalog, worktrees }) => {
-    const { workspaceId, idPrefix } = (params ?? {}) as ListSessionsRequest;
+    const { workspaceId } = (params ?? {}) as ListSessionsRequest;
     if (!workspaceId) return { items: sessionCatalog };
     if (worktrees?.workspace(workspaceId)?.kind === "task")
-      return { items: worktrees.sessions(workspaceId, idPrefix) };
+      return worktrees.sessions(params as ListSessionsRequest);
     return { items: sessionCatalog.filter(({ session }) => session.workspaceId === workspaceId) };
   },
   "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
@@ -461,7 +461,7 @@ export function createVisualRuntimeTransport(
     memory?: { long?: boolean; state?: VisualMemoryState };
     shell?: VisualShellSessions;
     fork?: string | null;
-    worktrees?: "ready" | "lost" | "changed" | "sessions";
+    worktrees?: VisualWorktreeState;
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;

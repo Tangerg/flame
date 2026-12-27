@@ -6,7 +6,9 @@ import type {
   HandoffRequest,
   HistoryPreview,
   HistoryProposal,
+  ListSessionsRequest,
   ListTasksRequest,
+  Page,
   SessionCard,
   TaskKey,
   TaskTree,
@@ -140,7 +142,7 @@ const RECORDED: readonly RecordedTree[] = [
 interface VisualTree {
   task: TaskTree;
   location?: Workspace;
-  session?: SessionCard;
+  sessions: SessionCard[];
   // The changes a review shows; absent where the source has moved on.
   patch?: string;
 }
@@ -175,7 +177,7 @@ function visualTree(record: RecordedTree): VisualTree {
         isolationAvailable: true,
       },
     }),
-    session: title ? recordedSession(id.slice(0, 8), workspaceId, title, at) : undefined,
+    sessions: title ? [recordedSession(id.slice(0, 8), workspaceId, title, at)] : [],
     patch: record.patch,
   };
 }
@@ -217,6 +219,8 @@ export function visualCheckout(workspaceId: string): Checkout {
   };
 }
 
+export type VisualWorktreeState = "ready" | "lost" | "changed" | "sessions" | "picker";
+
 export class VisualWorktrees {
   readonly #sources = new Map(
     [
@@ -232,15 +236,49 @@ export class VisualWorktrees {
 
   constructor(
     private readonly changed: () => void,
-    private state: "ready" | "lost" | "changed" | "sessions",
+    private state: VisualWorktreeState,
   ) {
     if (state === "sessions") {
       this.matchTitles("Compare carrier quotes");
       const empty = visualTree({ id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, patch: "" });
       this.#trees.push(empty);
       this.#unread = this.#trees[0]?.location?.id;
-      this.#removed = this.#trees[1]?.location?.id;
+      this.#removed = this.#trees[1]?.sessions[0]?.session.id;
       this.#started = empty.location?.id;
+    }
+    if (state === "picker") {
+      const tree = visualTree({
+        id: "c41f09b27ad84e53b6f0d9127c3ae815",
+        title: "Compare carrier quotes",
+        changed: 2,
+        patch: reviewPatch(),
+      });
+      const location = tree.location!;
+      const pinned = recordedSession(
+        "pinned",
+        location.id,
+        "Check carrier invoices",
+        minutesAgo(1500),
+      );
+      pinned.preferences.favorite = true;
+      const removed = recordedSession("removed", location.id, "Reconcile returns", minutesAgo(14));
+      this.#removed = removed.session.id;
+      tree.sessions.unshift(pinned);
+      tree.sessions.push(
+        removed,
+        recordedSession("invoice", location.id, "Check carrier invoices", minutesAgo(25)),
+        ...Array.from({ length: 19 }, (_, i) =>
+          recordedSession(
+            `rate-${i}`,
+            location.id,
+            `Shipping rates for zone ${i + 1}`,
+            minutesAgo(35 + i * 12),
+          ),
+        ),
+        recordedSession("freight", location.id, "West Coast freight notes", minutesAgo(440)),
+      );
+      location.sessionCount = tree.sessions.length;
+      this.#trees = [tree];
     }
   }
 
@@ -268,34 +306,53 @@ export class VisualWorktrees {
     }
   }
 
-  sessions(workspaceId: string, prefix?: string): SessionCard[] {
+  sessions({
+    workspaceId,
+    idPrefix,
+    favorite,
+    search,
+    cursor,
+    limit,
+  }: ListSessionsRequest): Page<SessionCard> {
     const tree = this.#trees.find(({ location }) => location?.id === workspaceId);
-    if (!tree?.location) return [];
+    if (!workspaceId || !tree?.location) return { items: [] };
     if (this.#unread === workspaceId) {
       this.#unread = undefined;
       throw new VisualRefusal("unavailable", "The session title is unavailable.");
     }
-    if (prefix && this.#removed === workspaceId) {
+    if (cursor && this.state === "picker") {
+      this.state = "ready";
+      throw new VisualRefusal("unavailable", "The next page is unavailable.");
+    }
+    if (idPrefix && this.#removed === idPrefix) {
       this.#removed = undefined;
-      tree.location.sessionCount = 0;
-      tree.session = undefined;
+      tree.sessions = tree.sessions.filter(({ session }) => session.id !== idPrefix);
+      tree.location.sessionCount = tree.sessions.length;
     }
     if (this.#started === workspaceId) {
       this.#started = undefined;
       this.startSession(workspaceId, "Review changes from another window");
     }
-    return tree.session && (!prefix || tree.session.session.id.startsWith(prefix))
-      ? [tree.session]
-      : [];
+    const cards = tree.sessions.filter(
+      ({ session, preferences }) =>
+        (!idPrefix || session.id.startsWith(idPrefix)) &&
+        (favorite === undefined || preferences.favorite === favorite) &&
+        (!search || session.title.toLowerCase().includes(search.toLowerCase())),
+    );
+    const start = Number(cursor ?? 0);
+    const end = start + (limit ?? cards.length);
+    return { items: cards.slice(start, end), next: end < cards.length ? String(end) : undefined };
   }
 
   startSession(workspaceId: string | undefined, title: string): SessionCard {
     const tree = this.#trees.find(({ location }) => location?.id === workspaceId);
-    if (!tree?.location || tree.session) throw new Error("Expected an empty recorded worktree");
-    tree.session = recordedSession(crypto.randomUUID(), tree.location.id, title, minutesAgo(0));
+    if (!tree?.location || tree.sessions.length)
+      throw new Error("Expected an empty recorded worktree");
+    const card = recordedSession(crypto.randomUUID(), tree.location.id, title, minutesAgo(0));
+    tree.sessions.push(card);
     tree.location.sessionCount = 1;
-    tree.location.lastActiveAt = tree.session.session.lastActivityAt;
-    return tree.session;
+    tree.location.lastActiveAt = card.session.lastActivityAt;
+    return card;
   }
 
   previewFork(proposal: HistoryProposal, retained: number): HistoryPreview {
@@ -329,7 +386,7 @@ export class VisualWorktrees {
       title: session.session.title,
       patch: this.#patch(patch),
     });
-    this.#trees.push({ ...tree, session });
+    this.#trees.push({ ...tree, sessions: [session] });
   }
 
   list({ sourceId, workspaceId, taskId }: ListTasksRequest): TreeCatalog {
@@ -400,7 +457,7 @@ export class VisualWorktrees {
       this.changed();
     }
     const tree = this.#ready(key);
-    if (tree.session || tree.patch)
+    if (tree.sessions.length || tree.patch)
       throw new VisualRefusal("task_in_use", "The task is in use", true);
     this.#trees = this.#trees.filter((candidate) => candidate !== tree);
     return this.#completed({ ...tree.task, state: "released", available: false });

@@ -225,6 +225,12 @@ many apply.
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
 
+Use `SplitButton` for a usual action with alternatives. Supply `menu` for
+a short list of actions, or `picker` when choosing needs its own dialog.
+With no alternatives, only the main action appears. For paged searches,
+place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
+receive focus after changing pages.
+
 For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
 shortest distinct suffix of each path. Use `worktreeCodes` on the IDs of
 known task worktrees. It extends matching prefixes until the reader can tell

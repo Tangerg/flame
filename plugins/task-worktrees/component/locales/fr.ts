@@ -42,6 +42,10 @@ export const fr: Record<string, string> = {
   sessionUnread: "Impossible de charger la session",
   sessionChanged:
     "Une session a démarré dans cet arbre de travail. Actualisez pour la voir.",
+  choose: "Choisir une session de cet arbre de travail",
+  searchSessions: "Rechercher une session dans cet arbre de travail…",
+  emptySearch: "Aucune session correspondante",
+  pinned: "Épinglée",
   changes: "Modifications",
   destination:
     "Elles seront indexées dans {{repository}}, sur la branche {{branch}}.",

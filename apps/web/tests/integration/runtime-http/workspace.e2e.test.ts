@@ -638,10 +638,23 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         await expect(
           startOrResumeSession(client.sessions, { workspaceId }, signal),
         ).resolves.toEqual({ state: "changed" });
+        const original = (await client.sessions.list({ workspaceId, limit: 1 })).items[0]!;
+        await fixture.client.sessions.setFavorite({
+          sessionId: original.session.id,
+          version: original.preferences.version,
+          favorite: true,
+        });
         const other = await fixture.client.sessions.create({
           workspaceId,
           title: "Another window",
         });
+        const favorites = await client.sessions.list({ workspaceId, limit: 1 });
+        expect(favorites.items[0]?.session.id).toBe(recovered.session.id);
+        expect(favorites.next).toBeTruthy();
+        const more = await client.sessions.list({ workspaceId, cursor: favorites.next, limit: 1 });
+        expect(more.items[0]?.session.id).toBe(other.card.session.id);
+        const found = await client.sessions.list({ workspaceId, search: "window" });
+        expect(found.items.map(({ session }) => session.id)).toEqual([other.card.session.id]);
         expect((await readWorktrees(client, scope, signal)).items[0]?.session?.id).toBe(
           other.card.session.id,
         );

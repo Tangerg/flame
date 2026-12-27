@@ -3,6 +3,7 @@ import type {
   WorkspaceComponentContext,
 } from "@flame/component-sdk";
 import {
+  compareRuntimeInstants,
   readTaskCatalog,
   mutationSettlementIsUnknown,
   type TaskListing,
@@ -36,8 +37,32 @@ export function usedAt({
   return session?.lastActivityAt ?? location?.lastActiveAt ?? task.updatedAt;
 }
 
-// A task folder has a random name, so its newest session says what it is for.
-// The Runtime lets this panel read the sessions of ready worktrees only.
+async function latestSession(
+  sessions: WorktreeContext["runtime"]["sessions"],
+  { id: workspaceId, lastActiveAt }: NonNullable<Listed["location"]>,
+  signal: AbortSignal,
+) {
+  const first = (await sessions.list({ workspaceId, limit: 1 }, signal))
+    .items[0];
+  if (
+    !first?.preferences.favorite ||
+    !lastActiveAt ||
+    compareRuntimeInstants(first.session.lastActivityAt, lastActiveAt) >= 0
+  )
+    return first?.session;
+
+  const recent = (
+    await sessions.list({ workspaceId, favorite: false, limit: 1 }, signal)
+  ).items[0];
+  return recent &&
+    compareRuntimeInstants(
+      recent.session.lastActivityAt,
+      first.session.lastActivityAt,
+    ) > 0
+    ? recent.session
+    : first.session;
+}
+
 export async function readWorktrees(
   runtime: WorktreeContext["runtime"],
   scope: Parameters<typeof readTaskCatalog>[1],
@@ -55,11 +80,11 @@ export async function readWorktrees(
       if (!item.location?.sessionCount || item.location.state !== "ready")
         return tree;
       try {
-        const { items: sessions } = await runtime.sessions.list(
-          { workspaceId: item.location.id, limit: 1 },
+        const session = await latestSession(
+          runtime.sessions,
+          item.location,
           signal,
         );
-        const session = sessions[0]?.session;
         return session ? { ...tree, session } : { ...tree, sessionIssue: {} };
       } catch (error) {
         signal.throwIfAborted();
@@ -77,12 +102,16 @@ export async function readWorktrees(
   const repeated = new Set(
     [...byTitle.values()].filter((group) => group.length > 1).flat(),
   );
-  const moment = (worktree: Worktree) =>
-    Date.parse(usedAt(worktree) ?? "") || 0;
   return {
     ...repositories,
     items: worktrees
-      .sort((left, right) => moment(right) - moment(left))
+      .sort((left, right) => {
+        const a = usedAt(left);
+        const b = usedAt(right);
+        return a && b
+          ? compareRuntimeInstants(b, a)
+          : Number(!!b) - Number(!!a);
+      })
       .map((tree) => (repeated.has(tree) ? { ...tree, repeated: true } : tree)),
   };
 }

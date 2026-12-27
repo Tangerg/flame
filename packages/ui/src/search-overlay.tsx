@@ -3,16 +3,21 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  use,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { isConcealed } from "./focus";
+import { availableFocusTarget, isConcealed } from "./focus";
+import { ContentVisibilityContext } from "./content-visibility";
+import { useHiddenRootRetirement } from "./popup-visibility";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Search } from "@flame/icons/react";
 import { Icon } from "./font-scale";
+import { NoticeFocus } from "./notice";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
 import { MENU_SURFACE } from "./control-surface";
 import { color, layout, space, type, weight } from "./tokens.stylex";
@@ -53,6 +58,12 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
   },
+  footer: {
+    display: "flex",
+    flexShrink: 0,
+    justifyContent: "flex-end",
+    padding: layout.menuInset,
+  },
   // Apart from the fill of the first result.
   notices: {
     display: "grid",
@@ -91,11 +102,16 @@ interface SearchOverlayProps {
   options: (
     query: string,
   ) => readonly SearchOption[] | { groups: readonly SearchGroup[] };
-  query?: { value: string; onChange: (value: string) => void };
+  query?: {
+    value: string;
+    onChange: (value: string) => void;
+    ref?: RefObject<HTMLInputElement | null>;
+  };
   descriptionId?: string;
   empty: ReactNode;
   feedback?: ReactElement | null;
   notice?: ReactNode;
+  footer?: ReactNode;
 }
 
 interface Opening {
@@ -133,14 +149,25 @@ export function SearchOverlay({
   empty,
   feedback,
   notice,
+  footer,
 }: SearchOverlayProps) {
+  const owner = use(ContentVisibilityContext);
+  const retirement = useHiddenRootRetirement<
+    DialogPrimitive.Root.Actions,
+    DialogPrimitive.Root.ChangeEventDetails
+  >({ open, onOpenChange });
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(() =>
     open ? captureOpening(captureFocusReturn) : null,
   );
   const pending = useRef<Delivery | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const queryRef = useRef<HTMLInputElement>(null);
+  const ownQuery = useRef<HTMLInputElement>(null);
+  const queryRef = query?.ref ?? ownQuery;
+  const returnToQuery = useMemo(
+    () => ({ previous: queryRef, body: popupRef }),
+    [queryRef],
+  );
   const [completion, setCompletion] = useState<symbol | null>(null);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -169,7 +196,7 @@ export function SearchOverlay({
   return (
     <DialogPrimitive.Root
       open={open}
-      onOpenChange={onOpenChange}
+      {...retirement}
       onOpenChangeComplete={(nextOpen) => {
         if (nextOpen || open || !opening) return;
         const { origin, restore } = opening;
@@ -218,46 +245,51 @@ export function SearchOverlay({
               !popupRef.current?.contains(active)
             )
               return false;
-            return opener?.isConnected ? opener : null;
+            return availableFocusTarget(opener)
+              ? opener
+              : (owner.fallbackFocus?.current ?? null);
           }}
           {...stylex.props(modalPanel("top"), styles.panel)}
         >
-          <SearchOverlayContent
-            key={open ? "open" : "closed"}
-            open={open}
-            label={label}
-            placeholder={placeholder}
-            options={options}
-            query={query}
-            descriptionId={descriptionId}
-            empty={empty}
-            feedback={feedback}
-            notice={notice}
-            queryRef={queryRef}
-            onChoose={(option) => {
-              if (!open || !opening || pending.current) return;
-              const run = option.onSelect;
-              const { origin: opener, restore } = opening;
-              const popup = popupRef.current;
-              pending.current = {
-                completion: opening.completion,
-                deliver: () => {
-                  const doc = popup?.ownerDocument ?? document;
-                  const active = doc.activeElement;
-                  if (
-                    (active === doc.body || popup?.contains(active)) &&
-                    opener?.isConnected &&
-                    !isConcealed(opener)
-                  ) {
-                    if (restore) restore();
-                    else opener.focus({ preventScroll: true });
-                  }
-                  run(opener ?? undefined);
-                },
-              };
-              onOpenChange(false);
-            }}
-          />
+          <NoticeFocus value={returnToQuery}>
+            <SearchOverlayContent
+              key={open ? "open" : "closed"}
+              open={open}
+              label={label}
+              placeholder={placeholder}
+              options={options}
+              query={query}
+              descriptionId={descriptionId}
+              empty={empty}
+              feedback={feedback}
+              notice={notice}
+              footer={footer}
+              queryRef={queryRef}
+              onChoose={(option) => {
+                if (!open || !opening || pending.current) return;
+                const run = option.onSelect;
+                const { origin: opener, restore } = opening;
+                const popup = popupRef.current;
+                pending.current = {
+                  completion: opening.completion,
+                  deliver: () => {
+                    const doc = popup?.ownerDocument ?? document;
+                    const active = doc.activeElement;
+                    if (
+                      (active === doc.body || popup?.contains(active)) &&
+                      opener?.isConnected &&
+                      !isConcealed(opener)
+                    ) {
+                      if (restore) restore();
+                      else opener.focus({ preventScroll: true });
+                    }
+                    run(opener ?? undefined);
+                  },
+                };
+                onOpenChange(false);
+              }}
+            />
+          </NoticeFocus>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -282,6 +314,7 @@ function SearchOverlayContent({
   empty,
   feedback,
   notice,
+  footer,
   queryRef,
   onChoose,
 }: SearchOverlayContentProps) {
@@ -362,6 +395,7 @@ function SearchOverlayContent({
           {feedback == null && items.length === 0 && empty}
           {feedback}
         </div>
+        {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
       </div>
     </Autocomplete.Root>
   );

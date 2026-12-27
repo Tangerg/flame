@@ -1,6 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { failureText, ResultCheck, type Translate } from "@flame/component-sdk";
-import { Button, Notice, RecordActions, useContentVisible } from "@flame/ui";
+import {
+  ContentVisibility,
+  Notice,
+  RecordActions,
+  SplitButton,
+  useContentVisible,
+} from "@flame/ui";
+import { SessionPicker, type SessionSearch } from "./SessionPicker";
 import {
   startOrResumeSession,
   type TaskSessionResult,
@@ -32,6 +39,7 @@ export function useSessionAttempts() {
 
 export function WorktreeSession({
   t,
+  locale,
   context,
   worktree,
   workspaceId,
@@ -40,6 +48,7 @@ export function WorktreeSession({
   reloading,
 }: {
   t: Translate;
+  locale: string;
   context: WorktreeContext;
   worktree: Worktree;
   workspaceId: string;
@@ -49,6 +58,7 @@ export function WorktreeSession({
 }) {
   const { openTaskSession, runtime, signal, track } = context;
   const { session, sessionIssue } = worktree;
+  const [search, setSearch] = useState<SessionSearch>();
   const { pending = false, issue: failure } = attempts.get(workspaceId) ?? {};
   const issue =
     failure?.state === "unknown" || failure?.observed === worktree
@@ -137,17 +147,39 @@ export function WorktreeSession({
     );
   }
   if (!openTaskSession) return null;
+  const multiple = session && (worktree.location?.sessionCount ?? 0) > 1;
   return (
     <>
       <RecordActions>
-        <Button
+        <SplitButton
+          picker={
+            multiple
+              ? {
+                  label: t("choose"),
+                  open: !!search,
+                  onOpen: () => setSearch({ query: "", cursors: [] }),
+                }
+              : undefined
+          }
           variant="tertiary"
           isPending={pending}
           onClick={() => void open()}
         >
           {t(session ? "common.openSession" : "start")}
-        </Button>
+        </SplitButton>
       </RecordActions>
+      {multiple && (
+        <ContentVisibility visible={!!search}>
+          <SessionPicker
+            t={t}
+            locale={locale}
+            context={context}
+            workspaceId={workspaceId}
+            search={search}
+            onChange={setSearch}
+          />
+        </ContentVisibility>
+      )}
       {issue?.state === "failed" && (
         <Notice status="danger" title={t("sessionFailed")}>
           {failureText(issue.error, t)}

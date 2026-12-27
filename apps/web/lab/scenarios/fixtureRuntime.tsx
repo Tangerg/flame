@@ -331,7 +331,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     };
     const requestedWorktrees = () => {
       const requested = query.get("worktrees");
-      return requested === "lost" || requested === "changed" || requested === "sessions"
+      return requested === "lost" ||
+        requested === "changed" ||
+        requested === "sessions" ||
+        requested === "picker"
         ? requested
         : "ready";
     };

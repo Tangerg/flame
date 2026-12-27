@@ -42,6 +42,10 @@ export const ja: Record<string, string> = {
   sessionUnread: "セッションを読み込めません",
   sessionChanged:
     "この作業ツリーで新しいセッションが始まりました。更新すると確認できます。",
+  choose: "この作業ツリーのセッションを選択",
+  searchSessions: "この作業ツリーのセッションを検索…",
+  emptySearch: "一致するセッションがありません",
+  pinned: "ピン留め済み",
   changes: "変更",
   destination: "{{repository}} の {{branch}} ブランチにステージされます。",
   destinationDetached:

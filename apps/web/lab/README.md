@@ -119,6 +119,11 @@ captured link:
   matching titles, then open the session on worktree `c41f09b8`. It
   disappears before the host can open it. Start a session on `5be2910`
   to see a session created in another window.
+  With `&worktrees=picker`, compare the latest title with the older pinned
+  session. Use the arrow beside Open session. Search for `invoice` to see
+  two matching titles. The first read of page two fails. Try again to
+  find the freight notes. Choosing Reconcile returns loses that session
+  and restores the search.
 - `/lab/fixture.html?fixture=workspace&state=dock-acp&acp=lost` to lose the
   answer to the first message. Type the next one before checking the result.
   It should stay in the field and appear as a draft in the list. Try the same

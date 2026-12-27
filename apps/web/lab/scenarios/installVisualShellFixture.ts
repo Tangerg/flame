@@ -187,7 +187,7 @@ export class VisualShellSessions {
       if (!id || !location || !path) continue;
       const { kind, name, sessionCount } = location;
       this.folders.push({ id, kind, name, path, sessionCount });
-      for (const { session: row, activity } of trees.sessions(id)) {
+      for (const { session: row, activity } of trees.sessions({ workspaceId: id }).items) {
         this.byId.set(row.id, {
           ...session(row.id, row.title, activity, path, row.lastActivityAt),
           isolated: true,

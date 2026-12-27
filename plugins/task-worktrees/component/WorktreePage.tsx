@@ -88,6 +88,7 @@ interface PageActions {
 
 export function WorktreePage({
   t,
+  locale,
   context,
   visit,
   worktree,
@@ -102,6 +103,7 @@ export function WorktreePage({
   ...actions
 }: PageActions & {
   t: Translate;
+  locale: string;
   context: WorktreeContext;
   visit?: Visit;
   worktree?: Worktree;
@@ -217,6 +219,7 @@ export function WorktreePage({
             ) : worktree ? (
               <WorktreeDetails
                 t={t}
+                locale={locale}
                 context={context}
                 attempts={attempts}
                 worktree={worktree}
@@ -300,6 +303,7 @@ function PatchReader({
 
 function WorktreeDetails({
   t,
+  locale,
   context,
   attempts,
   worktree,
@@ -314,6 +318,7 @@ function WorktreeDetails({
   onRelease,
 }: PageActions & {
   t: Translate;
+  locale: string;
   context: WorktreeContext;
   worktree: Worktree;
   attempts: ReturnType<typeof useSessionAttempts>;
@@ -333,6 +338,7 @@ function WorktreeDetails({
         <WorktreeSession
           key={task.id}
           t={t}
+          locale={locale}
           context={context}
           workspaceId={location.id}
           attempts={attempts}

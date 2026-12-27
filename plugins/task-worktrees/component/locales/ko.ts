@@ -42,6 +42,10 @@ export const ko: Record<string, string> = {
   sessionUnread: "세션을 불러올 수 없습니다",
   sessionChanged:
     "이 작업 트리에 새 세션이 생겼습니다. 새로 고침하여 확인하세요.",
+  choose: "이 작업 트리의 세션 선택",
+  searchSessions: "이 작업 트리의 세션 검색…",
+  emptySearch: "일치하는 세션이 없습니다",
+  pinned: "고정됨",
   changes: "변경 사항",
   destination: "{{repository}}의 {{branch}} 브랜치에 스테이징됩니다.",
   destinationDetached:

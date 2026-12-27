@@ -43,6 +43,10 @@ export const de: Record<string, string> = {
   sessionUnread: "Sitzung konnte nicht geladen werden",
   sessionChanged:
     "In diesem Worktree wurde eine Sitzung gestartet. Aktualisiere die Ansicht, um sie zu sehen.",
+  choose: "Sitzung in diesem Worktree auswählen",
+  searchSessions: "Sitzungen in diesem Worktree suchen…",
+  emptySearch: "Keine passenden Sitzungen",
+  pinned: "Angepinnt",
   changes: "Änderungen",
   destination:
     "Sie werden in {{repository}} auf dem Branch {{branch}} vorgemerkt.",

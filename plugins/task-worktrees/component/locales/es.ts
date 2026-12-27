@@ -43,6 +43,10 @@ export const es: Record<string, string> = {
   sessionUnread: "No se pudo cargar la sesión",
   sessionChanged:
     "Se ha iniciado una sesión en este árbol de trabajo. Actualiza para verla.",
+  choose: "Elegir una sesión de este árbol de trabajo",
+  searchSessions: "Buscar sesiones de este árbol de trabajo…",
+  emptySearch: "No hay sesiones que coincidan",
+  pinned: "Fijada",
   changes: "Cambios",
   destination: "Se prepararán en {{repository}}, en la rama {{branch}}.",
   destinationDetached:

@@ -338,6 +338,7 @@ function TaskWorktreePane({
     <>
       <WorktreePage
         t={t}
+        locale={locale}
         context={context}
         scope={scope}
         viewport={viewport}

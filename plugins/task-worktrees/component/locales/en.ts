@@ -41,6 +41,10 @@ export const en: Record<string, string> = {
   sessionFailed: "The session couldn’t be opened.",
   sessionUnread: "Couldn’t load the session",
   sessionChanged: "A session has started in this worktree. Refresh to see it.",
+  choose: "Choose a session in this worktree",
+  searchSessions: "Search this worktree’s sessions…",
+  emptySearch: "No matching sessions",
+  pinned: "Pinned",
   changes: "Changes",
   destination: "They will be staged in {{repository}}, on branch {{branch}}.",
   destinationDetached:
