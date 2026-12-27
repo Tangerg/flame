@@ -45,6 +45,7 @@ func (s *Handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		if err != nil {
 			return nil, historyError(err)
 		}
+		selection.SourceVersion = in.SourceVersion
 		selection.Destination = &draft
 		intent.TargetID = draft.Workspace.ID()
 	}

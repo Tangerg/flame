@@ -77,6 +77,8 @@ export const fr: Record<string, string> = {
   "mcp.form.description": "Description",
   "mcp.form.handshakeMs": "Délai de connexion (secondes)",
   "mcp.form.handshakeMs.missing": "Saisissez le nombre de secondes.",
+  "mcp.form.handshakeMs.invalid":
+    "Saisissez une durée positive de {{max}} secondes maximum, avec 3 décimales au plus.",
   "mcp.form.handshakeMs.decrease": "Réduire le délai",
   "mcp.form.handshakeMs.increase": "Allonger le délai",
   "mcp.test": "Tester la connexion",

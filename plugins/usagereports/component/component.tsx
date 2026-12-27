@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ResultCheck,
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
@@ -76,19 +77,14 @@ function Archive({
   const { openedFrom, finalFocus } = useFocusReturn();
 
   const feedback = archive.unanswered ? (
-    <Notice
-      status="warning"
-      title={t("common.commandUnknown")}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => void archive.check(),
-        isPending: archive.checking,
-      }}
-    >
-      {problem?.text}
-    </Notice>
+    <ResultCheck
+      t={t}
+      error={problem?.lookupError}
+      checking={archive.checking}
+      check={archive.check}
+    />
   ) : (
-    problem && (
+    problem?.text && (
       <Notice status="danger" title={problem.title}>
         {problem.text}
       </Notice>

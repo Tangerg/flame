@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -77,7 +76,7 @@ const (
 
 func (l *sessionLifecycle) importSession(selection journal.RestoreSelection) {
 	text := wording{doing: "importing the session", done: "imported the session", do: importSession}
-	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
+	l.runSessionMutation(sessionChangeText{wording: text}, editSession, func(ctx context.Context) (protocol.Session, error) {
 		return l.runtime.ImportSession(ctx, selection)
 	})
 }

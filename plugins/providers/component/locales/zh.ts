@@ -30,6 +30,7 @@ export const zh: Record<string, string> = {
   "providers.test": "测试连接",
   "providers.test.again": "再次测试",
   "providers.test.running": "正在测试…",
+  "providers.test.previous": "上一版连接测试",
   "providers.test.reachable": "连接正常",
   "providers.test.invalidCredentials": "提供方没有接受这个 API 密钥。",
   "providers.test.notConfigured": "提供方还没有设置完整，或已关闭。",

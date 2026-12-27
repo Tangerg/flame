@@ -25,9 +25,12 @@ const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQV
 func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	requirePTY(t)
 	const provider, model = "anthropic", "claude-opus-5"
+	resume := make(chan struct{})
+	close(resume)
+	endpoint := serveAssistantTextBlocks(t, resume)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "FLAME_PROVIDER": provider, "FLAME_MODEL": model,
-		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": endpoint, "OTEL_SDK_DISABLED": "true",
 		"XDG_CONFIG_HOME": t.TempDir(),
 	})
 	workspace := t.TempDir()
@@ -129,7 +132,9 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatal("expected the middle Run to span the snapshot boundary")
 	}
 
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
+	hosted := hostedTestRuntime{remote: remote.RemoteConfig, workspace: workspace}
+	link := breakConnection(t, &hosted)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	terminal := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, "--mouse=false", "--notifications=false", "--session", sessionID)
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/timeline\r")
@@ -171,12 +176,26 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, top)
 	waitForVisibleTerminalText(t, terminal, draft, firstRequest, firstAnswer)
 	const title = "Renamed while reading"
-	if _, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
+	renamed, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
 		SessionID: sessionID, Version: recent.Info.Version, Title: new(title),
-	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-reading"}); err != nil {
+	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-reading"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	waitForVisibleTerminalText(t, terminal, title, draft, firstRequest, firstAnswer)
+	// The replacement watch starts with the latest page. A title saved
+	// while it is offline proves the terminal has applied that snapshot.
+	watch := link.pause("sessions.watch")
+	link.server.CloseClientConnections()
+	waitForHeldRequest(t, watch)
+	const offlineTitle = "Renamed while offline"
+	if _, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
+		SessionID: sessionID, Version: renamed.Version, Title: new(offlineTitle),
+	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-offline"}); err != nil {
+		t.Fatal(err)
+	}
+	close(watch.resume)
+	waitForVisibleTerminalText(t, terminal, offlineTitle, draft, firstRequest, firstAnswer)
 	writeTerminalInput(t, terminal, "\x1b[1;5F")
 	waitForVisibleTerminalText(t, terminal, draft, latestRequest)
 	writeTerminalInput(t, terminal, "\x15")
@@ -193,14 +212,22 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
 	waitForVisibleTerminalText(t, terminal, "copied the last reply")
+	// A new Run must extend the same loaded history. One trip to the top
+	// reaches the oldest turn without going through the intervening pages.
+	writeTerminalInput(t, terminal, "Continue after paging\r")
+	waitForVisibleTerminalText(t, terminal, "Continue after paging", "Beta", "completed")
+	writeTerminalInput(t, terminal, top)
+	waitForVisibleTerminalText(t, terminal, firstRequest, firstAnswer)
+	writeTerminalInput(t, terminal, "\x1b[1;5F")
+	waitForVisibleTerminalText(t, terminal, "Continue after paging", "Beta")
 	writeTerminalInput(t, terminal, "/rollback\r")
 	waitForVisibleTerminalText(t, terminal, "Go back to before", middleRequest)
 	writeTerminalInput(t, terminal, "long run")
 	waitForVisibleTerminalText(t, terminal, "❯ long run", "❯ "+middleRequest)
 	writeTerminalInput(t, terminal, "\r")
-	waitForVisibleTerminalText(t, terminal, "Go back to before “"+middleRequest, "Remove 2 turns", "returns to your draft")
+	waitForVisibleTerminalText(t, terminal, "Go back to before “"+middleRequest, "Remove 3 turns", "returns to your draft")
 	writeTerminalInput(t, terminal, "\x1b[B\r")
-	waitForVisibleTerminalText(t, terminal, "2 turns removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
+	waitForVisibleTerminalText(t, terminal, "3 turns removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
 	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)

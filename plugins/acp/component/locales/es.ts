@@ -10,7 +10,11 @@ export const es = {
 
   new: "Nueva sesión",
   "new.more": "Otras formas de empezar",
+  "new.draft": "Continuar el primer mensaje",
   agent: "Agente",
+  "agent.choose": "Elige un agente",
+  "agent.missing": "{{agent}} no está disponible. Elige otro agente.",
+  "agents.failed": "No se pudo cargar la lista de agentes",
   folder: "Carpeta",
   "folder.placeholder": "Ruta completa de una carpeta",
   "folder.required": "Elige la carpeta en la que trabajar.",
@@ -20,6 +24,9 @@ export const es = {
   "find.none": "{{agent}} no tiene sesiones en esta carpeta",
   "find.noMore": "No hay más sesiones",
   "find.id": "ID de sesión",
+  "find.checkId": "Comprueba el ID de sesión de este agente y esta carpeta.",
+  "find.checkOrigin":
+    "No se pudo abrir la sesión. Comprueba con qué agente y en qué carpeta se inició.",
   "find.noList": "{{agent}} no puede listar sus sesiones: indica el ID de una.",
   "find.noRestore": "{{agent}} no puede continuar sesiones anteriores",
   "find.open": "Abrir",
@@ -30,6 +37,7 @@ export const es = {
   "state.running": "En curso",
   "state.failed": "Falló",
   "state.interrupted": "Interrumpido",
+  "state.draft": "Borrador",
 
   "part.label": "Parte de la sesión",
   "part.talk": "Chat",

@@ -37,12 +37,12 @@ export function regenerateMessage(
   opts?: RollbackActionOptions,
 ): void {
   const conversation = agentAccess.activeAgentConversation();
-  if (!conversation || !canRegenerateMessage(msg, conversation.messages)) return;
+  if (!conversation || !canRegenerateMessage(msg, conversation)) return;
   void resendRun(
     notifications,
     agentAccess,
     composerAccess,
-    conversation.sessionId,
+    conversation.session.id,
     msg.runId,
     opts,
   );
@@ -57,8 +57,8 @@ export async function resendEditedMessage(
   { draft, restoresFiles }: MessageDraft,
 ): Promise<void> {
   const conversation = agentAccess.activeAgentConversation();
-  if (!conversation || !canEditMessage(msg, conversation.messages)) return;
-  const { sessionId } = conversation;
+  if (!conversation || !canEditMessage(msg, conversation)) return;
+  const { id: sessionId } = conversation.session;
   const gone = await resendRun(notifications, agentAccess, composerAccess, sessionId, msg.runId, {
     restoreFiles: restoresFiles,
     input: draft.toInput(),
@@ -119,8 +119,8 @@ export function restoreCheckpoint(
   restoreType: RollbackScope,
 ): void {
   const conversation = agentAccess.activeAgentConversation();
-  if (!conversation || !canRollbackMessage(msg, conversation.messages)) return;
-  const { sessionId } = conversation;
+  if (!conversation || !canRollbackMessage(msg, conversation)) return;
+  const { id: sessionId } = conversation.session;
   let handBack: ComposerDraftRecovery | undefined;
   if (restoreType !== "files") {
     if (!composerAccess.hasInput()) handBack = composerAccess.captureDraftRecovery(sessionId);
@@ -150,6 +150,6 @@ function restoreCopy(restoreType: RollbackScope): string {
 
 export function forkFromMessage(agentAccess: AgentAccess, msg: Message): void {
   const conversation = agentAccess.activeAgentConversation();
-  if (!conversation || !canForkMessage(msg, conversation.messages)) return;
-  void agentAccess.forkAgentSession(conversation.sessionId, msg.runId);
+  if (!conversation || !canForkMessage(msg, conversation)) return;
+  void agentAccess.forkAgentSession(conversation.session, msg.runId);
 }

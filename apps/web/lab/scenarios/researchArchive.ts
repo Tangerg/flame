@@ -14,7 +14,7 @@ import { VISUAL_NOW } from "./agentFixtureFacts";
 import { REPORT } from "./annualReport";
 import { DOCUMENTS } from "./documentArchive";
 import { VISUAL_DOCUMENTS_BINDING, VISUAL_RESEARCH_BINDING } from "./componentSnapshots";
-import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, visualPluginRefusal, VisualRefusal } from "./visualRefusal";
 
 const VISUAL_RESEARCH_STATES = [
   "empty",
@@ -26,6 +26,11 @@ const VISUAL_RESEARCH_STATES = [
   // What the first command meets.
   "conflict",
   "lost",
+  "pages",
+  "correction",
+  "other-page",
+  "new-pdf",
+  "page-retry",
   // The deliverables cannot be read.
   "unread",
 ] as const;
@@ -238,6 +243,14 @@ const claims = (): KeptClaim[] => [
     ],
   },
   {
+    id: "claim-priority",
+    revision: 1,
+    statement: "The customer sets the priority of a support request.",
+    reason: "Clause 2.4 only allows the provider to request a lower priority.",
+    acceptedAt: accepted(24 * 8),
+    citations: [cite("agreement", 1, 1, lineOf(EARLIER_AGREEMENT, "2.4"))],
+  },
+  {
     id: "claim-outage",
     revision: 1,
     statement: "An outage of the highest priority is solved within four hours.",
@@ -413,15 +426,15 @@ export class VisualResearch {
         });
       case METHODS.move:
         return this.#command(operation, () => {
-          const { id, targetProject } = input as Input<"move">;
-          const kept = this.#find(id, operation);
-          kept.project = targetProject;
+          const move = input as Input<"move">;
+          const kept = this.#current(move, operation);
+          kept.project = move.targetProject;
           kept.texts.push(kept.texts.at(-1)!);
           return this.#header(kept);
         });
       case METHODS.remove:
         return this.#command(operation, () => {
-          const kept = this.#find((input as Input<"remove">).id, operation);
+          const kept = this.#current(input as Input<"remove">, operation);
           this.#materials.splice(this.#materials.indexOf(kept), 1);
           return true;
         });
@@ -464,6 +477,13 @@ export class VisualResearch {
     return kept;
   }
 
+  #current({ id, expectedRevision }: { id: string; expectedRevision: number }, operation: string) {
+    const kept = this.#find(id, operation);
+    if (kept.texts.length !== expectedRevision)
+      return refuse("revision_conflict", "knowledge base: document revision changed", operation);
+    return kept;
+  }
+
   #header({ id, title, source, project, space, pdf, texts }: Kept, revision = texts.length) {
     return { id, title, source, project, space, pdf, revision, chunks: 4 };
   }
@@ -483,8 +503,22 @@ export class VisualResearch {
   }
 
   async #read({ id, revision, page = 1 }: Input<"material">): Promise<Output<"material">> {
-    await wait(150);
+    const slow = this.state === "pages" && id === "report" && page === 4;
+    await wait(slow ? 2400 : 150);
+    if (slow && this.#mishap === "pages") {
+      this.#mishap = undefined;
+      throw new VisualRefusal("unavailable", "The page could not be read.");
+    }
     const kept = this.#find(id, METHODS.material);
+    if (
+      this.#mishap === "page-retry" &&
+      kept.id === "report" &&
+      kept.texts.length > 1 &&
+      !revision
+    ) {
+      this.#mishap = undefined;
+      throw new VisualRefusal("unavailable", "The current page could not be read.");
+    }
     const text = kept.texts[(revision ?? kept.texts.length) - 1];
     const pages = pagesOf(text ?? "");
     if (text === undefined || page > pages.length)
@@ -574,9 +608,33 @@ export class VisualResearch {
     return this.#header(kept);
   }
 
-  #correct({ id, page, text }: Input<"correctPage">) {
-    const kept = this.#find(id, METHODS.correctPage);
+  #correct(input: Input<"correctPage">) {
+    const { page, text } = input;
+    const kept = this.#current(input, METHODS.correctPage);
     const pages = pagesOf(kept.texts.at(-1)!);
+    const change = this.#mishap;
+    if (
+      change === "correction" ||
+      change === "other-page" ||
+      change === "new-pdf" ||
+      change === "page-retry"
+    ) {
+      if (change === "new-pdf" && kept.pdf) kept.pdf.render = "d".repeat(64);
+      else {
+        const index = change === "other-page" ? page % pages.length : page - 1;
+        pages[index] = "Net revenue reached EUR 91.1 million, up 14.6 %.";
+      }
+      kept.texts.push(`${pages.join("\f")}\f`);
+      if (change !== "page-retry") {
+        this.#mishap = undefined;
+        this.changed();
+      }
+      return refuse(
+        "revision_conflict",
+        "knowledge base: document revision changed",
+        METHODS.correctPage,
+      );
+    }
     pages[page - 1] = text;
     kept.texts.push(`${pages.join("\f")}\f`);
     return this.#header(kept);
@@ -625,7 +683,8 @@ export class VisualResearch {
   }
 
   #work(id: string): Work {
-    if (this.state === "unread") throw new Error("the deliverables did not answer");
+    if (this.state === "unread")
+      throw new VisualRefusal("unavailable", "The deliverables did not answer.");
     const work = this.#works.find((work) => work.id === id);
     if (!work) return refuse("not_found", "knowledge base: document not found", METHODS.work);
     const claims = work.claims.map(({ id, revision }) => this.#claim(id, revision));

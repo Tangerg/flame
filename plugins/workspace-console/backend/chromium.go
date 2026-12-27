@@ -60,6 +60,7 @@ type chromium struct {
 	client        *cdp.Client
 	frames        chan screencastFrame
 	routes        chan struct{}
+	rendererReady chan struct{}
 	document      atomic.Uint64
 	history       atomic.Uint64
 	diagnostics   browserDiagnostics
@@ -68,9 +69,10 @@ type chromium struct {
 // Data stays Chrome's base64 text so a frame reaches the view without being
 // decoded and encoded again.
 type screencastFrame struct {
-	document uint64
-	Data     string `json:"data"`
-	Metadata struct {
+	document    uint64
+	unreachable bool
+	Data        string `json:"data"`
+	Metadata    struct {
 		DeviceWidth  float64 `json:"deviceWidth"`
 		DeviceHeight float64 `json:"deviceHeight"`
 	} `json:"metadata"`
@@ -144,18 +146,32 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 	process := &chromium{
 		cmd: cmd, reader: reader, input: input, directory: directory, client: client,
 		exited: make(chan struct{}), frames: make(chan screencastFrame, screencastFramesInFlight),
-		routes: make(chan struct{}, 1),
+		routes: make(chan struct{}, 1), rendererReady: make(chan struct{}, 1),
 	}
 	go func() {
 		defer close(process.frames)
 		var mainFrame proto.PageFrameID
+		var unreachable bool
 		for e := range client.Event() {
 			switch e.Method {
 			case "Page.frameNavigated":
 				var navigation proto.PageFrameNavigated
 				if json.Unmarshal(e.Params, &navigation) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
 					mainFrame = navigation.Frame.ID
+					unreachable = navigation.Frame.UnreachableURL != ""
 					process.navigated()
+				}
+			case "Runtime.executionContextCreated":
+				var created proto.RuntimeExecutionContextCreated
+				if mainFrame == "" || json.Unmarshal(e.Params, &created) != nil || created.Context == nil {
+					continue
+				}
+				aux := created.Context.AuxData
+				if aux["isDefault"].Bool() && aux["frameId"].Str() == string(mainFrame) {
+					select {
+					case process.rendererReady <- struct{}{}:
+					default:
+					}
 				}
 			case "Page.navigatedWithinDocument":
 				var navigation proto.PageNavigatedWithinDocument
@@ -174,6 +190,7 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 			var frame screencastFrame
 			if e.Method == "Page.screencastFrame" && json.Unmarshal(e.Params, &frame) == nil {
 				frame.document = process.document.Load()
+				frame.unreachable = unreachable
 				select {
 				case process.frames <- frame:
 				default:

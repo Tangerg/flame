@@ -8,12 +8,13 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
 func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
-	created := make(chan conversation.Session, 2)
+	created := make(chan protocol.Session, 2)
 	backend := &observedSessionCreations{Connection: connection, created: created}
 	directory := t.TempDir()
 	config := sessionNavigationConfig(backend, source)
@@ -38,7 +39,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	if err := connection.DeleteSession(ctx, source.Deletion()); err != nil {
 		t.Fatal(err)
 	}
-	var replacement conversation.Session
+	var replacement protocol.Session
 	select {
 	case replacement = <-created:
 	case <-ctx.Done():
@@ -63,7 +64,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
-	host.Shows(t, "❯ ○ "+displayTitle(replacement))
+	host.Shows(t, "❯ ○ Untitled")
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused to open the committed replacement")
 	}
@@ -88,10 +89,10 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 
 type observedSessionCreations struct {
 	*runtimebinding.Connection
-	created chan<- conversation.Session
+	created chan<- protocol.Session
 }
 
-func (r *observedSessionCreations) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {
+func (r *observedSessionCreations) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {
 	session, err := r.Connection.CreateSession(ctx, workspacePath)
 	if err == nil {
 		select {

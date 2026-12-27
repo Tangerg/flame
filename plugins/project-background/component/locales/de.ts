@@ -17,9 +17,10 @@ export const de = {
   "limits.description":
     "Ist eine Grenze erreicht, warten neue Läufe, bis sie an der Reihe sind.",
   "limits.most": "Höchstens {{most}}",
-  "limits.fewer": "Weniger",
-  "limits.more": "Mehr",
-  "limits.missing": "Gib eine Zahl ein.",
+  "limits.active.fewer": "Limit für gleichzeitige Ausführungen senken",
+  "limits.active.more": "Limit für gleichzeitige Ausführungen erhöhen",
+  "limits.daily.fewer": "Tageslimit für Ausführungen senken",
+  "limits.daily.more": "Tageslimit für Ausführungen erhöhen",
   "limits.changed":
     "Die Grenzen wurden während deiner Bearbeitung an anderer Stelle geändert. Erneutes Speichern ersetzt diese Änderung.",
   "limits.saved": "Grenzen gespeichert.",

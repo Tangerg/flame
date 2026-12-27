@@ -1,5 +1,6 @@
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { expect, it } from "vitest";
+import { readInboxBackground } from "../../../../../plugins/knowledgebase/component/projectChecks";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
@@ -7,27 +8,48 @@ import { answerText, awaitRun, waitingSet, within } from "./observation";
 
 const fixture = useRuntimeFixture("work-inbox", { packages: ["providers"] });
 
-it("keeps pending questions and the latest failure per session across inbox pages", async () => {
+it("keeps questions and new failures across inbox pages without duplicating copied failures", async () => {
   const runtime = fixture.client;
   const signal = new AbortController().signal;
   await expect(readWorkInboxRuns(runtime, signal)).resolves.toEqual({
     requests: [],
     issues: [],
     failures: [],
+    stale: false,
   });
 
   const title = "Older session needing attention";
   const session = await runtime.sessions.create({ title, workspaceId: fixture.workspaceId });
-  const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failure: "lostReply" });
-  fixture.providerGate = gate;
-  const failed = await runtime.runs.start({
-    target: await fixture.startTarget(asSessionId(session.card.session.id)),
-    input: [{ kind: "text", text: gate.marker }],
+  async function failRun(id: string) {
+    const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failure: "lostReply" });
+    fixture.providerGate = gate;
+    try {
+      const run = await runtime.runs.start({
+        target: await fixture.startTarget(asSessionId(id)),
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the run reaching its provider");
+      gate.release.resolve();
+      await awaitRun(runtime, run);
+      return run.runId;
+    } finally {
+      fixture.providerGate = undefined;
+    }
+  }
+  const failedRunId = await failRun(session.card.session.id);
+  const copyReview = await runtime.history.preview({
+    sessionId: asSessionId(session.card.session.id),
+    historyId: session.card.session.historyId,
+    kind: "fork",
+    boundary: { position: "through", runId: asRunId(failedRunId) },
+    destination: { title: "Copy of the earlier task", workspaceId: fixture.workspaceId },
   });
-  await within(gate.arrived.promise, "the older run reaching its provider");
-  gate.release.resolve();
-  await awaitRun(fixture.client, failed);
-  fixture.providerGate = undefined;
+  const copy = await runtime.history.fork(copyReview);
+  const { card } = await runtime.sessions.get(asSessionId(copy.session.id));
+  expect(card.lastRootOutcome?.kind).toBe("failed");
+  expect(card.lastRootId).toBeTruthy();
+  expect(card.lastRootId).not.toBe(failedRunId);
+  expect(card.session.lastActivityAt).toBe(card.session.createdAt);
 
   const newer = await runtime.sessions.create({
     title: "Release review",
@@ -41,7 +63,7 @@ it("keeps pending questions and the latest failure per session across inbox page
   await awaitRun(fixture.client, opening);
   // Keep the failed session off the first page.
   const fromRunId = asRunId(opening.runId);
-  for (let index = 1; index < 100; index += 1) {
+  for (let index = 2; index < 100; index += 1) {
     const review = await runtime.history.preview({
       sessionId,
       historyId: newer.card.session.historyId,
@@ -59,7 +81,7 @@ it("keeps pending questions and the latest failure per session across inbox page
     requests: [],
     issues: [
       {
-        id: failed.runId,
+        id: failedRunId,
         outcome: { kind: "failed" },
         at: expect.any(String),
         state: "inboxFailed",
@@ -75,10 +97,12 @@ it("keeps pending questions and the latest failure per session across inbox page
   });
   const set = await waitingSet(runtime, waiting);
   const question = { title: "Release review", request: set.requests[0] };
-  await expect(readWorkInboxRuns(runtime, signal)).resolves.toMatchObject({
+  const before = await readWorkInboxRuns(runtime, signal);
+  expect(before).toMatchObject({
     requests: [question],
-    issues: [{ id: failed.runId }],
+    issues: [{ id: failedRunId }],
     failures: [],
+    stale: false,
   });
 
   const sessionPage = await runtime.sessions.list({}, signal);
@@ -86,13 +110,16 @@ it("keeps pending questions and the latest failure per session across inbox page
   expect(sessionPage.items.some(({ session: { id } }) => id === session.card.session.id)).toBe(
     false,
   );
+  let interruptRequests = false;
   const disconnectedPage = fixture.createRuntimeClient(async (input, init) => {
     const request = JSON.parse(String(init?.body)) as {
       method: string;
       params: { cursor?: string };
     };
-    if (request.method === "sessions.list" && request.params.cursor === sessionPage.next)
+    if (request.method === "sessions.list" && request.params.cursor)
       throw new Error("connection interrupted on the next session page");
+    if (request.method === "requests.list" && interruptRequests)
+      throw new Error("connection interrupted while reading requests");
     return fetch(input, init);
   });
   try {
@@ -100,20 +127,93 @@ it("keeps pending questions and the latest failure per session across inbox page
     expect(partial.requests).toMatchObject([question]);
     expect(partial.issues).toEqual([]);
     expect(partial.failures).toHaveLength(1);
+    expect(partial.stale).toBe(false);
+
+    const pageLost = await readWorkInboxRuns(disconnectedPage, signal, before);
+    expect(pageLost.issues).toEqual(before.issues);
+    expect(pageLost.requests).toEqual(before.requests);
+    expect(pageLost.failures).toHaveLength(1);
+    expect(pageLost.stale).toBe(true);
+
+    interruptRequests = true;
+    const offline = await readWorkInboxRuns(disconnectedPage, signal, pageLost);
+    expect(offline.issues).toEqual(before.issues);
+    expect(offline.requests).toEqual(before.requests);
+    expect(offline.failures).toHaveLength(2);
+    expect(offline.stale).toBe(true);
+    await expect(readWorkInboxRuns(runtime, signal, offline)).resolves.toEqual(before);
+
+    await runtime.runs.respond(answerText(set, "Yes"));
+    await awaitRun(runtime, waiting);
+    const answered = await readWorkInboxRuns(disconnectedPage, signal, offline);
+    expect(answered.requests).toEqual([]);
+    expect(answered.issues).toEqual(before.issues);
+    expect(answered.failures).toHaveLength(2);
   } finally {
     await disconnectedPage.close();
   }
 
-  await runtime.runs.respond(answerText(set, "Yes"));
-  await awaitRun(runtime, waiting);
   const retry = await runtime.runs.start({
     target: await fixture.startTarget(asSessionId(session.card.session.id)),
     input: [{ kind: "text", text: "Retry the earlier task." }],
   });
   await awaitRun(runtime, retry);
-  await expect(readWorkInboxRuns(runtime, signal)).resolves.toEqual({
+  await expect(readWorkInboxRuns(runtime, signal, before)).resolves.toEqual({
     requests: [],
     issues: [],
     failures: [],
+    stale: false,
+  });
+
+  const next = await failRun(copy.session.id);
+  await expect(readWorkInboxRuns(runtime, signal)).resolves.toMatchObject({
+    issues: [{ id: next, title: copy.session.title }],
+    failures: [],
+    stale: false,
   });
 }, 60_000);
+
+it("keeps each project's last background status only until it can be checked again", async () => {
+  const { client } = fixture;
+  const first = await client.projects.create({ name: "Annual report" });
+  const second = await client.projects.create({ name: "Release checklist" });
+  const projects = [first, second];
+  const signal = new AbortController().signal;
+  async function pauseBoth(paused: boolean) {
+    for (const { id: projectId } of projects) {
+      const { policy } = await client.projects.background({ projectId });
+      await client.projects.setBackground({ projectId, policy: { ...policy, paused } });
+    }
+  }
+  await pauseBoth(true);
+  const interrupted = fixture.createRuntimeClient(async (input, init) => {
+    const request = JSON.parse(String(init?.body)) as {
+      method: string;
+      params: { projectId?: string };
+    };
+    if (request.method === "projects.background" && request.params.projectId === first.id)
+      throw new Error("connection interrupted while reading one project");
+    return fetch(input, init);
+  });
+  try {
+    const partial = await readInboxBackground(interrupted, projects, signal);
+    expect(partial.values).toEqual(new Map([[second.id, true]]));
+    expect([...partial.failures.keys()]).toEqual([first.id]);
+    expect(partial.stale).toBe(false);
+    const complete = await readInboxBackground(client, projects, signal, partial);
+    expect(complete.values.get(first.id)).toBe(true);
+    expect(complete.failures.size).toBe(0);
+
+    await pauseBoth(false);
+    const refresh = await readInboxBackground(interrupted, projects, signal, complete);
+    expect(refresh.values.get(first.id)).toBe(true);
+    expect(refresh.values.get(second.id)).toBe(false);
+    expect(refresh.stale).toBe(true);
+    const current = await readInboxBackground(client, [first], signal, refresh);
+    expect(current.values).toEqual(new Map([[first.id, false]]));
+    expect(current.failures.size).toBe(0);
+    expect(current.stale).toBe(false);
+  } finally {
+    await interrupted.close();
+  }
+});

@@ -102,19 +102,24 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	root, _ := recovered.Snapshot.ActiveRun()
 	release.Do(func() { close(releaseChild) })
 	childFinished := false
+	view := recovered.Snapshot
 	for event, err := range recovered.Updates {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if event.Snapshot == nil {
+		if event.Change == nil {
 			continue
 		}
-		for _, run := range event.Snapshot.Items.Runs {
+		view, err = event.Change(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, run := range view.Items.Runs {
 			if run.Status == protocol.RunStatusFinished && run.ID != rootRunID {
 				childFinished = true
 			}
 		}
-		root, _ = event.Snapshot.RunByID(rootRunID)
+		root, _ = view.RunByID(rootRunID)
 		if root.Status == protocol.RunStatusFinished {
 			break
 		}

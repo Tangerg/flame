@@ -4,14 +4,22 @@ import {
   FileSpreadsheet,
   FileText,
 } from "@flame/icons/react";
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   failureText,
   PageControls,
   type Translate,
 } from "@flame/component-sdk";
 import {
-  Button,
+  DaySections,
+  formatClock,
+  formatMoment,
   Notice,
   Disclosure,
   EmptyState,
@@ -30,26 +38,21 @@ import {
   type Format,
   type Inspection,
 } from "../contracts/content";
-import { METHODS } from "../contracts/methods";
 import { Source } from "./provenance";
 import type { DeliverablesState } from "./useDeliverables";
-import type { DocumentRead, Header } from "./types";
+import type { DocumentRead, Header, RevisionSummary } from "./types";
 
 // The part of the deliverables state this view reads.
 type ArchiveState = Pick<
   DeliverablesState,
-  | "blocked"
   | "history"
   | "historyPrevious"
   | "list"
   | "listPrevious"
-  | "open"
   | "page"
-  | "read"
+  | "shown"
   | "refresh"
-  | "run"
   | "selection"
-  | "selectRevision"
 >;
 
 type ArchiveProps = {
@@ -57,7 +60,6 @@ type ArchiveProps = {
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 };
-type Revision = DocumentRead["revision"];
 type Selection = NonNullable<DeliverablesState["selection"]>;
 export type OpenForReading = (value: Selection, origin: HTMLElement) => void;
 
@@ -107,10 +109,12 @@ export function ArchiveReadStatus({
 function ArchivePaging({
   state,
   page,
+  first,
   t,
 }: {
   state: ArchiveState;
   page: "list" | "history";
+  first: RefObject<HTMLElement | null>;
   t: Translate;
 }) {
   const read = state[page];
@@ -118,6 +122,7 @@ function ArchivePaging({
     <PageControls
       label={t(page === "list" ? "list.paging" : "history.paging")}
       previous={page === "list" ? state.listPrevious : state.historyPrevious}
+      start={{ page: read?.cursors.length ?? 0, first }}
       next={read?.value?.next !== undefined}
       loading={read?.loading}
       onMove={(to) => void state.page(page, to)}
@@ -148,11 +153,13 @@ const FORMAT_ICONS = {
 };
 export function ArchiveList({
   state,
+  draftLabel,
   locale,
   onOpen,
   actions,
   t,
 }: Omit<ArchiveProps, "dateTime"> & {
+  draftLabel(entry: Header): string | undefined;
   onOpen: OpenForReading;
   locale: string;
   actions: ReactNode;
@@ -162,6 +169,7 @@ export function ArchiveList({
     [locale],
   );
   const [search, setSearch] = useState("");
+  const first = useRef<HTMLButtonElement>(null);
   const [format, setFormat] = useState<Format | typeof ALL_FORMATS>(
     ALL_FORMATS,
   );
@@ -204,6 +212,8 @@ export function ArchiveList({
         {entries.map((entry) => (
           <RecordButton
             key={entry.id}
+            ref={entry === entries[0] ? first : undefined}
+            recordId={entry.id}
             aria-current={state.selection?.id === entry.id ? "true" : undefined}
             onClick={(event) =>
               onOpen(
@@ -217,6 +227,7 @@ export function ArchiveList({
               title={entry.title}
               time={formatTimestamp(entry.createdAt, date)}
               description={[
+                draftLabel(entry),
                 entry.title.toLowerCase().endsWith("." + entry.format)
                   ? undefined
                   : entry.format.toUpperCase(),
@@ -235,34 +246,24 @@ export function ArchiveList({
           )}
         />
       )}
-      <ArchivePaging state={state} page="list" t={t} />
+      <ArchivePaging state={state} page="list" first={first} t={t} />
     </>
   );
 }
 
-export const revisionLabel = (
-  revision: Revision,
-  dateTime: Intl.DateTimeFormat,
-  t: Translate,
-) =>
-  `${formatTimestamp(revision.createdAt, dateTime)} · ${t(`operation.${revision.operation}`)} · ${revision.id.slice(0, 12)}`;
+function revisionName(revision: RevisionSummary, t: Translate) {
+  const title = t(`operation.${revision.operation}`);
+  return revision.code ? title + "\u00a0·\u00a0" + revision.code : title;
+}
 
-function revisionChoices(
-  revisions: readonly Revision[],
-  selected: string,
-  dateTime: Intl.DateTimeFormat,
+export function revisionLabel(
+  revision: RevisionSummary,
+  locale: string,
   t: Translate,
 ) {
-  const revisionOptions = revisions.map((revision) => ({
-    value: revision.id,
-    label: revisionLabel(revision, dateTime, t),
-  }));
-  if (!revisionOptions.some((option) => option.value === selected))
-    revisionOptions.unshift({
-      value: selected,
-      label: selected.slice(0, 12),
-    });
-  return revisionOptions;
+  const when =
+    formatMoment(locale, revision.createdAt, "second") || revision.createdAt;
+  return when + " · " + revisionName(revision, t);
 }
 
 function RevisionDetails({
@@ -336,52 +337,68 @@ export function RevisionHistory({
   dateTime,
   t,
   inspection,
-}: ArchiveProps & { inspection?: Inspection }) {
-  const selection = state.selection;
+  onOpen,
+}: ArchiveProps & { inspection?: Inspection; onOpen: OpenForReading }) {
+  const first = useRef<HTMLButtonElement>(null);
+  const document = state.shown;
+  const selection = document
+    ? { id: document.document.id, revision: document.revision.id }
+    : state.selection;
   if (!selection) return null;
-  const document = state.read?.value;
-  const history = state.history?.value?.entries ?? [];
-  const revisions =
-    document &&
-    !history.some((revision) => revision.id === document.revision.id)
-      ? [document.revision, ...history]
-      : history;
+  const page = state.history?.value;
   const selectedDocument =
     document?.document ??
     state.list?.value?.entries.find((entry) => entry.id === selection.id);
-  const selectedRevision = revisions.find(
-    (revision) => revision.id === selection.revision,
-  );
+  const selectedRevision =
+    document?.revision ?? page?.known.get(selection.revision);
+  const locale = dateTime.resolvedOptions().locale;
+  const entries = page?.entries ?? [];
   return (
     <>
       <ArchiveReadStatus read={state.history} retry={state.refresh} t={t} />
-      <Select
-        aria-label={t("history.choose")}
-        value={selection.revision}
-        onValueChange={(revision) => state.open({ id: selection.id, revision })}
-        options={revisionChoices(revisions, selection.revision, dateTime, t)}
-      />
-      {document && document.revision.id !== document.document.head && (
-        <Button
-          disabled={state.blocked}
-          onClick={() => {
-            const captured = { ...selection };
-            void state.run(
-              METHODS.restore,
-              {
-                id: captured.id,
-                expectedRevision: document.document.head,
-                revision: captured.revision,
-              },
-              (value) => state.selectRevision(value, captured),
-            );
-          }}
-          variant="ghost"
-        >
-          {t("history.restore")}
-        </Button>
-      )}
-      <ArchivePaging state={state} page="history" t={t} />
+      <DaySections
+        records={entries}
+        at={(revision) => revision.createdAt}
+        locale={locale}
+      >
+        {(revision) => (
+          <RecordButton
+            key={revision.id}
+            ref={revision === entries[0] ? first : undefined}
+            aria-label={[
+              revisionLabel(revision, locale, t),
+              revision.id === selectedDocument?.head && t("history.current"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            aria-current={
+              revision.id === selection.revision ? "true" : undefined
+            }
+            onClick={(event) =>
+              onOpen(
+                { id: selection.id, revision: revision.id },
+                event.currentTarget,
+              )
+            }
+          >
+            <RecordSummary
+              title={revisionName(revision, t)}
+              status={
+                revision.id === selectedDocument?.head
+                  ? t("history.current")
+                  : undefined
+              }
+              time={
+                <time dateTime={revision.createdAt}>
+                  {formatClock(locale, revision.createdAt, "second") ||
+                    revision.createdAt}
+                </time>
+              }
+            />
+          </RecordButton>
+        )}
+      </DaySections>
+      <ArchivePaging state={state} page="history" first={first} t={t} />
       <RevisionDetails
         selection={selection}
         created={selectedDocument?.createdAt}

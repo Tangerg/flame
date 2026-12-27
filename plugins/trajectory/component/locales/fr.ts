@@ -19,8 +19,9 @@ export const fr: Record<string, string> = {
   "value.unanswered": "Aucune réponse",
   "read.failed": "Les enregistrements n’ont pas pu être lus.",
   "pages.label": "Pages de trajectoire",
-  "pages.newer": "Enregistrements plus récents",
-  "pages.older": "Enregistrements plus anciens",
+  "pages.newer": "Plus récents",
+  "pages.older": "Plus anciens",
+  "pages.failed": "Impossible de charger les enregistrements plus récents.",
   "records.count_one": "{{count}} enregistrement",
   "records.count_many": "{{count}} enregistrements",
   "records.count_other": "{{count}} enregistrements",
@@ -80,6 +81,7 @@ export const fr: Record<string, string> = {
     "Trop long pour être affiché ici ({{size}}). La trajectoire exportée contient l’intégralité.",
   "rename.titleLabel": "Titre de la session",
   "rename.failure": "Le titre n’a pas pu être enregistré.",
+  "rename.unread": "Impossible de lire le titre modifié.",
   "rename.changed":
     "Le titre actuel est « {{title}} ». Enregistrez à nouveau pour le remplacer.",
   "rename.actions": "Renommer la session",
@@ -89,14 +91,15 @@ export const fr: Record<string, string> = {
   "image.unavailable": "Cette image enregistrée n’a pas pu être affichée.",
   "import.create": "Importer la session",
   "import.replace": "Remplacer la session",
-  "import.createTitle": "Importer « {{title}} » ?",
-  "import.replaceTitle": "Remplacer « {{title}} » ?",
-  "import.unsettled.create":
-    "Une importation précédente de cette session n’a jamais été confirmée.",
-  "import.unsettled.replace":
-    "Un remplacement précédent de cette session n’a jamais été confirmé.",
+  "import.createTitle": "Importer cette session ?",
+  "import.replaceTitle": "Remplacer la session existante ?",
+  "import.unsettled.create": "Importation précédente à confirmer",
+  "import.unsettled.replace": "Remplacement précédent à confirmer",
   "import.overwrite":
-    "Cette session existe déjà ici. Son historique actuel est définitivement remplacé.",
+    "L’importation remplacera définitivement l’historique de « {{title}} ».",
+  "import.newTitle": "Titre après importation",
+  "import.confirmed":
+    "La réussite de l’importation précédente a été confirmée.",
   "import.folder": "Dossier",
   "import.items": "Éléments",
   "import.unresolved": "Actions non confirmées",

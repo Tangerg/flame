@@ -357,7 +357,7 @@ export interface Methods {
     recoverCommands: (signal?: AbortSignal, sessionId?: string) => Promise<RunCommandRecovery[]>;
     start: (params: StartRunRequest, signal?: AbortSignal) => MutationPromise<Started>;
     respond: (params: RespondRunRequest, signal?: AbortSignal) => MutationPromise<Responded>;
-    cancel: (request: CancelRunRequest) => MutationPromise<Cancellation>;
+    cancel: (request: CancelRunRequest, signal?: AbortSignal) => MutationPromise<Cancellation>;
     steer: (params: SteerRunRequest, signal?: AbortSignal) => MutationPromise<Delivery>;
     get: (request: GetRunRequest, signal?: AbortSignal) => Promise<RunDetail>;
     list: (query?: ListRunsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Run>>;
@@ -717,7 +717,7 @@ export function createMethods(
       recoverCommands: runCommands.recover,
       start: (params, signal) => runCommands.execute("runs.start", params, signal),
       respond: (params, signal) => runCommands.execute("runs.respond", params, signal),
-      cancel: (request) => call("runs.cancel", request),
+      cancel: (request, signal) => call("runs.cancel", request, { signal }),
       steer: (params, signal) => runCommands.execute("runs.steer", params, signal),
       get: (request, signal) => call("runs.get", request, { signal }),
       list: (query, signal) => call("runs.list", query ?? {}, signal ? { signal } : undefined),

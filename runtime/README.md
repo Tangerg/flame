@@ -312,8 +312,14 @@ independent identities. Never reinterpret an old artifact as a new format.
   own retry and acknowledgement recovery.
 - `runs.start` accepts ordered input and a `target`. Use `kind: "new"`
   with an `opening` to create the Session and admit the root together.
-  For `kind: "existing"` use the Session ID, history ID and the current
-  `start.condition.token` from `sessions.get`. Use only allowed actions.
+  For `kind: "existing"` use the Session ID, history ID and
+  `current.start.condition` from the same observed Session info.
+  Use only allowed actions.
+  A Run with a retained Start command can carry `openingKeyDigest` beside
+  `openingItemId`. For a public command the digest is the lowercase hexadecimal
+  SHA-256 of the UTF-8 bytes of `start:` concatenated with the idempotency key.
+  A window can match its pending row before the reply arrives. Confirm admission
+  with the receipt. Forks and restored copies have no claim to that command.
 - A positive `maxModelCalls` bounds every model call made for the tree, also
   by its Tools. Responding keeps the original budget. A call whose answer was
   lost consumes a slot. A call proved unexecuted frees it.
@@ -402,12 +408,13 @@ configuration. Replace or explicitly clear the affected slot before reusing it.
 `sessions.list` returns cards ordered by favorite, descending
 `lastActivityAt` and descending Session ID. Activity starts at creation
 and follows committed work in the tree. Title edits and pinning leave
-activity unchanged. Each card distinguishes the latest root outcome,
+activity unchanged. Each card carries the favorite flag and its version in
+`preferences`. It also distinguishes the latest root outcome,
 current activity, open requests and child failure. Continue with `next`
 and the original filters. A moved row can disappear from a continuation.
 Refresh from the first page to include new or reordered Sessions.
 
-`sessions.get` returns the card, current state, defaults and preferences.
+`sessions.get` returns the card, current state and defaults.
 A new Session accepts a `model` in `sessions.create` or in the `opening`
 of `runs.start`. It is admitted and committed with the Session. The composer
 only keeps a choice locally while a draft has no Session. Forks inherit
@@ -442,8 +449,8 @@ request. A request that an adapter proves never left the client has no record.
 the Run. Archive restore keeps the historical usage and active time. It imports
 no provider charges. Read `usage.report` for the local accounting ledger.
 
-`sessions.setFavorite` takes `sessionId`, `preferences.version` as `version`
-and the desired `favorite` boolean. The preference and command receipt
+`sessions.setFavorite` takes `sessionId`, the observed card’s `preferences.version`
+as `version` and the desired `favorite` boolean. The preference and command receipt
 commit together. A stale version fails with `version_conflict`. The choice
 is included in a Session archive.
 
@@ -565,6 +572,11 @@ won. A canceled Run can also contain previously settled Items.
 
 `history.preview` binds the session's history generation, root boundary,
 operation and any workspace evidence to a short-lived preview.
+For a fork that depends on the source still having the displayed settings,
+pass the observed session's `version` as `sourceVersion`. If the source has
+changed, the preview fails with `version_conflict`. Omit `sourceVersion`
+when the chosen destination stands on its own. Both forms require the
+observed `historyId` and bind the source at preview time.
 `newTask` requests an isolated fork for a new task. Its worktree preview
 includes `plannedRoot` when a destination is known. Ordinary forks follow
 the reviewed destination. A planned location is never proof of creation.

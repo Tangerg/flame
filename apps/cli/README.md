@@ -34,12 +34,21 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
 `--workspace` names a folder on the Runtime host. With a Runtime on this
 machine, a relative path starts from the folder of `-C` or the current one. Any
 other Runtime needs an absolute path. The CLI resolves the folder through Runtime
-and sends its ID. Use `--version` for Session metadata, `--preferences-version`
-for favorites and `--defaults-version` for defaults.
+and sends its ID. Use `--version` for Session metadata. For favorites, pass the
+`preferencesVersion` from `sessions ls --json` to `--preferences-version`. For
+defaults, pass `session.defaultsVersion` from `sessions show --json` to
+`--defaults-version`. Refresh after a version conflict before deciding again.
 Keep the full opaque value for each edit. A new Session uses the
-Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
+Runtime's default workspace when `--workspace` is omitted. `-C` selects the CLI's
 local configuration and the folder that attachments, imports and exports start
 from, in place of the current one.
+
+`sessions rename` prints the ID, version and title committed by that command.
+`sessions fork` prints the new ID. The JSON from `sessions update`,
+`sessions favorite` and `sessions defaults` describes the Session read after
+the change and may include later edits. If that read fails, the CLI reports
+that the change was saved.
+
 Commands, the Workbench and ACP use the same Runtime Protocol client. If the
 endpoint is unavailable, check the service and the selected URL. The CLI
 never starts a Runtime or opens its database.
@@ -62,8 +71,8 @@ Runtime process settings, model credentials, and its data directory belong to
 
 ```sh
 flame run --max-model-calls 8 "review the current changes"
-flame sessions ls
-flame sessions show ses_example
+flame sessions ls --json
+flame sessions show ses_example --json
 flame sessions favorite ses_example on --preferences-version "$preferencesVersion"
 flame sessions defaults ses_example --model "$provider/$model" --max-model-calls 8 --defaults-version "$defaultsVersion"
 ```
@@ -239,9 +248,19 @@ you stop it and when you come back to a session after leaving the terminal, it
 waits for you. `Enter` in the empty composer then sends the next prompt, and
 whatever you write instead goes first, also while the Run is still stopping.
 
-If a Run ends before it reads a steering instruction, the instruction becomes
-the next prompt, ahead of the queue. If you stop the Run, it returns to an
-empty composer instead, or to the history while you write something else.
+The terminal keeps track of your steering instructions when you reopen a
+Session. If a Run ends before it reads an instruction, the instruction
+becomes the next prompt, ahead of the queue. If you stop the Run, the
+unread instructions return together to an empty composer in the order
+you sent them. If you are already writing something else or the files
+exceed one draft's attachment limit, find each instruction with its
+files in the input history. A local save failure holds the queue until the
+terminal can record what happened.
+
+If another client deletes the session during a send, the terminal checks
+the original command before opening a replacement. An unaccepted message
+returns to an empty draft. If you have started another draft, look for
+the earlier message in input history.
 
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other
@@ -488,6 +507,9 @@ once any selection, suggestion or history preview is dismissed.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 Scroll to the top to load earlier messages. The first message you were
 reading stays in place as the next page arrives. Keep scrolling up to read it.
+Earlier messages stay available across turns. After a disconnect, Flame keeps
+your place when the latest page still reaches the last completed turn you saw.
+If the conversation has moved past it, scroll up to load older messages again.
 When you scroll up, a thin bar on the right shows your position. The line
 above the draft shows how many rows are below the window, or **latest**
 when space is tight. The Run status still refers to the latest request.
@@ -700,7 +722,9 @@ then its latest prompt and reply as the conversation shows them. `Alt+R`,
 `Alt+F` and `Alt+D` rename, favorite and delete it. `Esc` returns to the draft.
 You can browse while a Run is active. Switching sessions leaves accepted work
 running in Runtime and a pending decision waiting there. Prompts queued behind
-that Run follow it while the terminal is open.
+that Run follow it while the terminal is open. Steering instructions stay
+with their original session. A missed instruction still comes before the
+queue, and stopping the Run returns unread text to that session.
 
 The row below the composer tracks sessions you have left and agents you
 have dispatched since starting this CLI. It shows a count such as
@@ -789,7 +813,13 @@ target Runtime workspace. These paths work even with attachments already
 in the draft. Reading a file leaves those attachments in place.
 Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
-original prompt. Once a prompt is sent, its captured files go with it.
+original prompt. Once uploaded, the same files go with the prompt even
+if another client starts a Run first or a steer becomes the next prompt.
+A prompt keeps the model override in effect when you wrote it, even
+when you reopen the queue with a different override. Without one the
+session chooses its model when the Run starts.
+If the upload expires, review the files and edit the prompt to send them
+again. Sending from the draft reads the files again.
 
 The terminal delivers queued replies after you close the dashboard. If you
 quit it, accepted Runs continue in Runtime and the queue stays in its
@@ -802,8 +832,10 @@ session. An answer that never left opens again in its form for you to submit.
   ID. `/rollback` lists the same prompts to go back to before one of them. You
   then choose whether to restore the conversation, the files or both. The first
   removed prompt returns to the draft. `/rollback <run-id|all> [scope]` names
-  the last Run to keep instead. Use `flame sessions show <session-id>` for the
-  complete saved transcript.
+  the last Run to keep instead. If another client replaces the history, wait
+  for the new conversation before browsing, forking or rolling back. A fork
+  uses the workspace and project shown when you request it. Use
+  `flame sessions show <session-id>` for the complete saved transcript.
 - Drafts, stashes, queues, answers and prompt history belong to the exact
   endpoint and Runtime store. History retains up to 1,000 prompts and 16 MiB.
   Entering another Session loads its own draft. One terminal at a time works

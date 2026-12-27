@@ -1,11 +1,14 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import * as stylex from "@stylexjs/stylex";
 import {
+  createContext,
+  use,
   useId,
   useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithRef,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { clsx } from "clsx";
@@ -372,6 +375,12 @@ export function FormField({
   );
 }
 
+const InField = createContext(false);
+
+export function FieldOption({ children }: { children: ReactElement }) {
+  return use(InField) ? <BaseField.Item render={children} /> : children;
+}
+
 function FieldBody({
   hint,
   error,
@@ -380,7 +389,7 @@ function FieldBody({
 }: FieldMessages & { children: ReactNode; withAction?: boolean }) {
   return (
     <div {...stylex.props(styles.fieldBody, withAction && styles.fullLine)}>
-      {children}
+      <InField value>{children}</InField>
       {error ? (
         <BaseField.Error match {...errorProps()}>
           {error}

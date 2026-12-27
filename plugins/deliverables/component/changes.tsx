@@ -1,8 +1,9 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
-  Callout,
+  InlineDiff,
+  Notice,
   Disclosure,
   Metadata,
   RecordButton,
@@ -12,7 +13,10 @@ import {
   SkeletonText,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
-import { PARAGRAPH_STYLES } from "../contracts/content";
+import {
+  DEFAULT_PARAGRAPH_STYLE,
+  PARAGRAPH_STYLES,
+} from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import type {
   BlockView,
@@ -26,17 +30,15 @@ import {
   compareBlocks,
   compareSheets,
   compareSlides,
-  textChanges,
   type ElementChange,
-  type Segment,
   type SlideChange,
 } from "./compare";
-import { blockText, styleOf } from "./docs-draft";
+import { blockText, numberedParagraphs, styleOf } from "./docs-draft";
 import type { LiveEditor } from "./live";
 import { shownText } from "./sheets-grid";
 import { chartText, frameText } from "./slides-presentation";
 
-type ChangeLine = { label?: string; text: Segment[] };
+type ChangeLine = { label?: string; original: string; revised: string };
 // A change locates its target only when the shown revision still has it.
 type ChangeItem<Target> = {
   key: string;
@@ -46,52 +48,33 @@ type ChangeItem<Target> = {
   target?: Target;
 };
 
-// Underline and strike-through carry the change without relying on color.
-const MARKS = {
-  added: {
-    background: token.surface.successSoft,
-    color: token.color.successSoftForeground,
-    textDecorationLine: "underline",
-  },
-  removed: {
-    background: token.surface.dangerSoft,
-    color: token.color.dangerSoftForeground,
-    textDecorationLine: "line-through",
-  },
-} satisfies Record<string, CSSProperties>;
 const MUTED = { color: token.color.muted };
 const ROW = {
   paddingInline: token.rowInset.inline,
   paddingBlock: token.layout.rowPadding,
 };
 
-function Redline({ text }: { text: Segment[] }) {
-  return (
-    <>
-      {text.map((segment, index) =>
-        segment.change === "added" ? (
-          <ins key={index} style={MARKS.added}>
-            {segment.text}
-          </ins>
-        ) : segment.change === "removed" ? (
-          <del key={index} style={MARKS.removed}>
-            {segment.text}
-          </del>
-        ) : (
-          <span key={index}>{segment.text}</span>
-        ),
-      )}
-    </>
-  );
-}
-
 function ChangeRow<Target>({
   item,
   onOpen,
+  t,
 }: {
   item: ChangeItem<Target>;
   onOpen(target: Target): void;
+  t: Translate;
 }) {
+  const description = item.lines
+    .map(({ label, original, revised }) =>
+      [
+        label,
+        original && revised && original !== revised
+          ? t("changes.comparison", { original, revised })
+          : original || revised,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    )
+    .join("\n");
   const summary = (
     <RecordSummary
       title={item.title}
@@ -99,12 +82,9 @@ function ChangeRow<Target>({
       description={
         item.lines.length > 0 &&
         item.lines.map((line, index) => (
-          <span
-            key={index}
-            style={{ display: "block", whiteSpace: "pre-wrap" }}
-          >
+          <span key={index} style={{ display: "block" }}>
             {line.label && <span style={MUTED}>{line.label} </span>}
-            <Redline text={line.text} />
+            <InlineDiff original={line.original} revised={line.revised} />
           </span>
         ))
       }
@@ -114,7 +94,13 @@ function ChangeRow<Target>({
   return target === undefined ? (
     <div style={ROW}>{summary}</div>
   ) : (
-    <RecordButton onClick={() => onOpen(target)}>{summary}</RecordButton>
+    <RecordButton
+      aria-label={[item.title, item.status].filter(Boolean).join(" · ")}
+      aria-description={description || undefined}
+      onClick={() => onOpen(target)}
+    >
+      {summary}
+    </RecordButton>
   );
 }
 
@@ -133,7 +119,7 @@ function ChangeList<Target>({
     <>
       <RecordGroup variant="list" aria-label={t("changes.title")}>
         {items.slice(0, limit).map((item) => (
-          <ChangeRow key={item.key} item={item} onOpen={onOpen} />
+          <ChangeRow key={item.key} item={item} onOpen={onOpen} t={t} />
         ))}
       </RecordGroup>
       {items.length > limit && (
@@ -165,8 +151,15 @@ export function RevisionChanges<T, Operation>({
   const { comparison } = live;
   const before = comparison.read?.value;
   const after = live.read?.value;
+  const locale = dateTime.resolvedOptions().locale;
+  const options = comparison.choices.map((revision) => ({
+    value: revision.id,
+    label: revisionLabel(revision, locale, t),
+    keywords: [revision.id, revision.createdAt],
+  }));
   return (
     <Disclosure
+      triggerRef={comparison.trigger}
       open={comparison.open}
       onOpenChange={comparison.setOpen}
       summary={t("changes.title")}
@@ -179,20 +172,23 @@ export function RevisionChanges<T, Operation>({
             aria-label={t("changes.base")}
             value={comparison.base}
             onValueChange={(value) => comparison.choose(value)}
-            options={comparison.choices.map(({ id, revision }) => ({
-              value: id,
-              label: revision
-                ? revisionLabel(revision, dateTime, t)
-                : id.slice(0, 12),
-            }))}
+            search={{
+              label: t("history.search"),
+              empty: t("common.noMatches"),
+            }}
+            options={
+              options.length
+                ? options
+                : [{ value: comparison.base, label: t("changes.previous") }]
+            }
           />
           {comparison.read?.error !== undefined && (
-            <Callout kind="warning">
-              {failureText(comparison.read.error, t)}{" "}
-              <Button onClick={live.retry} variant="ghost">
-                {t("common.retry")}
-              </Button>
-            </Callout>
+            <Notice
+              status="warning"
+              action={{ label: t("common.retry"), onClick: live.retry }}
+            >
+              {failureText(comparison.read.error, t)}
+            </Notice>
           )}
           {before && after
             ? children(before, after)
@@ -205,8 +201,8 @@ export function RevisionChanges<T, Operation>({
   );
 }
 
-const textLine = (before: string, after: string): ChangeLine[] =>
-  before === after ? [] : [{ text: textChanges(before, after) }];
+const textLine = (original: string, revised: string): ChangeLine[] =>
+  original === revised ? [] : [{ original, revised }];
 
 export type SlideTarget = { slide: string; element?: string };
 
@@ -238,10 +234,8 @@ function elementItem(
         ? [
             {
               label: t("changes.frame"),
-              text: textChanges(
-                frameText(before.frame),
-                frameText(element.frame),
-              ),
+              original: frameText(before.frame),
+              revised: frameText(element.frame),
             },
           ]
         : []),
@@ -249,10 +243,8 @@ function elementItem(
         ? [
             {
               label: t("changes.chart"),
-              text: textChanges(
-                chartText(before.chart.data),
-                chartText(element.chart.data),
-              ),
+              original: chartText(before.chart.data),
+              revised: chartText(element.chart.data),
             },
           ]
         : []),
@@ -260,14 +252,12 @@ function elementItem(
         ? [
             {
               label: t("slides.chart.legend"),
-              text: textChanges(
-                before.chart?.legendPosition
-                  ? t(`slides.chart.legend.${before.chart.legendPosition}`)
-                  : "",
-                element.chart?.legendPosition
-                  ? t(`slides.chart.legend.${element.chart.legendPosition}`)
-                  : "",
-              ),
+              original: before.chart?.legendPosition
+                ? t(`slides.chart.legend.${before.chart.legendPosition}`)
+                : "",
+              revised: element.chart?.legendPosition
+                ? t(`slides.chart.legend.${element.chart.legendPosition}`)
+                : "",
             },
           ]
         : []),
@@ -404,10 +394,8 @@ function styleLine(
     : [
         {
           label: t("docs.style"),
-          text: [
-            { text: styleName(was, t), change: "removed" },
-            { text: styleName(now, t), change: "added" },
-          ],
+          original: styleName(was, t),
+          revised: styleName(now, t),
         },
       ];
 }
@@ -425,19 +413,34 @@ export function BlockChanges({
   onOpen(block: string): void;
   t: Translate;
 }) {
-  const items = useMemo(
-    () =>
-      compareBlocks(before, after).map((change, index): ChangeItem<string> => {
+  const items = useMemo(() => {
+    const numbers = new Map<BlockView, number>([
+      ...numberedParagraphs(before.blocks),
+      ...numberedParagraphs(after.blocks),
+    ]);
+    return compareBlocks(before, after).map(
+      (change, index): ChangeItem<string> => {
         const { block } = change;
         const key = String(index);
+        const number = numbers.get(block);
+        const title = [
+          number && t("docs.paragraph", { number }),
+          block.kind !== "paragraph" ||
+          styleOf(block.style) !== DEFAULT_PARAGRAPH_STYLE
+            ? blockTitle(block, t)
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ");
         if (change.type !== "changed")
           return {
             key,
-            title: blockTitle(block, t),
+            title,
             status: t(`changes.${change.type}`),
-            lines: blockText(block)
-              ? [{ text: [{ text: blockText(block), change: change.type }] }]
-              : [],
+            lines:
+              change.type === "added"
+                ? textLine("", blockText(block))
+                : textLine(blockText(block), ""),
             target: change.type === "added" ? block.id : undefined,
           };
         // Unchanged text still shows, so a style change names its paragraph.
@@ -446,21 +449,17 @@ export function BlockChanges({
         const style = styleLine(change.before, block, t);
         return {
           key,
-          title: blockTitle(block, t),
+          title,
           status:
             was === text && !style.length ? t("changes.formatting") : undefined,
           lines: [
-            ...(was !== text
-              ? textLine(was, text)
-              : text
-                ? [{ text: [{ text }] }]
-                : []),
+            ...(was || text ? [{ original: was, revised: text }] : []),
             ...style,
           ],
           target: block.id,
         };
-      }),
-    [before, after, t],
-  );
+      },
+    );
+  }, [before, after, t]);
   return <ChangeList items={items} onOpen={onOpen} t={t} />;
 }

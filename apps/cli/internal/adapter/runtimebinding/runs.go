@@ -30,17 +30,7 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 	if err != nil {
 		return protocol.StartTarget{}, classifyError(err)
 	}
-	action := session.Current.Start
-	if !action.Allowed() {
-		if session.ActiveRootID != "" {
-			return protocol.StartTarget{}, conversation.ErrSessionBusy
-		}
-		if action.Reason == string(protocol.ErrEffectUnresolved) {
-			return protocol.StartTarget{}, conversation.ErrSessionHeld
-		}
-		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
-	}
-	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: action.Condition}, nil
+	return conversation.Session{SessionInfo: *session}.StartTarget()
 }
 
 // admission still finds a Run that has been removed. An answer about another
@@ -94,13 +84,18 @@ func (r *Connection) SteerRun(input authoring.SteerRun) mutation.Delivery[run.Ad
 	})
 }
 
-func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun) (protocol.Cancellation, error) {
-	return r.carryOut(ctx, journal.Write{Method: cancelRun, Action: input}, r.cancellation(input))
+func (r *Connection) CancelRun(ctx context.Context, input protocol.CancelRunRequest) (protocol.Cancellation, error) {
+	// A retry by ID and a retry from a view are the same Stop.
+	action := struct {
+		protocol.SessionKey
+		RunID, Reason string
+	}{input.SessionKey, input.RunID, input.Reason}
+	return r.carryOut(ctx, journal.Write{Method: cancelRun, Action: action}, r.cancellation(input))
 }
 
 // CancelOpeningRun stops a Run whose prompt was canceled before the Run was
 // known. The queue keeps the command.
-func (r *Connection) CancelOpeningRun(ctx context.Context, input conversation.CancelRun, command mutation.Command) (protocol.Cancellation, error) {
+func (r *Connection) CancelOpeningRun(ctx context.Context, input protocol.CancelRunRequest, command mutation.Command) (protocol.Cancellation, error) {
 	return r.cancellation(input).Resume(ctx, command)
 }
 
@@ -110,23 +105,26 @@ const (
 	cancellationWait = 2 * time.Second
 )
 
-func (r *Connection) cancellation(input conversation.CancelRun) mutation.Delivery[protocol.Cancellation] {
+func (r *Connection) cancellation(input protocol.CancelRunRequest) mutation.Delivery[protocol.Cancellation] {
 	return r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Cancellation, error) {
-		detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
-		if err != nil {
-			return nil, err
-		}
-		target, action := detail.Run, detail.Run.Actions.Cancel
-		switch {
-		case target.Outcome != nil:
-			return &protocol.Cancellation{RunID: target.ID, State: protocol.CancellationAlreadyEnded, Outcome: target.Outcome}, nil
-		case target.Stopping:
-			return &protocol.Cancellation{RunID: target.ID, State: protocol.CancellationRequested}, nil
-		case !action.Allowed():
-			return nil, fmt.Errorf("run cannot be canceled: %s", action.Reason)
+		request := input
+		if request.Condition == "" {
+			detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
+			if err != nil {
+				return nil, err
+			}
+			target, action := detail.Run, detail.Run.Actions.Cancel
+			switch {
+			case target.Outcome != nil:
+				return &protocol.Cancellation{RunID: target.ID, State: protocol.CancellationAlreadyEnded, Outcome: target.Outcome}, nil
+			case target.Stopping:
+				return &protocol.Cancellation{RunID: target.ID, State: protocol.CancellationRequested}, nil
+			case !action.Allowed():
+				return nil, fmt.Errorf("run cannot be canceled: %s", action.Reason)
+			}
+			request.Condition = action.Condition
 		}
 		options.WaitMs = new(int(cancellationWait.Milliseconds()))
-		request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition}
 		return r.client.CancelRun(ctx, request, options)
 	}, resultOf[protocol.Cancellation](cancelRun)).Reading(func(result *protocol.Cancellation) (protocol.Cancellation, error) {
 		if result == nil || result.RunID != input.RunID {

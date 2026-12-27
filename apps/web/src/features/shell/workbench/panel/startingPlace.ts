@@ -5,7 +5,8 @@ import {
   type SessionFolder,
   type SessionPlace,
 } from "@/features/agent/public/session";
-import { useWorkspaceFolders } from "@/features/workspace/public/queries";
+import { useWorkspaceFolders, worktreeLabels } from "@/features/workspace/public/queries";
+import { useT } from "@/lib/i18n/index";
 
 export interface StartingPlace extends SessionPlace {
   /** A Session was given its place when it was created. A draft can still choose. */
@@ -20,11 +21,16 @@ export function useStartingPlace(): StartingPlace | undefined {
 }
 
 /** The shortest name that tells the folder apart from the other known ones. */
-export function useFolderName(folder: SessionFolder | undefined): string | undefined {
+export function useFolderName(
+  workspaceId?: string,
+  path?: string,
+  kind?: SessionFolder["kind"],
+): string | undefined {
+  const t = useT();
   const { data: folders } = useWorkspaceFolders();
-  if (!folder) return undefined;
-  const { workspaceId, path } = folder;
-  return (
-    folders?.find(({ id }) => id === workspaceId)?.name ?? workspaceLabels([path]).get(path) ?? path
-  );
+  if (!path) return undefined;
+  const known = folders?.find((folder) => folder.id === workspaceId && folder.path === path);
+  if (known) return known.name;
+  const name = workspaceLabels([path]).get(path) ?? path;
+  return kind === "task" ? worktreeLabels([name], t).get(name) : name;
 }

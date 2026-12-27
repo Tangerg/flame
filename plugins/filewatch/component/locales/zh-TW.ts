@@ -32,7 +32,6 @@ export const zhTW = {
   "stop.description":
     "規則會被刪除，之後的變更不再處理。已開始的工作會繼續，記錄也會保留。",
   "conflict.edit": "編輯期間，這條規則已被變更。再次儲存會覆寫那次變更。",
-  "conflict.stop": "開啟之後，這條規則已被變更。再次確認即可停止。",
   "conflict.rule": "這條規則剛剛被變更，已顯示最新內容。",
   "said.saved": "已儲存。",
   "said.stopped": "已停止追蹤。",

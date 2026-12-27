@@ -24,7 +24,7 @@ export function projectRootRunSettlement(
   const before = previous.runsById.get(runId);
   const run = next.runsById.get(runId);
   if (
-    (before === undefined && previous.historyId !== next.historyId) ||
+    (before === undefined && previous.session?.historyId !== next.session?.historyId) ||
     !run ||
     run.parentRunId !== null ||
     before?.status === run.status ||

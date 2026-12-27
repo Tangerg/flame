@@ -10,7 +10,7 @@ import (
 )
 
 type openedSession struct {
-	snapshot conversation.View
+	conversation.Observation
 	// unconfirmed tells of earlier changes that the Runtime has not answered.
 	unconfirmed []string
 }
@@ -29,10 +29,10 @@ func openTerminalSession(ctx context.Context, runtime Runtime, authoring *workbe
 			opened.unconfirmed = append(opened.unconfirmed, rollbackOutcomeNotice(nil))
 		}
 	}
-	snapshot, err := session.Open(ctx, runtime, sessionID, workspace)
+	observed, err := session.Open(ctx, runtime, sessionID, workspace)
 	if err != nil {
 		return openedSession{}, err
 	}
-	opened.snapshot = snapshot
+	opened.Observation = observed
 	return opened, nil
 }

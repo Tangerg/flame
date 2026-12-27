@@ -11,13 +11,15 @@ import {
   VISUAL_FILE_MENTION_DRAFT,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type ServerCapabilities, type Diff, type SessionCard } from "@flame/runtime-client/wire";
+import { type ServerCapabilities, type Diff } from "@flame/runtime-client/wire";
+import type { VisualShellSessions } from "./installVisualShellFixture";
 import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
 import { isVisualFileWatchState } from "./fileWatchSnapshot";
 import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { isVisualPullRequestState } from "./pullRequestArchive";
 import { isVisualResearchState } from "./researchArchive";
+import { isVisualDocumentState, REPORT_TARGET } from "./documentArchive";
 import { isVisualNativeSessionState } from "./nativeSessionArchive";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualBackgroundState } from "./backgroundArchive";
@@ -43,6 +45,7 @@ import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   type RuntimeAgentSessionSnapshot,
+  arrivingApprovalSnapshot,
   delegatedApprovalSnapshot,
 } from "./agentSessionSnapshots";
 import {
@@ -327,28 +330,54 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       const requested = query.get("background");
       return isVisualBackgroundState(requested) ? requested : undefined;
     };
+    const requestedWorktrees = () => {
+      const requested = query.get("worktrees");
+      return requested === "lost" ||
+        requested === "changed" ||
+        requested === "sessions" ||
+        requested === "picker"
+        ? requested
+        : "ready";
+    };
 
     async function installVisualRuntimeClient(
       snapshot: RuntimeAgentSessionSnapshot,
       capabilities: ServerCapabilities,
       readDiff: (signal?: AbortSignal) => Promise<Diff>,
-      sessionCatalog?: readonly SessionCard[],
+      shell?: VisualShellSessions,
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
+        feedback:
+          fixture === "agent" && state === "feedback"
+            ? (query.get("feedback") ?? "ready")
+            : undefined,
+        interruptTrajectory:
+          workspaceState === "dock-trajectory" && query.get("trajectory") === "interrupted",
         failUsageRefresh:
           fixture === "workspace" &&
           workspaceState === "dock-usage" &&
           query.has("usage-refresh-error"),
-        sessionCatalog,
+        shell,
         consoleUnavailable: consoleUnavailable[requestedLocale],
-        worktrees: workspaceState === "dock-worktrees",
+        worktrees:
+          shell || fixture === "agent"
+            ? "ready"
+            : workspaceState === "dock-worktrees"
+              ? requestedWorktrees()
+              : undefined,
+        fork: shell || fixture === "agent" ? query.get("fork") : null,
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
         usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),
         pullRequests: requestedPullRequests(),
         nativeSessions: requestedNativeSessions(),
-        workInbox: inbox && !emptyInbox,
-        documents: documents === "empty" || documents === "unread" ? documents : undefined,
+        workInbox:
+          inbox && !emptyInbox
+            ? query.get("inbox") === "interrupted"
+              ? "interrupted"
+              : "ready"
+            : undefined,
+        documents: isVisualDocumentState(documents) ? documents : undefined,
         research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
         modelFacts:
@@ -474,31 +503,36 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             sidebarOpen,
             pane: settingsPane,
             fullViewId: requestedFullView,
-            target: query.get("target") ?? undefined,
+            target:
+              query.get("target") ??
+              (workspaceState === "dock-documents" && documents === "linked"
+                ? REPORT_TARGET
+                : undefined),
             directoryState,
           },
         );
         return <VisualWorkspaceFixture state={workspaceState} directoryState={directoryState} />;
       }
       if (fixture === "shell") {
-        const [{ VisualShellFixture }, { installVisualShellFixture, visualShellSessionCatalog }] =
+        const [{ VisualShellFixture }, { installVisualShellFixture, VisualShellSessions }] =
           await Promise.all([
             import("./VisualShellFixture"),
             import("./installVisualShellFixture"),
           ]);
         const finderTrouble = query.get("finder");
+        const sessions = new VisualShellSessions(workIndexState, query.get("rename"));
         const runtimeClient = await installVisualRuntimeClient(
           structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.idle),
           VISUAL_CAPABILITIES,
           async () => {
             throw new Error("The shell fixture has no workspace diff read");
           },
-          visualShellSessionCatalog(workIndexState),
+          sessions,
         );
         await installVisualShellFixture(
           visualClient,
           () => runtimeClient,
-          workIndexState,
+          sessions,
           theme,
           sidebarOpen,
           shellOverlay,
@@ -507,10 +541,12 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         );
         return <VisualShellFixture state={workIndexState} />;
       }
-      const [{ VisualAgentStateFixture }, { installVisualAgentFixture }] = await Promise.all([
-        import("./VisualAgentStateFixture"),
-        import("./installVisualAgentFixture"),
-      ]);
+      const [{ VisualAgentStateFixture }, { installVisualAgentFixture }, { VisualShellSessions }] =
+        await Promise.all([
+          import("./VisualAgentStateFixture"),
+          import("./installVisualAgentFixture"),
+          import("./installVisualShellFixture"),
+        ]);
       const output = query.has("long-output")
         ? Array.from({ length: 50_000 }, (_, index) =>
             index === 31_415
@@ -520,12 +556,17 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         : undefined;
       if (query.has("resume-ready") && state !== "delegated")
         throw new Error("Only the delegated fixture has a parked approval tree");
-      const snapshot = query.has("resume-ready")
-        ? delegatedApprovalSnapshot()
-        : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[state]);
       const questionArrival = query.has("question-arrival");
       if (questionArrival && state !== "question")
         throw new Error("Question arrival requires the two-question fixture");
+      const approvalArrival = query.has("approval-arrival");
+      if (approvalArrival && state !== "waiting")
+        throw new Error("Approval arrival requires the waiting fixture");
+      const snapshot = query.has("resume-ready")
+        ? delegatedApprovalSnapshot()
+        : approvalArrival
+          ? arrivingApprovalSnapshot()
+          : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[state]);
       const evidenceArrival = query.get("evidence-arrival");
       if (
         evidenceArrival !== null &&
@@ -539,23 +580,26 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       if (
         streamArrival &&
         state !== "long-content" &&
+        state !== "long-conversation" &&
         state !== "delegated" &&
         state !== "genui-report"
       )
         throw new Error(
-          "Stream arrival requires the long-content, delegated or genui-report fixture",
+          "Stream arrival requires the long-content, long-conversation, delegated or genui-report fixture",
         );
       const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
       for (const plugin of withoutPlugins)
         if (plugin !== "coding-prompts" && plugin !== "goals" && plugin !== "genui")
           throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
       extendRecordedSource(snapshot);
+      const sessions = new VisualShellSessions("empty", null);
       const runtimeClient = await installVisualRuntimeClient(
         snapshot,
         VISUAL_CAPABILITIES,
         async () => {
           throw new Error("The Agent fixture has no workspace diff read");
         },
+        sessions,
       );
       const { view, delivery } = await installVisualAgentFixture(
         visualClient,
@@ -565,8 +609,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         snapshot,
         VISUAL_CAPABILITIES,
         fileListState,
-        questionArrival ? "question" : streamArrival ? "stream" : (evidenceArrival ?? undefined),
+        questionArrival || approvalArrival
+          ? "request"
+          : streamArrival
+            ? "stream"
+            : (evidenceArrival ?? undefined),
         withoutPlugins,
+        sessions,
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,

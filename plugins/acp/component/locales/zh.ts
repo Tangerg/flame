@@ -9,7 +9,11 @@ export const zh = {
 
   new: "新建会话",
   "new.more": "其他开始方式",
+  "new.draft": "继续写首条消息",
   agent: "智能体",
+  "agent.choose": "选择智能体",
+  "agent.missing": "{{agent}} 已不可用，请选择其他智能体。",
+  "agents.failed": "无法读取智能体列表",
   folder: "文件夹",
   "folder.placeholder": "文件夹的完整路径",
   "folder.required": "请选择要在哪个文件夹里工作。",
@@ -19,6 +23,8 @@ export const zh = {
   "find.none": "{{agent}} 在这个文件夹里没有会话",
   "find.noMore": "没有更多会话",
   "find.id": "会话 ID",
+  "find.checkId": "请检查会话 ID 是否属于当前智能体和文件夹。",
+  "find.checkOrigin": "无法打开这个会话。请核对创建会话时用的智能体和文件夹。",
   "find.noList": "{{agent}} 不能列出会话，请填写会话 ID。",
   "find.noRestore": "{{agent}} 不支持继续以前的会话",
   "find.open": "打开",
@@ -29,6 +35,7 @@ export const zh = {
   "state.running": "运行中",
   "state.failed": "失败",
   "state.interrupted": "已中断",
+  "state.draft": "草稿",
 
   "part.label": "会话的部分",
   "part.talk": "对话",

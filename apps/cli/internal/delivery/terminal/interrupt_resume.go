@@ -15,12 +15,12 @@ import (
 )
 
 // answers are the decisions of a review that the Run still waits for.
-func (review *interruptReview) answers(source conversation.View, runID string) (conversation.InterruptDecisions, error) {
+func (review *interruptReview) answers(source conversation.View) (conversation.InterruptDecisions, error) {
 	if !review.completed() {
 		return nil, errors.New("interrupt review is incomplete")
 	}
 	current, _ := source.ActiveRun()
-	if current.ID != runID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, review.decisions.Interrupts()) {
+	if current.ID != review.decisions[0].Interrupt.Target().RootRunID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, review.decisions.Interrupts()) {
 		return nil, errors.New("resume blocked: interrupt review no longer matches the waiting root")
 	}
 	return review.decisions, nil
@@ -28,7 +28,7 @@ func (review *interruptReview) answers(source conversation.View, runID string) (
 
 func (r *runs) resumeInterrupts(review *interruptReview) {
 	id, command := r.session.Info.ID, r.runtime.NewCommand()
-	decisions, err := review.answers(r.session.View, r.session.runID())
+	decisions, err := review.answers(r.session.View)
 	if err == nil {
 		err = r.workbench.StageAnswers(id, command, decisions)
 	}
@@ -40,34 +40,41 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 	r.prompts.restoreDraftFocus()
 	r.transcript().showAnswered()
 	r.status.active(statusWorking)
-	r.followOpening(id, streamOpening{
-		send: func(ctx context.Context) (runworkflow.Admission, error) {
-			return runworkflow.Answer(ctx, r.runtime, command, decisions)
-		},
-		accepted: func(admitted runworkflow.Admission) {
-			r.prompts.release()
-			r.settleAnswers(command.ID)
-			if r.session.runID() != admitted.RootRunID {
-				r.followRecoveredSession()
-			}
-		},
-		retired: func() error {
-			r.prompts.release()
-			r.settleAnswers(command.ID)
-			r.sessions.refreshInvalidatedSession(refreshAfterChange)
-			return nil
-		},
-		// Giving them again is safe, because the Run takes only one set.
-		rejected: func(failure error) error {
-			r.settleAnswers(command.ID)
-			reason := "Not sent: "
-			if errors.Is(failure, mutation.ErrOutcomeUnknown) {
-				reason = "It is not known whether they arrived: "
-			}
-			r.reopenReview(review, reason+failure.Error())
-			return nil
-		},
-	})
+	finish := func(_ runworkflow.Admission, failure error) {
+		r.settleAnswers(command.ID)
+		if failure == nil {
+			// Keep the completed review until the watch closes its requests.
+			return
+		}
+		reason := "Not sent: "
+		if errors.Is(failure, mutation.ErrOutcomeUnknown) {
+			reason = "It is not known whether they arrived: "
+		}
+		r.reopenReview(review, reason+failure.Error())
+	}
+	if !r.tasks.session(answerRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+		return runworkflow.Answer(ctx, r.runtime, command, decisions)
+	}, finish) {
+		finish(runworkflow.Admission{}, answerRunOperation.busy())
+	}
+	r.syncAnimation()
+}
+
+// Closed requests cannot take these answers again. Stop waiting for the
+// old reply without assuming who resolved them.
+func (r *runs) retireClosedAnswers(requests []conversation.Interrupt) {
+	if !r.tasks.operations.Active(answerRunOperation) {
+		return
+	}
+	pending, sent := r.workbench.PendingAnswers(r.session.Info.ID)
+	if !sent {
+		return
+	}
+	if _, current := pending.Decisions(requests); current {
+		return
+	}
+	r.tasks.operations.Cancel(answerRunOperation)
+	r.settleAnswers(pending.ID)
 }
 
 // reopenReview returns answers that did not reach the Run to the user. The
@@ -82,7 +89,6 @@ func (r *runs) reopenReview(review *interruptReview, reason string) {
 		r.fail(err)
 		return
 	}
-	r.sessions.refreshInvalidatedSession(refreshAfterChange)
 }
 
 func (r *runs) settleAnswers(id mutation.CommandID) {
@@ -97,7 +103,7 @@ func (r *runs) settleAnswers(id mutation.CommandID) {
 func (r *runs) abortRun(reason string) {
 	r.prompts.restoreDraftFocus()
 	if runID := r.session.runID(); runID != "" {
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: reason})
+		r.cancelRuntime(r.session.CancelRequest(runID, reason))
 	}
 }
 
@@ -106,6 +112,11 @@ func (r *runs) awaitAnswers() {
 	if r.stopping() {
 		r.prompts.suspend()
 		r.status.active(statusStopping)
+		return
+	}
+	if r.prompts.review.completed() && r.prompts.sheet() == nil {
+		r.transcript().showAnswered()
+		r.status.active(statusWorking)
 		return
 	}
 	if r.prompts.review == nil {

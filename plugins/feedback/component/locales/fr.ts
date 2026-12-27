@@ -4,6 +4,12 @@ export const fr = {
   failed: "L’avis n’a pas été enregistré",
   review: "Avis sur la réponse",
   rating: "Évaluation",
+  changed: "L’avis a changé",
+  sourceChanged:
+    "La réponse ou le service d’évaluation a changé. Rouvrez la session.",
+  continue: "Continuer à modifier",
+  noRating: "Sans évaluation",
+  noNote: "Sans commentaire",
   note: "Commentaire",
   unread: "Impossible de charger l’avis",
   addNote: "Ajouter un commentaire",

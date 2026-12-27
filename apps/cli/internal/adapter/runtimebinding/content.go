@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -38,7 +39,7 @@ func (r *Connection) stage(ctx context.Context, upload protocol.Upload) (*protoc
 	return staged, nil
 }
 
-func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.InputBlock, error) {
+func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message, transfers retry.Mode) ([]protocol.InputBlock, error) {
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
@@ -50,7 +51,10 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		var data []byte
 		var err error
 		if attachment.DraftRef != "" {
-			data, err = r.readContent(ctx, &protocol.Content{Ref: attachment.DraftRef, Bytes: strconv.FormatInt(attachment.Size, 10), SHA256: attachment.Digest})
+			ref := &protocol.Content{Ref: attachment.DraftRef, Bytes: strconv.FormatInt(attachment.Size, 10), SHA256: attachment.Digest}
+			data, err = transfers.Do(ctx, func(ctx context.Context) ([]byte, error) {
+				return r.readContent(ctx, ref)
+			})
 		} else {
 			data, err = localfile.Read(ctx, attachment.Path, authoring.MaxAttachmentBytes)
 		}
@@ -63,7 +67,10 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		if attachment.Kind == protocol.InputAttachment && (!utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0) {
 			return nil, unattached(attachment, errors.New("it is not valid text"))
 		}
-		staged, err := r.stage(ctx, protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data})
+		upload := protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data}
+		staged, err := transfers.Do(ctx, func(ctx context.Context) (*protocol.Content, error) {
+			return r.stage(ctx, upload)
+		})
 		if err != nil {
 			return nil, unattached(attachment, err)
 		}

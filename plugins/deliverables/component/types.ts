@@ -1,4 +1,5 @@
 import type { FileSaveResult } from "@flame/component-sdk";
+import type { en } from "./locales/en";
 import type {
   METHODS as DECLARATIONS,
   MethodInputs,
@@ -9,6 +10,10 @@ import { METHODS } from "../contracts/methods";
 export type DocumentRead = MethodOutputs[typeof METHODS.read];
 export type Header = MethodOutputs[typeof METHODS.list]["entries"][number];
 export type Revision = DocumentRead["revision"];
+export type RevisionSummary = Pick<
+  Revision,
+  "id" | "createdAt" | "operation" | "parent"
+> & { code?: string };
 export type Assessment = MethodOutputs[typeof METHODS.assessment];
 export type Thread = MethodOutputs[typeof METHODS.threads]["entries"][number];
 export type Suggestion =
@@ -26,12 +31,12 @@ export type CommandMethod = {
 export type Notice =
   | {
       kind: "command";
-      method: CommandMethod;
-      asset?: Asset;
+      message: keyof typeof en;
       revision?: Revision;
     }
+  | { kind: "asset"; asset: Asset; filename: string; error?: unknown }
   | { kind: "canceled"; method: CommandMethod }
-  | { kind: "error"; error: unknown }
+  | { kind: "error"; error: unknown; method?: CommandMethod }
   | {
       kind: "save";
       result: FileSaveResult;

@@ -8,7 +8,6 @@ import {
 } from "@flame/runtime-client";
 import type {
   AgentOpeningCommand,
-  AgentSessionMaterialRead,
   AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import type { AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
@@ -22,7 +21,7 @@ export async function runtimeSessionMaterial(
   contents: RecordedContents,
   observed: SessionView,
   signal?: AbortSignal,
-): Promise<AgentSessionMaterialRead> {
+) {
   const { card, current } = observed.info;
   const { runs, inputs, next } = observed.items;
   const items: Item[] = [];
@@ -38,9 +37,9 @@ export async function runtimeSessionMaterial(
   for (const { blocks } of inputs) await addMedia(blocks);
   signal?.throwIfAborted();
   return {
-    observed,
     snapshot: {
-      historyId: card.session.historyId,
+      session: card.session,
+      annotationCount: observed.info.annotationCount,
       items,
       runs: runs.map(runtimeRun),
       inputs,

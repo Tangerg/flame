@@ -1,11 +1,5 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { codeLabels, type Translate } from "@flame/component-sdk";
 import { Refresh } from "@flame/icons/react";
 import {
   Button,
@@ -35,6 +29,7 @@ import {
 } from "@flame/ui";
 import type { Handoff, Setup } from "@flame/runtime-client/wire";
 import type { HandoffFile } from "./handoffFiles";
+import { useSessionAttempts, WorktreeSession } from "./WorktreeSession";
 import {
   type HandoffPosition,
   type HandoffReading,
@@ -84,6 +79,8 @@ export interface Visit {
 
 interface PageActions {
   staging: Staging;
+  reload(): void;
+  reloading: boolean;
   onStage(handoff: Handoff): void;
   onRestart(): void;
   onRelease(opener: HTMLElement): void;
@@ -91,6 +88,7 @@ interface PageActions {
 
 export function WorktreePage({
   t,
+  locale,
   context,
   visit,
   worktree,
@@ -105,6 +103,7 @@ export function WorktreePage({
   ...actions
 }: PageActions & {
   t: Translate;
+  locale: string;
   context: WorktreeContext;
   visit?: Visit;
   worktree?: Worktree;
@@ -118,6 +117,7 @@ export function WorktreePage({
   onClose(): void;
 }) {
   const visible = useContentVisible();
+  const attempts = useSessionAttempts();
   const changes = useHandoff({
     t,
     context,
@@ -219,7 +219,9 @@ export function WorktreePage({
             ) : worktree ? (
               <WorktreeDetails
                 t={t}
+                locale={locale}
                 context={context}
+                attempts={attempts}
                 worktree={worktree}
                 changes={changes}
                 fileList={fileList}
@@ -301,10 +303,14 @@ function PatchReader({
 
 function WorktreeDetails({
   t,
+  locale,
   context,
+  attempts,
   worktree,
   changes,
   staging,
+  reload,
+  reloading,
   fileList,
   onOpen,
   onStage,
@@ -312,14 +318,15 @@ function WorktreeDetails({
   onRelease,
 }: PageActions & {
   t: Translate;
+  locale: string;
   context: WorktreeContext;
   worktree: Worktree;
+  attempts: ReturnType<typeof useSessionAttempts>;
   changes: ReturnType<typeof useHandoff>;
   fileList: RefObject<HTMLElement | null>;
   onOpen(path: string): void;
 }) {
   const { task, location } = worktree;
-  const session = useTaskSession(context, worktree);
   const { accepted } = changes;
   const refresh = () => {
     onRestart();
@@ -327,21 +334,18 @@ function WorktreeDetails({
   };
   return (
     <>
-      {task.available && session && (
-        <RecordActions>
-          <Button
-            variant="tertiary"
-            isPending={session.opening}
-            onClick={() => void session.open()}
-          >
-            {t(worktree.session ? "common.openSession" : "start")}
-          </Button>
-        </RecordActions>
-      )}
-      {session?.error !== undefined && (
-        <Notice status="danger" title={t("sessionFailed")}>
-          {failureText(session.error, t)}
-        </Notice>
+      {task.available && location?.state === "ready" && (
+        <WorktreeSession
+          key={task.id}
+          t={t}
+          locale={locale}
+          context={context}
+          workspaceId={location.id}
+          attempts={attempts}
+          worktree={worktree}
+          reload={reload}
+          reloading={reloading}
+        />
       )}
       {task.available ? (
         <PanelSection
@@ -452,41 +456,6 @@ function WorktreeDetails({
       )}
     </>
   );
-}
-
-/** Opens the worktree's newest session, or starts its first. */
-function useTaskSession(context: WorktreeContext, { location }: Worktree) {
-  const { runtime, signal, track, openTaskSession } = context;
-  const [state, setState] = useState<{ opening: boolean; error?: unknown }>({
-    opening: false,
-  });
-  if (!location || !openTaskSession) return undefined;
-  const workspaceId = location.id;
-
-  const open = async () => {
-    setState({ opening: true });
-    try {
-      const { items } = await track((reading) =>
-        runtime.sessions.list({ workspaceId, limit: 1 }, reading),
-      );
-      const { session } =
-        items[0] ??
-        (
-          await track((creating) =>
-            runtime.sessions.create(
-              { workspaceId, projectId: context.project?.id },
-              creating,
-            ),
-          )
-        ).card;
-      if (signal.aborted) return;
-      await openTaskSession(workspaceId, session.id);
-      if (!signal.aborted) setState({ opening: false });
-    } catch (error) {
-      if (!signal.aborted) setState({ opening: false, error });
-    }
-  };
-  return { ...state, open };
 }
 
 function Destination({

@@ -62,6 +62,7 @@ export const es = {
   "history.empty": "Aún no hay operaciones",
   "history.pages": "Páginas de operaciones",
   "history.running": "En curso",
+  "history.manual": "Operación manual",
   "history.unknown": "Resultado desconocido",
   "action.js": "Ejecutar código",
   "action.execute": "Ejecutar código a mano",
@@ -89,6 +90,7 @@ export const es = {
   "manual.hint":
     "Se ejecuta de inmediato en este ordenador, como las operaciones del agente.",
   "manual.run": "Ejecutar",
+  "manual.ran": "Último código ejecutado",
   "manual.failed": "No se pudo ejecutar",
   "reset.title": "¿Restablecer el entorno?",
   "reset.text":

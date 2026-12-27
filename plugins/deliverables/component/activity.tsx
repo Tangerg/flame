@@ -6,6 +6,7 @@ import {
   RecordBody,
   RecordGroup,
 } from "@flame/ui";
+import { choiceRanges, pageRanges, revisionAssessments } from "./assessments";
 import { formatTimestamp } from "./archive";
 import type { DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
@@ -40,6 +41,7 @@ function Entries({ document, state, dateTime, t }: Props) {
     revision.parent && revision.format !== "pdf"
       ? () => state.open({ ...selected, changes: true })
       : undefined;
+  const locale = dateTime.resolvedOptions().locale;
   const records: Entry[] = [
     {
       key: revision.id,
@@ -48,12 +50,7 @@ function Entries({ document, state, dateTime, t }: Props) {
       open: compare,
     },
   ];
-  for (const evidence of document.assessments) {
-    if (
-      evidence.revision !== revision.id ||
-      evidence.sourceSha256 !== revision.sha256
-    )
-      continue;
+  for (const evidence of revisionAssessments(document)) {
     const review = evidence.kind === "review" ? evidence.review : undefined;
     const id = review?.renderId ?? evidence.id;
     const page = Number(review?.pages[0] ?? 1);
@@ -64,7 +61,7 @@ function Entries({ document, state, dateTime, t }: Props) {
         ? [
             t("origin." + review.reviewer.origin),
             t("review." + review.verdict),
-            review.pages.join(", "),
+            t("review.range", { pages: pageRanges(review.pages, locale) }),
           ].join(" · ")
         : t("preview.renderChoice"),
       body: id.slice(0, 12),
@@ -109,9 +106,7 @@ function Entries({ document, state, dateTime, t }: Props) {
             proposal.status === "dismissed"
               ? t("suggestions.dismissed")
               : t("suggestions.chosen", {
-                  items: proposal.chosen
-                    .map((index) => Number(index) + 1)
-                    .join(", "),
+                  items: choiceRanges(proposal.chosen, locale),
                 }),
           body: proposal.note,
         });
@@ -123,9 +118,7 @@ function Entries({ document, state, dateTime, t }: Props) {
         key: proposal.id,
         at: revision.createdAt,
         title: t("timeline.saved", {
-          items: proposal.publication.choices
-            .map((index) => Number(index) + 1)
-            .join(", "),
+          items: choiceRanges(proposal.publication.choices, locale),
         }),
         body: proposal.note,
         open: compare,

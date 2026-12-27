@@ -82,10 +82,19 @@ session. Refresh both on `protocol.TopicPolicy`.
   verified `Evidence` of a recorded decision including processing and
   unconfirmed results. Use the typed problem kind or `errors.Is` for control
   flow. Human-readable messages may change.
+- To pin or unpin a Session, use the preference version from the card you
+  displayed. `ListSessions` and `WatchSession` both carry it in `Preferences.Version`.
+- Use `Session.Key()` from the displayed view for `PreviewHistory`. When a fork
+  depends on the current source settings, also pass that Session's `Version`
+  as `SourceVersion`. Confirm the returned preview.
 - `WatchSession` returns the Session view and a stream of its changes. Use
   `SessionView.Apply` for each change and `SessionView.Extend` for an earlier
   page of `ListItems`. A changed history needs a new watch. On deletion,
   discard the view.
+- A watch may publish a Run before `StartRun` returns. Match its
+  `OpeningKeyDigest` with `identity.OpeningKeyDigest(key)` to display the
+  recorded message in place of its local echo. Keep the original command
+  until the reply or its receipt confirms admission.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
 - Follow the cursor on a page. A `protocol.List[T]` is complete. For file

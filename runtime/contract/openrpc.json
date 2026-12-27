@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.37d4ee13e253c8f13d7e39bac0cd9f2abae9b4c6fb396e4d4ca17c1cc447fc4a",
+    "version": "flame.rpc.2c7d8c6e9ecb69f396845b2a3a3293374612acf4d29b74e0d5b5dee8b41be1ea",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -1912,6 +1912,13 @@
           }
         },
         {
+          "name": "sourceVersion",
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
           "name": "destination",
           "schema": {
             "$ref": "schema.json#/$defs/SessionDestination"
@@ -2048,6 +2055,10 @@
           "sessionId": {
             "type": "string",
             "minLength": 1
+          },
+          "sourceVersion": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "unevaluatedProperties": false,
@@ -2092,7 +2103,8 @@
             "then": {
               "properties": {
                 "destination": false,
-                "newTask": false
+                "newTask": false,
+                "sourceVersion": false
               },
               "required": [
                 "scope"

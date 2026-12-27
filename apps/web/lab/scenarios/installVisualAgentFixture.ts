@@ -1,6 +1,6 @@
 import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
-import { type PluginComponent } from "@flame/component-sdk";
+import { type ComponentDefinition, type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import {
   InstalledComposerStatus,
@@ -9,11 +9,14 @@ import {
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
+import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
 import { visualComponentProps } from "./installedComponentProps";
+import { VISUAL_FEEDBACK_BINDING } from "./feedbackArchive";
 import { visualFilePage } from "./filePage";
 import type { Source } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
 import { type VisualClient } from "./client";
+import type { VisualShellSessions } from "./installVisualShellFixture";
 import { type FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
@@ -65,7 +68,7 @@ import { createProviderCatalogPlugin } from "@/features/providers/index";
 import { queryClient } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
 import toolViewOpener from "@/features/workspace/toolViewOpener";
-import { answerVisualRequests } from "./requestAnswers";
+import { visualRequestAnswers } from "./requestAnswers";
 import { SessionPreviews } from "@/features/agent/adapters/sessionPreviews";
 import { openingDraft } from "@/features/agent/adapters/runtimeContent";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
@@ -86,6 +89,7 @@ import {
 import { visualCheckout } from "./worktreeSnapshot";
 import {
   projectRuntimeAgentSnapshot,
+  visualSessionSource,
   type RuntimeAgentSessionSnapshot,
   VISUAL_LIVE_ITEMS,
   VISUAL_HISTORY_ID,
@@ -138,15 +142,41 @@ const GoalEditor = Object.values(
     { eager: true },
   ),
 )[0]!.GoalEditor;
+const RateResponse = Object.values(
+  import.meta.glob<{ RateResponse: ComponentDefinition }>(
+    "../../../../plugins/feedback/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.RateResponse;
 
 function visualConversationExtensions(
   client: FlameClient,
   goalAuthor: Source,
   withoutPlugins: ReadonlySet<string>,
+  feedback: boolean,
 ) {
   return definePlugin({
     name: "flame.visual.conversation-extensions",
     setup(ctx) {
+      if (feedback) {
+        const review = visualComponentProps(
+          client,
+          ctx.contributions,
+          "rate-response",
+          VISUAL_FEEDBACK_BINDING,
+        );
+        const entry = RateResponse.create({
+          runtimeIdentity: client,
+          component: review.component,
+          signal: review.resources,
+        });
+        contributeLayout(ctx.contributions, "message.actions", {
+          id: "rate-response",
+          order: 15,
+          component: () =>
+            createElement(InstalledMessageAction, { ...review, entry, placement: "messageAction" }),
+        });
+      }
       for (const [id, entry] of [
         ["coding-prompts", CodingPrompts],
         ["selection-quote", SelectionQuote],
@@ -220,12 +250,11 @@ function visualSession(
   snapshot: RuntimeAgentSessionSnapshot,
 ): AgentSessionSummary {
   const root = snapshot.runs.find((run) => run.id === VISUAL_ROOT_RUN_ID);
+  const { workspaceId, ...source } = visualSessionSource(snapshot.projectSession);
   return {
-    id: VISUAL_SESSION_ID,
-    historyId: VISUAL_HISTORY_ID,
-    version: "visual_7",
-    favorite: false,
-    title: `Agent · ${state}`,
+    ...source,
+    preferences: { version: "visual-preferences", favorite: false },
+    title: snapshot.projectSession?.title ?? `Agent · ${state}`,
     status: root && root.status !== "finished" ? root.status : "idle",
     defaults: {
       version: "visual_defaults",
@@ -236,7 +265,8 @@ function visualSession(
       },
     },
     workspace: {
-      id: VISUAL_WORKSPACE_ID,
+      id: workspaceId,
+      repositoryId: workspaceId,
       path: VISUAL_WORKSPACE_PATH,
       availability: state === "cwd-missing" ? "unavailable" : "available",
     },
@@ -250,6 +280,8 @@ function visualAgentRuntimeGateway(
   initial: AgentSessionSummary,
   sessions: Map<string, AgentSessionSummary>,
   runtimeClient: () => FlameClient,
+  previewAnswer: AgentRuntimeGateway["previewAnswer"],
+  gateway: AgentRuntimeGateway,
   publish: () => void,
 ): AgentRuntimeGateway {
   const pending = new EventTarget();
@@ -259,9 +291,11 @@ function visualAgentRuntimeGateway(
     state === "recovery" ? { key: crypto.randomUUID(), draftId: crypto.randomUUID() } : undefined;
   return {
     pendingHistory(sessionId) {
-      if (!rollback || sessionId !== initial.id) return [];
+      const history = gateway.pendingHistory(sessionId);
+      if (!rollback || sessionId !== initial.id) return history;
       const { key, draftId } = rollback;
       return [
+        ...history,
         {
           key,
           kind: "rollback",
@@ -282,8 +316,12 @@ function visualAgentRuntimeGateway(
       ];
     },
     subscribePending(notify) {
+      const stop = gateway.subscribePending(notify);
       pending.addEventListener("change", notify);
-      return () => pending.removeEventListener("change", notify);
+      return () => {
+        stop();
+        pending.removeEventListener("change", notify);
+      };
     },
     setSessionModel: async ({ sessionId, version, model }) => {
       const session = sessions.get(sessionId);
@@ -312,10 +350,14 @@ function visualAgentRuntimeGateway(
     deleteSession: async ({ id }) => {
       sessions.delete(id);
     },
-    setFavorite: async ({ sessionId, favorite }) => {
+    setFavorite: async ({ sessionId, version, favorite }) => {
       const session = sessions.get(sessionId);
       if (!session) throw new Error("visual session not found");
-      sessions.set(sessionId, { ...session, favorite });
+      if (session.preferences.version !== version) throw new Error("Visual preferences changed");
+      sessions.set(sessionId, {
+        ...session,
+        preferences: { version: crypto.randomUUID(), favorite },
+      });
     },
     acknowledgeEffects: async ({ effectIds }) => {
       snapshot.items = snapshot.items.map((item) =>
@@ -334,18 +376,11 @@ function visualAgentRuntimeGateway(
       );
       publish();
     },
-    previewSessionFork: async () => {
-      throw new Error("The visual fixture has no repository checkout");
-    },
-    listAvailableTaskWorktrees: async () => [],
-    forkSession: async ({ sessionId }) => {
-      const session = sessions.get(sessionId);
-      if (!session) throw new Error("Visual Session is unavailable");
-      const id = `${session.id}_fork`;
-      sessions.set(id, { ...session, id, version: "visual_1" });
-      return id;
-    },
-    loadSessionSnapshot: async () => {
+    previewSessionFork: (proposal, signal) => gateway.previewSessionFork(proposal, signal),
+    listAvailableTaskWorktrees: (source, signal) =>
+      gateway.listAvailableTaskWorktrees(source, signal),
+    forkSession: (review) => gateway.forkSession(review),
+    loadSessionMaterial: async () => {
       throw new Error("The visual fixture publishes the session view itself");
     },
     rollbackSession: async ({ runId, scope, openingItemId }) => {
@@ -395,22 +430,7 @@ function visualAgentRuntimeGateway(
       });
       return mutation;
     },
-    isInputReceiptUnknown: () => false,
-    previewAnswer: async (request) => {
-      const pending = snapshot.requests?.find((r) => r.id === request.requestId);
-      if (pending?.kind !== "approval") throw new Error("No matching visual approval");
-      const { proposal } = pending.options;
-      return {
-        conflicts: [],
-        decision: request.decision,
-        proposal: { ...proposal, arguments: request.arguments ?? proposal.arguments },
-        preview: {
-          id: "visual_preview",
-          condition: request.condition,
-          expiresAt: "2027-07-31T08:01:00.000Z",
-        },
-      };
-    },
+    previewAnswer,
     setApprovalMode: (request) => runtimeClient().approval.setMode(request),
     forgetApprovalRule: async (ruleId, version) => {
       await runtimeClient().rules.remove({ ruleId, version });
@@ -541,8 +561,10 @@ type AgentProjectionStore = ReturnType<VisualClient["agent"]["projection"]["stor
 
 // A recorded view replaces the Session's projection the way a fresh read would.
 function publishVisualView(store: AgentProjectionStore, view: AgentSessionView, failure: string) {
-  const refresh = store.beginViewRefresh(VISUAL_SESSION_ID, "invalidate");
-  if (!refresh || store.commitViewRefresh(VISUAL_SESSION_ID, refresh, view) !== "committed")
+  const id = view.session?.id;
+  if (!id) throw new Error(failure);
+  const refresh = store.beginViewRefresh(id, "invalidate");
+  if (!refresh || store.commitViewRefresh(id, refresh, view) !== "committed")
     throw new Error(failure);
 }
 
@@ -570,11 +592,12 @@ export async function installVisualAgentFixture(
   snapshot: RuntimeAgentSessionSnapshot,
   capabilities: ServerCapabilities,
   fileListState?: VisualFileListState,
-  arrival?: "question" | "reply" | "search" | "stream",
+  arrival?: "request" | "reply" | "search" | "stream",
   withoutPlugins: ReadonlySet<string> = new Set(),
+  shell?: VisualShellSessions,
 ) {
   const waiting =
-    arrival === "question"
+    arrival === "request"
       ? { runs: snapshot.runs, requests: snapshot.requests, items: snapshot.items }
       : undefined;
   const evidence =
@@ -590,7 +613,9 @@ export async function installVisualAgentFixture(
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
     snapshot.requests = [];
-    snapshot.items = snapshot.items.filter((item) => item.kind !== "question");
+    snapshot.items = snapshot.items.filter(
+      (item) => !waiting.requests?.some((request) => request.itemId === item.id),
+    );
   }
   if (stream) {
     snapshot.runs.push(...stream.before.runs);
@@ -600,7 +625,8 @@ export async function installVisualAgentFixture(
   seedCommandOutput(snapshot, commandOutput);
   const projectless = state === "empty" || state === "runtime-down";
   const initial = visualSession(state, snapshot);
-  const sessions = new Map(projectless ? [] : [[initial.id, initial]]);
+  const sessions = shell?.byId ?? new Map<string, AgentSessionSummary>();
+  if (!projectless) sessions.set(initial.id, initial);
   const goalAuthor = {
     installationId: "ed7c6993-768d-454d-adf8-34fbdb263c87",
     release: "f".repeat(64),
@@ -620,14 +646,23 @@ export async function installVisualAgentFixture(
     failures: new Map(),
     failure: null,
   });
+  const requests = visualRequestAnswers(snapshot);
   visual.agent.dependencies = {
     ...visual.agent.dependencies,
-    runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient, () =>
-      publishVisualView(
-        store,
-        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-        "Failed to publish the acknowledged outcomes",
-      ),
+    runtime: visualAgentRuntimeGateway(
+      state,
+      snapshot,
+      initial,
+      sessions,
+      runtimeClient,
+      requests.previewAnswer,
+      visual.agent.dependencies.runtime,
+      () =>
+        publishVisualView(
+          store,
+          projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+          "Failed to publish the acknowledged outcomes",
+        ),
     ),
   };
 
@@ -657,7 +692,7 @@ export async function installVisualAgentFixture(
     composerToolbar,
     contextUsage,
     composerSend,
-    visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins),
+    visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins, state === "feedback"),
     workbenchChat,
     workbenchSettings(visual.workspace.access),
     shortcutsSettings(visual.workspace.access),
@@ -701,6 +736,20 @@ export async function installVisualAgentFixture(
   const store = visual.agent.projection.store.getState();
   store.ensureSession(VISUAL_SESSION_ID);
   publishVisualView(store, view, `Failed to install visual agent state "${state}"`);
+  if (shell) {
+    shell.copied = (session) => {
+      const source = projectRuntimeAgentSnapshot(snapshot);
+      const scope = { sessionId: session.id, historyId: session.historyId };
+      const copy = projectAgentSessionSnapshot({
+        ...source,
+        session,
+        items: source.items.map((item) => ({ ...item, ...scope })),
+        runs: source.runs.map((run) => ({ ...run, ...scope })),
+      });
+      store.ensureSession(session.id);
+      publishVisualView(store, copy, "Failed to publish the copied session");
+    };
+  }
   const rootStopPresentation = new URLSearchParams(location.search).get("root-stop");
   let rootStopInvocations = 0;
   const cancelPresentation = new URLSearchParams(location.search).get("subagent-cancel");
@@ -806,10 +855,7 @@ export async function installVisualAgentFixture(
       });
     },
     respond: (submission, onSettled) => {
-      document.documentElement.dataset.visualResumedItem = answerVisualRequests(
-        snapshot,
-        submission,
-      );
+      document.documentElement.dataset.visualResumedItem = requests.answer(submission);
       document.documentElement.dataset.visualResumedRun = submission.rootRunId;
       document.documentElement.dataset.visualResumedResponse = JSON.stringify(
         submission.answers[0] ?? null,
@@ -853,7 +899,8 @@ export async function installVisualAgentFixture(
     view,
     delivery: waiting
       ? {
-          label: "Deliver question in 3 seconds",
+          label:
+            state === "waiting" ? "Deliver approval in 3 seconds" : "Deliver question in 3 seconds",
           cadenceMs: 3000,
           updates: [
             () => {
@@ -863,7 +910,7 @@ export async function installVisualAgentFixture(
               publishVisualView(
                 store,
                 projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-                "Failed to publish the arriving question",
+                "Failed to publish the arriving request",
               );
             },
           ],

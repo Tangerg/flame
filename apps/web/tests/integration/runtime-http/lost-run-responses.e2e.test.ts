@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { asRunId, asSessionId } from "@flame/runtime-client";
+import {
+  asRunId,
+  asSessionId,
+  createFlameClient,
+  createHttpTransport,
+  mutationSettlementIsUnknown,
+} from "@flame/runtime-client";
+import { MemoryMutationStorage } from "./mutationStorage";
 import { type ProviderGate, createProviderGate } from "./fakeProvider";
 import {
   awaitRun,
@@ -169,6 +176,95 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       gate.release.resolve();
       fixture.providerGate = undefined;
       await faultClient.close();
+    }
+  }, 30_000);
+
+  it("settles a lost Stop receipt after another client removes the Run", async () => {
+    const { card } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(card.session.id);
+    const opening = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_HITL wait until stopped before rollback." }],
+    });
+    const run = await awaitRun(fixture.client, opening, "waiting");
+    const condition = run.actions.cancel.condition;
+    if (!condition) throw new Error("waiting Run did not offer Stop");
+    const fault = faultUnaryResponse("runs.cancel", "afterCommit");
+    const client = fixture.createRuntimeClient(fault.fetch);
+    try {
+      const stop = client.runs.cancel({ ...runKey(opening), condition });
+      await expect(stop).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(client.runtime.pendingCommands()).toMatchObject([
+        { idempotencyKey: stop.idempotencyKey },
+      ]);
+      expect((await awaitRun(fixture.client, opening)).outcome?.kind).toBe("canceled");
+      await fixture.client.history.rollback(
+        await fixture.client.history.preview({
+          ...sessionKey(opening),
+          kind: "rollback",
+          scope: "history",
+          boundary: { position: "beginning" },
+        }),
+      );
+      await expect(stop.retry()).rejects.toMatchObject({
+        name: "RunHistoryRemovedError",
+        admission: { status: "retired", sessionId, runId: opening.runId },
+      });
+      expect(client.runtime.pendingCommands()).toEqual([]);
+      expect(fault.lookups()).toEqual([stop.idempotencyKey]);
+      expect(fault.attempts()).toBe(1);
+    } finally {
+      await client.close();
+    }
+  }, 30_000);
+
+  it("reuses a waiting Run's Stop condition and key after restarting its store", async () => {
+    const { card } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(card.session.id);
+    const opening = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_HITL wait for a decision across the restart." }],
+    });
+    const run = await awaitRun(fixture.client, opening, "waiting");
+    const condition = run.actions.cancel.condition;
+    if (!condition) throw new Error("waiting Run did not offer Stop");
+    const target = { ...runKey(opening), condition };
+    const mutationStorage = new MemoryMutationStorage();
+    const fault = faultUnaryResponse("runs.cancel", "beforeCommit");
+    const open = () =>
+      createFlameClient(
+        createHttpTransport({
+          baseUrl: fixture.baseUrl,
+          localToken: fixture.localToken,
+          fetch: fault.fetch,
+        }),
+        { capabilities: () => fixture.discovery, mutationStorage },
+      );
+    const client = open();
+    const stop = client.runs.cancel(target);
+    try {
+      await expect(stop).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(mutationStorage.size).toBe(1);
+    } finally {
+      await client.close();
+    }
+    await fixture.stopRuntimeProcess();
+    await fixture.startRuntimeProcess();
+    const reopened = open();
+    try {
+      const [original] = reopened.runtime.pendingCommands();
+      if (original?.method !== "runs.cancel") throw new Error("missing Stop after restart");
+      expect(original.idempotencyKey).toBe(stop.idempotencyKey);
+      const finished = awaitRun(fixture.client, opening);
+      void finished.catch(() => {});
+      const canceled = await reopened.runtime.retryCommand("runs.cancel", original, target);
+      expect(canceled.runId).toBe(opening.runId);
+      expect((await finished).outcome?.kind).toBe("canceled");
+      expect(fault.lookups()).toEqual([stop.idempotencyKey]);
+      expect(fault.attempts()).toBe(2);
+      expect(mutationStorage.size).toBe(0);
+    } finally {
+      await reopened.close();
     }
   }, 30_000);
 });

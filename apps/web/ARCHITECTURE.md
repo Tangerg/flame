@@ -77,10 +77,14 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    pages extend it, and the page is drawn from it without another read. Only
    referenced content is fetched, once for each record. Commit metadata,
    details and action conditions together. A retired receipt never authorizes
-   attachment to a reused Run ID. Report a failed refresh separately from the
-   command result.
+   attachment to a reused Run ID. Bind forks to the history and version on the
+   selected Session. Confirm the displayed preview. Rollback keeps the original
+   history even while it waits for a turn to stop. Report a failed refresh
+   separately from the command result.
 4. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
-   joins each input to its committed user Item by ID. Delivery and model
+   joins each input to its committed user Item by ID. A Start that appears in
+   the watch before its receipt keeps its row by matching the command key digest.
+   Paging and another window's messages leave pending rows alone. Delivery and model
    observation come from Runtime. A pending input can be visible before an
    Item exists. A steer can settle as `notApplied` without entering history.
    Read its actual reason from the input record. A rollback command stays
@@ -91,8 +95,10 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    replaces the temporary blocks without dropping focus in a live answer.
 5. Keep an approval at its tool Item. Review the Request proposal. Preview
    changes to arguments or remembered rules and send the full answer set
-   with its condition to `runs.respond`. Stop requests cancellation. Keep the
-   command pending until the bound Session shows the Run stopping or finished.
+   with its condition to `runs.respond`. Stop sends the observed Run's cancel
+   condition. Reconnect to the same store with the original command and key.
+   Keep the button held until the bound Session shows the Run stopping or finished.
+   Resolve the original receipt even if the Run has already ended.
    A successful receipt never restarts that read. Only the recorded outcome
    establishes how the Run ended.
 

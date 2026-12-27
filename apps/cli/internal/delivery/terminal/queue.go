@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -214,16 +213,14 @@ func (r *runs) enqueueDeferredPrompt() {
 }
 
 func (r *runs) drainQueue() bool {
-	if r.link.terminalClosed() {
+	if r.link.terminalClosed() || r.runAdmissionBlocked() {
 		return false
 	}
 	id := r.session.Info.ID
-	if r.queue.Sending(id) && (r.runAdmissionBlocked() || r.execution.opening == nil ||
-		r.tasks.operations.Active(pendingRunRecoveryOperation) || !r.closeStart(r.execution.opening.Prompt)) {
+	if r.queue.Sending(id) && (r.execution.opening == nil || !r.closeStart(r.execution.opening.Prompt)) {
 		return false
 	}
-	if !r.nextPromptDue() || r.runAdmissionBlocked() || r.session.Session().Held() ||
-		r.tasks.operations.Active(pendingRunRecoveryOperation) {
+	if !r.nextPromptDue() || r.session.Session().Held() {
 		return false
 	}
 	prompt, ok := r.queue.BeginDispatch(id)
@@ -250,7 +247,7 @@ func (r *runs) nextPlace() workbench.QueuePlace {
 
 func (r *runs) nextPromptDue() bool {
 	next, waiting := r.queue.View(r.session.Info.ID).Next()
-	latest, _ := r.session.currentRun()
+	latest, _ := r.session.LatestRun()
 	return waiting && r.execution.queue.due(next, latest)
 }
 
@@ -268,7 +265,8 @@ func (r *runs) occupied() bool {
 	if r.stopping() {
 		return false
 	}
-	return r.queue.Sending(r.session.Info.ID) || r.blocksAdmission()
+	// A Run can finish before the Start reply releases its queue entry.
+	return r.session.busy() || r.queue.Sending(r.session.Info.ID) && !r.openingVisible(r.session.View)
 }
 
 // closeStart ends a prompt whose Run exists. It tries again as long as the
@@ -306,11 +304,11 @@ func (r *runs) presentRetired(retired bool, err error) error {
 	return err
 }
 
-func (r *runs) retryCanceledRuntimeOwnership(runID string, opening authoring.PromptID) {
+func (r *runs) retryCanceledStart(runID string, opening authoring.PromptID) {
 	r.retryAuthoringSettlement(
-		ownershipSettlementOperation,
-		func() error { return r.retireCanceledRuntimeOwnership(runID, opening) },
-		func() { r.finishCanceledRuntimeOwnershipRecovery(runID, opening) },
+		stopSettlementOperation,
+		func() error { return r.retirePrompt(opening) },
+		func() { r.finishCanceledStartRecovery(runID, opening) },
 	)
 }
 
@@ -318,37 +316,15 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 	if r.tasks.operations.Active(slot) {
 		return
 	}
-	sessionID := r.session.Info.ID
-	r.tasks.operations.GoSessionSettlement(slot, func(ctx context.Context, lease *operationLease) {
-		for failures := 1; ; failures++ {
-			if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
-				return
-			}
-			completed := false
-			if err := r.tasks.deliver(ctx, func() {
-				if !r.tasks.operations.Current(lease) || r.link.terminalClosed() || r.session.Info.ID != sessionID {
-					return
-				}
-				if settle() != nil || !r.tasks.operations.Release(lease) {
-					return
-				}
-				completed = true
-				finish()
-			}); err != nil || completed {
-				return
-			}
-		}
-	})
+	r.tasks.operations.GoSessionSettlement(slot, r.tasks.retryCommit(settle, finish))
 }
 
-// A canceled ownership retry may outlive the queue drain that starts the next
-// run. It must only clear the opening identity it originally owned; otherwise
-// a late local disk recovery could detach the successor's lifecycle.
-func (r *runs) finishCanceledRuntimeOwnershipRecovery(runID string, opening authoring.PromptID) {
+// A late disk recovery may release only the Start it was retrying.
+func (r *runs) finishCanceledStartRecovery(runID string, opening authoring.PromptID) {
 	if current := r.execution.opening; current != nil && *current == (openingReceipt{RunID: runID, Prompt: opening}) {
 		r.execution.opening = nil
 	}
-	r.report(workbenchCancellationOwnership, nil)
+	r.report(workbenchCanceledStart, nil)
 	r.finishAuthoringSettlementRecovery()
 }
 

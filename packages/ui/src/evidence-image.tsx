@@ -41,6 +41,8 @@ type EvidenceImageProps = Pick<
   labels: EvidenceImageLabels;
   loading?: "eager" | "lazy";
   decoding?: "async" | "sync" | "auto";
+  onLoad?(): void;
+  onError?(): void;
 };
 
 export function EvidenceImage({
@@ -51,6 +53,8 @@ export function EvidenceImage({
   height,
   loading,
   decoding,
+  onLoad,
+  onError,
 }: EvidenceImageProps) {
   const label = alt || labels.view;
   return (
@@ -75,6 +79,8 @@ export function EvidenceImage({
             height={height}
             loading={loading}
             decoding={decoding}
+            onLoad={onLoad}
+            onError={onError}
             {...stylex.props(styles.image)}
           />
         </ButtonPrimitive>

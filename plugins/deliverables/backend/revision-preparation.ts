@@ -40,6 +40,16 @@ function file(
   };
 }
 
+function requireRender(assessments: RecordedAssessment[], id: string) {
+  const render = assessments.find((assessment) => assessment.id === id);
+  if (render?.kind !== "render")
+    throw refusal(
+      "render_not_found",
+      "select a retained render of this exact revision",
+    );
+  return render;
+}
+
 interface InitialSource {
   title: string;
   format: Format;
@@ -371,14 +381,10 @@ export class RevisionPreparation {
 
   async prepareReview(command: Command, value: z.infer<typeof schemas.review>) {
     const { id, sha256 } = this.#archive.revision(value.id, value.revision);
-    const rendered = this.#archive
-      .assessments({ id })
-      .find((assessment) => assessment.id === value.renderId);
-    if (rendered?.kind !== "render")
-      throw refusal(
-        "render_not_found",
-        "visual review requires an exact retained render for this revision",
-      );
+    const rendered = requireRender(
+      this.#archive.assessments({ id }),
+      value.renderId,
+    );
     const { renderId, pages, verdict, notes } = value;
     const numbers = new Set(rendered.report.pages.map(({ number }) => number));
     if (
@@ -424,6 +430,15 @@ export class RevisionPreparation {
   async prepareExport(command: Command, value: z.infer<typeof schemas.export>) {
     const header = this.#archive.document(value.id).snapshot();
     const revision = this.#archive.revision(value.id, value.revision);
+    if (
+      value.renderId !== undefined &&
+      value.kind !== "bundle" &&
+      !(value.kind === "pdf" && revision.format !== "pdf")
+    )
+      throw refusal(
+        "invalid_export",
+        "renderId only applies to a bundle or an Office PDF",
+      );
     if (value.kind === "csv") {
       if (revision.format !== "xlsx" || !value.sheetPart)
         throw refusal(
@@ -447,11 +462,17 @@ export class RevisionPreparation {
       );
     const native = () =>
       this.#archive.revision(value.id, value.revision).native;
-    if (value.kind === "native") return native;
+    if (
+      value.kind === "native" ||
+      (value.kind === "pdf" && revision.format === "pdf")
+    )
+      return native;
     const assessments = this.#archive.assessments(revision);
-    const render = assessments.findLast(({ kind }) => kind === "render");
+    const render =
+      value.renderId === undefined
+        ? assessments.findLast(({ kind }) => kind === "render")
+        : requireRender(assessments, value.renderId);
     if (value.kind === "pdf") {
-      if (revision.format === "pdf") return native;
       const pdf = render?.assets.find(({ mime }) => mime === ASSET_MIME.pdf);
       if (!pdf)
         throw refusal(
@@ -475,6 +496,7 @@ export class RevisionPreparation {
             inspection,
             processing: processing ?? null,
             assessments,
+            includedRenderId: render?.id ?? null,
             exportedAt: command.at,
             meaning:
               "Native bytes are authoritative. Checks, renderings and attributed reviews apply only to the recorded revision. Author provenance is not independent verification.",

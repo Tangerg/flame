@@ -23,7 +23,9 @@ export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export {
   TextEditorDialog,
+  TextEditorField,
   type TextEditorDialogProps,
+  type TextEditorFieldProps,
 } from "./text-editor-dialog";
 export {
   Dropdown,
@@ -48,7 +50,12 @@ export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { BarField, FindBar, type FindBarProps } from "./find-bar";
-export { NumberField, type NumberFieldProps } from "./number-field";
+export {
+  NumberField,
+  QuantityField,
+  type NumberFieldProps,
+  type QuantityFieldProps,
+} from "./number-field";
 export {
   SuggestField,
   type SuggestFieldProps,
@@ -135,9 +142,15 @@ export { formatBytes } from "./byte-size";
 export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
+export { SessionResult } from "./session-result";
 export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
-export { ChoiceList, ChoiceOption } from "./choice-list";
+export {
+  ChoiceList,
+  ChoiceOption,
+  RevisionChoice,
+  type RevisionSide,
+} from "./choice-list";
 export { searchWithWordSegmentation } from "./search-words";
 export { InlineAutocomplete } from "./inline-autocomplete";
 export { GlyphSwap } from "./glyph-swap";
@@ -234,8 +247,9 @@ export {
   trackHorizontalScroll,
 } from "./scroll-region";
 export { ScrollFrame } from "./scroll-frame";
+export { Flow, type FlowProps } from "./flow";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
-export { TextDiff, type TextDiffProps } from "./text-diff";
+export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export { FileEdit, type FileEditProps } from "./file-edit";
 export { Plot, type PlotProps } from "./plot";
 export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";
@@ -269,6 +283,7 @@ export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,
   DiffFilePath,
+  DiffFileTooltip,
   DiffFileList,
   DiffFileHeader,
   diffFileRow,
@@ -308,6 +323,7 @@ export {
 } from "./review";
 export { ReviewJump } from "./review-jump";
 export { ReviewNote, ReviewNoteEditor } from "./review-note";
+export { CommentThread, type CommentThreadProps } from "./comment-thread";
 export {
   copyText,
   useCopy,

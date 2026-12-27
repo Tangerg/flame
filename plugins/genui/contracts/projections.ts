@@ -5,9 +5,12 @@ import {
 } from "@a2ui/web_core";
 import { DynamicNumberSchema, DynamicValueSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
+import type { Decimal } from "decimal.js";
 import { z } from "zod3";
 import { limits, validateContentCapacity } from "./capacity.ts";
 import {
+  Estimate,
+  projectEstimate,
   arithmeticOperator,
   calculate,
   decimalScale,
@@ -48,31 +51,31 @@ function summarize({
   weightField,
 }: z.infer<typeof reduction>) {
   if (!Array.isArray(items)) return null;
-  let result = 0;
-  let weights = 0;
-  let found = false;
+  let count = 0;
+  let total: Decimal | undefined;
+  let weights = new Estimate(0);
   const read = field || weightField ? rowFields(items) : undefined;
   for (const [index, item] of items.entries()) {
     const value = field ? read?.(index, field) : item;
     const weight = weightField ? read?.(index, weightField) : 1;
     if (op === "count") {
-      if ((!field || value) && weight) result++;
+      if ((!field || value) && weight) count++;
       continue;
     }
     const amount = typeof value === "boolean" ? Number(value) : numeric(value);
     const factor =
       typeof weight === "boolean" ? Number(weight) : numeric(weight);
     if (amount === undefined || factor === undefined) continue;
-    const term = amount * factor;
-    if (op === "min") result = found ? Math.min(result, term) : term;
-    else if (op === "max") result = found ? Math.max(result, term) : term;
-    else result += term;
-    found = true;
-    weights += factor;
+    const term = Estimate.mul(amount, factor);
+    if (!total) total = term;
+    else if (op === "min") total = Estimate.min(total, term);
+    else if (op === "max") total = Estimate.max(total, term);
+    else total = total.plus(term);
+    if (op === "avg") weights = weights.plus(factor);
   }
-  if (op === "count") return result;
-  if (!found) return null;
-  return numeric(op === "avg" ? result / weights : result) ?? null;
+  if (op === "count") return count;
+  if (!total || (op === "avg" && weights.isZero())) return null;
+  return projectEstimate(op === "avg" ? total.div(weights) : total);
 }
 
 export const aggregate = createFunctionImplementation(

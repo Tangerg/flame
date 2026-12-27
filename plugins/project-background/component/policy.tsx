@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import type { Translate } from "@flame/component-sdk";
 import type { Background, BackgroundPolicy } from "@flame/runtime-client/wire";
 import {
@@ -14,6 +15,7 @@ import {
 export function Policy({
   background: { policy, active, admittedToday, dailyResetAt },
   busy,
+  toggle,
   onChange,
   onChangeLimits,
   locale,
@@ -21,6 +23,7 @@ export function Policy({
 }: {
   background: Background;
   busy: boolean;
+  toggle: Ref<HTMLElement>;
   onChange(change: Partial<BackgroundPolicy>): Promise<void>;
   onChangeLimits(opener: HTMLElement): void;
   locale: string;
@@ -42,6 +45,7 @@ export function Policy({
               {t("limits.change")}
             </Button>
             <Switch
+              ref={toggle}
               aria-label={t("allow")}
               checked={!policy.paused}
               disabled={busy}

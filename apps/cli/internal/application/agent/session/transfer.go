@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -100,5 +99,5 @@ type ImportChoices struct {
 type TransferService interface {
 	ExportSession(context.Context, protocol.ExportHistoryRequest) (Document, error)
 	PreviewImport(ctx context.Context, source Document, workspaceID string) (ImportChoices, error)
-	ImportSession(context.Context, journal.RestoreSelection) (conversation.Session, error)
+	ImportSession(context.Context, journal.RestoreSelection) (protocol.Session, error)
 }

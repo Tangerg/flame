@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from "react";
 import type { Project } from "@flame/runtime-client/wire";
-import type { Translate, WorkbenchContext } from "@flame/component-sdk";
+import {
+  confirmationIssue,
+  type Translate,
+  type WorkbenchContext,
+} from "@flame/component-sdk";
 import {
   ConfirmDialog,
   FormDialog,
@@ -78,6 +82,7 @@ export function ScheduleEditor({
   task,
   schedules: {
     projects,
+    items,
     latest,
     sent,
     busy,
@@ -100,13 +105,16 @@ export function ScheduleEditor({
   locale: string;
 }) {
   const [entered, setEntered] = useState<Partial<Fields>>({});
+  const [missingDay, setMissingDay] = useState(false);
+  const missing = task.kind === "edit" && !latest;
   const saved =
     task.kind === "add" ? task.initial : fieldsOf(latest ?? task.item);
   const shown = { ...saved, ...entered };
+  const changes = trimmed(entered);
   // What someone else wrote meanwhile stands wherever nothing was entered.
   const overtaken =
     task.kind === "edit"
-      ? Object.keys(changesTo(saved, entered)).filter(
+      ? Object.keys(changesTo(saved, changes)).filter(
           (field) => field in changesTo(fieldsOf(task.item), saved),
         )
       : [];
@@ -120,14 +128,18 @@ export function ScheduleEditor({
   return (
     <FormDialog
       open
+      resumeOnShow
       size="lg"
       title={
         task.kind === "add" ? t("new") : t("edit", { name: nameOf(task.item) })
       }
       feedback={
         <>
-          {/* Which fields changed says more than that something did. */}
-          {!(sent?.problem?.conflict && overtaken.length > 0) && feedback}
+          {missing && items && !busy ? (
+            <Notice status="warning">{t("refused.gone")}</Notice>
+          ) : (
+            !(sent?.problem?.conflict && overtaken.length > 0) && feedback
+          )}
           {overtaken.length > 0 && (
             <Notice status="warning">
               {t("edit.overtaken", {
@@ -142,9 +154,11 @@ export function ScheduleEditor({
       submitLabel={t(task.kind === "add" ? "create" : "common.save")}
       cancelLabel={t("common.cancel")}
       isPending={running}
-      disabled={busy}
+      disabled={busy || missing}
       finalFocus={finalFocus}
-      onSubmit={() => save({ ...saved, ...trimmed(entered) })}
+      onSubmit={() => {
+        if (!missingDay) save({ ...saved, ...changes });
+      }}
       onClose={close}
     >
       <FormField label={t("field.title")}>
@@ -169,6 +183,8 @@ export function ScheduleEditor({
       <FormRow>
         <RepeatFields
           cron={shown.cron}
+          missingDay={missingDay}
+          onMissingDayChange={setMissingDay}
           error={refusal("cron")}
           disabled={disabled}
           onChange={(cron) => enter({ cron })}
@@ -226,7 +242,7 @@ export function ScheduleEditor({
 
 export function ScheduleDeletion({
   item,
-  schedules: { busy, running, remove, close },
+  schedules: { busy, running, remove, close, sent, latest },
   feedback,
   finalFocus,
   t,
@@ -241,11 +257,19 @@ export function ScheduleDeletion({
       destructive
       isPending={running}
       disabled={busy}
+      invalidated={
+        !busy &&
+        confirmationIssue(
+          t,
+          item.revision,
+          latest?.revision,
+          sent?.problem?.conflict,
+        )
+      }
+      feedback={feedback}
       finalFocus={finalFocus}
       onConfirm={() => remove(item)}
       onCancel={close}
-    >
-      {feedback}
-    </ConfirmDialog>
+    />
   );
 }

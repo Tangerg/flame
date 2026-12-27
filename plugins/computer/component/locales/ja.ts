@@ -61,6 +61,7 @@ export const ja = {
   "history.empty": "操作はまだありません",
   "history.pages": "操作の記録のページ",
   "history.running": "実行中",
+  "history.manual": "手動操作",
   "history.unknown": "結果不明",
   "action.js": "コードを実行",
   "action.execute": "コードを手動で実行",
@@ -88,6 +89,7 @@ export const ja = {
   "manual.hint":
     "エージェントの操作と同じように、このコンピューターですぐに実行されます。",
   "manual.run": "実行",
+  "manual.ran": "前回実行したコード",
   "manual.failed": "実行できませんでした",
   "reset.title": "実行環境をリセットしますか？",
   "reset.text":

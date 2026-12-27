@@ -14,7 +14,7 @@ import {
   FormField,
   FormRow,
   Input,
-  NumberField,
+  QuantityField,
   SegmentedControl,
   type FormDialogProps,
 } from "@flame/ui";
@@ -39,6 +39,7 @@ const REFUSED_FIELDS = [
 export function ServerDialog({
   context,
   settings,
+  locale,
   server,
   finalFocus,
   t,
@@ -47,6 +48,7 @@ export function ServerDialog({
 }: {
   context: WorkbenchContext;
   settings: MCPSettings;
+  locale: string;
   /** The one to edit. Without it the dialog adds one. */
   server?: MCPServer;
   finalFocus: FormDialogProps["finalFocus"];
@@ -168,27 +170,29 @@ export function ServerDialog({
         <FormField label={t("mcp.form.description")}>
           <Input {...text("description")} />
         </FormField>
-        <FormField
+        <QuantityField
           label={t("mcp.form.handshakeMs")}
           {...field.messageOf("handshakeMs")}
-        >
-          <NumberField
-            value={
-              fields.handshakeMs === null ? null : fields.handshakeMs / SECOND
-            }
-            onValueChange={(seconds) =>
-              field.enter({
-                handshakeMs:
-                  seconds === null ? null : Math.round(seconds * SECOND),
-              })
-            }
-            decreaseLabel={t("mcp.form.handshakeMs.decrease")}
-            increaseLabel={t("mcp.form.handshakeMs.increase")}
-            min={1}
-            max={Math.floor(MAXIMUM_MCP_HANDSHAKE_MS / SECOND)}
-            disabled={isBusy}
-          />
-        </FormField>
+          locale={locale}
+          decimalPlaces={3}
+          invalidMessage={t("mcp.form.handshakeMs.invalid", {
+            max: MAXIMUM_MCP_HANDSHAKE_MS / SECOND,
+          })}
+          value={
+            fields.handshakeMs === null ? null : fields.handshakeMs / SECOND
+          }
+          onValueChange={(seconds) =>
+            field.enter({
+              handshakeMs:
+                seconds === null ? null : Math.round(seconds * SECOND),
+            })
+          }
+          decreaseLabel={t("mcp.form.handshakeMs.decrease")}
+          increaseLabel={t("mcp.form.handshakeMs.increase")}
+          min={1 / SECOND}
+          max={MAXIMUM_MCP_HANDSHAKE_MS / SECOND}
+          disabled={isBusy}
+        />
       </FormRow>
     </FormDialog>
   );

@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.37d4ee13e253c8f13d7e39bac0cd9f2abae9b4c6fb396e4d4ca17c1cc447fc4a` · 131 methods
+Protocol `flame.rpc.2c7d8c6e9ecb69f396845b2a3a3293374612acf4d29b74e0d5b5dee8b41be1ea` · 131 methods
 
 ## Methods
 
@@ -592,6 +592,7 @@ TypeScript validator from this single registry projection.
 | `ListTrajectoryRequest` | `sessionId` | `maxLength(256)` |
 | `HistoryProposal` | `sessionId` | `nonEmpty` |
 | `HistoryProposal` | `historyId` | `nonEmpty` |
+| `HistoryProposal` | `sourceVersion` | `nonEmpty` |
 | `HistoryOperationRequest` | `sessionId` | `nonEmpty` |
 | `HistoryOperationRequest` | `operationId` | `nonEmpty` |
 | `DeleteSessionRequest` | `sessionId` | `nonEmpty` |
@@ -669,6 +670,7 @@ TypeScript validator from this single registry projection.
 | `PreviewRestoreRequest` | `workspaceId` | `nonEmpty` |
 | `ExportHistoryRequest` | `sessionId` | `nonEmpty` |
 | `ExportHistoryRequest` | `historyId` | `nonEmpty` |
+| `Run` | `openingKeyDigest` | `pattern("^[0-9a-f]{64}$")` |
 | `StartTarget` | `sessionId` | `nonEmpty` |
 | `StartTarget` | `sessionId` | `identity` |
 | `StartTarget` | `sessionId` | `maxLength(256)` |

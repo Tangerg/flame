@@ -3,7 +3,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
-  useRef,
+  type RefObject,
   useState,
   type KeyboardEvent,
 } from "react";
@@ -212,6 +212,7 @@ function gridIntent(event: KeyboardEvent<HTMLElement>): GridIntent | undefined {
 }
 
 export function Grid({
+  grid,
   sheet,
   edits,
   anchor,
@@ -225,6 +226,7 @@ export function Grid({
   onUndo,
   t,
 }: {
+  grid: RefObject<HTMLDivElement | null>;
   sheet: SheetView;
   edits: ReadonlyMap<string, CellValue>;
   anchor: Point;
@@ -260,7 +262,6 @@ export function Grid({
     viewportWindow.columns,
     focus.column,
   );
-  const grid = useRef<HTMLDivElement>(null);
   const gridId = useId();
   const cellId = (point: Point) => `${gridId}-${refOf(point)}`;
   const readWindow = useCallback(() => {

@@ -33,8 +33,12 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    decided in a terminal: drafts, stashes, prompt history, queues and answers,
    and the start, steer or rollback that a session has sent. A prompt has one
    identity from the queue to its Run. A waiting prompt can still refer to a
-   path. A prompt on its way keeps its place in front, with the captured
-   request and the command that carries it.
+   path. Each upload reads the local file once. Reconnecting retries only
+   the interrupted transfer with those bytes. Uploaded references belong to
+   the prompt across attempts. A steer that missed its Run joins the
+   queue as the original prompt, with its files and launch overrides. Each
+   Start records the target and command for that attempt. Returning to the
+   draft or editing the prompt gives the author the original paths again.
 3. [Journal](internal/application/journal) records every other command before it
    is sent, and only until its end is known.
 4. [Delivery](internal/application/mutation/delivery.go) is the one way to send
@@ -42,10 +46,18 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    [Run commands](internal/application/agent/run/commands.go), a
    [rollback](internal/application/agent/session/rollback.go) and each
    [write of the journal](internal/application/journal/submit.go) go through it.
-5. A [steer](internal/delivery/terminal/steering.go) is accepted before the
-   model reads it. The terminal shows it until a snapshot or `inputs.get`
-   settles its delivery. What the Run did not read becomes the next prompt, or
-   returns to its writer after a stop.
+5. The [workbench](internal/application/workbench/steers.go) keeps steering
+   instructions in submission order. A receipt names the user Item. The
+   [terminal](internal/delivery/terminal/steering.go) uses `sessions.watch`
+   and the loaded history to determine delivery. Only an input outside the
+   view needs `inputs.get`. A watch update or an earlier page can settle
+   it while the lookup is in flight.
+   A refusal can arrive before the watch reports a stop. Keep the refusal
+   until the original Run decides whether its missed instructions go to
+   the draft or the queue. If its history or Run is gone, leave the refused
+   input with the writer. Settle each Run's unread instructions together,
+   even across visits. A failed local commit holds the queue while the
+   workbench retries the write. It does not repeat the Runtime command.
 
 A connection failure says nothing about whether a command took effect. Delivery
 asks `commands.get` in the original scope. It sends the same request again only
@@ -77,27 +89,76 @@ refused with the folder to move away.
 
 ## Reattaching to a Run
 
-[Recovery](internal/application/agent/run/recovery.go) follows a Session
-through `sessions.watch`. The [Runtime binding](internal/adapter/runtimebinding/snapshot.go)
-uses the SDK's `SessionView.Apply` to incorporate each change without another
-read. It resolves message content, the workspace and review forms before
-publishing the [view](internal/domain/conversation/view.go). Each surface
-reads the same Run, Item and Request records from that view. Reconnect with
-a new watch. Execution can continue while observation is disconnected.
+The [Runtime binding](internal/adapter/runtimebinding/snapshot.go) resolves
+message content and the workspace before delivering a change. Each reader
+applies that change to its [view](internal/domain/conversation/view.go) with
+the SDK's `SessionView.Apply`. Review forms use the resulting Items.
+[Recovery](internal/application/agent/run/recovery.go) opens a new watch
+after a disconnect. Execution can continue while observation is disconnected.
 
 Command output follows the original Session and root. It reads the full
-transcript when the first page does not hold the whole Run. The terminal
-keeps local state such as an outgoing prompt that has no Run yet, a cleared
-screen and the reading position. Completed Items replace previews by identity.
-Each open Request retains its own Run. Submit the required set to the
-root. The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
-discards work from a retired observation when the user switches Sessions.
+transcript when the first page does not hold the whole Run. The
+[terminal](internal/delivery/terminal/session_watch.go) opens the selected
+Session with `sessions.watch` and keeps that watch through idle periods,
+reviews and new Runs. A catalog notification refreshes lists and previews.
+The attached conversation advances only through its watch and earlier pages.
+Its catalog preview uses that same view. A different Session has its own
+preview. A dashboard review keeps the view that supplied its requests, even
+when the catalog moves to a different row.
 
-Runtime alone decides whether a command was accepted. A start that an earlier
-visit left without an answer is looked up. Its key is retired when Runtime has
-no record of it, because the session may have gone on since, and the prompt goes
-out as a new command. Answers of an earlier visit open again in their forms and
-never go out by themselves.
+Stop uses the Run and cancel condition from the displayed view. A command by
+ID or an opening receipt that precedes the first watch update needs a Run
+lookup. Check the journal first so a lost reply still resolves the original
+command even after the Run has ended. The terminal stops waiting when the
+view leaves that Run, even if a new watch starts on its successor.
+The dashboard tracks outstanding stops by Run so a slow reply cannot
+block the next Run in the same Session or release its queue.
+
+When a prompt reaches the front of its queue, capture the history and Start
+condition from that view. A background queue takes them from the same read
+that released the prompt. A history rewrite invalidates this destination.
+Timeline pages, rollback choices and forks use the history key from the
+displayed Session or Run. Capture the fork destination from the same view.
+Only a standalone fork by ID looks up its source, after checking for an
+unanswered command.
+
+Create, update, fork and import return the Session from the command receipt.
+Its identity and title describe what committed even if opening it fails or
+a later edit has already arrived. During navigation the source watch keeps
+showing changes until the new Session and its draft have opened. A prompt
+that comes due during navigation stays with its original Session, whether
+the user leaves or stays. If the source disappears or its history or
+workspace changes, the terminal waits for navigation to finish before
+replacing it. Script commands that print the current Session read its
+metadata separately after the write.
+
+Show the outgoing prompt as soon as its turn comes. The watch stays live
+during attachment uploads and can publish the Run before the Start reply
+arrives. Match the prompt by `openingKeyDigest` and replace its echo with the
+recorded message. The user can answer a request or stop the displayed Run
+while Start is still in flight. Keep the prompt in the workbench until its
+receipt arrives. If the Run has already ended, resume the queue from its
+outcome.
+
+The terminal keeps local state such as an outgoing prompt that has no Run
+yet, a cleared screen and the reading position. Completed Items replace
+previews by identity. Each open Request retains its own Run. Submit the
+required set to the root. Pending answers belong to that exact set. When
+the watch replaces or closes it, retire the local answers and stop waiting
+for the reply. Only the recorded resolutions identify who answered.
+
+Runtime alone decides whether a command was accepted. Look up a Start that
+an earlier visit left without an answer. The lookup stays with that Session
+even while the user works elsewhere. Its next prompt waits for the result
+while the watch continues to show the Run. If Runtime has no record of the
+Start, retire its key and requeue the prompt because the Session may have
+moved on. Answers of an earlier visit open again in their forms and never go
+out by themselves.
+
+When a Session disappears, withdraw an upload and settle unanswered Starts
+and steering instructions by their original keys before opening a
+replacement. Only input that Runtime did not accept can return to the empty
+editor. If the user has already written a draft, keep the input in history.
 
 ## Terminal interaction
 
@@ -109,7 +170,11 @@ never go out by themselves.
   ask the user for something. The dashboard can observe other Sessions and
   submit to their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
   advances queues that the user wrote to from the dashboard or left behind a
-  Run. Runtime waits for the previous execution to release its Session. If a
+  Run. A steering command follows its Session across visits. Background
+  dispatch settles the same instructions against its view before taking
+  the next prompt. Only the original Session's draft can receive an
+  instruction from a canceled Run.
+  Runtime waits for the previous execution to release its Session. If a
   competing Run wins admission, the dashboard observes that Run before
   dispatching again. Other refusals keep the prompt for review.
 - [Pickers](internal/delivery/terminal/picker.go) use the rows drawn by
@@ -147,7 +212,9 @@ never go out by themselves.
   earlier row when there is space for it.
   A missing position means the end of the prompt.
   Session activation saves position changes but transfers only edited content
-  when typing continues during navigation. A detached Oolong editor retains
+  when typing continues during navigation. Settle unread instructions after
+  the switch or its cancellation so an automatic return cannot travel with
+  edits to a different Session. A detached Oolong editor retains
   undo and redo for the same draft in this process. Restarting, merging
   different drafts or restoring a stash starts a new undo history.
   History search also supports inserting just the selected text. It
@@ -189,7 +256,10 @@ never go out by themselves.
   completed entries outside the live window before requesting older Items.
   Each page extends the current SDK view, so changes received during the read
   take precedence. The terminal keeps the reading position and live previews.
-  Session replacement retires the outstanding page read.
+  A replacement watch cancels outstanding page reads and retires previews.
+  Keep loaded pages from the same history only when the new page reaches
+  the previous settled root and there were no unresolved effects. Open tools
+  can appear beside a page even when there is a gap in the conversation.
 - The [reader](internal/delivery/terminal/reader_surface.go) follows the
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns

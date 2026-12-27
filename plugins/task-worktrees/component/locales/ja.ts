@@ -39,6 +39,13 @@ export const ja: Record<string, string> = {
   backToChanges: "変更一覧に戻る",
   start: "セッションを開始",
   sessionFailed: "セッションを開けませんでした。",
+  sessionUnread: "セッションを読み込めません",
+  sessionChanged:
+    "この作業ツリーで新しいセッションが始まりました。更新すると確認できます。",
+  choose: "この作業ツリーのセッションを選択",
+  searchSessions: "この作業ツリーのセッションを検索…",
+  emptySearch: "一致するセッションがありません",
+  pinned: "ピン留め済み",
   changes: "変更",
   destination: "{{repository}} の {{branch}} ブランチにステージされます。",
   destinationDetached:
@@ -80,5 +87,7 @@ export const ja: Record<string, string> = {
     "作業ツリーは使用中か、ローカルに変更があります。セッションとファイルを確認してから再試行してください。",
   releaseMoved:
     "この作業ツリーには独自のコミットがあるか、フォルダーが移動されています。必要な内容を保存してから、Git で削除してください。",
+  releaseChanged:
+    "作業ツリーが変更されました。解放する前にもう一度確認してください。",
   failed: "作業ツリーの操作に失敗しました。",
 };

@@ -68,6 +68,8 @@ export const zhTW: Record<string, string> = {
   "mcp.form.description": "說明",
   "mcp.form.handshakeMs": "連線逾時（秒）",
   "mcp.form.handshakeMs.missing": "請填寫秒數。",
+  "mcp.form.handshakeMs.invalid":
+    "請輸入大於 0 且不超過 {{max}} 的秒數，最多 3 位小數。",
   "mcp.form.handshakeMs.decrease": "縮短逾時",
   "mcp.form.handshakeMs.increase": "延長逾時",
   "mcp.test": "測試連線",

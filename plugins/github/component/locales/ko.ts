@@ -61,6 +61,7 @@ export const ko = {
   "finding.path.missing": "저장소 안의 파일 경로를 입력하세요.",
   "finding.line": "줄",
   "finding.line.missing": "줄 번호를 입력하세요.",
+  "finding.line.invalid": "줄 번호는 1 이상의 정수로 입력하세요.",
   "finding.line.previous": "이전 줄",
   "finding.line.next": "다음 줄",
   "finding.side": "파일 버전",

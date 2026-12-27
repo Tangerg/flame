@@ -1,6 +1,7 @@
-import type { Outcome, Run, SessionCard } from "@flame/runtime-client/wire";
+import type { ListSessionsRequest, Outcome, Run, SessionCard } from "@flame/runtime-client/wire";
 import { VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
 import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
+import { VisualRefusal } from "./visualRefusal";
 
 function session(root: Run, title: string, openRequests = 0): SessionCard {
   const at = root.finishedAt ?? root.createdAt;
@@ -17,7 +18,7 @@ function session(root: Run, title: string, openRequests = 0): SessionCard {
       isolated: false,
     },
     activity: root.status === "finished" ? "idle" : root.status,
-    favorite: false,
+    preferences: { version: "visual-preferences", favorite: false },
     openRequests,
     hasFailedChild: false,
     ...(root.outcome
@@ -39,15 +40,24 @@ function ended(id: string, hoursAgo: number, outcome: Outcome) {
   });
 }
 
-export function visualWorkInbox(snapshot: RuntimeAgentSessionSnapshot) {
-  const failed = ended("run-export", 1, {
+export function visualWorkInbox(
+  snapshot: RuntimeAgentSessionSnapshot,
+  state: "ready" | "interrupted",
+  publish: () => void,
+) {
+  const rejection: Outcome = {
     kind: "failed",
     problem: {
       code: "provider_rejected",
       recovery: "review",
       message: "model provider: provider_rejected",
     },
-  });
+  };
+  const failed = ended("run-export", 1, rejection);
+  const copied = ended("run-export-copy", 1, rejection);
+  const copy = session(copied, "Review the copied report");
+  const createdAt = new Date(VISUAL_NOW - 300_000).toISOString();
+  copy.session = { ...copy.session, createdAt, updatedAt: createdAt, lastActivityAt: createdAt };
   const timedOut = ended("run-report", 3, { kind: "timedOut" });
   const lost = ended("run-migration", 25, {
     kind: "lost",
@@ -55,13 +65,43 @@ export function visualWorkInbox(snapshot: RuntimeAgentSessionSnapshot) {
     detail: "The runtime restarted during the migration.",
   });
   const root = snapshot.runs.find((value) => !value.parentRunId);
+  const archive = session(lost, "Migrate archived invoices");
+  const runs = [failed, copied, timedOut, lost, ...snapshot.runs];
+  const sessions = [
+    ...(root ? [session(root, "Choose checks for the release", snapshot.requests?.length)] : []),
+    copy,
+    session(failed, "Extract tables from the annual report"),
+    session(timedOut, "Update the weekly usage report"),
+    archive,
+  ];
+  let refresh = state === "interrupted" ? "ready" : "done";
+  const unavailable = new Set<string>();
   return {
-    runs: [failed, timedOut, lost, ...snapshot.runs],
-    sessions: [
-      ...(root ? [session(root, "Choose checks for the release", snapshot.requests?.length)] : []),
-      session(failed, "Extract tables from the annual report"),
-      session(timedOut, "Update the weekly usage report"),
-      session(lost, "Migrate archived invoices"),
-    ],
+    sessions,
+    page({ cursor }: ListSessionsRequest = {}) {
+      if (!cursor) return { items: sessions.slice(0, 3), next: "older" };
+      if (unavailable.delete("sessions"))
+        throw new VisualRefusal("internal", "The next page of sessions could not be read.");
+      return { items: sessions.slice(3) };
+    },
+    requests() {
+      if (unavailable.delete("requests"))
+        throw new VisualRefusal("internal", "The requests could not be read.");
+      if (refresh === "reading") {
+        refresh = "done";
+        unavailable.add("sessions");
+        unavailable.add("requests");
+        publish();
+      }
+      return { items: snapshot.requests ?? [] };
+    },
+    run(id: string) {
+      if (refresh === "ready" && id === lost.id) {
+        refresh = "reading";
+        archive.session = { ...archive.session, title: "Migrate archived invoices for July" };
+        publish();
+      }
+      return { items: runs.filter((run) => run.id === id) };
+    },
   };
 }

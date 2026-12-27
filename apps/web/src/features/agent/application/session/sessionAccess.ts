@@ -1,6 +1,7 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
 import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
+import type { RunAdmission } from "@flame/runtime-client";
 import type { RespondRunRequest } from "@flame/runtime-client/wire";
 import {
   type AgentRunView,
@@ -8,6 +9,7 @@ import {
   type Message,
 } from "@/features/agent/public/sessionView";
 import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
+import { type MessageHistory } from "@/features/agent/application/view/runTree";
 import { type UnknownOutcome } from "@/features/agent/application/view/unknownOutcomes";
 import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
 import {
@@ -16,7 +18,6 @@ import {
 } from "@/features/agent/application/runtimeGateway";
 import {
   type AgentInputSettlement,
-  type AgentOpeningAcceptance,
   type InputTarget,
 } from "@/features/agent/application/input/inputSubmission";
 import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
@@ -91,9 +92,7 @@ export type SendAgentInputAction = (
   rowKey?: string,
 ) => Promise<AgentInputSettlement> | null;
 
-export type RetryOpeningAction = (
-  command: AgentOpeningCommand,
-) => Promise<AgentOpeningAcceptance> | null;
+export type RetryOpeningAction = (command: AgentOpeningCommand) => Promise<RunAdmission> | null;
 
 export type RespondAction = (
   request: RespondRunRequest,
@@ -113,7 +112,6 @@ export interface AgentSessionViewEntry {
   view: AgentSessionView;
   viewEpoch: bigint;
   viewRevision: bigint;
-  hasAuthoritativeSnapshot: boolean;
   actions: AgentSessionActions | null;
   synchronize: SynchronizeSessionAction | null;
   openingCommands: readonly AgentOpeningCommand[];
@@ -122,7 +120,7 @@ export interface AgentSessionViewEntry {
 export type SessionContent = "loading" | "empty" | "present";
 
 export function sessionContent(entry: AgentSessionViewEntry | undefined): SessionContent {
-  if (!entry?.hasAuthoritativeSnapshot) return "loading";
+  if (!entry?.view.session) return "loading";
   const empty =
     entry.openingCommands.length === 0 &&
     entry.view.messages.length === 0 &&
@@ -156,11 +154,12 @@ export interface AgentSessionViewPort {
   useMessageUnderWay(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;
-  useRootNarrativeMessages(): Message[];
+  useMessageHistory(): MessageHistory;
   useUnknownOutcomes(): readonly UnknownOutcome[];
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
   useSessionContent(sessionId: string): SessionContent;
+  useAnnotationCount(sessionId: string, historyId?: string): string | undefined;
   useHistoryId(): string | null;
   useEarlierHistoryCursor(): string | null;
   useProblem(): DisplayedSessionProblem | null;

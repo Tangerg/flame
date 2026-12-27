@@ -1,4 +1,4 @@
-import { useMemo, useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 
 // Hidden, inert and aria-hidden subtrees are not presented to every user, so
 // focus must never land in one.
@@ -30,6 +30,16 @@ export function handoffFocus(
     return false;
   target.focus({ preventScroll: true });
   return target.ownerDocument.activeElement === target;
+}
+
+export function useDialogButtonFocus(blocked: boolean) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (blocked && confirm.current)
+      handoffFocus(confirm.current, cancel.current);
+  }, [blocked]);
+  return { cancel, confirm };
 }
 
 /** As with Tab, a press selects the whole value for the next one to replace. */

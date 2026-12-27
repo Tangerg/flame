@@ -60,7 +60,8 @@ An access or transport error cannot serve a cached body.
    current head before submitting the inspected SHA. A concurrent head change
    during submission can leave the review on the earlier commit. When GitHub
    does not confirm the comment, the draft retains the warning. Look for it
-   there before publishing it again.
+   there before publishing it again. If a comment or inline finding cannot be
+   kept on this device, choose **Retry** before leaving the pull request.
 
 Task Overview shows a saved PR only for a unique match on head repository,
 branch and commit. The review reads current access before serving retained

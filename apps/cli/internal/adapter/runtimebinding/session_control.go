@@ -20,24 +20,21 @@ import (
 
 var _ session.TransferService = (*Connection)(nil)
 
-func (r *Connection) ReviewRollback(ctx context.Context, target conversation.RollbackTarget) (conversation.RollbackSession, error) {
-	var out conversation.RollbackSession
-	session, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: target.SessionID})
-	if err != nil {
-		return out, classifyError(err)
-	}
+func (r *Connection) ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error) {
 	boundary := protocol.Boundary{Position: protocol.BoundaryBeginning}
-	if target.ToRunID != "" {
-		boundary = protocol.Boundary{Position: protocol.BoundaryThrough, RunID: target.ToRunID}
+	if through != "" {
+		boundary = protocol.Boundary{Position: protocol.BoundaryThrough, RunID: through}
 	}
 	review, err := r.client.PreviewHistory(ctx, protocol.HistoryProposal{
-		SessionKey: protocol.SessionKey{SessionID: target.SessionID, HistoryID: session.HistoryID},
-		Kind:       protocol.HistoryRollback, Boundary: boundary, Scope: target.Scope,
+		SessionKey: key, Kind: protocol.HistoryRollback, Boundary: boundary, Scope: scope,
 	})
 	if err != nil {
-		return out, classifyError(err)
+		return conversation.RollbackSession{}, classifyError(err)
 	}
-	return conversation.RollbackSession{RollbackTarget: target, Preview: review.Preview, Removed: review.Removed}, nil
+	return conversation.RollbackSession{
+		SessionID: key.SessionID, ToRunID: through, Scope: scope,
+		Preview: review.Preview, Removed: review.Removed,
+	}, nil
 }
 
 func (r *Connection) RollbackSession(input conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration] {
@@ -198,12 +195,12 @@ func refusedImport(blockedBy []string) error {
 	return errors.New(strings.Join(reasons, ", "))
 }
 
-func (r *Connection) ImportSession(ctx context.Context, selection journal.RestoreSelection) (conversation.Session, error) {
+func (r *Connection) ImportSession(ctx context.Context, selection journal.RestoreSelection) (protocol.Session, error) {
 	const method = "history.restore"
 	request := protocol.Confirmation{Preview: selection.Preview}
 	result, err := r.carryOut(ctx, journal.Write{Method: method, Action: request, Restore: &selection}, r.command(method, request, r.client.RestoreHistory))
 	if err != nil {
-		return conversation.Session{}, err
+		return protocol.Session{}, err
 	}
-	return r.projectSessionResult(ctx, "import session", selection.SessionID, &result.Session, nil)
+	return sessionReceipt("import session", selection.SessionID, &result.Session)
 }

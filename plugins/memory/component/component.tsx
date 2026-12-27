@@ -1,4 +1,5 @@
 import {
+  ResultCheck,
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
@@ -43,21 +44,15 @@ export function Memory({ context, locale }: PluginComponentProps) {
   }
 
   const notice = memory.unanswered ? (
-    <Notice
-      status="warning"
-      title={t("common.commandUnknown")}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => void memory.check(),
-        isPending: memory.checking,
-      }}
-    >
-      {problem?.text}
-    </Notice>
+    <ResultCheck
+      t={t}
+      error={problem?.lookupError}
+      checking={memory.checking}
+      check={memory.check}
+    />
   ) : (
-    problem &&
+    problem?.text &&
     !problem.field &&
-    !problem.unknown &&
     // The editor shows what the memory has become.
     !(problem.conflict && memory.overtaken) && (
       <Notice status="danger" title={problem.title}>
@@ -65,7 +60,10 @@ export function Memory({ context, locale }: PluginComponentProps) {
       </Notice>
     )
   );
-  const beside = task ? undefined : shown?.find(({ id }) => id === sent?.id);
+  const beside =
+    task || memory.unanswered
+      ? undefined
+      : shown?.find(({ id }) => id === sent?.id);
   const dialog = { memory, feedback: notice, finalFocus, t };
 
   return (
@@ -107,7 +105,7 @@ export function Memory({ context, locale }: PluginComponentProps) {
       <DialogPresence>
         {task &&
           (task.kind === "delete" ? (
-            <MemoryDeletion {...dialog} />
+            <MemoryDeletion {...dialog} item={task.item} />
           ) : (
             <MemoryEditor {...dialog} task={task} />
           ))}

@@ -20,7 +20,7 @@ import { messageContextMenuModel } from "@/features/chat/message-actions/public/
 import { useT } from "@/lib/i18n/index";
 import { runtimeCapability } from "@/features/connection/public/capabilities";
 import {
-  useActiveConversationMessages,
+  useActiveMessageHistory,
   useHasPrecedingRootRun,
 } from "@/features/agent/public/conversation";
 interface Props {
@@ -117,12 +117,12 @@ export function MessageContextMenu({ msg, label, disabled, children }: Props) {
   const copy = useCopy(copyText, t("msgActions.copy"));
   const canRestoreFilesBeforeRun =
     useHasPrecedingRootRun(msg.runId) && runtimeCapability(runtimeAccess, "checkpoints");
-  const conversation = useActiveConversationMessages();
+  const conversation = useActiveMessageHistory();
   const menu = messageContextMenuModel({ msg, copyText, canRestoreFilesBeforeRun, conversation });
 
   return (
     <ContextMenu
-      disabled={disabled}
+      disabled={disabled || !(menu.copy || menu.user.visible || menu.assistant.visible)}
       onOpenChange={(open, { event }) => {
         if (!open) return;
         const target = event.target;

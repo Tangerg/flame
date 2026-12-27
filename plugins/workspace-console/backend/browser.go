@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/go-rod/rod/lib/cdp"
 	"github.com/go-rod/rod/lib/proto"
 )
 
@@ -20,7 +21,12 @@ type browser struct {
 	width, height  int
 	historyVersion uint64
 	navigation     event
-	watch          chan bool
+	watch          chan browserWatch
+}
+
+type browserWatch struct {
+	enabled bool
+	applied chan struct{}
 }
 
 func openBrowser(ctx context.Context, data, executable string, first packet) (_ *browser, err error) {
@@ -36,7 +42,20 @@ func openBrowser(ctx context.Context, data, executable string, first packet) (_ 
 	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	root := debugger{Client: chrome.client, ctx: startup}
-	tab, err := (proto.TargetCreateTarget{URL: "about:blank"}).Call(root)
+	// A new profile still opens Chrome's persistent cookie store. On macOS its
+	// first request can wait for a keychain prompt that a headless view can't show.
+	private, err := (proto.TargetCreateBrowserContext{DisposeOnDetach: true}).Call(root)
+	if err != nil {
+		return nil, fmt.Errorf("create private Chrome context: %w", err)
+	}
+	err = (proto.BrowserSetDownloadBehavior{
+		BrowserContextID: private.BrowserContextID,
+		Behavior:         proto.BrowserSetDownloadBehaviorBehaviorDeny,
+	}).Call(root)
+	if err != nil {
+		return nil, err
+	}
+	tab, err := (proto.TargetCreateTarget{URL: "about:blank", BrowserContextID: private.BrowserContextID}).Call(root)
 	if err != nil {
 		return nil, fmt.Errorf("open Chrome page: %w", err)
 	}
@@ -44,11 +63,7 @@ func openBrowser(ctx context.Context, data, executable string, first packet) (_ 
 	if err != nil {
 		return nil, err
 	}
-	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID, watch: make(chan bool)}
-	err = (proto.BrowserSetDownloadBehavior{Behavior: proto.BrowserSetDownloadBehaviorBehaviorDeny}).Call(root)
-	if err != nil {
-		return nil, err
-	}
+	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID, watch: make(chan browserWatch)}
 	page := b.page(startup)
 	if err := (proto.PageEnable{}).Call(page); err != nil {
 		return nil, err
@@ -112,8 +127,16 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	}
 	switch p.Type {
 	case "watch":
+		request := browserWatch{enabled: p.Enabled, applied: make(chan struct{})}
 		select {
-		case b.watch <- p.Enabled:
+		case b.watch <- request:
+		case <-ctx.Done():
+			return event{}, ctx.Err()
+		}
+		// A navigation can replace the renderer while Chrome is still starting
+		// the screencast. Finish the subscription before accepting the next input.
+		select {
+		case <-request.applied:
 			return event{}, nil
 		case <-ctx.Done():
 			return event{}, ctx.Err()
@@ -126,11 +149,15 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 			return event{}, err
 		}
 		navigation, err := (proto.PageNavigate{URL: address.String()}).Call(page)
+		if errors.Is(err, context.DeadlineExceeded) {
+			// The page can still commit after our command deadline.
+			return event{}, reject(navigationTimeout, "still waiting for the page")
+		}
 		if err != nil {
-			return event{}, err
+			return event{}, reject(navigationFailed, err.Error())
 		}
 		if navigation.ErrorText != "" {
-			return event{}, fmt.Errorf("could not load page: %s", navigation.ErrorText)
+			return event{}, reject(navigationFailed, "could not load page: "+navigation.ErrorText)
 		}
 	case "reload":
 		return event{}, (proto.PageReload{}).Call(page)
@@ -153,7 +180,7 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 func (b *browser) stream(ctx context.Context, emit func(event) error) {
 	watching := false
 	for {
-		var enabled bool
+		var request browserWatch
 		select {
 		case <-ctx.Done():
 			return
@@ -162,8 +189,9 @@ func (b *browser) stream(ctx context.Context, emit func(event) error) {
 				return
 			}
 			continue
-		case enabled = <-b.watch:
-			if enabled == watching {
+		case request = <-b.watch:
+			if request.enabled == watching {
+				close(request.applied)
 				continue
 			}
 		case <-b.chrome.routes:
@@ -172,13 +200,16 @@ func (b *browser) stream(ctx context.Context, emit func(event) error) {
 			}
 			// History API navigation can change the URL without a repaint.
 			// Request a fresh frame instead of relabelling the old image.
-			enabled = true
+			request.enabled = true
 		}
-		if err := b.screencast(ctx, watching, enabled); err != nil {
+		if err := b.screencast(ctx, watching, request.enabled); err != nil {
 			_ = emit(problem(err))
 			return
 		}
-		watching = enabled
+		watching = request.enabled
+		if request.applied != nil {
+			close(request.applied)
+		}
 	}
 }
 
@@ -194,10 +225,29 @@ func (b *browser) screencast(ctx context.Context, running, enabled bool) error {
 	if !enabled {
 		return nil
 	}
-	return (proto.PageStartScreencast{
+	start := proto.PageStartScreencast{
 		Format: proto.PageStartScreencastFormatJpeg, Quality: new(88),
 		MaxWidth: new(2560), MaxHeight: new(1920),
-	}).Call(page)
+	}
+	// A navigation can commit before Chrome attaches the new renderer.
+	// Only the main frame's next default execution context can release a
+	// subscription that Chrome refused during the swap.
+	for {
+		// An earlier notification belongs to a renderer we can try now.
+		select {
+		case <-b.chrome.rendererReady:
+		default:
+		}
+		err := start.Call(page)
+		if !errors.Is(err, cdp.ErrNotAttachedToActivePage) {
+			return err
+		}
+		select {
+		case <-b.chrome.rendererReady:
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		}
+	}
 }
 
 // Every frame is acknowledged, even one that cannot be described: Chrome stops
@@ -238,6 +288,7 @@ func (b *browser) describeFrame(page debugger, frame screencastFrame) (event, er
 	}
 	shown := b.navigation
 	shown.Document = frame.document
+	shown.Unreachable = frame.unreachable
 	shown.Data = frame.Data
 	shown.Width, shown.Height = int(frame.Metadata.DeviceWidth), int(frame.Metadata.DeviceHeight)
 	return shown, nil

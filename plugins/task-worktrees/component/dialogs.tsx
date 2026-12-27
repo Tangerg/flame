@@ -101,6 +101,7 @@ export function ReleaseWorktree({
   name,
   releasing,
   locked,
+  invalidated,
   feedback,
   finalFocus,
   onConfirm,
@@ -110,6 +111,7 @@ export function ReleaseWorktree({
   name: string;
   releasing: boolean;
   locked: boolean;
+  invalidated: ConfirmDialogProps["invalidated"];
   feedback: ReactNode;
   finalFocus: ConfirmDialogProps["finalFocus"];
   onConfirm(): void;
@@ -125,11 +127,11 @@ export function ReleaseWorktree({
       destructive
       isPending={releasing}
       disabled={locked}
+      invalidated={invalidated}
+      feedback={feedback}
       finalFocus={finalFocus}
       onConfirm={onConfirm}
       onCancel={onClose}
-    >
-      {feedback}
-    </ConfirmDialog>
+    />
   );
 }

@@ -38,16 +38,13 @@ type agentDashboard struct {
 	chooseWorktree  func()
 	reviewOpenings  func()
 	review          func()
-	stopRun         func(conversation.Session, string)
+	stopRun         func(conversation.Session, protocol.CancelRunRequest)
 	notices         notices
 
 	theme            kit.Theme
 	areas            []image.Rectangle
 	said             notice
 	previewWorkspace string
-	activeRunID      string
-	waiting          []conversation.Interrupt
-	waitingRuns      transcriptHistory
 }
 
 func (a *app) showDashboard() {
@@ -73,12 +70,12 @@ func (a *app) showDashboard() {
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
 		d.chooseWorktree = func() { a.chooseAgentWorktree(d) }
 	}
-	d.stopRun = func(session conversation.Session, runID string) {
+	d.stopRun = func(session conversation.Session, request protocol.CancelRunRequest) {
 		active := func() bool {
-			if b.pane.previewID != session.ID || d.activeRunID != runID {
+			if current, ok := b.pane.stopTarget(session); !ok || current != request {
 				return false
 			}
-			return session.ID != d.currentID || a.runs.session.runID() == runID &&
+			return session.ID != d.currentID || a.runs.session.runID() == request.RunID &&
 				a.runs.session.busy() && !a.runs.stopping()
 		}
 		if !active() {
@@ -89,7 +86,7 @@ func (a *app) showDashboard() {
 				a.runs.cancel()
 				return
 			}
-			a.stopAgentRun(session, runID, "canceled by the terminal user")
+			a.stopAgentRun(request)
 		})
 	}
 	if err := a.registerAgentCommands(d); err != nil {
@@ -99,10 +96,15 @@ func (a *app) showDashboard() {
 	b.showCatalog(d)
 }
 
-// stoppable reports whether the selected agent has a Run that still works or
-// waits. One that already stops needs no second request.
-func (d *agentDashboard) stoppable(session conversation.Session) bool {
-	return d.activeRunID != "" && (session.Activity == protocol.SessionStatusRunning || session.Activity == protocol.SessionStatusWaiting)
+// The selected row and its preview can refresh at different times. A Stop
+// belongs to the Run the user saw, including its original history.
+func (s *sessionCenterPane) stopTarget(session conversation.Session) (protocol.CancelRunRequest, bool) {
+	if s.preview == nil || s.preview.view.Info.Key() != session.Key() {
+		return protocol.CancelRunRequest{}, false
+	}
+	view := s.preview.view
+	request := view.CancelRequest(view.Info.ActiveRootID, "canceled by the terminal user")
+	return request, request.Condition != ""
 }
 
 func (b *sessionBrowser) dashboardOpen() bool {
@@ -119,8 +121,6 @@ func (s *sessionCenterPane) selectAgent(selected conversation.Session, changed b
 	}
 	if changed {
 		lostTarget := d.target.sessionID != "" && d.editor.Element().FocusedWithin() && !d.editor.Controller().Empty()
-		d.activeRunID = ""
-		d.waiting = nil
 		if d.target.workspace == "" {
 			d.selectTarget(agentTarget{sessionID: selected.ID})
 		}
@@ -150,8 +150,8 @@ func (s *sessionCenterPane) sortAgents(rows []conversation.Session) {
 		if left, right := s.standing(a), s.standing(b); left != right {
 			return cmp.Compare(dashboardPriority(left), dashboardPriority(right))
 		}
-		if a.Favorite != b.Favorite {
-			if a.Favorite {
+		if a.Preferences.Favorite != b.Preferences.Favorite {
+			if a.Preferences.Favorite {
 				return -1
 			}
 			return 1

@@ -8,18 +8,52 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 
 - Each revision retains its native bytes. Editing requires the expected head
   and creates a revision. If the head moves, inspect the conflicts before
-  applying your draft. **Restore** publishes a copy of an older revision at the
-  head and retains intervening history. To branch, create a new document from
-  the selected revision.
-- Hand off a specific revision and selection. Agent suggestions are proposals.
-  Review them against that revision before applying them. Comments stay anchored
-  to their original objects. History and Changes let you inspect earlier work.
+  applying your draft.
+- Open **Revision history** to read earlier versions. For Office files,
+  **Changes** can compare the open version with an earlier one from any
+  history page you have loaded. Search by date, operation or revision ID.
+  A short ID distinguishes matching operations in the same second.
+- On an earlier version, open the menu and choose **Restore this version**.
+  Check the version before confirming. Restoring creates a new version
+  and keeps intervening history. To branch, make a copy instead.
+- Draft controls stay below the document as you scroll. **Compare** lets
+  you choose which version to keep for each conflicting edit and confirm
+  any changes that lost their targets. With local storage available, those
+  choices stay with this draft on this device until the draft or the version
+  being compared changes. **Update draft** moves the selected edits to the
+  current version. **Save** then creates a revision. **Discard draft** asks
+  for confirmation before removing the draft and its undo history.
+- The list identifies documents with unfinished edits, comments or reviews.
+  If drafts or suggestion choices cannot be stored on the device, they stay
+  in the open Documents panel. Free some space and choose **Retry** before
+  closing the panel. Opening a second window leaves stored drafts intact.
+  If another window changed a draft while storage was unavailable, keep a
+  copy of your temporary edits before closing. The stored draft is preserved.
+- Hand off a specific revision and selection. Review suggestions against
+  the original revision and select the edits to keep. **Add to draft** records
+  your decision and stages the selection as one undo step after confirmation.
+  Save the draft to create a revision. You can add an accepted suggestion
+  again from its history if you undo or lose the draft. The history links
+  to the saved comparison for the edits you kept unchanged.
+- Comment on the whole document or an Office selection. A draft keeps the
+  revision and selection where you started typing. Moving the selection leaves
+  the draft in place until you choose **Move to selection**. Comments and
+  replies in progress stay on this device when local storage is available.
+  Resolving a discussion leaves its replies under **All**. A new reply keeps
+  it resolved until someone explicitly reopens it.
 - Creation and import capture the Project from the Run or active Session.
   Project lists filter discovery. A known document ID can still be opened
   directly. Archiving a Project leaves its documents intact.
 - **Copy research reference** identifies the project document and its open
   revision. For a PDF, choose a preview first to include that rendering. In
   Project research, a page of the imported material leads to the same preview.
+- Opening a document shows its latest preview. A link to an earlier preview
+  takes you there directly. Select the pages covered by one verdict and enter your notes.
+  Each preview keeps its own local draft. **Next to review** skips selected
+  pages and pages already reviewed by a person in this preview. A model
+  review leaves the page open for human review. **Past reviews** opens the
+  original preview at the first page named in a review. Recording a review
+  leaves publication decisions separate.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.
@@ -131,8 +165,13 @@ backend is quiescent. Activation never downloads or repairs tools.
 
 ## Export and recovery
 
-Uploads check offsets, total bytes and SHA-256. Export the native file, rendered
-PDF or a ZIP with available derivatives and an evidence manifest. A browser
+Uploads check offsets, total bytes and SHA-256. Export the native file, an Office
+preview as PDF, a worksheet as CSV or a ZIP with the source, preview and evidence
+manifest. The export dialog uses the preview being viewed. For Office PDF and
+ZIP exports, `renderId` must belong to the selected revision and identify a render.
+Omitting it selects the latest render. The ZIP's `evidence.json` lists all
+assessments and identifies the included preview in `includedRenderId` (null if
+there is none). A PDF source is always exported unchanged as PDF. A browser
 download request, a confirmed native save and user cancellation are distinct
 results of `WorkbenchContext.saveFile`.
 

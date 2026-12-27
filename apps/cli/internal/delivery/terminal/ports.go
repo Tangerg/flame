@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -44,13 +45,13 @@ type Runtime interface {
 	Tools
 	Hooks
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
-	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
+	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
 	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.View, error)
 	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
-	ReadSessionRuns(context.Context, string) ([]protocol.Run, error)
+	ReadSessionRuns(context.Context, protocol.SessionKey) ([]protocol.Run, error)
 	ReadOpeningPrompts(context.Context, protocol.SessionKey) (map[string]string, error)
 	ListSessionShells(context.Context, string) ([]protocol.Shell, error)
 	FollowSessionShell(context.Context, protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error]
@@ -58,20 +59,20 @@ type Runtime interface {
 	ReleaseSessionShell(context.Context, protocol.ReleaseShellRequest) error
 	ReadShellCommand(context.Context, protocol.SessionKey, protocol.Shell) (string, error)
 	ReadRunTranscript(context.Context, protocol.SessionKey, string) ([]conversation.Block, error)
-	CreateSession(context.Context, string) (conversation.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.View, error)
-	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
-	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
-	ReviewRollback(context.Context, conversation.RollbackTarget) (conversation.RollbackSession, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
+	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
+	AcknowledgeEffects(context.Context, conversation.Session) error
+	UpdateSession(context.Context, conversation.UpdateSession) (protocol.Session, error)
+	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error)
+	ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error)
 	RollbackSession(conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration]
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	SettleDeletion(context.Context, string) (bool, error)
 	ReadInputDelivery(context.Context, protocol.GetInputRequest) (protocol.Delivery, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
-	CancelOpeningRun(context.Context, conversation.CancelRun, mutation.Command) (protocol.Cancellation, error)
+	CancelRun(context.Context, protocol.CancelRunRequest) (protocol.Cancellation, error)
+	CancelOpeningRun(context.Context, protocol.CancelRunRequest, mutation.Command) (protocol.Cancellation, error)
 	ListModels(context.Context) (models.Catalog, error)
 	ApprovalPolicy
 }

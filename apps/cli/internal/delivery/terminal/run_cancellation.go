@@ -20,29 +20,37 @@ const (
 	unconfirmedStartCancellationReason = "canceled while start delivery was unconfirmed"
 )
 
-func (r *runs) cancel() {
-	id := r.session.Info.ID
-	steering := r.preparingSteer()
-	if r.tasks.operations.Cancel(inputPreparationOperation) {
-		if prompt := r.queue.View(id).Sending; prompt != nil && !steering {
-			r.takeBack(prompt.ID)
+// Steers stay in the editor during preparation. A prompt has already
+// left it, so withdrawing the upload must also take the prompt back.
+func (r *runs) cancelPreparation() (bool, error) {
+	canceled := r.tasks.operations.Cancel(inputPreparationOperation)
+	if canceled && r.session.starting {
+		if prompt := r.queue.View(r.session.Info.ID).Sending; prompt != nil {
+			return true, r.takeBack(prompt.ID)
 		}
+	}
+	return canceled, nil
+}
+
+func (r *runs) cancel() {
+	if canceled, err := r.cancelPreparation(); canceled {
+		r.fail(err)
 		return
 	}
-	if r.stopping() || !r.session.busy() {
+	if r.session.missing || r.stopping() || !r.session.busy() {
 		return
 	}
 	if runID := r.cancelTarget(); runID != "" {
 		r.prompts.suspend()
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: "canceled by the terminal user"})
+		r.cancelRuntime(r.session.CancelRequest(runID, "canceled by the terminal user"))
 		return
 	}
-	start, err := r.queue.StageCancellation(id, r.runtime.NewCommand())
+	start, err := r.queue.StageCancellation(r.session.Info.ID, r.runtime.NewCommand())
 	if err != nil {
 		warnFailed(r.status, "stop the run", err)
 		return
 	}
-	r.dropStream()
+	r.tasks.operations.Cancel(startRunOperation)
 	r.status.active(statusStopping)
 	r.syncAnimation()
 	r.reconcileCanceledStart(start)
@@ -50,30 +58,39 @@ func (r *runs) cancel() {
 
 // withdrawStart finds out what became of a prompt that was sent without an
 // answer, and keeps it from starting later.
-func (r *runs) withdrawStart(start workbench.PendingStart, settle func(runworkflow.Admission, error)) {
-	r.tasks.session(pendingRunRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+func (r *runs) withdrawStart(start workbench.PendingStart) func(context.Context) (runworkflow.Admission, error) {
+	return retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
 		return runworkflow.WithdrawStart(ctx, r.runtime, start)
-	}), settle)
+	})
 }
 
 func (r *runs) reconcileCanceledStart(start workbench.PendingStart) {
-	r.withdrawStart(start, func(admitted runworkflow.Admission, err error) {
-		switch {
-		case err == nil && !admitted.Retired:
+	r.tasks.session(pendingRunRecoveryOperation.forTarget(r.session.Info.ID), r.withdrawStart(start), func(admitted runworkflow.Admission, err error) {
+		if err == nil && !admitted.Retired {
+			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: start.Prompt.ID}
 			r.startCancellation(r.openingCancellation(start, admitted.RootRunID))
-		case err == nil:
-			r.fail(r.forgetStart(start.Prompt.ID))
-		case errors.Is(err, mutation.ErrOutcomeUnknown):
-			r.fail(err)
-		default:
-			r.takeBack(start.Prompt.ID)
+			return
 		}
+		r.fail(r.finishWithdrawal(start.Prompt.ID, err))
 	})
+}
+
+// A deleted Session and a removed Run both leave nothing to stop.
+// Only a definitive refusal gives the user the prompt back.
+func (r *runs) finishWithdrawal(prompt authoring.PromptID, err error) error {
+	switch {
+	case err == nil:
+		return r.forgetStart(prompt)
+	case errors.Is(err, mutation.ErrOutcomeUnknown):
+		return err
+	default:
+		return r.takeBack(prompt)
+	}
 }
 
 // takeBack returns a prompt that was stopped before it became a Run. The
 // history keeps it when the composer is in use.
-func (r *runs) takeBack(prompt authoring.PromptID) {
+func (r *runs) takeBack(prompt authoring.PromptID) error {
 	returned, err := r.returnToComposer(prompt)
 	if err == nil && !returned {
 		err = r.retirePrompt(prompt)
@@ -84,14 +101,14 @@ func (r *runs) takeBack(prompt authoring.PromptID) {
 	r.syncQueue()
 	r.withdrawPrompt()
 	if err != nil {
-		r.fail(fmt.Errorf("take back the prompt: %w", err))
-		return
+		return fmt.Errorf("take back the prompt: %w", err)
 	}
 	r.drainQueue()
+	return nil
 }
 
 type pendingCancellation struct {
-	request conversation.CancelRun
+	request protocol.CancelRunRequest
 	// opening is the prompt that this terminal started the Run with.
 	opening authoring.PromptID
 	// original was recorded before anybody saw the Run.
@@ -100,13 +117,13 @@ type pendingCancellation struct {
 
 func (r *runs) openingCancellation(start workbench.PendingStart, runID string) pendingCancellation {
 	return pendingCancellation{
-		request:  conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: unconfirmedStartCancellationReason},
+		request:  r.session.CancelRequest(runID, unconfirmedStartCancellationReason),
 		opening:  start.Prompt.ID,
 		original: start.Cancellation,
 	}
 }
 
-func (r *runs) cancelRuntime(target conversation.CancelRun) {
+func (r *runs) cancelRuntime(target protocol.CancelRunRequest) {
 	pending := pendingCancellation{request: target}
 	if opening := r.execution.opening; opening != nil && opening.RunID == target.RunID {
 		pending.opening = opening.Prompt
@@ -119,8 +136,8 @@ func (r *runs) startCancellation(pending pendingCancellation) {
 	r.status.active(statusStopping)
 	r.tasks.application(cancelRunOperation, func(ctx context.Context) (protocol.Cancellation, error) {
 		return r.stopRun(ctx, pending)
-	}, func(receipt protocol.Cancellation, err error) {
-		r.handleRuntimeCancellation(&pending, receipt, err)
+	}, func(_ protocol.Cancellation, err error) {
+		r.handleRuntimeCancellation(&pending, err)
 	})
 }
 
@@ -148,14 +165,11 @@ func (r *runs) sendCancellation(ctx context.Context, pending pendingCancellation
 	return r.runtime.CancelOpeningRun(ctx, pending.request, *pending.original)
 }
 
-func (r *runs) handleRuntimeCancellation(
-	pending *pendingCancellation,
-	receipt protocol.Cancellation,
-	err error,
-) {
+func (r *runs) handleRuntimeCancellation(pending *pendingCancellation, err error) {
 	if r.link.terminalClosed() || r.execution.pendingCancel != pending || !r.releaseCancellation(pending) {
 		return
 	}
+	r.releaseObservedOpening()
 	current := r.session
 	active, observed := current.currentRun()
 	if observed && active.ID != pending.request.RunID {
@@ -166,7 +180,6 @@ func (r *runs) handleRuntimeCancellation(
 		r.drainQueue()
 		return
 	}
-	r.execution.opening = nil
 	if err != nil {
 		if current.waiting() {
 			r.awaitAnswers()
@@ -175,16 +188,7 @@ func (r *runs) handleRuntimeCancellation(
 		}
 		warnFailed(r.status, "stop the run", err)
 	}
-	// Only the Runtime's outcome ends observation, including when completion won
-	// the cancellation race. An opening without its first observation needs a
-	// fresh snapshot to attach to the stopping Run or discover its final outcome.
-	if receipt.Outcome != nil || !observed {
-		r.dropStream()
-	}
 	r.syncAnimation()
-	if !r.following() {
-		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
-	}
 }
 
 // A terminal observation also releases the local stop, even when its reply
@@ -194,25 +198,16 @@ func (r *runs) releaseCancellation(pending *pendingCancellation) bool {
 	if pending.request.SessionKey != r.session.Info.Key() {
 		return false
 	}
-	if err := r.retireCanceledRuntimeOwnership(pending.request.RunID, pending.opening); err != nil {
-		r.report(workbenchCancellationOwnership, err)
-		r.retryCanceledRuntimeOwnership(pending.request.RunID, pending.opening)
+	if pending.opening == "" {
+		return true
+	}
+	if err := r.retirePrompt(pending.opening); err != nil {
+		r.report(workbenchCanceledStart, err)
+		r.retryCanceledStart(pending.request.RunID, pending.opening)
 	} else {
-		r.report(workbenchCancellationOwnership, nil)
+		r.report(workbenchCanceledStart, nil)
 	}
 	return true
-}
-
-func (r *runs) retireCanceledRuntimeOwnership(runID string, opening authoring.PromptID) error {
-	id := r.session.Info.ID
-	var err error
-	if answers, found := r.workbench.PendingAnswers(id); found && answers.RunID == runID {
-		err = r.workbench.RetireAnswers(id, answers.ID)
-	}
-	if opening != "" {
-		err = errors.Join(err, r.retirePrompt(opening))
-	}
-	return err
 }
 
 // Closing the terminal leaves one attempt to stop what the user has stopped.

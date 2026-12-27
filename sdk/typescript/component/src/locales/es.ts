@@ -10,10 +10,29 @@ export const es: Record<string, string> = {
   "common.loading": "Cargando…",
   "common.outOfDate":
     "No se pudo actualizar. Lo que ves puede estar desactualizado.",
+  "common.kept.read":
+    "No se pueden leer los borradores de este dispositivo. Vuelve a intentarlo antes de editar.",
+  "common.kept.write":
+    "Los cambios solo se conservan en esta vista. Vuelve a intentarlo antes de cerrarla.",
+  "common.kept.clear":
+    "No se ha podido eliminar la copia local. Podría volver a aparecer al abrir la vista de nuevo.",
+  "common.kept.changed":
+    "Hay otra versión guardada en este dispositivo. Si cierras esta vista, perderás los cambios que has hecho aquí.",
   "common.failed": "No se pudo completar la operación.",
   "common.commandUnknown":
-    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
+    "Comprueba el resultado de la última acción antes de continuar.",
+  "common.checkFailed": "No se pudo comprobar el resultado.",
+  "common.resultMissing": "No se encontró ningún registro de la última acción.",
+  "common.stillWorking": "La última acción sigue en curso.",
+  "common.resultExpired": "El resultado de la última acción ha caducado.",
+  "common.resultUnavailable":
+    "Aún no se ha podido confirmar el resultado de la última acción.",
   "common.checkResult": "Comprobar el resultado",
+  "common.keepMine": "Conservar mis cambios",
+  "common.keepCurrent": "Conservar la versión actual",
+  "common.confirmChanged":
+    "Este elemento ha cambiado. Vuelve y revísalo antes de intentarlo de nuevo.",
+  "common.confirmRemoved": "Este elemento ya no existe.",
   "common.search": "Buscar",
   "common.noMatches": "Sin coincidencias",
   "common.clearSearch": "Borrar búsqueda",
@@ -21,6 +40,7 @@ export const es: Record<string, string> = {
   "common.filtersActive": "Filtros · {{n}} activos",
   "common.clearFilters": "Borrar filtros",
   "common.chooseFile": "Elegir un archivo…",
+  "common.integerRange": "Introduce un número entero entre {{min}} y {{max}}.",
   "common.removeFile": "Quitar archivo",
   "common.page": "Página {{page}}",
   "common.previousPage": "Página anterior",

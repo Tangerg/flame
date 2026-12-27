@@ -38,6 +38,12 @@ export const zh: Record<string, string> = {
   backToChanges: "返回改动列表",
   start: "开始会话",
   sessionFailed: "无法打开会话。",
+  sessionUnread: "无法读取会话",
+  sessionChanged: "这个工作树里已有新会话，刷新后即可查看。",
+  choose: "选择此工作树中的会话",
+  searchSessions: "搜索此工作树中的会话…",
+  emptySearch: "没有匹配的会话",
+  pinned: "已置顶",
   changes: "改动",
   destination: "将暂存到 {{repository}} 的 {{branch}} 分支。",
   destinationDetached: "将暂存到 {{repository}}，它当前没有检出分支。",
@@ -75,5 +81,6 @@ export const zh: Record<string, string> = {
   releaseInUse: "工作树仍在使用或有本地改动。请检查关联会话和文件后再试。",
   releaseMoved:
     "这个工作树有自己的提交，或目录已被移动。请先保存需要的内容，再用 Git 移除它。",
+  releaseChanged: "工作树有变化，请重新检查后再回收。",
   failed: "工作树操作失败。",
 };

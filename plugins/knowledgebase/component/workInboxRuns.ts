@@ -1,4 +1,8 @@
 import type { WorkbenchContext } from "@flame/component-sdk";
+import {
+  compareRuntimeInstants,
+  latestSessionOutcome,
+} from "@flame/runtime-client";
 import type { Outcome, Request } from "@flame/runtime-client/wire";
 
 export function runAttention(outcome?: Outcome) {
@@ -14,69 +18,107 @@ export function runAttention(outcome?: Outcome) {
 
 interface Issue {
   id: string;
+  sessionId: string;
   title: string;
   at: string;
   outcome: Outcome;
   state: NonNullable<ReturnType<typeof runAttention>>;
 }
 
+export interface InboxRuns {
+  requests: { request: Request; title: string | undefined }[];
+  issues: Issue[];
+  failures: unknown[];
+  stale: boolean;
+}
+
 export async function readWorkInboxRuns(
   runtime: Pick<WorkbenchContext["runtime"], "requests" | "sessions">,
   signal: AbortSignal,
-) {
+  previous?: InboxRuns,
+): Promise<InboxRuns> {
+  const unread = new Map<string, string | undefined>();
+  for (const { request, title } of previous?.requests ?? [])
+    unread.set(request.sessionId, title);
+  for (const { sessionId, title } of previous?.issues ?? [])
+    unread.set(sessionId, title);
   const issues: Issue[] = [];
-  const titles = new Map<string, string>();
+  const active = new Map<
+    string,
+    { title: string; root: string | undefined; openRequests: number }
+  >();
   const failures: unknown[] = [];
+  let stale = false;
   try {
-    await runtime.sessions
-      .list({}, signal)
-      .autoPagingEach(
-        ({
-          session,
+    await runtime.sessions.list({}, signal).autoPagingEach((card) => {
+      const { session, openRequests, activeRootId } = card;
+      unread.delete(session.id);
+      if (activeRootId || openRequests) {
+        active.set(session.id, {
+          title: session.title,
+          root: activeRootId,
           openRequests,
-          activeRootId,
-          lastRootId,
-          lastRootOutcome,
-        }) => {
-          // A child may be waiting even when its root has no requests of its own.
-          if (activeRootId || openRequests) {
-            titles.set(session.id, session.title);
-            return;
-          }
-          const state = runAttention(lastRootOutcome);
-          if (state && lastRootId && lastRootOutcome)
-            issues.push({
-              id: lastRootId,
-              title: session.title,
-              at: session.lastActivityAt,
-              outcome: lastRootOutcome,
-              state,
-            });
-        },
-      );
+        });
+        return;
+      }
+      const latest = latestSessionOutcome(card);
+      if (!latest) return;
+      const state = runAttention(latest.outcome);
+      if (state)
+        issues.push({
+          id: latest.runId,
+          sessionId: session.id,
+          title: session.title,
+          at: latest.activityAt,
+          outcome: latest.outcome,
+          state,
+        });
+    });
+    unread.clear();
   } catch (error) {
     signal.throwIfAborted();
     failures.push(error);
   }
-  const pending: Request[] = [];
-  if (titles.size || failures.length) {
+  const pending = new Map<string, Request>();
+  if (active.size || failures.length) {
     try {
       await runtime.requests
         .list(undefined, signal)
         .autoPagingEach((request) => {
-          pending.push(request);
+          pending.set(request.id, request);
         });
     } catch (error) {
       signal.throwIfAborted();
       failures.push(error);
+      for (const { request } of previous?.requests ?? []) {
+        const { id, sessionId, rootRunId, runId } = request;
+        if (pending.has(id)) continue;
+        const card = active.get(sessionId);
+        const possible =
+          card?.root === rootRunId &&
+          (runId !== rootRunId || card.openRequests > 0);
+        if (possible || unread.has(sessionId)) {
+          pending.set(id, request);
+          stale = true;
+        }
+      }
     }
   }
+  const requests = Array.from(pending.values(), (request) => ({
+    request,
+    title:
+      active.get(request.sessionId)?.title ?? unread.get(request.sessionId),
+  }));
+  for (const { request } of requests) unread.delete(request.sessionId);
+  for (const issue of previous?.issues ?? []) {
+    if (!unread.has(issue.sessionId)) continue;
+    issues.push(issue);
+    stale = true;
+  }
   return {
-    requests: pending.map((request) => ({
-      title: titles.get(request.sessionId),
-      request,
-    })),
-    issues: issues.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+    requests,
+    issues: issues.sort((a, b) => compareRuntimeInstants(b.at, a.at)),
     failures,
+    stale,
   };
 }

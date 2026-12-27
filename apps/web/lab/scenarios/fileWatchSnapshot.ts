@@ -59,7 +59,7 @@ export const VISUAL_FOLLOWED_SESSION: SessionCard = {
     isolated: false,
   },
   activity: "idle",
-  favorite: false,
+  preferences: { version: "visual-preferences", favorite: false },
   openRequests: 0,
   hasFailedChild: false,
 };
@@ -276,11 +276,14 @@ export class VisualFileWatch {
   #configure({ expectedRevision, trigger }: MethodInputs[typeof METHODS.configure]): Settings {
     const mishap = this.#mishap;
     this.#mishap = undefined;
-    if (mishap === "conflict")
+    if (mishap === "conflict") {
       this.#settings = {
         revision: Number(this.#settings.revision) + 1,
         trigger: { ...this.#rule, title: "Check the export schema" },
       };
+      this.#status = { phase: "watching", revision: this.#settings.revision };
+      this.changed();
+    }
     if (Number(expectedRevision) !== Number(this.#settings.revision))
       refuse("revision_conflict", "filewatch: configuration revision differs", METHODS.configure);
     if (trigger && !trigger.paths.every(cleanPath))

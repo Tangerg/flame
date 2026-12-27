@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -11,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -19,8 +21,6 @@ import (
 const (
 	animationInterval = 100 * time.Millisecond
 )
-
-var errStreamFollowerUnavailable = errors.New("stream follower ownership is unavailable")
 
 type activeDurationClock struct {
 	carried          time.Duration
@@ -48,30 +48,33 @@ type preparedStart struct {
 	attachments []protocol.InputBlock
 }
 
-// prepareStart waits for the Runtime, so a prompt written while it is away goes
-// out when it is back.
-func prepareStart(runtime Runtime, sessionID string, prompt authoring.Prompt) func(context.Context) (preparedStart, error) {
-	to := authoring.Destination{SessionID: sessionID}
-	if prompt.Opening != nil {
-		to = authoring.Destination{Opening: prompt.Opening}
-	}
+// Capture the destination before any attachment or workspace I/O. Another
+// client may have replaced the history by the time the command gets there.
+func prepareStart(runtime Runtime, session conversation.Session, prompt authoring.Prompt) func(context.Context) (preparedStart, error) {
 	return func(ctx context.Context) (preparedStart, error) {
-		target, err := retry.UntilReached(func(ctx context.Context) (protocol.StartTarget, error) {
-			return runtime.PrepareStart(ctx, to)
-		})(ctx)
+		var target protocol.StartTarget
+		var err error
+		if prompt.Opening == nil {
+			target, err = session.StartTarget()
+		} else {
+			target, err = retry.UntilReached(func(ctx context.Context) (protocol.StartTarget, error) {
+				return runtime.PrepareStart(ctx, authoring.Destination{Opening: prompt.Opening})
+			})(ctx)
+		}
 		if err != nil {
 			return preparedStart{}, err
 		}
-		attachments, err := retry.UntilReached(func(ctx context.Context) ([]protocol.InputBlock, error) {
-			return runtime.CaptureAttachments(ctx, prompt.Message)
-		})(ctx)
+		var attachments []protocol.InputBlock
+		if prompt.NeedsUpload() {
+			attachments, err = runtime.CaptureAttachments(ctx, prompt.Message, retry.Reconnect)
+		}
 		return preparedStart{target: target, attachments: attachments}, err
 	}
 }
 
 func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	if !r.tasks.sessionFence(inputPreparationOperation,
-		prepareStart(r.runtime, r.session.Info.ID, prompt),
+		prepareStart(r.runtime, r.session.Session(), prompt),
 		func(prepared preparedStart, err error) {
 			if err == nil {
 				err = r.startPreparedRun(prompt.ID, prepared)
@@ -83,7 +86,7 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	) {
 		return false
 	}
-	r.sessions.supersedeSessionRefresh()
+	r.session.starting = true
 	r.transcript().echoPrompt(prompt.Message)
 	r.transcript().Follow()
 	r.status.beginRun("starting")
@@ -91,35 +94,56 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 }
 
 func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStart) error {
-	if r.session.busy() {
-		return conversation.ErrSessionBusy
-	}
 	id := r.session.Info.ID
 	start, err := r.queue.StageStart(id, prompt, r.runtime.NewCommand(), prepared.target, prepared.attachments)
 	if err != nil {
 		return err
 	}
-	r.session.starting = true
 	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
-	r.followOpening(id, streamOpening{
-		send: func(ctx context.Context) (runworkflow.Admission, error) {
-			return runworkflow.Start(ctx, r.runtime, start)
-		},
-		accepted: func(admitted runworkflow.Admission) {
-			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: prompt}
-			r.closeStart(prompt)
-		},
-		retired: func() error { return r.forgetStart(prompt) },
-		rejected: func(failure error) error {
-			if errors.Is(failure, mutation.ErrOutcomeUnknown) {
-				return failure
+	if !r.tasks.session(startRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+		return runworkflow.Start(ctx, r.runtime, start)
+	}, func(admitted runworkflow.Admission, err error) {
+		switch {
+		case errors.Is(err, mutation.ErrOutcomeUnknown):
+			r.fail(err)
+		case err != nil:
+			r.keepUnsent(prompt, err)
+			if overtaken(err) && r.session.Info.Current.Start.Condition != prepared.target.Condition {
+				// The competing turn may have finished before this refusal arrived.
+				r.drainQueue()
 			}
-			r.keepUnsent(prompt, failure)
-			return nil
-		},
-	})
+		case admitted.Retired:
+			r.fail(r.forgetStart(prompt))
+		default:
+			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: prompt}
+			if r.closeStart(prompt) && !r.session.busy() {
+				// The watch may have already delivered the final outcome.
+				r.drainQueue()
+			}
+		}
+	}) {
+		return startRunOperation.busy()
+	}
+	r.syncAnimation()
 	return nil
+}
+
+// Either the receipt or the watch can arrive first. A matching Run replaces
+// the local echo, but only the receipt retires the prompt in the workbench.
+func (r *runs) openingVisible(view conversation.View) bool {
+	if receipt := r.execution.opening; receipt != nil {
+		_, seen := view.RunByID(receipt.RunID)
+		return seen
+	}
+	start, sent := r.queue.PendingStart(view.Info.ID)
+	if !sent {
+		return false
+	}
+	digest := identity.OpeningKeyDigest(string(start.ID))
+	return slices.ContainsFunc(view.Items.Runs, func(run protocol.Run) bool {
+		return run.OpeningKeyDigest == digest
+	})
 }
 
 // overtaken reports that another client was faster.
@@ -141,7 +165,6 @@ func (r *runs) keepUnsent(prompt authoring.PromptID, failure error) {
 	if waits {
 		// It goes out after what the other client has started.
 		r.execution.queue.called = prompt
-		r.session.invalidate()
 	}
 	r.withdrawPrompt()
 	if err != nil {
@@ -175,17 +198,13 @@ func (r *runs) returnToComposer(prompt authoring.PromptID) (bool, error) {
 
 // withdrawPrompt takes a prompt that did not become a Run off the page.
 func (r *runs) withdrawPrompt() {
-	r.session.starting = false
-	if r.transcript().echoed {
+	if r.session.starting {
+		r.session.starting = false
 		r.sessions.presentRecorded()
 		r.status.Reset()
-		r.settleCurrentRunStatus()
+		r.resumeRestored()
 	}
 	r.syncAnimation()
-	// A change that came in the meantime waited for the Run.
-	if r.session.freshness == sessionStale {
-		r.sessions.refreshInvalidatedSession(refreshAfterChange)
-	}
 }
 
 // forgetStart drops a prompt whose Run has been removed since.
@@ -193,24 +212,8 @@ func (r *runs) forgetStart(prompt authoring.PromptID) error {
 	if err := r.retirePrompt(prompt); err != nil {
 		return err
 	}
-	r.session.invalidate()
 	r.withdrawPrompt()
 	return nil
-}
-
-// streamOpening is a command that a Run goes on from.
-type streamOpening struct {
-	send     func(context.Context) (runworkflow.Admission, error)
-	accepted func(runworkflow.Admission)
-	// retired takes a Run that has been removed since.
-	retired  func() error
-	rejected func(error) error
-}
-
-func (r *runs) followOpening(sessionID string, opening streamOpening) {
-	r.startFollowing(func(ctx context.Context, lease *operationLease) {
-		streamFollower{runs: r, ctx: ctx, lease: lease, sessionID: sessionID}.open(opening)
-	})
 }
 
 func (r *runs) showRunProgress(active protocol.Run) {
@@ -223,15 +226,11 @@ func (r *runs) showRunProgress(active protocol.Run) {
 
 func (r *runs) settleObservedRun() {
 	r.link.refreshOpenTimeline()
-	if r.session.freshness == sessionStale {
-		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
+	if r.session.busy() || r.session.outcome().Kind == "" {
 		return
 	}
-	if r.session.busy() || r.session.outcome().Kind == "" || r.steering.undecided() {
+	if r.workbench.HasSteers(r.session.Info.ID) {
 		return
-	}
-	if pending := r.execution.pendingCancel; pending != nil && pending.request.RunID == r.session.runID() {
-		r.releaseCancellation(pending)
 	}
 	if !r.queue.Sending(r.session.Info.ID) {
 		r.execution.opening = nil
@@ -262,9 +261,6 @@ func (r *runs) fail(err error) {
 		return
 	}
 	r.prompts.dismiss()
-	if r.execution.opening == nil {
-		r.session.starting = false
-	}
 	r.transcript().rejectLivePresentation()
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
 	blocked := r.runAdmissionBlocked()
@@ -273,21 +269,8 @@ func (r *runs) fail(err error) {
 	r.link.raiseAttention(failureAttention())
 }
 
-func (r *runs) dropStream() {
-	r.tasks.operations.Cancel(streamOperation)
-}
-
-func (r *runs) startFollowing(work func(context.Context, *operationLease)) {
-	r.sessions.supersedeSessionRefresh()
-	if r.tasks.operations.GoSession(streamOperation, work) {
-		r.syncAnimation()
-		return
-	}
-	r.fail(errStreamFollowerUnavailable)
-}
-
 func (r *runs) syncAnimation() {
-	running := r.session.running() && r.following()
+	running := r.session.running()
 	switch {
 	case running && r.execution.stopClock == nil:
 		r.execution.stopClock = r.every(animationInterval, func() {

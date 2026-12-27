@@ -1,21 +1,20 @@
+import type { ObservedSession } from "@/features/agent/public/sessionView";
 import {
   type AgentSessionChildFailure,
+  type AgentSessionSummary,
   type SessionListEntry,
 } from "@/features/agent/public/session";
 
-export interface WorkSession extends SessionListEntry {
-  version: string;
-  historyId: string;
+export interface WorkSession extends SessionListEntry, ObservedSession {
   lastRootId?: string;
   title: string;
   unreadOutcome?: { runId: string; kind: "result" | "failure" };
   childFailures?: readonly AgentSessionChildFailure[];
   pendingReviews?: number;
-  favorite: boolean;
-  projectId?: string;
+  preferences: AgentSessionSummary["preferences"];
   projectName?: string;
-  workspaceId?: string;
-  workspacePath: string;
+  worktreeName?: string;
+  workspace: AgentSessionSummary["workspace"];
   time: string;
 }
 

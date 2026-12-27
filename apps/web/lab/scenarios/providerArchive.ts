@@ -15,10 +15,14 @@ import type {
 } from "@flame/runtime-client/wire";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
-// What the first command meets: a provider changed elsewhere, or a connection that
-// closes before the answer. The others are about the directory itself: a catalog
-// that cannot be read, nothing set up yet, and no plugin that offers any.
-const VISUAL_PROVIDER_STATES = ["changed", "lost", "unread", "none", "empty"] as const;
+const VISUAL_PROVIDER_STATES = [
+  "changed",
+  "lost",
+  "superseded",
+  "unread",
+  "none",
+  "empty",
+] as const;
 export type VisualProviderState = (typeof VISUAL_PROVIDER_STATES)[number];
 
 export const isVisualProviderState = (value: string | null): value is VisualProviderState =>
@@ -224,33 +228,39 @@ export class VisualProviders {
   }
 
   async test({ provider: id, version }: TestProviderRequest): Promise<Probe> {
-    const { baseUrl, configured, enabled } = this.#exact(id, version);
     await new Promise((resolve) => setTimeout(resolve, 900));
-    const isReached = !baseUrl || !new URL(baseUrl).hostname.endsWith(".invalid");
-    return {
-      state:
-        !configured || !enabled
-          ? "notConfigured"
-          : this.#rejecting.has(id)
-            ? "invalidCredentials"
-            : isReached
-              ? "reachable"
-              : "failed",
-    };
+    return this.#command<Probe>(() => {
+      const { baseUrl, configured, enabled } = this.#exact(id, version);
+      const isReached = !baseUrl || !new URL(baseUrl).hostname.endsWith(".invalid");
+      return {
+        state:
+          !configured || !enabled
+            ? "notConfigured"
+            : this.#rejecting.has(id)
+              ? "invalidCredentials"
+              : isReached
+                ? "reachable"
+                : "failed",
+      };
+    });
   }
 
   #command<T>(run: () => T): T {
     const mishap = this.#state;
     this.#state = undefined;
-    if (mishap === "changed")
-      this.#providers = this.#providers.map((other) => ({ ...other, version: following(other) }));
+    if (mishap === "changed") this.#advance();
     try {
       const value = run();
-      if (mishap === "lost") throw new VisualLostReply(value);
+      if (mishap === "superseded") this.#advance();
+      if (mishap === "lost" || mishap === "superseded") throw new VisualLostReply(value);
       return value;
     } finally {
       this.changed();
     }
+  }
+
+  #advance() {
+    this.#providers = this.#providers.map((other) => ({ ...other, version: following(other) }));
   }
 
   #exact(id: string, version: string): Provider {

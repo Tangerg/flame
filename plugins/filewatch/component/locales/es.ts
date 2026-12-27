@@ -37,8 +37,6 @@ export const es = {
     "La regla se elimina y los cambios posteriores se ignoran. El trabajo ya iniciado continúa y su registro se conserva.",
   "conflict.edit":
     "Esta regla cambió mientras la editabas. Si vuelves a guardar, se reemplaza ese cambio.",
-  "conflict.stop":
-    "Esta regla cambió desde que la abriste. Confirma otra vez para detenerla de todos modos.",
   "conflict.rule":
     "La regla cambió entretanto. Ya se muestra la versión más reciente.",
   "said.saved": "Guardado.",

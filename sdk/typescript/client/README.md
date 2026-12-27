@@ -66,6 +66,14 @@ and principal that returned it.
   Identical topic requests can share a connection. Subscribe before reading
   the catalog. Refresh affected projections on invalidation, resync and
   reconnect. Abort or return the iterator to unsubscribe.
+- `sessions.list` returns the favorite flag and its version in `card.preferences`.
+  Pass that version to `sessions.setFavorite` when the user acts on the card.
+  Use `latestSessionOutcome(card)` to report the last root Run that finished in
+  this Session. It returns nothing while work is active or when the only results
+  belong to history copied into the Session.
+- Use the displayed Session's ID and history ID for `history.preview`. For a fork
+  that depends on the current source settings, also pass `card.session.version`
+  as `sourceVersion`. Pass that review to `history.fork`.
 - `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
   and its changes as `events`. `applySessionChange(view, event.change)` returns
   the next view and `withEarlierHistory(view, page)` adds an earlier page of
@@ -167,6 +175,25 @@ lists after reservations and settlements.
 | Response feedback                           | After reopening the same component and session, pass the original key and request to `feedback.retry(key, request)`. The journal must still hold this exact command.                                                                                                                                                     |
 | Task handoff or release                     | Use `retry()` on the entry in `tasks.pendingCommands()` to send its captured task and any approved digest.                                                                                                                                                                                                               |
 | Installed plugin                            | Check `plugins.commands()`. Only a recoverable entry offers `recover()` and `retire()`. Recovery uses the original route and receipt. Retirement requires confirmation of non-dispatch.                                                                                                                                  |
+
+Pass the displayed Run's cancel condition to `runs.cancel`. On reconnect to
+the same store, retry the original command with `handle.retry()`. A replacement
+client can use `runtime.retryCommand` with the same request and pending identity.
+A retry checks for an existing receipt before sending anything again.
+If the command was accepted but its Run was removed, the retry settles
+with `RunHistoryRemovedError` and leaves no pending Stop.
+
+A watch may publish a Start before its reply. Compare a Run's
+`openingKeyDigest` with `await openingKeyDigest(command.idempotencyKey)`
+to keep the pending message on the row of its `openingItemId`. Use this match
+only for display. Wait for the command result or recover its receipt before
+acknowledging it.
+
+For a recorded Run command, `observation.admission` names the original
+Session, Run and optional user Item. Its status is `retired` when Runtime
+accepted the command and its history was later removed. A retry that needs
+the original result then raises `RunHistoryRemovedError` with that admission
+and receipt. Never send it again or attach it to a replacement Run.
 
 Use `plugins.call` for a query and `plugins.invoke` for a command. Both
 accept the captured source, operation, target and input in one request.

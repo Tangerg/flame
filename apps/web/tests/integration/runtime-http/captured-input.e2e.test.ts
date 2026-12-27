@@ -170,6 +170,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
             body.blocks.some((block) => block.kind === "text" && block.text === instruction),
         );
         expect(applied).toHaveLength(1);
+        await expect(
+          within(result.answered, "the original Steer receipt after retirement"),
+        ).resolves.toEqual({
+          status: "accepted",
+          sessionId,
+          runId: started.runId,
+          userItemId: applied[0]!.id,
+        });
+        expect(view.getCurrentView().messages.some((msg) => msg.steer?.delivery)).toBe(false);
         expect(receipt).toMatchObject({
           state: "accepted",
           decision: {
@@ -336,6 +345,14 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
   }, 30_000);
 
   it("recovers the same assistant followup with its exact payload after remount", async () => {
+    await recoverFollowup("check");
+  }, 30000);
+
+  it("confirms the same assistant followup in the background after reconnecting", async () => {
+    await recoverFollowup("reconnect");
+  }, 30000);
+
+  async function recoverFollowup(path: "check" | "reconnect") {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const seed = await fixture.client.runs.start({
@@ -412,16 +429,34 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       await expect(
         Promise.resolve().then(() => current.submit({ action: "duplicate", payloadJSON })),
       ).rejects.toThrow();
-      offline = false;
       const transitions: string[] = [];
-      const unsubscribe = current.subscribe(() =>
-        transitions.push(current.pending()?.status ?? "settled"),
+      const unsubscribe = current.subscribe((resolution) =>
+        transitions.push(resolution?.status ?? current.pending()?.status ?? "settled"),
       );
-      const result = await pending.recover();
+      const unresolved = await pending.recover();
+      expect(unresolved).toMatchObject({
+        status: "unknown",
+        idempotencyKey: original.idempotencyKey,
+      });
+      const retry = current.pending();
+      if (retry?.status !== "unknown")
+        throw new Error("lost the unanswered followup after checking");
+      expect(retry.idempotencyKey).toBe(original.idempotencyKey);
+      offline = false;
+      const result =
+        path === "check"
+          ? await retry.recover()
+          : await web.agent.sessionDependencies().runOpenings.resume()[0]?.opening;
       unsubscribe();
-      expect(transitions).toEqual(["observing", "settled"]);
+      expect(transitions).toEqual(
+        path === "check"
+          ? ["observing", "unknown", "observing", "settled"]
+          : ["observing", "unknown", "accepted"],
+      );
+      expect(current.pending()).toBeUndefined();
       expect(dispatched).toEqual([original.idempotencyKey]);
-      if (result.status !== "accepted") throw new Error("the followup was not accepted");
+      if (result?.status !== "accepted" || !result.userItemId)
+        throw new Error("the followup was not accepted");
       await awaitRun(fixture.client, {
         sessionId,
         historyId: seed.historyId,
@@ -461,7 +496,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       await client.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
-  }, 30000);
+  }
 
   it("keeps a new pending tool action when a previously recovered handle is invoked", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

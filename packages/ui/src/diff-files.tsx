@@ -3,6 +3,7 @@ import {
   Fragment,
   useImperativeHandle,
   useRef,
+  type ReactElement,
   type ReactNode,
   type Ref,
 } from "react";
@@ -184,6 +185,49 @@ export function diffFileRow(
   ).find((row) => row.dataset.diffFile === path);
 }
 
+/** Reveal a shortened path on hover or keyboard focus, including both sides of a move. */
+export function DiffFileTooltip({
+  file,
+  shortened,
+  children,
+}: {
+  file: Pick<DiffFileSummary, "path" | "previous">;
+  shortened?: boolean;
+  children: ReactElement;
+}) {
+  const { path, previous } = file;
+  const sameFolder =
+    previous && parentDirectory(previous.path) === parentDirectory(path);
+  return (
+    <Tooltip
+      canOpen={(button) =>
+        Boolean(previous) ||
+        Boolean(shortened) ||
+        [...button.querySelectorAll<HTMLElement>("[data-diff-path-part]")].some(
+          (part) => part.scrollWidth > part.clientWidth,
+        )
+      }
+    >
+      {children}
+      <Tooltip.Content placement="top start">
+        <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
+          <DiffFilePath path={path} />
+          {previous && (
+            <PreviousPath
+              label={previous.label}
+              path={
+                sameFolder
+                  ? previous.path.slice(directoryEnd(previous.path))
+                  : previous.path
+              }
+            />
+          )}
+        </span>
+      </Tooltip.Content>
+    </Tooltip>
+  );
+}
+
 function DiffFileListRow({
   file,
   directory,
@@ -196,14 +240,9 @@ function DiffFileListRow({
   const parent = parentDirectory(file.path);
   const counted = countsLines(file);
   return (
-    <Tooltip
-      canOpen={(button) =>
-        Boolean(file.previous) ||
-        Boolean(parent && directory !== parent) ||
-        [...button.querySelectorAll<HTMLElement>("[data-diff-path-part]")].some(
-          (part) => part.scrollWidth > part.clientWidth,
-        )
-      }
+    <DiffFileTooltip
+      file={file}
+      shortened={Boolean(parent && directory !== parent)}
     >
       <RecordButton
         data-diff-file={file.path}
@@ -248,13 +287,7 @@ function DiffFileListRow({
           </span>
         )}
       </RecordButton>
-      <Tooltip.Content placement="top start">
-        <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
-          <DiffFilePath path={file.path} />
-          {file.previous && <PreviousPath {...file.previous} />}
-        </span>
-      </Tooltip.Content>
-    </Tooltip>
+    </DiffFileTooltip>
   );
 }
 

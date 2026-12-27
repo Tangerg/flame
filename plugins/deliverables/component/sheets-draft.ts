@@ -13,7 +13,10 @@ export function splitCellId(id: string) {
   return { sheet: id.slice(0, separator), ref: id.slice(separator + 1) };
 }
 
-function cellOf(layout: WorkbookLayout, id: string): SheetCellView | undefined {
+export function cellOf(
+  layout: WorkbookLayout,
+  id: string,
+): SheetCellView | undefined {
   const { sheet, ref } = splitCellId(id);
   return layout.sheets
     .find((entry) => entry.id === sheet)
@@ -103,21 +106,13 @@ export function reconcile(
     const current = cellOf(head, operation.id);
     const expect = current?.expect ?? "";
     if (same(current ? current.input : blank, operation.value))
-      return { operation, status: "applied", rebased: operation };
+      return { operation, status: "applied" };
     if (expect === operation.expect)
       return { operation, status: "clean", rebased: operation };
     return {
       operation,
       status: "conflict",
-      rebased: operation,
-      current: { expect, input: current?.input },
+      rebased: { ...operation, expect },
     };
   });
-}
-
-export function withCurrent(
-  operation: CellOperation,
-  current: unknown,
-): CellOperation {
-  return { ...operation, expect: (current as { expect: string }).expect };
 }

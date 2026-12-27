@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { compareJSONNumbers } from "@frame/sdk/json";
 import {
   bindOperations,
   contributionTopic,
@@ -53,9 +54,9 @@ export type Task = { revision: Settings["revision"] } & (
 );
 
 interface Problem {
-  text: string;
-  /** The command may have taken effect. */
-  unknown?: boolean;
+  text?: string;
+  lookupError?: unknown;
+  conflict?: boolean;
 }
 
 const REVISION_CONFLICT = "revision_conflict";
@@ -140,35 +141,53 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
   );
 
   const adopt = (settings: Settings) =>
-    reading.adopt((current) => current && { ...current, settings });
+    reading.adopt((current) =>
+      current &&
+      compareJSONNumbers(current.settings.revision, settings.revision) < 0
+        ? { ...current, settings }
+        : current,
+    );
 
-  // The dialog keeps what was typed and moves to the rule it conflicted with, so
-  // confirming it again is a decision about that rule.
-  async function adoptLatest() {
+  async function updateEditor() {
     const latest = await operations.query(METHODS.get, {});
+    if (context.signal.aborted || task?.kind !== "edit") return;
     adopt(latest);
-    setTask((current) => current && { ...current, revision: latest.revision });
-    setProblem({ text: t(`conflict.${task?.kind ?? "rule"}`) });
+    setTask((current) =>
+      current === task ? { ...task, revision: latest.revision } : current,
+    );
+    setProblem({ text: t("conflict.edit") });
   }
 
   async function send(execute: () => Promise<Settings>) {
-    setProblem(undefined);
+    if (!unconfirmed) setProblem(undefined);
     setSaid(undefined);
     try {
       const settings = await execute();
       if (context.signal.aborted) return;
-      adopt(settings);
+      if (unconfirmed) reading.reload();
+      else adopt(settings);
       setTask(undefined);
       setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
     } catch (error) {
-      setProblem({
-        text: failureText(error, t),
-        unknown: mutationSettlementIsUnknown(error),
-      });
-      if (error instanceof OperationFailure && error.code === REVISION_CONFLICT)
-        await adoptLatest().catch((cause) =>
-          setProblem({ text: failureText(cause, t) }),
-        );
+      if (mutationSettlementIsUnknown(error)) {
+        setProblem({ lookupError: error });
+        return;
+      }
+      if (
+        error instanceof OperationFailure &&
+        error.code === REVISION_CONFLICT
+      ) {
+        if (task?.kind === "edit")
+          await updateEditor().catch((cause) =>
+            setProblem({ text: failureText(cause, t) }),
+          );
+        else {
+          setProblem({ text: t("conflict.rule"), conflict: true });
+          reading.reload();
+        }
+        return;
+      }
+      setProblem({ text: failureText(error, t) });
     }
   }
 
@@ -176,12 +195,13 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     operations,
     reading,
     task,
-    // A result that was unknown here may have been checked elsewhere.
-    problem: problem?.unknown && !unanswered ? undefined : problem?.text,
+    problem: problem?.text,
+    conflict: problem?.conflict,
+    lookupError: problem?.lookupError,
     said,
     /** No other command can be sent yet. */
-    busy: command !== undefined,
-    running: command?.state === "active",
+    busy: command !== undefined || checking,
+    running: command?.state === "active" && !checking,
     /** The last command's result is unknown; it has to be checked before the next. */
     unanswered,
     checking,
@@ -198,7 +218,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
         operations.command(METHODS.configure, { expectedRevision, trigger }),
       ),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       setChecking(true);
       await send(() => unconfirmed.recover());
       setChecking(false);

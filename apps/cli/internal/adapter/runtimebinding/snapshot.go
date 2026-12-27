@@ -6,6 +6,7 @@ import (
 	"maps"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -62,29 +63,20 @@ func (r *Connection) openView(ctx context.Context, id string, source *protocol.S
 	if source == nil || source.Info.ID != id {
 		return conversation.View{}, runtimeContractViolation("invalid snapshot for %q", id)
 	}
-	return r.bindView(ctx, *source, conversation.View{}, nil)
-}
-
-// The SDK owns membership and order. Reuse resolved bodies and attachments
-// only for items the Runtime left unchanged.
-func (r *Connection) bindView(ctx context.Context, source protocol.SessionView, previous conversation.View, revised []protocol.Item) (conversation.View, error) {
-	view := conversation.View{SessionView: source, Workspace: previous.Workspace}
-	if view.Workspace.ID != source.Info.WorkspaceID {
-		bound, err := r.sessionWorkspace(ctx, source.Info.WorkspaceID)
-		if err != nil {
-			return conversation.View{}, err
-		}
-		view.Workspace = bound
-	}
-	key := source.Info.Key()
-	view.Blocks = make(map[string]conversation.Block, len(source.Items.Data))
-	maps.Copy(view.Blocks, previous.Blocks)
-	for _, item := range revised {
-		delete(view.Blocks, item.ID)
-	}
-	if err := r.bindItems(ctx, key, source.Items, view.Blocks); err != nil {
+	bound, err := r.sessionWorkspace(ctx, source.Info.WorkspaceID)
+	if err != nil {
 		return conversation.View{}, err
 	}
+	blocks := make(map[string]conversation.Block, len(source.Items.Data))
+	if err := r.bindItems(ctx, source.Info.Key(), source.Items, blocks); err != nil {
+		return conversation.View{}, err
+	}
+	return projectView(*source, bound, blocks)
+}
+
+func projectView(source protocol.SessionView, bound workspace.Workspace, blocks map[string]conversation.Block) (conversation.View, error) {
+	view := conversation.View{SessionView: source, Workspace: bound, Blocks: blocks}
+	key := source.Info.Key()
 	for _, request := range source.Requests {
 		if request.SessionKey != key {
 			return conversation.View{}, runtimeContractViolation("request %s belongs to another session history", request.ID)
@@ -107,9 +99,6 @@ func (r *Connection) bindItems(ctx context.Context, key protocol.SessionKey, pag
 	for i, item := range page.Data {
 		if item.SessionKey != key {
 			return runtimeContractViolation("item %s belongs to another session history", item.ID)
-		}
-		if _, known := blocks[item.ID]; known {
-			continue
 		}
 		if err := r.resolveItemBody(ctx, &page.Data[i]); err != nil {
 			return err
@@ -135,45 +124,58 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 		cancel()
 		return conversation.Observation{}, err
 	}
-	return conversation.Observation{Snapshot: view, Updates: func(yield func(conversation.SessionUpdate, error) bool) {
+	bound := view.Workspace
+	return conversation.Observation{Snapshot: view, Updates: func(yield func(conversation.SessionEvent, error) bool) {
 		defer cancel()
 		for event, err := range events {
 			if err != nil {
-				yield(conversation.SessionUpdate{}, classifyError(err))
+				yield(conversation.SessionEvent{}, classifyError(err))
 				return
 			}
-			update, err := r.follow(streamCtx, view, event)
+			update, err := r.follow(streamCtx, &bound, event)
 			if !yield(update, err) || err != nil {
 				return
-			}
-			if update.Snapshot != nil {
-				view = *update.Snapshot
 			}
 		}
 	}}, nil
 }
 
-func (r *Connection) follow(ctx context.Context, view conversation.View, event protocol.SessionEvent) (conversation.SessionUpdate, error) {
+func (r *Connection) follow(ctx context.Context, bound *workspace.Workspace, event protocol.SessionEvent) (conversation.SessionEvent, error) {
 	switch {
 	case event.Preview != nil:
-		return conversation.SessionUpdate{Preview: event.Preview}, nil
+		return conversation.SessionEvent{Preview: event.Preview}, nil
 	case event.PreviewEnd != nil:
-		return conversation.SessionUpdate{PreviewEnd: event.PreviewEnd}, nil
+		return conversation.SessionEvent{PreviewEnd: event.PreviewEnd}, nil
 	case event.Change != nil:
-		source, err := view.Apply(*event.Change)
-		if err != nil {
-			return conversation.SessionUpdate{}, runtimeContractViolation("invalid session change")
+		change := *event.Change
+		if bound.ID != change.Info.WorkspaceID {
+			updated, err := r.sessionWorkspace(ctx, change.Info.WorkspaceID)
+			if err != nil {
+				return conversation.SessionEvent{}, err
+			}
+			*bound = updated
 		}
-		next, err := r.bindView(ctx, source, view, event.Change.Items)
-		if err != nil {
-			return conversation.SessionUpdate{}, err
+		page := protocol.ItemPage{Page: protocol.Page[protocol.Item]{Data: change.Items}, Runs: change.Runs}
+		blocks := make(map[string]conversation.Block, len(change.Items))
+		if err := r.bindItems(ctx, change.Info.Key(), page, blocks); err != nil {
+			return conversation.SessionEvent{}, err
 		}
-		return conversation.SessionUpdate{Snapshot: &next}, nil
+		resolved := *bound
+		return conversation.SessionEvent{Change: func(view conversation.View) (conversation.View, error) {
+			source, err := view.SessionView.Apply(change)
+			if err != nil {
+				return conversation.View{}, runtimeContractViolation("invalid session change")
+			}
+			all := make(map[string]conversation.Block, len(source.Items.Data))
+			maps.Copy(all, view.Blocks)
+			maps.Copy(all, blocks)
+			return projectView(source, resolved, all)
+		}}, nil
 	case event.Reset == nil:
-		return conversation.SessionUpdate{}, runtimeContractViolation("empty session notification")
+		return conversation.SessionEvent{}, runtimeContractViolation("empty session notification")
 	case event.Reset.Reason == protocol.ResetHistoryChanged:
-		return conversation.SessionUpdate{}, conversation.ErrDisconnected
+		return conversation.SessionEvent{}, conversation.ErrDisconnected
 	default:
-		return conversation.SessionUpdate{}, fmt.Errorf("%w: %s", conversation.ErrNotFound, event.Reset.Reason)
+		return conversation.SessionEvent{}, fmt.Errorf("%w: %s", conversation.ErrNotFound, event.Reset.Reason)
 	}
 }

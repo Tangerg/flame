@@ -8,8 +8,23 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
+
+type heldSessionPreview struct {
+	*runtimebinding.Connection
+	destinationID string
+	read          heldSessionRead
+}
+
+func (r *heldSessionPreview) GetSession(ctx context.Context, id string) (conversation.View, error) {
+	snapshot, err := r.Connection.GetSession(ctx, id)
+	if err == nil && id == r.destinationID {
+		err = r.read.wait(ctx)
+	}
+	return snapshot, err
+}
 
 func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
@@ -26,7 +41,7 @@ func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	release := make(chan struct{})
-	host := openSessionNavigationTerminal(t, &heldSessionActivation{
+	host := openSessionNavigationTerminal(t, &heldSessionPreview{
 		Connection: connection, destinationID: target.ID, read: heldSessionRead{release: release},
 	}, source)
 	invokeTerminalAction(t, host, "/sessions")
@@ -65,7 +80,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	create := func(title string) conversation.Session {
+	create := func(title string) protocol.Session {
 		t.Helper()
 		created, err := connection.CreateSession(ctx, "")
 		if err != nil {
@@ -137,6 +152,66 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	host.Shows(t, "Flame  "+older.Title)
 }
 
+func TestFavoriteUsesTheVersionShownInTheCatalog(t *testing.T) {
+	connection, source := openSessionNavigationRuntime(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	created, err := connection.CreateSession(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const title = "Displayed session"
+	target, err := connection.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: created.ID, Version: created.Version, Title: new(title),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := make(chan context.Context, 1)
+	release := make(chan struct{})
+	defer close(release)
+	const incoming = "Renamed elsewhere"
+	host := openSessionNavigationTerminal(t, &heldSessionCatalog{
+		Connection: connection, title: incoming, captured: captured, release: release, favorited: make(chan string, 1),
+	}, source)
+	invokeTerminalAction(t, host, "/sessions")
+	host.Shows(t, "search sessions")
+	if !host.Type("a:" + title) {
+		t.Fatal("terminal refused to filter sessions")
+	}
+	host.Shows(t, "❯ ○ "+title)
+
+	// Hold catalog refreshes while a second client pins and unpins the same row.
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: target.ID, Version: target.Version, Title: new(incoming),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	awaitSessionRead(t, ctx, captured, "renamed Session")
+	info, err := connection.ReadSessionInfo(ctx, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := info.Preferences
+	for _, pin := range []bool{true, false} {
+		current, err = connection.SetFavorite(ctx, protocol.SetFavoriteRequest{
+			SessionID: target.ID, Preferences: protocol.Preferences{Version: current.Version, Favorite: pin},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	host.Shows(t, "❯ ○ "+title)
+	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Alt}) {
+		t.Fatal("terminal refused to favorite the selected Session")
+	}
+	host.Shows(t, "could not change the favorite")
+	saved, err := connection.ReadSessionInfo(ctx, target.ID)
+	if err != nil || saved.Preferences != current {
+		t.Fatalf("superseded favorite changed preferences: %+v, want %+v, err %v", saved.Preferences, current, err)
+	}
+}
+
 type heldSessionCatalog struct {
 	*runtimebinding.Connection
 	title     string
@@ -145,12 +220,12 @@ type heldSessionCatalog struct {
 	favorited chan<- string
 }
 
-func (r *heldSessionCatalog) SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error) {
-	session, err := r.Connection.SetFavorite(ctx, sessionID, version, favorite)
-	if err == nil && session.Favorite {
-		r.favorited <- session.ID
+func (r *heldSessionCatalog) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
+	saved, err := r.Connection.SetFavorite(ctx, request)
+	if err == nil && saved.Favorite {
+		r.favorited <- request.SessionID
 	}
-	return session, err
+	return saved, err
 }
 
 func (r *heldSessionCatalog) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {

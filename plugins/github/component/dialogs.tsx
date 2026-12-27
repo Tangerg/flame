@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import type { Translate } from "@flame/component-sdk";
+import {
+  CommandStatus,
+  KeptStateNotice,
+  type Translate,
+} from "@flame/component-sdk";
 import { isErrorType } from "@flame/runtime-client";
 import {
   FormDialog,
@@ -8,16 +12,15 @@ import {
   Input,
   Markdown,
   Notice,
-  NumberField,
+  QuantityField,
   SegmentedControl,
   TextArea,
   TextEditorDialog,
   type FormDialogProps,
 } from "@flame/ui";
-import { CommandNotice } from "./commandNotice";
 import type { Change, Disposition, Finding, Version, Work } from "./operations";
 import { shortCommit } from "./references";
-import { refusalCode } from "./refusals";
+import { refusalCode, refusalText } from "./refusals";
 import type { Command } from "./useCommand";
 import type { Publication } from "./usePublication";
 import type { ReviewState } from "./useReview";
@@ -41,7 +44,7 @@ interface DialogProps {
 
 const running = ({ command, finalFocus, onClose, t }: DialogProps) => ({
   open: true,
-  feedback: <CommandNotice command={command} t={t} />,
+  feedback: <CommandStatus command={command} explain={refusalText} t={t} />,
   cancelLabel: t("common.cancel"),
   isPending: command.running,
   disabled: command.busy,
@@ -87,18 +90,16 @@ function FindingDialog({
         />
       </FormField>
       <FormRow>
-        <FormField
+        <QuantityField
           label={t("finding.line")}
           error={sent && line === null ? t("finding.line.missing") : undefined}
-        >
-          <NumberField
-            value={line}
-            min={1}
-            decreaseLabel={t("finding.line.previous")}
-            increaseLabel={t("finding.line.next")}
-            onValueChange={setLine}
-          />
-        </FormField>
+          invalidMessage={t("finding.line.invalid")}
+          value={line}
+          min={1}
+          decreaseLabel={t("finding.line.previous")}
+          increaseLabel={t("finding.line.next")}
+          onValueChange={setLine}
+        />
         <FormField label={t("finding.side")}>
           <SegmentedControl value={side} onValueChange={setSide}>
             {SIDES.map((value) => (
@@ -185,7 +186,7 @@ function DecisionDialog({
 }
 
 function CommentDialog({
-  publication: { draft, current, edit, publish, unconfirmed },
+  publication: { draft, issue, current, edit, publish, unconfirmed },
   commit,
   url,
   ...dialog
@@ -243,18 +244,21 @@ function CommentDialog({
           : undefined
       }
       feedback={
-        warning ? (
-          <Notice
-            status="warning"
-            action={
-              showWarning ? { label: t("github.open"), href: url } : undefined
-            }
-          >
-            {warning}
-          </Notice>
-        ) : (
-          <CommandNotice command={command} t={t} />
-        )
+        <>
+          <KeptStateNotice issues={[issue]} t={t} />
+          {warning ? (
+            <Notice
+              status="warning"
+              action={
+                showWarning ? { label: t("github.open"), href: url } : undefined
+              }
+            >
+              {warning}
+            </Notice>
+          ) : (
+            <CommandStatus command={command} explain={refusalText} t={t} />
+          )}
+        </>
       }
       submitLabel={t(unconfirmed ? "publish.again" : "publish.confirm")}
       value={text}

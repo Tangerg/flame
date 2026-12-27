@@ -8,7 +8,7 @@ import {
   rollbackSessionFromMessage,
   resendRunMessage,
 } from "./session/historyActions";
-import { forkSession } from "./session/forkSession";
+import { forkThroughRun } from "./session/forkSession";
 import { synchronizeRewrittenSessionView } from "./session/synchronizeRewrittenSessionView";
 import { synchronizeMountedAgentSessions } from "./session/refreshSessionProjection";
 import { stepActiveAgentSession } from "./session/stepSession";
@@ -59,8 +59,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     subscribeDraftOpened: dependencies.state.subscribeDraftOpened.bind(dependencies.state),
     activeAgentConversation: activeAgentConversation.bind(undefined, dependencies),
     loadEarlierSessionHistory: loadEarlierSessionHistory.bind(undefined, dependencies),
-    forkAgentSession: (sessionId: string, fromRunId?: string) =>
-      forkSession(dependencies, { sessionId, fromRunId }),
+    forkAgentSession: forkThroughRun.bind(undefined, dependencies),
     pendingHistory(sessionId: string) {
       // Only what this window is not carrying out itself is left to recover.
       if (dependencies.commands.isChangingHistory(sessionId)) return [];

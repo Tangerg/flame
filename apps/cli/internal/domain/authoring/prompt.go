@@ -17,6 +17,9 @@ type Prompt struct {
 	Opening *SessionOpening `json:"opening,omitzero"`
 	Message Message         `json:"message"`
 	Options RunOptions      `json:"options"`
+	// Uploaded follows the prompt across attempts. The paths in Message
+	// belong to the author if the prompt goes back to the editor.
+	Uploaded []protocol.InputBlock `json:"uploaded,omitempty"`
 }
 
 // SessionOpening asks for a new session.
@@ -50,11 +53,19 @@ type SteerRun struct {
 	Input []protocol.InputBlock
 }
 
+func (p Prompt) NeedsUpload() bool {
+	return len(p.Message.Attachments) != 0 && len(p.Uploaded) == 0
+}
+
 func (p Prompt) Validate() error {
 	if p.ID == "" {
 		return errors.New("prompt has no identity")
 	}
-	return errors.Join(p.Message.ValidateForSend(), p.Options.Validate())
+	var uploaded error
+	if len(p.Uploaded) > 0 {
+		uploaded = p.Message.ValidateInput(p.Uploaded)
+	}
+	return errors.Join(p.Message.ValidateForSend(), p.Options.Validate(), uploaded)
 }
 
 func (s StartRun) Validate() error {

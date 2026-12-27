@@ -18,9 +18,14 @@ export function cancelSessionRun(
   { stops, view }: AgentDependencies,
   { sessionId, runId }: RunCommandTarget,
 ): boolean {
-  const session = view.getSession(sessionId)?.view;
-  const run = session?.runsById.get(runId);
-  if (!session?.historyId || run?.sessionId !== sessionId || !run.actions.cancel.condition)
-    return false;
-  return stops.request({ sessionId, historyId: session.historyId, runId });
+  const observed = view.getSession(sessionId)?.view;
+  const session = observed?.session;
+  const run = observed?.runsById.get(runId);
+  if (!session || run?.sessionId !== sessionId || !run.actions.cancel.condition) return false;
+  return stops.request({
+    sessionId,
+    historyId: session.historyId,
+    runId,
+    condition: run.actions.cancel.condition,
+  });
 }

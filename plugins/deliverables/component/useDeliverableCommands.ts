@@ -21,8 +21,13 @@ const commandMethods = (
 );
 
 interface CommandEffect {
-  // An announced result the notice offers to open.
-  notice?: "asset" | "revision" | "command";
+  notice?:
+    | "asset"
+    | "revision"
+    | "preview.ready"
+    | "review.recorded"
+    | "remove.deleted"
+    | "import.discarded";
   reload: "views" | "uploads" | "none";
   // Commands that author a document carry the current project scope.
   scoped?: true;
@@ -58,10 +63,10 @@ export const COMMAND_EFFECTS: Record<CommandMethod, CommandEffect> = {
   [METHODS.suggest]: { reload: "views" },
   [METHODS.settle]: { reload: "views" },
   [METHODS.export]: { notice: "asset", reload: "none" },
-  [METHODS.render]: { notice: "command", reload: "views" },
-  [METHODS.review]: { notice: "command", reload: "views" },
-  [METHODS.remove]: { notice: "command", reload: "views" },
-  [METHODS.discard]: { notice: "command", reload: "uploads" },
+  [METHODS.render]: { notice: "preview.ready", reload: "views" },
+  [METHODS.review]: { notice: "review.recorded", reload: "views" },
+  [METHODS.remove]: { notice: "remove.deleted", reload: "views" },
+  [METHODS.discard]: { notice: "import.discarded", reload: "uploads" },
   [METHODS.upload]: { reload: "uploads" },
   [METHODS.append]: { reload: "none" },
 };
@@ -79,9 +84,14 @@ export function useDeliverableCommands({
   signal: AbortSignal;
   scoped: { project?: string };
   documentTitle(id: string): string | undefined;
-  settle(method: CommandMethod, result: unknown, followUp?: () => void): void;
+  settle(
+    method: CommandMethod,
+    id: string,
+    result: unknown,
+    followUp?: () => void,
+  ): void;
   canceled(method: CommandMethod): void;
-  fail(error: unknown): void;
+  fail(error: unknown, method: CommandMethod): void;
 }) {
   const version = useSyncExternalStore(
     operations.subscribeCommands,
@@ -121,7 +131,7 @@ export function useDeliverableCommands({
     if (originalCommand(id, method)?.state === "recoverable") {
       const cause = (error instanceof Error && error.cause) || error;
       setErrors((previous) => new Map(previous).set(id, { action, cause }));
-    } else fail(error);
+    } else fail(error, method);
   }
 
   async function observe<T>(
@@ -147,6 +157,7 @@ export function useDeliverableCommands({
     method: K,
     input: MethodInputs[K],
     onConfirmed?: (value: MethodOutputs[K]) => void,
+    onSubmitted?: (id: string) => void,
   ) {
     if (signal.aborted) return;
     try {
@@ -163,7 +174,7 @@ export function useDeliverableCommands({
       );
       const id = result.idempotencyKey;
       const confirm = (value: MethodOutputs[K]) =>
-        settle(method, value, onConfirmed && (() => onConfirmed(value)));
+        settle(method, id, value, onConfirmed && (() => onConfirmed(value)));
       const stop = operations.observeRecovery(
         method,
         id,
@@ -180,6 +191,7 @@ export function useDeliverableCommands({
             ? documentTitle(input.id)
             : undefined;
       authored.current.set(id, title);
+      onSubmitted?.(id);
       try {
         return await observe(
           id,
@@ -202,7 +214,7 @@ export function useDeliverableCommands({
         }
       }
     } catch (error) {
-      if (!signal.aborted) fail(error);
+      if (!signal.aborted) fail(error, method);
     }
   }
 
@@ -216,10 +228,12 @@ export function useDeliverableCommands({
         method,
         () => original.recover(signal),
         "recover",
-        authored.current.has(id) ? undefined : (value) => settle(method, value),
+        authored.current.has(id)
+          ? undefined
+          : (value) => settle(method, id, value),
       );
     } catch (error) {
-      if (!signal.aborted) fail(error);
+      if (!signal.aborted) fail(error, method);
     }
   }
 
@@ -235,7 +249,7 @@ export function useDeliverableCommands({
         if (!signal.aborted) reportFailure(id, method, error, "retire");
       }
     } catch (error) {
-      if (!signal.aborted) fail(error);
+      if (!signal.aborted) fail(error, method);
     }
   }
 

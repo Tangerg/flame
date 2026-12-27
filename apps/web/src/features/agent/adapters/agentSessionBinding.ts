@@ -12,6 +12,8 @@ import { type RuntimeRunOpenings, type SentOpening } from "./runtimeRunOpenings"
 import {
   applySessionChange,
   isErrorType,
+  mutationSettlementIsUnknown,
+  type RunAdmission,
   RpcConnectionError,
   RpcStreamError,
   withEarlierHistory,
@@ -21,9 +23,10 @@ import {
   type AgentInputSettlement,
 } from "@/features/agent/application/input/inputSubmission";
 import { replaceCachedRead } from "@/lib/queryClient";
+import { lineWentDown } from "@/features/agent/application/acrossConnections";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
-import { createOptimisticUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
+import { createOptimisticUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
 import { openingMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { createRunOpeningController } from "@/features/agent/adapters/runOpeningController";
 import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
@@ -68,6 +71,7 @@ export function bindAgentSession(
   let observed: SessionView | undefined;
   const projectionSynchronization = createSessionProjectionSynchronization({
     async synchronize(signal) {
+      if (!observed) return false;
       try {
         const shown = await refreshAgentSessionProjection(agentAccess, sessionId, {
           signal,
@@ -75,7 +79,6 @@ export function bindAgentSession(
           canCommit: () => !signal.aborted && !disposed,
         });
         if (disposed || signal.aborted || !observation || !shown) return false;
-        observed = shown;
         if (store().sessions[sessionId]?.actions !== observation.actions)
           store().setActions(sessionId, observation.actions);
         return true;
@@ -220,7 +223,8 @@ export function bindAgentSession(
       isCanceled: () => signal.aborted,
       onBegin: () => store().setCommandError(sessionId, null),
       setStartError: showStartError,
-      onRejected: () => {
+      onRejected: (error) => {
+        if (lineWentDown(error)) reportConnectionLoss();
         void refresh();
       },
     });
@@ -229,10 +233,12 @@ export function bindAgentSession(
     const afterRecovery = async () => {
       await refresh();
     };
-    const openingAccepted = (idempotencyKey: string, userItemId?: string) => {
+    const openingSettled = (idempotencyKey: string, admission: RunAdmission) => {
       store().withdrawOpeningCommand(sessionId, idempotencyKey);
-      if (userItemId)
-        store().reconcileMessageIdentity(sessionId, openingMessageId(idempotencyKey), userItemId);
+      const id = openingMessageId(idempotencyKey);
+      if (admission.status === "retired") store().dropMessage(sessionId, id);
+      else if (admission.userItemId)
+        store().reconcileMessageIdentity(sessionId, id, admission.userItemId);
     };
 
     // The row of a sent message follows its answer, which may come over a later connection.
@@ -240,7 +246,7 @@ export function bindAgentSession(
       const sentId = openingMessageId(idempotencyKey);
       store().reconcileMessageIdentity(sessionId, rowId, sentId);
       void answered.then(
-        ({ userItemId }) => openingAccepted(idempotencyKey, userItemId),
+        (admission) => openingSettled(idempotencyKey, admission),
         (error: unknown) => {
           store().dropMessage(sessionId, sentId);
           const problem = signal.aborted ? agentProblemFromRpcFailure(error) : undefined;
@@ -270,7 +276,6 @@ export function bindAgentSession(
       );
       const settlement = settleAgentInput(opening, {
         sent: () => sent,
-        isUnknown: (error) => agentAccess.runtime.isInputReceiptUnknown(error),
         recover: () => {
           if (!sent) throw new Error("input command omitted its original handle");
           return recoverStart(sent);
@@ -290,7 +295,6 @@ export function bindAgentSession(
         : runOpening.begin(original.retry, { observe: afterRecovery });
       return settleAgentInput(opening, {
         sent: () => original,
-        isUnknown: (error) => agentAccess.runtime.isInputReceiptUnknown(error),
         recover: () => recoverStart(original),
       });
     }
@@ -307,7 +311,7 @@ export function bindAgentSession(
         !entry ||
         entry.openingCommands.length ||
         request.sessionId !== sessionId ||
-        entry.view.historyId !== request.historyId ||
+        entry.view.session?.historyId !== request.historyId ||
         entry.view.requests[0]?.answer.condition !== request.condition
       )
         return false;
@@ -323,11 +327,11 @@ export function bindAgentSession(
       if (!store().sessions[sessionId]?.openingCommands.includes(command)) return null;
       store().withdrawOpeningCommand(sessionId, command.idempotencyKey);
       const opening = runOpening.begin(command.retry, {
-        onResult: (accepted) => openingAccepted(command.idempotencyKey, accepted.userItemId),
+        onResult: (admission) => openingSettled(command.idempotencyKey, admission),
         observe: afterRecovery,
       });
       void opening.catch((error: unknown) => {
-        if (!agentAccess.runtime.isInputReceiptUnknown(error))
+        if (!mutationSettlementIsUnknown(error))
           store().dropMessage(sessionId, openingMessageId(command.idempotencyKey));
       });
       return opening;

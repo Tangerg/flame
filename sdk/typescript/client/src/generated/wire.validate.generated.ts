@@ -1853,6 +1853,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       newTask: flag(),
       scope: ref(() => CHECKS.RollbackScope),
       sessionId: allOf([text(), minLength(1)]),
+      sourceVersion: allOf([text(), minLength(1)]),
     }, ["boundary", "historyId", "kind", "sessionId"]),
     ifThen(
       fields({
@@ -1869,6 +1870,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         destination: absent(),
         newTask: absent(),
+        sourceVersion: absent(),
       }, ["scope"]),
     ),
   ]),
@@ -4272,6 +4274,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: text(),
     model: ref(() => CHECKS.SessionModel),
     openingItemId: text(),
+    openingKeyDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     outcome: ref(() => CHECKS.Outcome),
     parentRunId: text(),
     recovering: flag(),
@@ -4453,13 +4456,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SessionCard: object({
     activeRootId: text(),
     activity: ref(() => CHECKS.SessionStatus),
-    favorite: flag(),
     hasFailedChild: flag(),
     lastRootId: text(),
     lastRootOutcome: ref(() => CHECKS.Outcome),
     openRequests: integer(),
+    preferences: ref(() => CHECKS.Preferences),
     session: ref(() => CHECKS.Session),
-  }, ["activity", "favorite", "hasFailedChild", "openRequests", "session"]),
+  }, ["activity", "hasFailedChild", "openRequests", "preferences", "session"]),
   SessionDefaults: object({
     maxModelCalls: integer(),
     model: ref(() => CHECKS.SessionModel),
@@ -4482,8 +4485,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     card: ref(() => CHECKS.SessionCard),
     current: ref(() => CHECKS.Current),
     defaults: ref(() => CHECKS.SessionDefaults),
-    preferences: ref(() => CHECKS.Preferences),
-  }, ["annotationCount", "card", "current", "defaults", "preferences"]),
+  }, ["annotationCount", "card", "current", "defaults"]),
   SessionKey: object({
     historyId: text(),
     sessionId: text(),

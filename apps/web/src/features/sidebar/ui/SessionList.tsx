@@ -14,17 +14,25 @@ import { type WorkSession } from "@/features/navigation/public/workIndex";
 const VISIBLE_CAP = 5;
 
 function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | undefined {
-  const paths = sessions.map((session) => session.workspacePath);
-  const labels = workspaceLabels(paths);
-  if (paths.length < 2 || labels.size !== paths.length || paths.some((path) => !path)) {
+  if (
+    sessions.some(
+      ({ workspace, worktreeName }) =>
+        !workspace.path || (workspace.kind === "task" && !worktreeName),
+    )
+  )
     return undefined;
-  }
-  const parts = paths.map((path) => (labels.get(path) ?? path).split("/"));
+  const labels = workspaceLabels(
+    sessions.flatMap(({ workspace, worktreeName }) => (worktreeName ? [] : [workspace.path])),
+  );
+  const parts = sessions.map(({ workspace, worktreeName }) =>
+    worktreeName ? [worktreeName] : (labels.get(workspace.path) ?? workspace.path).split("/"),
+  );
   // Leave out shared directory names when the title already ties these rows together.
   while (parts.every((path) => path.length > 1 && path.at(-1) === parts[0]?.at(-1))) {
     for (const path of parts) path.pop();
   }
-  return parts.map((path) => path.join("/"));
+  const names = parts.map((path) => path.join("/"));
+  return new Set(names).size === names.length ? names : undefined;
 }
 
 function activityLabel(session: WorkSession, locale: string): string {
@@ -33,11 +41,7 @@ function activityLabel(session: WorkSession, locale: string): string {
     : formatDay(locale, session.time);
 }
 
-function repeatedTitleQualifiers(
-  sessions: readonly WorkSession[],
-  t: Translate,
-  locale: string,
-): ReadonlyMap<string, string> {
+function repeatedTitleQualifiers(sessions: readonly WorkSession[], t: Translate, locale: string) {
   const byTitle = new Map<string, WorkSession[]>();
   for (const session of sessions) {
     const title = sessionDisplayTitle(t, session.title);
@@ -46,18 +50,16 @@ function repeatedTitleQualifiers(
     else byTitle.set(title, [session]);
   }
 
-  const qualifiers = new Map<string, string>();
+  const qualifiers = new Map<string, { detail: string } | { note: string }>();
   for (const matches of byTitle.values()) {
     if (matches.length < 2) continue;
     const projects = matches.map((session) => session.projectName ?? "");
     const distinctProjects =
       projects.every(Boolean) && new Set(projects).size === matches.length ? projects : undefined;
-    const folders = distinctProjects ? undefined : distinctFolderLabels(matches);
-    const labels =
-      distinctProjects ?? folders ?? matches.map((session) => activityLabel(session, locale));
+    const labels = distinctProjects ?? distinctFolderLabels(matches);
     matches.forEach((session, index) => {
-      const label = labels[index];
-      if (label) qualifiers.set(session.id, label);
+      const detail = labels?.[index];
+      qualifiers.set(session.id, detail ? { detail } : { note: activityLabel(session, locale) });
     });
   }
   return qualifiers;
@@ -90,8 +92,11 @@ export function SessionList({
     <SessionRow
       key={session.id}
       session={session}
-      qualifier={qualifiers.get(session.id)}
-      active={session.id === activeSessionId && !(indented && session.favorite && pinnedVisible)}
+      {...qualifiers.get(session.id)}
+      active={
+        session.id === activeSessionId &&
+        !(indented && session.preferences.favorite && pinnedVisible)
+      }
       indented={indented}
       order={order}
       onSelect={actions.selectSession}

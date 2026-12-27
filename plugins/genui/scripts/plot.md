@@ -44,7 +44,7 @@ Compute rows in a named expression, never assign derive to a data path.
 For an explanatory curve choose a small range and a nonzero step.
 Decimal steps are fine. Sequence includes the end when reachable and yields one numeric
 `value` per row. Derive a fresh numeric field with add, subtract, multiply,
-divide or power. Unary abs, sqrt, sinDeg and cosDeg take only one operand.
+divide or power. Unary abs, floor, ceil, sqrt, sinDeg and cosDeg take only one operand.
 Angles use degrees. Use `{field:"value"}` for a direct row operand, a numeric literal
 or live binding for a common operand. Keep measurements separate from
 simulations. For grouped measurements, `groupBy(rows,"team","avg","ms")`

@@ -38,8 +38,6 @@ export const fr = {
     "La règle est supprimée et les modifications suivantes sont ignorées. Le travail commencé continue et sa trace est conservée.",
   "conflict.edit":
     "Cette règle a changé pendant votre modification. Enregistrer à nouveau remplace ce changement.",
-  "conflict.stop":
-    "Cette règle a changé depuis son ouverture. Confirmez à nouveau pour l’arrêter quand même.",
   "conflict.rule":
     "La règle a changé entre-temps. La dernière version est affichée.",
   "said.saved": "Enregistré.",

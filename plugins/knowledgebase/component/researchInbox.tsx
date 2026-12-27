@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import {
   contributionTopic,
   SnapshotStatus,
@@ -21,6 +20,11 @@ import {
 } from "@flame/ui";
 import { addressText, RESEARCH_VIEW } from "./address";
 import { useOperations } from "./operations";
+import {
+  checkProjects,
+  readInboxBackground,
+  type ProjectChecks,
+} from "./projectChecks";
 import { refusalText } from "./refusals";
 import { readLists, type Lists } from "./useLists";
 
@@ -57,157 +61,199 @@ function researchNotices(
   ];
 }
 
-export function ResearchInbox({
-  context,
-  locale,
-  t,
-}: {
+interface Props {
   context: WorkbenchContext;
   locale: string;
   t: Translate;
-}) {
-  const operations = useOperations(context);
-  const research = useRuntimeSnapshot(
+}
+
+export function ResearchInbox(props: Props) {
+  const { context, t } = props;
+  const projects = useRuntimeSnapshot(
     context,
-    [{ name: "projects" }, contributionTopic(context)],
-    async (signal) => {
-      const projects = await context.runtime.projects
+    [{ name: "projects" }],
+    (signal) =>
+      context.runtime.projects
         .list({ archived: false }, signal)
-        .autoPagingToArray();
-      const rows = [];
-      for (const { id, name } of projects) {
-        try {
-          const lists = await readLists(operations, id, locale, signal);
-          rows.push({
-            id,
-            name,
-            notices: researchNotices(id, lists, t),
-            unread: lists.unread,
-          });
-        } catch (error) {
-          signal.throwIfAborted();
-          rows.push({ id, name, notices: [], unread: [error] });
-        }
-      }
-      return rows;
-    },
-    locale,
+        .autoPagingToArray(),
   );
-  const projects = research.value ?? [];
-  const background = useRuntimeSnapshot(
+  const title = t("inboxProjects");
+  return (
+    <PanelSection title={title} aria-label={title} tabIndex={-1}>
+      <SnapshotStatus
+        snapshot={projects}
+        failed={t("inboxCheckIncomplete")}
+        t={t}
+      />
+      {projects.value &&
+        (projects.value.length ? (
+          <ProjectReviews {...props} projects={projects.value} />
+        ) : (
+          <Metadata>{t("inboxNoProjects")}</Metadata>
+        ))}
+    </PanelSection>
+  );
+}
+
+interface Review {
+  notices: ReturnType<typeof researchNotices>;
+  unread: unknown[];
+}
+
+function ProjectReviews({
+  projects,
+  context,
+  locale,
+  t,
+}: Props & { projects: readonly { id: string; name: string }[] }) {
+  const operations = useOperations(context);
+  const scope = JSON.stringify(projects.map(({ id }) => id));
+  const research = useRuntimeSnapshot<ProjectChecks<Review>>(
     context,
-    projects.length ? [{ name: "background" }] : [],
-    async (signal) => {
-      const paused = new Set<string>();
-      for (const { id } of projects) {
-        const { policy } = await context.runtime.projects.background(
-          { projectId: id, limit: 1 },
-          signal,
-        );
-        if (policy.paused) paused.add(id);
-      }
-      return paused;
-    },
-    JSON.stringify(projects.map(({ id }) => id)),
+    [contributionTopic(context)],
+    (signal, previous) =>
+      checkProjects(projects, signal, previous, async (id) => {
+        const lists = await readLists(operations, id, locale, signal);
+        return { notices: researchNotices(id, lists, t), unread: lists.unread };
+      }),
+    locale + scope,
+  );
+  const background = useRuntimeSnapshot<ProjectChecks<boolean>>(
+    context,
+    [{ name: "background" }],
+    (signal, previous) =>
+      readInboxBackground(context.runtime, projects, signal, previous),
+    scope,
+  );
+  const reviews = research.value;
+  const policies = background.value;
+  const reviewErrors: unknown[] = [];
+  const backgroundErrors: unknown[] = [];
+  const rows = projects.map(({ id, name }) => {
+    const review = reviews?.values.get(id);
+    const paused = policies?.values.get(id);
+    const problems: string[] = [];
+    if (reviews?.failures.has(id)) {
+      problems.push(t("lists.failed"));
+      reviewErrors.push(reviews.failures.get(id));
+    } else if (review?.unread.length) {
+      problems.push(t("works.unread", { count: review.unread.length }));
+      reviewErrors.push(...review.unread);
+    }
+    if (policies?.failures.has(id)) {
+      problems.push(t("inboxBackgroundUnread"));
+      backgroundErrors.push(policies.failures.get(id));
+    }
+    const notices = review?.notices ?? [];
+    const summary = (
+      <RecordSummary
+        title={<bdi>{name}</bdi>}
+        status={
+          <RecordMeta>
+            {notices.length > 0 && (
+              <RecordMeta tone="warning">
+                {t("inboxReview", { count: notices.length })}
+              </RecordMeta>
+            )}
+            {paused && (
+              <RecordMeta tone="warning">{t("inboxPaused")}</RecordMeta>
+            )}
+            {review &&
+              !notices.length &&
+              !problems.length &&
+              paused === false &&
+              t("inboxClear")}
+          </RecordMeta>
+        }
+        description={
+          problems.length ? (
+            <RecordMeta tone="warning">
+              {problems.map((problem) => (
+                <span key={problem}>{problem}</span>
+              ))}
+            </RecordMeta>
+          ) : undefined
+        }
+      />
+    );
+    if (!notices.length)
+      return (
+        <RecordButton
+          key={id}
+          ref={bequeathFocus}
+          disabled={!context.views}
+          onClick={({ currentTarget }) =>
+            context.views?.open(RESEARCH_VIEW, id, currentTarget)
+          }
+        >
+          {summary}
+        </RecordButton>
+      );
+    return (
+      <ListRow key={id}>
+        <Disclosure summary={summary}>
+          <RecordGroup variant="list">
+            {notices.map(({ target, title, status }) => (
+              <RecordButton
+                key={target}
+                ref={bequeathFocus}
+                disabled={!context.views}
+                onClick={({ currentTarget }) =>
+                  context.views?.open(RESEARCH_VIEW, target, currentTarget)
+                }
+              >
+                <RecordSummary
+                  title={<RecordExcerpt>{title}</RecordExcerpt>}
+                  description={status}
+                />
+              </RecordButton>
+            ))}
+          </RecordGroup>
+        </Disclosure>
+      </ListRow>
+    );
+  });
+  const failures = new Set(
+    [...reviewErrors, ...backgroundErrors].map((error) =>
+      refusalText(error, t),
+    ),
   );
   return (
-    <PanelSection title={t("inboxProjects")}>
+    <>
       <SnapshotStatus
         snapshot={research}
-        failed={t("inboxCheckIncomplete")}
+        failed={t("lists.failed")}
         explain={refusalText}
         t={t}
       />
       {background.error !== undefined && (
         <SnapshotStatus
           snapshot={background}
-          failed={t("inboxCheckIncomplete")}
+          failed={t("inboxBackgroundUnread")}
           t={t}
         />
       )}
-      {research.value?.length === 0 && (
-        <Metadata>{t("inboxNoProjects")}</Metadata>
+      {failures.size > 0 && (
+        <Notice
+          status="warning"
+          title={t(
+            reviews?.stale || policies?.stale
+              ? "common.outOfDate"
+              : "inboxCheckIncomplete",
+          )}
+          action={{
+            label: t("common.retry"),
+            onClick: () => {
+              if (reviewErrors.length) research.reload();
+              if (backgroundErrors.length) background.reload();
+            },
+            isPending: research.loading || background.loading,
+          }}
+        >
+          {[...failures].join(" ")}
+        </Notice>
       )}
-      <RecordGroup variant="list" hidden={!projects.length}>
-        {projects.map(({ id, name, notices, unread }) => {
-          const paused = background.value?.has(id);
-          const summary = (
-            <RecordSummary
-              title={<bdi>{name}</bdi>}
-              status={
-                <RecordMeta>
-                  {notices.length > 0 && (
-                    <RecordMeta tone="warning">
-                      {t("inboxReview", { count: notices.length })}
-                    </RecordMeta>
-                  )}
-                  {paused && (
-                    <RecordMeta tone="warning">{t("inboxPaused")}</RecordMeta>
-                  )}
-                  {!notices.length &&
-                    !unread.length &&
-                    !paused &&
-                    t("inboxClear")}
-                </RecordMeta>
-              }
-            />
-          );
-          return (
-            <Fragment key={id}>
-              {notices.length ? (
-                <ListRow>
-                  <Disclosure summary={summary}>
-                    <RecordGroup variant="list">
-                      {notices.map(({ target, title, status }) => (
-                        <RecordButton
-                          key={target}
-                          ref={bequeathFocus}
-                          disabled={!context.views}
-                          onClick={({ currentTarget }) =>
-                            context.views?.open(
-                              RESEARCH_VIEW,
-                              target,
-                              currentTarget,
-                            )
-                          }
-                        >
-                          <RecordSummary
-                            title={<RecordExcerpt>{title}</RecordExcerpt>}
-                            description={status}
-                          />
-                        </RecordButton>
-                      ))}
-                    </RecordGroup>
-                  </Disclosure>
-                </ListRow>
-              ) : (
-                <RecordButton
-                  ref={bequeathFocus}
-                  disabled={!context.views}
-                  onClick={({ currentTarget }) =>
-                    context.views?.open(RESEARCH_VIEW, id, currentTarget)
-                  }
-                >
-                  {summary}
-                </RecordButton>
-              )}
-              {unread.length > 0 && (
-                <Notice
-                  status="warning"
-                  title={t("inboxCheckIncomplete")}
-                  action={{
-                    label: t("common.retry"),
-                    onClick: research.reload,
-                    isPending: research.loading,
-                  }}
-                >
-                  {refusalText(unread[0], t)}
-                </Notice>
-              )}
-            </Fragment>
-          );
-        })}
-      </RecordGroup>
-    </PanelSection>
+      {reviews && <RecordGroup variant="list">{rows}</RecordGroup>}
+    </>
   );
 }

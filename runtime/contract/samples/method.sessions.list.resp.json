@@ -12,7 +12,10 @@
         "isolated": false,
         "version": "session_v3"
       },
-      "favorite": false,
+      "preferences": {
+        "version": "1",
+        "favorite": false
+      },
       "activity": "idle",
       "openRequests": 0,
       "hasFailedChild": false

@@ -87,7 +87,7 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 	if entry.Maintenance != nil {
 		current.Maintenance = new(presentMaintenance(*entry.Maintenance))
 	}
-	return &protocol.SessionInfo{AnnotationCount: strconv.FormatInt(entry.AnnotationCount, 10), SessionCard: card, Preferences: protocol.Preferences(entry.Preferences), Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
+	return &protocol.SessionInfo{AnnotationCount: strconv.FormatInt(entry.AnnotationCount, 10), SessionCard: card, Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
 }
 
 func presentTrigger(source project.BackgroundSource) protocol.TriggerRef {
@@ -115,7 +115,8 @@ func (s *Handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
-		OpeningItemID: record.OpeningItemID.String(), GoalID: value.GoalIncarnationID().String(),
+		OpeningItemID: record.OpeningItemID.String(), OpeningKeyDigest: record.OpeningKeyDigest,
+		GoalID: value.GoalIncarnationID().String(),
 		Status: presentRunStatus(value.State()), Stopping: control.Stopping, Recovering: control.Recovering,
 		CreatedAt: value.CreatedAt(), FinishedAt: value.FinishedAt(),
 		Model: presentSessionModel(value.ModelSelection()), Usage: presentUsage(record.Usage.Summary),

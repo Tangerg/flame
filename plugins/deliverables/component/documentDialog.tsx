@@ -1,6 +1,6 @@
 import { useState, type RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { ConfirmDialog, FormDialog, FormField, Input } from "@flame/ui";
+import { ConfirmDialog, FormDialog, FormField, Input, Notice } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { DialogNotice } from "./notices";
 import type { DocumentRead } from "./types";
@@ -9,6 +9,7 @@ import type { DeliverablesState } from "./useDeliverables";
 export function DocumentDialog({
   state,
   document: { document, revision },
+  version,
   action,
   menu,
   onClose,
@@ -16,7 +17,8 @@ export function DocumentDialog({
 }: {
   state: DeliverablesState;
   document: DocumentRead;
-  action: "copy" | "remove";
+  version: string;
+  action: "copy" | "remove" | "restore";
   menu: RefObject<HTMLButtonElement | null>;
   onClose(): void;
   t: Translate;
@@ -25,6 +27,7 @@ export function DocumentDialog({
     t("copy.defaultTitle", { title: document.title }),
   );
   const [sent, setSent] = useState(false);
+  const [head] = useState(document.head);
   const options = {
     open: true,
     cancelLabel: t("common.cancel"),
@@ -36,6 +39,40 @@ export function DocumentDialog({
     ),
   };
   const feedback = <DialogNotice state={state} t={t} />;
+  if (action === "restore") {
+    const changed = head !== document.head;
+    return (
+      <ConfirmDialog
+        {...options}
+        disabled={state.blocked || changed}
+        title={t("history.confirm", { title: document.title })}
+        description={t("history.restoreHelp")}
+        confirmLabel={t("history.restore")}
+        onCancel={onClose}
+        onConfirm={() => {
+          if (changed) return;
+          void state.run(
+            METHODS.restore,
+            { id: document.id, expectedRevision: head, revision: revision.id },
+            (value) => {
+              onClose();
+              state.selectRevision(value, {
+                id: document.id,
+                revision: revision.id,
+              });
+            },
+          );
+        }}
+      >
+        <time dateTime={revision.createdAt}>{version}</time>
+        {changed ? (
+          <Notice status="warning">{t("history.changed")}</Notice>
+        ) : (
+          feedback
+        )}
+      </ConfirmDialog>
+    );
+  }
   if (action === "remove") {
     return (
       <ConfirmDialog

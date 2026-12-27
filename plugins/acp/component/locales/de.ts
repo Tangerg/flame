@@ -10,7 +10,12 @@ export const de = {
 
   new: "Neue Sitzung",
   "new.more": "Weitere Möglichkeiten",
+  "new.draft": "Erste Nachricht fortsetzen",
   agent: "Agent",
+  "agent.choose": "Agent auswählen",
+  "agent.missing":
+    "{{agent}} ist nicht verfügbar. Wähle einen anderen Agenten.",
+  "agents.failed": "Agenten konnten nicht geladen werden",
   folder: "Ordner",
   "folder.placeholder": "Vollständiger Pfad eines Ordners",
   "folder.required": "Wähle den Ordner, in dem gearbeitet wird.",
@@ -20,6 +25,9 @@ export const de = {
   "find.none": "{{agent}} hat in diesem Ordner keine Sitzungen",
   "find.noMore": "Keine weiteren Sitzungen",
   "find.id": "Sitzungs-ID",
+  "find.checkId": "Prüfe die Sitzungs-ID für diesen Agenten und diesen Ordner.",
+  "find.checkOrigin":
+    "Die Sitzung lässt sich nicht öffnen. Prüfe, mit welchem Agenten und in welchem Ordner sie gestartet wurde.",
   "find.noList":
     "{{agent}} kann seine Sitzungen nicht auflisten. Gib die ID einer Sitzung ein.",
   "find.noRestore": "{{agent}} kann frühere Sitzungen nicht fortsetzen",
@@ -31,6 +39,7 @@ export const de = {
   "state.running": "Läuft",
   "state.failed": "Fehlgeschlagen",
   "state.interrupted": "Unterbrochen",
+  "state.draft": "Entwurf",
 
   "part.label": "Teil der Sitzung",
   "part.talk": "Chat",

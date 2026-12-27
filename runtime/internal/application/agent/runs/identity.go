@@ -27,8 +27,8 @@ func derivedItemID(entropy string) identity.ItemID {
 	return id
 }
 
-func SteerItemID(commandKey string) identity.ItemID {
-	digest := sha256.Sum256([]byte("steer:" + commandKey))
+func steerItemID(key string) identity.ItemID {
+	digest := sha256.Sum256([]byte(string(CommandSteerInput) + ":" + key))
 	return derivedItemID(hex.EncodeToString(digest[:]))
 }
 

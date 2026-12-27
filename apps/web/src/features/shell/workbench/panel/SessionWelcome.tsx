@@ -5,10 +5,9 @@ import { color, motion as motionToken } from "@flame/ui/tokens.stylex";
 import { Slot } from "@/extensions/host/Slot";
 import { Trans, useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
-import { splitFilePath } from "@/lib/path";
 import { FolderPicker } from "./FolderPicker";
 import { OpeningPage, openingStyles } from "./OpeningPage";
-import { useStartingPlace, type StartingPlace } from "./startingPlace";
+import { useFolderName, useStartingPlace, type StartingPlace } from "./startingPlace";
 
 const styles = stylex.create({
   /** Clicks beside the page reach the reading area under it. */
@@ -58,14 +57,18 @@ export function SessionWelcome({ shown }: { shown: boolean }) {
 
 function WelcomeTitle({ place }: { place: StartingPlace }) {
   const t = useT();
-  const folder = place.folder && splitFilePath(place.folder.path).name;
+  const folder = useFolderName(place.folder?.workspaceId, place.folder?.path, place.folder?.kind);
   if (!folder) return t("welcome.title");
   return (
     <Trans
       i18nKey="welcome.titleInFolder"
       values={{ folder }}
       components={{
-        folder: place.fixed ? <span /> : <WelcomeFolder place={place} name={folder} />,
+        folder: place.fixed ? (
+          <span title={place.folder?.path} />
+        ) : (
+          <WelcomeFolder place={place} name={folder} />
+        ),
       }}
     />
   );
@@ -78,7 +81,7 @@ function WelcomeFolder({ place, name }: { place: StartingPlace; name: string }) 
       {(menu, props) => (
         <ButtonPrimitive
           {...props}
-          aria-label={t("composer.folder.change", { folder: name })}
+          aria-description={t("composer.folder.choose")}
           aria-haspopup={menu ? undefined : "dialog"}
           {...stylex.props(styles.folder)}
         >

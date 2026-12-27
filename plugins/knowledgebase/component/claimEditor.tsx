@@ -35,7 +35,7 @@ export function ClaimEditor({
   onDrop,
   t,
 }: {
-  draft: Draft;
+  draft: Draft | undefined;
   /** The newest version of the conclusion it revises. */
   head: Claim | undefined;
   materials: readonly Material[];
@@ -53,7 +53,7 @@ export function ClaimEditor({
   t: Translate;
 }) {
   const [sent, setSent] = useState(false);
-  const { statement, reason, quotes, base } = draft;
+  const { statement = "", reason = "", quotes = [], base = 0 } = draft ?? {};
   const materialOf = ({ documentId }: Quote) =>
     materials.find(({ id }) => id === documentId);
   const lapsed = quotes.filter(

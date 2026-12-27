@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   failureText,
   OperationFailure,
+  ResultCheck,
   type Translate,
 } from "@flame/component-sdk";
 import { Monitor } from "@flame/icons/react";
@@ -10,6 +11,7 @@ import {
   Button,
   Metadata,
   Notice,
+  type NoticeAction,
   PanelSection,
   RecordHeading,
   RecordMeta,
@@ -39,26 +41,26 @@ export const isControlled = (session: Session | undefined) =>
 
 export function CommandNotice({
   command: { error, unanswered, running, check },
+  finalFocus,
   failed,
   t,
 }: {
   command: Command;
+  finalFocus?: NoticeAction["finalFocus"];
   /** What did not come about. */
   failed: string;
   t: Translate;
 }) {
   if (error === undefined) return null;
   return unanswered ? (
-    <Notice
-      status="warning"
-      action={{
-        label: t("common.checkResult"),
-        onClick: check,
-        isPending: running,
-      }}
-    >
-      {t("command.unanswered")}
-    </Notice>
+    <ResultCheck
+      error={error}
+      unconfirmed={t("command.unanswered")}
+      check={check}
+      checking={running}
+      finalFocus={finalFocus}
+      t={t}
+    />
   ) : (
     <Notice status="danger" title={failed}>
       {error instanceof OperationFailure
@@ -180,6 +182,7 @@ export function ControlState({
               <Action key="open">
                 <Select
                   aria-label={t("open.duration")}
+                  disabled={opening.blocked}
                   value={duration}
                   onValueChange={setDuration}
                   options={DURATIONS.map((value) => ({
@@ -188,7 +191,9 @@ export function ControlState({
                   }))}
                 />
                 <Button
-                  isPending={opening.running}
+                  disabled={opening.blocked}
+                  focusableWhenDisabled
+                  isPending={opening.submitting}
                   onClick={() => onOpen(duration)}
                 >
                   {t("open.action")}
@@ -202,10 +207,7 @@ export function ControlState({
       {controlled ? (
         <CommandNotice command={closing} failed={t("close.failed")} t={t} />
       ) : (
-        // The state already says that it was ended meanwhile.
-        session?.reason !== "user" && (
-          <CommandNotice command={opening} failed={t("open.failed")} t={t} />
-        )
+        <CommandNotice command={opening} failed={t("open.failed")} t={t} />
       )}
       {stuck && <Notice status="danger">{t("stuck")}</Notice>}
       {!configured && <Notice>{t("setup")}</Notice>}

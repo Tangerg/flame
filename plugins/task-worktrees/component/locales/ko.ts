@@ -39,6 +39,13 @@ export const ko: Record<string, string> = {
   backToChanges: "변경 목록으로 돌아가기",
   start: "세션 시작",
   sessionFailed: "세션을 열 수 없습니다.",
+  sessionUnread: "세션을 불러올 수 없습니다",
+  sessionChanged:
+    "이 작업 트리에 새 세션이 생겼습니다. 새로 고침하여 확인하세요.",
+  choose: "이 작업 트리의 세션 선택",
+  searchSessions: "이 작업 트리의 세션 검색…",
+  emptySearch: "일치하는 세션이 없습니다",
+  pinned: "고정됨",
   changes: "변경 사항",
   destination: "{{repository}}의 {{branch}} 브랜치에 스테이징됩니다.",
   destinationDetached:
@@ -80,5 +87,6 @@ export const ko: Record<string, string> = {
     "작업 트리가 사용 중이거나 로컬 변경 사항이 있습니다. 세션과 파일을 확인한 후 다시 시도하세요.",
   releaseMoved:
     "이 워크트리에 자체 커밋이 있거나 폴더가 이동되었습니다. 필요한 내용을 저장한 뒤 Git으로 제거하세요.",
+  releaseChanged: "워크트리가 변경되었습니다. 해제하기 전에 다시 확인하세요.",
   failed: "워크트리 작업에 실패했습니다.",
 };

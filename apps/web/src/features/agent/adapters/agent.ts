@@ -56,7 +56,7 @@ export function composeAgent(
   const gateway = new RuntimeAgentGateway(client, sharedMaterial, commands);
   commands.replace();
   const runOpenings = gateway.runOpenings;
-  const stops = new RuntimeRunStops(client, stream, (sessionId, error) => {
+  const stops = new RuntimeRunStops(client, stream, state.view, (sessionId, error) => {
     console.error("[agent] a Run could not be stopped:", sessionId, error);
     const problem = agentProblemFromRpcFailure(error);
     if (problem) projection.store.getState().setCommandError(sessionId, problem);

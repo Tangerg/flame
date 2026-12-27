@@ -1,14 +1,10 @@
+import { mutationSettlementIsUnknown, type RunAdmission } from "@flame/runtime-client";
+import { wasGenerationRetired } from "@/lib/asyncOwnership";
+
 export type InputTarget =
   | { kind: "blocked"; reason?: string }
   | { kind: "start"; historyId: string; condition: string }
   | { kind: "steer"; historyId: string; condition: string; runId: string };
-
-export interface AgentOpeningAcceptance {
-  readonly status: "accepted" | "retired";
-  readonly sessionId: string;
-  readonly runId: string;
-  readonly userItemId?: string;
-}
 
 export type AgentInputSettlement =
   | {
@@ -30,12 +26,12 @@ export type AgentInputSettlement =
        * What the Runtime says in the end. Input goes on by itself with the next connection, and
        * rejects here only once it was turned down.
        */
-      readonly answered: Promise<AgentOpeningAcceptance>;
+      readonly answered: Promise<RunAdmission>;
       /** Asks again at once. */
       recover(): Promise<AgentInputSettlement>;
     };
 
-export function acceptedAgentInput(result: AgentOpeningAcceptance): AgentInputSettlement {
+export function acceptedAgentInput(result: RunAdmission): AgentInputSettlement {
   if (result.status === "retired") return { ...result, status: "retired" };
   if (!result.userItemId) throw new Error("accepted input omitted its user item identity");
   return { ...result, status: "accepted", userItemId: result.userItemId };
@@ -43,21 +39,21 @@ export function acceptedAgentInput(result: AgentOpeningAcceptance): AgentInputSe
 
 export interface SentInput {
   readonly idempotencyKey: string;
-  readonly answered: Promise<AgentOpeningAcceptance>;
+  readonly answered: Promise<RunAdmission>;
 }
 
 export function settleAgentInput(
-  operation: Promise<AgentOpeningAcceptance>,
+  operation: Promise<RunAdmission>,
   original: {
     /** Undefined while the input has not left this window. */
     sent(): SentInput | undefined;
-    isUnknown(error: unknown): boolean;
     recover(): Promise<AgentInputSettlement>;
   },
 ): Promise<AgentInputSettlement> {
   const settlement = operation.then(acceptedAgentInput, (error: unknown): AgentInputSettlement => {
     const sent = original.sent();
-    if (!sent || !original.isUnknown(error)) throw error;
+    // A retired observer has stopped waiting. Only the command can still answer for that input.
+    if (!sent || !(mutationSettlementIsUnknown(error) || wasGenerationRetired(error))) throw error;
     const { idempotencyKey, answered } = sent;
     return { status: "unknown", idempotencyKey, answered, recover: original.recover };
   });

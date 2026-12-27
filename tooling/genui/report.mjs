@@ -35,6 +35,7 @@ function measures(row) {
     firstTextMs: row.firstTextMs,
     firstFenceMs: row.firstFenceMs,
     firstClosedMs: row.firstClosedMs,
+    firstEditableFenceMs: row.firstEditableFenceMs,
     allClosedMs: row.allClosedMs,
     renderBytes: row.renderBytes,
     components:
@@ -145,12 +146,14 @@ export function* summarize(reports) {
             routed: group.filter((row) => row.selectionCorrect).length,
             qualified: group.filter(qualifies).length,
             composition: review(group, "compositionPassed"),
+            capability: review(group, "capabilityPassed"),
             task: review(group, "taskPassed"),
           },
         ]),
       ),
       review: {
         composition: review(rows, "compositionPassed"),
+        capability: review(rows, "capabilityPassed"),
         economy: review(rows, "economyPassed"),
         motion: review(rows, "motionPassed"),
         task: review(rows, "taskPassed"),

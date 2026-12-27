@@ -2,7 +2,11 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "./button";
 import { useContentVisible } from "./content-visibility";
-import { availableFocusTarget, caretToEnd } from "./focus";
+import {
+  availableFocusTarget,
+  caretToEnd,
+  useDialogButtonFocus,
+} from "./focus";
 import {
   FIELD_CONTROL,
   refusedControl,
@@ -26,6 +30,7 @@ export interface FormDialogProps {
   resumeOnShow?: boolean;
   title: ReactNode;
   description?: ReactNode;
+  invalidated?: string | false;
   size?: "sm" | "md" | "lg" | "xl";
   /** What became of the last attempt, unless a field says so itself. */
   feedback?: ReactNode;
@@ -64,6 +69,7 @@ export function FormDialog({
   resumeOnShow = false,
   title,
   description,
+  invalidated,
   size = "md",
   feedback,
   children,
@@ -71,7 +77,7 @@ export function FormDialog({
   cancelLabel,
   secondaryAction,
   isPending = false,
-  disabled = false,
+  disabled: submitDisabled = false,
   initialFocus,
   finalFocus,
   onSubmit,
@@ -84,15 +90,28 @@ export function FormDialog({
   const editing = useRef<HTMLElement | null>(null);
   const [attempts, setAttempts] = useState(0);
   const answered = useRef(0);
+  const disabled = submitDisabled || !!invalidated;
   const isRunning = isPending || secondaryAction?.isPending === true;
+  const { cancel, confirm } = useDialogButtonFocus(disabled && !isRunning);
   useLayoutEffect(() => {
     if (attempts === answered.current || isRunning) return;
     const refused = refusedControl(body.current);
     if (refused) refused.focus();
-    else body.current?.scrollTo({ top: 0 });
+    else {
+      body.current?.scrollTo({ top: 0 });
+      const page = body.current?.ownerDocument;
+      if (
+        open &&
+        !suspended &&
+        page &&
+        page.activeElement === page.body &&
+        availableFocusTarget(cancel.current)
+      )
+        cancel.current.focus({ preventScroll: true });
+    }
     // An attempt that still keeps the form disabled has its answer ahead.
     if (refused || !disabled) answered.current = attempts;
-  }, [attempts, isRunning, disabled]);
+  }, [attempts, isRunning, disabled, open, suspended, cancel]);
 
   // Every way on with the form ends in the same place when a field refuses it.
   function attempt(command: () => void) {
@@ -148,11 +167,12 @@ export function FormDialog({
             >
               <Modal.Header {...stylex.props(styles.header)}>
                 <Modal.Heading>{title}</Modal.Heading>
-                {description && (
+                {(invalidated || description) && (
                   <Modal.Description
+                    aria-live="polite"
                     {...stylex.props(styles.description, type.uiMd)}
                   >
-                    {description}
+                    {invalidated || description}
                   </Modal.Description>
                 )}
               </Modal.Header>
@@ -167,14 +187,16 @@ export function FormDialog({
                 }}
                 {...stylex.props(styles.body)}
               >
-                {feedback}
+                {!invalidated && feedback}
                 {children}
               </Modal.Body>
               <Modal.Footer>
                 {secondaryAction && (
                   <Button
                     variant="ghost"
-                    disabled={isPending || secondaryAction.disabled}
+                    disabled={
+                      !!invalidated || isPending || secondaryAction.disabled
+                    }
                     isPending={secondaryAction.isPending}
                     onClick={() => attempt(secondaryAction.onClick)}
                     {...stylex.props(styles.secondary)}
@@ -183,6 +205,7 @@ export function FormDialog({
                   </Button>
                 )}
                 <Button
+                  ref={cancel}
                   variant="tertiary"
                   disabled={isPending}
                   onClick={onClose}
@@ -190,6 +213,7 @@ export function FormDialog({
                   {cancelLabel}
                 </Button>
                 <Button
+                  ref={confirm}
                   type="submit"
                   variant="primary"
                   disabled={disabled || secondaryAction?.isPending}

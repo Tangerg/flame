@@ -1,4 +1,4 @@
-import type { SessionDefaults } from "@flame/runtime-client/wire";
+import type { Preferences, SessionDefaults, Workspace } from "@flame/runtime-client/wire";
 import { type SessionStatus } from "@/foundation/protocolValues.generated";
 import {
   createDataQuery,
@@ -9,6 +9,8 @@ import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
   id?: string;
+  kind?: Workspace["kind"];
+  repositoryId?: string;
   path: string;
   availability: "available" | "unavailable";
 }
@@ -26,6 +28,7 @@ export interface AgentSessionChildFailure extends AgentSessionRootOutcome {
 
 export interface AgentSessionSummary {
   historyId: string;
+  isolated: boolean;
   lastRootId?: string;
   id: string;
   version: string;
@@ -36,7 +39,7 @@ export interface AgentSessionSummary {
   defaults?: SessionDefaults;
   workspace: AgentSessionWorkspace;
   projectId?: string;
-  favorite: boolean;
+  preferences: Preferences;
   time: string;
 }
 

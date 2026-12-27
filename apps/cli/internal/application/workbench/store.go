@@ -21,7 +21,7 @@ type Store struct {
 	drafts       table[Draft]
 	queues       table[[]authoring.Prompt]
 	starts       outbox[PendingStart]
-	steers       outbox[PendingSteer]
+	steers       table[[]Steer]
 	answers      outbox[PendingAnswers]
 	rollbacks    outbox[PendingRollback]
 	restorations table[conversation.RollbackRestoration]
@@ -39,7 +39,7 @@ func newStore(storage Storage) *Store {
 		drafts:    newTable("drafts", checkDraft),
 		queues:    newTable("queues", checkQueue),
 		starts:    outbox[PendingStart]{newTable("starts", checkStart), "start"},
-		steers:    outbox[PendingSteer]{newTable("steers", checkSteer), "message to the run"},
+		steers:    newTable("steers", checkSteers),
 		answers:   outbox[PendingAnswers]{newTable("answers", checkAnswers), "set of answers"},
 		rollbacks: outbox[PendingRollback]{newTable("rollbacks", checkRollback), "session rollback"},
 		restorations: newTable("restorations", func(sessionID string, restored conversation.RollbackRestoration) error {

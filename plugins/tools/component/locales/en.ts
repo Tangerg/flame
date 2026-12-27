@@ -14,6 +14,8 @@ export const en: Record<string, string> = {
   "enabled.aria": "Enable {{tool}}",
   autoApprove: "Auto\u2011approve",
   "autoApprove.aria": "Auto-approve {{tool}}",
+  "enabled.off": "Disable {{tool}}",
+  "autoApprove.off": "Stop auto-approving {{tool}}",
   "refused.changed":
     "This tool changed in the meantime. Check it and try again.",
   "read.failed": "Couldn’t load tools",

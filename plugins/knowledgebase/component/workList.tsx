@@ -10,7 +10,7 @@ import {
   RecordMeta,
   RecordSummary,
 } from "@flame/ui";
-import type { Opened } from "./address";
+import { recordKey, type Opened } from "./address";
 import { NoMatch } from "./noMatch";
 import type { Claim, Work } from "./operations";
 import { workProblems } from "./problems";
@@ -32,6 +32,7 @@ function WorkRow({
   const problems = title ? workProblems(work, claims) : ["work.withheld.why"];
   return (
     <RecordButton
+      recordId={recordKey("works", id)}
       onClick={({ currentTarget }) =>
         onOpen({ part: "works", id }, currentTarget)
       }

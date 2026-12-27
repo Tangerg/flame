@@ -24,14 +24,13 @@ export {
   AgentTrayRow,
 } from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";
+export { activeDockTab, type AgentDockTab } from "@/ui/agent/dock-tab-strip";
 export { AgentDockLauncher, AgentDockMenu } from "@/ui/agent/dock-launcher";
 export {
-  activeDockTab,
   AgentContextDock,
   AgentDockRow,
   AgentDockTabs,
   AgentDockSeparator,
-  type AgentDockTab,
 } from "@/ui/agent/context-dock";
 export { AgentFileRow, fileRow } from "@/ui/agent/file-row";
 export { AgentRow } from "@/ui/agent/navigation-row";

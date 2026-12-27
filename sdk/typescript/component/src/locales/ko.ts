@@ -10,10 +10,27 @@ export const ko: Record<string, string> = {
   "common.loading": "불러오는 중…",
   "common.outOfDate":
     "다시 읽을 수 없어 표시된 내용이 최신이 아닐 수 있습니다.",
+  "common.kept.read":
+    "이 기기의 초안을 읽을 수 없습니다. 편집하기 전에 다시 시도하세요.",
+  "common.kept.write":
+    "변경 사항은 현재 화면에만 남아 있습니다. 닫기 전에 다시 시도하세요.",
+  "common.kept.clear":
+    "기기에 저장된 내용을 지우지 못했습니다. 다음에 다시 표시될 수 있습니다.",
+  "common.kept.changed":
+    "이 기기에 다른 내용이 저장되어 있습니다. 화면을 닫으면 여기서 수정한 내용이 사라집니다.",
   "common.failed": "작업을 완료하지 못했습니다.",
-  "common.commandUnknown":
-    "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
+  "common.commandUnknown": "계속하려면 이전 작업의 결과를 확인하세요.",
+  "common.checkFailed": "결과를 확인할 수 없습니다.",
+  "common.resultMissing": "이전 작업의 기록을 찾을 수 없습니다.",
+  "common.stillWorking": "이전 작업을 처리하고 있습니다.",
+  "common.resultExpired": "이전 작업의 결과가 만료되었습니다.",
+  "common.resultUnavailable": "이전 작업의 결과를 아직 확인할 수 없습니다.",
   "common.checkResult": "결과 확인",
+  "common.keepMine": "내 변경 유지",
+  "common.keepCurrent": "현재 내용 유지",
+  "common.confirmChanged":
+    "내용이 변경되었습니다. 돌아가서 확인한 후 다시 시도하세요.",
+  "common.confirmRemoved": "이 항목은 더 이상 존재하지 않습니다.",
   "common.search": "검색",
   "common.noMatches": "일치하는 항목이 없습니다",
   "common.clearSearch": "검색 지우기",
@@ -21,6 +38,7 @@ export const ko: Record<string, string> = {
   "common.filtersActive": "필터 · {{n}}개 적용",
   "common.clearFilters": "필터 지우기",
   "common.chooseFile": "파일 선택…",
+  "common.integerRange": "{{min}}~{{max}} 사이의 정수를 입력하세요.",
   "common.removeFile": "파일 제거",
   "common.page": "{{page}}페이지",
   "common.previousPage": "이전 페이지",

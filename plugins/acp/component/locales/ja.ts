@@ -10,7 +10,12 @@ export const ja = {
 
   new: "新しいセッション",
   "new.more": "ほかの始め方",
+  "new.draft": "最初のメッセージの続きを書く",
   agent: "エージェント",
+  "agent.choose": "エージェントを選択",
+  "agent.missing":
+    "{{agent}} は利用できません。別のエージェントを選んでください。",
+  "agents.failed": "エージェントの一覧を読み込めませんでした",
   folder: "フォルダー",
   "folder.placeholder": "フォルダーのフルパス",
   "folder.required": "作業するフォルダーを選んでください。",
@@ -20,6 +25,10 @@ export const ja = {
   "find.none": "このフォルダーに {{agent}} のセッションはありません",
   "find.noMore": "これ以上セッションはありません",
   "find.id": "セッション ID",
+  "find.checkId":
+    "このエージェントとフォルダーのセッション ID を確認してください。",
+  "find.checkOrigin":
+    "このセッションを開けません。開始時のエージェントとフォルダーを確認してください。",
   "find.noList":
     "{{agent}} はセッションを一覧にできません。セッション ID を入力してください。",
   "find.noRestore": "{{agent}} は以前のセッションを再開できません",
@@ -31,6 +40,7 @@ export const ja = {
   "state.running": "実行中",
   "state.failed": "失敗",
   "state.interrupted": "中断",
+  "state.draft": "下書き",
 
   "part.label": "セッションの表示内容",
   "part.talk": "会話",

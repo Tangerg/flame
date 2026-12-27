@@ -74,6 +74,8 @@ export const ja: Record<string, string> = {
   "mcp.form.description": "説明",
   "mcp.form.handshakeMs": "接続タイムアウト（秒）",
   "mcp.form.handshakeMs.missing": "秒数を入力してください。",
+  "mcp.form.handshakeMs.invalid":
+    "秒数は 0 より大きく {{max}} 以下で、小数点以下 3 桁まで入力できます。",
   "mcp.form.handshakeMs.decrease": "タイムアウトを短く",
   "mcp.form.handshakeMs.increase": "タイムアウトを長く",
   "mcp.test": "接続をテスト",

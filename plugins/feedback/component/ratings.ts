@@ -1,4 +1,7 @@
-import type { SessionComponentContext } from "@flame/component-sdk";
+import {
+  isVersionConflict,
+  type SessionComponentContext,
+} from "@flame/component-sdk";
 import {
   mutationSettlementIsUnknown,
   MutationJournalError,
@@ -83,6 +86,7 @@ function requestFor(
   const before = previous?.payload;
   const payload = isJSONObject(before) ? { ...before } : {};
   if (rating) payload.rating = rating;
+  else delete payload.rating;
   if (text) payload.text = text;
   else delete payload.text;
   return {
@@ -100,13 +104,18 @@ type Original = { key: string; request: FeedbackRequest };
 export type Action = Rating | "edit" | Draft;
 type Selection = {
   accepted?: Annotation;
+  observed?: string;
+  unread?: boolean;
   busy?: Rating | "edit";
   failure?: {
     action: Action;
-    cause: unknown;
+    cause?: unknown;
     original?: Original;
+    refresh?: "unread" | "changed";
   };
 };
+
+type Outcome = Selection & { compare?: Draft };
 const idle: Selection = Object.freeze({});
 
 export class MessageRatings {
@@ -133,31 +142,93 @@ export class MessageRatings {
     return selection;
   }
 
+  observe(
+    key: string,
+    context: SessionComponentContext,
+    source: Source,
+    target: Target,
+    annotationCount: string,
+  ) {
+    const before = this.read(key);
+    if (
+      context.signal.aborted ||
+      before.observed === annotationCount ||
+      before.busy ||
+      before.failure?.original
+    )
+      return;
+    const controller = new AbortController();
+    const apply = (next: Selection) => {
+      if (
+        !controller.signal.aborted &&
+        !context.signal.aborted &&
+        this.read(key) === before
+      )
+        this.publish(key, next);
+    };
+    void context
+      .track((signal) =>
+        current(
+          context,
+          source,
+          target,
+          AbortSignal.any([signal, controller.signal]),
+        ),
+      )
+      .then(
+        (accepted) => apply({ accepted, observed: annotationCount }),
+        () => apply({ ...before, unread: true }),
+      );
+    return () => controller.abort();
+  }
+
   async perform(
     key: string,
     context: SessionComponentContext,
     source: Source,
     target: Target,
     action: Action,
-  ) {
+    observed?: string,
+  ): Promise<Outcome | undefined> {
     const state = this.read(key);
     if (this.signal.aborted || context.signal.aborted || state.busy) return;
-    const original = state.failure?.original;
-    if (original && action !== state.failure?.action) return;
+    const failure = state.failure;
+    const original = failure?.original;
+    if (original && action !== failure.action) return;
     let accepted = state.accepted;
+    const retryRead = failure?.refresh && failure.action === action;
     this.publish(key, {
       accepted,
       busy: typeof action === "string" ? action : "edit",
+      failure: original || retryRead ? failure : undefined,
     });
+    const read = () =>
+      context.track((signal) => current(context, source, target, signal));
+    const refresh = async (draft: Draft): Promise<Outcome> => {
+      try {
+        accepted = await read();
+      } catch (cause) {
+        return this.publish(key, {
+          accepted,
+          failure: { action: draft, cause, refresh: "unread" },
+        });
+      }
+      if (!accepted || accepted.id === draft.previous?.id)
+        return this.publish(key, {
+          accepted,
+          failure: { action: draft, refresh: "changed" },
+        });
+      this.publish(key, { accepted, observed });
+      return { accepted, compare: draft };
+    };
+    if (retryRead && typeof action === "object") return refresh(action);
     let pending: Original | undefined;
     try {
       if (typeof action === "string") {
-        accepted = await context.track((signal) =>
-          current(context, source, target, signal),
-        );
+        accepted = await read();
         const draft = edit(accepted);
         if (action === "edit" || draft.rating === action)
-          return this.publish(key, { accepted });
+          return this.publish(key, { accepted, observed });
         action = { ...draft, rating: action };
       }
       const request = original?.request ?? requestFor(source, target, action);
@@ -170,17 +241,22 @@ export class MessageRatings {
       pending = { key: command.idempotencyKey, request };
       return this.publish(key, { accepted: await command });
     } catch (cause) {
+      const unknown =
+        mutationSettlementIsUnknown(cause) ||
+        cause instanceof MutationJournalError;
+      if (
+        pending &&
+        !unknown &&
+        typeof action === "object" &&
+        isVersionConflict(cause)
+      )
+        return refresh(action);
       return this.publish(key, {
         accepted,
         failure: {
           action,
           cause,
-          original: !pending
-            ? original
-            : mutationSettlementIsUnknown(cause) ||
-                cause instanceof MutationJournalError
-              ? pending
-              : undefined,
+          original: !pending ? original : unknown ? pending : undefined,
         },
       });
     }

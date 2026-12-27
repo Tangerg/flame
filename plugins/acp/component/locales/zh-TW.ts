@@ -9,7 +9,11 @@ export const zhTW = {
 
   new: "新增工作階段",
   "new.more": "其他開始方式",
+  "new.draft": "繼續寫第一則訊息",
   agent: "代理",
+  "agent.choose": "選擇代理",
+  "agent.missing": "{{agent}} 已無法使用，請選擇其他代理。",
+  "agents.failed": "無法讀取代理清單",
   folder: "資料夾",
   "folder.placeholder": "資料夾的完整路徑",
   "folder.required": "請選擇要在哪個資料夾裡工作。",
@@ -19,6 +23,8 @@ export const zhTW = {
   "find.none": "{{agent}} 在這個資料夾裡沒有工作階段",
   "find.noMore": "沒有更多工作階段",
   "find.id": "工作階段 ID",
+  "find.checkId": "請確認這個代理在此資料夾中的工作階段 ID。",
+  "find.checkOrigin": "無法開啟此工作階段。請確認建立時使用的代理和資料夾。",
   "find.noList": "{{agent}} 無法列出工作階段，請填寫工作階段 ID。",
   "find.noRestore": "{{agent}} 不支援繼續先前的工作階段",
   "find.open": "開啟",
@@ -29,6 +35,7 @@ export const zhTW = {
   "state.running": "執行中",
   "state.failed": "失敗",
   "state.interrupted": "已中斷",
+  "state.draft": "草稿",
 
   "part.label": "工作階段的部分",
   "part.talk": "對話",

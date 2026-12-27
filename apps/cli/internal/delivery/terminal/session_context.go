@@ -22,14 +22,23 @@ func (s *sessionContextLease) current(candidate *sessionContextLease) bool {
 	return s != nil && s == candidate && !s.retired
 }
 
+func (s *sessionState) replacedBy(next conversation.View) bool {
+	return s.Info.Key() != next.Info.Key() || s.Workspace != next.Workspace
+}
+
 func (l *sessionLifecycle) prepareReplacement(next conversation.View, transcript *transcriptView) {
 	l.state.starting, l.state.cleared = false, false
-	if next.Info.Key() != l.state.Info.Key() || next.Workspace != l.state.Workspace {
+	// A coalesced update or a new watch can go straight to the next Run.
+	if pending := l.runs.execution.pendingCancel; pending != nil &&
+		(pending.request.SessionKey != next.Info.Key() || pending.request.RunID != next.Info.ActiveRootID) {
+		l.runs.releaseCancellation(pending)
+	}
+	if l.state.replacedBy(next) {
 		l.retireSessionContext()
 		return
 	}
-	if l.prompts.review == nil || l.state.Info.ActiveRootID != next.Info.ActiveRootID ||
-		!conversation.InterruptsEqual(l.state.Interrupts, next.Interrupts) {
+	if l.state.Info.ActiveRootID != next.Info.ActiveRootID || !conversation.InterruptsEqual(l.state.Interrupts, next.Interrupts) {
+		l.runs.retireClosedAnswers(next.Interrupts)
 		l.prompts.dismiss()
 	}
 	l.reader.restoreSource(transcript.restoreReading(l.root.currentTranscript(), l.reader.source))

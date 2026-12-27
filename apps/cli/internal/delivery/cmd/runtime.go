@@ -10,6 +10,7 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -30,14 +31,15 @@ type Runtime interface {
 	RuntimeProfile
 	pluginRuntime
 	Resolve(context.Context, string) (workspace.Workspace, error)
-	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
+	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
+	ReadSessionInfo(context.Context, string) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	CreateSession(context.Context, string) (conversation.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.View, error)
-	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
-	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
+	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
+	AcknowledgeEffects(context.Context, conversation.Session) error
+	UpdateSession(context.Context, conversation.UpdateSession) (protocol.Session, error)
+	ForkSession(context.Context, conversation.ForkSession) (protocol.Session, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	SettleDeletion(context.Context, string) (bool, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)

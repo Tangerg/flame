@@ -12,6 +12,7 @@ export {
   isWorkspaceResolving,
   type ActiveSessionWorkspaceSelection,
 } from "@/features/agent/application/session/activeSession";
+export type { SessionForkReview } from "@/features/agent/application/runtimeGateway";
 export { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
 export {
   useHiddenSessions,

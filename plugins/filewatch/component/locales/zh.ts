@@ -32,7 +32,6 @@ export const zh = {
   "stop.description":
     "规则会被删除，之后的变化不再处理。已经开始的工作会继续，记录也会保留。",
   "conflict.edit": "编辑期间，这条规则已被更改。再次保存会覆盖那次更改。",
-  "conflict.stop": "打开之后，这条规则已被更改。再次确认即可停止。",
   "conflict.rule": "这条规则刚刚被更改，已显示最新内容。",
   "said.saved": "已保存。",
   "said.stopped": "已停止跟进。",

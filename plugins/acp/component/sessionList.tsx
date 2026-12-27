@@ -31,6 +31,7 @@ function Standing({
 
 export function SessionList({
   sessions,
+  hasDraft,
   here,
   agentOf,
   onOpen,
@@ -38,6 +39,7 @@ export function SessionList({
   t,
 }: {
   sessions: readonly SessionSummary[];
+  hasDraft(id: string): boolean;
   /** The folder the reader works in, which needs no mention. */
   here: string | undefined;
   /** Names the agent of a session where that tells sessions apart. */
@@ -54,12 +56,17 @@ export function SessionList({
     >
       {(session) => {
         const { id, cwd, updatedAt } = session;
-        const known = [cwd !== here && folderName(cwd), agentOf(session)]
+        const known = [
+          hasDraft(id) && t("state.draft"),
+          cwd !== here && folderName(cwd),
+          agentOf(session),
+        ]
           .filter(Boolean)
           .join(" · ");
         return (
           <RecordButton
             key={id}
+            recordId={id}
             onClick={(event) => onOpen(session, event.currentTarget)}
           >
             <RecordSummary

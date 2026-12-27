@@ -322,6 +322,10 @@ export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): Trace[]
       ...recorded("item", "Item", item.id, item, item.createdAt),
       summary: `${item.kind} · ${item.state}`,
       itemId: item.id,
+      annotations:
+        snapshot.annotations?.filter(
+          (note) => note.target.type === "Item" && note.target.id === item.id,
+        ) ?? [],
     };
     if (item.body.type !== "tool") return [row];
     row.effects = item.body.effects;

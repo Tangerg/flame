@@ -1,6 +1,6 @@
 # `flame.deliverables.v1`
 
-Contract digest: `4dad13c26becbabafb50a1b3a7cd11071936c07db2e1d25738bf7a8ad5454c6a`
+Contract digest: `bea92bb92b2b07b0b60ed3651975ea38d9c65fb7c0f5fa60b501d493a183d42a`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Contract digest: `4dad13c26becbabafb50a1b3a7cd11071936c07db2e1d25738bf7a8ad5454c
 | `flame.deliverables/discard.v1` | command | installation | Discard the specified staging upload. This does not remove a published deliverable. |
 | `flame.deliverables/download.v1` | query | installation | Read the part of an exact immutable asset that begins at an offset: zero, or the next offset of the previous part. Verify the complete size and SHA-256 before saving; file saving is a separate host operation. |
 | `flame.deliverables/edit.v1` | command | installation | Apply catalog-defined local native edits to the exact current revision. Unaffected package parts are preserved; stale revisions are refused. A new revision has no inherited render or review. |
-| `flame.deliverables/export.v1` | command | installation | Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a delivery ZIP with native source, current derivatives and evidence manifest. CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file. |
+| `flame.deliverables/export.v1` | command | installation | Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a ZIP with source, preview and evidence manifest. For an Office PDF or a ZIP, renderId selects a preview of this revision (default latest). CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file. |
 | `flame.deliverables/history.v1` | query | installation | Read immutable revision history; previous previews and reviews do not apply to later revisions. |
 | `flame.deliverables/import.v1` | command | installation | Import the completed, hash-verified native upload, preserving its admitted original bytes. Unsafe or unsupported packages are refused without silent feature stripping. |
 | `flame.deliverables/list.v1` | query | installation | List retained deliverables newest first, only the caller's Project's own when it works in a Project. Content and evidence remain owned by exact immutable native revisions. |

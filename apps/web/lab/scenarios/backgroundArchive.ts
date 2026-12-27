@@ -13,7 +13,14 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 // `full` has reached its limits. The first command of `conflict` meets a change
 // made elsewhere, and the answer to that of `lost` never arrives.
-const VISUAL_BACKGROUND_STATES = ["empty", "full", "conflict", "lost", "unread"] as const;
+const VISUAL_BACKGROUND_STATES = [
+  "empty",
+  "full",
+  "conflict",
+  "lost",
+  "unread",
+  "partial",
+] as const;
 export type VisualBackgroundState = (typeof VISUAL_BACKGROUND_STATES)[number];
 
 export const isVisualBackgroundState = (value: string | null): value is VisualBackgroundState =>
@@ -92,11 +99,17 @@ export class VisualBackground {
     private readonly changed: () => void,
   ) {
     this.#state = state;
+    this.#policy.paused = state === "partial";
   }
 
   read({ projectId, cursor }: GetBackgroundRequest): Background {
-    if (this.#state === "unread")
-      throw new VisualRefusal("internal", "The background work could not be read.");
+    if (
+      this.#state === "unread" ||
+      (this.#state === "partial" && projectId === VISUAL_PROJECTS[0]!.id)
+    ) {
+      if (this.#state === "partial") this.#state = undefined;
+      throw new VisualRefusal("unavailable", "The background work could not be read.");
+    }
     const recent =
       this.#state === "empty" || projectId !== VISUAL_PROJECTS[0]!.id ? [] : runs(projectId);
     const start = Number(cursor ?? 0);

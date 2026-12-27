@@ -110,11 +110,17 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
         disabled={recovering !== undefined && recovering.key !== operation.key}
         onClick={() => void recover(operation)}
       >
-        {t("session.unfinished.resume")}
+        {t(
+          operation.kind === "fork" ? "session.unfinished.checkCopy" : "session.unfinished.resume",
+        )}
       </Button>
     ),
     children: t(
-      operation.kind === "fork" ? "session.unfinished.fork" : "session.unfinished.rollback",
+      operation.kind === "rollback"
+        ? "session.unfinished.rollback"
+        : operation.newTask
+          ? "session.unfinished.worktree"
+          : "session.unfinished.fork",
     ),
   }));
   return <AgentTrayNotices notices={lasting ? notices : []} />;

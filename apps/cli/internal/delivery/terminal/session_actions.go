@@ -25,22 +25,22 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 		})
 		return nil
 	}
-	request, err := parseRollbackArgument(l.state.Info.ID, argument)
+	through, scope, err := parseRollbackArgument(argument)
 	if err != nil {
 		return err
 	}
-	if request.RestoresFiles() {
+	if scope != protocol.RollbackHistory {
 		if err := l.root.requireRuntimeFeature(protocol.FeatureCheckpoints); err != nil {
 			return err
 		}
 	}
-	boundary := cmp.Or(shortIdentity(request.ToRunID), "the start of the session")
-	return l.reviewRollback("Go back to "+boundary+"?", request, request.Scope)
+	boundary := cmp.Or(shortIdentity(through), "the start of the session")
+	return l.reviewRollback("Go back to "+boundary+"?", l.state.Info.Key(), through, scope)
 }
 
 // reviewRollback offers each scope with the preview Runtime will check, so what
 // people confirm is what they read.
-func (l *sessionLifecycle) reviewRollback(question string, target conversation.RollbackTarget, scopes ...protocol.RollbackScope) error {
+func (l *sessionLifecycle) reviewRollback(question string, key protocol.SessionKey, through string, scopes ...protocol.RollbackScope) error {
 	type review struct {
 		requests []conversation.RollbackSession
 		withheld error
@@ -49,12 +49,11 @@ func (l *sessionLifecycle) reviewRollback(question string, target conversation.R
 		func(ctx context.Context) (review, error) {
 			var result review
 			for _, scope := range scopes {
-				target.Scope = scope
-				request, err := l.runtime.ReviewRollback(ctx, target)
+				request, err := l.runtime.ReviewRollback(ctx, key, through, scope)
 				switch {
 				case err == nil:
 					result.requests = append(result.requests, request)
-				case len(scopes) == 1 || !target.RestoresFiles():
+				case len(scopes) == 1 || scope == protocol.RollbackHistory || errors.Is(err, protocol.ErrHistoryChanged):
 					return review{}, err
 				default:
 					result.withheld = err
@@ -118,12 +117,11 @@ func (a *app) newRollbackPicker() *pickerDialog[timelineEntry] {
 			label:       func(entry timelineEntry) string { return entry.label(a.prompt.theme.Glyphs) },
 			detail:      timelineEntry.detail,
 			choose: func(entry timelineEntry) {
-				target := conversation.RollbackTarget{SessionID: entry.Run.SessionID, ToRunID: entry.Previous}
 				scopes := []protocol.RollbackScope{protocol.RollbackHistory}
 				if a.runtime.SupportsFeature(protocol.FeatureCheckpoints) {
 					scopes = append(scopes, protocol.RollbackHistoryAndFiles, protocol.RollbackFiles)
 				}
-				if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", target, scopes...); err != nil {
+				if err := a.lifecycle.reviewRollback("Go back to before “"+entry.label(a.prompt.theme.Glyphs)+"”?", entry.Run.Key(), entry.Previous, scopes...); err != nil {
 					a.status.warn(err.Error())
 				}
 			},
@@ -142,44 +140,24 @@ func (a *app) rollBack(argument string) error {
 	return nil
 }
 
-type rolledBack struct {
-	// unconfirmed is set when nobody knows whether the rollback took effect.
-	unconfirmed error
-	snapshot    conversation.View
-	unread      error
-}
-
 func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.Context) error) {
-	read := l.sessionReader(l.state.Info.ID)
-	l.runSessionChange(text, editSession, func(ctx context.Context) (rolledBack, error) {
-		err := carryOut(ctx)
+	if !l.beginSessionChange(text.do, editSession) {
+		return
+	}
+	l.runSessionChangeStep(text.doing, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, carryOut(ctx)
+	}, func(_ struct{}, err error) {
 		switch {
 		case errors.Is(err, mutation.ErrOutcomeUnknown):
-			return rolledBack{unconfirmed: err}, nil
+			l.status.warn(rollbackOutcomeNotice(err))
 		case err != nil:
-			return rolledBack{}, err
+			warnFailed(l.status, text.do, err)
+		default:
+			l.state.change.receipt = &sessionChangeReceipt{title: l.state.Info.Title, action: "rolled back the session", evident: true}
+			l.openSession(l.state.Info.ID, "opening the rolled back session")
+			return
 		}
-		snapshot, err := read(ctx)
-		return rolledBack{snapshot: snapshot, unread: err}, nil
-	}, func(after rolledBack) error {
-		if after.unconfirmed != nil {
-			l.status.warn(rollbackOutcomeNotice(after.unconfirmed))
-			return nil
-		}
-		var installation sessionInstallation
-		err := after.unread
-		if err == nil {
-			installation, err = l.prepareSessionInstallation(after.snapshot)
-		}
-		if err != nil {
-			l.status.warn("rolled back the session, but could not update this page: " + err.Error())
-			return nil
-		}
-		l.install(installation)
-		if recovery := installation.authoring.Rollback; recovery != nil {
-			l.status.tell(describeRollbackDraft("rolled back", *recovery))
-		}
-		return nil
+		l.finishSessionChange()
 	})
 }
 
@@ -206,10 +184,10 @@ func describeRollbackDraft(action string, recovery workbench.RecoveredRollback) 
 	return label
 }
 
-func parseRollbackArgument(sessionID, argument string) (conversation.RollbackTarget, error) {
+func parseRollbackArgument(argument string) (string, protocol.RollbackScope, error) {
 	fields := strings.Fields(argument)
 	if len(fields) == 0 || len(fields) > 2 {
-		return conversation.RollbackTarget{}, errCommandUsage
+		return "", "", errCommandUsage
 	}
 	boundary := fields[0]
 	if isAllArgument(boundary) {
@@ -224,8 +202,8 @@ func parseRollbackArgument(sessionID, argument string) (conversation.RollbackTar
 		case "both":
 			scope = protocol.RollbackHistoryAndFiles
 		default:
-			return conversation.RollbackTarget{}, errors.New("rollback scope must be history, files or both")
+			return "", "", errors.New("rollback scope must be history, files or both")
 		}
 	}
-	return conversation.RollbackTarget{SessionID: sessionID, ToRunID: boundary, Scope: scope}, nil
+	return boundary, scope, nil
 }

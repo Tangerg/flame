@@ -5,7 +5,7 @@ import {
   FormField,
   FormGroup,
   Input,
-  NumberField,
+  QuantityField,
   Select,
   TimeField,
   ToggleButton,
@@ -43,6 +43,8 @@ const twoDigits = (value: number) => String(value).padStart(2, "0");
 /** Writes a cron expression by its kind; the kinds it has no controls for are written out. */
 export function RepeatFields({
   cron,
+  missingDay,
+  onMissingDayChange,
   error,
   disabled,
   onChange,
@@ -50,6 +52,8 @@ export function RepeatFields({
   t,
 }: {
   cron: string;
+  missingDay: boolean;
+  onMissingDayChange(missing: boolean): void;
   error: string | undefined;
   disabled: boolean;
   onChange(cron: string): void;
@@ -69,6 +73,7 @@ export function RepeatFields({
           value={kind}
           disabled={disabled}
           onValueChange={(next) => {
+            if (next !== "monthly") onMissingDayChange(false);
             setWritten(next === "custom");
             if (next !== "custom" && next !== repeat.kind)
               put({ ...FIRST[next], kind: next });
@@ -95,20 +100,22 @@ export function RepeatFields({
         </FormField>
       )}
       {kind === "monthly" && (
-        <FormField
+        <QuantityField
           label={t("field.day")}
           hint={repeat.day > SHORTEST_MONTH && t("field.day.hint")}
-        >
-          <NumberField
-            value={repeat.day}
-            min={1}
-            max={31}
-            disabled={disabled}
-            onValueChange={(day) => day !== null && put({ day })}
-            decreaseLabel={t("field.day.earlier")}
-            increaseLabel={t("field.day.later")}
-          />
-        </FormField>
+          invalidMessage={t("common.integerRange", { min: 1, max: 31 })}
+          value={missingDay ? null : repeat.day}
+          min={1}
+          max={31}
+          disabled={disabled}
+          onValueChange={(day) => {
+            onMissingDayChange(day === null);
+            if (day === null) onChange(cron);
+            else put({ day });
+          }}
+          decreaseLabel={t("field.day.earlier")}
+          increaseLabel={t("field.day.later")}
+        />
       )}
       {(kind === "daily" || kind === "weekly" || kind === "monthly") && (
         <FormField label={t("field.time")}>

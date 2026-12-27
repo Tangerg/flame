@@ -22,9 +22,9 @@ export function mutationHandle<T>(
   }) as MutationPromise<T>;
 }
 
-export function observedMutation<T>(idempotencyKey: string, result: T): MutationPromise<T> {
+export function observedMutation<T>(idempotencyKey: string, result: () => T): MutationPromise<T> {
   const handle: MutationPromise<T> = mutationHandle(
-    Promise.resolve(result),
+    Promise.resolve().then(result),
     idempotencyKey,
     () => handle,
   );

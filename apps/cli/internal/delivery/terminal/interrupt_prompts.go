@@ -264,10 +264,6 @@ func (p *interruptPrompts) adopt(review *interruptReview) {
 	p.review = review
 }
 
-func (p *interruptPrompts) release() {
-	p.review = nil
-}
-
 func (p *interruptPrompts) abort(reason string) {
 	p.suspend()
 	p.run.abortRun(reason)

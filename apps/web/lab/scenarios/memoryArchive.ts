@@ -14,7 +14,7 @@ type Scope = Item["scope"];
 
 // What the first command meets: a change made elsewhere, or a connection that
 // closes before the answer. A full archive takes nothing more.
-const VISUAL_MEMORY_STATES = ["conflict", "lost", "full"] as const;
+const VISUAL_MEMORY_STATES = ["conflict", "removed", "lost", "checking", "full"] as const;
 export type VisualMemoryState = (typeof VISUAL_MEMORY_STATES)[number];
 
 export const isVisualMemoryState = (value: string | null): value is VisualMemoryState =>
@@ -172,7 +172,7 @@ const inOrder = (left: Item, right: Item) =>
 
 export class VisualMemory {
   #items: Item[];
-  #mishap: "conflict" | "lost" | undefined;
+  #mishap: Exclude<VisualMemoryState, "full"> | undefined;
 
   constructor(
     { long = false, state }: { long?: boolean; state?: VisualMemoryState },
@@ -191,9 +191,11 @@ export class VisualMemory {
       const other = this.#items.find((candidate) => candidate.id === id);
       if (other) this.#replace(other, { content: `${other.content}\n\nChanged elsewhere.` });
     }
+    if (mishap === "removed" && operation !== METHODS.add) this.#change(METHODS.delete, input);
     try {
       const output = this.#change(operation, input);
       if (mishap === "lost") throw new VisualLostReply({ output });
+      if (mishap === "checking") throw VisualLostReply.checking({ output });
       return output;
     } finally {
       this.changed();

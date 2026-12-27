@@ -1,9 +1,16 @@
 import { useMemo } from "react";
+import { worktreeCodes } from "@flame/ui/workspace-labels";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import type { DirectoryEntry } from "@flame/component-sdk";
 import type { FileQuote } from "@/features/workspace/public/fileReference";
-import { type Files, type Checkout, type FileChange } from "@flame/runtime-client/wire";
+import {
+  type Files,
+  type Checkout,
+  type FileChange,
+  type Workspace,
+} from "@flame/runtime-client/wire";
+import { useT, type Translate } from "@/lib/i18n/index";
 import { replaceCachedRead } from "@/lib/queryClient";
 import {
   createDataQuery,
@@ -12,6 +19,7 @@ import {
 } from "@/extensions/dataQuery";
 export interface WorkspaceFolderSummary {
   id: string;
+  kind?: Workspace["kind"];
   path?: string;
   name: string;
   sessionCount: number;
@@ -72,8 +80,30 @@ export function refreshWorkspaceFileRead(path: string): Promise<void> {
   return replaceCachedRead({ queryKey: [WORKSPACE_READ_FILE_KEY, { path }] });
 }
 
-export const useWorkspaceFolders =
-  createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
+const useFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
+
+export function worktreeLabels(names: Iterable<string>, t: Translate) {
+  return new Map(
+    [...worktreeCodes(names)].map(([name, id]) => [name, t("folder.worktree", { id })]),
+  );
+}
+
+export function useWorkspaceFolders() {
+  const t = useT();
+  const { data: folders, isPending, isError, error, refetch } = useFolders();
+  const data = useMemo(() => {
+    if (!folders) return;
+    const labels = worktreeLabels(
+      folders.flatMap(({ kind, name }) => (kind === "task" ? [name] : [])),
+      t,
+    );
+    if (!labels.size) return folders;
+    return folders.map((folder) =>
+      folder.kind === "task" ? { ...folder, name: labels.get(folder.name)! } : folder,
+    );
+  }, [folders, t]);
+  return { data, isPending, isError, error, refetch };
+}
 
 export const useWorkspaceCheckout = createParameterizedDataQuery<
   WorkspaceCheckoutQuery,

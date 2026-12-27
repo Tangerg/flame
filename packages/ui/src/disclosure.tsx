@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentPropsWithRef,
   type ReactNode,
+  type Ref,
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
@@ -80,14 +81,19 @@ export type DisclosureProps = ComponentPropsWithRef<
   typeof BaseCollapsible.Root
 > &
   (
-    | { summary: Exclude<ReactNode, undefined>; keepMounted?: boolean }
-    | { summary?: never; keepMounted?: never }
+    | {
+        summary: Exclude<ReactNode, undefined>;
+        keepMounted?: boolean;
+        triggerRef?: Ref<HTMLButtonElement>;
+      }
+    | { summary?: never; keepMounted?: never; triggerRef?: never }
   );
 
 // HeroUI marks expansion on the parts it styles; Base UI's Root owns it, so the root mirrors
 // its state for the indicator and content.
 function DisclosureRoot({
   summary,
+  triggerRef,
   keepMounted,
   children,
   className,
@@ -119,7 +125,7 @@ function DisclosureRoot({
         ) : (
           <>
             <DisclosureHeading>
-              <DisclosureTrigger>
+              <DisclosureTrigger ref={triggerRef}>
                 {summary}
                 <DisclosureIndicator />
               </DisclosureTrigger>

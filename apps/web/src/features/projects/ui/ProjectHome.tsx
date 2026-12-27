@@ -3,14 +3,14 @@ import { useRef, useState } from "react";
 import {
   Button,
   DialogPresence,
-  Dropdown,
+  EmptyState,
   HeadingLevel,
+  MoreMenu,
   Notice,
   Panel,
   PanelTitle,
-  TextEditorDialog,
-  EmptyState,
   SkeletonText,
+  TextEditorDialog,
 } from "@flame/ui";
 import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
@@ -79,7 +79,6 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const instructions = edit?.kind === "instructions" ? edit : null;
   const dirty =
     instructions !== null && instructions.text.trim() !== instructions.project.instructions.trim();
-  const manageLabel = t("projects.home.manage");
 
   const run = async (action: ProjectAction, change: () => Promise<unknown>) => {
     if (pending !== null) return;
@@ -137,47 +136,32 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                   {t("projects.home.browseFiles")}
                 </Button>
               )}
-              <Dropdown>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  isIconOnly
-                  isPending={pending === "archival"}
-                  ref={manageTrigger}
-                  aria-label={manageLabel}
-                >
-                  <Icon name="more" />
-                </Button>
-                <Dropdown.Popover placement="bottom end" aria-label={manageLabel}>
-                  <Dropdown.Menu>
-                    <Dropdown.Item
-                      disabled={pending !== null}
-                      onClick={() => {
-                        if (error?.action === "instructions") setError(null);
-                        setEdit({ kind: "instructions", project, text: project.instructions });
-                      }}
-                    >
-                      {t("projects.home.instructions")}
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      disabled={pending !== null}
-                      onClick={() => setEdit({ kind: "name", project })}
-                    >
-                      {t("projects.rename.title")}
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      disabled={pending !== null}
-                      onClick={() =>
-                        void run("archival", () =>
-                          access.commands.update(project, { archived: !project.archived }),
-                        )
-                      }
-                    >
-                      {project.archived ? t("projects.home.restore") : t("projects.home.archive")}
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
+              <MoreMenu
+                ref={manageTrigger}
+                label={t("projects.home.manage")}
+                isPending={pending === "archival"}
+                disabled={pending === "instructions"}
+              >
+                <MoreMenu.Item
+                  label={t("projects.home.instructions")}
+                  onAfterClose={() => {
+                    if (error?.action === "instructions") setError(null);
+                    setEdit({ kind: "instructions", project, text: project.instructions });
+                  }}
+                />
+                <MoreMenu.Item
+                  label={t("projects.rename.title")}
+                  onAfterClose={() => setEdit({ kind: "name", project })}
+                />
+                <MoreMenu.Item
+                  label={project.archived ? t("projects.home.restore") : t("projects.home.archive")}
+                  onClick={() =>
+                    void run("archival", () =>
+                      access.commands.update(project, { archived: !project.archived }),
+                    )
+                  }
+                />
+              </MoreMenu>
             </div>
           </header>
         }

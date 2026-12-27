@@ -1,4 +1,4 @@
-import { localUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
+import { localUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
 import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { retiredSteerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
@@ -37,7 +37,7 @@ export function createAgentState(
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
     useAgentProblem,
-    useRootNarrativeMessages,
+    useMessageHistory,
     useUnknownOutcomes,
     useSteerInputs,
     useTranscriptRows,
@@ -220,7 +220,7 @@ export function createAgentState(
     useMessageUnderWay,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
-    useRootNarrativeMessages,
+    useMessageHistory,
     useUnknownOutcomes,
     useSteerInputs,
     useTranscriptRows,
@@ -228,6 +228,13 @@ export function createAgentState(
     useEarlierHistoryCursor,
     useSessionContent: (sessionId) =>
       useAgentStore((state) => sessionContent(state.sessions[sessionId])),
+    useAnnotationCount: (sessionId, historyId) =>
+      useAgentStore((state) => {
+        const view = state.sessions[sessionId]?.view;
+        return historyId !== undefined && view?.session?.historyId === historyId
+          ? view.annotationCount
+          : undefined;
+      }),
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
     useSharedMaterial: useAgentSharedMaterial,

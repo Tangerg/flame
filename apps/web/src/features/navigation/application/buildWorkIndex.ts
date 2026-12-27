@@ -31,7 +31,7 @@ interface BuildWorkIndexInput {
 }
 
 function pinnedFirst(a: WorkSession, b: WorkSession): number {
-  return Number(Boolean(b.favorite)) - Number(Boolean(a.favorite));
+  return Number(b.preferences.favorite) - Number(a.preferences.favorite);
 }
 
 function toWorkSession(
@@ -51,6 +51,7 @@ function toWorkSession(
     id: session.id,
     version: session.version,
     historyId: session.historyId,
+    isolated: session.isolated,
     lastRootId: session.lastRootId,
     title: session.title,
     status: session.status,
@@ -63,10 +64,10 @@ function toWorkSession(
     }),
     ...(childFailures.length > 0 && { childFailures }),
     ...(pendingReviews && { pendingReviews }),
-    favorite: session.favorite,
+    preferences: session.preferences,
     ...(session.projectId ? { projectId: session.projectId } : {}),
     workspaceId: session.workspace.id,
-    workspacePath: session.workspace.path,
+    workspace: session.workspace,
     time: session.time,
   };
 }
@@ -91,10 +92,14 @@ export function buildWorkIndex({
   pendingReviews,
 }: BuildWorkIndexInput): WorkIndexContent {
   const projectNames = new Map(projects?.map(({ id, name }) => [id, name]));
+  const worktreeNames = new Map(
+    folders?.filter(({ kind }) => kind === "task").map(({ id, name }) => [id, name]),
+  );
   const catalog = sessions
     .map((session) => ({
       ...toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)),
       projectName: session.projectId ? projectNames.get(session.projectId) : undefined,
+      worktreeName: session.workspace.id ? worktreeNames.get(session.workspace.id) : undefined,
     }))
     .sort((a, b) => compareRuntimeInstants(b.time, a.time));
   const byProject = new Map<string, WorkSession[]>();

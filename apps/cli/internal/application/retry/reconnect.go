@@ -29,6 +29,22 @@ func IsReconnectable(err error) bool {
 	return errors.Is(err, conversation.ErrDisconnected) || errors.Is(err, mutation.ErrInProgress)
 }
 
+// Mode applies to individual requests within a longer operation. Retrying the
+// whole operation could change its input or repeat a completed step.
+type Mode uint8
+
+const (
+	Once Mode = iota
+	Reconnect
+)
+
+func (m Mode) Do[T any](ctx context.Context, request func(context.Context) (T, error)) (T, error) {
+	if m == Reconnect {
+		return UntilReached(request)(ctx)
+	}
+	return request(ctx)
+}
+
 // UntilReached repeats a request until the Runtime answers it. The answer can
 // be a refusal. When the wait is given up, the last failure still tells whether
 // a command may have taken effect.

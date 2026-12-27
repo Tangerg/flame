@@ -2,11 +2,22 @@ import type { Scheme } from "@/lib/appearance";
 import { type VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, RpcConnectionError, type SessionCard } from "@flame/runtime-client";
-import type { PreviewRestoreRequest } from "@flame/runtime-client/wire";
+import type {
+  Forked,
+  HistoryPreview,
+  PreviewRestoreRequest,
+  UpdateSessionRequest,
+} from "@flame/runtime-client/wire";
 import { createElement, type FunctionComponent, useMemo, useRef } from "react";
-import type { ClientCommand, PluginComponentProps, WorkbenchContext } from "@flame/component-sdk";
+import type {
+  ClientCommand,
+  PluginComponentProps,
+  SessionActionInput,
+  WorkbenchContext,
+} from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SessionSearch } from "../../../../plugins/session-search/component/component";
+import { registerPendingInputDataProvider } from "@/features/agent/adapters/runtimeDataProviders";
 import {
   RenameSession,
   SessionTransfers,
@@ -50,11 +61,16 @@ import { loadPluginsForTest } from "@/test/kernel";
 import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeServiceStatusPort";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
+import { VisualLostReply, VisualRefusal } from "./visualRefusal";
+import { VISUAL_CAPABILITIES, VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
+import type { VisualWorktrees } from "./worktreeSnapshot";
+
+const ARCHIVE_TITLE = "Runtime protocol review · March";
 const ACTIVE_SESSION_ID = "visual-shell-active";
 
 const FOLDERS: WorkspaceFolderSummary[] = [
   {
-    id: "workspace-/Users/visual/scope",
+    id: VISUAL_WORKSPACE_ID,
     path: "/Users/visual/scope",
     name: "scope",
     sessionCount: 6,
@@ -128,25 +144,148 @@ const SESSIONS: AgentSessionSummary[] = [
   session("visual-shell-adrift", "Draft a release note", "idle", "", "2026-07-24T14:30:00Z"),
 ];
 
-export function visualShellSessionCatalog(state: VisualWorkIndexState): SessionCard[] {
-  if (state !== "populated") return [];
-  return SESSIONS.map(({ time, workspace, favorite, id, title, status, version, historyId }) => ({
-    session: {
-      id,
-      title,
-      version,
-      historyId,
-      isolated: false,
-      workspaceId: workspace.id,
-      lastActivityAt: time,
-      createdAt: time,
-      updatedAt: time,
-    },
-    activity: status,
-    favorite,
-    openRequests: 0,
-    hasFailedChild: false,
-  }));
+export class VisualShellSessions {
+  readonly byId = new Map<string, AgentSessionSummary>();
+  readonly folders: WorkspaceFolderSummary[] = [];
+  copied?: (copy: SessionCard["session"]) => void;
+  private unavailable?: string;
+  private version = 7;
+
+  constructor(
+    readonly state: VisualWorkIndexState,
+    private rename: string | null,
+  ) {
+    if (state === "populated") {
+      this.folders.push(...FOLDERS);
+      for (const row of SESSIONS) this.byId.set(row.id, row);
+    }
+  }
+
+  get rows() {
+    return Array.from(this.byId.values());
+  }
+
+  includeWorktrees(trees: VisualWorktrees, matchingTitles: boolean) {
+    if (this.state !== "populated") return;
+    if (matchingTitles) {
+      const title = this.byId.get(ACTIVE_SESSION_ID)!.title;
+      trees.matchTitles(title);
+      const name = "c41f09b2743a49f9b03c14e6dcb11d2e";
+      const path = "/Users/visual/" + name;
+      const id = "workspace-" + path;
+      this.folders.push({ id, kind: "local", name, path, sessionCount: 1 });
+      const local = session("visual-local-checkout", title, "idle", path, "14:26");
+      this.byId.set(local.id, {
+        ...local,
+        workspace: { id, kind: "local", path, availability: "available" },
+      });
+    }
+    for (const task of trees.list({ sourceId: VISUAL_WORKSPACE_ID }).items) {
+      const id = task.workspaceId;
+      const location = id ? trees.workspace(id) : undefined;
+      const path = location?.root.hostPath;
+      if (!id || !location || !path) continue;
+      const { kind, name, sessionCount } = location;
+      this.folders.push({ id, kind, name, path, sessionCount });
+      for (const { session: row, activity } of trees.sessions({ workspaceId: id }).items) {
+        this.byId.set(row.id, {
+          ...session(row.id, row.title, activity, path, row.lastActivityAt),
+          isolated: true,
+          workspace: { id, kind, path, repositoryId: task.sourceId, availability: "available" },
+        });
+      }
+    }
+  }
+
+  get catalog(): SessionCard[] {
+    return this.rows.map(
+      ({ time, workspace, preferences, id, title, status, version, historyId, isolated }) => ({
+        session: {
+          id,
+          title,
+          version,
+          historyId,
+          isolated,
+          workspaceId: workspace.id,
+          lastActivityAt: time,
+          createdAt: time,
+          updatedAt: time,
+        },
+        activity: status,
+        preferences,
+        openRequests: 0,
+        hasFailedChild: false,
+      }),
+    );
+  }
+
+  beforeRead(id: string) {
+    if (id !== this.unavailable) return;
+    this.unavailable = undefined;
+    throw new VisualRefusal("unavailable", "Session unavailable");
+  }
+
+  update({ sessionId, version, title }: UpdateSessionRequest) {
+    const row = this.byId.get(sessionId);
+    if (!row) throw new VisualRefusal("not_found", "Session not found", true);
+    const scenario = this.rename;
+    this.rename = null;
+    if (scenario === "changed" || scenario === "unread") {
+      this.replace({ ...row, title: "Runtime protocol review · April" });
+      if (scenario === "unread") this.unavailable = sessionId;
+      throw new VisualRefusal("version_conflict", "The session changed.", true);
+    }
+    if (row.version !== version)
+      throw new VisualRefusal("version_conflict", "The session changed.", true);
+    const saved = this.replace({ ...row, title: title ?? row.title }).session;
+    if (scenario === "checking") throw VisualLostReply.checking(saved);
+    return saved;
+  }
+
+  restore() {
+    const row = SESSIONS.find(({ id }) => id === ACTIVE_SESSION_ID)!;
+    return this.replace({ ...row, historyId: "imported-history", title: ARCHIVE_TITLE }).session;
+  }
+
+  fork({ proposal, worktree, preview }: HistoryPreview, trees: VisualWorktrees): Forked {
+    const row = this.byId.get(proposal.sessionId);
+    if (!row || row.historyId !== proposal.historyId || row.version !== proposal.sourceVersion)
+      throw new VisualRefusal("version_conflict", "The session changed.", true);
+    const target = worktree?.plannedRoot;
+    const copy = session(
+      preview.id,
+      row.title,
+      "idle",
+      target?.hostPath ?? row.workspace.path,
+      "14:30",
+    );
+    copy.workspace.id = worktree?.task.workspaceId ?? row.workspace.id;
+    copy.workspace.kind = worktree ? "task" : row.workspace.kind;
+    copy.workspace.repositoryId = row.workspace.repositoryId;
+    copy.isolated = !!worktree || row.isolated;
+    const saved = this.replace(copy);
+    if (worktree) trees.registerFork(worktree, saved);
+    this.copied?.(saved.session);
+    return {
+      source: { sessionId: row.id, historyId: row.historyId },
+      session: saved.session,
+      remap: {
+        ref: "visual-remap-" + preview.id,
+        bytes: "2",
+        mediaType: "application/json",
+        purpose: "result",
+        sha256: "0".repeat(64),
+      },
+    };
+  }
+
+  private replace(row: AgentSessionSummary) {
+    const next = { ...row, version: "visual_" + ++this.version };
+    this.byId.set(next.id, next);
+    queryClient.setQueryData([AGENT_SESSIONS_KEY], this.rows);
+    queryClient.setQueryData([AGENT_SESSION_SUMMARY_KEY, next.id], next);
+    return this.catalog.find(({ session }) => session.id === next.id)!;
+  }
 }
 
 function session(
@@ -160,15 +299,17 @@ function session(
   return {
     id,
     historyId: "history-" + id,
+    isolated: false,
     version: "visual_7",
     title,
     status,
     workspace: {
       id: FOLDERS.find((folder) => folder.path === cwd)?.id,
+      repositoryId: cwd === "/Users/visual/scope" ? VISUAL_WORKSPACE_ID : undefined,
       path: cwd,
       availability: "available",
     },
-    favorite,
+    preferences: { version: "visual-preference-" + id, favorite },
     time: time.includes("T") ? time : `2026-07-31T${time}:00Z`,
   };
 }
@@ -177,10 +318,20 @@ function pending<T>(): Promise<T> {
   return new Promise<T>(() => {});
 }
 
-function dataProviderPlugin(state: VisualWorkIndexState): AnyPlugin {
+function dataProviderPlugin(
+  sessions: VisualShellSessions,
+  runtimeClient: () => FlameClient,
+  visual: VisualClient,
+): AnyPlugin {
+  const { state } = sessions;
   return definePlugin({
     name: "flame.visual.work-index-data",
     setup(ctx) {
+      registerPendingInputDataProvider(
+        ctx.contributions,
+        runtimeClient,
+        visual.stream.connectionGeneration,
+      );
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_FOLDERS_KEY,
         fetcher: async () => {
@@ -188,20 +339,18 @@ function dataProviderPlugin(state: VisualWorkIndexState): AnyPlugin {
           if (state === "error") {
             throw new Error("Visual fixture Runtime connection unavailable");
           }
-          return state === "empty" ? [] : FOLDERS;
+          return sessions.folders;
         },
       });
       ctx.contributions.add(DATA_PROVIDER, {
         key: AGENT_SESSIONS_KEY,
-        fetcher: async () => (state === "populated" ? SESSIONS : []),
+        fetcher: async () => sessions.rows,
       });
       ctx.contributions.add(DATA_PROVIDER, {
         key: AGENT_SESSION_SUMMARY_KEY,
         fetcher: async (params) => {
           const id = requiredParams<string>(AGENT_SESSION_SUMMARY_KEY, params);
-          return state === "populated"
-            ? (SESSIONS.find((session) => session.id === id) ?? null)
-            : null;
+          return sessions.byId.get(id) ?? null;
         },
       });
     },
@@ -216,6 +365,15 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient, longTitle: boole
       const sources = visualComponentProps(runtimeClient(), lifetime, "rename-session");
       const entry = trajectoryDeclaration.components.find(({ id }) => id === "rename-session");
       if (!entry) throw new Error('published trajectory declaration has no "rename-session"');
+      function VisualRename({ context, locale, input }: PluginComponentProps) {
+        if (!context.sessionTarget) throw new Error("Missing session for rename");
+        const { id, historyId } = context.sessionTarget;
+        return createElement(RenameSession, {
+          context: { ...context, runtime: runtimeClient(), sessionId: id, historyId },
+          locale,
+          input: input as SessionActionInput,
+        });
+      }
       lifetime.add(SESSION_ACTION, {
         id: "package:visual:rename-session",
         title: longTitle
@@ -227,17 +385,7 @@ function sessionActionsPlugin(runtimeClient: () => FlameClient, longTitle: boole
         component: ({ session, input }) =>
           createElement(InstalledSessionActionComponent, {
             ...sources,
-            entry: ({ context, locale }) =>
-              createElement(RenameSession, {
-                context: {
-                  ...context,
-                  runtime: runtimeClient(),
-                  sessionId: session.id,
-                  historyId: session.historyId,
-                },
-                locale,
-                input,
-              }),
+            entry: VisualRename,
             session,
             input,
           }),
@@ -314,7 +462,8 @@ function losingRuntime(runtime: FlameClient, answers: number): FlameClient {
 }
 
 /** Holds an archive of a listed session, and an import of it that was never confirmed. */
-function restoringRuntime(runtime: FlameClient): FlameClient {
+function restoringRuntime(runtime: FlameClient, sessions: VisualShellSessions): FlameClient {
+  const local = sessions.catalog.find(({ session }) => session.id === ACTIVE_SESSION_ID);
   return {
     ...runtime,
     content: {
@@ -333,23 +482,24 @@ function restoringRuntime(runtime: FlameClient): FlameClient {
     workspaces: {
       ...runtime.workspaces,
       resolve: async () => ({
-        id: "workspace-/Users/visual/scope",
+        id: VISUAL_WORKSPACE_ID,
         name: "scope",
         root: { label: "~/scope", hostPath: "/Users/visual/scope" },
       }),
     },
-    sessions: {
-      ...runtime.sessions,
-      get: async () => ({ card: { session: { historyId: "visual-history" } } }),
-    },
     history: {
       ...runtime.history,
-      pendingRestores: () => [
-        {
-          idempotencyKey: "visual-restore",
-          intent: { kind: "restore", mode: "replace" },
-        },
-      ],
+      pendingRestores: () =>
+        local
+          ? [
+              {
+                idempotencyKey: "visual-restore",
+                intent: { kind: "restore", mode: "replace" },
+                recover: async () => ({ session: { ...local.session, title: ARCHIVE_TITLE } }),
+              },
+            ]
+          : [],
+      restore: async () => ({ session: sessions.restore() }),
       previewRestore: async (request: PreviewRestoreRequest) => ({
         ...request,
         blockedBy: [],
@@ -366,18 +516,32 @@ function restoringRuntime(runtime: FlameClient): FlameClient {
 export async function installVisualShellFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
-  state: VisualWorkIndexState,
+  sessions: VisualShellSessions,
   theme: Scheme,
   sidebarOpen: boolean,
   overlay: VisualShellOverlay | null = null,
   longSessionAction = false,
   finderTrouble: VisualFinderTrouble | null = null,
 ): Promise<void> {
+  const { state } = sessions;
+  if (state === "populated" && finderTrouble === "pages") {
+    for (let zone = 1; zone <= 23; zone++) {
+      const row = session(
+        `freight-${zone}`,
+        `Freight estimate for zone ${zone}`,
+        "idle",
+        "/Users/visual/scope",
+        new Date(VISUAL_NOW - zone * 3_600_000).toISOString(),
+      );
+      sessions.byId.set(row.id, row);
+    }
+  }
   queryClient.clear();
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { retry: false });
   queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { retry: false });
 
   installVisualRuntimeServiceStatusPort(visual);
+  visual.projection.store.setState({ capabilities: VISUAL_CAPABILITIES });
   visual.agent.sessions.store.setState({
     openSessionIds: state === "populated" ? [ACTIVE_SESSION_ID] : [],
     lastSessionId: "",
@@ -393,7 +557,7 @@ export async function installVisualShellFixture(
     visualRuntimeStream(visual),
     visualNavigationBootstrap(visual),
     sessionActionsPlugin(runtimeClient, longSessionAction),
-    dataProviderPlugin(state),
+    dataProviderPlugin(sessions, runtimeClient, visual),
     flameLight(visual.theme.access.preference),
     defaultAccents,
     flameDark(visual.theme.access.preference),
@@ -405,20 +569,29 @@ export async function installVisualShellFixture(
       "search",
       SessionSearch,
       overlay === "finder" ? { command: "find", file: null } : undefined,
-      finderTrouble === "missing" ? { openSession: async () => "missing" } : undefined,
+      finderTrouble === "missing" || finderTrouble === "pages"
+        ? {
+            openSession: async (id) => {
+              if (finderTrouble === "pages" && id !== "freight-21") return "opened";
+              sessions.byId.delete(id);
+              return "missing";
+            },
+          }
+        : undefined,
     ),
     ...(overlay === "import"
       ? [
           clientEffectPlugin(
-            restoringRuntime(runtimeClient()),
+            restoringRuntime(runtimeClient(), sessions),
             "session-transfers",
             SessionTransfers,
             {
               command: "import-json",
               file: JSON.stringify({
-                session: { id: ACTIVE_SESSION_ID, title: "Refine Runtime protocol" },
+                session: { id: ACTIVE_SESSION_ID, title: ARCHIVE_TITLE },
               }),
             },
+            { openSession: async () => "opened" },
           ),
         ]
       : []),

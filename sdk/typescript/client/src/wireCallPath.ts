@@ -7,6 +7,7 @@ import {
 import { inspectCommand, decisionValue } from "./commandResult";
 import { cloneJSON } from "@frame/sdk/json";
 import { RpcCancellationError } from "./errors";
+import { readRunAdmission, RunHistoryRemovedError } from "./runAdmission";
 import { checkRequest, type PluginDeliveryMethod } from "./request";
 import {
   createMutationPromise,
@@ -20,10 +21,11 @@ import type {
   PluginCommandInput,
   PluginCommandBinding,
 } from "./mutationJournal";
-import type {
-  PendingRuntimeCommand,
-  RuntimeCommandMethod,
-  ReviewIntent,
+import {
+  isRuntimeCommandMethod,
+  type PendingRuntimeCommand,
+  type RuntimeCommandMethod,
+  type ReviewIntent,
 } from "./mutationJournalEntry";
 import { requireCapabilities } from "./preflight";
 import type { DispatchPhase } from "./durableMutationJournal";
@@ -171,7 +173,9 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     const prepared = checkRequest(method, params);
     const { namespace: idempotencyNamespace, delivery } = reservation.lookup();
     const owner = WIRE_METHOD_POLICY[method].idempotency;
-    if (owner !== "ownerRun" && owner !== "ownerPlugin" && delivery !== "reserved") {
+    // Start, Respond and Steer look up their own admission. Cancel shares the
+    // Run owner on the wire but uses the ordinary command journal here.
+    if (delivery !== "reserved" && owner !== "ownerPlugin" && isRuntimeCommandMethod(method)) {
       const lookup = await inspectCommand(
         callDirect,
         method,
@@ -180,6 +184,13 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
         callOptions?.signal,
       );
       if (lookup.state !== "absent") {
+        if (method === "runs.cancel") {
+          const { receipt, admission } = readRunAdmission(
+            prepared as WireParams<"runs.cancel">,
+            lookup,
+          );
+          if (admission.status === "retired") throw new RunHistoryRemovedError(admission, receipt);
+        }
         if (!lookup.decision) throw MutationLookupError.observed(lookup);
         return readMethodResult(
           method,

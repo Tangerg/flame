@@ -27,10 +27,6 @@ type HistoryPage struct {
 	Blocks map[string]Block
 }
 
-func (v View) History() HistoryPage {
-	return HistoryPage{Items: v.Items, Blocks: v.Blocks}
-}
-
 // WithEarlier keeps revisions received while the page was in flight.
 func (v View) WithEarlier(earlier HistoryPage) View {
 	v.SessionView = v.SessionView.Extend(earlier.Items)
@@ -38,6 +34,22 @@ func (v View) WithEarlier(earlier HistoryPage) View {
 	maps.Copy(blocks, earlier.Blocks)
 	maps.Copy(blocks, v.Blocks)
 	v.Blocks = blocks
+	return v
+}
+
+// WithLoadedHistory keeps earlier pages across a new watch of the same
+// history. The latest page must reach a settled turn from the old view.
+// An open tool or an unresolved effect can appear outside that page and
+// cannot prove that the intervening items and revisions are present.
+func (v View) WithLoadedHistory(previous View) View {
+	if v.Items.NextCursor == "" || previous.Info.LastRootID == "" || len(previous.Info.Current.Unresolved) > 0 {
+		return v
+	}
+	for _, item := range v.Items.Data {
+		if _, loaded := previous.Blocks[item.ID]; loaded && item.RunID == previous.Info.LastRootID {
+			return v.WithEarlier(HistoryPage{Items: previous.Items, Blocks: previous.Blocks})
+		}
+	}
 	return v
 }
 
@@ -53,10 +65,6 @@ func (v View) Session() Session {
 	return Session{SessionInfo: v.Info, Workspace: v.Workspace}
 }
 
-func (s Session) EmptyView() View {
-	return View{SessionView: protocol.SessionView{Info: s.SessionInfo}, Workspace: s.Workspace}
-}
-
 // SamePage compares the loaded history and pending requests independently
 // of catalog edits such as a change to the session title.
 func (v View) SamePage(other View) bool {
@@ -67,8 +75,7 @@ func (v View) SamePage(other View) bool {
 		sameRecords(v.Requests, other.Requests)
 }
 
-// EmptyView and incremental updates can leave a collection nil where
-// a full snapshot carries an empty array.
+// A watch change may leave an empty collection nil. A snapshot uses an empty array.
 func sameRecords[T any](a, b []T) bool {
 	return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b)
 }

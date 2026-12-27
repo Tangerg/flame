@@ -34,6 +34,7 @@ export const en: Record<string, string> = {
   "providers.test": "Test connection",
   "providers.test.again": "Test again",
   "providers.test.running": "Testing…",
+  "providers.test.previous": "Previous connection test",
   "providers.test.reachable": "Connection OK",
   "providers.test.invalidCredentials": "The provider rejected the API key.",
   "providers.test.notConfigured":
@@ -44,8 +45,7 @@ export const en: Record<string, string> = {
   "providers.test.unknown": "The result of the test is unknown.",
   "providers.models.unread": "Couldn’t load its models",
   "providers.form.apiKey": "API key",
-  "providers.form.apiKey.saved":
-    "A key is saved. Leave this empty to keep it.",
+  "providers.form.apiKey.saved": "A key is saved. Leave this empty to keep it.",
   "providers.form.apiKey.managed":
     "A managed key is in use. Leave this empty to keep it.",
   "providers.form.apiKey.launch":

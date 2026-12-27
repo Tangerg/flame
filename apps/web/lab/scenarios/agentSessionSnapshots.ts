@@ -1,4 +1,5 @@
 import type {
+  Annotation,
   Citation,
   Effect,
   FailureData,
@@ -12,6 +13,7 @@ import type {
   PreviewDelta,
   Resolution,
   ItemBody,
+  PatchResult,
 } from "@flame/runtime-client/wire";
 import { runtimeRun } from "@/features/agent/adapters/runtimeAgentFacts";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
@@ -22,6 +24,7 @@ import {
   VISUAL_COMPONENT_INSTALLATION,
   VISUAL_CONTEXT_TOKENS,
   VISUAL_MEMORY_INSTALLATION,
+  VISUAL_WORKSPACE_ID,
 } from "./agentFixtureFacts";
 import { interactionText } from "@/features/agent/public/interactionInput";
 import { choices, GENUI_REPORT } from "./genuiReport";
@@ -49,6 +52,8 @@ const CREATED_AT = "2026-07-31T08:00:00.000Z";
 const ACTION: Action = { condition: "visual-condition" };
 
 export interface RuntimeAgentSessionSnapshot {
+  annotations?: Annotation[];
+  projectSession?: { projectId: string; title: string };
   items: Item[];
   runs: Run[];
   requests?: Request[];
@@ -760,20 +765,19 @@ const SHELL_COMMAND: Item = {
   }),
 };
 
-// Abbreviated patch inputs have no parseable line counts; these captured
-// receipts retain the Runtime presenter's explicit zero counts.
 const PATCH_NEW_FILE: Item = {
   ...item("item_shells_write", ROOT_RUN_ID, CREATED_AT),
   kind: "tool",
   state: "settled",
   finishedAt: "2026-07-31T08:00:00.040Z",
   body: toolBody("apply_patch", {
-    arguments: { patch: "*** Begin Patch\n*** Add File: atomicity.md\n…\n*** End Patch" },
-    result: {
-      changes: [
-        { path: "runtime/internal/session/atomicity.md", status: "added", added: 0, removed: 0 },
-      ],
+    arguments: {
+      patch:
+        "--- /dev/null\n+++ b/runtime/internal/session/atomicity.md\n@@ -0,0 +1,3 @@\n+# Atomicity\n+\n+Commit the receipt and the session together.\n",
     },
+    result: {
+      changes: [{ path: "runtime/internal/session/atomicity.md", status: "added", hunks: 1 }],
+    } satisfies PatchResult,
   }),
 };
 
@@ -783,41 +787,62 @@ const SHELL_FAILED: Item = {
   state: "failed",
   finishedAt: "2026-07-31T08:00:00.120Z",
   body: toolBody("apply_patch", {
-    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
+    arguments: {
+      patch:
+        "--- a/runtime/internal/session/store.go\n+++ b/runtime/internal/session/store.go\n@@ -4 +4 @@\n-\treturn s.flush(ctx)\n+\treturn s.commit(ctx)\n",
+    },
     failure: "store.go changed on disk after it was read.",
   }),
 };
 
+const previewPath =
+  "/Users/visual/scope/apps/web/src/features/chat/tools/application/specialisedPreviewProjections.ts";
 const SHELL_PATCH: Item = {
   ...item("item_shells_edit", ROOT_RUN_ID, CREATED_AT),
   kind: "tool",
   state: "settled",
   finishedAt: "2026-07-31T08:00:00.064Z",
   body: toolBody("apply_patch", {
-    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
+    arguments: {
+      patch: [
+        `diff --git a/${previewPath} b/${previewPath}`,
+        `--- a/${previewPath}`,
+        `+++ b/${previewPath}`,
+        "@@ -12 +12,2 @@",
+        "-return result;",
+        "+if (!result) return [];",
+        "+return result.files;",
+        "diff --git a/runtime/internal/session/store_atomicity.go b/runtime/internal/session/atomicity_and_idempotency.go",
+        "similarity index 100%",
+        "rename from runtime/internal/session/store_atomicity.go",
+        "rename to runtime/internal/session/atomicity_and_idempotency.go",
+        "diff --git a/runtime/internal/session/legacy_store_shim.go b/runtime/internal/session/legacy_store_shim.go",
+        "deleted file mode 100644",
+        "--- a/runtime/internal/session/legacy_store_shim.go",
+        "+++ /dev/null",
+        "@@ -1,3 +0,0 @@",
+        "-package session",
+        "-",
+        "-type LegacyStore = Store",
+        "",
+      ].join("\n"),
+    },
     result: {
       changes: [
-        {
-          path: "/Users/visual/scope/apps/web/src/features/chat/tools/application/specialisedPreviewProjections.ts",
-          status: "modified",
-          added: 0,
-          removed: 0,
-        },
+        { path: previewPath, status: "modified", hunks: 1 },
         {
           path: "runtime/internal/session/atomicity_and_idempotency.go",
           status: "moved",
           from: "runtime/internal/session/store_atomicity.go",
-          added: 0,
-          removed: 0,
+          hunks: 0,
         },
         {
           path: "runtime/internal/session/legacy_store_shim.go",
           status: "deleted",
-          added: 0,
-          removed: 0,
+          hunks: 1,
         },
       ],
-    },
+    } satisfies PatchResult,
   }),
 };
 
@@ -827,7 +852,10 @@ const SHELL_DENIED: Item = {
   state: "canceled",
   finishedAt: "2026-07-31T08:00:00.015Z",
   body: toolBody("apply_patch", {
-    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
+    arguments: {
+      patch:
+        "--- /dev/null\n+++ b/migrations/receipts.sql\n@@ -0,0 +1 @@\n+CREATE INDEX receipts_session ON receipts (session_id);\n",
+    },
     resolution: {
       at: "2026-07-31T08:00:00.015Z",
       decision: "deny",
@@ -886,12 +914,28 @@ const WAVE_PATCH: Item = {
   state: "settled",
   finishedAt: "2026-07-31T08:00:00.057Z",
   body: toolBody("apply_patch", {
-    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
+    arguments: {
+      patch: [
+        "--- a/runtime/internal/session/store.go",
+        "+++ b/runtime/internal/session/store.go",
+        "@@ -28 +28 @@",
+        "-\treturn s.flush(ctx)",
+        "+\treturn s.RunInTx(ctx, s.flush)",
+        "--- a/runtime/internal/session/store_test.go",
+        "+++ b/runtime/internal/session/store_test.go",
+        "@@ -19 +19,2 @@",
+        "-\trequire.NoError(t, err)",
+        "+\trequire.ErrorIs(t, err, errFlush)",
+        "+\trequire.Empty(t, s.receipts)",
+        "",
+      ].join("\n"),
+    },
     result: {
       changes: [
-        { path: "runtime/internal/session/store.go", status: "modified", added: 0, removed: 0 },
+        { path: "runtime/internal/session/store.go", status: "modified", hunks: 1 },
+        { path: "runtime/internal/session/store_test.go", status: "modified", hunks: 1 },
       ],
-    },
+    } satisfies PatchResult,
   }),
 };
 
@@ -1794,6 +1838,10 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   empty: BASE,
   "runtime-down": BASE,
   "new-session": BASE,
+  feedback: {
+    runs: [run("finished", { finishedAt: CREATED_AT, outcome: { kind: "completed" } })],
+    items: [PROMPT, { ...RESPONSE, evidenceDigest: "c".repeat(64) }],
+  },
   idle: {
     runs: [
       run("finished", {
@@ -2232,17 +2280,19 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       narrativeTool(
         "item_n_patch",
         "apply_patch",
-        { patch: "*** Begin Patch\n*** Add File: useRetryPayment.ts\n…\n*** End Patch" },
+        {
+          patch:
+            "--- /dev/null\n+++ b/src/checkout/hooks/useRetryPayment.ts\n@@ -0,0 +1,3 @@\n+export function useRetryPayment() {\n+  return useMutation({ mutationFn: pay, retry: 2 });\n+}\n",
+        },
         {
           changes: [
             {
               path: "src/checkout/hooks/useRetryPayment.ts",
               status: "added",
-              added: 0,
-              removed: 0,
+              hunks: 1,
             },
           ],
-        },
+        } satisfies PatchResult,
       ),
       NARRATIVE_ANSWER_1,
       NARRATIVE_TURN_2,
@@ -2471,6 +2521,14 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   },
 };
 
+export function arrivingApprovalSnapshot(): RuntimeAgentSessionSnapshot {
+  const waiting = RUNTIME_AGENT_SESSION_SNAPSHOTS.waiting;
+  return structuredClone({
+    ...waiting,
+    items: [...LONG_CONVERSATION.slice(0, -1), LONG_RESPONSE, ...waiting.items],
+  });
+}
+
 export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
   const snapshot = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.delegated);
   snapshot.runs = snapshot.runs.map((value) => {
@@ -2506,7 +2564,20 @@ export function unresolvedEffects(items: readonly Item[]): Effect[] {
   );
 }
 
+export function visualSessionSource(projectSession: RuntimeAgentSessionSnapshot["projectSession"]) {
+  return {
+    id: SESSION_ID,
+    historyId: SCOPE.historyId,
+    version: "visual_7",
+    projectId: projectSession?.projectId,
+    workspaceId: VISUAL_WORKSPACE_ID,
+    isolated: false,
+  };
+}
+
 export function projectRuntimeAgentSnapshot({
+  projectSession,
+  annotations,
   earlierPage,
   requests = [],
   inputs = [],
@@ -2517,7 +2588,8 @@ export function projectRuntimeAgentSnapshot({
   const root = runs.findLast((r) => !r.parentRunId);
   const unresolved = unresolvedEffects(items);
   return {
-    historyId: SCOPE.historyId,
+    session: visualSessionSource(projectSession),
+    annotationCount: String(annotations?.length ?? 0),
     plan,
     inputs,
     requests,

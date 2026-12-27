@@ -5,6 +5,7 @@ import {
   localizedText,
   mutationSettlementIsUnknown,
   type PluginComponentProps,
+  ResultCheck,
   SnapshotStatus,
   type Translate,
   useContextState,
@@ -42,7 +43,6 @@ import {
   changeTool,
   type OfferedTool,
   readTools,
-  type Source,
   SWITCHES,
   type SwitchName,
   type ToolCommand,
@@ -88,19 +88,23 @@ function find(tools: readonly OfferedTool[], query: string, locale: string) {
     .sort((one, other) => one.title.localeCompare(other.title, locale));
 }
 
-/** What became of a switch that has not turned. */
-interface Unsettled {
+interface Change {
+  readonly name: SwitchName;
+  readonly on: boolean;
   readonly tool: OfferedTool;
   readonly command: ToolCommand;
-  readonly phase: "refused" | "unanswered" | "checking";
-  readonly error: unknown;
 }
 
+type Unsettled = Change &
+  (
+    | { phase: "sending" }
+    | { phase: "refused" | "unanswered" | "checking"; error: unknown }
+  );
+
 interface Switches {
-  /** By `switchKey`. */
   readonly unsettled: ReadonlyMap<string, Unsettled>;
+  control(key: string, element: HTMLElement | null): void;
   turn(name: SwitchName, tool: OfferedTool, on: boolean): Promise<void>;
-  check(key: string, unsettled: Unsettled): void;
 }
 
 const NOTHING: Switches["unsettled"] = new Map();
@@ -118,6 +122,7 @@ export function Tools({ context, locale }: PluginComponentProps) {
     useContextState<Switches["unsettled"]>(context);
   const [search, setSearch] = useState("");
   const field = useRef<HTMLInputElement>(null);
+  const controls = useRef(new Map<string, HTMLElement>());
 
   const note = (key: string, next?: Unsettled) =>
     setUnsettled((current) => {
@@ -126,7 +131,9 @@ export function Tools({ context, locale }: PluginComponentProps) {
       else all.delete(key);
       return all;
     });
-  async function settle(key: string, tool: OfferedTool, command: ToolCommand) {
+  async function settle(key: string, pending: Unsettled) {
+    const { tool, command } = pending;
+    note(key, pending);
     try {
       const change = await context.track(() => command.change);
       catalog.adopt((tools) => tools && changeTool(tools, tool, change));
@@ -134,28 +141,78 @@ export function Tools({ context, locale }: PluginComponentProps) {
     } catch (error) {
       const isUnanswered = mutationSettlementIsUnknown(error);
       const phase = isUnanswered ? "unanswered" : "refused";
-      note(key, { tool, command, phase, error });
+      note(key, { ...pending, phase, error });
       if (!isUnanswered) catalog.reload();
     }
   }
   const switches: Switches = {
     unsettled,
-    turn(name, tool, on) {
-      const key = switchKey(name, tool);
-      note(key);
-      return settle(key, tool, SWITCHES[name].turn(context.runtime, tool, on));
+    control(key, element) {
+      if (element) controls.current.set(key, element);
+      else controls.current.delete(key);
     },
-    check(key, { tool, command, error }) {
-      note(key, { tool, command, phase: "checking", error });
-      void settle(key, tool, command.check(context.signal));
+    turn(name, tool, on) {
+      return settle(switchKey(name, tool), {
+        phase: "sending",
+        name,
+        tool,
+        on,
+        command: SWITCHES[name].turn(context.runtime, tool, on),
+      });
     },
   };
+
+  function feedback(pending: Unsettled, key: string) {
+    if (pending.phase === "sending") return null;
+    const { name, tool, on, phase, error } = pending;
+    const title = t(on ? `${name}.aria` : `${name}.off`, {
+      tool: titleOf(tool),
+    });
+    const finalFocus = () => controls.current.get(key) ?? field.current;
+    if (phase === "refused")
+      return (
+        <Notice
+          key={key}
+          status="danger"
+          title={title}
+          action={{
+            label: t("common.close"),
+            onClick: () => note(key),
+            finalFocus,
+          }}
+        >
+          {OUTDATED.some((code) => isErrorType(error, code))
+            ? t("refused.changed")
+            : failureText(error, t)}
+        </Notice>
+      );
+    return (
+      <ResultCheck
+        key={key}
+        title={title}
+        t={t}
+        error={error}
+        checking={phase === "checking"}
+        finalFocus={finalFocus}
+        check={() =>
+          void settle(key, {
+            ...pending,
+            phase: "checking",
+            command: pending.command.check(context.signal),
+          })
+        }
+      />
+    );
+  }
 
   const tools = catalog.value;
   const query = search.trim().toLowerCase();
   const sources = tools && find(tools, query, locale);
   return (
     <PinnedList
+      feedback={Array.from(unsettled, ([key, pending]) =>
+        feedback(pending, key),
+      )}
       controls={
         <FilterBar
           label={t("title")}
@@ -204,7 +261,8 @@ export function Tools({ context, locale }: PluginComponentProps) {
                 {members.map((member) => (
                   <SourceRow
                     key={member.source.id}
-                    {...member}
+                    title={member.title}
+                    tools={member.tools}
                     isFound={query !== ""}
                     switches={switches}
                     t={t}
@@ -220,14 +278,12 @@ export function Tools({ context, locale }: PluginComponentProps) {
 }
 
 function SourceRow({
-  source,
   title,
   tools,
   isFound,
   switches,
   t,
 }: {
-  source: Source;
   title: string;
   tools: readonly OfferedTool[];
   isFound: boolean;
@@ -237,56 +293,34 @@ function SourceRow({
   const off = tools.filter(({ enabled }) => !enabled).length;
   return (
     <ListRow>
-      <Disclosure key={String(isFound)} defaultOpen={isFound}>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            <RecordSummary
-              title={title}
-              status={
-                <RecordMeta>
-                  <span>{t("count", { count: tools.length })}</span>
-                  {off > 0 && <span>{t("off", { count: off })}</span>}
-                </RecordMeta>
-              }
-            />
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        {Array.from(
-          switches.unsettled,
-          ([key, unsettled]) =>
-            unsettled.tool.source.kind === source.kind &&
-            unsettled.tool.source.id === source.id && (
-              <UnsettledNotice
-                key={key}
-                unsettled={unsettled}
-                check={() => switches.check(key, unsettled)}
-                t={t}
-              />
-            ),
-        )}
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Table label={t("label", { source: title })}>
-              <Table.Header>
-                <Table.Column isRowHeader>{t("tool")}</Table.Column>
-                {COLUMNS.map((name) => (
-                  <Table.Column key={name}>{t(name)}</Table.Column>
-                ))}
-              </Table.Header>
-              <Table.Body>
-                {tools.map((tool) => (
-                  <ToolRow
-                    key={tool.name}
-                    tool={tool}
-                    switches={switches}
-                    t={t}
-                  />
-                ))}
-              </Table.Body>
-            </Table>
-          </Disclosure.Body>
-        </Disclosure.Content>
+      <Disclosure
+        key={String(isFound)}
+        defaultOpen={isFound}
+        summary={
+          <RecordSummary
+            title={title}
+            status={
+              <RecordMeta>
+                <span>{t("count", { count: tools.length })}</span>
+                {off > 0 && <span>{t("off", { count: off })}</span>}
+              </RecordMeta>
+            }
+          />
+        }
+      >
+        <Table label={t("label", { source: title })} layout="controls">
+          <Table.Header>
+            <Table.Column isRowHeader>{t("tool")}</Table.Column>
+            {COLUMNS.map((name) => (
+              <Table.Column key={name}>{t(name)}</Table.Column>
+            ))}
+          </Table.Header>
+          <Table.Body>
+            {tools.map((tool) => (
+              <ToolRow key={tool.name} tool={tool} switches={switches} t={t} />
+            ))}
+          </Table.Body>
+        </Table>
       </Disclosure>
     </ListRow>
   );
@@ -294,7 +328,7 @@ function SourceRow({
 
 function ToolRow({
   tool,
-  switches: { unsettled, turn },
+  switches: { unsettled, turn, control },
   t,
 }: {
   tool: OfferedTool;
@@ -320,50 +354,22 @@ function ToolRow({
         />
       </Table.RowHeader>
       {COLUMNS.map((name) => {
-        const phase = unsettled.get(switchKey(name, tool))?.phase;
+        const key = switchKey(name, tool);
+        const phase = unsettled.get(key)?.phase;
         return (
           <Table.Cell key={name} control>
             <Switch
+              ref={(element) => control(key, element)}
               aria-label={t(`${name}.aria`, { tool: title })}
               checked={SWITCHES[name].isOn(tool)}
-              disabled={phase === "unanswered" || phase === "checking"}
+              disabled={phase !== undefined && phase !== "refused"}
               onCheckedChange={(on) => turn(name, tool, on)}
-            />
+            >
+              <Table.ControlLabel>{t(name)}</Table.ControlLabel>
+            </Switch>
           </Table.Cell>
         );
       })}
     </Table.Row>
-  );
-}
-
-function UnsettledNotice({
-  unsettled: { tool, phase, error },
-  check,
-  t,
-}: {
-  unsettled: Unsettled;
-  check(): void;
-  t: Translate;
-}) {
-  if (phase === "refused")
-    return (
-      <Notice status="danger" title={titleOf(tool)}>
-        {OUTDATED.some((code) => isErrorType(error, code))
-          ? t("refused.changed")
-          : failureText(error, t)}
-      </Notice>
-    );
-  return (
-    <Notice
-      status="warning"
-      title={titleOf(tool)}
-      action={{
-        label: t("common.checkResult"),
-        onClick: check,
-        isPending: phase === "checking",
-      }}
-    >
-      {t("common.commandUnknown")}
-    </Notice>
   );
 }

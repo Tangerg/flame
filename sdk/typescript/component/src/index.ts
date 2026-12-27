@@ -56,9 +56,16 @@ export { isErrorType } from "@flame/runtime-client";
 export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
 export { failureText, problemText } from "./errorText";
 export { SnapshotStatus } from "./snapshotStatus";
+export {
+  CommandStatus,
+  ResultCheck,
+  confirmationIssue,
+  isVersionConflict,
+} from "./commandStatus";
 export { CursorPager, type PageDirection } from "./cursorPager";
 export { PageControls } from "./pageControls";
-export { useKeptState } from "./keptState";
+export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
+export { KeptStateNotice } from "./keptStateNotice";
 export { CommandActivity } from "./commandActivity";
 export { bindOperations } from "./operations";
 export {
@@ -256,6 +263,10 @@ export interface SessionActionInput {
   close(): void;
 }
 
+export interface MessageActionInput {
+  readonly annotationCount: string;
+}
+
 export interface InteractionInput {
   readonly action: string;
   readonly payloadJSON: string;
@@ -280,6 +291,10 @@ export type InteractionSubmission =
       recover(): Promise<InteractionSubmission>;
     };
 
+export type InteractionResolution =
+  | { readonly status: "accepted" | "retired" }
+  | { readonly status: "failed"; readonly error: unknown };
+
 export interface CapturedInteraction {
   readonly source: Readonly<{
     runId: string;
@@ -291,7 +306,7 @@ export interface CapturedInteraction {
     | { readonly status: "observing" }
     | Extract<InteractionSubmission, { status: "unknown" }>
     | undefined;
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: (resolution?: InteractionResolution) => void): () => void;
   submit(input: InteractionInput): Promise<InteractionSubmission>;
 }
 
@@ -917,24 +932,49 @@ export function useRuntimeSnapshot<T>(
 ) {
   const [state, setState] = useContextState<{
     readonly value?: T;
+    readonly lastReadSubject?: string;
     readonly loading: boolean;
     readonly unread?: unknown;
     readonly unwatched?: unknown;
   }>(context);
   const [attempt, setAttempt] = useState(0);
   const visible = useContentVisible();
-  const latest = useEffectEvent((signal: AbortSignal) =>
-    read(signal, state?.value),
-  );
+  const displayed = useEffectEvent(() => state?.value);
+  const latest = useEffectEvent(read);
   const watched = JSON.stringify(topics);
   useEffect(() => {
     if (!visible) return;
     let started = false;
     let reading = false;
     let changed = false;
+    const refresh = async (signal: AbortSignal) => {
+      let previous = displayed();
+      do {
+        changed = false;
+        let settled: { value: T } | { unread: unknown };
+        try {
+          previous = await context.track(() => latest(signal, previous));
+          settled = { value: previous };
+        } catch (unread) {
+          settled = { unread };
+        }
+        if (signal.aborted) return;
+        const loading = changed;
+        setState((current) => ({
+          value: current?.value,
+          lastReadSubject: subject,
+          unwatched: current?.unwatched,
+          loading,
+          ...settled,
+        }));
+      } while (changed);
+      reading = false;
+    };
     const begin = (signal: AbortSignal) => {
-      changed = reading;
-      if (reading) return;
+      if (reading) {
+        changed = true;
+        return;
+      }
       const first = !started;
       started = reading = true;
       // A subscription that could not open says so right after the first read.
@@ -943,23 +983,7 @@ export function useRuntimeSnapshot<T>(
         loading: true,
         unwatched: first ? undefined : current?.unwatched,
       }));
-      context
-        .track(() => latest(signal))
-        .then(
-          (value) => ({ value }),
-          (unread: unknown) => ({ unread }),
-        )
-        .then((settled) => {
-          reading = false;
-          if (signal.aborted) return;
-          setState((current) => ({
-            value: current?.value,
-            unwatched: current?.unwatched,
-            loading: changed,
-            ...settled,
-          }));
-          if (changed) begin(signal);
-        });
+      void refresh(signal);
     };
     setState((current) => ({ ...current, loading: true }));
     const topics = JSON.parse(watched) as Topic[];
@@ -977,6 +1001,7 @@ export function useRuntimeSnapshot<T>(
   }, [context, watched, subject, attempt, visible, setState]);
   return {
     value: state?.value,
+    lastReadSubject: state?.lastReadSubject,
     loading: state?.loading ?? true,
     error: state?.unread ?? state?.unwatched,
     reload: () => setAttempt((current) => current + 1),

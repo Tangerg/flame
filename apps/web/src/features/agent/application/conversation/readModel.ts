@@ -14,9 +14,11 @@ import {
 import { useHistoryRewrite } from "@/features/agent/application/session/activeSession";
 
 export function useActiveConversationMessages(): Message[] {
-  const agentAccess = useAgentDependencies();
+  return useActiveMessageHistory().messages;
+}
 
-  return agentAccess.view.useRootNarrativeMessages();
+export function useActiveMessageHistory() {
+  return useAgentDependencies().view.useMessageHistory();
 }
 
 export function useHasPrecedingRootRun(runId: string | null): boolean {

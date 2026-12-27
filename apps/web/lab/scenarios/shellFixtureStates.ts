@@ -10,8 +10,7 @@ export function isVisualShellOverlay(value: string | null): value is VisualShell
   return VISUAL_SHELL_OVERLAYS.includes(value as VisualShellOverlay);
 }
 
-// The finder cannot read its sessions, cannot read them again, or offers one that is gone.
-const VISUAL_FINDER_TROUBLES = ["unread", "outdated", "missing"] as const;
+const VISUAL_FINDER_TROUBLES = ["unread", "outdated", "missing", "pages"] as const;
 
 export type VisualFinderTrouble = (typeof VISUAL_FINDER_TROUBLES)[number];
 

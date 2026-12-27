@@ -1,5 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type RefObject,
+  type MouseEvent,
+} from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import type { MCPServer } from "@flame/runtime-client/wire";
 import {
@@ -42,10 +49,12 @@ function ConnectionNotice({
   server,
   signIn,
   isSigningIn,
+  trigger,
   t,
 }: ServerProps & {
   signIn: AuthorizationObservation | undefined;
   isSigningIn: boolean;
+  trigger: RefObject<HTMLElement | null>;
 }) {
   const [isSending, send] = useTransition();
   // While it connects again, the reason it asked for stays until there is an answer.
@@ -60,12 +69,13 @@ function ConnectionNotice({
     isPending: boolean,
   ) => ({
     label: t(label),
-    onClick: () =>
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      trigger.current = event.currentTarget;
       send(async () => {
         await run();
-      }),
+      });
+    },
     isPending: isSending || isPending,
-    disabled: settings.unanswered(server.name),
   });
 
   const { attempt, authorizationUrl } = signIn?.read.data ?? {};
@@ -83,7 +93,8 @@ function ConnectionNotice({
         retry={() => settings.retryAuthorization(context, server.name)}
       />
     );
-  if (!isSigningIn && !problem) return null;
+  if (settings.unanswered(server.name) || (!isSigningIn && !problem))
+    return null;
 
   const target = directoryTarget(server);
   const code = problem?.code;
@@ -132,6 +143,8 @@ export function ServerRow({
   open(task: ServerTask, opener: HTMLElement): void;
 }) {
   const { context, settings, server, t } = props;
+  const trigger = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLElement>(null);
   const { authorizations } = useSyncExternalStore(
     settings.subscribe,
     settings.getSnapshot,
@@ -164,21 +177,29 @@ export function ServerRow({
         actions={
           <>
             <Switch
+              ref={toggle}
               aria-label={t("mcp.enable.aria", { server: name })}
               disabled={isHeld}
               checked={enabled}
-              onCheckedChange={(value) =>
-                settings.setEnabled(context, directoryTarget(server), value)
-              }
+              onCheckedChange={(value) => {
+                trigger.current = toggle.current;
+                return settings.setEnabled(
+                  context,
+                  directoryTarget(server),
+                  value,
+                );
+              }}
             />
             <MoreMenu label={more}>
               {enabled && (
                 <MoreMenu.Item
                   label={t("mcp.reconnect")}
                   disabled={isHeld}
-                  onClick={() =>
-                    void settings.reconnect(context, directoryTarget(server))
-                  }
+                  onAfterClose={(opener) => {
+                    trigger.current = opener;
+                    opener.focus({ preventScroll: true });
+                    void settings.reconnect(context, directoryTarget(server));
+                  }}
                 />
               )}
               <MoreMenu.Item
@@ -201,10 +222,16 @@ export function ServerRow({
           context={context}
           settings={settings}
           resource={serverKey(name)}
+          finalFocus={trigger}
           t={t}
         />
       )}
-      <ConnectionNotice {...props} signIn={signIn} isSigningIn={isSigningIn} />
+      <ConnectionNotice
+        {...props}
+        trigger={trigger}
+        signIn={signIn}
+        isSigningIn={isSigningIn}
+      />
     </ListRow>
   );
 }

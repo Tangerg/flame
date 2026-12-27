@@ -4,7 +4,15 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 // What the first change of trust meets: a file edited a moment earlier, or a
 // connection that closes before the answer. The others are about the files: one
 // that cannot be used until somebody corrects it, and none at all.
-const VISUAL_HOOK_STATES = ["changed", "lost", "broken", "empty"] as const;
+const VISUAL_HOOK_STATES = [
+  "changed",
+  "lost",
+  "checking",
+  "superseded",
+  "removed",
+  "broken",
+  "empty",
+] as const;
 export type VisualHookState = (typeof VISUAL_HOOK_STATES)[number];
 
 export const isVisualHookState = (value: string | null): value is VisualHookState =>
@@ -108,6 +116,16 @@ export class VisualHooks {
       this.#trusted = trusted;
       this.#version += 1;
       if (mishap === "lost") throw new VisualLostReply(this.list());
+      if (mishap === "checking") throw VisualLostReply.checking(this.list());
+      if (mishap === "superseded" || mishap === "removed") {
+        const answer = this.list();
+        this.#files = this.#files.filter(([source]) =>
+          mishap === "removed" ? source === GLOBAL : source !== NESTED,
+        );
+        this.#trusted = false;
+        this.#version += 1;
+        throw new VisualLostReply(answer);
+      }
       return this.list();
     } finally {
       this.changed();

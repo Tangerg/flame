@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { CommandStatus, type Translate } from "@flame/component-sdk";
 import {
   FormDialog,
   FormField,
@@ -7,7 +7,6 @@ import {
   Notice,
   type FormDialogProps,
 } from "@flame/ui";
-import { CommandNotice } from "./commandNotice";
 import { METHODS } from "./methods";
 import type { Operations } from "./operations";
 import { parseReference, type Reference } from "./references";
@@ -62,7 +61,7 @@ export function AddDialog({
       title={t("add")}
       feedback={
         unread === undefined ? (
-          <CommandNotice command={command} t={t} />
+          <CommandStatus command={command} explain={refusalText} t={t} />
         ) : (
           <Notice status="danger">{refusalText(unread, t)}</Notice>
         )

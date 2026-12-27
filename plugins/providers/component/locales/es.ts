@@ -33,6 +33,7 @@ export const es: Record<string, string> = {
   "providers.test": "Probar conexión",
   "providers.test.again": "Probar de nuevo",
   "providers.test.running": "Probando…",
+  "providers.test.previous": "Prueba de la conexión anterior",
   "providers.test.reachable": "Conexión correcta",
   "providers.test.invalidCredentials": "El proveedor rechazó la clave de API.",
   "providers.test.notConfigured":

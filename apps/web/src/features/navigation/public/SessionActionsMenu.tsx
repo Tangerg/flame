@@ -1,5 +1,13 @@
 import { localizedText, type CapturedSession } from "@flame/component-sdk";
-import { type ReactElement, type RefObject, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useContentVisible,
@@ -20,7 +28,9 @@ import {
   useSetSessionHidden,
   useToggleFavorite,
   type SessionListEntry,
+  type AgentSessionSummary,
 } from "@/features/agent/public/session";
+import type { ObservedSession } from "@/features/agent/public/sessionView";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import {
   SESSION_ACTION,
@@ -35,27 +45,25 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
 
-interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
-  projectId?: string;
-  favorite: boolean;
-  workspaceId?: string;
-  workspacePath: string;
-  historyId: string;
-  lastRootId?: string;
-}
+type SessionTarget = CapturedSession &
+  SessionListEntry &
+  ObservedSession & {
+    preferences: AgentSessionSummary["preferences"];
+    workspace: AgentSessionSummary["workspace"];
+    lastRootId?: string;
+  };
 
-interface MenuAction {
+type MenuAction = {
   id: string;
   icon: IconName;
   label: string;
   disabled?: boolean;
-  run: () => void;
-}
+} & ({ onClick(): void } | { onAfterClose(): void });
 
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
   | { kind: "fork"; session: SessionTarget }
-  | { kind: "delete"; session: SessionTarget };
+  | { kind: "delete"; session: SessionTarget; name: string };
 
 function ActionItems({
   Menu,
@@ -66,8 +74,8 @@ function ActionItems({
   actions: readonly MenuAction[];
   disabled?: boolean;
 }) {
-  return actions.map(({ id, icon, label, disabled: unavailable, run }) => (
-    <Menu.Item key={id} textValue={label} disabled={disabled || unavailable} onClick={run}>
+  return actions.map(({ id, icon, label, disabled: unavailable, ...activate }) => (
+    <Menu.Item key={id} textValue={label} disabled={disabled || unavailable} {...activate}>
       <Icon name={icon} />
       <Label>{label}</Label>
     </Menu.Item>
@@ -76,45 +84,52 @@ function ActionItems({
 
 export function SessionActionsMenu({
   session,
+  displayName,
   renderTarget,
   renderTrigger,
   finalFocus,
 }: {
   session: SessionTarget;
+  displayName?: string;
   renderTarget: (more: ReactElement) => ReactElement;
   renderTrigger?: (ref: RefObject<HTMLButtonElement | null>, label: string) => ReactElement;
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
   const locale = useLocale();
-  const visible = useContentVisible();
+  const open = useContext(DialogOwner);
+  if (!open) throw new Error("SessionDialogHost is required");
   const available = useRuntimeCommandsAvailable();
   const { messages } = useNotifications();
   const contributedActions = useExtensionPoint(SESSION_ACTION);
   const hidden = isSessionHidden(session, useHiddenSessions());
   const setSessionHidden = useSetSessionHidden();
   const toggleFavorite = useToggleFavorite();
-  const remove = useDeleteSession();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [dialog, setDialog] = useState<PendingDialog>();
-  if (!visible && dialog) setDialog(undefined);
-
-  const dismiss = () => setDialog(undefined);
-  const dialogFocus = finalFocus ?? triggerRef;
-  const { id, version, title: rawTitle, workspacePath, favorite } = session;
-  const title = sessionDisplayTitle(t, rawTitle);
+  const setDialog = (request: PendingDialog) => {
+    const origin = (finalFocus ?? triggerRef).current;
+    if (origin) open({ ...request, origin });
+  };
+  const {
+    id,
+    version,
+    title: rawTitle,
+    workspace: { path: workspacePath },
+    preferences: { favorite },
+  } = session;
+  const title = displayName ?? sessionDisplayTitle(t, rawTitle);
   const actions: MenuAction[] = [
     {
       id: "pin",
       icon: favorite ? "pin-off" : "pin",
       label: t(favorite ? "session.action.unpin" : "session.action.pin"),
-      run: () => void toggleFavorite(id, !favorite),
+      onClick: () => void toggleFavorite(session),
     },
     ...contributedActions.map((action): MenuAction => ({
       id: action.id,
       icon: "edit",
       label: localizedText(action.title, action.localizedTitles, locale),
-      run: () =>
+      onAfterClose: () =>
         setDialog({
           kind: "contributed",
           action,
@@ -126,14 +141,14 @@ export function SessionActionsMenu({
     id: "fork",
     icon: "fork",
     label: t("session.action.fork"),
-    run: () => setDialog({ kind: "fork", session }),
+    onAfterClose: () => setDialog({ kind: "fork", session }),
   });
   actions.push({
     id: "visibility",
     icon: hidden ? "eye" : "eye-off",
     label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
     disabled: session.status !== "idle",
-    run: () => {
+    onClick: () => {
       const row = finalFocus?.current;
       const sidebar = row?.closest<HTMLElement>(".agent-drawer");
       if (!setSessionHidden(session, !hidden)) return;
@@ -154,7 +169,7 @@ export function SessionActionsMenu({
       id: "cwd",
       icon: "folder",
       label: t("session.identity.copyCwd"),
-      run: () =>
+      onClick: () =>
         void writeToClipboard(messages.show, workspacePath, {
           successLabel: t("session.identity.copiedCwd"),
         }),
@@ -164,7 +179,7 @@ export function SessionActionsMenu({
     id: "id",
     icon: "copy",
     label: t("session.identity.copyId"),
-    run: () =>
+    onClick: () =>
       void writeToClipboard(messages.show, id, {
         successLabel: t("session.identity.copiedId"),
       }),
@@ -191,7 +206,7 @@ export function SessionActionsMenu({
         variant="danger"
         textValue={t("session.action.delete")}
         disabled={!available}
-        onClick={() => setDialog({ kind: "delete", session })}
+        onAfterClose={() => setDialog({ kind: "delete", session, name: title })}
       >
         <Icon name="trash" />
         <Label>{t("session.action.delete")}</Label>
@@ -232,29 +247,56 @@ export function SessionActionsMenu({
           <ContextMenu.Menu>{menuItems(ContextMenu)}</ContextMenu.Menu>
         </ContextMenu.Popover>
       </ContextMenu>
+    </>
+  );
+}
+
+type DialogRequest = PendingDialog & { origin: HTMLElement };
+const DialogOwner = createContext<((dialog: DialogRequest) => void) | null>(null);
+
+export function SessionDialogHost({
+  children,
+  covered,
+  returnFocus,
+}: {
+  children: ReactNode;
+  covered?: boolean;
+  returnFocus?(origin: HTMLElement, sessionId: string): HTMLElement | false;
+}) {
+  const t = useT();
+  const remove = useDeleteSession();
+  const visible = useContentVisible();
+  const [dialog, setDialog] = useState<DialogRequest>();
+  if ((!visible || covered) && dialog) setDialog(undefined);
+
+  const dismiss = () => setDialog((current) => (current === dialog ? undefined : current));
+  const finalFocus = () =>
+    dialog ? (returnFocus?.(dialog.origin, dialog.session.id) ?? dialog.origin) : false;
+
+  return (
+    <DialogOwner value={setDialog}>
+      {children}
       {dialog?.kind === "contributed" && (
         <SessionActionDialog
           action={dialog.action}
           session={dialog.session}
-          finalFocus={dialogFocus}
+          finalFocus={finalFocus}
           close={dismiss}
         />
       )}
       {dialog?.kind === "fork" && (
-        <SessionForkDialog session={dialog.session} finalFocus={dialogFocus} close={dismiss} />
+        <SessionForkDialog session={dialog.session} finalFocus={finalFocus} close={dismiss} />
       )}
       <DialogPresence>
         {dialog?.kind === "delete" && (
           <ConfirmDialog
             open
             title={t("session.delete.title")}
-            description={t("session.delete.body", {
-              title: sessionDisplayTitle(t, dialog.session.title),
-            })}
+            description={t("session.delete.body", { title: dialog.name })}
             confirmLabel={t("session.action.delete")}
             cancelLabel={t("common.cancel")}
             destructive
-            finalFocus={dialogFocus}
+            finalFocus={finalFocus}
             onConfirm={() => {
               dismiss();
               void remove(dialog.session);
@@ -263,6 +305,6 @@ export function SessionActionsMenu({
           />
         )}
       </DialogPresence>
-    </>
+    </DialogOwner>
   );
 }

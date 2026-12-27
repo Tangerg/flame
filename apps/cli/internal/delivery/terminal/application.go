@@ -231,12 +231,11 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.prompt.bindEditor()
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.steering = &steerDesk{
-		runtime: a.runtime, workbench: a.workbench, queue: a.queue,
+		runtime: a.runtime, workbench: a.workbench,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks, view: a.queueView,
-		options: func() authoring.RunOptions { return a.options },
+		options: func() authoring.RunOptions { return a.options }, away: a.sessions.resumeDelivery,
 		notices: a.status, report: a.reportWorkbenchIssue,
 	}
-	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
 		state: a.lifecycle.state, root: a, runtime: a.runtime,
 		workbench: a.workbench, queue: a.queue, localDirectory: a.localDirectory.Path, tasks: a.tasks,
@@ -248,7 +247,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.buildScreens(cfg)
 	a.registerCommands()
 	a.lifecycle.restore()
-	a.runs.restoreSessionOutbox()
+	a.lifecycle.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
 	return a, errors.Join(a.runtimeErr, loop.SetFramePreparation(a.prepareFrame))
@@ -432,7 +431,6 @@ func (a *app) Close(ctx context.Context) error {
 	a.closed = true
 	a.scope.Close()
 	shutdown := a.runs.planShutdown(closeErr == nil)
-	a.runs.dropStream()
 	a.operations.Close()
 	if a.screens.mcp.form != nil {
 		a.screens.mcp.closeMCPForm(a.screens.mcp.form)

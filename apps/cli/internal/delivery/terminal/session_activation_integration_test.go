@@ -18,7 +18,8 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	destination, err := connection.CreateSession(ctx, t.TempDir())
+	destinationPath := t.TempDir()
+	destination, err := connection.CreateSession(ctx, destinationPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	if err := store.SaveDraft(destination.ID, workbench.Draft{Message: authoring.Message{Text: destinationDraft}}); err != nil {
 		t.Fatal(err)
 	}
-	request, err := connection.ReviewRollback(ctx, conversation.RollbackTarget{SessionID: destination.ID, Scope: protocol.RollbackHistory})
+	request, err := connection.ReviewRollback(ctx, destination.Key(), "", protocol.RollbackHistory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 		t.Fatal(err)
 	}
 	assertUnchanged(reopened)
-	activated, err := reopened.ActivateSession(workbench.SessionActivation{SessionID: destination.ID, WorkspacePath: destination.Workspace.Path})
+	activated, err := reopened.ActivateSession(workbench.SessionActivation{SessionID: destination.ID, WorkspacePath: destinationPath})
 	if err != nil || activated.Rollback == nil || activated.Draft.Text != destinationDraft {
 		t.Fatalf("the next activation = %+v, %v, want the result of the rollback", activated, err)
 	}
@@ -115,10 +116,10 @@ type heldSessionActivation struct {
 	read          heldSessionRead
 }
 
-func (r *heldSessionActivation) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	snapshot, err := r.Connection.GetSession(ctx, id)
+func (r *heldSessionActivation) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	observation, err := r.Connection.ObserveSession(ctx, id)
 	if err == nil && id == r.destinationID {
-		return r.read.wait(ctx, snapshot)
+		err = r.read.wait(ctx)
 	}
-	return snapshot, err
+	return observation, err
 }

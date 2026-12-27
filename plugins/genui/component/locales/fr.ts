@@ -28,6 +28,7 @@ export const fr: Record<string, string> = {
   "interaction.received": "Résultats de la requête reçus.",
   "interaction.completed": "Résultat de la commande reçu.",
   "interaction.sent": "Message envoyé à cette conversation.",
+  "interaction.awaitingMessage": "La réception du message reste à confirmer.",
   "interaction.unavailable":
     "L’opération enregistrée est indisponible. Les actions externes sont désactivées.",
   "interaction.contribution": "ID de contribution",
@@ -48,6 +49,8 @@ export const fr: Record<string, string> = {
     "Renvoie uniquement le bloc A2UI corrigé ({{reason}}). Conserve les données et les unités, simplifie la vue et vérifie les valeurs initiales et les limites. N’effectue aucune action.",
   "block.checkExpress":
     "Sépare chaque segment des chemins de données par / et évite les points. Donne un nom unique à chaque calcul et à chaque composant.",
+  "block.checkCatalog":
+    "À la première ligne, affecte directement un appel de composant à root. Vérifie l’ordre des arguments et les options disponibles dans la compétence flame-genui.",
   "block.source": "Afficher le code source",
   "data.noTotal": "Total nul, proportion indisponible",
   "data.outOfRange":

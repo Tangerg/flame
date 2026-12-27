@@ -41,13 +41,20 @@ interface Values {
 }
 type Reads = { readonly [K in keyof Values]: Read<Values[K]> };
 
+type Subject = { provider: string; test?: string } | { role: RoleKind };
+
 /** A command until it has worked. */
 export type Command =
   | { readonly phase: "running" }
-  | { readonly phase: "refused"; readonly error: unknown }
+  | {
+      readonly phase: "refused";
+      readonly subject: Subject;
+      readonly error: unknown;
+    }
   | {
       /** It was never answered. */
       readonly phase: "unknown";
+      readonly subject: Subject;
       readonly error: unknown;
       readonly isChecking: boolean;
       /** Asks what became of it. */
@@ -63,7 +70,24 @@ interface Snapshot extends Reads {
   readonly outcomes: ReadonlyMap<string, Probe["state"]>;
 }
 
-export const testOf = ({ id, version }: Provider) => `${id}@${version}`;
+const testPrefix = ({ id }: Provider) => `test/${encodeURIComponent(id)}@`;
+export const testOf = (provider: Provider) =>
+  testPrefix(provider) + provider.version;
+
+export function previousTest(
+  commands: Snapshot["commands"],
+  provider: Provider,
+) {
+  const prefix = testPrefix(provider);
+  const current = testOf(provider);
+  let refused: Command | undefined;
+  for (const [key, command] of commands) {
+    if (key === current || !key.startsWith(prefix)) continue;
+    if (command.phase === "unknown") return command;
+    if (command.phase === "refused") refused = command;
+  }
+  return refused;
+}
 
 const UNREAD = { loading: true } as const;
 const initial = (): Snapshot => ({
@@ -195,9 +219,13 @@ export class ProviderSettings {
   test(context: SettingsContext, provider: Provider) {
     const tested = testOf(provider);
     const { id, version } = provider;
+    const prefix = testPrefix(provider);
+    for (const key of this.#snapshot.commands.keys()) {
+      if (key.startsWith(prefix)) this.dismissRefusal(key);
+    }
     return this.#send(
       context,
-      tested,
+      { provider: id, test: tested },
       () => context.runtime.providers.test({ provider: id, version }),
       (_, { state }) =>
         this.#update({
@@ -210,7 +238,7 @@ export class ProviderSettings {
     const { role, version } = next;
     return this.#send(
       context,
-      role,
+      { role },
       () => context.runtime.models.setRole(next),
       (context, saved) => {
         if (this.#snapshot[role].value?.version === version)
@@ -241,7 +269,7 @@ export class ProviderSettings {
   ) {
     return this.#send(
       context,
-      request.provider,
+      { provider: request.provider },
       () => context.runtime.providers.update(request),
       (context, provider) => {
         const { providers } = this.#snapshot;
@@ -262,15 +290,18 @@ export class ProviderSettings {
   /** Resolves to whether the command worked. */
   #send<T>(
     context: SettingsContext,
-    resource: string,
+    subject: Subject,
     execute: () => MutationPromise<T>,
     accept: (context: SettingsContext, answer: T) => void,
   ): Promise<boolean> {
     this.#assert(context);
+    const resource =
+      "role" in subject ? subject.role : (subject.test ?? subject.provider);
     if (this.isHeld(resource)) return Promise.resolve(false);
     const original = context.track(execute);
     const unanswered = (error: unknown, isChecking = false): Command => ({
       phase: "unknown",
+      subject,
       error,
       isChecking,
       check: (context) => {
@@ -299,7 +330,9 @@ export class ProviderSettings {
           (command.phase === "unknown" && context.signal.aborted);
         this.#command(
           resource,
-          isUnanswered ? unanswered(error) : { phase: "refused", error },
+          isUnanswered
+            ? unanswered(error)
+            : { phase: "refused", subject, error },
         );
         return false;
       }

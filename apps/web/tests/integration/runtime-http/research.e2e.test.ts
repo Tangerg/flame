@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { passageAt, passageText } from "@flame/ui";
 import { operationBinding } from "@/features/plugins/adapters/packages";
 import { METHODS } from "../../../../../plugins/knowledgebase/component/methods";
@@ -26,7 +26,7 @@ ${SUPPORT}
 The semantic target marker is in this line.
 `;
 
-it("follows what a conclusion cites into the next version of its material", async () => {
+beforeAll(async () => {
   const { client } = fixture;
   await client.providers.update({
     ...(await providerTarget(client, "openai")),
@@ -37,7 +37,10 @@ it("follows what a conclusion cites into the next version of its material", asyn
     ...(await client.models.role({ role: "embedding" })),
     model: { provider: "openai", model: "e2e-embedding" },
   });
+});
 
+async function openResearch(name: string) {
+  const { client } = fixture;
   const { signal } = new AbortController();
   const installation = await fixture.packageNamed("flame.knowledgebase");
   const view = installation.release.components.find(({ id }) => id === "project-research")!;
@@ -47,7 +50,12 @@ it("follows what a conclusion cites into the next version of its material", asyn
     signal,
     track: (operation) => operation(signal),
   });
-  const { id: project } = await client.projects.create({ name: "Research" });
+  const { id: project } = await client.projects.create({ name });
+  return { operations, project };
+}
+
+it("follows what a conclusion cites into the next version of its material", async () => {
+  const { operations, project } = await openResearch("Research");
   const content = { id: "agreement", project, title: "Agreement", source: "agreement.md" };
   await operations.command(METHODS.importText, {
     content: { ...content, text: AGREEMENT },
@@ -122,4 +130,39 @@ it("follows what a conclusion cites into the next version of its material", asyn
   await expect(operations.ask("claims", { project })).resolves.toMatchObject([
     { id: conclusion.id, revision: 2, state: "current" },
   ]);
+});
+
+it("rejects replacing, moving or deleting a material from a superseded revision", async () => {
+  const { operations, project } = await openResearch("Shipping");
+  const { id: targetProject } = await fixture.client.projects.create({ name: "Archive" });
+  const id = "packing-list";
+  const content = { id, project, title: "Packing list", source: "packing.md" };
+  await operations.command(METHODS.importText, {
+    content: { ...content, text: "Count cartons." },
+    expectedRevision: 0,
+  });
+  const read = () => operations.ask("material", { project, id, page: 1 });
+  const { document } = await read();
+  const expectedRevision = document.revision;
+  const revised = { ...content, title: "Inventory", text: "Count individual items." };
+  await operations.command(METHODS.importText, { content: revised, expectedRevision });
+
+  const conflict = (error: unknown) => refusalCode(error) === "revision_conflict";
+  await expect(
+    operations.command(METHODS.importText, {
+      content: { ...content, text: "Count pallets." },
+      expectedRevision,
+    }),
+  ).rejects.toSatisfy(conflict);
+  await expect(
+    operations.command(METHODS.move, { id, project, targetProject, expectedRevision }),
+  ).rejects.toSatisfy(conflict);
+  await expect(operations.command(METHODS.remove, { id, expectedRevision })).rejects.toSatisfy(
+    conflict,
+  );
+  await expect(read()).resolves.toMatchObject({
+    document: { id, revision: 2, title: revised.title, project },
+    text: revised.text,
+  });
+  await expect(operations.ask("materials", { project: targetProject })).resolves.toEqual([]);
 });

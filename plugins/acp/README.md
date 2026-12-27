@@ -38,10 +38,23 @@ including the approved arguments. Reopening requires that original binding. [ACP
 The view lists the Sessions opened in Flame, the latest first. **New session**
 starts one with its first message, in the folder and with the agent chosen
 above the message field. **Open an existing session** lists what the agent
-keeps for a folder. For an agent without listing, enter the original ID.
+keeps for a folder. Submit a changed folder to see its Sessions. For an
+agent without listing, enter the original ID after choosing the agent and
+folder. Leaving during an open lets the list update without taking you back
+to the Session.
 **Chat** shows what was said and done and asks for the permissions the agent
 needs. **Changes** shows the uncommitted changes of the folder through the
 Runtime's read-only Git projection.
+
+Unsent messages stay on this device when local storage is available. The
+first message keeps its agent and folder together. Looking up other Sessions
+does not change that destination. Choose another agent if the saved one is
+unavailable. Drafts saved without a destination ask for both choices again.
+The list marks Sessions with a draft. If a message has no answer yet, you can
+write the next one. Checking the result clears only the draft tied to that
+command, even after leaving and reopening the Session. Editing the draft
+breaks that link, including when you type the same message again.
+If the device refuses a write, choose **Retry** before leaving ACP sessions.
 
 The connector starts the agent with the first action that needs it and
 negotiates ACP v1 over stdio. It uses `session/load` for replay when advertised

@@ -76,6 +76,8 @@ export const es: Record<string, string> = {
   "mcp.form.description": "Descripción",
   "mcp.form.handshakeMs": "Límite de conexión (segundos)",
   "mcp.form.handshakeMs.missing": "Escribe el número de segundos.",
+  "mcp.form.handshakeMs.invalid":
+    "Introduce un tiempo positivo de hasta {{max}} segundos con un máximo de 3 decimales.",
   "mcp.form.handshakeMs.decrease": "Acortar el límite",
   "mcp.form.handshakeMs.increase": "Ampliar el límite",
   "mcp.test": "Probar conexión",

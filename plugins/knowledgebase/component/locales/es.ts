@@ -53,6 +53,7 @@ export const es = {
 
   page: "Página",
   "page.original": "Abrir la página original",
+  "page.failed": "No se pudo leer la página {{page}}",
   "page.blank": "Esta página no tiene texto",
   "page.blankHint":
     "Probablemente sea una imagen. Escribe lo que dice para poder buscarla y citarla.",
@@ -61,9 +62,14 @@ export const es = {
   "page.correct.title": "Texto de la página {{page}}",
   "page.correct.hint": "Guíate por la página original. El PDF en sí no cambia.",
   "page.correct.missing": "Escribe lo que dice la página.",
-  "page.overtaken":
-    "La fuente tiene una versión más reciente. Al guardar, se reemplaza en ella el texto de esta página.",
-  "page.overtaken.go": "Usar la versión nueva",
+  "page.changed": "Se modificó el texto de esta página en otro lugar.",
+  "page.compare": "Comparar versiones",
+  "page.continue": "Seguir editando",
+  "page.unsaved":
+    "El documento se modificó en otro lugar. Vuelve a guardar esta página.",
+  "page.same": "Este texto ya está guardado.",
+  "page.replaced":
+    "Ha cambiado el PDF original o su vista previa. Vuelve a abrir la página para consultar el original.",
   "passage.clear": "Quitar la selección",
   "passage.conclude": "Escribir una conclusión",
   "passage.add": "Añadir a la conclusión",
@@ -265,6 +271,7 @@ export const es = {
   inboxReview_many: "{{count}} elementos por revisar",
   inboxReview_other: "{{count}} elementos por revisar",
   inboxPaused: "Tareas en segundo plano en pausa",
+  inboxBackgroundUnread: "No se pudieron consultar las tareas en segundo plano",
   inboxProjects: "Revisión de proyectos",
   inboxCheckIncomplete:
     "La revisión de la bandeja de entrada no ha terminado. Puede que falten elementos.",

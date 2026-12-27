@@ -55,6 +55,7 @@ export const zh = {
   "finding.path.missing": "请填写文件在仓库中的路径。",
   "finding.line": "行",
   "finding.line.missing": "请填写行号。",
+  "finding.line.invalid": "行号必须是从 1 开始的整数。",
   "finding.line.previous": "上一行",
   "finding.line.next": "下一行",
   "finding.side": "文件的版本",

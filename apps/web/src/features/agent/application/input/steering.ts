@@ -1,6 +1,12 @@
+import {
+  mutationSettlementIsUnknown,
+  RunHistoryRemovedError,
+  type RunAdmission,
+} from "@flame/runtime-client";
 import { selectInputTarget } from "./inputTarget";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
+import { lostConnection } from "@/features/agent/application/acrossConnections";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
@@ -8,13 +14,14 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 import {
   type AgentSteerSubmission,
   type AgentUnresolvedSteer,
+  type RecordedRunCommand,
 } from "@/features/agent/application/runtimeGateway";
 
 import { steerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import {
+  acceptedAgentInput,
   settleAgentInput,
   type AgentInputSettlement,
-  type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
 
 export function steerRunningTurn(
@@ -71,6 +78,18 @@ export function steerRunningTurn(
     );
 }
 
+export function settleRecoveredSteer(
+  { commands, view }: AgentDependencies,
+  { idempotencyKey, admission, input }: Extract<RecordedRunCommand, { operation: "steer" }>,
+): void {
+  const settled = commands.current().settleSteer(steerMessageId(idempotencyKey), admission);
+  if (!settled && admission.status === "retired") {
+    const { sessionId, runId, userItemId } = admission;
+    if (!userItemId) throw new Error("steer receipt omitted the input item");
+    view.appendRetiredSteer(sessionId, { runId, userItemId, input });
+  }
+}
+
 export function restoreUnresolvedSteers(
   agentAccess: AgentDependencies,
   sessionId: string,
@@ -103,14 +122,14 @@ function observeSteer(
   steer: Steer,
 ): Promise<AgentInputSettlement> | null {
   const { runId } = steer;
-  const { runtime, view } = agentAccess;
+  const { view } = agentAccess;
   const { idempotencyKey } = "submission" in steer ? steer.submission : steer;
   const localId = steerMessageId(idempotencyKey);
   const localMessage = () =>
     view.getSession(sessionId)?.view.messages.find((message) => message.id === localId);
   const prepared = structuredClone(steer.input);
   // What the Runtime says in the end, over whichever connection.
-  const answer = Promise.withResolvers<AgentOpeningAcceptance>();
+  const answer = Promise.withResolvers<RunAdmission>();
   void answer.promise.catch(() => {});
 
   function clearProvisional() {
@@ -133,57 +152,66 @@ function observeSteer(
   // receipt observation before a subscriber can see the pending input.
   const effect = owner.trackEffect(clearProvisional);
 
-  function accept(userItemId: string): AgentOpeningAcceptance {
-    const accepted: AgentOpeningAcceptance = { status: "accepted", sessionId, runId, userItemId };
-    answer.resolve(accepted);
-    if (!owner.isCurrent()) return accepted;
+  function settle(admission: RunAdmission): RunAdmission {
+    const { userItemId } = admission;
+    if (!userItemId) throw new Error("steer receipt omitted the input item");
+    answer.resolve(admission);
+    if (!owner.isCurrent()) return admission;
     effect.settle();
+    if (admission.status === "retired") {
+      view.dropMessage(sessionId, localId);
+      view.appendRetiredSteer(sessionId, { runId, userItemId, input: prepared });
+      return admission;
+    }
     const received = { runId, receipt: "accepted" as const };
     const messages = view.getSession(sessionId)?.view.messages;
     if (messages && !messages.some(({ id }) => id === localId || id === userItemId))
       view.appendSteerInput(sessionId, userItemId, prepared, received);
     else view.reconcileMessageIdentity(sessionId, localId, userItemId, received);
-    return accepted;
+    return admission;
   }
 
   function attempt(open: () => AgentSteerSubmission): Promise<AgentInputSettlement> {
     owner.assertCurrent();
-    let retry = open;
-    const recover = () => attempt(retry);
-    const observation = owner.run(() => {
+    const connection = agentAccess.connection;
+    const generation = connection.connectionGeneration();
+    // Waiting belongs to this view. The original input keeps its answer after the view retires.
+    const acceptance = owner.run(() => {
       const submission = open();
-      retry = () => submission.retry();
-      return submission;
+      return submission.then(
+        ({ userItemId }) => {
+          const accepted = settle({ status: "accepted", sessionId, runId, userItemId });
+          if (owner.isCurrent()) synchronize();
+          return accepted;
+        },
+        (error: unknown) => {
+          if (error instanceof RunHistoryRemovedError) return settle(error.admission);
+          if (mutationSettlementIsUnknown(error)) {
+            if (owner.isCurrent()) {
+              owner.retainSteer(localId, {
+                sentHere: "submission" in steer,
+                retry: () => attempt(() => submission.retry()),
+                settle,
+              });
+              if (!generation || !lostConnection(connection, generation, error)) synchronize();
+            }
+          } else {
+            answer.reject(error);
+            effect.rollback();
+            if (owner.isCurrent())
+              agentAccess.notifications.notify(
+                "error",
+                rpcErrorText(error) ?? t("session.error.steer"),
+                { source: "session" },
+              );
+          }
+          throw error;
+        },
+      );
     });
-    const acceptance = observation.then(
-      ({ userItemId }) => {
-        const accepted = accept(userItemId);
-        if (owner.isCurrent()) synchronize();
-        return accepted;
-      },
-      (error: unknown) => {
-        if (!owner.isCurrent()) throw error;
-        if (runtime.isInputReceiptUnknown(error)) {
-          owner.retainSteer(localId, { sentHere: "submission" in steer, retry: recover, accept });
-          // The Runtime may know more, and a lost connection has to be noticed.
-          synchronize();
-        } else {
-          effect.rollback();
-          answer.reject(error);
-          if (owner.isCurrent())
-            agentAccess.notifications.notify(
-              "error",
-              rpcErrorText(error) ?? t("session.error.steer"),
-              { source: "session" },
-            );
-        }
-        throw error;
-      },
-    );
     const result = settleAgentInput(acceptance, {
       sent: () => ({ idempotencyKey, answered: answer.promise }),
-      isUnknown: (error) => runtime.isInputReceiptUnknown(error),
-      recover,
+      recover: () => owner.retrySteer(localId) ?? answer.promise.then(acceptedAgentInput),
     });
     if (owner.isCurrent()) {
       if (localMessage())
@@ -197,12 +225,12 @@ function observeSteer(
   owner.retainSteer(localId, {
     sentHere: false,
     retry: () => attempt(() => steer.retry()),
-    accept,
+    settle,
   });
   view.appendSteerInput(sessionId, localId, prepared, { runId, delivery: "unknown" });
   return null;
 }
 
 export function retrySteerInput(agentAccess: AgentDependencies, messageId: string): boolean {
-  return agentAccess.commands.current().retrySteer(messageId);
+  return agentAccess.commands.current().retrySteer(messageId) !== undefined;
 }

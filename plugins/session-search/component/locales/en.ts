@@ -3,6 +3,7 @@ export const en = {
   placeholder: "Search sessions…",
   empty: "No session matches",
   command: "Search sessions",
+  worktree: "Worktree {{id}}",
   failed: "Could not load sessions",
   unopened: "Couldn’t open “{{title}}”",
 };

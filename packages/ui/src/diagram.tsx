@@ -16,7 +16,8 @@ type Area = {
   fill?: "none" | "soft" | "solid";
 };
 type Segment = Point & { x2: number; y2: number };
-type Sweep = Point & { r: number; start: number; end: number };
+type Sweep = Point & { start: number; end: number };
+type Arc = Sweep & { r: number | Point; marker?: "point" | "arrow" };
 type Drawing =
   | (Point & { kind: "point" })
   | (Segment & Outline & { kind: "line" | "arrow" })
@@ -25,8 +26,9 @@ type Drawing =
   | (Point & Area & { kind: "rect"; width: number; height: number })
   | (Point & Area & { kind: "circle"; r: number })
   | (Point & Area & { kind: "ellipse"; rx: number; ry: number })
-  | (Sweep & Outline & { kind: "arc" | "angle" })
-  | (Sweep & Area & { kind: "sector" })
+  | (Sweep & Outline & { kind: "angle"; r: number })
+  | (Arc & Outline & { kind: "arc" })
+  | (Arc & Area & { kind: "sector" })
   | (Outline & { kind: "polyline"; points: readonly Point[] })
   | (Area & { kind: "polygon"; points: readonly Point[] })
   | (Point & {
@@ -98,6 +100,22 @@ const styles = stylex.create({
   disabled: { cursor: "default", touchAction: "auto" },
   control: { cursor: "pointer", outlineOffset: 3 },
 });
+
+function ArrowHead({
+  x,
+  y,
+  dx,
+  dy,
+  size,
+}: Point & { dx: number; dy: number; size: number }) {
+  return (
+    <path
+      strokeDasharray="none"
+      transform={`translate(${x} ${y}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
+      d={`M ${-size} ${-size / 2} L 0 0 L ${-size} ${size / 2}`}
+    />
+  );
+}
 
 function Shape({
   shape,
@@ -227,11 +245,7 @@ function Shape({
         <>
           <line x1={x} y1={y} x2={x2} y2={y2} />
           {shape.kind === "arrow" && length > 0 && (
-            <path
-              strokeDasharray="none"
-              transform={`translate(${x2} ${y2}) rotate(${(Math.atan2(y2 - y, x2 - x) * 180) / Math.PI})`}
-              d={`M ${-size} ${-size / 2} L 0 0 L ${-size} ${size / 2}`}
-            />
+            <ArrowHead x={x2} y={y2} dx={x2 - x} dy={y2 - y} size={size} />
           )}
         </>
       );
@@ -241,28 +255,60 @@ function Shape({
     case "arc": {
       const { x, y, r, start, end } = shape;
       const span = end - start;
-      function at(deg: number) {
-        const angle = ((deg % 360) * Math.PI) / 180;
-        return `${x + r * Math.cos(angle)} ${y + r * Math.sin(angle)}`;
-      }
+      const rx = typeof r === "number" ? r : r.x;
+      const ry = typeof r === "number" ? r : r.y;
+      const a = ((start % 360) * Math.PI) / 180;
+      const b = ((end % 360) * Math.PI) / 180;
+      const from = `${x + rx * Math.cos(a)} ${y + ry * Math.sin(a)}`;
+      const endX = x + rx * Math.cos(b);
+      const endY = y + ry * Math.sin(b);
       const sector = shape.kind === "sector";
       const paint = sector ? area(shape) : undefined;
       const arc =
-        span === 0 || r === 0 ? null : Math.abs(span) === 360 ? (
-          <circle cx={x} cy={y} r={r} {...paint} />
+        span === 0 || rx === 0 || ry === 0 ? null : Math.abs(span) === 360 ? (
+          rx === ry ? (
+            <circle cx={x} cy={y} r={rx} {...paint} />
+          ) : (
+            <ellipse cx={x} cy={y} rx={rx} ry={ry} {...paint} />
+          )
         ) : (
           <path
-            d={`M ${at(start)} A ${r} ${r} 0 ${Math.abs(span) > 180 ? 1 : 0} ${span > 0 ? 1 : 0} ${at(end)}${sector ? ` L ${x} ${y} Z` : ""}`}
+            d={`M ${from} A ${rx} ${ry} 0 ${Math.abs(span) > 180 ? 1 : 0} ${span > 0 ? 1 : 0} ${endX} ${endY}${sector ? ` L ${x} ${y} Z` : ""}`}
             {...paint}
           />
         );
-      if (shape.kind !== "angle") return arc;
+      if (shape.kind !== "angle") {
+        const direction = Math.sign(span);
+        return (
+          <>
+            {arc}
+            {shape.marker === "point" && (
+              <circle
+                cx={endX}
+                cy={endY}
+                r={unit * 4}
+                fill="currentColor"
+                stroke="none"
+              />
+            )}
+            {shape.marker === "arrow" && arc && (
+              <ArrowHead
+                x={endX}
+                y={endY}
+                dx={-direction * rx * Math.sin(b)}
+                dy={direction * ry * Math.cos(b)}
+                size={Math.min(8 * unit, rx, ry)}
+              />
+            )}
+          </>
+        );
+      }
       const mid = (((start % 360) + span / 2) * Math.PI) / 180;
-      const distance = r + 14 * unit;
+      const distance = shape.r + 14 * unit;
       return (
         <>
           {arc}
-          <path d={`M ${at(start)} L ${x} ${y} L ${at(end)}`} />
+          <path d={`M ${from} L ${x} ${y} L ${endX} ${endY}`} />
           <text
             x={x + distance * Math.cos(mid)}
             y={y + distance * Math.sin(mid)}

@@ -62,6 +62,7 @@ export const en = {
   "finding.path.missing": "Enter the file's path in the repository.",
   "finding.line": "Line",
   "finding.line.missing": "Enter a line number.",
+  "finding.line.invalid": "Enter a whole line number starting at 1.",
   "finding.line.previous": "Previous line",
   "finding.line.next": "Next line",
   "finding.side": "Version of the file",

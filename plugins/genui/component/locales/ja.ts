@@ -23,6 +23,8 @@ export const ja: Record<string, string> = {
   "interaction.received": "照会結果を受信しました。",
   "interaction.completed": "コマンドの結果を受信しました。",
   "interaction.sent": "この会話にメッセージを送信しました。",
+  "interaction.awaitingMessage":
+    "メッセージが届いたかどうか、まだ確認できていません。",
   "interaction.unavailable":
     "記録された操作を利用できないため、外部操作は無効です。",
   "interaction.contribution": "コントリビューション ID",
@@ -43,6 +45,8 @@ export const ja: Record<string, string> = {
     "直前の回答でエラーになった A2UI ブロック（{{reason}}）だけを修正して返してください。元のデータと単位を保ち、表示を簡潔にして初期値と境界値を確認してください。操作は実行しないでください。",
   "block.checkExpress":
     "データパスの各階層は / で区切り、ピリオドは使わないでください。計算とコンポーネントにはそれぞれ異なる名前を付けてください。",
+  "block.checkCatalog":
+    "最初の行で root にコンポーネントの呼び出しを直接代入してください。flame-genui スキルで引数の順序と使用できるオプションを確認してください。",
   "block.source": "元のコードを表示",
   "data.noTotal": "合計がゼロのため割合を計算できません。",
   "data.outOfRange":

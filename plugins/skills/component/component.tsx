@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  ResultCheck,
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
@@ -45,17 +46,12 @@ export function Skills({ context, locale }: PluginComponentProps) {
   const waiting = lists?.proposals.items?.length ?? 0;
 
   const feedback = skills.unanswered ? (
-    <Notice
-      status="warning"
-      title={t("common.commandUnknown")}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => sent?.check(),
-        isPending: sent?.phase === "checking",
-      }}
-    >
-      {sent?.problem?.text}
-    </Notice>
+    <ResultCheck
+      t={t}
+      error={sent?.lookupError}
+      checking={sent?.phase === "checking"}
+      check={() => sent?.check()}
+    />
   ) : (
     // A record that left its list says so itself.
     sent?.phase === "refused" &&
@@ -67,6 +63,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
   );
   // A refused change is told beside the Skill it was about.
   const beside =
+    !skills.unanswered &&
     section === "library" &&
     lists?.library.items?.some(
       (skill) => skill.id === sent?.id && matches(skill, query),

@@ -50,6 +50,7 @@ export const en = {
 
   page: "Page",
   "page.original": "Open the original page",
+  "page.failed": "Couldn’t read page {{page}}",
   "page.blank": "This page has no text",
   "page.blankHint":
     "It is probably a picture. Write down what it says to be able to find and cite it.",
@@ -59,9 +60,13 @@ export const en = {
   "page.correct.hint":
     "Go by the original page. The PDF itself stays as it is.",
   "page.correct.missing": "Write what the page says.",
-  "page.overtaken":
-    "The material has a newer version. Saving replaces the text of this page there.",
-  "page.overtaken.go": "Go on with it",
+  "page.changed": "The text on this page changed elsewhere.",
+  "page.compare": "Compare versions",
+  "page.continue": "Continue editing",
+  "page.unsaved": "The document changed elsewhere. Save this page again.",
+  "page.same": "This text is already saved.",
+  "page.replaced":
+    "The source PDF or its preview changed. Reopen the page to check the original.",
   "passage.clear": "Clear the selection",
   "passage.conclude": "Draw a conclusion",
   "passage.add": "Add to the conclusion",
@@ -257,6 +262,7 @@ export const en = {
   inboxReview_one: "{{count}} item to review",
   inboxReview_other: "{{count}} items to review",
   inboxPaused: "Background work paused",
+  inboxBackgroundUnread: "Couldn’t check background work",
   inboxProjects: "Project review",
   inboxCheckIncomplete:
     "The inbox check is incomplete. Some items may be missing.",

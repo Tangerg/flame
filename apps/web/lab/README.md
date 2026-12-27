@@ -17,20 +17,204 @@ captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
+- `/lab/fixture.html?fixture=agent&state=waiting&approval-arrival&sidebar=open`
+  Choose **Deliver approval in 3 seconds**. Scroll into the long answer or
+  several turns back. The new request must leave the passage in place.
+  Jump to the approval and edit the command. Check both versions, press
+  Escape to return to the draft, then review again. Use Tab and Enter to
+  confirm. Focus should move to the revised command as the form folds
+  into one line, without pulling the transcript back up. Repeat with the
+  Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
+  Type a draft, then open each action from the tray. Check that focus follows
+  the link and that Details reveals the reason and any arguments. Right-click
+  the user message. Copy and fork should be available. Press Enter on
+  **I’ve checked**. Focus should return to the intact draft. Check that edit,
+  restore and regenerate are available again and both tools still show an
+  unknown result. Repeat with `&motion=off` and the Dock open.
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+  Select some draft text. Switch to the last tab through the overflow menu,
+  scroll it out of sight and choose it again. Check the selection and the
+  full active label. Drag a background tab across the strip and cancel at
+  the edge. Try the context menu from the draft, then with Shift+F10 on
+  the tab. After Escape, typing and arrow keys should resume where they left
+  off. Reorder with the keyboard grip. Widen the Dock until the menu disappears,
+  then narrow it just enough to bring the menu back. Press Delete on the
+  rightmost tab and check that the remaining tabs fit without the menu.
+- `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
+  for `freight`. Go to the second page and open zone 21. Its session
+  disappears. The search returns to the same query and page with zone 22
+  selected. Use `&finder=unread` to fail the first read or `&finder=outdated`
+  to fail the next read. With `&fork=labels`, compare worktree codes in
+  the session picker and in Search workbench.
+- `/lab/fixture.html?fixture=shell&overlay=import` to compare the current title
+  with the archive. Check the earlier import to keep the current title, or
+  replace the session to load the archived one. Use `&state=empty` for a new
+  import. Without the overlay, rename a session with `&rename=changed`,
+  `&rename=unread` or `&rename=checking` to inspect a conflicting title, a
+  failed refresh or a lost reply. Resize across 760px while editing or
+  checking the result. The draft and focus should stay in the dialog. Close
+  to return to the same row, or the sidebar toggle if the drawer is closed.
+- `/lab/fixture.html?fixture=shell&fork=moved` to start a parallel session.
+  Pick a worktree by its session title or folder and confirm. The recorded path changes before
+  confirmation, so select a destination again. Try `fork=empty` for no
+  available worktrees, `fork=unread` for a failed preview or `fork=expired`
+  for a rejected confirmation. Choose a new worktree to inspect the full
+  patch, including a rename and a binary file. Open the menu for “Trace
+  replay recovery” to copy a conversation in a folder without a Git repository.
+- `/lab/fixture.html?fixture=shell&fork=labels` to compare sessions with the
+  same title. Two worktrees share the first seven characters of their IDs.
+  Check their names in recent sessions, folder groups and the destination
+  picker. A local folder that looks like a worktree ID keeps its name.
+- `/lab/fixture.html?fixture=agent&state=idle&fork=lost` to lose the response
+  after creating a copy. Open the original session and resume from the notice
+  above the composer. The copy should open with the same conversation.
+- `/lab/fixture.html?fixture=agent&state=feedback` to rate a reply. Keep a
+  comment and deselect the rating in the editor. Add `&feedback=unread` for
+  a failed initial read or `&feedback=lost` to lose the first save response.
+  Close the editor, reopen it from the reply and check the original result.
+  With `&feedback=conflict`, change the comment and choose a negative rating.
+  Compare both fields, keep one from each version and continue editing.
+  With `&feedback=interrupted`, change just the comment, refresh after the
+  failed read, keep the local text and save again. The second change needs
+  a fresh choice. With `&feedback=changed`, the source itself has changed
+  and the draft stays readable without offering to overwrite the reply.
+  With `&feedback=history`, the latest reply should already have a negative
+  rating. Focus the earlier reply's actions or point at them to see its
+  positive rating and open its saved comment. With `&feedback=offline`,
+  open the warning on the action row to read the comment again.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications
   can request browser permission.
 - `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
-  question, failed runs and project reviews. Open a run and return with Escape.
+  question, three failed or interrupted runs and project reviews. The copied
+  report retains the original failure in its history only. Open a run and
+  return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct
-  link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
+  link. Escape should return focus to the failed run. Use `&research=unread`
+  for partial results and `&inbox=empty` for a clear inbox.
+  With `&inbox=interrupted`, open the oldest run. Its title gains “for July”
+  during a refresh. A second refresh loses a page and the pending requests.
+  Go back and retry. The new title and question should remain visible throughout.
+  With `&background=partial`, the first project’s background status is unavailable
+  once. The second project should show that work is paused before you retry.
+- `/lab/fixture.html?fixture=computer&state=receipt` to run a sample expression
+  twice with the shortcut. Edit it before checking the result. The first lookup
+  fails, the second is pending, and the third should show one original run.
+  End control and try to start again to see a refusal. With `state=answer`,
+  decline the request and look up the answer. Neither scenario runs code
+  or connects to a desktop.
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.
+- `/lab/fixture.html?fixture=workspace&state=project-home` to edit project
+  instructions, rename, archive and restore the project. Use
+  `&agent-state=question` to follow a pending question into the session and
+  `&target=project-agent` for a project without sessions. Changes stay in Lab.
+- `/lab/fixture.html?fixture=workspace&state=dock-schedules` to start a monthly
+  schedule. Enter 32 as the day and try to create it. Narrow the window until
+  the panel closes. Widen it again and correct the entry without losing the
+  instructions. Changing the repeat setting to daily removes the day field.
+- `/lab/fixture.html?fixture=workspace&state=dock-trajectory&trajectory=interrupted`
+  to filter the first page to Session-only calls, then to its last Run.
+  Request newer records, retry the interrupted read and check the Run's
+  time on the next page. Go back and turn the page again. Tab away during
+  the read to check that focus stays with the control you chose.
+- `/lab/fixture.html?fixture=workspace&state=project-research` for research
+  drafts. Start a conclusion and return to the list. Open the conclusion about
+  support priorities. Its evidence has moved one line. Accept it again and
+  check that the unfinished conclusion still has its text and citations.
+  With `&research=pages`, open Annual report 2025 on page 3 and go to
+  page 4. The first read of page 4 fails. Check that page 3 cannot be
+  edited from there, that the original opens on page 4 and that you can
+  still turn the page. Retry to correct page 4.
+  With `&research=conflict`, move the service agreement to a different
+  Project. A refusal keeps the chosen destination visible and blocks another
+  submission. Close the dialog and check focus on More. With `&research=lost`,
+  the same move succeeds. Check its result without sending a second move.
+  With `&research=correction`, enter text on page 3 of Annual report 2025.
+  Save, compare the two versions, choose one and continue editing before
+  saving. Use `&research=page-retry` to interrupt the comparison read,
+  `&research=other-page` for an independent correction and
+  `&research=new-pdf` for a replacement preview that locks the editor.
+- On `state=dock-agent-memory-recorded&memory=checking`, approve the
+  second pending memory. The result check stays above the list when the
+  item moves. Check three times to see a failed lookup, a pending result
+  and a confirmed review. Tab through the list while the check is visible.
+  With `&memory=lost`, save a new memory and close the read-only editor
+  before checking the result.
+- On `state=dock-schedules&schedules=superseded`, disable the first
+  schedule. Another edit changes its time to 07:45 UTC before the first
+  answer is checked. Checking must keep the changed time.
+- With `&schedules=conflict` or `&memory=conflict`, delete an item.
+  Try stopping the rule on `state=dock-file-watch&file-watch=conflict`.
+  Another edit must prevent a second confirmation and return focus to
+  **Cancel**. Close the dialog and check the new record before trying again.
+  With `&schedules=removed` or `&memory=removed`, save an edit. The item
+  disappears while your draft stays available to read. Saving again is disabled.
+- On `state=settings`, add `&pane=providers&providers=lost` or
+  `&pane=mcp-servers&mcp=lost`. Change a switch or try **Test connection**
+  or **Reconnect** in a row menu. Check the result to return to the same
+  switch or menu button. With `&providers=changed` the connection changes
+  before the probe runs. With `&providers=superseded` it changes after the
+  probe runs and the reply is lost. Check the original result, then test
+  again to see the status of the current connection.
+  With either lost reply, remove a connection or delete a server, close
+  the dialog and filter out the row. The result check should remain
+  under the search field and name the affected provider or server.
+- On `state=settings&pane=tools&tools=checking`, expand **linear** and
+  turn off **Update issue**. Keep the switch in view as the result check
+  appears. Check three times for a failed lookup, work in progress and
+  the final result. Filter out the tool before checking to return focus
+  to search. Resize the window with the table open and tab between switches.
+- On `state=settings&pane=hooks&hooks=superseded`, change repository
+  trust. One file then disappears. Check the result and verify that the
+  new rules stay untrusted. With `&hooks=removed`, all repository files
+  disappear. You can still check the action. With `&hooks=checking`, move
+  focus away during the third check and verify that it stays there.
+- `/lab/fixture.html?fixture=workspace&state=dock-worktrees&worktrees=lost`
+  drops the first response to creating, staging or releasing a worktree,
+  or starting its first session.
+  Before checking the first session, return to the list and inspect a
+  different worktree. The original page still offers to check the result.
+  Use `&worktrees=changed` to change the version of the unused tree during
+  release. Only a new confirmation can release the updated version.
+  With `&worktrees=sessions`, retry the unread session. Compare the two
+  matching titles, then open the session on worktree `c41f09b8`. It
+  disappears before the host can open it. Start a session on `5be2910`
+  to see a session created in another window.
+  With `&worktrees=picker`, compare the latest title with the older pinned
+  session. Use the arrow beside Open session. Search for `invoice` to see
+  two matching titles. The first read of page two fails. Try again to
+  find the freight notes. Choosing Reconcile returns loses that session
+  and restores the search.
+- `/lab/fixture.html?fixture=workspace&state=dock-acp&acp=lost` to lose the
+  answer to the first message. Type the next one before checking the result.
+  It should stay in the field and appear as a draft in the list. Try the same
+  flow in a new Session and check that its draft stays with the new Session.
+  Leave the Session before checking and reopen it. A confirmed message
+  should leave the field unless you edited it. With `&acp=checking`, the
+  first check fails, the second reports work in progress, and the third
+  confirms the message. Leave the Session during the third check. Its
+  draft marker should clear without moving focus. With `&acp=expired`,
+  the result has expired and the message stays in the field.
+  With `&acp=agents`, start a first message for Pi in another folder. Change
+  the folder in **Open an existing session** and reload. Resuming the draft
+  should still show Pi and its original folder. Reload with `&acp=agents-unread`
+  to retry the agent list or without `acp` to choose a replacement for Pi.
+  In **Open an existing session**, turn to Pi's second page. Edit the folder
+  and check that the rows and page controls disappear. Restore the path to
+  get that page back, or submit `/Users/visual/projects/billing-service`
+  to see the invoices. Press Escape as a Session opens and stay on the
+  list when it arrives. With `&acp=unlisted`, enter `ses_7f20` in the
+  default folder. Switching from OpenCode to Pi clears the ID. Enter it
+  again to open the warehouse receipts instead of the orders query.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
-  Open #412 and start a finding from a line in **Changes**. Return to the
+  Open #412. In **Overview**, try recording a finding on line 0 or 1.5. Move to the
+  summary and submit. The line should keep its text and take focus. Escape
+  there undoes the invalid entry without closing the dialog.
+  Start a finding from a line in **Changes**. Return to the
   list or reload the page. Open the draft in **Overview** to return to that
   line. With a draft still open, load `&reviews=moved` and check that the
   earlier version keeps it. Use `&reviews=conflict` or `&reviews=lost` on
@@ -49,7 +233,40 @@ captured link:
   chart data or writing a new document, narrow the window until the panel
   closes. Widen it and check that the dialog and its values return.
   Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
-  Only reads are recorded. Commands such as creating a document are refused.
+  With `&documents=linked`, start on page 4 of the earlier preview. Press
+  Escape and wait for focus to return to the report as the list loads. Try
+  again and Tab into search immediately. Focus should stay in search.
+  Reply to the annual report’s comment, resolve it and reopen it from **All**.
+  With `&documents=reviews`, the latest preview has four pages reviewed
+  by a person. Review pages 3 and 4, then jump to the next open page (7).
+  Open a past review and check that each preview keeps its own draft.
+  With `&documents=page-failed`, retry page 2 after the first download fails.
+  With `&documents=exports`, choose the earlier preview of the hosting offer,
+  then export a PDF or ZIP. Retry the interrupted ZIP and cancel it halfway
+  through. Export the Forecast sheet of the workbook as CSV. These transfers
+  stay inside the fixture and do not write files.
+  Page 3 has a damaged image. Only pages that load can be added to a review.
+  With `&documents=suggestions`, deselect the second paragraph in the hosting
+  offers, close and reopen the document, then add the selection to the draft.
+  Undo and add it again from the history. Check the spreadsheet formula,
+  compare the chart data and open the original version of the older suggestion.
+  With `&documents=drafts`, open the original version of the hosting offer,
+  add all four edits to the draft and compare versions. One paragraph has
+  changed on both sides and another has been removed. Close and reopen the
+  document before updating the draft. Check that the choices survived and
+  that the two remaining paragraphs are accounted for.
+  With `&documents=versions`, open **Dispatch notes** and compare the two
+  consecutive paragraph changes. Page through **Revision history**, compare
+  against the import, then go back a page. Open the edit ending in `121212`
+  before comparing against it. Its text loads slowly. Check that its timestamp
+  and text appear together, then verify its short ID in the restore dialog.
+  With `&documents=lost`, open **Operation details** after the first comment,
+  review or suggestion decision loses its response. Recover it and check
+  that a newer draft survives. With `&documents=conflict`, another reply
+  arrives when you resolve a thread, or another reviewer dismisses the
+  suggestion first. Your document should stay unchanged. Comments, reviews
+  and suggestions stay in Lab. Other writes, including saving a revision,
+  are refused.
 - `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
   follow-up from a tool. Open the original from the summary, search for
   `9007199254740993` and `Source block`, and check the previews in the turn rail.
@@ -59,6 +276,18 @@ captured link:
   preview must stay inert. Close it, change seats and check a task. Only
   **Finish** enables submission. Values must survive completion, scrolling,
   and reflow. **Replay** restores the original source.
+- In `decimal&stream` close the block, copy the live sentence and verify
+  that three uses cost exactly 0.3 credits. Both the change and remainder
+  are zero. Compare two and four. Clear the input, reset and finish.
+  The grouped sum is 0.3 and 1.005 rounds to 1.01.
+- In `journey` use arrows and click the last step, then play, pause and
+  reset. The explanation, radio choice and copied sentence must agree.
+  Resize with keyboard focus on a step and review at 320 px with large text.
+- In `trail` change the vertical radius and sweep direction. Check the starting
+  point at 0°, bottom at 90°, top at −90° and closed trails at ±360°.
+  The arrow is tangent to the outer trail. Check `invalid-flow` and
+  `invalid-radius` for rejection. In `invalid-preview&stream` choose
+  **Next chunk**, then **Stop reply**. Source appears only after stop.
 - In `fares`, start at 8 trips and check 24 against 18. Six ties, zero
   favors single rides. Copy all three amounts together with units. Clear
   the input and check for missing values. Review at 320 px with large text.
@@ -84,6 +313,8 @@ captured link:
   source. Never show a final price of `lowest USD`. The copied request
   should explain unique names without revealing `lowest`. In `invalid-syntax`
   check the location and path guidance without copying the example string.
+  In `invalid-catalog` check that the repair request mentions the root
+  call, argument order and the Skill without including the unknown widget.
 - In `signed&stream`, check the inert preview and close it. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical
@@ -126,6 +357,15 @@ captured link:
   Check that the captured payload includes both the train and the bike.
   Try `&locale=de&font-size=17` on a narrow screen. The standalone A2UI
   page accepts the same eight locale tags as the workspace fixture.
+- Add `&receipt=lost` to `choices` or `scopes`. Submit and press Tab to
+  check the result. The first check leaves the same action to try again.
+  Edit a field, then check again. The captured submission must still show
+  the original values. In `scopes`, submit South and check that only that
+  row offers the check. Toggle activity and show the interface again
+  before the second check to exercise recovery after a remount.
+  With `&receipt=reconnect`, focus the check and let the background answer
+  arrive. Focus should move to the result. Enter must leave it there
+  without sending the form again.
 - In `numbers`, add one and check that submission captures a string.
   Empty input and division by zero must show a dash. Zero and the empty
   count remain visible. Check the larger of two adjacent exact integers.
@@ -215,6 +455,9 @@ in a new tab to keep the current scenario in view.
 In the last fixture, choose **Stream a reply in 3 seconds** to review uneven
 delivery of mixed-language prose, a table and code. Set `stream-reveal=typewriter`
 to compare the two reading modes, or `motion=off` to check reduced motion.
+Repeat with `state=long-conversation` to check the same stream beyond the
+reader's first window. Start at the end, scroll up during delivery, then
+return to the newest reply. The last line should remain above the composer.
 
 The Lab compiles shared UI and local StyleX from source. Rebuild icons after
 editing them. After editing an installed component,

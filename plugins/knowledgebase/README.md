@@ -19,10 +19,19 @@ Reading a stored source requires no embedding.
   choose **Copy research reference** and paste it under **Add material**. Use a
   complete retained extraction. For a document without readable text, supply a
   transcription of page 1. Correct other pages against the original page.
+  A correction keeps changes to other pages. If the same page has been
+  edited elsewhere, compare the two texts and continue editing the one you
+  choose. Save it separately. A different source PDF or preview requires a
+  new correction.
 - **Visibility** includes shared documents and those in the selected Project.
   Omitting the Project selects the shared library. A model can use only its
   Run's captured Project. A PDF stays with the Project that granted access.
   Archiving a Project leaves its documents intact.
+
+Open the latest revision to replace, move or delete a material. The dialog
+keeps the revision you opened. If someone changes the material, review the
+latest revision and start again. A destination must still be an active Project
+when you submit a move.
 
 See the [operation reference](package/io.github.tangerg.flame/contracts/API_REFERENCE.md)
 for typed requests. A shared text import can use the following input.
@@ -49,7 +58,8 @@ for typed requests. A shared text import can use the following input.
    more than one line always as a whole. Cite a table with its header, inspect
    the rows left out and verify OCR values against the original page.
 3. Accept the conclusion with the reason its passages show it. An unfinished
-   one stays on this device. **Copy link** preserves the revision and the
+   one stays on this device when local storage is available. If saving fails,
+   choose **Retry** before leaving the project. **Copy link** preserves the revision and the
    passage. After a source edit, a passage that only moved is found again and
    one that changed has to be cited again. A material moved outside the Project
    withdraws affected text and links from that Project.
@@ -59,14 +69,18 @@ for typed requests. A shared text import can use the following input.
    reviewed method and inspect competing evidence.
 
 **Work inbox** shows open requests and the latest failed, timed-out or lost
-root Run of each idle Session. Starting new work takes the previous issue
-out of the inbox. Open a request to answer in its Session or child transcript.
-Open a Run to see its timing, model and failure details. A partial read keeps
-the entries already found and offers a retry.
+root Run of each idle Session. Copying a Session keeps its history without
+duplicating issues. Starting new work takes the previous issue out of the
+inbox. Open a request to answer in its Session or child transcript.
+Open a Run to see its timing, model and failure details. An interrupted refresh
+keeps earlier entries that could not be checked and offers a retry. Sessions
+already read replace their previous results, including resolved issues.
 
 Each project shows how many conclusions, PDF pages and deliverables need
-review. Open a project to inspect those items. Accepted deliverables that are
-still current stay in **Project research**.
+review and whether background work is paused. If one check fails, the
+others still run. Retry the incomplete checks from **Project review**.
+Open a project to inspect its items. Accepted deliverables that are still
+current stay in **Project research**.
 
 ## Retrieval and recovery
 

@@ -38,6 +38,12 @@ export const zhTW: Record<string, string> = {
   backToChanges: "返回變更清單",
   start: "開始工作階段",
   sessionFailed: "無法開啟工作階段。",
+  sessionUnread: "無法讀取工作階段",
+  sessionChanged: "此工作樹已有新工作階段，重新整理後即可查看。",
+  choose: "選擇此工作樹中的工作階段",
+  searchSessions: "搜尋此工作樹中的工作階段…",
+  emptySearch: "沒有相符的工作階段",
+  pinned: "已置頂",
   changes: "變更",
   destination: "將暫存到 {{repository}} 的 {{branch}} 分支。",
   destinationDetached: "將暫存到 {{repository}}，它目前沒有檢出分支。",
@@ -76,5 +82,6 @@ export const zhTW: Record<string, string> = {
     "工作樹仍在使用中或有本機變更。請檢查關聯的工作階段和檔案後再試。",
   releaseMoved:
     "這個工作樹有自己的提交，或目錄已被移動。請先儲存需要的內容，再用 Git 移除它。",
+  releaseChanged: "工作樹已變更，請重新檢查後再回收。",
   failed: "工作樹操作失敗。",
 };

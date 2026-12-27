@@ -156,6 +156,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         kind: "error",
         error: { data: { code: "version_conflict" } },
       });
+      settings.dismissFeedback(key);
+      expect(settings.getSnapshot().feedback.has(key)).toBe(false);
       await expect(readMCPServerTarget(client, name)).resolves.toEqual(replacement);
     } finally {
       lifetime.abort();

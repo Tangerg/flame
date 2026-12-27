@@ -8,7 +8,7 @@ import { useMessageContext } from "@/features/chat/public/messageContext";
 import { canRegenerateMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
 import { regenerateMessage } from "@/features/chat/message-actions/public/messageActions";
 import { MessageActionButton } from "@/features/chat/message-actions/MessageActionButton";
-import { useActiveConversationMessages } from "@/features/agent/public/conversation";
+import { useActiveMessageHistory } from "@/features/agent/public/conversation";
 function RegenerateButton() {
   const { messages: notifications } = useNotifications();
   const agentAccess = useAgent();
@@ -16,8 +16,8 @@ function RegenerateButton() {
 
   const t = useT();
   const { message: msg, runActive } = useMessageContext();
-  const messages = useActiveConversationMessages();
-  if (runActive || !canRegenerateMessage(msg, messages)) return null;
+  const history = useActiveMessageHistory();
+  if (runActive || !canRegenerateMessage(msg, history)) return null;
 
   return (
     <MessageActionButton

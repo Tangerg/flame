@@ -6,6 +6,8 @@ import {
   type RefObject,
 } from "react";
 import {
+  CommandStatus,
+  KeptStateNotice,
   SnapshotStatus,
   type ComposerReference,
   type Translate,
@@ -35,7 +37,6 @@ import {
   useReviewFiles,
 } from "./changes";
 import { Checks } from "./checks";
-import { CommandNotice } from "./commandNotice";
 import { TaskDialog, type NewFinding, type Task } from "./dialogs";
 import { Discussion } from "./discussion";
 import { EarlierFindings, Findings } from "./findings";
@@ -196,7 +197,14 @@ export function PullReview({
   const feedback = (
     <>
       <Announcement>{said}</Announcement>
-      {!task && <CommandNotice command={command} t={t} />}
+      <KeptStateNotice
+        issues={[
+          writing.issue,
+          task?.kind === "comment" ? undefined : publication.issue,
+        ]}
+        t={t}
+      />
+      {!task && <CommandStatus command={command} explain={refusalText} t={t} />}
     </>
   );
   // A version that nobody inspected is missing, although its pull request is not.

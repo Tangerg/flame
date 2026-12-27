@@ -83,10 +83,10 @@ func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 	pinned := r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("pin-older-conversation")).(*protocol.Preferences)
 	query.Cursor = ""
 	head := r.must(delivery.SessionsList, query, "").(*protocol.Page[protocol.SessionCard])
-	if len(head.Data) != 1 || head.Data[0].ID != older.ID || head.NextCursor == "" {
-		t.Fatalf("missing pin: %+v", head)
+	if len(head.Data) != 1 || head.Data[0].ID != older.ID || head.Data[0].Preferences != *pinned || head.NextCursor == "" {
+		t.Fatalf("missing pin or wrong preference version: %+v", head)
 	}
-	pin.Version, pin.Favorite = pinned.Version, false
+	pin.Version, pin.Favorite = head.Data[0].Preferences.Version, false
 	r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("move-pin-to-recent"))
 	create(fixtureCommandKey("catalog-later-unpinned"), `Résumé 100\%_ opened later`, workspace, project.ID)
 	query.PageQuery = protocol.PageQuery{Cursor: head.NextCursor}

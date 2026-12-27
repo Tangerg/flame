@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Group, Panel } from "react-resizable-panels";
 import { Button, Tooltip } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useComposer } from "@/features/composer/public/composer";
@@ -224,9 +224,7 @@ export function ChatPanel({ ref }: Props) {
   const workspaceAccess = useWorkspace();
   const folderVisit = workspaceAccess.navigation.useFolderVisit();
   const folder = folderVisit === "expired" ? null : folderVisit;
-  const folderName = folder
-    ? (workspaceLabels([folder.cwd]).get(folder.cwd) ?? folder.cwd)
-    : undefined;
+  const folderName = useFolderName(folder?.workspaceId, folder?.cwd);
 
   const activeMainView = useActiveWorkspaceViewId();
   const settingsSourceViewId = workspaceAccess.navigation.useSettingsSourceViewId();
@@ -368,9 +366,7 @@ export function ChatPanel({ ref }: Props) {
               viewId={fullPaneViewId}
               title={folderName ?? panelTitle(fullPaneViewId)}
               titleHint={folder?.cwd}
-              dockAvailable={
-                folderVisit === null && dockAvailable && viewDocks(fullPaneViewId)
-              }
+              dockAvailable={folderVisit === null && dockAvailable && viewDocks(fullPaneViewId)}
               returnAction={materialReturn}
               onKeyDown={onMaterialKeyDown}
             >

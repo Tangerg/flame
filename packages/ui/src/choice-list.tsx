@@ -18,6 +18,9 @@ import { Check } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
+import { FieldOption, FormField } from "./form";
+import { allowRadioSubmit } from "./form-attempt";
+import { RecordSummary } from "./records";
 import { Icon } from "./font-scale";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
@@ -40,6 +43,7 @@ const styles = stylex.create({
   bleed: {
     marginInline: `calc(-1 * ${space.s2})`,
   },
+  text: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   row: {
     display: "flex",
     minHeight: space.s8,
@@ -215,6 +219,7 @@ export function ChoiceList({
 
 interface ChoiceOptionProps {
   ref?: Ref<HTMLButtonElement>;
+  autoFocus?: boolean;
   multiple: boolean;
   value: string;
   selected: boolean;
@@ -224,11 +229,12 @@ interface ChoiceOptionProps {
   disabled?: boolean;
   pending?: boolean;
   busy?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function ChoiceOption({
   ref,
+  autoFocus,
   multiple,
   value,
   selected,
@@ -255,7 +261,7 @@ export function ChoiceOption({
     nativeButton: true,
     "aria-label": label,
     "aria-description": description || undefined,
-    render: <ButtonPrimitive ref={ref} />,
+    render: <ButtonPrimitive ref={ref} autoFocus={autoFocus} />,
   };
 
   const content = (
@@ -312,17 +318,86 @@ export function ChoiceOption({
           )}
         </span>
       </span>
-      {children}
+      {children ??
+        (description ? (
+          <RecordSummary
+            title={label}
+            description={
+              <span {...stylex.props(styles.text)}>{description}</span>
+            }
+          />
+        ) : (
+          <span {...stylex.props(styles.text)}>{label}</span>
+        ))}
     </>
   );
 
-  return multiple ? (
-    <CheckboxPrimitive.Root {...common} className={className}>
-      {content}
-    </CheckboxPrimitive.Root>
-  ) : (
-    <RadioPrimitive.Root {...common} className={className}>
-      {content}
-    </RadioPrimitive.Root>
+  return (
+    <FieldOption>
+      {multiple ? (
+        <CheckboxPrimitive.Root {...common} className={className}>
+          {content}
+        </CheckboxPrimitive.Root>
+      ) : (
+        <RadioPrimitive.Root
+          {...common}
+          className={className}
+          onKeyDown={allowRadioSubmit}
+        >
+          {content}
+        </RadioPrimitive.Root>
+      )}
+    </FieldOption>
+  );
+}
+
+export type RevisionSide = "mine" | "theirs";
+
+type Revision = { label: string; text: string };
+
+export function RevisionChoice({
+  autoFocus,
+  label,
+  mine,
+  theirs,
+  value,
+  onValueChange,
+  disabled,
+}: {
+  autoFocus?: boolean;
+  label: string;
+  mine: Revision;
+  theirs: Revision;
+  value?: RevisionSide;
+  onValueChange(value: RevisionSide): void;
+  disabled?: boolean;
+}) {
+  const sides = { mine, theirs };
+  const values = ["mine", "theirs"] as const;
+  return (
+    <FormField label={label}>
+      <ChoiceList
+        aria-label={label}
+        multiple={false}
+        value={value ? [value] : []}
+        values={values}
+        disabled={disabled}
+        onValueChange={([next]) => {
+          if (next === "mine" || next === "theirs") onValueChange(next);
+        }}
+      >
+        {values.map((side) => (
+          <ChoiceOption
+            key={side}
+            autoFocus={autoFocus && side === (value ?? "mine")}
+            multiple={false}
+            value={side}
+            selected={value === side}
+            label={sides[side].label}
+            description={sides[side].text}
+          />
+        ))}
+      </ChoiceList>
+    </FormField>
   );
 }

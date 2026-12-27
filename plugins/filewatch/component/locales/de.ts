@@ -38,8 +38,6 @@ export const de = {
     "Die Regel wird gelöscht, spätere Änderungen werden ignoriert. Begonnene Arbeit läuft weiter, ihr Verlauf bleibt erhalten.",
   "conflict.edit":
     "Diese Regel wurde während deiner Bearbeitung geändert. Erneutes Speichern ersetzt diese Änderung.",
-  "conflict.stop":
-    "Diese Regel wurde seit dem Öffnen geändert. Bestätige erneut, um sie trotzdem zu beenden.",
   "conflict.rule":
     "Die Regel wurde inzwischen geändert. Angezeigt wird der neueste Stand.",
   "said.saved": "Gespeichert.",

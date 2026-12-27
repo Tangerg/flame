@@ -43,7 +43,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		}
 	}
 	current := target.sessionID == b.session.Info.ID
-	if current && b.session.freshness == sessionMissing {
+	if current && b.session.missing {
 		return errSessionRequiredForPrompt
 	}
 	place := workbench.BehindWaiting
@@ -83,17 +83,25 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	}
 	if to.Opening != nil {
 		b.tell("dispatching new agent")
-		b.startAgentTurn(id)
+		b.startAgentTurn(id, conversation.Session{})
 	} else {
 		b.checkAgentQueue(id)
 	}
 	return nil
 }
 
-// goOnBehind keeps a queue going when the user leaves its session during a Run.
+// An instruction left with a Run can become the first prompt even when
+// there are no others waiting.
 func (b *sessionBrowser) goOnBehind(id string, queue queueProgress) {
-	if b.workbench.Queue().WaitingCount(id) != 0 {
-		b.deliveries[id] = newAgentDelivery(queue)
+	b.deliveries[id] = newAgentDelivery(queue)
+	b.checkAgentQueue(id)
+}
+
+// An outstanding receipt can outlive the visit that requested it.
+func (b *sessionBrowser) resumeDelivery(id string, err error) {
+	if err != nil {
+		b.pauseDelivery(id, err)
+	} else if b.deliveries[id] != nil {
 		b.checkAgentQueue(id)
 	}
 }
@@ -106,47 +114,96 @@ func (b *sessionBrowser) advanceAgentQueues(event protocol.CatalogEvent) {
 	}
 }
 
+type agentQueueView struct {
+	conversation.View
+	steers workbench.SteerSettlement
+}
+
+func (b *sessionBrowser) readAgentQueue(ctx context.Context, id string) (agentQueueView, error) {
+	view, err := b.runtime.GetSession(ctx, id)
+	if err != nil {
+		return agentQueueView{}, err
+	}
+	steers := b.workbench.ResolveSteers(view, nil)
+	if len(steers.Missing) != 0 {
+		found, err := readSteerDeliveries(ctx, b.runtime, steers.Missing)
+		if err != nil {
+			return agentQueueView{}, err
+		}
+		steers = b.workbench.ResolveSteers(view, found)
+	}
+	return agentQueueView{view, steers}, nil
+}
+
 func (b *sessionBrowser) checkAgentQueue(id string) {
 	queue := b.workbench.Queue()
-	if queue.Sending(id) {
+	if _, pending := b.workbench.PendingSteer(id); pending || queue.Sending(id) {
 		return
 	}
 	delivery := b.deliveries[id]
 	// A change supersedes a pending status read, never an admitted Start.
-	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (conversation.View, error) {
-		return b.runtime.GetSession(ctx, id)
-	}, func(snapshot conversation.View, err error) {
+	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (agentQueueView, error) {
+		return b.readAgentQueue(ctx, id)
+	}, func(snapshot agentQueueView, err error) {
 		if err != nil {
 			b.pauseDelivery(id, err)
 			return
 		}
-		latest, _ := snapshot.LatestRun()
-		next, waiting := queue.View(id).Next()
-		switch {
-		case snapshot.Info.Activity != protocol.SessionStatusIdle:
-			if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(id)) {
-				delivery.queue.called = ""
+		resume := func() { b.dispatchWaiting(delivery, snapshot.View) }
+		if result := snapshot.steers; result.Ready() {
+			commit := func() error { return b.finishSteers(id, result) }
+			if err := commit(); err != nil {
+				warnFailed(b, "save an agent's steering instructions", err)
+				b.tasks.operations.Go(delivery.slot, b.tasks.retryCommit(commit, resume))
+				return
 			}
-			b.attachAfterSend(id, delivery)
-		case !waiting:
-			b.restQueue(id)
-		case delivery.queue.due(next, latest):
-			b.startAgentTurn(id)
-		default:
-			b.restQueue(id)
-			b.awaited([]conversation.Session{snapshot.Session()})
 		}
+		resume()
 	})
 }
 
-func (b *sessionBrowser) startAgentTurn(id string) {
+func (b *sessionBrowser) finishSteers(id string, result workbench.SteerSettlement) error {
+	draft, combineErr := result.ReturnedDraft()
+	if _, occupied := b.workbench.Draft(id); occupied {
+		draft = nil
+	}
+	if err := b.workbench.FinishSteers(result, draft); err != nil {
+		return err
+	}
+	if combineErr != nil {
+		warnUncombinedSteers(b, combineErr)
+	}
+	return nil
+}
+
+func (b *sessionBrowser) dispatchWaiting(delivery *agentDelivery, snapshot conversation.View) {
+	id := snapshot.Info.ID
+	latest, _ := snapshot.LatestRun()
+	next, waiting := b.workbench.Queue().View(id).Next()
+	switch {
+	case snapshot.Info.Activity != protocol.SessionStatusIdle:
+		if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(latest.ID)) {
+			delivery.queue.called = ""
+		}
+		b.attachAfterSend(id, delivery)
+	case !waiting:
+		b.restQueue(id)
+	case delivery.queue.due(next, latest):
+		b.startAgentTurn(id, snapshot.Session())
+	default:
+		b.restQueue(id)
+		b.awaited([]conversation.Session{snapshot.Session()})
+	}
+}
+
+func (b *sessionBrowser) startAgentTurn(id string, session conversation.Session) {
 	queue := b.workbench.Queue()
 	prompt, ok := queue.BeginDispatch(id)
 	if !ok {
 		return
 	}
 	slot := b.deliveries[id].slot
-	if !b.tasks.application(slot, prepareStart(b.runtime, id, prompt),
+	if !b.tasks.application(slot, prepareStart(b.runtime, session, prompt),
 		func(prepared preparedStart, err error) {
 			var start workbench.PendingStart
 			if err == nil {
@@ -237,16 +294,15 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 			return slot.busy()
 		}
 	}
-	if delivery := b.deliveries[id]; delivery != nil && b.workbench.Queue().Sending(id) {
+	if delivery := b.deliveries[id]; delivery != nil && b.tasks.operations.Active(delivery.slot) && b.workbench.Queue().Sending(id) {
 		return delivery.slot.busy()
 	}
 	return nil
 }
 
-func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
+func (a *app) stopAgentRun(request protocol.CancelRunRequest) {
 	b := a.sessions
-	request := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: reason}
-	slot := agentStopOperation.forTarget(session.ID)
+	slot := agentStopOperation.forTarget(request.RunID)
 	if !b.tasks.application(slot, func(ctx context.Context) (protocol.Cancellation, error) {
 		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {
@@ -302,7 +358,7 @@ func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 	b.deliveries[id] = delivery
 	start, sent := b.workbench.Queue().PendingStart(id)
 	if !sent {
-		b.startAgentTurn(id)
+		b.startAgentTurn(id, conversation.Session{})
 		return
 	}
 	b.tasks.application(delivery.slot, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
@@ -317,6 +373,6 @@ func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 			b.pauseDelivery(id, err)
 			return
 		}
-		b.startAgentTurn(id)
+		b.startAgentTurn(id, conversation.Session{})
 	})
 }

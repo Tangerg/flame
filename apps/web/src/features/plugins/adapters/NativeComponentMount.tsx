@@ -126,9 +126,8 @@ function ownedInput(
                   { workspaceId, idPrefix: sessionId, limit: 1 },
                   reading,
                 );
-                if (page.items[0]?.session.id !== sessionId)
-                  throw new Error("Session does not belong to the selected task");
                 reading.throwIfAborted();
+                if (page.items[0]?.session.id !== sessionId) return "missing" as const;
                 return openSession(sessionId);
               })
           : undefined;

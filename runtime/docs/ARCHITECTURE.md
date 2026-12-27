@@ -10,7 +10,7 @@ original command. A stream can end before either result reaches the caller.
 | --- | --- |
 | Where will the next Run work? | [Session](../internal/domain/session) holds the workspace and selections. A [Project](../../docs/decisions/project-ownership.md) groups Sessions independently of their paths. A Segment captures the applicable context when it opens. |
 | Is this still the same execution? | [Run](../internal/domain/run) spans active Segments. A resumption opens a new Segment on the original Run. Each child has its own Run and a recorded spawning Item. |
-| What did the user see? | [Transcript](../internal/domain/run/transcript) retains Items and result references. Deltas preview work in flight. A reconnect reads the committed history and resumes observation from its cursor. |
+| What did the user see? | [Transcript](../internal/domain/run/transcript) retains Items and result references. Deltas preview work in flight. A new watch starts with the newest page of committed history. |
 | What will the model see? | A Run keeps the [instructions](../internal/adapter/run/execution/working_context.go) it started with. [Conversation](../internal/domain/run/conversation) supplies the messages. Compaction can shorten them without rewriting the transcript. |
 | Who authorized a Tool? | [Tool identity and policy](../../docs/decisions/tool-identity-and-policy-ownership.md) bind the proposal, source and effective arguments to the applicable approval. A rejection alone says nothing about a user's decision. |
 | Who advanced a Goal or Plan? | The author of a Goal decides each of its transitions. The selected provider writes the next Plan version. Runtime checks the Goal incarnation or Plan version and commits the decision with its author: an installation, contribution and contract, never a release. A report from a replaced Goal cannot update its successor. |
@@ -97,10 +97,11 @@ that accepted a `process` command can report it. If that Runtime is gone,
 startup records the outcome as unknown.
 
 [Session observation](../internal/delivery/session_watch.go) registers
-before the initial read. A reader retains one notification and hashes of
-its last delivered window. A changed cursor without that window requires
-an explicit replacement. Notifications always cause an owner read. Metadata
-changes can leave the transcript and detail caches intact.
+before the initial read. Notifications coalesce while the reader is busy.
+On each read, Runtime follows new and unfinished records and compares their
+digests with the previous read. A change carries the complete Session info
+and requests plus every new or revised record. Earlier pages extend the
+same view. A history rewrite or deletion ends the watch with a reset.
 
 See [caller recovery](../README.md#run-commands-and-strict-request-identity)
 for the public contract.

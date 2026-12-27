@@ -13,7 +13,7 @@ import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ToolText } from "@/ui/agent/index";
 import {
   builtinToolName,
-  requestedFileChanges,
+  toolFileChanges,
   toolArguments,
 } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
@@ -102,10 +102,10 @@ export function InlineToolResult({
 
 /** How Flame shows the results it can tell more about than their text. */
 function ownResult(tool: ToolCall): ReactNode {
-  const changes = requestedFileChanges(tool);
-  if (changes.length > 0 && changes.every(({ patch }) => patch !== undefined))
-    return <ToolFileChanges changes={changes} />;
   const name = builtinToolName(tool);
+  const changes = toolFileChanges(tool);
+  if (changes.length > 0 && (name === "apply_patch" || changes.some((file) => file.patch)))
+    return <ToolFileChanges changes={changes} />;
   if (name === "delegate_task") {
     const text = tool.status === "ok" ? tool.result : toolArguments(tool)?.instructions;
     return typeof text === "string" && text ? <ToolReply text={text} /> : undefined;
@@ -147,7 +147,7 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      {reason && (
+      {tool.status !== "unknown" && reason && (
         <p
           data-copyable=""
           {...stylex.props(styles.reason, declined && vocab.muted, typeStep.uiSm)}
@@ -155,13 +155,11 @@ export function ToolPreview({
           {reason}
         </p>
       )}
-      {own ?? (
-        <ToolInspector tool={tool} collapseResult={raw}>
-          {renderer && !raw
-            ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
-            : undefined}
-        </ToolInspector>
-      )}
+      <ToolInspector tool={tool} preview={own} collapseResult={raw}>
+        {renderer && !raw
+          ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
+          : undefined}
+      </ToolInspector>
     </>
   );
 }

@@ -1,5 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { useSyncExternalStore, type ReactNode, type Ref } from "react";
+import {
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import {
   failureText,
   type Translate,
@@ -22,7 +28,7 @@ import {
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { CommandFeedback } from "./feedback";
-import { testOf, type ProviderSettings } from "./settings";
+import { previousTest, testOf, type ProviderSettings } from "./settings";
 
 export type ProviderTask = "connect" | "disconnect";
 
@@ -57,8 +63,13 @@ function ProviderActions({
   provider,
   open,
   control,
+  toggle,
+  testMenu,
   t,
-}: ProviderProps) {
+}: ProviderProps & {
+  toggle: Ref<HTMLElement>;
+  testMenu: RefObject<HTMLButtonElement | null>;
+}) {
   const { id, enabled, configured } = provider;
   const isUnanswered =
     settings.getSnapshot().commands.get(id)?.phase === "unknown";
@@ -96,6 +107,7 @@ function ProviderActions({
         <>
           {configured && (
             <Switch
+              ref={toggle}
               aria-label={t("providers.enable.named", name)}
               disabled={isUnanswered}
               checked={enabled}
@@ -113,8 +125,12 @@ function ProviderActions({
             {configured && enabled && (
               <MoreMenu.Item
                 label={t("providers.test")}
-                disabled={isUnanswered}
-                onClick={() => void settings.test(context, provider)}
+                disabled={isUnanswered || settings.isHeld(testOf(provider))}
+                onAfterClose={(opener) => {
+                  testMenu.current = opener;
+                  opener.focus({ preventScroll: true });
+                  void settings.test(context, provider);
+                }}
               />
             )}
             {isRemovable(provider) && (
@@ -167,6 +183,8 @@ export function ProviderRow({
   isOpen: boolean;
 }) {
   const { context, settings, provider, open, t } = props;
+  const toggle = useRef<HTMLElement>(null);
+  const testMenu = useRef<HTMLButtonElement>(null);
   const { commands, outcomes, models } = useSyncExternalStore(
     settings.subscribe,
     settings.getSnapshot,
@@ -175,6 +193,7 @@ export function ProviderRow({
   const isIncomplete = !configured && standingOf(provider) === "configured";
   const test = commands.get(testOf(provider));
   const outcome = test ? undefined : outcomes.get(testOf(provider));
+  const previous = previousTest(commands, provider);
   const unread = models.value?.failures.find(
     (failed) => failed.provider === id,
   );
@@ -193,7 +212,7 @@ export function ProviderRow({
   };
 
   return (
-    <ListRow>
+    <ListRow tabIndex={-1}>
       <RecordHeading
         icon={useProviderGlyph(id)}
         title={providerDisplayName(id)}
@@ -217,12 +236,33 @@ export function ProviderRow({
             </span>
           )
         }
-        actions={<ProviderActions {...props} />}
+        actions={
+          <ProviderActions {...props} toggle={toggle} testMenu={testMenu} />
+        }
       />
       {!isOpen && (
-        <CommandFeedback context={context} command={commands.get(id)} t={t} />
+        <CommandFeedback
+          context={context}
+          command={commands.get(id)}
+          finalFocus={toggle}
+          t={t}
+        />
       )}
-      <CommandFeedback context={context} command={test} t={t} />
+      <CommandFeedback
+        context={context}
+        command={test}
+        finalFocus={testMenu}
+        t={t}
+      />
+      {previous && (previous.phase === "unknown" || (!test && !outcome)) && (
+        <CommandFeedback
+          context={context}
+          title={t("providers.test.previous")}
+          command={previous}
+          finalFocus={testMenu}
+          t={t}
+        />
+      )}
       {outcome && outcome !== "reachable" ? (
         <TestProblem
           outcome={outcome}

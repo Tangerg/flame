@@ -14,19 +14,21 @@ import (
 // exists.
 type PendingStart struct {
 	mutation.Command `json:"command"`
-	Prompt           authoring.Prompt      `json:"prompt"`
-	Target           protocol.StartTarget  `json:"target"`
-	Attachments      []protocol.InputBlock `json:"attachments"`
+	Prompt           authoring.Prompt     `json:"prompt"`
+	Target           protocol.StartTarget `json:"target"`
 	// Cancellation stops the Run that nobody has seen yet.
 	Cancellation *mutation.Command `json:"cancellation,omitzero"`
 }
 
 func (p PendingStart) Request() authoring.StartRun {
-	return authoring.StartRun{Target: p.Target, Options: p.Prompt.Options, Input: p.Prompt.Message.Input(p.Attachments)}
+	return authoring.StartRun{Target: p.Target, Options: p.Prompt.Options, Input: p.Prompt.Message.Input(p.Prompt.Uploaded)}
 }
 
 func checkStart(key string, start PendingStart) error {
-	problems := []error{start.Command.Validate(), checkQueued(key, start.Prompt), start.Prompt.Message.ValidateInput(start.Attachments)}
+	problems := []error{start.Command.Validate(), checkQueued(key, start.Prompt)}
+	if start.Prompt.NeedsUpload() {
+		problems = append(problems, errors.New("start lacks its uploaded attachments"))
+	}
 	if start.Cancellation != nil {
 		problems = append(problems, start.Cancellation.Validate())
 	}
@@ -46,6 +48,11 @@ func checkStart(key string, start PendingStart) error {
 func (q *Queue) BeginDispatch(key string) (authoring.Prompt, bool) {
 	var next authoring.Prompt
 	err := q.store.update(func(c *change) error {
+		// An unread instruction may still come before the first prompt,
+		// whether this session is open or running in the background.
+		if len(q.store.steers.rows[key]) != 0 {
+			return ErrPromptNotFound
+		}
 		waiting := q.store.queues.rows[key]
 		if _, sent := q.store.starts.rows[key]; sent || len(waiting) == 0 || q.store.claims[waiting[0].ID] != unclaimedPrompt {
 			return ErrPromptNotFound
@@ -76,7 +83,14 @@ func (q *Queue) StageStart(key string, id authoring.PromptID, command mutation.C
 			return ErrPromptNotFound
 		}
 		q.store.setClaim(c, id, unclaimedPrompt)
-		start := PendingStart{Command: command, Prompt: waiting[0], Target: target, Attachments: attachments}
+		prompt := waiting[0]
+		if len(attachments) != 0 {
+			if !prompt.NeedsUpload() {
+				return errors.New("the prompt already has its attachments")
+			}
+			prompt.Uploaded = attachments
+		}
+		start := PendingStart{Command: command, Prompt: prompt, Target: target}
 		return errors.Join(q.store.starts.stage(c, key, start), q.put(c, key, slices.Clone(waiting[1:])))
 	})
 	if err != nil {

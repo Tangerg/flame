@@ -45,11 +45,13 @@ export function slideTarget(object: string): {
     : { slide: object.slice(0, separator), element: object };
 }
 
-const slideName = (slide: SlideView, t: Translate) =>
-  [
-    t("slides.slide", { number: slide.number }),
-    ...(slide.name ? [slide.name] : []),
-  ].join(" · ");
+function slideName(slide: SlideView, t: Translate, element?: ElementView) {
+  const name = t("slides.slide", { number: slide.number });
+  const value = element && label(element, t);
+  return [name, slide.name, value !== slide.name && value]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 // A comment on the selection quotes the element's text, or the slide's name.
 export function slideComment(
@@ -57,15 +59,14 @@ export function slideComment(
   elementId: string | undefined,
   t: Translate,
 ) {
-  const name = slideName(slide, t);
   const element = slide.elements.find((entry) => entry.id === elementId);
   return element
     ? {
         object: element.id,
         quote: element.text.map((run) => run.text).join(""),
-        label: `${name} · ${label(element, t)}`,
+        label: slideName(slide, t, element),
       }
-    : { object: slide.id, quote: slide.name, label: name };
+    : { object: slide.id, quote: slide.name, label: slideName(slide, t) };
 }
 
 // Slide and element identities survive revisions, so an anchored object is
@@ -79,5 +80,5 @@ export function describeSlideObject(
   const slide = layout.slides.find((entry) => entry.id === target.slide);
   if (!slide || !target.element) return slide && slideName(slide, t);
   const element = slide.elements.find((entry) => entry.id === target.element);
-  return element && `${slideName(slide, t)} · ${label(element, t)}`;
+  return element && slideName(slide, t, element);
 }

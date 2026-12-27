@@ -18,9 +18,6 @@ type runLink interface {
 }
 
 type runSession interface {
-	supersedeSessionRefresh()
-	refreshInvalidatedSession(sessionRefresh)
-	reconcileRunSnapshot(snapshot conversation.View, previews *transcriptView, ended string) error
 	presentRecorded()
 }
 
@@ -42,24 +39,23 @@ type runs struct {
 	status      *statusView
 	activity    *activityView
 	prompts     *interruptPrompts
-	steering    *steerDesk
 	queueEditor *queueEditor
 	composer    *promptComposer
 }
 
-func (r *runs) observing() bool { return r.session.busy() || r.following() }
+func (r *runs) observing() bool { return r.session.busy() || r.sending() }
 
 func (r *runs) blocksAdmission() bool { return r.observing() || r.execution.pendingCancel != nil }
 
-func (r *runs) following() bool { return r.tasks.operations.Active(streamOperation) }
-
-func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
+func (r *runs) sending() bool {
+	return r.tasks.operations.Active(startRunOperation) || r.tasks.operations.Active(answerRunOperation)
+}
 
 // stopUnconfirmed reports a stop that the Runtime has not answered, even for a
 // prompt that is not a Run yet.
 func (r *runs) stopUnconfirmed() bool {
 	start, sent := r.queue.PendingStart(r.session.Info.ID)
-	return r.cancelPending() || sent && start.Cancellation != nil
+	return r.execution.pendingCancel != nil || sent && start.Cancellation != nil
 }
 
 // stopping reports a Run that a stop is about to end, whoever asked for it.
@@ -71,11 +67,11 @@ func (r *runs) stopping() bool {
 // preparingSteer reports a message whose files are being read. Its text is
 // still in the composer.
 func (r *runs) preparingSteer() bool {
-	return r.tasks.operations.Active(inputPreparationOperation) && !r.transcript().echoed
+	return r.tasks.operations.Active(inputPreparationOperation) && !r.session.starting
 }
 
 func (r *runs) stoppable() bool {
-	return r.session.busy() || r.tasks.operations.Active(inputPreparationOperation)
+	return !r.session.missing && (r.session.busy() || r.tasks.operations.Active(inputPreparationOperation))
 }
 
 // The start receipt is the only cancellation target between queue retirement
@@ -140,7 +136,9 @@ func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 		if err := r.cancelRuntimeNow(ctx, plan.cancellation); err != nil {
 			return unconfirmedStop(err)
 		}
-		return r.retireCanceledRuntimeOwnership(plan.cancellation.request.RunID, plan.cancellation.opening)
+		if plan.cancellation.opening != "" {
+			return r.retirePrompt(plan.cancellation.opening)
+		}
 	case shutdownCancelsStart:
 		if err := r.cancelOpeningRunNow(ctx, plan.pendingStart); err != nil {
 			return unconfirmedStop(err)
@@ -166,7 +164,7 @@ func (r *runs) resumeRestored() {
 		}
 		r.execution.clock.start(duration, time.Now())
 		r.status.active(runActivity(active, statusWorking))
-		r.followRecoveredSession()
+		r.syncAnimation()
 	case r.session.outcome().Kind != "":
 		r.status.settled()
 	}

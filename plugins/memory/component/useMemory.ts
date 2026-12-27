@@ -28,13 +28,12 @@ export type Task =
 
 interface Problem {
   title?: string;
-  text: string;
+  text?: string;
   /** It is about the text that was entered. */
   field?: boolean;
   /** The memory has become something else since it was read. */
   conflict?: boolean;
-  /** The command may have taken effect. */
-  unknown?: boolean;
+  lookupError?: unknown;
 }
 
 /** What the command last sent from here is about, until it has succeeded. */
@@ -113,9 +112,11 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
   const concerned = task && task.kind !== "add" ? task.item : undefined;
-  const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
+  const latest = items?.find(({ id }) => id === concerned?.id);
+  const content = task && task.kind !== "delete" ? task.text.trim() : "";
 
   function problemOf(error: unknown): Problem {
+    if (mutationSettlementIsUnknown(error)) return { lookupError: error };
     const code = error instanceof OperationFailure ? error.code : undefined;
     if (code && REFUSED_TEXT[code])
       return { text: t(REFUSED_TEXT[code]), field: true };
@@ -124,7 +125,6 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     return {
       title: t("change.failed"),
       text: failureText(error, t),
-      unknown: mutationSettlementIsUnknown(error),
     };
   }
 
@@ -137,7 +137,8 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
       }
     }
     const removed = method === METHODS.delete || decision === "reject";
-    if (removed || decision)
+    if (unconfirmed) reading.reload();
+    else if (removed || decision)
       reading.adopt(
         (current) =>
           current && {
@@ -162,10 +163,11 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     answer: Promise<unknown> | undefined,
   ) {
     if (!answer) return;
-    setSent(about);
+    if (!unconfirmed) setSent(about);
     setSaid(undefined);
     try {
-      settle(method, about, await answer);
+      const output = await answer;
+      if (!context.signal.aborted) settle(method, about, output);
     } catch (error) {
       setSent({ ...about, problem: problemOf(error) });
     }
@@ -206,11 +208,15 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     /** What the task's memory has become meanwhile. */
     latest,
     /** Someone else rewrote it while it was being edited. */
-    overtaken: task?.kind === "edit" && latest?.content !== task.item.content,
+    overtaken:
+      task?.kind === "edit" &&
+      !!latest &&
+      latest.content !== task.item.content &&
+      latest.content !== content,
     sent,
     said,
     /** No other command can be sent yet. */
-    busy: command !== undefined,
+    busy: command !== undefined || checking,
     running: command?.state === "active" && !checking,
     /** The last command's result is unknown; it has to be checked before the next. */
     unanswered: unconfirmed !== undefined || checking,
@@ -228,10 +234,10 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     },
     save() {
       if (!task || task.kind === "delete") return;
-      const content = task.text.trim();
       if (!content)
         setSent({ problem: { text: t("text.required"), field: true } });
-      else if (!latest) send(METHODS.add, { ...owner, content });
+      else if (task.kind === "add") send(METHODS.add, { ...owner, content });
+      else if (!latest) return;
       else if (content === latest.content) {
         if (latest.status === "pending") review(latest, "approve");
         else close();
@@ -254,7 +260,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
         { id },
       ),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       setChecking(true);
       await follow(
         unconfirmed.method,

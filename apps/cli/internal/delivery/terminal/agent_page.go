@@ -82,7 +82,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	}
 	room := page.Dy() - headerRows - hintRows
 	// A dispatch receipt must not displace the decision that followed it.
-	if !sideBySide && len(d.waiting) > 0 && !notice.warning {
+	if !sideBySide && s.preview != nil && len(s.preview.view.Interrupts) > 0 && !notice.warning {
 		noticeRows = min(noticeRows, max(0, room-inputRows-compactAgentRows))
 	}
 	// Keep the recipient above the draft even when a warning takes the
@@ -422,7 +422,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 		if !waiting {
 			hint(agentSwitch, "reply")
 		}
-		if d.stoppable(selected) {
+		if _, ready := s.stopTarget(selected); ready {
 			hint(agentStop, "stop")
 		} else if !filtering {
 			hint(newSession, "new")

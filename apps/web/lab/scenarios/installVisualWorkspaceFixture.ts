@@ -119,6 +119,8 @@ import { visualTelemetry } from "./diagnosticsSnapshot";
 import { visualRecordedTurns } from "./trajectorySnapshot";
 import { useTelemetryStore } from "@/lib/observability/stores";
 import { Skills } from "../../../../plugins/skills/component/component";
+import { createProjectsPlugin } from "@/features/projects";
+import { PROJECT_HOME_VIEW } from "@/features/projects/public/projects";
 import { fileView } from "@/features/workspace/views";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
@@ -176,6 +178,7 @@ const viewId = (componentId: string) =>
 
 // A view of a Project takes the main column and says which Project it shows.
 const PROJECT_VIEW_BY_STATE: Partial<Record<VisualWorkspaceState, string>> = {
+  "project-home": PROJECT_HOME_VIEW,
   "project-background": viewId("background"),
   "project-reviews": viewId("github-reviews"),
   "project-research": viewId("project-research"),
@@ -472,7 +475,6 @@ function visualWorkspaceEntry<Resources extends "files" | "changes">(
   };
 }
 
-// The Lab has no Session behind a worktree, so opening one only settles.
 function visualTaskEntry(
   Entry: PluginComponent<
     unknown,
@@ -486,7 +488,13 @@ function visualTaskEntry(
         context.workspace && {
           ...context,
           workspace: context.workspace,
-          openTaskSession: async () => "opened" as const,
+          openTaskSession: async (workspaceId: string, id: string) => {
+            const page = await context.runtime.sessions.list(
+              { workspaceId, idPrefix: id, limit: 1 },
+              context.signal,
+            );
+            return page.items[0]?.session.id === id ? ("opened" as const) : ("missing" as const);
+          },
         },
       [context],
     );
@@ -897,6 +905,15 @@ export function visualWorkspaceRuntime(
     state === "dock-trajectory" && !requestedAgentState
       ? visualRecordedTurns()
       : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[agentState]);
+  if (state === "project-home") {
+    snapshot.projectSession = {
+      projectId: VISUAL_PROJECTS[0]!.id,
+      title:
+        agentState === "question"
+          ? "Check the usage report before release"
+          : "Check weekly spending by model",
+    };
+  }
   const capabilities =
     state === "dock-feature-off"
       ? { ...VISUAL_CAPABILITIES, features: ["git"] }
@@ -996,13 +1013,15 @@ export async function installVisualWorkspaceFixture(
     .getState()
     .setFileViewer("file", fileViewer && { intent: fileViewer, place: {} });
   const projectView = PROJECT_VIEW_BY_STATE[state];
+  const viewTarget = target ?? (projectView ? VISUAL_PROJECTS[0]!.id : null);
+  if (projectView === PROJECT_HOME_VIEW && viewTarget) visual.projects.access.home.show(viewTarget);
   visual.navigation.go({
     session: VISUAL_SESSION_ID,
     dock: projectView ? null : dockViewId,
     view:
       projectView ??
       (state === "settings" ? "settings" : state === "full-view" ? fullViewId : null),
-    target: target ?? (projectView ? VISUAL_PROJECTS[0]!.id : null),
+    target: projectView === PROJECT_HOME_VIEW ? null : viewTarget,
     settings: state === "settings" ? pane : null,
   });
   visual.theme.store.setState({ theme, visualStyle: "flame" });
@@ -1014,6 +1033,7 @@ export async function installVisualWorkspaceFixture(
 
   await loadVisualPlugins([
     fileView,
+    ...(projectView === PROJECT_HOME_VIEW ? [createProjectsPlugin(runtimeClient)] : []),
     appearanceSettings,
     approvalsSettings,
     connectionSettings,

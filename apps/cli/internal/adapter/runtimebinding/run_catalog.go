@@ -45,7 +45,7 @@ func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, 
 		statuses = nil
 	}
 	page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{
-		SessionID: query.SessionID, Status: statuses, IncludeChildren: query.IncludeDescendants,
+		SessionID: query.SessionID, HistoryID: query.HistoryID, Status: statuses, IncludeChildren: query.IncludeDescendants,
 		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: &limit},
 	})
 	if err != nil {
@@ -54,9 +54,9 @@ func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, 
 	return checkedRunPage(page, query, limit, pages)
 }
 
-func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]protocol.Run, error) {
+func (r *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
 	query := conversation.RunQuery{
-		SessionID:          sessionID,
+		SessionID: key.SessionID, HistoryID: key.HistoryID,
 		IncludeDescendants: r.SupportsFeature(protocol.FeatureChildRuns),
 		PageSize:           conversation.MaximumPageSize(),
 	}

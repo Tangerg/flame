@@ -33,12 +33,15 @@ export function selectMessageUnderWay(
 export function selectInputTarget(entry: AgentSessionViewEntry | undefined): InputTarget {
   if (
     !entry?.actions ||
-    !entry.view.historyId ||
+    !entry.view.session ||
     entry.openingCommands.length ||
     selectRunOpening(entry)
   )
     return { kind: "blocked" };
-  const { historyId, start } = entry.view;
+  const {
+    session: { historyId },
+    start,
+  } = entry.view;
   const root = selectCurrentRootRun(entry.view);
   const active = root?.status === "finished" ? null : root;
   // The next message opens a Run of its own once this one has ended.

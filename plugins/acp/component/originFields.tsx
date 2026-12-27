@@ -10,7 +10,6 @@ import type { Agent } from "./operations";
 
 /** The agent that works, and the folder it works in. */
 export interface Origin {
-  /** Absent for the one that is used unless another is chosen. */
   agentId?: string;
   cwd: string;
 }
@@ -20,6 +19,7 @@ export function OriginFields({
   agents,
   value: { agentId, cwd },
   onChange,
+  picker,
   folder,
   error,
   disabled,
@@ -29,6 +29,7 @@ export function OriginFields({
   agents: readonly Agent[];
   value: Origin;
   onChange(value: Origin): void;
+  picker?: Ref<HTMLButtonElement>;
   folder?: Ref<HTMLInputElement>;
   /** What is wrong with the folder. */
   error: string | undefined;
@@ -46,14 +47,23 @@ export function OriginFields({
         : [],
     );
   });
+  const missing =
+    agentId !== undefined &&
+    agents.length > 0 &&
+    !agents.some(({ id }) => id === agentId);
   return (
     <>
-      {agents.length > 1 && (
-        <FormField label={t("agent")}>
+      {(agents.length > 1 || missing || !agentId) && (
+        <FormField
+          label={t("agent")}
+          error={missing ? t("agent.missing", { agent: agentId }) : undefined}
+        >
           <Select
-            value={agentId ?? null}
+            ref={picker}
+            value={missing ? null : (agentId ?? null)}
+            placeholder={t("agent.choose")}
             options={agents.map(({ id, name }) => ({ value: id, label: name }))}
-            disabled={disabled}
+            disabled={disabled || !agents.length}
             onValueChange={(agentId) => onChange({ agentId, cwd })}
           />
         </FormField>

@@ -2,7 +2,6 @@ import { Ellipsis } from "@flame/icons/react";
 import {
   createContext,
   use,
-  useImperativeHandle,
   useRef,
   type ReactNode,
   type Ref,
@@ -11,11 +10,14 @@ import {
 import { Dropdown, type DropdownItemProps } from "./dropdown";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Label } from "./menu-text";
+import { useSharedRef } from "./shared-ref";
 import { Tooltip } from "./tooltip";
 
 export interface MoreMenuProps {
   label: string;
   ref?: Ref<HTMLButtonElement>;
+  disabled?: boolean;
+  isPending?: boolean;
   children: ReactNode;
 }
 
@@ -23,14 +25,20 @@ const TriggerContext = createContext<RefObject<HTMLButtonElement | null>>({
   current: null,
 });
 
-function MoreMenuRoot({ label, ref, children }: MoreMenuProps) {
+function MoreMenuRoot({
+  label,
+  ref,
+  disabled,
+  isPending,
+  children,
+}: MoreMenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
-  useImperativeHandle(ref, () => trigger.current!, []);
   return (
-    <Dropdown>
+    <Dropdown disabled={disabled || isPending}>
       <Tooltip.Button
-        ref={trigger}
+        ref={useSharedRef(trigger, ref)}
         aria-label={label}
+        isPending={isPending}
         variant="ghost"
         size="sm"
         isIconOnly

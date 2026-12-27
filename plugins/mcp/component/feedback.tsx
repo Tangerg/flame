@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
 import {
   failureText,
-  isErrorType,
+  isVersionConflict,
+  ResultCheck,
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import { Notice } from "@flame/ui";
+import { Notice, type NoticeAction } from "@flame/ui";
 import type { MCPSettings, Read } from "./settings";
 
 export function ReadFailure({
@@ -37,48 +38,60 @@ export function CommandFeedback({
   settings,
   resource,
   refusalTitle,
+  title,
   t,
   onSettled,
+  onDismiss,
+  finalFocus,
 }: {
   context: WorkbenchContext;
   settings: MCPSettings;
   resource: string;
   /** What the refused command did achieve. */
   refusalTitle?: string;
+  title?: string;
   t: Translate;
   onSettled?(): void;
+  onDismiss?(): void;
+  finalFocus?: NoticeAction["finalFocus"];
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const command = state.commands.get(resource);
   const feedback = state.feedback.get(resource);
   if (command?.phase === "unknown")
     return (
-      <Notice
-        status="warning"
-        title={t("common.commandUnknown")}
-        action={{
-          label: t("common.checkResult"),
-          onClick: async () => {
-            if (
-              (await settings.recover(context, resource)) &&
-              !context.signal.aborted
-            )
-              onSettled?.();
-          },
-          isPending: command.checking,
+      <ResultCheck
+        title={title}
+        t={t}
+        error={command.error}
+        checking={command.checking}
+        finalFocus={finalFocus}
+        check={async () => {
+          if (
+            (await settings.recover(context, resource)) &&
+            !context.signal.aborted
+          )
+            onSettled?.();
         }}
-      >
-        {failureText(command.error, t)}
-      </Notice>
+      />
     );
   if (feedback?.kind === "error") {
     const { error } = feedback;
-    const changed =
-      isErrorType(error, "version_conflict") ||
-      isErrorType(error, "source_changed");
     return (
-      <Notice status="danger" title={refusalTitle}>
-        {changed ? t("mcp.refused.changed") : failureText(error, t)}
+      <Notice
+        status="danger"
+        title={refusalTitle ?? title}
+        action={
+          onDismiss && {
+            label: t("common.close"),
+            onClick: onDismiss,
+            finalFocus,
+          }
+        }
+      >
+        {isVersionConflict(error)
+          ? t("mcp.refused.changed")
+          : failureText(error, t)}
       </Notice>
     );
   }

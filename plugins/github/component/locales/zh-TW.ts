@@ -56,6 +56,7 @@ export const zhTW = {
   "finding.path.missing": "請填寫檔案在儲存庫中的路徑。",
   "finding.line": "行",
   "finding.line.missing": "請填寫行號。",
+  "finding.line.invalid": "行號必須是從 1 開始的整數。",
   "finding.line.previous": "上一行",
   "finding.line.next": "下一行",
   "finding.side": "檔案的版本",

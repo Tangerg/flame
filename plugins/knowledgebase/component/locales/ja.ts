@@ -48,6 +48,7 @@ export const ja = {
 
   page: "ページ番号",
   "page.original": "元のページを開く",
+  "page.failed": "{{page}} ページ目を読み込めませんでした",
   "page.blank": "このページには文字がありません",
   "page.blankHint":
     "画像の可能性があります。文字を入力すると、検索や引用ができます。",
@@ -56,9 +57,14 @@ export const ja = {
   "page.correct.title": "{{page}} ページの文字",
   "page.correct.hint": "元のページに合わせてください。PDF 自体は変わりません。",
   "page.correct.missing": "このページの文字を入力してください。",
-  "page.overtaken":
-    "この資料には新しい版があります。保存すると、その版のこのページの文字が置き換わります。",
-  "page.overtaken.go": "新しい版に保存",
+  "page.changed": "このページのテキストが別の場所で変更されました。",
+  "page.compare": "内容を比較",
+  "page.continue": "編集を続ける",
+  "page.unsaved":
+    "資料が別の場所で更新されました。このページをもう一度保存してください。",
+  "page.same": "このテキストは保存済みです。",
+  "page.replaced":
+    "元の PDF またはプレビューが変更されました。もう一度ページを開いて原文を確認してください。",
   "passage.clear": "選択を解除",
   "passage.conclude": "結論を書く",
   "passage.add": "結論に追加",
@@ -249,6 +255,7 @@ export const ja = {
   inboxClear: "確認事項なし",
   inboxReview_other: "要確認 {{count}} 件",
   inboxPaused: "バックグラウンド処理を一時停止中",
+  inboxBackgroundUnread: "バックグラウンド処理の状態を確認できません",
   inboxProjects: "プロジェクトの再確認",
   inboxCheckIncomplete:
     "受信トレイの確認が完了していません。未表示の項目がある可能性があります。",

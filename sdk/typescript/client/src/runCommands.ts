@@ -7,24 +7,30 @@ import {
 import type { Receipt, Started, Delivery, Responded } from "@flame/runtime-client/wire";
 import { readMethodResult } from "./client";
 import { inspectCommand, decisionValue } from "./commandResult";
-import { checkRequest } from "./request";
-import {
-  MutationLookupError,
-  mutationSettlementIsUnknown,
-  observedMutation,
-  type MutationPromise,
-} from "./mutation";
+import { checkRequest, contentDigest } from "./request";
+import { mutationSettlementIsUnknown, observedMutation, type MutationPromise } from "./mutation";
 import type { WireCallPath } from "./wireCallPath";
 import type { PendingRunCommand, MutationJournal } from "./mutationJournal";
-import { RpcCancellationError, RpcProtocolError, OperationFailure } from "./errors";
+import { RpcCancellationError } from "./errors";
+import {
+  readRunAdmission,
+  checkRunDelivery,
+  RunHistoryRemovedError,
+  type RunAdmission,
+} from "./runAdmission";
 
 type Operation = PendingRunCommand["operation"];
 type Method = `runs.${Operation}`;
 
+/** Matches a published opening to the local Start while its receipt is still in flight. */
+export function openingKeyDigest(idempotencyKey: string): Promise<string> {
+  return contentDigest(new TextEncoder().encode("start:" + idempotencyKey));
+}
+
 type Observation =
   | { type: "unknown"; cause: unknown }
   | { type: "notRecorded" }
-  | { type: "recorded"; receipt: Receipt; expired: boolean; acknowledge(): void };
+  | { type: "recorded"; receipt: Receipt; admission: RunAdmission; acknowledge(): void };
 
 export type RunCommandRecovery = {
   [K in Operation]: {
@@ -36,60 +42,11 @@ export type RunCommandRecovery = {
   };
 }[Operation];
 
-type Admission<M extends Method> = { receipt: Receipt; value?: WireResult<M> };
-
-function mismatch(path: string): never {
-  throw new RpcProtocolError("commands.get", [
-    { path, detail: "does not prove the original run command" },
-  ]);
-}
-
-function verifyReceipt(
-  method: Method,
-  params: WireParams<Method>,
-  receipt: Receipt,
-  value?: Started | Responded | Delivery,
-) {
-  const ref = (type: string) => {
-    const refs = receipt.refs.filter((entry) => entry.type === type);
-    if (refs.length > 1) mismatch("receipt.refs");
-    return refs[0]?.id;
-  };
-  const sessionId = ref("Session");
-  const runId = ref("Run");
-  const itemId = ref("Item");
-  if (!sessionId || !runId) mismatch("receipt.refs");
-  if ("target" in params) {
-    if (params.target.kind === "existing" && params.target.sessionId !== sessionId)
-      mismatch("receipt.refs");
-    if (!itemId) mismatch("receipt.refs");
-    if (
-      value &&
-      (!("runId" in value) ||
-        value.sessionId !== sessionId ||
-        value.runId !== runId ||
-        value.userItemId !== itemId ||
-        (params.target.kind === "existing" && value.historyId !== params.target.historyId))
-    )
-      mismatch("decision.value");
-  } else if (
-    sessionId !== params.sessionId ||
-    runId !== params.rootRunId ||
-    Boolean(itemId) !== Boolean(params.input?.length)
-  ) {
-    mismatch("receipt.refs");
-  }
-  if (!value) return;
-  if ("resolutions" in value && value.rootRunId !== runId) mismatch("decision.value.rootRunId");
-  const delivery = "origin" in value ? value : value.delivery;
-  const expectedOrigin =
-    method === "runs.start" ? "opening" : method === "runs.respond" ? "response" : "steer";
-  if (
-    delivery?.userItemId !== itemId ||
-    (delivery && (delivery.rootRunId !== runId || delivery.origin !== expectedOrigin))
-  )
-    mismatch("decision.value.delivery");
-}
+type Lookup<M extends Method> = {
+  receipt: Receipt;
+  admission: RunAdmission;
+  value?: WireResult<M>;
+};
 
 export function createRunCommands(
   { callDirect, dispatchCommand, openMutation }: WireCallPath,
@@ -101,34 +58,25 @@ export function createRunCommands(
     scope: string,
     key: string,
     signal?: AbortSignal,
-  ): Promise<Admission<M> | undefined> {
+  ): Promise<Lookup<M> | undefined> {
     const result = await inspectCommand(callDirect, method, key, scope, signal);
     if (result.state === "absent") return;
-    const { receipt, decision } = result;
-    if (!receipt) mismatch("receipt");
-    if (result.body?.state === "expired" && result.outcome === "done") {
-      verifyReceipt(method, params, receipt);
-      return { receipt };
-    }
-    if (!decision) throw MutationLookupError.observed(result);
+    const { receipt, admission } = readRunAdmission(params, result);
+    if (!result.decision) return { receipt, admission };
     const value = readMethodResult(
       method,
-      decisionValue(decision),
+      decisionValue(result.decision),
       wireAcknowledgementCheck(method, params),
       "value",
       receipt.requestId,
     ) as WireResult<M> & (Started | Responded | Delivery);
-    verifyReceipt(method, params, receipt, value);
-    return { receipt, value };
+    checkRunDelivery(method, params, admission, value);
+    return { receipt, admission, value };
   }
 
-  function accepted<M extends Method>(admission: Admission<M>): WireResult<M> {
-    if (!admission.value)
-      throw new OperationFailure(
-        "result_unavailable",
-        "The run was accepted but its history has been removed.",
-      );
-    return admission.value;
+  function accepted<M extends Method>(record: Lookup<M>): WireResult<M> {
+    if (!record.value) throw new RunHistoryRemovedError(record.admission, record.receipt);
+    return record.value;
   }
 
   function execute<M extends Method>(
@@ -144,8 +92,8 @@ export function createRunCommands(
         const { namespace, delivery } = reservation.lookup();
         const key = reservation.idempotencyKey;
         if (delivery !== "reserved") {
-          const admission = await lookup(method, prepared, namespace, key, attemptSignal);
-          if (admission) return accepted(admission);
+          const record = await lookup(method, prepared, namespace, key, attemptSignal);
+          if (record) return accepted(record);
         }
         try {
           return await dispatchCommand(method, prepared, reservation, { signal: attemptSignal });
@@ -156,15 +104,15 @@ export function createRunCommands(
             attemptSignal.reason.name === "TimeoutError";
           if (!timeout && (attemptSignal?.aborted || !mutationSettlementIsUnknown(error)))
             throw error;
-          const admission = await lookup(
+          const record = await lookup(
             method,
             prepared,
             namespace,
             key,
             timeout ? undefined : attemptSignal,
           );
-          if (!admission) throw error;
-          return accepted(admission);
+          if (!record) throw error;
+          return accepted(record);
         }
       },
       { signal, original },
@@ -179,14 +127,14 @@ export function createRunCommands(
     const { idempotencyKey, namespace } = command;
     const params = checkRequest(method, cloneJSON(command.params));
     let observation: Observation;
-    let admission: Admission<Method> | undefined;
+    let record: Lookup<Method> | undefined;
     try {
-      admission = await lookup(method, params, namespace, idempotencyKey, signal);
-      observation = admission
+      record = await lookup(method, params, namespace, idempotencyKey, signal);
+      observation = record
         ? {
             type: "recorded",
-            receipt: admission.receipt,
-            expired: !admission.value,
+            receipt: record.receipt,
+            admission: record.admission,
             acknowledge: command.acknowledge,
           }
         : { type: "notRecorded" };
@@ -200,8 +148,8 @@ export function createRunCommands(
       params,
       observation,
       retry: (options?: { signal?: AbortSignal }) =>
-        admission
-          ? observedMutation(idempotencyKey, accepted(admission))
+        record
+          ? observedMutation(idempotencyKey, () => accepted(record))
           : execute(method, command.params, options?.signal, command),
     } as RunCommandRecovery;
   }

@@ -84,7 +84,7 @@ func (s *sessionCenterPane) rows(open func(conversation.Session)) pickerConfig[c
 		placeholder: "search sessions",
 		key:         func(session conversation.Session) string { return cmp.Or(session.ID, session.Title) },
 		label: func(session conversation.Session) string {
-			if session.Favorite {
+			if session.Preferences.Favorite {
 				return "* " + s.title(session)
 			}
 			return s.title(session)
@@ -263,7 +263,7 @@ func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter s
 		return contains(s.title(session)) || s.dashboard != nil && contains(s.dashboard.openingLabels[session.ID])
 	case "s":
 		return strings.HasPrefix(strings.ToLower(agentState(session)), filter.value) || strings.HasPrefix(string(s.standing(session)), filter.value) ||
-			session.Favorite && strings.HasPrefix("favorite", filter.value)
+			session.Preferences.Favorite && strings.HasPrefix("favorite", filter.value)
 	case "w":
 		return contains(displayWorkspace(session.Workspace))
 	case "id":
@@ -302,7 +302,7 @@ func (s *sessionCenterPane) hints() []keyHint {
 	var hints []keyHint
 	if session, ok := s.picker.visibleChoice(); ok {
 		favorite := "favorite"
-		if session.Favorite {
+		if session.Preferences.Favorite {
 			favorite = "unfavorite"
 		}
 		hints = append(hints, hint(agentRename, "rename"), hint(agentFavorite, favorite), hint(sessionDelete, "delete"))

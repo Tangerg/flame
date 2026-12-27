@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -24,6 +25,57 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
+
+func TestSessionReceiptsSurviveUnavailableSessionAndWorkspaceReads(t *testing.T) {
+	configureIntegrationRuntime(t)
+	workspace := t.TempDir()
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	observer := connectTestRuntime(t, remote.RemoteConfig)
+	var reads atomic.Int32
+	remote.Endpoint = loseReplies(t, remote.Endpoint, func(request *http.Request) bool {
+		switch request.Header.Get("X-Method") {
+		case "sessions.get", "sessions.snapshot", "workspaces.list":
+			reads.Add(1)
+			return true
+		}
+		return false
+	})
+	writer := connectTestRuntime(t, remote.RemoteConfig)
+	ctx := t.Context()
+	created, err := writer.CreateSession(ctx, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := writer.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: created.ID, Version: created.Version, Title: new("Reviewed"),
+	})
+	if err != nil || updated.ID != created.ID || updated.Version == created.Version || updated.Title != "Reviewed" {
+		t.Fatalf("rename receipt = %+v, %v", updated, err)
+	}
+	fork, err := writer.ForkFromSession(ctx, updated, "", "Review copy")
+	if err != nil || fork.ID == updated.ID || fork.Title != "Review copy" {
+		t.Fatalf("fork receipt = %+v, %v", fork, err)
+	}
+	archive, err := observer.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: fork.Key(), Format: protocol.ExportArchive})
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices, err := observer.PreviewImport(ctx, archive, fork.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := writer.ImportSession(ctx, choices.Current)
+	if err != nil || restored.ID != fork.ID || restored.HistoryID == fork.HistoryID {
+		t.Fatalf("restore receipt = %+v, %v", restored, err)
+	}
+	if reads.Load() != 0 {
+		t.Fatalf("session writes requested %d session or workspace reads", reads.Load())
+	}
+	current, err := observer.ReadSessionInfo(ctx, fork.ID)
+	if err != nil || current.Session != restored {
+		t.Fatalf("restored session = %+v, want %+v, err %v", current, restored, err)
+	}
+}
 
 func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	configureIntegrationRuntime(t)
@@ -44,7 +96,11 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.DeleteSession(t.Context(), created.Deletion()); err != nil {
+	current, err := connection.ReadSessionInfo(t.Context(), created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := connection.DeleteSession(t.Context(), current.Deletion()); err != nil {
 		t.Fatalf("delete after a lost reply: %v", err)
 	}
 	if deletes.Load() != 1 || lookups.Load() != 1 {
@@ -208,7 +264,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if _, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"rating":"positive","text":"original"}`)); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost feedback acknowledgement = %v", err)
 	}
-	if _, err := connection.CaptureAttachments(ctx, message); !errors.Is(err, mutation.ErrOutcomeUnknown) {
+	if _, err := connection.CaptureAttachments(ctx, message, retry.Once); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost upload acknowledgement = %v", err)
 	}
 	if err := owner.Close(); err != nil {
@@ -231,7 +287,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if err != nil || id != original || votes.Load() != 1 {
 		t.Fatalf("resumed feedback targeted %q, want %q in one submission, got %d submissions, %v", id, original, votes.Load(), err)
 	}
-	blocks, err := connection.CaptureAttachments(ctx, message)
+	blocks, err := connection.CaptureAttachments(ctx, message, retry.Once)
 	if err != nil || len(blocks) != 1 || blocks[0].Ref == "" || uploads.Load() != 1 {
 		t.Fatalf("resumed attachments = %+v after %d uploads, %v", blocks, uploads.Load(), err)
 	}
@@ -279,7 +335,7 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	cancel := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: "stop this approval"}
+	cancel := watch.Snapshot.CancelRequest(runID, "stop this approval")
 	offline.Store(true)
 	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost cancellation reply = %v", err)
@@ -288,12 +344,17 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 		t.Fatalf("pending cancellation = %+v", pending)
 	}
 	finished := false
+	view := watch.Snapshot
 	for update, err := range watch.Updates {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if update.Snapshot != nil {
-			if run, found := update.Snapshot.RunByID(runID); found && run.Status == protocol.RunStatusFinished {
+		if update.Change != nil {
+			view, err = update.Change(view)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if run, found := view.RunByID(runID); found && run.Status == protocol.RunStatusFinished {
 				finished = true
 				break
 			}
@@ -303,6 +364,8 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 		t.Fatal("the canceled Run did not finish")
 	}
 	offline.Store(false)
+	// The next client knows the Run ID but no longer has its active view.
+	cancel.Condition = ""
 	recovered, err := connection.CancelRun(ctx, cancel)
 	if err != nil || recovered.RunID != runID || sent.Load() != 1 {
 		t.Fatalf("original decision = %+v after %d dispatches, %v", recovered, sent.Load(), err)
@@ -370,7 +433,7 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = connection.ReadSessionRuns(t.Context(), created.ID)
+	_, err = connection.ReadSessionRuns(t.Context(), created.Key())
 	if !errors.Is(err, conversation.ErrIncompatibleRuntime) || requests.Load() != 3 {
 		t.Errorf("run history after %d pages: %v", requests.Load(), err)
 	}

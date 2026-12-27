@@ -1,18 +1,23 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
 
+import type { AgentSessionSummary } from "./sessionQueries";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 
-export function useToggleFavorite(): (id: string, favorite: boolean) => Promise<void> {
+export function useToggleFavorite() {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id, favorite) => {
+    async ({ id, preferences }: Pick<AgentSessionSummary, "id" | "preferences">) => {
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
         await owner.serializeSessionEdit(id, () =>
-          runtime.setFavorite({ sessionId: id, favorite }),
+          runtime.setFavorite({
+            sessionId: id,
+            version: preferences.version,
+            favorite: !preferences.favorite,
+          }),
         );
       } catch (err) {
         if (!owner.isCurrent()) return;

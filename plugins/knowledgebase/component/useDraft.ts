@@ -11,7 +11,7 @@ export function useDraft(
   project: string,
   materials: readonly Material[],
 ) {
-  const [draft, setDraft] = useKeptState(
+  const [draft, setDraft, issue] = useKeptState(
     context,
     `conclusion.${project}`,
     parseDraft,
@@ -40,5 +40,5 @@ export function useDraft(
     cited.map(({ id, revision }) => [id, revision]),
   ]);
   useEffect(() => follow(), [versions]);
-  return [draft, setDraft] as const;
+  return [draft, setDraft, issue] as const;
 }

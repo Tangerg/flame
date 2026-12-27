@@ -1,8 +1,16 @@
 import { releaseID } from "@/features/plugins/adapters/packages";
 import { openComponentRealm } from "./componentRealm";
-import { lookupKey } from "./transportFaults";
+import { faultUnaryResponse, lookupKey } from "./transportFaults";
 import { openWebSession } from "./webSessionFixture";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import {
+  readRuntimeSessionSummaries,
+  readRuntimeSessionSummary,
+} from "@/features/agent/adapters/runtimeSessionSummary";
+import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
+import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
+import { t } from "@/lib/i18n/index";
+import { changedFiles, changedLines } from "@/features/agent/public/messagePresentation";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
@@ -21,6 +29,7 @@ import {
   createFlameClient,
   createHttpTransport,
   createSidecarClient,
+  mutationSettlementIsUnknown,
   type FlameClient,
 } from "@flame/runtime-client";
 import {
@@ -35,6 +44,11 @@ import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
 import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
+import { sessionSearchCatalog } from "../../../../../plugins/session-search/component/catalog";
+import {
+  readWorktrees,
+  startOrResumeSession,
+} from "../../../../../plugins/task-worktrees/component/worktrees";
 import {
   commentsText,
   commentSubject,
@@ -573,11 +587,112 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           await expect(client.sessions.list({ workspaceId: target.id })).rejects.toMatchObject(
             refusal,
           );
+          const opened = await readRuntimeSessionSummary(fixture.client, sessionId);
+          const listed = (await readRuntimeSessionSummaries(fixture.client)).find(
+            ({ id }) => id === sessionId,
+          );
+          expect(opened?.workspace).toMatchObject({ id: workspaceId, kind: "task" });
+          expect(listed?.workspace).toEqual(opened?.workspace);
+          expect(sessionPlace(opened!).folder).toMatchObject({ workspaceId, kind: "task" });
+          const label = (id: string) => t("folder.worktree", { id });
+          const name = label(task.id.slice(0, 7));
+          const search = sessionSearchCatalog(
+            [result.card],
+            (await client.workspaces.list({ workspaceId })).items,
+            "Untitled",
+            label,
+          );
+          const workbench = workbenchSessionCatalog([listed!], [], t);
+          for (const catalog of [search, workbench]) {
+            expect(catalog.matches(name)).toMatchObject([
+              { id: sessionId, workspace: name, path: listed!.workspace.path },
+            ]);
+            expect(catalog.matches(listed!.workspace.path)[0]?.id).toBe(sessionId);
+          }
         } finally {
           await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
         }
       } finally {
         await client.tasks.release(taskKey(task));
+      }
+    } finally {
+      await panel.close();
+    }
+  }, 30_000);
+
+  it("opens the displayed worktree session and recovers its first creation once", async () => {
+    const source = join(fixture.root, "task-session");
+    await mkdir(source);
+    const git = gitIn(source);
+    await git("init", "--quiet", "--template=");
+    await git("commit", "--quiet", "--allow-empty", "-m", "initial");
+    const installed = await fixture.packageNamed("flame.task-worktrees");
+    const component = installed.release.components.find((entry) => entry.id === "tasks")!;
+    const loss = faultUnaryResponse("sessions.create", "afterCommit");
+    const panel = await openComponentRealm(
+      fixture,
+      { ...releaseID(installed), componentId: component.id, path: component.entry },
+      { scope: "workspace", workspaceId: fixture.workspaceId },
+      { fetch: loss.fetch },
+    );
+    const { client } = panel;
+    const signal = new AbortController().signal;
+    try {
+      const task = await client.tasks.create(await taskOpening(fixture, source));
+      const workspaceId = task.workspaceId!;
+      const scope = { sourceId: task.sourceId };
+      try {
+        const first = await startOrResumeSession(client.sessions, { workspaceId }, signal);
+        if (first.state !== "unknown") throw new Error("Expected to lose the creation receipt");
+        const recovered = await startOrResumeSession(
+          client.sessions,
+          { workspaceId, retry: first.command },
+          signal,
+        );
+        if (recovered.state !== "ready") throw new Error("Failed to recover the original session");
+        expect(loss.attempts()).toBe(1);
+        expect(loss.lookups()).toEqual([first.command.idempotencyKey]);
+        const [row] = (await readWorktrees(client, scope, signal)).items;
+        expect(row?.session?.id).toBe(recovered.session.id);
+        await expect(
+          startOrResumeSession(client.sessions, { workspaceId }, signal),
+        ).resolves.toEqual({ state: "changed" });
+        const original = (await client.sessions.list({ workspaceId, limit: 1 })).items[0]!;
+        await fixture.client.sessions.setFavorite({
+          sessionId: original.session.id,
+          version: original.preferences.version,
+          favorite: true,
+        });
+        const other = await fixture.client.sessions.create({
+          workspaceId,
+          title: "Another window",
+        });
+        const favorites = await client.sessions.list({ workspaceId, limit: 1 });
+        expect(favorites.items[0]?.session.id).toBe(recovered.session.id);
+        expect(favorites.next).toBeTruthy();
+        const more = await client.sessions.list({ workspaceId, cursor: favorites.next, limit: 1 });
+        expect(more.items[0]?.session.id).toBe(other.card.session.id);
+        const found = await client.sessions.list({ workspaceId, search: "window" });
+        expect(found.items.map(({ session }) => session.id)).toEqual([other.card.session.id]);
+        expect((await readWorktrees(client, scope, signal)).items[0]?.session?.id).toBe(
+          other.card.session.id,
+        );
+        await expect(
+          startOrResumeSession(client.sessions, { workspaceId, displayed: row!.session }, signal),
+        ).resolves.toMatchObject({
+          state: "ready",
+          session: { id: recovered.session.id },
+        });
+        expect(loss.attempts()).toBe(1);
+        expect((await client.sessions.list({ workspaceId })).items).toHaveLength(2);
+      } finally {
+        for (const { session } of await fixture.client.sessions
+          .list({ workspaceId })
+          .autoPagingToArray())
+          await fixture.client.sessions.delete(
+            await fixture.deletionTarget(asSessionId(session.id)),
+          );
+        await fixture.client.tasks.release(taskKey(task));
       }
     } finally {
       await panel.close();
@@ -710,6 +825,52 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     if (file.text !== "after\n") {
       const toolEvents = await fixture.client.items.list({ ...runKey(started), kind: ["tool"] });
       throw new Error(`agent write did not persist: ${JSON.stringify(toolEvents)}`);
+    }
+  }, 30_000);
+
+  it("reopens a multi-file unified diff with each file's own lines and counts", async () => {
+    const root = join(fixture.root, "workspace-multi-file");
+    await mkdir(root);
+    await writeFile(join(root, "morning.txt"), "-- before\n");
+    await writeFile(join(root, "evening.txt"), "dusk\n");
+    await writeFile(join(root, "noon.txt"), "noon\n");
+    const session = await fixture.client.sessions.create({
+      workspaceId: await fixture.resolveWorkspaceId(root),
+    });
+    const sessionId = asSessionId(session.card.session.id);
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_MULTI_FILE_DIFF update the daily schedule." }],
+    });
+    await awaitRun(fixture.client, started);
+    expect(await readFile(join(root, "morning.txt"), "utf8")).toBe("++ after\n");
+    expect(await readFile(join(root, "evening.txt"), "utf8")).toBe("sunset\ntwilight\n");
+    expect(await readFile(join(root, "midday.txt"), "utf8")).toBe("noon\n");
+    expect(await readFile(join(root, "night.txt"), "utf8")).toBe("midnight\n");
+
+    const web = openWebSession(fixture.client, sessionId);
+    try {
+      expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+      const { toolCalls } = web.agent.dependencies.view.getCurrentView();
+      const changes = Object.values(toolCalls).flatMap((tool) => changedFiles(tool, root));
+      expect(changes).toMatchObject([
+        { path: "morning.txt", added: 1, removed: 1, patch: expect.stringContaining("+++ after") },
+        { path: "evening.txt", added: 2, removed: 1, patch: expect.stringContaining("+twilight") },
+        { path: "midday.txt", status: "moved", from: "noon.txt", added: 0, removed: 0 },
+        {
+          path: "night.txt",
+          status: "added",
+          added: 1,
+          removed: 0,
+          patch: expect.stringContaining("+midnight"),
+        },
+      ]);
+      expect(changes[0]!.patch).not.toContain("twilight");
+      expect(changes[2]!.patch).toBeUndefined();
+      expect(changedLines([changes[2]!])).toBeUndefined();
+      expect(changedLines(changes)).toEqual({ added: 4, removed: 2 });
+    } finally {
+      web.dispose();
     }
   }, 30_000);
 
@@ -1576,6 +1737,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       queryClient.removeQueries({ queryKey, exact: true });
     }
   });
+
+  it("returns the original hook trust receipt without granting trust to changed files", async () => {
+    const root = join(fixture.root, "workspace-hook-trust-receipt");
+    const hooks = join(root, ".flame", "hooks.json");
+    await mkdir(join(root, ".flame"), { recursive: true });
+    await gitIn(root)("init", "--quiet", "--template=");
+    const writeHooks = (inject: string) =>
+      writeFile(hooks, JSON.stringify({ hooks: [{ event: "SessionStart", inject }] }));
+    await writeHooks("First version");
+    const workspaceId = await fixture.resolveWorkspaceId(root);
+    const read = () => fixture.client.hooks.list({ workspaceId });
+    const initial = await read();
+    const loss = faultUnaryResponse("hooks.setTrust", "afterCommit");
+    const client = fixture.createRuntimeClient(loss.fetch);
+    try {
+      const command = client.hooks.setTrust({
+        workspaceId,
+        version: initial.version,
+        trusted: true,
+      });
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      const granted = await read();
+      expect(granted.trusted).toBe(true);
+      await writeHooks("Second version");
+      const changed = await read();
+      expect(changed.trusted).toBe(false);
+      expect(changed.version).not.toBe(granted.version);
+      await expect(command.retry()).resolves.toEqual(granted);
+      expect(loss.attempts()).toBe(1);
+      expect(loss.lookups()).toEqual([command.idempotencyKey]);
+      await expect(read()).resolves.toEqual(changed);
+    } finally {
+      await client.close();
+    }
+  }, 30_000);
 
   it("consumes workspace files and hook trust through bound APIs", async () => {
     const repositoryRoot = join(fixture.root, "workspace-side-api-project");

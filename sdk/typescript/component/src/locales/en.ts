@@ -9,10 +9,26 @@ export const en: Record<string, string> = {
   "common.retry": "Retry",
   "common.loading": "Loading…",
   "common.outOfDate": "Couldn’t refresh, so this may be out of date.",
+  "common.kept.read": "Can’t read drafts on this device. Retry before editing.",
+  "common.kept.write":
+    "Your changes are only available in this view. Retry before closing it.",
+  "common.kept.clear": "Can’t clear the saved copy. It may reappear next time.",
+  "common.kept.changed":
+    "A different version is saved on this device. Your changes here will be lost when you close this view.",
   "common.failed": "The operation could not be completed.",
-  "common.commandUnknown":
-    "The result of the last command is unknown. Check it to continue.",
+  "common.commandUnknown": "Check the last action’s result before continuing.",
+  "common.checkFailed": "Couldn’t check the result.",
+  "common.resultMissing": "No record of the last action was found.",
+  "common.stillWorking": "The last action is still in progress.",
+  "common.resultExpired": "The result of the last action has expired.",
+  "common.resultUnavailable":
+    "The result of the last action couldn’t be confirmed.",
   "common.checkResult": "Check the result",
+  "common.keepMine": "Keep mine",
+  "common.keepCurrent": "Keep current",
+  "common.confirmChanged":
+    "This item has changed. Go back and review it before trying again.",
+  "common.confirmRemoved": "This item no longer exists.",
   "common.search": "Search",
   "common.noMatches": "No matches",
   "common.clearSearch": "Clear search",
@@ -20,6 +36,7 @@ export const en: Record<string, string> = {
   "common.filtersActive": "Filters · {{n}} active",
   "common.clearFilters": "Clear filters",
   "common.chooseFile": "Choose a file…",
+  "common.integerRange": "Enter a whole number from {{min}} to {{max}}.",
   "common.removeFile": "Remove file",
   "common.page": "Page {{page}}",
   "common.previousPage": "Previous page",

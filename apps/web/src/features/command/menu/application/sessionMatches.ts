@@ -14,9 +14,11 @@ export function workbenchSessionCatalog(
       id,
       title: sessionDisplayTitle(t, title),
       path: workspace.path,
+      worktree: workspace.kind === "task",
       projectId,
       project: projectId ? names.get(projectId) : undefined,
       time,
     })),
+    (id) => t("folder.worktree", { id }),
   );
 }

@@ -15,9 +15,10 @@ export const ko = {
   "limits.change": "한도 변경",
   "limits.description": "한도에 도달하면 새 실행은 차례를 기다립니다.",
   "limits.most": "최대 {{most}}",
-  "limits.fewer": "줄이기",
-  "limits.more": "늘리기",
-  "limits.missing": "숫자를 입력하세요.",
+  "limits.active.fewer": "동시 실행 한도 줄이기",
+  "limits.active.more": "동시 실행 한도 늘리기",
+  "limits.daily.fewer": "일일 실행 한도 줄이기",
+  "limits.daily.more": "일일 실행 한도 늘리기",
   "limits.changed":
     "편집하는 동안 한도가 다른 곳에서 변경되었습니다. 다시 저장하면 그 변경 사항을 덮어씁니다.",
   "limits.saved": "한도를 저장했습니다.",

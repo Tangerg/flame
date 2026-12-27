@@ -312,6 +312,47 @@ const SCRIPT: readonly ScriptRule[] = [
   },
   {
     when: (turn) =>
+      said(turn, "E2E_MULTI_FILE_DIFF") && turn.tools.has("read") && turn.toolResults === 0,
+    reply: () => ({
+      tools: ["morning.txt", "evening.txt", "noon.txt"].map((path) => ({
+        name: "read",
+        arguments: JSON.stringify({ path }),
+      })),
+    }),
+  },
+  {
+    when: (turn) =>
+      said(turn, "E2E_MULTI_FILE_DIFF") && turn.tools.has("apply_patch") && turn.toolResults === 3,
+    reply: () =>
+      call("apply_patch", {
+        patch: [
+          "--- a/morning.txt",
+          "+++ b/morning.txt",
+          "@@ -1 +1 @@",
+          "--- before",
+          "+++ after",
+          "--- a/evening.txt",
+          "+++ b/evening.txt",
+          "@@ -1 +1,2 @@",
+          "-dusk",
+          "+sunset",
+          "+twilight",
+          "diff --git a/noon.txt b/midday.txt",
+          "similarity index 100%",
+          "rename from noon.txt",
+          "rename to midday.txt",
+          "diff --git a/night.txt b/night.txt",
+          "new file mode 100644",
+          "--- /dev/null",
+          "+++ b/night.txt",
+          "@@ -0,0 +1 @@",
+          "+midnight",
+          "",
+        ].join("\n"),
+      }),
+  },
+  {
+    when: (turn) =>
       said(turn, "E2E_FILE_WRITE") &&
       turn.tools.has("read") &&
       turn.tools.has("apply_patch") &&

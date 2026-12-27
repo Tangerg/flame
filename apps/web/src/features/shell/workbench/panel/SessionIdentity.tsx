@@ -1,7 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, useRef } from "react";
 import { type AgentSessionSummary } from "@/features/agent/public/session";
-import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
+import {
+  SessionActionsMenu,
+  SessionDialogHost,
+} from "@/features/navigation/public/SessionActionsMenu";
 import { Button, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { ArrivingText } from "@/ui/agent/index";
@@ -72,20 +75,26 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
   if (!session) return header();
   // A different Session retires both open menus and unfinished dialogs.
   return (
-    <SessionActionsMenu
-      key={session.id}
-      session={{
-        ...session,
-        workspaceId: session.workspace.id,
-        workspacePath: session.workspace.path,
-      }}
-      renderTarget={header}
-      renderTrigger={(ref, name) => (
-        <Button ref={ref} aria-label={name} variant="ghost" size="sm" {...stylex.props(si.trigger)}>
-          {label}
-          <Icon name="chevron-down" size="sm" {...stylex.props(vocab.muted)} />
-        </Button>
-      )}
-    />
+    <SessionDialogHost key={session.id}>
+      <SessionActionsMenu
+        session={{
+          ...session,
+          workspaceId: session.workspace.id,
+        }}
+        renderTarget={header}
+        renderTrigger={(ref, name) => (
+          <Button
+            ref={ref}
+            aria-label={name}
+            variant="ghost"
+            size="sm"
+            {...stylex.props(si.trigger)}
+          >
+            {label}
+            <Icon name="chevron-down" size="sm" {...stylex.props(vocab.muted)} />
+          </Button>
+        )}
+      />
+    </SessionDialogHost>
   );
 }

@@ -48,7 +48,10 @@ watched and again after each change, whoever caused it. It returns the last
 `value`, whether it is `loading`, the `error` of the last read or lost
 subscription, and `reload`. A view that follows its topics needs no refresh
 button. `read` receives an abort signal and the previous value. `subject`
-says what is read, such as the chosen period. While the view is hidden it
+says what is read, such as the chosen period. `lastReadSubject` names the
+last read that settled, even if it failed. Use it to keep a read error
+with its subject. A retained value can come from an earlier successful
+read, so check its identity before offering actions. While the view is hidden it
 holds no subscription; it catches up when it is shown again.
 
 ```tsx
@@ -61,7 +64,8 @@ const reports = useRuntimeSnapshot(
 
 Keep showing the last value when a later read fails. `SnapshotStatus` fills in
 for the first value, says that the last one may be out of date, and gives the
-reason a read failed with a way to try again. After a command, `adopt` shows its
+reason a read failed with a way to try again. Set `finalFocus` to the field
+that should take over when the focused retry button disappears. After a command, `adopt` shows its
 reply before the read it causes. Pass no topics to read something that never
 changes.
 
@@ -89,18 +93,18 @@ Declare the component's scope and placement together. Supply an English
 `title` and optional `localizedTitles` for entries visible before code loads.
 Use `locale` with `useTranslator` and formatters for mounted content.
 
-| Need | Placement or selector |
-| --- | --- |
-| A navigable view | `workspaceView` or a client-scoped `projectView` |
-| A settings entry | `settingsPane` with an optional `settingsIntent` for direct navigation |
-| An action on captured changes | `workspaceChangesAction` targeting a workspace view in this release |
-| An action on a selected Session | `sessionAction` with `context.sessionTarget` and `SessionActionInput` |
-| Session context | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
-| An appearance editor | `customThemeEditor` for the selected installation |
-| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector |
-| A file or recorded Tool result | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools |
-| A background registration | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench |
-| A component supplied to another package | `export` through a declared point value |
+| Need                                        | Placement or selector                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A navigable view                            | `workspaceView` or a client-scoped `projectView`                                                                    |
+| A settings entry                            | `settingsPane` with an optional `settingsIntent` for direct navigation                                              |
+| An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
+| An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
+| Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
+| An appearance editor                        | `customThemeEditor` for the selected installation                                                                   |
+| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                 |
+| A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools        |
+| A background registration                   | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench          |
+| A component supplied to another package     | `export` through a declared point value                                                                             |
 
 Choose the props for the capture. `SessionComponentProps` exposes the
 captured history, session reads and authorized commands. A
@@ -119,13 +123,13 @@ and restricts each nested use to its ancestors. The SDK projects the
 delegated `runtime.describe` methods. The Runtime checks the captured
 target again on every request.
 
-| Resource | Granted operations |
-| --- | --- |
-| `files` | List, search and read files of the captured workspace |
-| `changes` | Read changes and diffs of that workspace |
+| Resource       | Granted operations                                                          |
+| -------------- | --------------------------------------------------------------------------- |
+| `files`        | List, search and read files of the captured workspace                       |
+| `changes`      | Read changes and diffs of that workspace                                    |
 | `repositories` | Resolve an explicit host path, inspect a checkout and look up one workspace |
-| `tasks` | Read, create, preview, hand off, release and observe tasks |
-| `taskSessions` | List or start sessions only in ready task workspaces |
+| `tasks`        | Read, create, preview, hand off, release and observe tasks                  |
+| `taskSessions` | List or start sessions only in ready task workspaces                        |
 
 Only a workspace view can request cross-workspace resources. A changes
 action receives `changes`. Workspace navigation for a task session checks
@@ -165,6 +169,11 @@ through `context.interaction`. Use `context.message` for the original message.
   navigation. A locale change alone keeps the capture alive.
 - A Session action calls `input.close()` on cancellation or confirmed success.
   The Host dismisses the dialog and restores focus to its opener.
+- Message actions receive `SessionComponentProps<MessageActionInput>`.
+  The Host supplies `input` while the action row is pinned, pointed at or
+  focused. Its `annotationCount` is for the whole Session history. A change
+  can invalidate a displayed annotation, but only the captured Item's
+  trajectory can identify it. Keep the version that an open edit started from.
 - A transcript rail receives `messages` and `navigation`. Render controls
   within the reading margin and use the supplied layout and reveal functions.
   The Host hides the margin when the conversation narrows.
@@ -178,10 +187,19 @@ through `context.interaction`. Use `context.message` for the original message.
   creates a synchronous, I/O-free owner for the acquired component. Release
   retained data when `source.signal` ends. Keep ordinary state in React.
 - A project view closes when its reader goes to a Session. Keep a text they have
-  not sent yet with `useKeptState(context, name, parse)`, which stores it on
-  their device. Another release may have written it, so `parse` drops what it
-  does not recognize.
-- `useRuntimeSnapshot` covers a view's reads. Outside React,
+  not sent yet with `const [draft, setDraft, issue] = useKeptState(context, name, parse)`.
+  The view captures the key and parser on mount. Opening a view never writes
+  the parsed value back. Another release may have written it, so return
+  `undefined` from `parse` for unrecognized data. Use a functional update
+  to change only the entries you own, including when confirming a command.
+  For many separately keyed drafts, `useKeptRecords(prefix, parse)` reads
+  and updates individual records under an installation-specific prefix.
+  Render `<KeptStateNotice issues={[issue]} t={t} />` where the user works.
+  A failed write stays in the open view. Retry checks for a different
+  stored value before writing and leaves it alone if it has changed.
+- `useRuntimeSnapshot` covers a view's reads. If a change arrives during a
+  read, the next read receives the last successful result as `previous`
+  even before the view has rendered it. Outside React,
   `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
   reading and returns a disposer. If opening fails, it still requests a read.
   Both observers subscribe again after a lost connection and read once more;
@@ -194,7 +212,11 @@ through `context.interaction`. Use `context.message` for the original message.
   runs again. Any other failure rejects.
 - Use one `CursorPager` per captured query, `move` for navigation and `refresh`
   for invalidation. `PageControls` leads from the list to the pages before and
-  after it.
+  after it. Pass `start={{ page: read.cursors.length, first }}` with a ref
+  to the first visible record to continue reading there after a page turn.
+  A refresh or a failed request leaves the reader in place. Set `labels` to
+  name the directions when a page moves through time. Pass a direction as
+  `loading` to mark just that button as pending while both stay locked.
 
 ## Call an installed contribution
 
@@ -206,7 +228,11 @@ method maps, use the installation ID from the binding.
 
 ```ts
 import { bindOperations, type OperationContext } from "@flame/component-sdk";
-import { CAPABILITY_JSON, type MethodInputs, type MethodOutputs } from "./methods.generated";
+import {
+  CAPABILITY_JSON,
+  type MethodInputs,
+  type MethodOutputs,
+} from "./methods.generated";
 
 export function operations(context: OperationContext) {
   if (!context.binding) throw new Error("missing contribution binding");
@@ -234,6 +260,21 @@ Use `observeRecovery` for a particular command's outcome or `authoring(name)`
 for a stable editing intent. Branch on `isErrorType` or `OperationFailure`
 and show any other reason with `failureText(error, t)`.
 
+`CommandStatus` shows the command's refusal or offers to check its result
+while `unanswered`. Pass `explain` for a plugin's refusal codes. Use
+`ResultCheck` alone when refusals are already shown on fields. Give it the
+original error and a `check` that looks up the original command. Omit `check`
+when the form already offers that same action in its footer. A missing
+reply leaves the outcome open. A check can report a pending or expired
+result, or a failure of the lookup itself. Set `unconfirmed` to name
+what the user is waiting for when the receipt has no further details.
+
+For a destructive action, capture the version with the record when opening
+the dialog and send only that version. Pass `confirmationIssue(t, original,
+current, conflict)` to `ConfirmDialog.invalidated` when no command is pending.
+Use the full list for `current`, independent of a search or filter. A revision
+refusal can invalidate the confirmation before the updated list arrives.
+
 ## Use Host capabilities
 
 - `views.open` and `views.href` address this installation's views.
@@ -242,6 +283,11 @@ and show any other reason with `failureText(error, t)`.
   `superseded`. `useSessionOpener(context, t)` opens one from a control and
   keeps the words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- For a session picker, `createSessionSearchCatalog` in
+  `@flame/component-sdk/session-search` takes the entries and a function
+  that names a worktree from its short code. Set `worktree` from the
+  workspace kind. Each call to `matches(query, limit)` returns up to that
+  many matches, twenty by default, with title matches first.
 - Use `workspace.workspaceId` for Runtime operations. The Host resolves a
   newly selected directory once. Its `hostPath` is a display or local Host
   path and cannot establish the identity of the captured directory.
@@ -262,7 +308,10 @@ and show any other reason with `failureText(error, t)`.
   Item. An `accepted` submission identifies the new input. For `unknown`,
   keep the key and call `recover()` on the original submission. Subscribe
   with `interaction.subscribe` and read `interaction.pending()` on mount
-  and changes. While observing, wait for the receipt. After remounting
+  and changes. A background answer to an unknown receipt also passes its
+  resolution to the listener. Only `accepted` confirms delivery. For an
+  explicit check, use the result of `recover()`. While observing, wait for
+  the receipt. After remounting
   the same assistant block in the same Runtime, use the current mount's
   pending handle to recover an unknown receipt. A retired mount cannot
   submit or recover. Never submit a second input for an unknown receipt.

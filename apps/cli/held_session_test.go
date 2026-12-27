@@ -99,6 +99,7 @@ func requireContinuedSession(t *testing.T, connection *runtimebinding.Connection
 func TestInteractiveSessionContinuesOnceItsUnknownActionIsChecked(t *testing.T) {
 	requirePTY(t)
 	hosted, connection := startUnansweredRuntime(t)
+	link := breakConnection(t, &hosted)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, unansweredPrompt+"\r")
@@ -109,11 +110,37 @@ func TestInteractiveSessionContinuesOnceItsUnknownActionIsChecked(t *testing.T) 
 	waitForVisibleTerminalText(t, session, "Continue this session?", "This action may have taken effect", "Continue")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "❯ "+nextPrompt, "enter continue")
-	requireHeldSession(t, connection)
+	held := requireHeldSession(t, connection)
 
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Continue this session?")
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	watch, err := connection.ObserveSession(ctx, held.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	acknowledgement, release := link.holdReply(t, "sessions.acknowledgeEffects")
 	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForHeldRequest(t, acknowledgement)
+	// A later title proves the terminal has seen the release while the
+	// acknowledgement is still in flight. Enter cannot queue another copy.
+	released := waitForSessionUpdate(t, watch, func(view conversation.View) bool {
+		return !view.Session().Held()
+	})
+	title := "Action checked"
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
+		SessionID: held.ID, Version: released.Info.Version, Title: &title,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pending := waitForVisibleTerminalText(t, session, title, "❯ "+nextPrompt, "continuing the session")
+	if rows := strings.Join(pending.Rows(), "\n"); strings.Contains(rows, "enter queue") || strings.Contains(rows, "enter send") || strings.Contains(rows, "enter continue") {
+		t.Fatalf("offered to submit a draft before its acknowledgement:\n%s", rows)
+	}
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "wait for the current session change", "❯ "+nextPrompt)
+	release()
 	waitForVisibleTerminalText(t, session, "branch completed", "Ask flame")
 	requireContinuedSession(t, connection)
 	quitInteractiveSession(t, session)

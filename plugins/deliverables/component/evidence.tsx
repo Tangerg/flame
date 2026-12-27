@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -6,7 +6,10 @@ import {
   Icon,
   useCopy,
   Disclosure,
-  Facts,
+  ListRow,
+  RecordSummary,
+  RecordMeta,
+  formatMoment,
   Metadata,
   RecordBody,
   RecordGroup,
@@ -19,12 +22,15 @@ import { formatTimestamp } from "./archive";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
 import {
-  renderReportSchema,
-  reviewReportSchema,
-  type RenderReport,
-} from "../contracts/evidence";
+  pageRanges,
+  renderReport,
+  revisionAssessments,
+  reviewReport,
+  type ReviewHeader,
+} from "./assessments";
 import type { Assessment, DocumentRead } from "./types";
 import { type EvidenceState, RenderedPages } from "./renderedPages";
+import { reviewKey } from "./annotationDrafts";
 import type { RenderTarget } from "./targets";
 
 export function ResearchReference({
@@ -59,7 +65,7 @@ export function ResearchReference({
   );
 }
 
-function assessmentChoices(
+export function assessmentChoices(
   entries: DocumentRead["assessments"],
   dateTime: Intl.DateTimeFormat,
 ) {
@@ -129,35 +135,21 @@ function useAssessment(
 function ReviewRecord({
   state,
   document,
-  id,
+  header,
+  onOpen,
   t,
 }: {
   state: EvidenceState;
   document: DocumentRead;
-  id: string;
+  header: ReviewHeader;
+  onOpen(target: RenderTarget): void;
   t: Translate;
 }) {
-  const read = useAssessment(state, document, id);
+  const read = useAssessment(state, document, header.id);
   const parsed = useMemo(() => {
     if (!read?.value) return;
-    try {
-      if (read.value.kind !== "review")
-        throw new Error("deliverables: assessment is not a review");
-      const report = reviewReportSchema.parse(
-        JSON.parse(read.value.reportJSON),
-      );
-      if (
-        report.sourceRevision !== document.revision.id ||
-        report.sourceSha256 !== document.revision.sha256
-      )
-        throw new Error(
-          "deliverables: review report differs from the captured revision",
-        );
-      return { report };
-    } catch (error) {
-      return { error };
-    }
-  }, [read?.value, document.revision.id, document.revision.sha256]);
+    return reviewReport(read.value, header);
+  }, [read?.value, header]);
   const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup>
@@ -172,104 +164,131 @@ function ReviewRecord({
       )}
       {parsed?.report && (
         <>
-          <Facts
-            values={[
-              [t("review.verdict"), t(`review.${parsed.report.verdict}`)],
-              [t("review.pages"), parsed.report.pages.join(", ")],
-              [
-                t("review.origin"),
-                t(`origin.${parsed.report.reviewer.origin}`),
-              ],
-              [t("preview.renderId"), parsed.report.renderId],
-            ]}
-          />
           <RecordBody>{parsed.report.notes}</RecordBody>
+          <Toolbar label={t("review.actions")}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                onOpen({
+                  id: parsed.report.renderId,
+                  page: parsed.report.pages[0]!,
+                })
+              }
+            >
+              {t("review.openPreview")}
+            </Button>
+          </Toolbar>
         </>
       )}
     </RecordGroup>
   );
 }
 
-function renderReport(
-  assessment: Assessment,
-  revision: DocumentRead["revision"],
-):
-  | { report: RenderReport; error?: undefined }
-  | { report?: undefined; error: unknown } {
-  try {
-    if (assessment.kind !== "render")
-      throw new Error("deliverables: assessment is not a render");
-    const report = renderReportSchema.parse(JSON.parse(assessment.reportJSON));
-    if (
-      report.sourceRevision !== revision.id ||
-      report.sourceSha256 !== revision.sha256 ||
-      report.pages.some((page, index) => page.number !== index + 1)
-    )
-      throw new Error(
-        "deliverables: render report differs from the captured revision",
-      );
-    return { report };
-  } catch (error) {
-    return { error };
-  }
-}
-
 function ReviewHistory({
+  reviews,
   state,
   dateTime,
   document,
+  onOpen,
   t,
 }: {
+  reviews: ReviewHeader[];
   state: EvidenceState;
   document: DocumentRead;
   dateTime: Intl.DateTimeFormat;
+  onOpen(target: RenderTarget): void;
   t: Translate;
 }) {
-  const [reviewId, setReviewId] = useState<string>();
-  const reviews = document.assessments.filter(
-    (entry) => entry.kind === "review",
-  );
   if (!reviews.length) return null;
+  const locale = dateTime.resolvedOptions().locale;
   return (
     <Disclosure summary={t("review.history")}>
-      <Select
-        aria-label={t("review.choose")}
-        placeholder={t("review.choose")}
-        value={reviewId ?? null}
-        onValueChange={setReviewId}
-        options={assessmentChoices(reviews, dateTime)}
-      />
-      {reviewId && (
-        <ReviewRecord
-          key={reviewId}
-          state={state}
-          document={document}
-          id={reviewId}
-          t={t}
-        />
-      )}
+      <RecordGroup variant="list" aria-label={t("review.history")}>
+        {reviews.map((header) => {
+          const { id, createdAt, review } = header;
+          return (
+            <ListRow key={id}>
+              <Disclosure
+                summary={
+                  <RecordSummary
+                    title={t(`review.${review.verdict}`)}
+                    status={
+                      <RecordMeta>
+                        {t(`origin.${review.reviewer.origin}`)}
+                      </RecordMeta>
+                    }
+                    time={
+                      <time
+                        dateTime={createdAt}
+                        title={formatTimestamp(createdAt, dateTime)}
+                      >
+                        {formatMoment(locale, createdAt)}
+                      </time>
+                    }
+                    description={t("review.range", {
+                      pages: pageRanges(review.pages, locale),
+                    })}
+                  />
+                }
+              >
+                <ReviewRecord
+                  state={state}
+                  document={document}
+                  header={header}
+                  onOpen={onOpen}
+                  t={t}
+                />
+              </Disclosure>
+            </ListRow>
+          );
+        })}
+      </RecordGroup>
     </Disclosure>
   );
+}
+
+type Preview = { id: string; page?: number };
+
+export function useRenderSelection(
+  document?: DocumentRead,
+  target?: RenderTarget,
+) {
+  const entries = useMemo(
+    () => (document ? revisionAssessments(document).reverse() : []),
+    [document],
+  );
+  const renders = entries.filter((entry) => entry.kind === "render");
+  const reviews = entries.filter((entry) => entry.kind === "review");
+  const key = JSON.stringify([document?.revision.id, target?.id, target?.page]);
+  const initial = target ?? (renders[0] && { id: renders[0].id });
+  const [view, setView] = useState<{ key: string; selection?: Preview }>({
+    key,
+    selection: initial,
+  });
+  if (view.key !== key || (!view.selection && initial))
+    setView({ key, selection: initial });
+  const setSelection = (selection: Preview) =>
+    setView((current) => (current.key === key ? { key, selection } : current));
+  return { key, renders, reviews, selection: view.selection, setSelection };
 }
 
 export function EvidencePanel({
   state,
   dateTime,
   document,
-  target,
+  view,
   t,
 }: {
   state: EvidenceState;
   document: DocumentRead;
-  target?: RenderTarget;
+  view: ReturnType<typeof useRenderSelection>;
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
-  const renders = document.assessments.filter(
-    (entry) => entry.kind === "render",
-  );
-  const [selected, setRenderId] = useState(target?.id ?? renders[0]?.id);
-  const renderId = selected ?? renders[0]?.id;
+  const { renders, reviews, selection, setSelection } = view;
+  const preview = useRef<HTMLElement>(null);
+  const renderId = selection?.id;
   const read = useAssessment(state, document, renderId);
   const parsed = useMemo(
     () => read?.value && renderReport(read.value, document.revision),
@@ -277,7 +296,11 @@ export function EvidencePanel({
   );
   const failure = read?.error ?? (parsed || undefined)?.error;
   return (
-    <RecordGroup>
+    <RecordGroup
+      ref={preview}
+      tabIndex={-1}
+      aria-label={t("preview.pageLabel")}
+    >
       <Toolbar label={t("preview.actions")}>
         {(renders.length > 1 ||
           (renderId && !renders.some((entry) => entry.id === renderId))) && (
@@ -285,8 +308,18 @@ export function EvidencePanel({
             aria-label={t("preview.renderChoice")}
             placeholder={t("preview.renderChoice")}
             value={renderId ?? null}
-            onValueChange={setRenderId}
-            options={assessmentChoices(renders, dateTime)}
+            onValueChange={(id) => setSelection({ id })}
+            options={assessmentChoices(renders, dateTime).map((option) =>
+              state.reviews.get(
+                reviewKey(
+                  document.document.id,
+                  document.revision.id,
+                  option.value,
+                ),
+              ).draft
+                ? { ...option, label: option.label + " · " + t("draft.title") }
+                : option,
+            )}
           />
         )}
         <Button
@@ -295,7 +328,7 @@ export function EvidencePanel({
             void state.run(
               METHODS.render,
               { id: document.document.id, revision: document.revision.id },
-              (value) => setRenderId(value.id),
+              (value) => setSelection({ id: value.id }),
             );
           }}
           variant="ghost"
@@ -339,13 +372,22 @@ export function EvidencePanel({
           state={state}
           document={document}
           assessment={read.value}
+          reviews={reviews}
           report={parsed.report}
-          initialPage={read.value.id === target?.id ? target.page : undefined}
+          locale={dateTime.resolvedOptions().locale}
+          requested={selection?.page}
+          onPageChange={(page) => setSelection({ id: read.value!.id, page })}
           t={t}
         />
       )}
       <ReviewHistory
+        reviews={reviews}
         state={state}
+        onOpen={(target) => {
+          setSelection(target);
+          preview.current?.focus();
+          preview.current?.scrollIntoView({ block: "start" });
+        }}
         document={document}
         dateTime={dateTime}
         t={t}

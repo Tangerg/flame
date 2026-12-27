@@ -27,13 +27,13 @@ type runOptionScreens struct {
 	lifecycle *sessionLifecycle
 	picker    *pickerDialog[protocol.ModelInfo]
 
-	observing      func() bool
-	displayOptions func() authoring.RunOptions
-	modelChanged   func()
-	catalog        *models.Catalog
-	refreshModels  func()
-	showProviders  func()
-	keys           keymap.Map
+	observing           func() bool
+	displayOptions      func() authoring.RunOptions
+	refreshSessionModel func()
+	catalog             *models.Catalog
+	refreshModels       func()
+	showProviders       func()
+	keys                keymap.Map
 }
 
 const manageProviders keymap.Action = "manage providers"
@@ -155,30 +155,31 @@ func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
 
 func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 	target := o.lifecycle.state.Session()
-	previous := o.displayOptions()
 	o.lifecycle.runSessionChange(wording{doing: "changing the model", do: "change the model"}, editSession,
-		func(ctx context.Context) (conversation.View, error) {
+		func(ctx context.Context) (protocol.SessionDefaults, error) {
 			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
 				SessionID: target.ID, Version: target.Defaults.Version,
 				Model: protocol.Set(protocol.SessionModel{Provider: model.Provider, Model: model.Model}),
 			})
 		},
-		func(updated conversation.View) error {
+		func(protocol.SessionDefaults) error {
 			// The Session now owns the choice. A retained launch override would
 			// outrank it here and follow the user into every other Session.
 			o.options.Provider, o.options.Model, o.options.ReasoningEffort = "", "", ""
-			if err := o.lifecycle.installRefreshedSnapshot(updated); err != nil {
-				return err
-			}
-			if !previous.Equal(o.displayOptions()) {
-				o.modelChanged()
-			}
+			o.refreshSessionModel()
 			return nil
 		},
 	)
 }
 
-func (a *app) modelChanged() {
+// The watch and the command receipt can arrive in either order.
+// Highlight the model only when the composer actually changes.
+func (a *app) refreshSessionModel() {
+	previous := a.prompt.model
+	a.presentOptions()
+	if a.prompt.model == previous {
+		return
+	}
 	if densityForShell(a.loop.Size()).usesMinimalPrompt() {
 		a.status.tell("Using " + a.displayOptions().Model)
 		return

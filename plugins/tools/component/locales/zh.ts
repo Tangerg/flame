@@ -12,6 +12,8 @@ export const zh: Record<string, string> = {
   "enabled.aria": "启用 {{tool}}",
   autoApprove: "自动批准",
   "autoApprove.aria": "自动批准 {{tool}}",
+  "enabled.off": "停用 {{tool}}",
+  "autoApprove.off": "取消自动批准 {{tool}}",
   "refused.changed": "这个工具刚刚被更改。请看过最新内容后再试。",
   "read.failed": "无法加载工具",
 };

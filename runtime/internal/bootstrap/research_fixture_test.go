@@ -53,30 +53,12 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	cfg.defaultSelection = testsupport.MustModelSelection("openai-compatible", "knowledge-model")
 	r := poMCPOpen(t, cfg)
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-research-fixture")
-	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-research-deliverables")
-	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1" {
-		values := map[string]protocol.SecretEdit{}
-		for name, key := range map[string]string{
-			"pdfinfo-executable":       "FLAME_DELIVERABLES_PDFINFO",
-			"pdftoppm-executable":      "FLAME_DELIVERABLES_PDFTOPPM",
-			"pdftotext-executable":     "FLAME_DELIVERABLES_PDFTOTEXT",
-			"tesseract-executable":     "FLAME_DELIVERABLES_TESSERACT",
-			"tesseract-data-directory": "FLAME_DELIVERABLES_TESSDATA",
-			"tool-installation-roots":  "FLAME_DELIVERABLES_TOOL_ROOTS",
-		} {
-			if value := os.Getenv(key); value != "" {
-				values[name] = protocol.SecretEdit{Op: protocol.SecretSet, Value: &value}
-			}
-		}
-		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: deliverables.ID, Release: deliverables.Selected.Digest}, Version: r.installation(deliverables.ID).Version, Inputs: values}, "configure-research-render")
-	}
-	r.must(delivery.PluginsSetEnablement, r.enablement(deliverables.ID, true), "enable-research-deliverables")
-	deliverables = r.pluginInstallation(deliverables.ID)
+	deliverables := installDeliverables(r, os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	first := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments research"}, fixtureCommandKey("research-new")).(*protocol.Project)
 	second := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Independent work"}, fixtureCommandKey("research-other")).(*protocol.Project)
 	return &researchFixture{
-		deliverablesFixture: bindDeliverables(r, deliverables),
+		deliverablesFixture: deliverables,
 		config:              cfg, provider: kb, knowledgebase: installed, project: first.ID, otherProject: second.ID,
 		knowledgeRequest: knowledgebaseRequests(t, installed),
 	}

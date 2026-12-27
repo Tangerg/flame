@@ -997,7 +997,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		}
 	case p.composer.workbench.StashCount() > 0:
 		action(stashPrompt, "restore")
-	case !actions.deferred && t.content.Len() > 0:
+	case !actions.active && !actions.preparing && t.content.Len() > 0:
 		if actions.unanswered && p.recallsLastTurn() {
 			hints = append(hints, keyHint{key: "up", label: "reuse prompt"})
 		}

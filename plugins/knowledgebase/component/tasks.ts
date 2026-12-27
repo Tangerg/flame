@@ -8,8 +8,6 @@ export type Task =
   | {
       kind: "correct";
       material: Material;
-      /** The version whose text is corrected. */
-      base: number;
       page: number;
       text: string;
     }

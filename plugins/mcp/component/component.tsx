@@ -7,6 +7,8 @@ import {
 } from "react";
 import {
   defineComponent,
+  confirmationIssue,
+  isVersionConflict,
   type Translate,
   type WorkbenchContext,
   useTranslator,
@@ -34,7 +36,7 @@ import { ImportDialog } from "./importDialog";
 import { directoryTarget, serverAddress } from "./model";
 import { ServerDialog } from "./serverDialog";
 import { ServerRow, type ServerTask } from "./serverRow";
-import { ADD, IMPORT, MCPSettings, serverKey } from "./settings";
+import { ADD, IMPORT, MCPSettings, serverKey, serverName } from "./settings";
 
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -121,21 +123,26 @@ function McpServersPane({
   const shown = servers?.filter((server) => describes(server, query));
   const concerned = task && taskKey(task);
   const latest =
-    task &&
-    "server" in task &&
-    (servers?.find(({ name }) => name === task.server.name) ?? task.server);
+    task && "server" in task
+      ? servers?.find(({ name }) => name === task.server.name)
+      : undefined;
+  const response = concerned ? state.feedback.get(concerned) : undefined;
 
   const open = (next: Task) => (opener: HTMLElement) => {
     openedFrom(opener);
+    if (next.kind === "delete") settings.dismissFeedback(taskKey(next));
     setSaid(undefined);
     setTask(next);
   };
-  const close = () => setTask(undefined);
+  const close = () => {
+    if (task?.kind === "delete") settings.dismissFeedback(taskKey(task));
+    setTask(undefined);
+  };
   const finish = (outcome: string) => {
     close();
     setSaid(outcome);
   };
-  const dialog = { context, settings, finalFocus, t, onClose: close };
+  const dialog = { context, settings, locale, finalFocus, t, onClose: close };
 
   return (
     <PinnedList
@@ -164,6 +171,30 @@ function McpServersPane({
           }
         />
       }
+      feedback={[
+        ...new Set([...state.commands.keys(), ...state.feedback.keys()]),
+      ].map((resource) => {
+        if (resource === concerned) return null;
+        if (
+          state.commands.get(resource)?.phase !== "unknown" &&
+          state.feedback.get(resource)?.kind !== "error"
+        )
+          return null;
+        const name = serverName(resource);
+        if (shown?.some((server) => server.name === name)) return null;
+        return (
+          <CommandFeedback
+            key={resource}
+            context={context}
+            settings={settings}
+            resource={resource}
+            title={name ?? t(resource === ADD ? "mcp.add" : "mcp.import")}
+            onDismiss={() => settings.dismissFeedback(resource)}
+            finalFocus={field}
+            t={t}
+          />
+        );
+      })}
     >
       <Announcement>{said}</Announcement>
       {!servers && state.servers.phase === "loading" && (
@@ -179,19 +210,6 @@ function McpServersPane({
         t={t}
         retry={() => setAttempt((count) => count + 1)}
       />
-      {[ADD, IMPORT].map(
-        (resource) =>
-          resource !== concerned &&
-          state.commands.get(resource)?.phase === "unknown" && (
-            <CommandFeedback
-              key={resource}
-              context={context}
-              settings={settings}
-              resource={resource}
-              t={t}
-            />
-          ),
-      )}
       {shown?.length === 0 && (
         <EmptyState
           icon={Server}
@@ -241,38 +259,48 @@ function McpServersPane({
             onDone={(count) => finish(t("mcp.import.ok", { count }))}
           />
         )}
-        {task?.kind === "edit" && latest && (
+        {task?.kind === "edit" && (
           <ServerDialog
             {...dialog}
-            server={latest}
+            server={latest ?? task.server}
             onDone={() => finish(t("mcp.said.saved"))}
           />
         )}
-        {task?.kind === "delete" && concerned && latest && (
+        {task?.kind === "delete" && concerned && (
           <ConfirmDialog
             open
-            title={t("mcp.delete.title", { server: latest.name })}
+            title={t("mcp.delete.title", { server: task.server.name })}
             description={t("mcp.delete.body")}
             confirmLabel={t("common.delete")}
             cancelLabel={t("common.cancel")}
             destructive
             isPending={state.commands.get(concerned)?.phase === "running"}
             disabled={settings.busy(concerned)}
+            invalidated={
+              !settings.busy(concerned) &&
+              confirmationIssue(
+                t,
+                task.server.version,
+                latest?.version,
+                response?.kind === "error" && isVersionConflict(response.error),
+              )
+            }
             finalFocus={finalFocus}
             onConfirm={async () => {
-              if (await settings.remove(context, directoryTarget(latest)))
+              if (await settings.remove(context, directoryTarget(task.server)))
                 finish(t("mcp.said.deleted"));
             }}
             onCancel={close}
-          >
-            <CommandFeedback
-              context={context}
-              settings={settings}
-              resource={concerned}
-              t={t}
-              onSettled={() => finish(t("mcp.said.deleted"))}
-            />
-          </ConfirmDialog>
+            feedback={
+              <CommandFeedback
+                context={context}
+                settings={settings}
+                resource={concerned}
+                t={t}
+                onSettled={() => finish(t("mcp.said.deleted"))}
+              />
+            }
+          />
         )}
       </DialogPresence>
     </PinnedList>

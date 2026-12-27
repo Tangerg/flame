@@ -12,6 +12,7 @@ interface MessageContextValue {
 }
 
 export const MessageContext = createContext<MessageContextValue | null>(null);
+export const MessageActionsActive = createContext(false);
 
 export function useMessageContext(): MessageContextValue {
   const ctx = use(MessageContext);
@@ -21,8 +22,4 @@ export function useMessageContext(): MessageContextValue {
 
 export function useCurrentMessage(): Message {
   return useMessageContext().message;
-}
-
-export function useCurrentMessageSessionId(): string {
-  return useMessageContext().sessionId;
 }

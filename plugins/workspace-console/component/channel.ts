@@ -29,6 +29,7 @@ const frame = z.strictObject({
   title: z.string().optional(),
   back: z.boolean().optional(),
   forward: z.boolean().optional(),
+  unreachable: z.boolean().optional(),
 });
 export type Frame = z.infer<typeof frame>;
 
@@ -44,6 +45,8 @@ const channelEvent = z.discriminatedUnion("type", [
       "stale_document",
       "resume_denied",
       "input_denied",
+      "navigation_failed",
+      "navigation_timeout",
       "surface_failed",
     ]),
     message: z.string().min(1),
@@ -151,6 +154,24 @@ type ChannelState = {
   reference?: string;
 };
 
+function browserError(
+  code: Extract<ConsoleEvent, { type: "error" }>["code"],
+  ready: boolean,
+  t: Translate,
+) {
+  if (!ready) return t("chromeUnavailable");
+  switch (code) {
+    case "navigation_failed":
+      return t("pageFailed");
+    case "navigation_timeout":
+      return t("pageDelayed");
+    case "stale_document":
+      return t("pageChanged");
+    default:
+      return t("browserActionFailed");
+  }
+}
+
 function localChannel(value: string): URL {
   const url = new URL(value);
   if (
@@ -193,6 +214,12 @@ export function useConsoleChannel(
   }, [receive, t]);
   useEffect(() => () => active.current?.abort(), [context.signal]);
 
+  const dismissError = useCallback(() => {
+    setState((previous) =>
+      previous?.error ? { ...previous, error: undefined } : previous,
+    );
+  }, [setState]);
+
   const send = useCallback(
     (input: Input): boolean => {
       const socket = connection.current;
@@ -203,9 +230,16 @@ export function useConsoleChannel(
         return false;
       }
       socket.send(JSON.stringify(input));
+      if (
+        input.type === "navigate" ||
+        input.type === "reload" ||
+        input.type === "back" ||
+        input.type === "forward"
+      )
+        dismissError();
       return true;
     },
-    [setState],
+    [dismissError, setState],
   );
 
   const close = () => {
@@ -245,7 +279,6 @@ export function useConsoleChannel(
         if (signal.aborted) return;
         const socket = new WebSocket(localChannel(address.url));
         await new Promise<void>((resolve) => {
-          let sharedDocument: number | undefined;
           let displayedDocument: number | undefined;
           const events = consoleEvents(surface, () => {
             if (!signal.aborted)
@@ -282,14 +315,9 @@ export function useConsoleChannel(
                   if (value.document !== displayedDocument) return;
                   break;
                 case "frame":
-                  displayedDocument = value.document;
-                  if (sharedDocument && sharedDocument !== value.document) {
-                    sharedDocument = undefined;
-                    setState((previous) => ({
-                      ...previous,
-                      phase: "ready",
-                      reference: undefined,
-                    }));
+                  if (displayedDocument !== value.document) {
+                    displayedDocument = value.document;
+                    setState({ phase: "ready" });
                   }
                   break;
                 case "shared":
@@ -301,7 +329,6 @@ export function useConsoleChannel(
                     send({ type: "share", enabled: false });
                     return;
                   }
-                  sharedDocument = value.reference ? value.document : undefined;
                   if (value.reference) {
                     const tool =
                       surface === "terminal"
@@ -341,8 +368,8 @@ export function useConsoleChannel(
                     ...previous,
                     phase: events.ready ? "ready" : "closed",
                     error:
-                      value.code === "stale_document"
-                        ? t("pageChanged")
+                      surface === "browser"
+                        ? browserError(value.code, events.ready, t)
                         : value.message,
                   }));
                   break;
@@ -394,10 +421,6 @@ export function useConsoleChannel(
       .finally(() => {
         if (active.current === attempt) active.current = null;
       });
-  }
-
-  function dismissError() {
-    setState((current) => current && { ...current, error: undefined });
   }
 
   return { state, open, close, send, dismissError };

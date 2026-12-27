@@ -26,9 +26,14 @@ export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
     const to = node.getBoundingClientRect();
     const wider = to.width - from.width;
     const animations: Animation[] = [];
+    let frame: number | undefined;
     if (from.height && (Math.abs(wider) > 1 || Math.abs(to.height - from.height) > 1)) {
-      const { mediumMs, easeOut } = appearance.read().motion;
-      const timing = { duration: mediumMs * scale, easing: `cubic-bezier(${easeOut.join(",")})` };
+      // Resizing moves the surrounding transcript too. Ease into the motion.
+      const timing = {
+        duration: appearance.read().motion.mediumMs * scale,
+        easing: getComputedStyle(node).getPropertyValue("--ease-state").trim(),
+        fill: "backwards" as const,
+      };
       if (Math.abs(wider) > 1) {
         for (const text of node.querySelectorAll("[data-keeps-lines]")) {
           const { width } = getComputedStyle(text);
@@ -47,9 +52,16 @@ export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
           timing,
         ),
       );
+      // A long transcript can spend much of the transition in the same
+      // commit. Hold the old geometry until the first paint is available.
+      frame = requestAnimationFrame(() => {
+        const start = performance.now();
+        for (const animation of animations) animation.startTime = start;
+      });
     }
     return () => {
       observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
       for (const animation of animations) animation.cancel();
     };
   }, [step, appearance, scale]);

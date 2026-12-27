@@ -10,7 +10,12 @@ export const ko = {
 
   new: "새 세션",
   "new.more": "다른 시작 방법",
+  "new.draft": "첫 메시지 이어 쓰기",
   agent: "에이전트",
+  "agent.choose": "에이전트 선택",
+  "agent.missing":
+    "사용할 수 없는 에이전트입니다({{agent}}). 다른 에이전트를 선택하세요.",
+  "agents.failed": "에이전트 목록을 불러오지 못했습니다",
   folder: "폴더",
   "folder.placeholder": "폴더의 전체 경로",
   "folder.required": "작업할 폴더를 선택하세요.",
@@ -20,6 +25,9 @@ export const ko = {
   "find.none": "이 폴더에는 {{agent}} 세션이 없습니다",
   "find.noMore": "세션이 더 없습니다",
   "find.id": "세션 ID",
+  "find.checkId": "이 에이전트와 폴더의 세션 ID를 확인하세요.",
+  "find.checkOrigin":
+    "세션을 열 수 없습니다. 처음 사용한 에이전트와 폴더를 확인하세요.",
   "find.noList":
     "{{agent}}에서는 세션 목록을 볼 수 없습니다. 세션 ID를 입력하세요.",
   "find.noRestore": "{{agent}}에서는 이전 세션을 이어갈 수 없습니다",
@@ -31,6 +39,7 @@ export const ko = {
   "state.running": "실행 중",
   "state.failed": "실패",
   "state.interrupted": "중단됨",
+  "state.draft": "초안",
 
   "part.label": "세션에서 볼 부분",
   "part.talk": "대화",

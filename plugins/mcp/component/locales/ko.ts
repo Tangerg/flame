@@ -71,6 +71,8 @@ export const ko: Record<string, string> = {
   "mcp.form.description": "설명",
   "mcp.form.handshakeMs": "연결 제한 시간(초)",
   "mcp.form.handshakeMs.missing": "초를 입력하세요.",
+  "mcp.form.handshakeMs.invalid":
+    "0초보다 크고 {{max}}초 이하인 값을 소수점 아래 3자리까지 입력하세요.",
   "mcp.form.handshakeMs.decrease": "제한 시간 줄이기",
   "mcp.form.handshakeMs.increase": "제한 시간 늘리기",
   "mcp.test": "연결 테스트",

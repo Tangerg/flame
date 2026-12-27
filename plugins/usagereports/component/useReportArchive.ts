@@ -44,10 +44,9 @@ export function useReportArchive(context: BoundContext, t: Translate) {
   const [opened, setOpened] = useState<Opened>();
   const [removing, setRemoving] = useState<Header>();
   const [problem, setProblem] = useContextState<{
-    title: string;
-    text: string;
-    /** The command may have taken effect. */
-    unknown: boolean;
+    title?: string;
+    text?: string;
+    lookupError?: unknown;
   }>(context);
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
@@ -66,28 +65,33 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     execute: () => Promise<Result>,
     settle: (result: Result) => void,
   ) {
-    setProblem(undefined);
+    if (!unconfirmed) setProblem(undefined);
     setSaid(undefined);
     try {
       const result = await execute();
       if (!context.signal.aborted) settle(result);
     } catch (error) {
+      if (mutationSettlementIsUnknown(error)) {
+        setProblem({ lookupError: error });
+        return;
+      }
       setProblem({
         title: t(failed),
         text:
           error instanceof OperationFailure && error.code === ARCHIVE_CAPACITY
             ? t("capture.full", { max: LIMITS.maxReports })
             : failureText(error, t),
-        unknown: mutationSettlementIsUnknown(error),
       });
     }
   }
   const capture = (execute: () => Promise<Header>) =>
     send("capture.failed", execute, (saved) => {
-      reading.adopt(
-        (reports) =>
-          reports && [saved, ...reports.filter(({ id }) => id !== saved.id)],
-      );
+      if (unconfirmed) reading.reload();
+      else
+        reading.adopt(
+          (reports) =>
+            reports && [saved, ...reports.filter(({ id }) => id !== saved.id)],
+        );
       setSaid(t("said.saved"));
     });
   const remove = (execute: () => Promise<{ id: string }>) =>
@@ -110,12 +114,12 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     reading,
     opened,
     removing,
-    // A result that was unknown here may have been checked elsewhere.
-    problem: problem?.unknown && !unanswered ? undefined : problem,
+    problem,
     said,
     /** No other command can be sent yet. */
     busy: command !== undefined,
-    running: command?.state === "active" ? command.method : undefined,
+    running:
+      command?.state === "active" && !checking ? command.method : undefined,
     /** The last command's result is unknown; it has to be checked before the next. */
     unanswered,
     checking,
@@ -140,7 +144,7 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     confirmRemoval: ({ id }: Header) =>
       void remove(() => operations.command(METHODS.delete, { id })),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       setChecking(true);
       await (unconfirmed.method === METHODS.capture
         ? capture(() => unconfirmed.recover())

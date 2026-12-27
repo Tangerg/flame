@@ -39,6 +39,13 @@ export const fr: Record<string, string> = {
   backToChanges: "Revenir aux modifications",
   start: "Démarrer une session",
   sessionFailed: "La session n’a pas pu être ouverte.",
+  sessionUnread: "Impossible de charger la session",
+  sessionChanged:
+    "Une session a démarré dans cet arbre de travail. Actualisez pour la voir.",
+  choose: "Choisir une session de cet arbre de travail",
+  searchSessions: "Rechercher une session dans cet arbre de travail…",
+  emptySearch: "Aucune session correspondante",
+  pinned: "Épinglée",
   changes: "Modifications",
   destination:
     "Elles seront indexées dans {{repository}}, sur la branche {{branch}}.",
@@ -81,5 +88,7 @@ export const fr: Record<string, string> = {
     "L’arbre de travail est encore utilisé ou contient des modifications locales. Vérifiez les sessions et les fichiers avant de réessayer.",
   releaseMoved:
     "Cet arbre de travail a ses propres commits, ou son dossier a été déplacé. Gardez ce dont vous avez besoin, puis supprimez-le avec Git.",
+  releaseChanged:
+    "Cet arbre de travail a changé. Vérifiez-le avant de le libérer.",
   failed: "L’opération sur l’arbre de travail a échoué.",
 };

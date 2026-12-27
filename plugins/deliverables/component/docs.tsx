@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import { Button, isImeKey, Metadata, PanelSection } from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
 import {
   documentLayoutSchema,
   type BlockView,
@@ -12,9 +11,6 @@ import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
   CopyLink,
-  DraftToolbar,
-  Reconcile,
-  RevisionNotices,
   selectionPreamble,
   useFocus,
   useHandoff,
@@ -26,16 +22,17 @@ import {
   blockText,
   insert,
   mergeSuggestion,
+  numberedParagraphs,
   preview,
   reconcile,
   styleOf,
-  withCurrent,
   type DocItem,
   type DocOperation,
 } from "./docs-draft";
 import { InsertedBlock, SavedBlock, type Selection } from "./docs-blocks";
 import { BlockChanges, RevisionChanges, blockTitle } from "./changes";
 import { Comments } from "./comments";
+import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
 import { editableTarget } from "./slides-inspector";
 
@@ -64,70 +61,49 @@ function blockReference(
   };
 }
 
-export function describeDocOperation(operation: DocOperation, t: Translate) {
-  switch (operation.type) {
-    case "replaceText":
-      return t("docs.op.replaceText", { text: operation.text.slice(0, 60) });
-    case "insertParagraph":
-      return t("docs.op.insertParagraph", {
-        text: operation.text.slice(0, 60),
-      });
-    case "setParagraphStyle":
-      return t("docs.op.setParagraphStyle", {
-        style: t(`docs.style.${operation.style}`),
-      });
-    case "deleteBlock":
-      return t("docs.op.deleteBlock");
-  }
-}
-
-function DocReconcile({
-  head,
-  layout,
-  draft,
-  onRebase,
-  onDiscard,
-  t,
-}: {
-  head: string;
-  layout: DocumentLayout;
-  draft: Draft<DocOperation>;
-  onRebase(draft: Draft<DocOperation>): void;
-  onDiscard(): void;
-  t: Translate;
-}) {
-  const results = useMemo(
-    () => reconcile(layout, draft.operations),
-    [layout, draft.operations],
-  );
-  const describe = (operation: DocOperation) =>
-    describeDocOperation(operation, t);
-  return (
-    <Reconcile
-      results={results}
-      head={head}
-      describe={describe}
-      mine={(operation) =>
-        operation.type === "replaceText" ? operation.text : describe(operation)
-      }
-      theirs={(result) =>
-        typeof result.current === "string"
-          ? result.current
-          : (result.current as { text: string }).text
-      }
-      withCurrent={withCurrent}
-      onRebase={onRebase}
-      onDiscard={onDiscard}
-      t={t}
-    />
-  );
-}
-
 // A block is named by its text, or by its kind when it has none.
 function blockLabel(block: BlockView, t: Translate): string {
   const text = blockText(block);
   if (!text) return blockTitle(block, t);
   return text.length > 40 ? `“${text.slice(0, 40)}…”` : `“${text}”`;
+}
+
+function docSuggestion(
+  operation: DocOperation,
+  { blocks }: DocumentLayout,
+  t: Translate,
+) {
+  if (operation.type === "insertParagraph") {
+    const previous = blocks.find((block) => block.id === operation.after);
+    const title = previous
+      ? t("suggestions.insertAfter", { block: blockLabel(previous, t) })
+      : t("docs.insertStart");
+    const style = operation.style && t(`docs.style.${operation.style}`);
+    return {
+      title: style ? title + " · " + style : title,
+      original: "",
+      revised: [operation.text, operation.url].filter(Boolean).join("\n"),
+    };
+  }
+  if (operation.type === "replaceText") {
+    let title = t("docs.text");
+    for (const [block, number] of numberedParagraphs(blocks)) {
+      if (block.runs.some((run) => run.id === operation.id)) {
+        title = t("docs.paragraph", { number });
+        break;
+      }
+    }
+    return { title, original: operation.expect, revised: operation.text };
+  }
+  const block = blocks.find((entry) => entry.id === operation.id);
+  const text = block ? blockText(block) : "";
+  if (operation.type === "deleteBlock")
+    return { title: t("docs.op.deleteBlock"), original: text, revised: "" };
+  return {
+    title: text || t("docs.style"),
+    original: block ? blockTitle(block, t) : "",
+    revised: t(`docs.style.${operation.style}`),
+  };
 }
 
 function blockComment(
@@ -209,9 +185,15 @@ export function DocumentStudio({
   };
   const locate = (id: string) => {
     select({ source: "saved", id });
-    body.current
-      ?.querySelector(`[data-block="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({ block: "center" });
+    const list = body.current;
+    const block = list?.querySelector<HTMLElement>(
+      `[data-block="${CSS.escape(id)}"]`,
+    );
+    if (list && list.ownerDocument.activeElement === list)
+      block
+        ?.querySelector<HTMLElement>('[role="button"]')
+        ?.focus({ preventScroll: true });
+    block?.scrollIntoView({ block: "center" });
   };
   useFocus(link, layout && live.viewed, locate);
   const isSelected = (item: DocItem) => {
@@ -223,27 +205,41 @@ export function DocumentStudio({
 
   return (
     <PanelSection aria-label={t("docs.title")}>
-      <RevisionNotices
+      <DraftReview
         t={t}
         live={live}
-        reconcile={(_base, current) =>
-          draft && (
-            <DocReconcile
-              head={live.head}
-              layout={current}
-              draft={draft}
-              onRebase={live.setDraft}
-              onDiscard={() => live.setDraft(undefined)}
-              t={t}
-            />
-          )
-        }
+        editor={body}
+        reconcile={reconcile}
+        describe={(operation, base) => {
+          const change = docSuggestion(operation, base, t);
+          if (operation.type === "replaceText") return change;
+          const id =
+            operation.type === "insertParagraph"
+              ? operation.after
+              : operation.id;
+          const block = base.blocks.find((entry) => entry.id === id);
+          if (!block) return change;
+          const text = blockText(block);
+          if (operation.type === "deleteBlock")
+            return {
+              ...change,
+              title: change.title + " · " + blockLabel(block, t),
+              revised: t("docs.deleted"),
+            };
+          return {
+            ...change,
+            original:
+              operation.type === "insertParagraph"
+                ? text
+                : [change.original, text].join("\n"),
+          };
+        }}
       />
       <Suggestions
         state={state}
         live={live}
         merge={mergeSuggestion}
-        describe={(operation) => describeDocOperation(operation, t)}
+        describe={(operation, base) => docSuggestion(operation, base, t)}
         dateTime={dateTime}
         t={t}
       />
@@ -255,10 +251,10 @@ export function DocumentStudio({
       {layout && (
         <Comments
           state={state}
+          editor={body}
           document={live.document}
           selection={blockComment(layout, current?.target, t)}
           describe={(object) => describeBlock(layout, object, t)}
-          handoff={handoff}
           dateTime={dateTime}
           t={t}
         />
@@ -278,25 +274,25 @@ export function DocumentStudio({
             }
           }}
         >
-          <Button
-            disabled={!live.editable}
-            onClick={() => insertAfter(undefined)}
-            variant="ghost"
-          >
-            {t("docs.insertStart")}
-          </Button>
+          {live.viewed === live.head && (
+            <Button
+              disabled={!live.editable}
+              onClick={() => insertAfter(undefined)}
+              variant="ghost"
+            >
+              {t("docs.insertStart")}
+            </Button>
+          )}
           <div
             ref={body}
+            tabIndex={-1}
             role="list"
             aria-label={t("docs.body")}
             style={{
               display: "grid",
               gap: 4,
-              padding: "16px 12px",
+              paddingInlineStart: "1em",
               marginBlockStart: 8,
-              border: `1px solid ${token.surface.border}`,
-              borderRadius: token.radius.sm,
-              background: token.surface.surfaceSecondary,
             }}
           >
             {items.map((item) =>
@@ -338,7 +334,7 @@ export function DocumentStudio({
               ),
             )}
           </div>
-          <Metadata>{t("docs.keyboard")}</Metadata>
+          {current?.editing && <Metadata>{t("docs.keyboard")}</Metadata>}
           {live.dirty && <Metadata>{t("handoff.unsaved")}</Metadata>}
           {handoff.status}
           <CopyLink
@@ -351,18 +347,6 @@ export function DocumentStudio({
             t={t}
           />
         </div>
-      )}
-      {live.editedDraft && (
-        <DraftToolbar
-          t={t}
-          draft={live.editedDraft}
-          saving={live.saving}
-          dirty={live.dirty}
-          editable={live.editable}
-          onUndo={live.undo}
-          onDiscard={() => live.setDraft(undefined)}
-          onSave={() => void live.save()}
-        />
       )}
     </PanelSection>
   );

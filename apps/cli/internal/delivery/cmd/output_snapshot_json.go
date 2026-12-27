@@ -124,7 +124,7 @@ func encodeSession(session conversation.Session) sessionFrame {
 		},
 		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt, LastActivityAt: session.LastActivityAt,
 		DefaultsVersion: session.Defaults.Version, DefaultMaxModelCalls: session.Defaults.MaxModelCalls,
-		PreferencesVersion: session.Preferences.Version, Favorite: session.Favorite, Version: session.Version,
+		PreferencesVersion: session.Preferences.Version, Favorite: session.Preferences.Favorite, Version: session.Version,
 		Unresolved: session.Current.Unresolved,
 	}
 }

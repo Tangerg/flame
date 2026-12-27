@@ -25,6 +25,8 @@ import {
   type UninstallPluginRequest,
   type CommandLookup,
   type GetBackgroundRequest,
+  type UpdateProjectRequest,
+  type UpdateSessionRequest,
   type GetCommandRequest,
   type Receipt,
   type GetModelRoleRequest,
@@ -45,12 +47,14 @@ import {
   type ListRunsRequest,
   type SessionCard,
   type SessionInfo,
+  type CreateSessionRequest,
   type GetSessionRequest,
   type GetItemRequest,
   type GetRunRequest,
   type RunDetail,
   type GetModelCallRequest,
   type ListTrajectoryRequest,
+  type FeedbackRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
   type Source,
@@ -59,6 +63,9 @@ import {
   type UsageReportRequest,
   type CreateTaskRequest,
   type HandoffRequest,
+  type HistoryPreview,
+  type HistoryProposal,
+  type Confirmation,
   type ListSessionsRequest,
   type ListTasksRequest,
   type ListWorkspacesRequest,
@@ -92,14 +99,16 @@ import approvalSample from "@flame/runtime-client/testing/samples/method.policy.
 import { visualAnswer, visualCalls, visualRunTotals, visualTrajectory } from "./trajectorySnapshot";
 import { VisualBackground, type VisualBackgroundState } from "./backgroundArchive";
 import { VisualHooks, type VisualHookState } from "./hookArchive";
+import { visualFeedback } from "./feedbackArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
+import type { VisualShellSessions } from "./installVisualShellFixture";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
 import { visualWorkInbox } from "./workInboxSnapshot";
 import { VisualDocuments, type VisualDocumentState } from "./documentArchive";
 import { VisualResearch, type VisualResearchState } from "./researchArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
-import { visualCheckout, VisualWorktrees } from "./worktreeSnapshot";
+import { visualCheckout, VisualWorktrees, type VisualWorktreeState } from "./worktreeSnapshot";
 import {
   VISUAL_FOLLOWED_SESSION,
   VisualFileWatch,
@@ -209,6 +218,8 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     );
     return {
       items: [...ids].map((id) => {
+        const source = worktrees?.workspace(id);
+        if (source) return source;
         const path = id.slice("workspace-".length);
         return {
           id,
@@ -224,7 +235,6 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     };
   },
   "workspaces.checkout": (params) => visualCheckout((params as WorkspaceRequest).workspaceId),
-  "projects.list": () => ({ items: VISUAL_PROJECTS }),
   "shells.list": () => ({ items: [] }),
   "requests.list": (_, { snapshot }) => ({ items: snapshot.requests ?? [] }),
   "tasks.list": (params, facts) => recordedWorktrees(facts).list(params as ListTasksRequest),
@@ -234,9 +244,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "tasks.release": (params, facts) => recordedWorktrees(facts).release(params as TaskKey),
   "sessions.list": (params, { sessionCatalog, worktrees }) => {
     const { workspaceId } = (params ?? {}) as ListSessionsRequest;
-    return {
-      items: workspaceId && worktrees ? worktrees.sessions(workspaceId) : sessionCatalog,
-    };
+    if (!workspaceId) return { items: sessionCatalog };
+    if (worktrees?.workspace(workspaceId)?.kind === "task")
+      return worktrees.sessions(params as ListSessionsRequest);
+    return { items: sessionCatalog.filter(({ session }) => session.workspaceId === workspaceId) };
   },
   "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
     const id = (params as GetSessionRequest).sessionId;
@@ -257,7 +268,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
             isolated: false,
           },
           activity: root.status === "finished" ? "idle" : root.status,
-          favorite: false,
+          preferences: { version: "visual-preference-" + id, favorite: false },
           openRequests: snapshot.requests?.length ?? 0,
           hasFailedChild: false,
         } satisfies SessionCard));
@@ -277,7 +288,6 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
           session.activity === "idle" ? { condition: "visual-start" } : { reason: "session_busy" },
         unresolved: unresolvedEffects(snapshot.items),
       },
-      preferences: { version: "visual-preference-" + id, favorite: session.favorite },
       defaults: { version: "visual-defaults-" + id },
     } satisfies SessionInfo;
   },
@@ -441,6 +451,8 @@ export function createVisualRuntimeTransport(
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>,
   configuration: {
     failUsageRefresh?: boolean;
+    interruptTrajectory?: boolean;
+    feedback?: string;
     modelFacts?: VisualModelFacts;
     providers?: VisualProviderState;
     tools?: VisualToolState;
@@ -450,14 +462,15 @@ export function createVisualRuntimeTransport(
     plugins?: { state?: VisualPluginState };
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
-    sessionCatalog?: readonly SessionCard[];
-    worktrees?: boolean;
+    shell?: VisualShellSessions;
+    fork?: string | null;
+    worktrees?: VisualWorktreeState;
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
     nativeSessions?: VisualNativeSessionState;
-    workInbox?: boolean;
+    workInbox?: "ready" | "interrupted";
     research?: VisualResearchState;
     documents?: VisualDocumentState;
     consoleUnavailable?: string;
@@ -465,15 +478,23 @@ export function createVisualRuntimeTransport(
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
-  const unanswered = new Map<string, CommandLookup>();
+  const projects = new Map(VISUAL_PROJECTS.map((project) => [project.id, project]));
+  const unanswered = new Map<
+    string,
+    { result: CommandLookup; beforeResult?: VisualLostReply["beforeResult"] }
+  >();
   const watches = new Map<
     TransportRequest["id"],
     { topics: WatchRuntimeRequest["topics"]; signal?: AbortSignal }
   >();
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
+  let interruptTrajectory = configuration.interruptTrajectory;
+  const feedback = configuration.feedback && visualFeedback(snapshot, configuration.feedback);
   const publish = (
     name:
       | "workspace"
+      | "sessions"
+      | "projects"
       | "contribution"
       | "tasks"
       | "skills"
@@ -511,8 +532,13 @@ export function createVisualRuntimeTransport(
   };
   const approval = structuredClone(approvalSample) as Policy;
   const worktrees = configuration.worktrees
-    ? new VisualWorktrees(() => publish("tasks"))
+    ? new VisualWorktrees(() => publish("tasks"), configuration.worktrees)
     : undefined;
+  let forkScenario = configuration.fork;
+  if (forkScenario && worktrees)
+    configuration.shell?.includeWorktrees(worktrees, forkScenario === "labels");
+  let forkReview: HistoryPreview | undefined;
+  let listedTrees = false;
   const fileWatch =
     configuration.fileWatch &&
     new VisualFileWatch(configuration.fileWatch, () =>
@@ -530,7 +556,9 @@ export function createVisualRuntimeTransport(
   const nativeSessions = new VisualNativeSessions(configuration.nativeSessions, () =>
     publish("contribution", VISUAL_NATIVE_SESSIONS_BINDING),
   );
-  const inbox = configuration.workInbox ? visualWorkInbox(snapshot) : undefined;
+  const inbox = configuration.workInbox
+    ? visualWorkInbox(snapshot, configuration.workInbox, () => publish("sessions"))
+    : undefined;
   const research = new VisualResearch(configuration.research, () =>
     publish("contribution", VISUAL_RESEARCH_BINDING),
   );
@@ -564,12 +592,32 @@ export function createVisualRuntimeTransport(
         },
       },
     ],
-    [VISUAL_DOCUMENTS_BINDING.installationId, new VisualDocuments(configuration.documents)],
+    [
+      VISUAL_DOCUMENTS_BINDING.installationId,
+      new VisualDocuments(configuration.documents, () =>
+        publish("contribution", VISUAL_DOCUMENTS_BINDING),
+      ),
+    ],
     [VISUAL_RESEARCH_BINDING.installationId, research],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
   const answer = async (request: TransportRequest, signal?: AbortSignal): Promise<unknown> => {
+    if (feedback && request.method === "trajectory.list")
+      return feedback.read(request.params as ListTrajectoryRequest);
+    if (feedback && request.method === "feedback.record")
+      return feedback.record(request.params as FeedbackRequest);
+    if (
+      configuration.interruptTrajectory &&
+      request.method === "trajectory.list" &&
+      (request.params as ListTrajectoryRequest).cursor
+    ) {
+      if (interruptTrajectory) {
+        interruptTrajectory = false;
+        throw new VisualRefusal("unavailable", "The next trajectory page is unavailable.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
     if (
       refuseSevenDayRead &&
       request.method === "usage.report" &&
@@ -579,9 +627,79 @@ export function createVisualRuntimeTransport(
       refuseSevenDayRead = false;
       throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
     }
+    if (worktrees) {
+      if (request.method === "sessions.create") {
+        const { workspaceId } = request.params as CreateSessionRequest;
+        const card = worktrees.startSession(workspaceId, "");
+        return worktrees.reply({
+          card,
+          annotationCount: "0",
+          defaults: { version: "visual-defaults-" + card.session.id },
+          current: {
+            policy: visualMode(approval),
+            start: { condition: "visual-start" },
+            unresolved: [],
+          },
+        } satisfies SessionInfo);
+      }
+      if (request.method === "history.preview") {
+        const proposal = request.params as HistoryProposal;
+        if (proposal.kind !== "fork") throw new Error("Only session forks have a recorded preview");
+        if (forkScenario === "unread") {
+          forkScenario = undefined;
+          throw new VisualRefusal("unavailable", "Preview unavailable");
+        }
+        forkReview = worktrees.previewFork(proposal, snapshot.runs.length);
+        return forkReview;
+      }
+      if (configuration.shell && request.method === "history.fork") {
+        const { preview } = request.params as Confirmation;
+        if (!forkReview || preview.id !== forkReview.preview.id || forkScenario === "expired") {
+          forkScenario = undefined;
+          throw new VisualRefusal("preview_expired", "Preview expired", true);
+        }
+        const copy = configuration.shell.fork(forkReview, worktrees);
+        if (forkScenario === "lost") {
+          forkScenario = undefined;
+          throw new VisualLostReply(copy);
+        }
+        return copy;
+      }
+      if (request.method === "tasks.list") {
+        if (forkScenario === "empty") return { items: [], sources: [] };
+        if (listedTrees && forkScenario === "moved") {
+          worktrees.move();
+          forkScenario = undefined;
+        }
+        listedTrees = true;
+      }
+    }
+    if (configuration.shell && request.method === "sessions.update") {
+      return configuration.shell.update(request.params as UpdateSessionRequest);
+    }
+    if (request.method === "sessions.get")
+      configuration.shell?.beforeRead((request.params as GetSessionRequest).sessionId);
+    if (request.method === "projects.list") return { items: [...projects.values()] };
+    if (request.method === "projects.update") {
+      const { projectId, version, ...changes } = request.params as UpdateProjectRequest;
+      const project = projects.get(projectId);
+      if (!project) throw new VisualRefusal("not_found", "Project not found", true);
+      if (project.version !== version)
+        throw new VisualRefusal("version_conflict", "The project changed since it was read.", true);
+      const updated = {
+        ...project,
+        ...changes,
+        version: String(Number(version) + 1),
+        updatedAt: new Date().toISOString(),
+      };
+      projects.set(projectId, updated);
+      publish("projects");
+      return updated;
+    }
     if (request.method === "commands.get") {
       const { key } = request.params as GetCommandRequest;
-      return unanswered.get(key) ?? { key, state: "absent" };
+      const reply = unanswered.get(key);
+      return (await reply?.beforeResult?.(key)) ?? reply?.result ?? { key, state: "absent" };
     }
     if (request.method === "plugins.call") {
       const call = request.params as CallPluginRequest;
@@ -589,10 +707,13 @@ export function createVisualRuntimeTransport(
       if (!backend) throw new Error(`Visual plugin has no response for "${call.operation}"`);
       return { output: await backend.call(call) };
     }
+    if (inbox && request.method === "sessions.list")
+      return inbox.page(request.params as ListSessionsRequest);
+    if (inbox && request.method === "requests.list") return inbox.requests();
     if (inbox && request.method === "runs.list") {
       const { rootRunId } = request.params as ListRunsRequest;
       if (!rootRunId) throw new Error("The inbox records only individual run reads");
-      return { items: inbox.runs.filter((run) => run.id === rootRunId) };
+      return inbox.run(rootRunId);
     }
     if (fileWatch && request.method === "runs.list") {
       const { sessionId } = request.params as ListRunsRequest;
@@ -614,7 +735,7 @@ export function createVisualRuntimeTransport(
         plugins,
         skills,
         sessionCatalog:
-          configuration.sessionCatalog ??
+          configuration.shell?.catalog ??
           inbox?.sessions ??
           (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
         worktrees,
@@ -628,7 +749,8 @@ export function createVisualRuntimeTransport(
       stage: transport.content.stage,
       read: async (content, signal, scope) =>
         visualAnswer(snapshot, content) ??
-        (worktrees ? worktrees.patch(content) : transport.content.read(content, signal, scope)),
+        worktrees?.patch(content) ??
+        transport.content.read(content, signal, scope),
     },
     recv: transport.recv,
     close() {
@@ -642,12 +764,13 @@ export function createVisualRuntimeTransport(
       signal?.throwIfAborted();
       let result: unknown;
       try {
-        const kept = options?.command && unanswered.get(options.command.key)?.decision;
+        const kept = options?.command && unanswered.get(options.command.key)?.result.decision;
         result = kept ? kept.value : await answer(request, signal);
       } catch (error) {
         if (error instanceof VisualLostReply && options?.command) {
           const { key } = options.command;
-          const { source, operation } = request.params as Partial<CallPluginRequest>;
+          const { source, operation } =
+            request.method === "plugins.call" ? (request.params as CallPluginRequest) : {};
           const receipt: Receipt = {
             scope: capabilities.scope,
             key,
@@ -659,16 +782,19 @@ export function createVisualRuntimeTransport(
             operation,
           };
           unanswered.set(key, {
-            key,
-            state: "accepted",
-            receipt,
-            ...(error.value === undefined
-              ? { outcome: "unconfirmed", body: { state: "redacted", refs: [] } }
-              : {
-                  outcome: "done",
-                  body: { state: "included", refs: [] },
-                  decision: { state: "done", receipt, value: error.value },
-                }),
+            beforeResult: error.beforeResult,
+            result: {
+              key,
+              state: "accepted",
+              receipt,
+              ...(error.value === undefined
+                ? { outcome: "unconfirmed", body: { state: "redacted", refs: [] } }
+                : {
+                    outcome: "done",
+                    body: { state: "included", refs: [] },
+                    decision: { state: "done", receipt, value: error.value },
+                  }),
+            },
           });
           error = new VisualRefusal("internal", error.message);
         }

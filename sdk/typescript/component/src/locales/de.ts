@@ -10,10 +10,28 @@ export const de: Record<string, string> = {
   "common.loading": "Wird geladen…",
   "common.outOfDate":
     "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
+  "common.kept.read":
+    "Die Entwürfe auf diesem Gerät lassen sich nicht lesen. Versuche es vor dem Bearbeiten erneut.",
+  "common.kept.write":
+    "Die Änderungen bleiben nur in dieser Ansicht erhalten. Versuche es vor dem Schließen erneut.",
+  "common.kept.clear":
+    "Die lokale Kopie konnte nicht entfernt werden. Sie kann beim nächsten Öffnen wieder erscheinen.",
+  "common.kept.changed":
+    "Auf diesem Gerät ist eine andere Fassung gespeichert. Beim Schließen dieser Ansicht gehen die Änderungen hier verloren.",
   "common.failed": "Der Vorgang konnte nicht abgeschlossen werden.",
-  "common.commandUnknown":
-    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
+  "common.commandUnknown": "Prüfen Sie zuerst das Ergebnis der letzten Aktion.",
+  "common.checkFailed": "Das Ergebnis konnte nicht geprüft werden.",
+  "common.resultMissing": "Zur letzten Aktion wurde kein Eintrag gefunden.",
+  "common.stillWorking": "Die letzte Aktion läuft noch.",
+  "common.resultExpired": "Das Ergebnis der letzten Aktion ist abgelaufen.",
+  "common.resultUnavailable":
+    "Das Ergebnis der letzten Aktion konnte noch nicht bestätigt werden.",
   "common.checkResult": "Ergebnis prüfen",
+  "common.keepMine": "Meine Änderung behalten",
+  "common.keepCurrent": "Aktuelle Version behalten",
+  "common.confirmChanged":
+    "Der Eintrag wurde geändert. Gehen Sie zurück und prüfen Sie ihn erneut.",
+  "common.confirmRemoved": "Dieser Eintrag ist nicht mehr vorhanden.",
   "common.search": "Suchen",
   "common.noMatches": "Keine Treffer",
   "common.clearSearch": "Suche löschen",
@@ -21,6 +39,7 @@ export const de: Record<string, string> = {
   "common.filtersActive": "Filter · {{n}} aktiv",
   "common.clearFilters": "Filter zurücksetzen",
   "common.chooseFile": "Datei auswählen…",
+  "common.integerRange": "Gib eine ganze Zahl von {{min}} bis {{max}} ein.",
   "common.removeFile": "Datei entfernen",
   "common.page": "Seite {{page}}",
   "common.previousPage": "Vorherige Seite",

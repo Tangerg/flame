@@ -6,6 +6,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func registerRunUnions(s *Shapes) {
@@ -32,6 +34,9 @@ func registerRunUnions(s *Shapes) {
 }
 
 func registerRunValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Run](), Constraints: []FieldConstraint{
+		{Field: "openingKeyDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
+	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartTarget](), Constraints: slices.Concat(
 		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"), []FieldConstraint{{Field: "condition", Kind: ConstraintNonEmpty}},
 	)})

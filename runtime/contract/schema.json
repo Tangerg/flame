@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.37d4ee13e253c8f13d7e39bac0cd9f2abae9b4c6fb396e4d4ca17c1cc447fc4a",
+  "protocolVersion": "flame.rpc.2c7d8c6e9ecb69f396845b2a3a3293374612acf4d29b74e0d5b5dee8b41be1ea",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -4694,6 +4694,10 @@
         "sessionId": {
           "type": "string",
           "minLength": 1
+        },
+        "sourceVersion": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -4738,7 +4742,8 @@
           "then": {
             "properties": {
               "destination": false,
-              "newTask": false
+              "newTask": false,
+              "sourceVersion": false
             },
             "required": [
               "scope"
@@ -12738,6 +12743,10 @@
         "openingItemId": {
           "type": "string"
         },
+        "openingKeyDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "outcome": {
           "$ref": "#/$defs/Outcome"
         },
@@ -13459,9 +13468,6 @@
         "activity": {
           "$ref": "#/$defs/SessionStatus"
         },
-        "favorite": {
-          "type": "boolean"
-        },
         "hasFailedChild": {
           "type": "boolean"
         },
@@ -13474,6 +13480,9 @@
         "openRequests": {
           "type": "integer"
         },
+        "preferences": {
+          "$ref": "#/$defs/Preferences"
+        },
         "session": {
           "$ref": "#/$defs/Session"
         }
@@ -13481,9 +13490,9 @@
       "unevaluatedProperties": false,
       "required": [
         "activity",
-        "favorite",
         "hasFailedChild",
         "openRequests",
+        "preferences",
         "session"
       ]
     },
@@ -13559,9 +13568,6 @@
         },
         "defaults": {
           "$ref": "#/$defs/SessionDefaults"
-        },
-        "preferences": {
-          "$ref": "#/$defs/Preferences"
         }
       },
       "unevaluatedProperties": false,
@@ -13569,8 +13575,7 @@
         "annotationCount",
         "card",
         "current",
-        "defaults",
-        "preferences"
+        "defaults"
       ]
     },
     "SessionKey": {

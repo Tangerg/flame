@@ -47,8 +47,6 @@ type transcriptView struct {
 	media           *transcriptMedia
 	// endOffset counts rows past the bottom edge. Negative values are empty rows.
 	endOffset int
-	// echoed reports a prompt on the page that is not a Run yet.
-	echoed bool
 }
 
 const (

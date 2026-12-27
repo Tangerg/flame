@@ -1,23 +1,22 @@
 import {
-  applySessionChange,
   asSessionId,
   createMutationSettler,
   isErrorType,
-  mutationSettlementIsUnknown,
-  RpcError,
-  RpcTransportError,
   type FlameClient,
   type SessionView,
   readTaskCatalog,
 } from "@flame/runtime-client";
 import {
   type AgentRuntimeGateway,
+  type SessionForkReview,
+  type SessionForkProposal,
   type PendingHistoryAction,
   type RecoveredOpening,
   type AgentOpeningCommand,
-  type AgentSteerInput,
+  type RecordedRunCommand,
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
+import type { HistoryPreview } from "@flame/runtime-client/wire";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { pendingInput, stageInput, openingDraft, RecordedContents } from "./runtimeContent";
 import {
@@ -79,10 +78,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
 
   async setFavorite(input: Parameters<AgentRuntimeGateway["setFavorite"]>[0]) {
-    const client = this.runtimeClient();
-    const { preferences } = await client.sessions.get(asSessionId(input.sessionId));
-    if (preferences.favorite !== input.favorite)
-      await client.sessions.setFavorite({ ...input, version: preferences.version });
+    await this.runtimeClient().sessions.setFavorite(input);
   }
 
   async acknowledgeEffects(input: Parameters<AgentRuntimeGateway["acknowledgeEffects"]>[0]) {
@@ -92,41 +88,19 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     );
   }
 
-  async #previewFork(
-    sessionId: string,
-    fromRunId?: string,
-    newTask = false,
-    expectedWorkspaceId?: string,
+  async previewSessionFork(
+    proposal: SessionForkProposal,
     signal?: AbortSignal,
-  ) {
+  ): Promise<SessionForkReview> {
     const client = this.runtimeClient();
-    const {
-      card: { session },
-    } = await client.sessions.get(asSessionId(sessionId), signal);
-    const { workspaceId, projectId, isolated, historyId } = session;
-    if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
-      throw new Error("the session workspace has changed");
-    return client.history.preview(
-      {
-        sessionId,
-        historyId,
-        kind: "fork",
-        boundary: fromRunId ? { position: "through", runId: fromRunId } : { position: "latest" },
-        destination: { workspaceId, projectId, isolated },
-        newTask,
-      },
-      signal,
-    );
-  }
-  async previewSessionFork(sessionId: string, signal?: AbortSignal) {
-    const client = this.runtimeClient();
-    const review = await this.#previewFork(sessionId, undefined, true, undefined, signal);
+    const review = await client.history.preview(proposal, signal);
+    if (!proposal.newTask) return { kind: "shared", review };
     const destination = review.worktree?.plannedRoot?.hostPath;
     if (!destination || !review.worktree) throw new Error("missing checkout review");
     const patch = new TextDecoder("utf-8", { fatal: true }).decode(
       await client.content.read(review.worktree.patch, signal),
     );
-    return { review, destination, patch };
+    return { kind: "new", review, destination, patch };
   }
 
   async listAvailableTaskWorktrees(workspaceId: string, signal?: AbortSignal) {
@@ -139,42 +113,23 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     );
   }
 
-  async forkSession(input: Parameters<AgentRuntimeGateway["forkSession"]>[0]) {
+  async forkSession(review: HistoryPreview) {
     const client = this.runtimeClient();
-    const review =
-      input.review ??
-      (await this.#previewFork(input.sessionId, input.fromRunId, false, input.expectedWorkspaceId));
-    if (
-      review.proposal.kind !== "fork" ||
-      review.proposal.sessionId !== input.sessionId ||
-      (input.expectedWorkspaceId &&
-        review.proposal.destination?.workspaceId !== input.expectedWorkspaceId) ||
-      review.proposal.boundary.runId !== input.fromRunId
-    )
-      throw new Error("the fork review belongs to another session");
     const fork = await this.#sessionMutations.settle((signal) =>
       client.history.fork(review, signal),
     );
     return fork.session.id;
   }
 
-  async loadSessionSnapshot(sessionId: string, signal?: AbortSignal, baseline?: SessionView) {
+  async loadSessionMaterial(sessionId: string, signal?: AbortSignal, baseline?: SessionView) {
     const client = this.runtimeClient();
     const commandOwner = this.commands.current();
     const sid = asSessionId(sessionId);
     try {
-      // Observe receipts before reading, so that the view has what they name.
+      // A bound Session learns of a Run through its watch, even if the receipt arrives first.
       const commands = await client.runs.recoverCommands(signal, sessionId);
       signal?.throwIfAborted();
-      let observed = baseline;
-      if (!observed || commands.length) {
-        const newest = await client.sessions.snapshot({ sessionId: sid }, signal);
-        const { historyId } = newest.info.card.session;
-        observed =
-          observed?.info.card.session.historyId === historyId
-            ? applySessionChange(observed, { ...newest, ...newest.items })
-            : newest;
-      }
+      const observed = baseline ?? (await client.sessions.snapshot({ sessionId: sid }, signal));
       const material = await runtimeSessionMaterial(
         client,
         this.sharedMaterial,
@@ -183,35 +138,30 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         signal,
       );
       const unresolvedOpenings: AgentOpeningCommand[] = [];
-      const retiredSteers: AgentSteerInput[] = [];
-      const recordedSteers: NonNullable<typeof material.recordedSteers> = [];
       const unresolvedSteers: AgentUnresolvedSteer[] = [];
-      const acknowledge: Array<() => void> = [];
+      const recorded: RecordedRunCommand[] = [];
       for (const command of commands) {
-        const { observation } = command;
+        const { observation, idempotencyKey, operation } = command;
         if (observation.type === "recorded") {
-          acknowledge.push(observation.acknowledge);
-          const recorded = (type: string) =>
-            observation.receipt.refs.find((ref) => ref.type === type)?.id;
-          const { idempotencyKey } = command;
-          const userItemId = recorded("Item");
-          if (command.operation === "steer") {
-            if (!userItemId) throw new Error("steer receipt omitted the input item");
-            const { rootRunId: runId, input } = command.params;
-            if (observation.expired)
-              retiredSteers.push({ runId, userItemId, input: pendingInput(input) });
-            else recordedSteers.push({ idempotencyKey, userItemId });
+          const { admission, acknowledge } = observation;
+          if (operation === "steer") {
+            recorded.push({
+              operation,
+              idempotencyKey,
+              admission,
+              input: pendingInput(command.params.input),
+              acknowledge,
+            });
           } else {
-            const runId = recorded("Run");
-            if (!runId) throw new Error("opening receipt omitted its Run");
-            acknowledge.push(() =>
-              this.runOpenings.accepted(idempotencyKey, {
-                status: "accepted",
-                sessionId,
-                runId,
-                userItemId,
-              }),
-            );
+            recorded.push({
+              operation,
+              idempotencyKey,
+              admission,
+              acknowledge: () => {
+                this.runOpenings.settle(idempotencyKey, admission);
+                acknowledge();
+              },
+            });
           }
         } else if (command.operation === "steer") {
           if (observation.type === "unknown")
@@ -225,15 +175,8 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
           );
         }
       }
-      material.retiredSteers = retiredSteers;
-      material.recordedSteers = recordedSteers;
-      material.unresolvedSteers = unresolvedSteers;
-      material.unresolvedOpenings = unresolvedOpenings;
-      if (acknowledge.length)
-        material.acknowledgeRecoveredCommands = () => {
-          for (const command of acknowledge) command();
-        };
-      return material;
+      const publishedOpenings = await this.runOpenings.publishedItems(observed, unresolvedOpenings);
+      return { ...material, recorded, unresolvedSteers, unresolvedOpenings, publishedOpenings };
     } catch (error) {
       if (isErrorType(error, "not_found")) return null;
       throw error;
@@ -254,6 +197,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         return [
           {
             kind: "fork",
+            newTask: intent.newTask,
             key: original.idempotencyKey,
             historyId: intent.historyId,
             runId: intent.boundary.runId,
@@ -309,11 +253,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     handoff,
   }: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
     const client = this.runtimeClient();
-    const originalHistory =
-      historyId ?? (await client.sessions.get(asSessionId(sessionId))).card.session.historyId;
     const review = await client.history.preview({
       sessionId,
-      historyId: originalHistory,
+      historyId,
       kind: "rollback",
       scope,
       boundary: { position: "before", runId },
@@ -337,7 +279,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       client,
       result,
       sessionId,
-      originalHistory,
+      historyId,
       runId,
       openingItemId,
       delivery?.acknowledge,
@@ -394,12 +336,6 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const staged = await stageInput(client, input);
     const command = { sessionId, historyId, rootRunId, condition, input: staged };
     return () => client.runs.steer(command);
-  }
-
-  isInputReceiptUnknown(error: unknown): boolean {
-    // The Runtime can turn a command away before it reads it, in the reply to the request itself.
-    const replied = error instanceof RpcError || error instanceof RpcTransportError;
-    return !replied || mutationSettlementIsUnknown(error);
   }
 
   previewAnswer(

@@ -131,7 +131,23 @@ func TestWorkbenchQueueSurvivesReopening(t *testing.T) {
 	if waiting[1].Held {
 		t.Fatal("the previous terminal still holds a prompt for editing")
 	}
-	stagePrompt(t, queue, sessionID, second, protocol.InputBlock{Kind: protocol.InputAttachment, Ref: "content_log", SHA256: protocol.ContentDigest([]byte("log"))})
+	upload := protocol.InputBlock{Kind: protocol.InputAttachment, Ref: "content_log", SHA256: protocol.ContentDigest([]byte("log"))}
+	stagePrompt(t, queue, sessionID, second, upload)
+	if err := queue.Requeue(sessionID, second); err != nil {
+		t.Fatal(err)
+	}
+	store, queue = reopen(store)
+	waiting = queue.View(sessionID).Waiting
+	if len(waiting) != 2 || waiting[0].ID != second || !reflect.DeepEqual(waiting[0].Uploaded, []protocol.InputBlock{upload}) {
+		t.Fatalf("the requeued prompt lost its upload: %+v", waiting)
+	}
+	if err := queue.Update(sessionID, second, message); err != nil {
+		t.Fatal(err)
+	}
+	if !queue.View(sessionID).Waiting[0].NeedsUpload() {
+		t.Fatal("editing the prompt kept its previous upload")
+	}
+	stagePrompt(t, queue, sessionID, second, upload)
 	sent, err := queue.StageCancellation(sessionID, retainedCommand())
 	if err != nil {
 		t.Fatal(err)

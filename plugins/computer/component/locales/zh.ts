@@ -58,6 +58,7 @@ export const zh = {
   "history.empty": "还没有操作",
   "history.pages": "操作记录分页",
   "history.running": "正在进行",
+  "history.manual": "手动操作",
   "history.unknown": "结果未知",
   "action.js": "运行代码",
   "action.execute": "手动运行代码",
@@ -82,6 +83,7 @@ export const zh = {
   copy: "复制",
   "manual.hint": "代码会像智能体的操作一样，直接在这台电脑上运行。",
   "manual.run": "运行",
+  "manual.ran": "上次运行的代码",
   "manual.failed": "没能运行",
   "reset.title": "重置运行环境？",
   "reset.text":

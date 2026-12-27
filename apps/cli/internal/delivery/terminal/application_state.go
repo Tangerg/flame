@@ -11,11 +11,13 @@ import (
 
 type sessionState struct {
 	conversation.View
-	starting  bool
-	cleared   bool
-	context   *sessionContextLease
-	freshness sessionFreshness
-	change    *sessionChange
+	// The prompt is on screen from attachment preparation until its Run
+	// appears in the watch or the prompt is withdrawn.
+	starting bool
+	cleared  bool
+	context  *sessionContextLease
+	missing  bool
+	change   *sessionChange
 }
 
 func (s *sessionState) busy() bool {
@@ -23,7 +25,7 @@ func (s *sessionState) busy() bool {
 }
 
 func (s *sessionState) waiting() bool {
-	run, _ := s.ActiveRun()
+	run, _ := s.currentRun()
 	return run.Status == protocol.RunStatusWaiting
 }
 
@@ -51,12 +53,12 @@ func (s *sessionState) outcome() conversation.Outcome {
 }
 
 func (s *sessionState) steerCondition() string {
-	run, _ := s.ActiveRun()
+	run, _ := s.currentRun()
 	return run.Actions.Steer.Condition
 }
 
 func (s *sessionState) cancelCondition() string {
-	run, _ := s.ActiveRun()
+	run, _ := s.currentRun()
 	return run.Actions.Cancel.Condition
 }
 
@@ -70,22 +72,6 @@ func (s *sessionState) contextTokens() string {
 		}
 	}
 	return ""
-}
-
-type sessionFreshness uint8
-
-const (
-	sessionObserved sessionFreshness = iota
-	sessionStale
-	sessionMissing
-)
-
-func (s *sessionState) invalidate() bool {
-	if s.freshness == sessionMissing {
-		return false
-	}
-	s.freshness = sessionStale
-	return true
 }
 
 type openingReceipt struct {
@@ -116,7 +102,8 @@ func (q queueProgress) due(next authoring.PromptID, latest protocol.Run) bool {
 }
 
 func (r *runs) advanceQueue() {
-	r.execution.queue = queueProgress{passed: r.session.runID()}
+	// A local echo can hide the last completed Run from the display.
+	r.execution.queue = queueProgress{passed: r.session.Info.LastRootID}
 }
 
 // The prompts behind a Run still active when a visit starts go on after it.
@@ -147,14 +134,12 @@ func (r *runs) promptBlocker() error {
 	if r.tasks.operations.Active(sessionChangeOperation) {
 		return sessionChangeOperation.busy()
 	}
-	if r.session.freshness == sessionMissing {
+	if r.session.missing {
 		return errSessionRequiredForPrompt
 	}
 	return nil
 }
 
-// A terminal snapshot can arrive before the watch closes or the session
-// refresh settles. Accept drafts into the queue throughout that interval.
 func (r *runs) promptActions() promptActions {
 	current := r.session
 	return promptActions{
@@ -174,5 +159,5 @@ func (r *runs) runAdmissionBlocked() bool {
 }
 
 func (r *runs) runtimeChangeBlocksRunAdmission() bool {
-	return r.session.freshness == sessionMissing || r.tasks.operations.BlocksRunAdmission()
+	return r.session.missing || r.tasks.operations.BlocksRunAdmission()
 }

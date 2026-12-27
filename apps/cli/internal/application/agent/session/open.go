@@ -5,25 +5,25 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type runtime interface {
-	CreateSession(context.Context, string) (conversation.Session, error)
-	GetSession(context.Context, string) (conversation.View, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
+	ObserveSession(context.Context, string) (conversation.Observation, error)
 }
 
-func Open(ctx context.Context, rt runtime, id, workspace string) (conversation.View, error) {
-	if id != "" {
-		snapshot, err := rt.GetSession(ctx, id)
+func Open(ctx context.Context, rt runtime, id, workspace string) (conversation.Observation, error) {
+	if id == "" {
+		created, err := rt.CreateSession(ctx, workspace)
 		if err != nil {
-			return conversation.View{}, fmt.Errorf("could not open the session %s: %w", id, err)
+			return conversation.Observation{}, fmt.Errorf("could not start a session: %w", err)
 		}
-		return snapshot, nil
+		id = created.ID
 	}
-
-	created, err := rt.CreateSession(ctx, workspace)
+	observed, err := rt.ObserveSession(ctx, id)
 	if err != nil {
-		return conversation.View{}, fmt.Errorf("could not start a session: %w", err)
+		return conversation.Observation{}, fmt.Errorf("could not open the session %s: %w", id, err)
 	}
-	return created.EmptyView(), nil
+	return observed, nil
 }

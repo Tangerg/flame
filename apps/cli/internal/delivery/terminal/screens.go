@@ -43,7 +43,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	host := a.screenHost()
 	a.screens.options = &runOptionScreens{
 		screenHost: host, service: a.runtime, options: &a.options, lifecycle: a.lifecycle,
-		observing: a.runs.observing, displayOptions: a.displayOptions, modelChanged: a.modelChanged,
+		observing: a.runs.observing, displayOptions: a.displayOptions, refreshSessionModel: a.refreshSessionModel,
 		catalog: &a.catalog, refreshModels: a.refreshModels,
 		showProviders: func() { a.screens.modelConfig.ShowProviders() },
 	}

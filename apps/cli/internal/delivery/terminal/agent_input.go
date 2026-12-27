@@ -222,8 +222,8 @@ func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 	case agentGroup:
 		s.toggleGrouping()
 	case agentStop:
-		if selected && d.stoppable(session) {
-			d.stopRun(session, d.activeRunID)
+		if request, ok := s.stopTarget(session); selected && ok {
+			d.stopRun(session, request)
 		} else if selected && session.Activity == protocol.SessionStatusIdle {
 			s.delete(session)
 		}
@@ -313,7 +313,7 @@ func (s *sessionCenterPane) dashboardKey(key input.Key) bool {
 			if _, visible := s.picker.List().PresentedCurrent(); !visible {
 				return true
 			}
-			if len(d.waiting) != 0 {
+			if s.preview != nil && len(s.preview.view.Interrupts) != 0 {
 				d.review()
 			} else {
 				d.focusEditor()

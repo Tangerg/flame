@@ -5,7 +5,7 @@ import { useActiveSession } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { useT } from "@/lib/i18n/index";
-import { splitFilePath } from "@/lib/path";
+import { useFolderName } from "./startingPlace";
 import { AgentTrayNotice } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 
@@ -27,6 +27,7 @@ export function ClosedSessionRow() {
   const { startSessionLike } = useWorkIndexActions();
 
   const path = session?.workspace.path ?? "";
+  const name = useFolderName(session?.workspace.id, path, session?.workspace.kind);
   const refused = refusedWithoutFolder(notice);
   const folderGone = session?.workspace.availability === "unavailable" || refused;
 
@@ -47,9 +48,7 @@ export function ClosedSessionRow() {
         </Button>
       }
     >
-      <span title={path}>
-        {t("closedSession.folder", { folder: splitFilePath(path).name || path })}
-      </span>
+      <span title={path}>{t("closedSession.folder", { folder: name ?? path })}</span>
     </AgentTrayNotice>
   );
 }

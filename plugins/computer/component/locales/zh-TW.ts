@@ -58,6 +58,7 @@ export const zhTW = {
   "history.empty": "還沒有操作",
   "history.pages": "操作記錄分頁",
   "history.running": "進行中",
+  "history.manual": "手動操作",
   "history.unknown": "結果未知",
   "action.js": "執行程式碼",
   "action.execute": "手動執行程式碼",
@@ -82,6 +83,7 @@ export const zhTW = {
   copy: "複製",
   "manual.hint": "程式碼會像代理的操作一樣，直接在這台電腦上執行。",
   "manual.run": "執行",
+  "manual.ran": "上次執行的程式碼",
   "manual.failed": "無法執行",
   "reset.title": "重設執行環境？",
   "reset.text":

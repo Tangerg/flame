@@ -23,7 +23,7 @@ func (l *sessionLifecycle) restore() {
 		return
 	}
 	l.restoreActivity(nil)
-	l.steering.follow(l.state.View)
+	l.steering.follow()
 }
 
 // presentRecorded removes the echo of a prompt that did not become a Run.
@@ -104,10 +104,7 @@ func (l *sessionLifecycle) renderWithPreviews(view conversation.View, previews *
 // The stream already owns this observation. Keep it alive when replacing
 // the transcript so a later change cannot fall between two watches.
 func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews *transcriptView, ended string) error {
-	if previews == nil {
-		l.tasks.operations.Cancel(earlierMessagesOperation)
-	}
-	transcript, err := l.renderWithPreviews(view, previews, ended, previews != nil && previews.readingHistory())
+	transcript, err := l.renderWithPreviews(view, previews, ended, l.root.currentTranscript().readingHistory())
 	if err != nil {
 		return err
 	}
@@ -137,7 +134,6 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 		r.settleCurrentRunStatus()
 	}
 	r.link.refreshOpenTimeline()
-	l.steering.follow(view)
 	r.syncAnimation()
 	return nil
 }
@@ -161,6 +157,9 @@ func (r *runs) settleCurrentRunStatus() {
 func (l *sessionLifecycle) adopt(view conversation.View) {
 	changed := l.state.Info.ID != view.Info.ID
 	l.state.View = view
+	if b := l.sessions; b.dialog != nil && b.dialog.Open() && b.pane.previewID == view.Info.ID {
+		b.presentPreview(view, nil)
+	}
 	l.root.presentSession(changed)
 	l.confirm.withdrawUnavailable()
 	l.activity.refresh()
@@ -180,8 +179,10 @@ func (a *app) presentSession(changed bool) {
 	if a.prompt != nil {
 		if changed {
 			a.prompt.clearNotice()
+			a.presentOptions()
+		} else {
+			a.refreshSessionModel()
 		}
-		a.presentOptions()
 	}
 	a.setWindowTitle()
 }

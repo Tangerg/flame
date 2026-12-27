@@ -58,6 +58,7 @@ export const ko = {
   "history.empty": "아직 작업이 없습니다",
   "history.pages": "작업 기록 페이지",
   "history.running": "진행 중",
+  "history.manual": "수동 작업",
   "history.unknown": "결과를 알 수 없음",
   "action.js": "코드 실행",
   "action.execute": "코드 직접 실행",
@@ -84,6 +85,7 @@ export const ko = {
   copy: "복사",
   "manual.hint": "에이전트의 작업과 마찬가지로 이 컴퓨터에서 바로 실행됩니다.",
   "manual.run": "실행",
+  "manual.ran": "마지막으로 실행한 코드",
   "manual.failed": "실행하지 못했습니다",
   "reset.title": "실행 환경을 재설정할까요?",
   "reset.text":

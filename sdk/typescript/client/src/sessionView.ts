@@ -1,6 +1,17 @@
 import { equalJSON } from "@frame/sdk/json";
-import type { ItemPage, SessionView, ViewChange } from "@flame/runtime-client/wire";
+import type { ItemPage, SessionCard, SessionView, ViewChange } from "@flame/runtime-client/wire";
 import { compareRuntimeInstants } from "./instant";
+
+export function latestSessionOutcome(card: SessionCard) {
+  const { session, activity, lastRootId, lastRootOutcome } = card;
+  if (
+    activity === "idle" &&
+    lastRootId &&
+    lastRootOutcome &&
+    compareRuntimeInstants(session.lastActivityAt, session.createdAt) > 0
+  )
+    return { runId: lastRootId, outcome: lastRootOutcome, activityAt: session.lastActivityAt };
+}
 
 function compareDecimal(left: string, right: string) {
   return left.length - right.length || (left < right ? -1 : left === right ? 0 : 1);

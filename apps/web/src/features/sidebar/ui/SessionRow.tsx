@@ -56,7 +56,8 @@ function Fact({ icon, children }: { icon: IconName; children: string }) {
 
 interface Props {
   session: WorkSession;
-  qualifier?: string;
+  detail?: string;
+  note?: string;
   active: boolean;
   indented?: boolean;
   /** Identifies the order of the list, so a row slides only when activity moves it. */
@@ -66,7 +67,8 @@ interface Props {
 
 export function SessionRow({
   session,
-  qualifier,
+  detail,
+  note,
   active,
   indented = false,
   order,
@@ -98,12 +100,14 @@ export function SessionRow({
   const signal = sessionSignal(session);
   const status = signal && t(SIGNAL_LABEL[signal]);
   const title = sessionDisplayTitle(t, session.title);
+  const name = [title, detail ?? note].filter(Boolean).join(" — ");
   const project = session.projectName ?? (session.projectId ? t("projects.unknown") : undefined);
   const time = `${formatDay(locale, session.time)} ${formatClock(locale, session.time)}`.trim();
 
   return (
     <SessionActionsMenu
       session={session}
+      displayName={name}
       finalFocus={rowRef}
       renderTarget={(more) => (
         <motion.div
@@ -118,13 +122,13 @@ export function SessionRow({
           <AgentRow
             ref={rowRef}
             data-work-session={indented ? undefined : session.id}
+            data-group-session={indented ? session.id : undefined}
             onClick={() => onSelect(session.id)}
             aria-current={active ? "page" : undefined}
             aria-describedby={description}
             aria-label={[
-              title,
-              qualifier,
-              session.favorite ? t("session.status.pinned") : undefined,
+              name,
+              session.preferences.favorite ? t("session.status.pinned") : undefined,
               status,
             ]
               .filter((part) => part !== undefined)
@@ -145,19 +149,20 @@ export function SessionRow({
                       </time>
                     </span>
                     {project && <Fact icon="project">{project}</Fact>}
-                    {session.workspacePath && <Fact icon="folder">{session.workspacePath}</Fact>}
+                    {session.workspace.path && <Fact icon="folder">{session.workspace.path}</Fact>}
                   </span>
                 </Tooltip.Content>
               </Tooltip>
             )}
-            note={signal ? undefined : qualifier}
+            detail={detail && <bdi>{detail}</bdi>}
+            note={signal ? undefined : note}
             action={more}
             trailing={signal && <WorkMark signal={signal} />}
           >
             {title}
           </AgentRow>
           <span id={description} hidden>
-            {[project, session.workspacePath, time].filter(Boolean).join(" — ")}
+            {[project, session.workspace.path, time].filter(Boolean).join(" — ")}
           </span>
         </motion.div>
       )}

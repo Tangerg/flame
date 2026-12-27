@@ -28,6 +28,8 @@ export interface ActivePlayback {
 
 export const CatalogDisplay = createContext<{
   controller?: InteractionController;
+  activeButton?: string;
+  setActiveButton: React.Dispatch<React.SetStateAction<string | undefined>>;
   preview: boolean;
   preferences: ViewPreferences;
   playback?: ActivePlayback;

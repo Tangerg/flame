@@ -40,6 +40,13 @@ export const de: Record<string, string> = {
   backToChanges: "Zurück zu den Änderungen",
   start: "Sitzung starten",
   sessionFailed: "Die Sitzung konnte nicht geöffnet werden.",
+  sessionUnread: "Sitzung konnte nicht geladen werden",
+  sessionChanged:
+    "In diesem Worktree wurde eine Sitzung gestartet. Aktualisiere die Ansicht, um sie zu sehen.",
+  choose: "Sitzung in diesem Worktree auswählen",
+  searchSessions: "Sitzungen in diesem Worktree suchen…",
+  emptySearch: "Keine passenden Sitzungen",
+  pinned: "Angepinnt",
   changes: "Änderungen",
   destination:
     "Sie werden in {{repository}} auf dem Branch {{branch}} vorgemerkt.",
@@ -82,5 +89,7 @@ export const de: Record<string, string> = {
     "Der Worktree wird noch verwendet oder enthält lokale Änderungen. Prüfe die Sitzungen und Dateien vor einem erneuten Versuch.",
   releaseMoved:
     "Dieser Worktree hat eigene Commits oder sein Ordner wurde verschoben. Sichere, was du brauchst, und entferne ihn dann mit Git.",
+  releaseChanged:
+    "Der Worktree hat sich geändert. Prüfen Sie ihn vor der Freigabe erneut.",
   failed: "Der Worktree-Vorgang ist fehlgeschlagen.",
 };

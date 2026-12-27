@@ -7,6 +7,8 @@ import {
 } from "react";
 import {
   defineComponent,
+  confirmationIssue,
+  isVersionConflict,
   SnapshotStatus,
   type WorkbenchContext,
   useTranslator,
@@ -113,6 +115,7 @@ function ProvidersPane({
       Boolean(utility.value?.model ?? embedding.value?.model));
 
   const latest = task && listed?.find(({ id }) => id === task.provider.id);
+  const command = task && commands.get(task.provider.id);
   const reads = [providers, utility, embedding, models];
 
   const open = (provider: Provider) => (kind: ProviderTask) => {
@@ -121,6 +124,12 @@ function ProvidersPane({
     setTask({ kind, provider });
   };
   const close = () => setTask(undefined);
+  const returnToProvider = (id: string) => {
+    const control = controls.current.get(id);
+    return control && !control.disabled && control.ariaDisabled !== "true"
+      ? control
+      : finalFocus() || field.current;
+  };
   const finish = (outcome: string) => {
     close();
     setSaid(outcome);
@@ -174,6 +183,34 @@ function ProvidersPane({
           }
         />
       }
+      feedback={[...commands].map(([resource, pending]) => {
+        if (pending.phase === "running") return null;
+        const { subject } = pending;
+        if (
+          "role" in subject
+            ? hasRoles
+            : task?.provider.id === subject.provider ||
+              [configured, available, unavailable].some((group) =>
+                group?.some(({ id }) => id === subject.provider),
+              )
+        )
+          return null;
+        return (
+          <CommandFeedback
+            key={resource}
+            context={context}
+            title={
+              "role" in subject
+                ? t(`providers.${subject.role}`)
+                : providerDisplayName(subject.provider)
+            }
+            command={pending}
+            onDismiss={() => settings.dismissRefusal(resource)}
+            finalFocus={field}
+            t={t}
+          />
+        );
+      })}
     >
       <Announcement>{said}</Announcement>
       <SnapshotStatus
@@ -235,9 +272,7 @@ function ProvidersPane({
             context={context}
             settings={settings}
             provider={latest ?? task.provider}
-            finalFocus={() =>
-              controls.current.get(task.provider.id) ?? finalFocus()
-            }
+            finalFocus={() => returnToProvider(task.provider.id)}
             t={t}
             onDone={() => finish(t("providers.said.saved"))}
             onClose={close}
@@ -253,27 +288,36 @@ function ProvidersPane({
             confirmLabel={t("providers.disconnect")}
             cancelLabel={t("common.cancel")}
             destructive
-            isPending={commands.get(task.provider.id)?.phase === "running"}
+            isPending={command?.phase === "running"}
             disabled={settings.isHeld(task.provider.id)}
-            finalFocus={() =>
-              controls.current.get(task.provider.id) ?? finalFocus()
+            invalidated={
+              !settings.isHeld(task.provider.id) &&
+              confirmationIssue(
+                t,
+                task.provider.version,
+                latest?.version,
+                command?.phase === "refused" &&
+                  isVersionConflict(command.error),
+              )
             }
+            finalFocus={() => returnToProvider(task.provider.id)}
             onConfirm={async () => {
-              if (await settings.disconnect(context, latest ?? task.provider))
+              if (await settings.disconnect(context, task.provider))
                 finish(t("providers.said.disconnected"));
             }}
             onCancel={() => {
               settings.dismissRefusal(task.provider.id);
               close();
             }}
-          >
-            <CommandFeedback
-              context={context}
-              command={commands.get(task.provider.id)}
-              onSettled={() => finish(t("providers.said.disconnected"))}
-              t={t}
-            />
-          </ConfirmDialog>
+            feedback={
+              <CommandFeedback
+                context={context}
+                command={command}
+                onSettled={() => finish(t("providers.said.disconnected"))}
+                t={t}
+              />
+            }
+          />
         )}
       </DialogPresence>
     </PinnedList>

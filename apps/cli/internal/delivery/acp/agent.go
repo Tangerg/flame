@@ -17,8 +17,8 @@ import (
 
 type Runtime interface {
 	runworkflow.Runtime
-	CreateSession(context.Context, string) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
+	CreateSession(context.Context, string) (protocol.Session, error)
+	AcknowledgeEffects(context.Context, conversation.Session) error
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	Resolve(context.Context, string) (workspace.Workspace, error)
 }
@@ -138,7 +138,7 @@ func (a *agent) continueHeld(ctx context.Context, view *projection, id string) (
 	if err != nil || !checked {
 		return false, err
 	}
-	_, err = a.runtime.AcknowledgeEffects(ctx, held)
+	err = a.runtime.AcknowledgeEffects(ctx, held)
 	return err == nil, err
 }
 

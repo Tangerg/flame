@@ -1,3 +1,5 @@
+import type { AgentInputSettlement } from "./input/inputSubmission";
+import type { RunAdmission } from "@flame/runtime-client";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { createPublicationSlot } from "@/lib/publicationSlot";
@@ -21,8 +23,8 @@ interface SessionRollbackLease {
 
 interface UnansweredSteer {
   readonly sentHere: boolean;
-  retry(): void;
-  accept(userItemId: string): void;
+  retry(): Promise<AgentInputSettlement>;
+  settle(admission: RunAdmission): void;
 }
 
 interface AgentCommandEffect {
@@ -71,7 +73,11 @@ export function createAgentCommands() {
       return this.#cohort.run(start);
     }
 
-    runSessionFork<T>(sessionId: string, key: string, execute: () => Promise<T>): Promise<T> {
+    runSessionFork<T>(
+      sessionId: string,
+      key: string,
+      execute: (signal: AbortSignal) => Promise<T>,
+    ): Promise<T> {
       this.assertCurrent();
       const existing = this.#forks.get(key);
       if (existing) return existing.flight as Promise<T>;
@@ -177,14 +183,14 @@ export function createAgentCommands() {
         if (sentHere) this.retrySteer(messageId);
     }
 
-    retrySteer(messageId: string): boolean {
-      const steer = this.#takeSteer(messageId);
-      steer?.retry();
-      return steer !== undefined;
+    retrySteer(messageId: string): Promise<AgentInputSettlement> | undefined {
+      return this.#takeSteer(messageId)?.retry();
     }
 
-    acceptSteer(messageId: string, userItemId: string): void {
-      this.#takeSteer(messageId)?.accept(userItemId);
+    settleSteer(messageId: string, admission: RunAdmission): boolean {
+      const steer = this.#takeSteer(messageId);
+      steer?.settle(admission);
+      return steer !== undefined;
     }
 
     dispose(): void {

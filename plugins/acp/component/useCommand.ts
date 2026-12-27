@@ -1,4 +1,11 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   mutationSettlementIsUnknown,
   useContextState,
@@ -24,6 +31,7 @@ export function useCommand<M extends CommandMethod>(
   operations: Operations,
   method: M,
   work: string,
+  recovered?: (output: MethodOutputs[M], key: string) => void,
 ) {
   type Output = MethodOutputs[M];
   const author = useMemo(() => operations.authoring(work), [operations, work]);
@@ -35,19 +43,40 @@ export function useCommand<M extends CommandMethod>(
   const [error, setError] = useContextState<unknown>(context);
   const [checking, setChecking] = useState(false);
   const unanswered = lost !== undefined || checking;
-  const next = useRef<(output: Output) => void>(undefined);
+  const next = useRef<{ key: string; then(output: Output): void }>(undefined);
+  const key = original?.idempotencyKey;
+  const onRecovery = useEffectEvent((output: Output, key: string) => {
+    if (next.current?.key === key) next.current.then(output);
+    else recovered?.(output, key);
+    next.current = undefined;
+  });
+  useEffect(() => {
+    if (!key) return;
+    return operations.observeRecovery(method, key, (result) => {
+      if (result.type === "confirmed") onRecovery(result.output, key);
+    });
+  }, [operations, method, key]);
 
-  async function follow(answer: Promise<Output>) {
+  async function follow(
+    answer: Promise<Output>,
+    then?: (output: Output) => void,
+    onUnknown?: (key: string) => void,
+  ) {
     setError(undefined);
+    let output: Output;
     try {
-      const output = await answer;
-      if (context.signal.aborted) return;
-      const then = next.current;
-      next.current = undefined;
-      then?.(output);
+      output = await answer;
     } catch (cause) {
+      if (context.signal.aborted) return;
       setError(cause);
+      const pending = author.originalCommand();
+      if (pending?.state === "recoverable") {
+        if (onUnknown) onUnknown(pending.idempotencyKey);
+        else if (then) next.current = { key: pending.idempotencyKey, then };
+      }
+      return;
     }
+    if (!context.signal.aborted) then?.(output);
   }
 
   return {
@@ -60,12 +89,16 @@ export function useCommand<M extends CommandMethod>(
     unanswered,
     checking,
     /** What comes `then` waits until the command is known to be carried out. */
-    async send(input: MethodInputs[M], then?: (output: Output) => void) {
+    async send(
+      input: MethodInputs[M],
+      then?: (output: Output) => void,
+      onUnknown?: (key: string) => void,
+    ) {
       if (context.signal.aborted) return;
       const answer = author.submit(method, input);
       if (!answer) return;
-      next.current = then;
-      await follow(answer);
+      next.current = undefined;
+      await follow(answer, then, onUnknown);
     },
     async check() {
       if (!lost || checking) return;
@@ -80,5 +113,3 @@ export function useCommand<M extends CommandMethod>(
     },
   };
 }
-
-export type Command = Omit<ReturnType<typeof useCommand>, "send">;

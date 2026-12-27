@@ -6,7 +6,7 @@ import type {
 import { METHODS } from "../../../../plugins/acp/component/methods";
 import { VISUAL_NOW, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_NATIVE_SESSIONS_BINDING } from "./componentSnapshots";
-import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, VisualRefusal, visualPluginRefusal } from "./visualRefusal";
 
 type Session = MethodOutputs[typeof METHODS.get];
 type Event = Session["events"][number];
@@ -18,11 +18,14 @@ const VISUAL_NATIVE_SESSION_STATES = [
   "empty",
   // Two agents are set up.
   "agents",
+  "agents-unread",
   // What the first command meets.
   "unavailable",
   "signedOut",
   "folderless",
   "lost",
+  "checking",
+  "expired",
   // The agent keeps its sessions to itself.
   "unlisted",
   // The first request is about several files at once.
@@ -313,6 +316,20 @@ const NATIVE = [
   { id: "ses_90c3", minutesAgo: 60 * 97 },
 ];
 
+const program = (agentId: string) => (agentId === "pi" ? "pi-acp 0.9" : "OpenCode 2.6.7");
+
+function available(agentId: string, cwd: string): typeof NATIVE {
+  if (cwd === ELSEWHERE)
+    return [{ id: "ses_invoice", title: "Reconcile the September invoices", minutesAgo: 12 }];
+  if (cwd !== VISUAL_WORKSPACE_PATH) return [];
+  if (agentId === "pi")
+    return [
+      { id: "ses_7f20", title: "Sort the warehouse receipts by date", minutesAgo: 42 },
+      { id: "ses_44ca", title: "Check the delivery labels", minutesAgo: 60 * 54 },
+    ];
+  return NATIVE;
+}
+
 /** Plays agents that keep their own sessions. */
 export class VisualNativeSessions {
   readonly #sessions: Kept[];
@@ -332,11 +349,19 @@ export class VisualNativeSessions {
   call({ operation, input }: CallPluginRequest): unknown {
     switch (operation) {
       case METHODS.agents:
+        if (this.#mishap === "agents-unread") {
+          this.#mishap = undefined;
+          throw new VisualRefusal("internal", "The agent list could not be read.");
+        }
         return {
           defaultAgentId: "opencode",
           agents: [
             { id: "opencode", name: "OpenCode" },
-            ...(this.state === "agents" ? [{ id: "pi", name: "Pi" }] : []),
+            ...(this.state === "agents" ||
+            this.state === "agents-unread" ||
+            this.state === "unlisted"
+              ? [{ id: "pi", name: "Pi" }]
+              : []),
           ],
         } satisfies MethodOutputs[typeof METHODS.agents];
       case METHODS.registered:
@@ -388,6 +413,9 @@ export class VisualNativeSessions {
     const receipt = act();
     this.changed();
     if (mishap === "lost") throw new VisualLostReply({ output: receipt });
+    if (mishap === "expired")
+      throw new VisualLostReply({ output: receipt }, async (key) => ({ key, state: "expired" }));
+    if (mishap === "checking") throw VisualLostReply.checking({ output: receipt });
     return receipt;
   }
 
@@ -416,7 +444,7 @@ export class VisualNativeSessions {
     return { list: this.state !== "unlisted", load: true, resume: true };
   }
 
-  async #list({ cwd, cursor }: MethodInputs[typeof METHODS.list]) {
+  async #list({ agentId = "opencode", cwd, cursor }: MethodInputs[typeof METHODS.list]) {
     await wait(900);
     if (this.#mishap === "unavailable")
       return refuse(
@@ -426,21 +454,19 @@ export class VisualNativeSessions {
       );
     if (!cwd.startsWith("/Users/visual"))
       return refuse("workspace_unavailable", "the workspace folder does not exist", METHODS.list);
+    const rows = this.state === "unlisted" ? [] : available(agentId, cwd);
+    const size = agentId === "pi" ? 1 : rows.length;
+    const page = cursor ? rows.slice(size) : rows.slice(0, size);
     return {
       machine: "visual",
-      agent: "OpenCode 2.6.7",
+      agent: program(agentId),
       capabilities: this.#capabilities(),
-      rows:
-        cursor || cwd !== VISUAL_WORKSPACE_PATH || this.state === "unlisted"
-          ? []
-          : NATIVE.map(({ minutesAgo, ...row }) => ({
-              ...row,
-              cwd,
-              updatedAt: new Date(VISUAL_NOW - minutesAgo * MINUTE).toISOString(),
-            })),
-      ...(cwd === VISUAL_WORKSPACE_PATH &&
-        !cursor &&
-        this.state !== "unlisted" && { nextCursor: "2" }),
+      rows: page.map(({ minutesAgo, ...row }) => ({
+        ...row,
+        cwd,
+        updatedAt: new Date(VISUAL_NOW - minutesAgo * MINUTE).toISOString(),
+      })),
+      ...(rows.length > 1 && !cursor && { nextCursor: "2" }),
     } satisfies MethodOutputs[typeof METHODS.list];
   }
 
@@ -452,7 +478,7 @@ export class VisualNativeSessions {
     const created = kept(50 + this.#sessions.length, undefined, 0, [], {
       cwd,
       agentId,
-      agent: agentId === "pi" ? "pi-acp 0.9" : "OpenCode 2.6.7",
+      agent: program(agentId),
       connected: true,
       turn: undefined,
     });
@@ -460,20 +486,34 @@ export class VisualNativeSessions {
     return this.#prompt(created, text);
   }
 
-  #open({ id, nativeId, cwd = VISUAL_WORKSPACE_PATH }: MethodInputs[typeof METHODS.open]) {
+  #open({
+    id,
+    nativeId,
+    cwd = VISUAL_WORKSPACE_PATH,
+    agentId = "opencode",
+  }: MethodInputs[typeof METHODS.open]) {
     let opened = this.#sessions.find(({ session }) =>
-      id ? session.id === id : session.nativeId === nativeId,
+      id ? session.id === id : session.nativeId === nativeId && session.agentId === agentId,
     );
+    if (!id && opened && opened.session.cwd !== cwd)
+      return refuse(
+        "session_unavailable",
+        "the native session belongs to another workspace",
+        METHODS.open,
+      );
     if (!opened) {
-      const native = NATIVE.find((row) => row.id === nativeId);
+      const native = available(agentId, cwd).find((row) => row.id === nativeId);
       if (!native)
         return refuse(
           "session_unavailable",
           "the native session is not in this workspace",
           METHODS.open,
         );
-      opened = kept(80 + this.#sessions.length, native.title, native.minutesAgo, FIXED.slice(-3), {
+      const events = native.title ? [user(native.title)] : [];
+      opened = kept(80 + this.#sessions.length, native.title, native.minutesAgo, events, {
         nativeId: native.id,
+        agentId,
+        agent: program(agentId),
         cwd,
         turn: undefined,
       });

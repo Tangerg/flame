@@ -9,7 +9,7 @@ interface RunOpeningControllerOptions {
   isCanceled: () => boolean;
   onBegin: () => void;
   setStartError: (error: AgentProblem) => void;
-  onRejected: () => void;
+  onRejected: (error: unknown) => void;
 }
 
 interface RunOpeningController {
@@ -78,7 +78,7 @@ export function createRunOpeningController({
             active = null;
             releasePending();
             console.error("[agent] run failed to start:", sessionId, err);
-            onRejected();
+            onRejected(err);
             if (mutationSettlementIsUnknown(err)) return;
             const problem = agentProblemFromRpcFailure(err);
             if (problem) setStartError(problem);

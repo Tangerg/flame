@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -92,7 +93,7 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return err
 	}
-	attachments, err := runtime.CaptureAttachments(cmd.Context(), message)
+	attachments, err := runtime.CaptureAttachments(cmd.Context(), message, retry.Once)
 	if err != nil {
 		return fmt.Errorf("prepare run input: %w", err)
 	}

@@ -31,6 +31,10 @@ selection.
    gateways take a versioned API base. Azure uses the resource's `/openai/v1`
    base and a deployment name.
 
+**Test connection** reports the status of the version it tested. If the
+configuration changes before a reply arrives, the row still lets you check
+the original command. Run a new test for the current configuration.
+
 For Azure, set the optional `azure-deployments` installation input to a map
 such as `{"https://resource.openai.azure.com/openai/v1":["team-chat"]}`.
 Discovery matches the normalized origin and escaped path. Declare a resource

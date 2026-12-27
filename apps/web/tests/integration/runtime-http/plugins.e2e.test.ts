@@ -16,7 +16,7 @@ import {
 import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { chmod, cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
 import {
@@ -37,6 +37,10 @@ import {
   type PackageSource,
 } from "@flame/runtime-client/wire";
 import { trackComponentWork } from "@/features/plugins/adapters/componentLifetime";
+import { RecordedContents } from "@/features/agent/adapters/runtimeContent";
+import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
+import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
+import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
 import { METHODS as REPORTS } from "../../../../../plugins/usagereports/contracts/methods";
 import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
@@ -53,6 +57,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
   const fixture = useRuntimeFixture("role-changes", {
     packages: ["skills", "hooks", "feedback", "providers", "goals", "plans", "code-mode"],
   });
+
+  beforeEach(() => installedBackendsSettled(fixture.client));
 
   it.each([
     [
@@ -74,7 +80,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     "publishes only changed catalogs for %s, including replay and same-value writes",
     async (role, expected, removed: readonly string[]) => {
       const { bindings, sessions, tools } = fixture.client;
-      await installedBackendsSettled(fixture.client);
       const published = async () =>
         (await tools.list({ workspaceId: fixture.workspaceId }).autoPagingToArray()).map(
           (entry) => entry.name,
@@ -83,7 +88,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       expect(before).toEqual(expect.arrayContaining([...removed]));
       const [initial] = await bindings.roles({ role }).autoPagingToArray();
       if (!initial?.resolved) throw new Error("missing selected role " + role);
-      const { card, preferences } = await sessions.create({ workspaceId: fixture.workspaceId });
+      const { card } = await sessions.create({ workspaceId: fixture.workspaceId });
       const names: TopicName[] = [
         "bindings",
         "plugins",
@@ -114,7 +119,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
         );
         await sessions.setFavorite({
           sessionId: card.session.id,
-          version: preferences.version,
+          version: card.preferences.version,
           favorite: true,
         });
         const observed = await catalogBeforeSessionChange(events, card.session.id);
@@ -129,7 +134,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
 
   it("reports the provider catalog once its failed backend is restarted", async () => {
     const { client } = fixture;
-    await installedBackendsSettled(client);
     const profile = async () =>
       (await client.providers.list({ provider: "openai-compatible" })).items[0]?.profile ?? null;
     expect(await profile()).not.toBeNull();
@@ -787,19 +791,86 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
           payload: { ...request.payload, rating: "negative" },
           supersedesId: original.id,
         });
+        const comment = await feedback.record({
+          ...request,
+          payload: { text: request.payload.text },
+          supersedesId: correction.id,
+        });
         const trace = await fixture.client.trajectory.list({
           ...sessionKey(started),
           kind: "item",
           itemId: item.id,
         });
-        expect(trace.items[0]?.annotations).toEqual([original, correction]);
+        expect(trace.items[0]?.annotations).toEqual([original, correction, comment]);
         expect(correction.payload).toEqual({ ...request.payload, rating: "negative" });
+        expect(comment.payload).toEqual({ text: request.payload.text });
+        expect(comment.supersedesId).toBe(correction.id);
       } finally {
         await reopened.close();
       }
     },
     30_000,
   );
+
+  it("rebases a stale reply comment on feedback from a second window", async () => {
+    const { asset, started, item, request, context } = await feedbackSample();
+    const first = await openComponentRealm(fixture, asset, context);
+    try {
+      if (first.access.scope !== "session") throw new Error("Missing session");
+      const { feedback, trajectory } = first.access.runtime;
+      const original = await feedback.record(request);
+      const second = await openComponentRealm(fixture, asset, context);
+      const payload = {
+        rating: "negative",
+        text: "Add the publication date.",
+        criteria: { traceability: "partiallyMet" },
+      };
+      try {
+        await second.client.feedback.record({ ...request, payload, supersedesId: original.id });
+      } finally {
+        await second.close();
+      }
+      const text = "Link the primary source.";
+      await expect(
+        feedback.record({ ...request, payload: { text }, supersedesId: original.id }),
+      ).rejects.toMatchObject({ data: { code: "source_changed" } });
+      const read = async () => {
+        const result = await trajectory.list({
+          ...sessionKey(started),
+          kind: "item",
+          itemId: item.id,
+        });
+        return result.items[0]!.annotations;
+      };
+      const [before, current] = await read();
+      expect(before).toEqual(original);
+      expect(current?.payload).toEqual(payload);
+      const updated = await feedback.record({
+        ...request,
+        payload: { ...payload, text },
+        supersedesId: current!.id,
+      });
+      expect(updated.payload).toEqual({ ...payload, text });
+      expect(await read()).toEqual([original, current, updated]);
+      const { client } = fixture;
+      const material = await runtimeSessionMaterial(
+        client,
+        createAgentSharedMaterial(),
+        new RecordedContents(),
+        await client.sessions.snapshot({ sessionId: started.sessionId }),
+      );
+      const view = projectAgentSessionSnapshot(material.snapshot);
+      expect(view.annotationCount).toBe("3");
+      expect(
+        view.messages.find((message) => message.evidence?.id === item.id)?.evidence,
+      ).toMatchObject({
+        historyId: started.historyId,
+        evidenceDigest: item.evidenceDigest,
+      });
+    } finally {
+      await first.close();
+    }
+  }, 30_000);
 
   it("retains the delegated author and original redacted evidence after a component closes", async () => {
     const { client } = fixture;

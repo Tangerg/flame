@@ -3,6 +3,7 @@ import { type AgentSessionSummary } from "./sessionQueries";
 
 export interface SessionFolder {
   readonly workspaceId: string;
+  readonly kind?: AgentSessionSummary["workspace"]["kind"];
   readonly path: string;
 }
 
@@ -14,9 +15,9 @@ export interface SessionPlace {
 
 /** A missing folder is left out, because nothing can start there. */
 export function sessionPlace({ workspace, projectId }: AgentSessionSummary): SessionPlace {
-  const { id, path, availability } = workspace;
+  const { id, path, availability, kind } = workspace;
   return {
-    ...(id && availability === "available" && { folder: { workspaceId: id, path } }),
+    ...(id && availability === "available" && { folder: { workspaceId: id, path, kind } }),
     ...(projectId && { projectId }),
   };
 }

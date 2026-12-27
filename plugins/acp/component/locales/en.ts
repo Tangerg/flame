@@ -10,7 +10,11 @@ export const en = {
 
   new: "New session",
   "new.more": "Other ways to start",
+  "new.draft": "Resume first message",
   agent: "Agent",
+  "agent.choose": "Choose an agent",
+  "agent.missing": "{{agent}} is unavailable. Choose another agent.",
+  "agents.failed": "Couldn’t load the agents",
   folder: "Folder",
   "folder.placeholder": "Full path of a folder",
   "folder.required": "Choose the folder to work in.",
@@ -20,6 +24,9 @@ export const en = {
   "find.none": "{{agent}} has no sessions in this folder",
   "find.noMore": "No more sessions",
   "find.id": "Session ID",
+  "find.checkId": "Check the session ID for this agent and folder.",
+  "find.checkOrigin":
+    "Couldn’t open this session. Check which agent and folder it started in.",
   "find.noList": "{{agent}} can’t list its sessions, so enter the ID of one.",
   "find.noRestore": "{{agent}} can’t continue earlier sessions",
   "find.open": "Open",
@@ -30,6 +37,7 @@ export const en = {
   "state.running": "Running",
   "state.failed": "Failed",
   "state.interrupted": "Interrupted",
+  "state.draft": "Draft",
 
   "part.label": "Part of the session",
   "part.talk": "Chat",

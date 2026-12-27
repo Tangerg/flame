@@ -26,12 +26,15 @@ export function registerWorkspaceDataProviders(
     fetcher: async (_params, signal): Promise<WorkspaceFolderSummary[]> => {
       const folders = await runtimeClient().workspaces.list({}, signal).autoPagingToArray();
       const labels = workspaceLabels(
-        folders.flatMap(({ root }) => (root.hostPath ? [root.hostPath] : [])),
+        folders.flatMap(({ root, kind }) =>
+          kind !== "task" && root.hostPath ? [root.hostPath] : [],
+        ),
       );
-      return folders.map(({ id, root, state, name, sessionCount }) => ({
+      return folders.map(({ id, kind, root, state, name, sessionCount }) => ({
         id,
+        kind,
         path: root.hostPath,
-        name: labels.get(root.hostPath ?? id) ?? name,
+        name: kind === "task" ? name : (labels.get(root.hostPath ?? id) ?? name),
         sessionCount,
         ...(state !== "ready" ? { cwdMissing: true } : {}),
       }));

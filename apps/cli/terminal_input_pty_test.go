@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
@@ -122,7 +124,11 @@ func TestInteractiveFoldedPasteKeepsOneEditAndSendsOriginalText(t *testing.T) {
 	writeTerminalInput(t, s, "earlier note\x03")
 	waitForVisibleTerminalText(t, s, "draft cleared", "Ask flame")
 	writeTerminalInput(t, s, "before !\x1b[D"+paste)
-	screen := waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
+	waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
+	// During a terminal write, a click must hit the same target in both
+	// frames. The stash prompt leaves the folded edit in place.
+	writeTerminalInput(t, s, "\x1b[27u")
+	screen := waitForVisibleTerminalText(t, s, "press Esc again to stash", "before", "Pasted 7 lines", "right expand")
 	clickTerminalLabel(t, s, screen, "Pasted 7 lines")
 	expanded := waitForVisibleTerminalText(t, s, "第四行", "last!")
 	x, y := terminalLabelCell(t, expanded, "█│")
@@ -1524,18 +1530,44 @@ func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 
 func TestInteractiveStopReturnsWhatTheAgentDidNotRead(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, make(chan struct{})))
+	observer := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 102, Rows: 26}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "review now\r")
 	waitForVisibleTerminalText(t, s, "Inspecting", "ctrl+c stop")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	watch, err := observer.ObserveSession(ctx, readPTYSession(t, observer).Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, release := link.holdReply(t, "runs.steer")
 	writeTerminalInput(t, s, "also check tests\x1b[13;5u")
+	waitForHeldRequest(t, held)
 	waitForVisibleTerminalText(t, s, "steering  also check tests", "Ask flame")
+	view := waitForSessionUpdate(t, watch, func(view conversation.View) bool {
+		return len(view.Items.Inputs) != 0
+	})
+	if len(view.Items.Inputs) != 1 || view.Items.Inputs[0].Delivery.Disposition != protocol.InputPending {
+		t.Fatalf("steer before stopping = %+v", view.Items.Inputs)
+	}
 	writeTerminalInput(t, s, "\x03")
+	waitForVisibleTerminalText(t, s, "Canceled")
+	// The terminal has already seen the stopped Run and its unread input.
+	// An unavailable lookup must not hold the draft behind the late receipt.
+	link.holding.Store(&heldRequest{method: "inputs.get", arrived: make(chan struct{})})
+	release()
 	stopped := waitForVisibleTerminalText(t, s, "❯ also check tests", "Canceled", "enter send")
 	if strings.Contains(strings.Join(stopped.Rows(), "\n"), "steering") {
 		t.Fatal("the stopped run still appears to receive the message")
 	}
-	if prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote))); !slices.Equal(prompts, []string{"review now"}) {
+	finished := readPTYSession(t, observer)
+	if delivery, ok := finished.Delivery(view.Items.Inputs[0].Delivery.UserItemID); !ok || delivery.Disposition != protocol.InputNotApplied {
+		t.Fatalf("steer after stopping = %+v", delivery)
+	}
+	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, []string{"review now"}) {
 		t.Fatalf("prompts after the stop = %q", prompts)
 	}
 	quitInteractiveSession(t, s)

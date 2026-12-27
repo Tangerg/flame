@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { Card, PanelSection, vocab, SkeletonList } from "@flame/ui";
+import { PanelSection, RecordGroup, SkeletonList, vocab } from "@flame/ui";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   type AgentSessionRootOutcome,
@@ -30,13 +30,13 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "flex-start",
     flexWrap: "wrap",
-    gap: layout.contentGap,
+    gap: layout.sectionGap,
   },
-  panel: { minWidth: 0, padding: layout.cardPadding },
-  activity: { flex: "3 1 24rem", gap: layout.sectionGap },
+  activity: { flex: "3 1 24rem", minWidth: 0, gap: layout.sectionGap },
   tools: { flex: "2 1 16rem" },
   list: {
-    display: "grid",
+    display: "flex",
+    flexDirection: "column",
     gap: space.s0_5,
     listStyle: "none",
     marginBlock: 0,
@@ -65,28 +65,26 @@ function ProjectTools({ projectId }: { projectId: string }) {
   if (views.length === 0) return null;
   const describe = describeWorkspaceViews(views, locale, t);
   return (
-    <Card {...stylex.props(styles.panel, styles.tools)}>
-      <PanelSection title={t("projects.home.tools")}>
-        <ProjectList>
-          {views.map((view) => (
-            <li key={view.id}>
-              <AgentRow
-                revealOverflow
-                trailing={<Icon name="chevron-right" size="xs" {...stylex.props(vocab.muted)} />}
-                onClick={({ currentTarget }) =>
-                  workspace.navigation.openView(view.id, {
-                    origin: currentTarget,
-                    target: projectId,
-                  })
-                }
-              >
-                {describe(view).label}
-              </AgentRow>
-            </li>
-          ))}
-        </ProjectList>
-      </PanelSection>
-    </Card>
+    <PanelSection title={t("projects.home.tools")} {...stylex.props(styles.tools)}>
+      <ProjectList>
+        {views.map((view) => (
+          <li key={view.id}>
+            <AgentRow
+              revealOverflow
+              trailing={<Icon name="chevron-right" size="xs" {...stylex.props(vocab.muted)} />}
+              onClick={({ currentTarget }) =>
+                workspace.navigation.openView(view.id, {
+                  origin: currentTarget,
+                  target: projectId,
+                })
+              }
+            >
+              {describe(view).label}
+            </AgentRow>
+          </li>
+        ))}
+      </ProjectList>
+    </PanelSection>
   );
 }
 
@@ -158,7 +156,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
   };
 
   return (
-    <Card {...stylex.props(styles.panel, styles.activity)}>
+    <RecordGroup styles={[styles.activity]}>
       {(pending.length > 0 || inputFailure) && (
         <PanelSection title={t("workIndex.section.pending")}>
           {pending.length > 0 && (
@@ -222,7 +220,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
           ) : null}
         </PanelSection>
       )}
-    </Card>
+    </RecordGroup>
   );
 }
 

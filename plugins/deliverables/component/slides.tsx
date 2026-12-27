@@ -1,12 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
-import {
-  Button,
-  PanelSection,
-  RecordGroup,
-  Chip,
-  refusedControl,
-} from "@flame/ui";
+import { Button, PanelSection, RecordGroup, Chip } from "@flame/ui";
 import { type Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
@@ -20,8 +14,6 @@ import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
   CopyLink,
-  DraftToolbar,
-  RevisionNotices,
   useFocus,
   useHandoff,
   useLiveEditor,
@@ -31,6 +23,7 @@ import {
 import {
   mergeSuggestion,
   preview,
+  reconcile,
   record,
   revert,
   type SlideOperation,
@@ -42,11 +35,8 @@ import {
   slideTarget,
 } from "./slides-presentation";
 import { Comments } from "./comments";
-import {
-  SlideReconcile,
-  describeSlideOperation,
-  savedElement,
-} from "./slides-revisions";
+import { slideSuggestion, savedElement } from "./slides-revisions";
+import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
 import { RevisionChanges, SlideChanges } from "./changes";
 import { Canvas } from "./slides-canvas";
@@ -128,23 +118,15 @@ export function SlideStudio({
     schema: slideLayoutSchema,
     holding: false,
   });
-  const {
-    head,
-    setDraft,
-    saving,
-    editedDraft,
-    editable,
-    dirty,
-    apply,
-    undo,
-    restructure,
-  } = live;
+  const { setDraft, editedDraft, editable, dirty, apply, undo, restructure } =
+    live;
   const change = (operation: SlideOperation, target?: ElementView) =>
     apply((current) => record(current, operation, target));
   const [slideId, setSlideId] = useState<string>();
   const [elementId, setElementId] = useState<string>();
   const handoff = useHandoff(state, t);
   const editor = useRef<HTMLDivElement>(null);
+  const selectedControl = useRef<HTMLButtonElement>(null);
   const savedLayout = live.read?.value;
   const layout = useMemo(
     () =>
@@ -208,6 +190,16 @@ export function SlideStudio({
     editor.current?.scrollIntoView({ block: "nearest" });
   };
   useFocus(link, savedLayout && live.viewed, locate);
+  const selected = element?.id ?? slide?.id;
+  useLayoutEffect(() => {
+    const region = editor.current;
+    if (
+      region &&
+      region.ownerDocument.activeElement === region &&
+      link?.object === selected
+    )
+      selectedControl.current?.focus();
+  }, [link, selected]);
   const reference = (
     <SelectionActions
       state={state}
@@ -222,29 +214,23 @@ export function SlideStudio({
 
   return (
     <PanelSection aria-label={t("slides.title")}>
-      <RevisionNotices
+      <DraftReview
         t={t}
         live={live}
-        reconcile={(base, current) =>
-          draft && (
-            <SlideReconcile
-              base={base}
-              head={{ id: head, layout: current }}
-              draft={draft}
-              onRebase={setDraft}
-              onDiscard={() => setDraft(undefined)}
-              t={t}
-            />
-          )
-        }
+        editor={editor}
+        reconcile={reconcile}
+        describe={(operation, base) => {
+          const change = slideSuggestion(operation, base, t);
+          return operation.type === "deleteElement"
+            ? { ...change, revised: t("slides.kind.deleted") }
+            : change;
+        }}
       />
       <Suggestions
         state={state}
         live={live}
         merge={mergeSuggestion}
-        describe={(operation) =>
-          describeSlideOperation(operation, savedLayout, t)
-        }
+        describe={(operation, base) => slideSuggestion(operation, base, t)}
         dateTime={dateTime}
         t={t}
       />
@@ -261,10 +247,10 @@ export function SlideStudio({
       {savedLayout && savedSlide && (
         <Comments
           state={state}
+          editor={editor}
           document={live.document}
           selection={slideComment(savedSlide, element?.id, t)}
           describe={(object) => describeSlideObject(savedLayout, object, t)}
-          handoff={handoff}
           dateTime={dateTime}
           t={t}
         />
@@ -272,6 +258,9 @@ export function SlideStudio({
       {layout && slide && (
         <div
           ref={editor}
+          tabIndex={-1}
+          role="group"
+          aria-label={t("slides.elements")}
           onKeyDown={(event) => {
             if (
               (event.metaKey || event.ctrlKey) &&
@@ -297,6 +286,7 @@ export function SlideStudio({
               {layout.slides.map((entry) => (
                 <Button
                   key={entry.id}
+                  ref={entry.id === selected ? selectedControl : undefined}
                   aria-current={entry.id === slide.id ? "page" : undefined}
                   onClick={() => {
                     setSlideId(entry.id);
@@ -329,6 +319,7 @@ export function SlideStudio({
               {slide.elements.map((entry) => (
                 <Button
                   key={entry.id}
+                  ref={entry.id === selected ? selectedControl : undefined}
                   aria-pressed={entry.id === element?.id}
                   onClick={() => {
                     setElementId(entry.id);
@@ -396,22 +387,6 @@ export function SlideStudio({
             {handoff.status}
           </div>
         </div>
-      )}
-      {editedDraft && (
-        <DraftToolbar
-          t={t}
-          draft={editedDraft}
-          saving={saving}
-          dirty={dirty}
-          editable={editable}
-          onUndo={undo}
-          onDiscard={() => setDraft(undefined)}
-          onSave={() => {
-            const invalid = refusedControl(editor.current);
-            if (invalid) invalid.focus();
-            else void live.save();
-          }}
-        />
       )}
     </PanelSection>
   );

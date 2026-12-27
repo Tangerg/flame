@@ -3,17 +3,21 @@ import {
   Component,
   createContext,
   useContext,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentPropsWithRef,
   type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { useContentVisible } from "./content-visibility";
 import { CARD_SURFACE } from "./control-surface";
 import { bequeathFocus } from "./focus";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
+import { NoticeFocus } from "./notice";
 import { useSharedRef } from "./shared-ref";
 import { SurfaceContext } from "./surface-context";
 import { BODY, useViewPlace, ViewsContext } from "./view-places";
@@ -113,7 +117,7 @@ const styles = stylex.create({
     marginInline: 0,
     marginBlockStart: 0,
     paddingInline: `max(${layout.edgeGutter}, calc((100% - ${layout.pageWidth}) / 2 + ${layout.pageGutter}))`,
-    "--panel-lead": layout.contentGap,
+    paddingBlockStart: layout.contentGap,
     paddingBlockEnd: layout.pageBlock,
     borderRadius: 0,
   },
@@ -151,8 +155,7 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${space.s3})`,
     paddingInline: space.s3,
     marginBlockStart: `calc(-1 * ${space.s1})`,
-    "--panel-lead": space.s1,
-    paddingBlockStart: "var(--panel-lead)",
+    paddingBlockStart: space.s1,
     // Its last line runs out under the panel's edge and rests above it.
     paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
@@ -163,25 +166,15 @@ const styles = stylex.create({
       default: "contents",
       ":has(> [data-slot='notice'])": "grid",
     },
-    position: "sticky",
-    // A sticky box stops at the padding of its scroller, where the text would show
-    // above it. This one covers that padding and keeps its place.
-    insetBlockStart: "calc(-1 * var(--panel-lead, 0px))",
-    // Over the headings of a table.
-    zIndex: 4,
+    minWidth: 0,
+    minHeight: 0,
+    maxHeight: "min(40%, 16rem)",
+    overflowY: "auto",
+    overscrollBehaviorY: "contain",
     gap: space.s2,
-    marginInline: `calc(-1 * ${space.s3})`,
-    paddingInline: space.s3,
-    marginBlockStart: `calc(-1 * var(--panel-lead, ${space.s2}))`,
-    paddingBlockStart: `var(--panel-lead, ${space.s2})`,
-    marginBlockEnd: `calc(-1 * ${space.s2})`,
-    paddingBlockEnd: space.s2,
-    backgroundColor: surface.canvas,
-    backgroundImage: {
-      default: null,
-      ":is([data-paper-texture] *)": surface.texture,
-    },
+    paddingBlock: space.s1,
   },
+  edgeFeedback: { paddingInline: layout.edgeGutter },
   actions: {
     display: "flex",
     flexWrap: "wrap",
@@ -625,6 +618,7 @@ export interface PanelProps extends Omit<
   label: string;
   header?: ReactNode;
   controls?: ReactNode;
+  footer?: ReactNode;
   /**
    * Names what the body shows, such as a section and its search. The body, or a
    * table that fills it, then scrolls under the controls, and each view comes
@@ -642,11 +636,18 @@ export interface PanelProps extends Omit<
   edgeToEdge?: boolean | "controls";
 }
 
+const FeedbackSlot = createContext<{
+  outlet: RefObject<HTMLDivElement | null>;
+  previous: RefObject<HTMLElement | null>;
+  body: RefObject<HTMLElement | null>;
+} | null>(null);
+
 export function Panel({
   children,
   label,
   header,
   controls,
+  footer,
   view,
   bodyViewportRef,
   bodyViewportLabelledBy,
@@ -675,6 +676,9 @@ export function Panel({
     views,
   );
   const attachBody = useSharedRef(body, bodyViewportRef);
+  const outlet = useRef<HTMLDivElement>(null);
+  const previous = useRef<HTMLElement>(null);
+  const feedback = useMemo(() => ({ outlet, previous, body }), [body]);
   return (
     <section
       {...props}
@@ -686,6 +690,13 @@ export function Panel({
       className={clsx(styled.className, className)}
     >
       <div
+        onFocusCapture={({ target, currentTarget }) => {
+          if (
+            currentTarget.contains(target) &&
+            !outlet.current?.contains(target)
+          )
+            previous.current = target;
+        }}
         {...stylex.props(
           styles.content,
           bounded && styles.viewportContent,
@@ -711,6 +722,14 @@ export function Panel({
               <SurfaceContext value>{controls}</SurfaceContext>
             </div>
           )}
+          <div
+            data-slot="panel-feedback"
+            ref={outlet}
+            {...stylex.props(
+              styles.feedback,
+              Boolean(edgeToEdge) && styles.edgeFeedback,
+            )}
+          />
           <PanelBodyLayout
             viewport={bounded ? body : undefined}
             scrollKey={bodyScrollKey}
@@ -731,24 +750,25 @@ export function Panel({
                 edgeToEdge === "controls" && styles.edgePage,
               )}
             >
-              <ViewsContext value={views}>{children}</ViewsContext>
+              <FeedbackSlot value={feedback}>
+                <ViewsContext value={views}>{children}</ViewsContext>
+              </FeedbackSlot>
             </div>
           </PanelBodyLayout>
+          {footer}
         </HeadingLevel>
       </div>
     </section>
   );
 }
 
-/**
- * What became of the commands given in a panel, at the top of its body. It stays
- * in view, because its reader may have scrolled on before the answer comes.
- */
 export function PanelFeedback({ children }: { children: ReactNode }) {
+  const slot = useContext(FeedbackSlot);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => setHost(slot?.outlet.current ?? null), [slot]);
   return (
-    <div data-slot="panel-feedback" {...stylex.props(styles.feedback)}>
-      {children}
-    </div>
+    host &&
+    createPortal(<NoticeFocus value={slot}>{children}</NoticeFocus>, host)
   );
 }
 

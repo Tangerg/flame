@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useKeptState, type WorkbenchContext } from "@flame/component-sdk";
 import { z } from "zod";
 import { METHODS } from "./methods";
@@ -44,22 +44,31 @@ export function useFindingDraft(
   revision: string | undefined,
   command: string | undefined,
 ) {
-  const [kept, setKept] = useKeptState(
+  const [kept, setKept, issue] = useKeptState(
     context,
     `finding/${scope}`,
     parseDrafts,
   );
-  const draft = revision ? kept?.[revision] : undefined;
+  const [empty, setEmpty] = useState<{
+    revision: string;
+    draft: z.infer<typeof drafts>[string];
+  }>();
+  const saved = revision ? kept?.[revision] : undefined;
+  const draft =
+    saved ?? (empty?.revision === revision ? empty?.draft : undefined);
   const keep = useCallback(
     (next: typeof draft) => {
       if (!revision) return;
+      setEmpty(next && !next.text ? { revision, draft: next } : undefined);
+      if (!next?.text && !saved) return;
       setKept((all) => {
-        if ((!next || next.pending) && all?.[revision] !== draft) return all;
-        if (next) return { ...all, [revision]: next };
+        if ((!next?.text || next.pending) && all?.[revision] !== saved)
+          return all;
+        if (next?.text) return { ...all, [revision]: next };
         return all && without(all, revision);
       });
     },
-    [revision, draft, setKept],
+    [revision, saved, setKept],
   );
   useEffect(() => {
     if (!command) return;
@@ -72,5 +81,5 @@ export function useFindingDraft(
       );
     });
   }, [operations, command, setKept]);
-  return { draft, keep };
+  return { draft, keep, issue };
 }

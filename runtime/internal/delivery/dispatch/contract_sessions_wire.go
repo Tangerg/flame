@@ -15,7 +15,7 @@ func registerSessionConditions(s *Shapes) {
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.HistoryProposal](), Rules: []ConditionalRule{
 		{When: whenEquals("kind", string(protocol.HistoryFork)), Required: []string{"destination"}, Forbidden: []string{"scope"}},
-		{When: whenEquals("kind", string(protocol.HistoryRollback)), Required: []string{"scope"}, Forbidden: []string{"destination", "newTask"}},
+		{When: whenEquals("kind", string(protocol.HistoryRollback)), Required: []string{"scope"}, Forbidden: []string{"sourceVersion", "destination", "newTask"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Boundary](), Rules: []ConditionalRule{
 		{When: whenEquals("position", string(protocol.BoundaryBefore)), Required: []string{"runId"}},
@@ -53,7 +53,7 @@ func registerSessionValues(s *Shapes) {
 	} {
 		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: requiredResourceIdentity("sessionId")})
 	}
-	nonEmpty[protocol.HistoryProposal](s, "sessionId", "historyId")
+	nonEmpty[protocol.HistoryProposal](s, "sessionId", "historyId", "sourceVersion")
 	nonEmpty[protocol.HistoryOperationRequest](s, "sessionId", "operationId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DeleteSessionRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.AcknowledgeEffectsRequest](), Constraints: slices.Concat(

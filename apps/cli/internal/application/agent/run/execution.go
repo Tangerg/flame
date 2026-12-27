@@ -34,7 +34,7 @@ type Lifecycle interface {
 	Commands
 	Observer
 	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
-	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
+	CancelRun(context.Context, protocol.CancelRunRequest) (protocol.Cancellation, error)
 }
 
 type Runtime interface {
@@ -203,9 +203,7 @@ func cancelRequestedRun(
 	if err != nil {
 		return err
 	}
-	_, err = invocation.Runtime.CancelRun(cancelCtx, conversation.CancelRun{
-		SessionKey: snapshot.Info.Key(), RunID: runID, Reason: "CLI execution canceled",
-	})
+	_, err = invocation.Runtime.CancelRun(cancelCtx, snapshot.CancelRequest(runID, "CLI execution canceled"))
 	if err != nil {
 		return fmt.Errorf("cancel requested run %s: %w", runID, err)
 	}

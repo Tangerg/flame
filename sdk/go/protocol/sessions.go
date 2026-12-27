@@ -28,7 +28,7 @@ type Session struct {
 
 type SessionCard struct {
 	Session         `json:"session"`
-	Favorite        bool          `json:"favorite"`
+	Preferences     Preferences   `json:"preferences"`
 	Activity        SessionStatus `json:"activity"`
 	ActiveRootID    string        `json:"activeRootId,omitempty"`
 	LastRootID      string        `json:"lastRootId,omitempty"`
@@ -40,7 +40,6 @@ type SessionCard struct {
 type SessionInfo struct {
 	AnnotationCount string `json:"annotationCount"`
 	SessionCard     `json:"card"`
-	Preferences     Preferences     `json:"preferences"`
 	Defaults        SessionDefaults `json:"defaults"`
 	Current         Current         `json:"current"`
 }

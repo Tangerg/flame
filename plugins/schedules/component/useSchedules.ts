@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { compareJSONNumbers } from "@frame/sdk/json";
 import {
   contributionTopic,
   failureText,
@@ -26,12 +27,11 @@ export type Task =
 
 interface Problem {
   title?: string;
-  text: string;
+  text?: string;
   field?: keyof Fields;
   /** The schedule has become something else since it was read. */
   conflict?: boolean;
-  /** The command may have taken effect. */
-  unknown?: boolean;
+  lookupError?: unknown;
 }
 
 /** The command last sent from here, until it has succeeded. */
@@ -112,9 +112,10 @@ export function useSchedules(
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
   const concerned = task && task.kind !== "add" ? task.item : undefined;
-  const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
+  const latest = items?.find(({ id }) => id === concerned?.id);
 
   function problemOf(error: unknown, method: Command): Problem {
+    if (mutationSettlementIsUnknown(error)) return { lookupError: error };
     const code = error instanceof OperationFailure ? error.code : undefined;
     const field = code && REFUSED_FIELDS[code];
     if (field) return { text: t(`refused.${field}`), field };
@@ -128,37 +129,38 @@ export function useSchedules(
         running && error instanceof OperationFailure
           ? problemText({ code: error.code, message: error.message }, t)
           : failureText(error, t),
-      unknown: mutationSettlementIsUnknown(error),
     };
   }
 
   function settle(about: Sent, output: MethodOutputs[Command]) {
     if ("sessionId" in output) {
-      setSent({ ...about, sessionId: output.sessionId });
+      setSent({ ...about, sessionId: output.sessionId, problem: undefined });
       return;
     }
     const { id } = output;
     const saved = "cron" in output ? output : undefined;
-    reading.adopt(
-      (current) =>
-        current && {
+    if (unconfirmed) reading.reload();
+    else
+      reading.adopt((current) => {
+        if (!current) return;
+        const { items } = current;
+        if (!saved)
+          return { ...current, items: items.filter((item) => item.id !== id) };
+        const existing = items.find((item) => item.id === id);
+        if (!existing)
+          return about.method === METHODS.create
+            ? { ...current, items: [saved, ...items] }
+            : current;
+        if (compareJSONNumbers(existing.revision, saved.revision) >= 0)
+          return current;
+        const { latestRun, latestRefusal } = existing;
+        return {
           ...current,
-          items: saved
-            ? current.items.some((item) => item.id === id)
-              ? current.items.map((item) =>
-                  item.id === id
-                    ? // The answer states the definition, not what became of its runs.
-                      {
-                        ...saved,
-                        latestRun: item.latestRun,
-                        latestRefusal: item.latestRefusal,
-                      }
-                    : item,
-                )
-              : [saved, ...current.items]
-            : current.items.filter((item) => item.id !== id),
-        },
-    );
+          items: items.map((item) =>
+            item === existing ? { ...saved, latestRun, latestRefusal } : item,
+          ),
+        };
+      });
     // A row may have sent another one meanwhile.
     setSent((current) => (current === about ? undefined : current));
     if (!about.fromTask) return;
@@ -172,7 +174,8 @@ export function useSchedules(
   ) {
     if (!answer) return;
     try {
-      settle(about, await answer);
+      const output = await answer;
+      if (!context.signal.aborted) settle(about, output);
     } catch (error) {
       setSent({ ...about, problem: problemOf(error, about.method) });
     }
@@ -223,7 +226,7 @@ export function useSchedules(
     sent,
     said,
     /** No command can be sent from a dialog yet. */
-    busy: command !== undefined,
+    busy: command !== undefined || checking,
     /** The open dialog waits for its command. */
     running: !!sent?.fromTask && !sent.problem && !checking,
     /** The last command's result is unknown; it has to be checked before the next. */
@@ -240,7 +243,8 @@ export function useSchedules(
       if (refused && refused in fields) setSent(undefined);
     },
     save(fields: Fields) {
-      const method = latest ? METHODS.update : METHODS.create;
+      if (!task || task.kind === "delete") return;
+      const method = task.kind === "edit" ? METHODS.update : METHODS.create;
       if (!fields.instructions) {
         setSent({
           method,
@@ -250,13 +254,13 @@ export function useSchedules(
             field: "instructions",
           },
         });
-      } else if (!latest) {
+      } else if (task.kind === "add") {
         void send(
           METHODS.create,
           { ...fields, enabled: true },
           { fromTask: true },
         );
-      } else {
+      } else if (latest) {
         const { id, revision } = latest;
         const changes = changesTo(fieldsOf(latest), fields);
         if (Object.keys(changes).length === 0) close();
@@ -278,11 +282,10 @@ export function useSchedules(
       send(METHODS.update, { id, expectedRevision: revision, enabled }, { id }),
     run: ({ id }: Schedule) => void send(METHODS.runNow, { id }, { id }),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       const about = {
         ...sent,
         method: unconfirmed.method as Command,
-        problem: undefined,
       };
       setChecking(true);
       setSent(about);

@@ -25,6 +25,7 @@ export const en: Record<string, string> = {
   "interaction.received": "Query results received.",
   "interaction.completed": "Command result received.",
   "interaction.sent": "Message sent to this conversation.",
+  "interaction.awaitingMessage": "Message delivery is unconfirmed.",
   "interaction.unavailable":
     "The recorded operation is unavailable. External actions are disabled.",
   "interaction.contribution": "Contribution ID",
@@ -45,6 +46,8 @@ export const en: Record<string, string> = {
     "Please return only a corrected version of the failed A2UI block ({{reason}}). Keep the original data and units, simplify the view and check its initial and boundary values. Do not execute any actions.",
   "block.checkExpress":
     "Separate all data path segments with / and avoid dots. Give each calculation and component a unique name.",
+  "block.checkCatalog":
+    "Start with a component call assigned directly to root. Check argument order and supported options in the flame-genui Skill.",
   "block.source": "View original source",
   "data.noTotal": "No total to divide by",
   "data.outOfRange": "Value must be between zero and a positive total.",

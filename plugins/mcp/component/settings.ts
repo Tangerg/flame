@@ -74,6 +74,10 @@ interface SettingsState extends Snapshot {
 export const ADD = "add";
 export const IMPORT = "import";
 export const serverKey = (name: string) => `server:${name}`;
+export const serverName = (resource: string) =>
+  resource.startsWith(serverKey(""))
+    ? resource.slice(serverKey("").length)
+    : undefined;
 const initial = (): SettingsState => ({
   servers: { phase: "loading" },
   launch: { phase: "loading" },
@@ -213,6 +217,11 @@ export class MCPSettings {
     this.#assert(context);
     this.#snapshot.probing.get(key)?.abort();
     this.#removeDraft(key);
+    this.#feedback(key);
+    this.#publish();
+  }
+  dismissFeedback(key: string) {
+    if (!this.#snapshot.feedback.has(key)) return;
     this.#feedback(key);
     this.#publish();
   }

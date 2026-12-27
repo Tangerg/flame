@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import {
+  CommandStatus,
   failureText,
+  KeptStateNotice,
   SnapshotStatus,
   useContextState,
   type Translate,
@@ -24,11 +26,16 @@ import {
   selectAllInReader,
   useFocusReturn,
 } from "@flame/ui";
-import { addressText, PARTS, type Address, type Opened } from "./address";
+import {
+  addressText,
+  PARTS,
+  recordKey,
+  type Address,
+  type Opened,
+} from "./address";
 import { ClaimEditor } from "./claimEditor";
 import { ClaimList } from "./claimList";
 import { ClaimPage } from "./claimPage";
-import { CommandNotice } from "./commandNotice";
 import { isBegun, MAX_QUOTES, newDraft, withQuote, type Draft } from "./draft";
 import { MaterialList } from "./materialList";
 import { MaterialPage } from "./materialPage";
@@ -81,9 +88,21 @@ export function Research({
   const material = materials.find(
     ({ id }) => opened?.part === "materials" && id === opened.id,
   );
-  const reading = useMaterial(context, operations, projectId, opened, material);
+  const reading = useMaterial(
+    context,
+    operations,
+    projectId,
+    opened,
+    material,
+    listing.reload,
+  );
   const [typed, setTyped] = useState("");
-  const [draft, setDraft] = useDraft(context, operations, projectId, materials);
+  const [draft, setDraft, draftIssue] = useDraft(
+    context,
+    operations,
+    projectId,
+    materials,
+  );
   const [dropped, setDropped] = useState<Draft>();
   const [task, setTask] = useState<Task>();
   const [said, setSaid] = useState("");
@@ -92,6 +111,7 @@ export function Research({
   const field = useRef<HTMLInputElement>(null);
   const reader = useRef<HTMLDivElement>(null);
   const statement = useRef<HTMLTextAreaElement>(null);
+  const addClaim = useRef<HTMLButtonElement>(null);
   const search = typed.trim();
   const linkTo =
     views &&
@@ -151,14 +171,17 @@ export function Research({
     setDraft(revision);
     write();
   }
-  function drop(draft: Draft) {
+  function drop() {
     leave();
-    if (isBegun(draft)) setDropped(draft);
-    setDraft(undefined);
+    if (draft) {
+      setDropped(draft);
+      setDraft(undefined);
+    }
     places.back();
   }
-  function accept({ id, base, statement, reason, quotes }: Draft) {
+  function accept(submitted: Draft) {
     leave();
+    const { id, base, statement, reason, quotes } = submitted;
     void command.send(
       "acceptClaim",
       {
@@ -169,9 +192,14 @@ export function Research({
         reason: reason.trim(),
         citations: quotes.map(citationOf),
       },
-      (_, isAwaited) => {
-        // What was written since then goes on as the next version.
-        setDraft((current) => (current === draft ? undefined : current));
+      ({ revision }, isAwaited) => {
+        if (submitted === draft)
+          setDraft((current) => {
+            if (current === submitted) return undefined;
+            return current?.id === id && current.base === base
+              ? { ...current, base: revision }
+              : current;
+          });
         setSaid(t("said.concluded"));
         if (isAwaited) places.settle({ part: "claims", id });
       },
@@ -197,9 +225,10 @@ export function Research({
     // One conclusion is written at a time.
     claims: !draft && (
       <Button
+        ref={addClaim}
         variant="primary"
         onClick={() => {
-          setDraft(newDraft());
+          setTyped("");
           write();
         }}
       >
@@ -221,43 +250,44 @@ export function Research({
 
   function page() {
     if (places.isWriting)
-      return (
-        draft && {
-          id: "draft",
-          title: t(draft.base ? "claim.revise.title" : "claim.new"),
-          initialFocus: statement,
-          children: (
-            <ClaimEditor
-              draft={draft}
-              head={claims.find(({ id }) => id === draft.id)}
-              materials={materials}
-              command={command}
-              field={statement}
-              onChange={(change) => {
-                command.leave();
-                setDraft((current) => current && { ...current, ...change });
-              }}
-              onCite={() => {
-                leave();
-                places.show("materials");
-              }}
-              onReplace={(quote) => {
-                leave();
-                places.replace(quote, {
-                  ...evidencePlace(quote),
-                  revision: undefined,
-                });
-              }}
-              onOpen={open}
-              onAccept={() => accept(draft)}
-              onDrop={() => drop(draft)}
-              t={t}
-            />
-          ),
-        }
-      );
+      return {
+        id: "draft",
+        title: t(draft?.base ? "claim.revise.title" : "claim.new"),
+        initialFocus: statement,
+        children: (
+          <ClaimEditor
+            draft={draft}
+            head={claims.find(({ id }) => id === draft?.id)}
+            materials={materials}
+            command={command}
+            field={statement}
+            onChange={(change) => {
+              command.leave();
+              setDraft((current = newDraft()) => {
+                const next = { ...current, ...change };
+                return isBegun(next) ? next : undefined;
+              });
+            }}
+            onCite={() => {
+              leave();
+              places.show("materials");
+            }}
+            onReplace={(quote) => {
+              leave();
+              places.replace(quote, {
+                ...evidencePlace(quote),
+                revision: undefined,
+              });
+            }}
+            onOpen={open}
+            onAccept={() => draft && accept(draft)}
+            onDrop={drop}
+            t={t}
+          />
+        ),
+      };
     if (!opened) return;
-    const key = `${opened.part} ${opened.id}`;
+    const key = recordKey(opened.part, opened.id);
     const onNewest = () => turn({ part: opened.part, id: opened.id });
     switch (opened.part) {
       case "materials":
@@ -388,6 +418,7 @@ export function Research({
   return (
     <RecordPanel
       label={t("title")}
+      listPending={!listing.value && listing.error === undefined}
       header={<PanelHeader title={t("title")} />}
       view={`${part} ${search}`}
       onKeyDown={(event) => {
@@ -469,7 +500,8 @@ export function Research({
       opened={
         shown && {
           ...shown,
-          row: places.row,
+          row:
+            places.row ?? (places.isWriting && !draft ? addClaim : undefined),
           backLabel: t("back"),
           onBack: () => {
             leave();
@@ -480,17 +512,20 @@ export function Research({
       feedback={
         <>
           <Announcement>{said}</Announcement>
+          <KeptStateNotice issues={[draftIssue]} t={t} />
           <SnapshotStatus
             snapshot={listing}
             failed={t("lists.failed")}
             explain={refusalText}
             t={t}
           />
-          {!task && <CommandNotice command={command} t={t} />}
+          {!task && (
+            <CommandStatus command={command} explain={refusalText} t={t} />
+          )}
           {fault !== undefined && (
             <Notice status="danger">{failureText(fault, t)}</Notice>
           )}
-          {dropped && (
+          {dropped && !draft && (
             <Notice
               action={{
                 label: t("draft.restore"),
@@ -566,6 +601,7 @@ export function Research({
         {task && (
           <TaskDialog
             task={task}
+            reading={reading}
             materials={materials}
             claims={claims}
             context={context}

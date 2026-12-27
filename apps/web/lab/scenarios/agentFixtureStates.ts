@@ -3,6 +3,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "runtime-down", title: { en: "Runtime down", "zh-CN": "运行时离线" } },
   { id: "new-session", title: { en: "New session", "zh-CN": "新建会话" } },
   { id: "idle", title: { en: "Idle", "zh-CN": "空闲" } },
+  { id: "feedback", title: { en: "Rate a reply", "zh-CN": "评价回复" } },
   { id: "running", title: { en: "Running", "zh-CN": "运行中" } },
   { id: "answer-opening", title: { en: "Answer opening", "zh-CN": "开始回答" } },
   { id: "steer", title: { en: "Steer", "zh-CN": "追加指令" } },

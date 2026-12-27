@@ -36,7 +36,13 @@ const KEPT: z.ZodType<Draft> = z.strictObject({
     }),
   ),
 });
-export const parseDraft = (kept: unknown) => KEPT.safeParse(kept).data;
+export const isBegun = ({ base, statement, reason, quotes }: Draft) =>
+  Boolean(base || statement || reason || quotes.length);
+
+export function parseDraft(kept: unknown) {
+  const draft = KEPT.safeParse(kept).data;
+  return draft && isBegun(draft) ? draft : undefined;
+}
 
 export const newDraft = (): Draft => ({
   id: crypto.randomUUID(),
@@ -45,9 +51,6 @@ export const newDraft = (): Draft => ({
   reason: "",
   quotes: [],
 });
-
-export const isBegun = ({ statement, reason, quotes }: Draft) =>
-  Boolean(statement.trim() || reason.trim() || quotes.length);
 
 export const revisionOf = (
   { id, revision, statement = "", reason = "" }: ClaimText,

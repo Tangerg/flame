@@ -8,23 +8,19 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-type RollbackTarget struct {
+type RollbackSession struct {
 	SessionID string                 `json:"sessionId"`
 	ToRunID   string                 `json:"toRunId"`
 	Scope     protocol.RollbackScope `json:"scope"`
+	Preview   protocol.Preview       `json:"preview"`
+	Removed   int                    `json:"removed"`
 }
 
-func (r RollbackTarget) RestoresFiles() bool {
+func (r RollbackSession) RestoresFiles() bool {
 	return r.Scope == protocol.RollbackFiles || r.Scope == protocol.RollbackHistoryAndFiles
 }
 
-func (r RollbackTarget) FilesOnly() bool { return r.Scope == protocol.RollbackFiles }
-
-type RollbackSession struct {
-	RollbackTarget
-	Preview protocol.Preview `json:"preview"`
-	Removed int              `json:"removed"`
-}
+func (r RollbackSession) FilesOnly() bool { return r.Scope == protocol.RollbackFiles }
 
 func (r RollbackSession) Validate() error {
 	if err := protocol.ValidateWireTree(r.Preview); err != nil {

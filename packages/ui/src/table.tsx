@@ -31,6 +31,7 @@ const scrolledInline = ":is([data-overflow-x-start])";
 const scrolledBlock = ":is([data-overflow-y-start])";
 // Narrower than this, a pinned column would leave too little room for the others.
 const canPin = "@container table (min-width: 22rem)";
+const stacked = "@container control-table (width < 25rem)";
 
 const styles = stylex.create({
   root: {
@@ -62,6 +63,15 @@ const styles = stylex.create({
       [scrolledBlock]: surface.separator,
     },
   },
+  controls: { containerName: "control-table" },
+  header: {
+    position: { default: null, [stacked]: "absolute" },
+    clipPath: { default: null, [stacked]: "inset(50%)" },
+    width: { default: null, [stacked]: "1px" },
+    height: { default: null, [stacked]: "1px" },
+    overflow: { default: null, [stacked]: "hidden" },
+  },
+  block: { display: { default: null, [stacked]: "block" } },
   // Row text sits on the column's edge; fills and bars reach into the gutter.
   bleed: { marginInline: `calc(-1 * ${space.s3})` },
   table: {
@@ -89,8 +99,22 @@ const styles = stylex.create({
   },
   numeric: { textAlign: "end", whiteSpace: "nowrap" },
   // Centered on the first line of the row's name.
-  control: { verticalAlign: "top" },
-  controlLine: { display: "flex", alignItems: "center", height: "1lh" },
+  control: {
+    verticalAlign: "top",
+    minWidth: { default: "8ch", [stacked]: 0 },
+    maxWidth: { default: "36ch", [stacked]: "100%" },
+    paddingBlock: { default: layout.controlGap, [stacked]: space.s1 },
+    paddingInlineStart: { default: "var(--cell-start)", [stacked]: space.s3 },
+  },
+  controlLine: {
+    display: "flex",
+    alignItems: "center",
+    height: { default: "1lh", [stacked]: "auto" },
+  },
+  controlLabel: {
+    display: { default: "none", [stacked]: "block" },
+    overflowWrap: "anywhere",
+  },
   column: {
     position: "sticky",
     insetBlockStart: 0,
@@ -143,9 +167,14 @@ const styles = stylex.create({
     maxWidth: "min(36ch, 45cqi)",
     overflowWrap: "anywhere",
   },
-  fluidHeader: { width: "100%", minWidth: "16ch" },
+  fluidHeader: { width: "100%", minWidth: { default: "16ch", [stacked]: 0 } },
   fluidName: { flexGrow: 1, width: "auto", maxWidth: "none" },
-  row: { "--row-fill": "transparent" },
+  row: {
+    "--row-fill": "transparent",
+    display: { default: null, [stacked]: "flex" },
+    flexWrap: { default: null, [stacked]: "wrap" },
+    paddingBlockEnd: { default: null, [stacked]: space.s2 },
+  },
   actionable: {
     "--row-fill": {
       default: "transparent",
@@ -291,6 +320,8 @@ const OPENS_DETAILS: RowAction = { kind: "details" };
 
 export interface TableProps {
   label: string;
+  /** Control columns move below each row heading when space is short. */
+  layout?: "columns" | "controls";
   /** Set to false where neighbors or a clipping edge leave no gutter for the row fills. */
   bleed?: boolean;
   /** Such as a height limit, which makes the rows scroll under their headings. */
@@ -298,7 +329,13 @@ export interface TableProps {
   children: ReactNode;
 }
 
-function TableRoot({ label, bleed = true, style, children }: TableProps) {
+function TableRoot({
+  label,
+  layout,
+  bleed = true,
+  style,
+  children,
+}: TableProps) {
   const { scroller, onScroll } = useViewPlace<HTMLDivElement>(label);
   return (
     <div {...stylex.props(styles.root, bleed && styles.bleed)} style={style}>
@@ -307,9 +344,18 @@ function TableRoot({ label, bleed = true, style, children }: TableProps) {
         onScroll={onScroll}
         pinnedHeader
         pinnedStart
-        render={<ScrollRegion label={label} styles={styles.viewport} />}
+        render={
+          <ScrollRegion
+            label={label}
+            styles={[styles.viewport, layout === "controls" && styles.controls]}
+          />
+        }
         contentElement={
-          <table data-slot="table" {...stylex.props(styles.table, type.uiMd)} />
+          <table
+            data-slot="table"
+            role="table"
+            {...stylex.props(styles.table, styles.block, type.uiMd)}
+          />
         }
       >
         <caption className="sr-only">{label}</caption>
@@ -321,8 +367,8 @@ function TableRoot({ label, bleed = true, style, children }: TableProps) {
 
 function TableHeader({ children }: { children: ReactNode }) {
   return (
-    <thead>
-      <tr>{children}</tr>
+    <thead role="rowgroup" {...stylex.props(styles.header)}>
+      <tr role="row">{children}</tr>
     </thead>
   );
 }
@@ -400,6 +446,7 @@ function TableColumn({
   return (
     <th
       scope="col"
+      role="columnheader"
       aria-sort={sort}
       data-slot="table-column"
       {...stylex.props(
@@ -430,7 +477,11 @@ function TableColumn({
 }
 
 function TableBody({ children }: { children: ReactNode }) {
-  return <tbody>{children}</tbody>;
+  return (
+    <tbody role="rowgroup" {...stylex.props(styles.block)}>
+      {children}
+    </tbody>
+  );
 }
 
 export type TableRowProps = Omit<
@@ -462,6 +513,7 @@ function TableRow({
   const row = (
     <tr
       data-slot="table-row"
+      role="row"
       {...props}
       {...stylex.props(
         styles.row,
@@ -519,6 +571,7 @@ function TableRowHeader({
   return (
     <th
       scope="row"
+      role="rowheader"
       {...stylex.props(
         styles.cell,
         styles.rowHeader,
@@ -575,6 +628,7 @@ function TableCell({
 }: TableCellProps) {
   return (
     <td
+      role="cell"
       {...stylex.props(
         styles.cell,
         numeric && styles.numeric,
@@ -600,6 +654,14 @@ function TableCell({
   );
 }
 
+function ControlLabel({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden {...stylex.props(styles.controlLabel, type.uiSm)}>
+      {children}
+    </span>
+  );
+}
+
 /** Records compared column by column, with optional sorting, details and bars. */
 export const Table = Object.assign(TableRoot, {
   Root: TableRoot,
@@ -609,4 +671,5 @@ export const Table = Object.assign(TableRoot, {
   Row: TableRow,
   RowHeader: TableRowHeader,
   Cell: TableCell,
+  ControlLabel,
 });

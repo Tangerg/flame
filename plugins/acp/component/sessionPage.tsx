@@ -1,5 +1,9 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import type { Translate, WorkbenchContext } from "@flame/component-sdk";
+import {
+  CommandStatus,
+  type Translate,
+  type WorkbenchContext,
+} from "@flame/component-sdk";
 import { Copy, Message, Plug, Stop } from "@flame/icons/react";
 import {
   ActivityLine,
@@ -21,7 +25,6 @@ import {
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { isSettled } from "./activity";
-import { CommandNotice } from "./commandNotice";
 import { FIRST_PLACE, FolderChanges } from "./folderChanges";
 import { METHODS } from "./methods";
 import type { Operations, Turn } from "./operations";
@@ -30,6 +33,7 @@ import { refusalCode, refusalText } from "./refusals";
 import { folderName } from "./sessions";
 import { isActivity, partOf, TranscriptEntry } from "./transcript";
 import { useCommand } from "./useCommand";
+import type { MessageDraft } from "./useMessages";
 import type { Entry, Talk, TalkReading } from "./useTalk";
 
 const PARTS = ["talk", "changes"] as const;
@@ -204,8 +208,7 @@ export function SessionPage({
   reading,
   agent,
   isAgentShown,
-  text,
-  onText,
+  draft,
   field,
   t,
 }: {
@@ -219,8 +222,7 @@ export function SessionPage({
   /** Several agents are at work here, so a session says which one it has. */
   isAgentShown: boolean;
   /** The next message, as far as it is written. */
-  text: string;
-  onText(text: string): void;
+  draft: MessageDraft;
   field: RefObject<HTMLTextAreaElement | null>;
   t: Translate;
 }) {
@@ -244,6 +246,10 @@ export function SessionPage({
     `permission/${id}`,
   );
   const [part, setPart] = useState<Part>("talk");
+  const commands = [connect, prompt, cancel, answer];
+  const report =
+    commands.find((action) => action.unanswered) ??
+    commands.find((action) => action.error !== undefined);
   const [isSending, setSending] = useState(false);
   const review = useRef(FIRST_PLACE);
   const takesFocus = useRef(false);
@@ -267,11 +273,12 @@ export function SessionPage({
     void prompt.send(
       {
         id,
-        text,
+        text: draft.text,
         ...(after && { previousTurn: after.id }),
         ...(after?.status === "unconfirmed" && { continue: true }),
       },
-      () => onText(""),
+      () => draft.confirmed(),
+      draft.waiting,
     );
 
   function send() {
@@ -335,9 +342,10 @@ export function SessionPage({
             {isNew ? (
               start.notice
             ) : (
-              <CommandNotice
-                commands={[connect, prompt, cancel, answer]}
-                agent={agent}
+              <CommandStatus
+                command={report}
+                finalFocus={field}
+                explain={(error, t) => refusalText(error, t, agent)}
                 t={t}
               />
             )}
@@ -362,9 +370,11 @@ export function SessionPage({
             <MessageField
               ref={field}
               label={t("message")}
-              placeholder={t("message.placeholder", { agent })}
-              value={text}
-              onValueChange={onText}
+              placeholder={
+                agent ? t("message.placeholder", { agent }) : t("message")
+              }
+              value={draft.text}
+              onValueChange={draft.edit}
               sendLabel={t("message.send")}
               onSend={send}
               isPending={
@@ -391,13 +401,15 @@ export function SessionPage({
       >
         {isNew ? (
           <PanelCenter>
-            <EmptyState
-              icon={Message}
-              title={t(start.isRunning ? "talk.starting" : "talk.ask", {
-                agent,
-              })}
-              style={{ paddingBlockEnd: space.s6 }}
-            />
+            {agent && !isAgentShown && (
+              <EmptyState
+                icon={Message}
+                title={t(start.isRunning ? "talk.starting" : "talk.ask", {
+                  agent,
+                })}
+                style={{ paddingBlockEnd: space.s6 }}
+              />
+            )}
             <Form
               style={{
                 width: "100%",

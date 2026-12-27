@@ -1,3 +1,4 @@
+import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import { useMemo } from "react";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
@@ -15,7 +16,7 @@ const NONE: readonly UnansweredInput[] = [];
 
 /** What an earlier window left without an answer, or what still has none after a second try. */
 export function useUnansweredInput(): readonly UnansweredInput[] {
-  const { runtime, view } = useAgentDependencies();
+  const { view } = useAgentDependencies();
   const actions = view.useSessionActions();
   const commands = view.useOpeningCommands();
   return useMemo(() => {
@@ -29,9 +30,9 @@ export function useUnansweredInput(): readonly UnansweredInput[] {
           await actions.retryOpening(command);
           return [];
         } catch (error) {
-          return runtime.isInputReceiptUnknown(error) ? [] : command.returnable;
+          return mutationSettlementIsUnknown(error) ? [] : command.returnable;
         }
       },
     }));
-  }, [actions, commands, runtime]);
+  }, [actions, commands]);
 }

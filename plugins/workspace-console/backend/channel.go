@@ -17,6 +17,8 @@ const (
 	staleDocument      channelCode = "stale_document"
 	resumeDenied       channelCode = "resume_denied"
 	inputDenied        channelCode = "input_denied"
+	navigationFailed   channelCode = "navigation_failed"
+	navigationTimeout  channelCode = "navigation_timeout"
 	surfaceFailed      channelCode = "surface_failed"
 )
 
@@ -51,21 +53,22 @@ type packet struct {
 }
 
 type event struct {
-	Code      channelCode `json:"code,omitempty"`
-	Document  uint64      `json:"document,omitempty"`
-	Scope     string      `json:"scope,omitempty"`
-	Resume    string      `json:"resume,omitempty"`
-	Seq       uint64      `json:"seq,omitempty"`
-	Type      string      `json:"type"`
-	Data      string      `json:"data,omitempty"`
-	Message   string      `json:"message,omitempty"`
-	Reference string      `json:"reference,omitempty"`
-	URL       string      `json:"url,omitempty"`
-	Title     string      `json:"title,omitempty"`
-	Width     int         `json:"width,omitempty"`
-	Height    int         `json:"height,omitempty"`
-	Back      bool        `json:"back,omitempty"`
-	Forward   bool        `json:"forward,omitempty"`
+	Code        channelCode `json:"code,omitempty"`
+	Document    uint64      `json:"document,omitempty"`
+	Scope       string      `json:"scope,omitempty"`
+	Resume      string      `json:"resume,omitempty"`
+	Seq         uint64      `json:"seq,omitempty"`
+	Type        string      `json:"type"`
+	Data        string      `json:"data,omitempty"`
+	Message     string      `json:"message,omitempty"`
+	Reference   string      `json:"reference,omitempty"`
+	URL         string      `json:"url,omitempty"`
+	Title       string      `json:"title,omitempty"`
+	Width       int         `json:"width,omitempty"`
+	Height      int         `json:"height,omitempty"`
+	Back        bool        `json:"back,omitempty"`
+	Forward     bool        `json:"forward,omitempty"`
+	Unreachable bool        `json:"unreachable,omitempty"`
 }
 
 func problem(err error) event {

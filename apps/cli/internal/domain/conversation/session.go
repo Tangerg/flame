@@ -22,6 +22,21 @@ func (s Session) Held() bool {
 	return s.Current.Start.Reason == string(protocol.ErrEffectUnresolved)
 }
 
+// StartTarget binds an input to the same history and conditions that the sender saw.
+func (s Session) StartTarget() (protocol.StartTarget, error) {
+	action := s.Current.Start
+	if !action.Allowed() {
+		if s.ActiveRootID != "" {
+			return protocol.StartTarget{}, ErrSessionBusy
+		}
+		if s.Held() {
+			return protocol.StartTarget{}, ErrSessionHeld
+		}
+		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
+	}
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: s.ID, HistoryID: s.HistoryID, Condition: action.Condition}, nil
+}
+
 func (s Session) DefaultModel() protocol.SessionModel {
 	if s.Defaults.Model == nil {
 		return protocol.SessionModel{}

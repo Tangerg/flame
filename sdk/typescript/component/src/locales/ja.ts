@@ -10,10 +10,27 @@ export const ja: Record<string, string> = {
   "common.loading": "読み込み中…",
   "common.outOfDate":
     "再読み込みできませんでした。表示内容が最新でない可能性があります。",
+  "common.kept.read":
+    "この端末の下書きを読み込めません。編集する前にもう一度お試しください。",
+  "common.kept.write":
+    "変更はこの画面にのみ残っています。閉じる前にもう一度お試しください。",
+  "common.kept.clear":
+    "この端末の保存内容を削除できません。次に開くと再び表示される場合があります。",
+  "common.kept.changed":
+    "この端末には別の内容が保存されています。画面を閉じると、ここでの変更は失われます。",
   "common.failed": "操作を完了できませんでした。",
-  "common.commandUnknown":
-    "直前のコマンドの結果が不明です。確認すると続行できます。",
+  "common.commandUnknown": "続けるには、前の操作の結果を確認してください。",
+  "common.checkFailed": "結果を確認できませんでした。",
+  "common.resultMissing": "前の操作の記録が見つかりません。",
+  "common.stillWorking": "前の操作を処理中です。",
+  "common.resultExpired": "前の操作の結果は保存期間を過ぎています。",
+  "common.resultUnavailable": "前の操作の結果をまだ確認できません。",
   "common.checkResult": "結果を確認",
+  "common.keepMine": "自分の変更を残す",
+  "common.keepCurrent": "現在の内容を残す",
+  "common.confirmChanged":
+    "内容が変更されました。戻って最新の内容を確認してください。",
+  "common.confirmRemoved": "この項目はもう存在しません。",
   "common.search": "検索",
   "common.noMatches": "一致する項目はありません",
   "common.clearSearch": "検索をクリア",
@@ -21,6 +38,7 @@ export const ja: Record<string, string> = {
   "common.filtersActive": "絞り込み · {{n}} 件有効",
   "common.clearFilters": "絞り込みをクリア",
   "common.chooseFile": "ファイルを選択…",
+  "common.integerRange": "{{min}} から {{max}} までの整数を入力してください。",
   "common.removeFile": "ファイルを外す",
   "common.page": "{{page}} ページ",
   "common.previousPage": "前のページ",

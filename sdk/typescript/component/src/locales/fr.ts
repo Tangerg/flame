@@ -10,10 +10,29 @@ export const fr: Record<string, string> = {
   "common.loading": "Chargement…",
   "common.outOfDate":
     "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
+  "common.kept.read":
+    "Impossible de lire les brouillons sur cet appareil. Réessayez avant de les modifier.",
+  "common.kept.write":
+    "Vos modifications restent uniquement dans cette vue. Réessayez avant de la fermer.",
+  "common.kept.clear":
+    "Impossible de supprimer la copie locale. Elle risque de réapparaître à la prochaine ouverture.",
+  "common.kept.changed":
+    "Une autre version est enregistrée sur cet appareil. Si vous fermez cette vue, vous perdrez les modifications faites ici.",
   "common.failed": "L’opération n’a pas pu aboutir.",
   "common.commandUnknown":
-    "Le résultat de la dernière commande est inconnu. Vérifiez-le pour continuer.",
+    "Vérifiez le résultat de la dernière action avant de continuer.",
+  "common.checkFailed": "Impossible de vérifier le résultat.",
+  "common.resultMissing": "Aucune trace de la dernière action n’a été trouvée.",
+  "common.stillWorking": "La dernière action est toujours en cours.",
+  "common.resultExpired": "Le résultat de la dernière action a expiré.",
+  "common.resultUnavailable":
+    "Le résultat de la dernière action n’a pas pu être confirmé.",
   "common.checkResult": "Vérifier le résultat",
+  "common.keepMine": "Garder mes modifications",
+  "common.keepCurrent": "Garder la version actuelle",
+  "common.confirmChanged":
+    "Cet élément a changé. Revenez en arrière et vérifiez-le avant de réessayer.",
+  "common.confirmRemoved": "Cet élément n’existe plus.",
   "common.search": "Rechercher",
   "common.noMatches": "Aucun résultat",
   "common.clearSearch": "Effacer la recherche",
@@ -21,6 +40,7 @@ export const fr: Record<string, string> = {
   "common.filtersActive": "Filtres · {{n}} actifs",
   "common.clearFilters": "Effacer les filtres",
   "common.chooseFile": "Choisir un fichier…",
+  "common.integerRange": "Saisissez un nombre entier entre {{min}} et {{max}}.",
   "common.removeFile": "Retirer le fichier",
   "common.page": "Page {{page}}",
   "common.previousPage": "Page précédente",

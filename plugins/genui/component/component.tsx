@@ -44,9 +44,11 @@ function repairRequest(
   const request = t("block.repairRequest", {
     reason: [failure.kind, failure.position].filter(Boolean).join(" · "),
   });
-  return failure.kind === "syntax" || failure.kind === "binding"
-    ? `${request}\n${t("block.checkExpress")}`
-    : request;
+  if (failure.kind === "catalog")
+    return `${request}\n${t("block.checkCatalog")}`;
+  if (failure.kind === "syntax" || failure.kind === "binding")
+    return `${request}\n${t("block.checkExpress")}`;
+  return request;
 }
 
 export const GenUIBlock = defineComponent<
@@ -106,7 +108,13 @@ export const GenUIBlock = defineComponent<
     }, [input, locale]);
     if (!input || view?.input.identity !== input.identity) return null;
     const visible = view.entry;
-    if (visible.failure || (!input.closed && input.status !== "running"))
+    // Only the sealed source can diagnose an incomplete expression. Capacity
+    // limits still stop preview immediately, even if more text will arrive.
+    const preview = !input.closed && input.status === "running";
+    if (
+      (visible.failure && (!preview || visible.failure.kind === "capacity")) ||
+      (!input.closed && !preview)
+    )
       return (
         <RecordGroup>
           <p role="status">
@@ -146,7 +154,7 @@ export const GenUIBlock = defineComponent<
           </Disclosure>
         </RecordGroup>
       );
-    const surface = visible.surface;
+    const surface = visible.failure ? undefined : visible.surface;
     if (!surface?.componentsModel.has(surface.rootId))
       return (
         <div role="status">
@@ -219,6 +227,7 @@ const DisplaySurface = memo(function DisplaySurface({
         ? "block.wait"
         : undefined;
   const [controller, setController] = useState<InteractionController>();
+  const [activeButton, setActiveButton] = useState<string>();
   useLayoutEffect(() => {
     if (!operations || surface.disposed || context.signal.aborted) {
       setController(undefined);
@@ -241,7 +250,9 @@ const DisplaySurface = memo(function DisplaySurface({
         overflowWrap: "anywhere",
       }}
     >
-      {controller && <InteractionFeedback controller={controller} t={t} />}
+      {controller && !activeButton && (
+        <InteractionFeedback controller={controller} t={t} />
+      )}
       <div
         inert={!closed}
         aria-busy={!closed}
@@ -258,6 +269,8 @@ const DisplaySurface = memo(function DisplaySurface({
         <CatalogDisplay
           value={{
             controller,
+            activeButton,
+            setActiveButton,
             preview: !closed,
             playback,
             setPlayback,

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	json "encoding/json/v2"
 	"maps"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,6 +19,31 @@ type deliverablesFixture struct {
 	runtime        *poMCPRuntime
 	deliverablesID string
 	request        func(string, any) protocol.CallPluginRequest
+}
+
+func installDeliverables(r *poMCPRuntime, withTools bool) deliverablesFixture {
+	r.t.Helper()
+	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-test-deliverables")
+	if withTools {
+		values := map[string]protocol.SecretEdit{}
+		for name, key := range map[string]string{
+			"office-executable":        "FLAME_DELIVERABLES_OFFICE",
+			"pdfinfo-executable":       "FLAME_DELIVERABLES_PDFINFO",
+			"pdftoppm-executable":      "FLAME_DELIVERABLES_PDFTOPPM",
+			"pdftotext-executable":     "FLAME_DELIVERABLES_PDFTOTEXT",
+			"tesseract-executable":     "FLAME_DELIVERABLES_TESSERACT",
+			"tesseract-data-directory": "FLAME_DELIVERABLES_TESSDATA",
+			"tool-installation-roots":  "FLAME_DELIVERABLES_TOOL_ROOTS",
+		} {
+			if value := os.Getenv(key); value != "" {
+				values[name] = protocol.SecretEdit{Op: protocol.SecretSet, Value: &value}
+			}
+		}
+		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: deliverables.ID, Release: deliverables.Selected.Digest}, Version: r.installation(deliverables.ID).Version, Inputs: values}, "configure-render-tools")
+	}
+	r.must(delivery.PluginsSetEnablement, r.enablement(deliverables.ID, true), "enable-test-deliverables")
+	deliverables = r.pluginInstallation(deliverables.ID)
+	return bindDeliverables(r, deliverables)
 }
 
 func bindDeliverables(r *poMCPRuntime, installed *installedFixture) deliverablesFixture {
@@ -62,6 +88,63 @@ type nativeRevision struct {
 	SHA256     string `json:"sha256"`
 	Size       int    `json:"size"`
 	Parent     string `json:"parent"`
+}
+
+func TestDeliverablesExportsTheSelectedOfficePreview(t *testing.T) {
+	if os.Getenv("FLAME_DELIVERABLES_NATIVE_TESTS") != "1" {
+		t.Skip("requires the configured Office and Poppler renderers")
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	d := installDeliverables(r, true)
+	r.awaitBackend(d.deliverablesID, protocol.BackendRunning)
+	var doc nativeRevision
+	d.nativeCall("create", map[string]any{
+		"title": "Shipping quote", "format": "docx",
+		"contentJSON": `{"title":"Shipping quote","blocks":[{"type":"paragraph","runs":[{"text":"Delivery in three days"}]}]}`,
+		"provenance":  map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
+	}, fixtureCommandKey("create-quote"), &doc)
+	revision := map[string]string{"id": doc.DocumentID, "revision": doc.ID}
+	render := func(key string) (string, string) {
+		t.Helper()
+		var preview struct {
+			ID     string `json:"id"`
+			Assets []struct {
+				ID   string `json:"id"`
+				MIME string `json:"mime"`
+			} `json:"assets"`
+		}
+		d.nativeCall("render", revision, fixtureCommandKey(key), &preview)
+		for _, asset := range preview.Assets {
+			if asset.MIME == "application/pdf" {
+				return preview.ID, asset.ID
+			}
+		}
+		t.Fatal("Office preview has no PDF")
+		return "", ""
+	}
+	earlier, earlierPDF := render("first-preview")
+	_, latestPDF := render("second-preview")
+	if earlierPDF == latestPDF {
+		t.Fatal("need distinct previews to verify export selection")
+	}
+	var exported struct {
+		ID string `json:"id"`
+	}
+	input := maps.Clone(revision)
+	input["kind"] = "pdf"
+	d.nativeCall("export", input, fixtureCommandKey("latest-pdf"), &exported)
+	if exported.ID != latestPDF {
+		t.Fatalf("default PDF = %s, want latest %s", exported.ID, latestPDF)
+	}
+	input["renderId"] = earlier
+	d.nativeCall("export", input, fixtureCommandKey("selected-pdf"), &exported)
+	if exported.ID != earlierPDF {
+		t.Fatalf("selected PDF = %s, want earlier %s", exported.ID, earlierPDF)
+	}
+	input["renderId"] = doc.ID
+	d.requireRefusal("export", input, fixtureCommandKey("missing-preview"), "render_not_found")
+	input["kind"] = "bundle"
+	d.requireRefusal("export", input, fixtureCommandKey("missing-bundle-preview"), "render_not_found")
 }
 
 func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t *testing.T) {
