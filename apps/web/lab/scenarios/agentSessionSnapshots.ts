@@ -337,28 +337,6 @@ const RUNNING_TOOL = {
   }),
 } satisfies Item;
 
-const PENDING_APPROVAL_TOOL: Item = {
-  ...item("item_approval", ROOT_RUN_ID, CREATED_AT),
-  kind: "tool",
-  state: "open",
-  body: toolBody("shell", {
-    arguments: {
-      description: "Run the race detector",
-      command: "go test -race ./...",
-    },
-  }),
-};
-
-const PENDING_PLUGIN_TOOL: Item = {
-  ...PENDING_APPROVAL_TOOL,
-  body: {
-    ...toolBody(pluginTool("memory_add", VISUAL_MEMORY_INSTALLATION), {
-      arguments: { content: "The race detector must pass before a release.", kind: "fact" },
-    }),
-    title: "Remember",
-  },
-};
-
 function settledTool(
   id: string,
   tool: FixtureTool,
@@ -1554,11 +1532,15 @@ function request(itemId: string, runId: string, createdAt: string) {
 function approval(value: Item): Request {
   if (value.body.type !== "tool") throw new Error("No tool in the visual request");
   const { arguments: args, tool, title, target } = value.body;
+  const builtin = tool.origin === "builtin" && tool.name;
+  const writes = builtin === "edit" || builtin === "apply_patch";
   return {
     ...request(value.id, value.runId, value.createdAt),
     kind: "approval",
     options: {
-      editablePaths: Object.keys(args as object).map((name) => `/${name}`),
+      editablePaths: Object.keys(args as object)
+        .filter((name) => builtin !== "edit" || name !== "path")
+        .map((name) => `/${name}`),
       remember: [],
       proposal: {
         tool,
@@ -1567,13 +1549,27 @@ function approval(value: Item): Request {
         arguments: args,
         digest: "5".repeat(64),
         risk: {
-          level: "high",
-          reasons: [tool.origin === "builtin" ? "workspaceCommand" : "externalTool"],
+          level: writes ? "medium" : "high",
+          reasons: [writes ? "workspaceWrite" : builtin ? "workspaceCommand" : "externalTool"],
         },
       },
     },
   };
 }
+function pendingApproval(body: ReturnType<typeof toolBody>): RuntimeAgentSessionSnapshot {
+  const call: Item = {
+    ...item("item_approval", ROOT_RUN_ID, CREATED_AT),
+    kind: "tool",
+    state: "open",
+    body,
+  };
+  return {
+    runs: [run("waiting")],
+    items: [PROMPT, COMMENTARY_RESPONSE, call],
+    requests: [approval(call)],
+  };
+}
+
 function pendingQuestion(
   id: string,
   fields: Field[],
@@ -1827,16 +1823,34 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [PROMPT],
     plan: LONG_PLAN,
   },
-  waiting: {
-    runs: [run("waiting")],
-    items: [PROMPT, COMMENTARY_RESPONSE, PENDING_APPROVAL_TOOL],
-    requests: [approval(PENDING_APPROVAL_TOOL)],
-  },
-  "waiting-plugin": {
-    runs: [run("waiting")],
-    items: [PROMPT, COMMENTARY_RESPONSE, PENDING_PLUGIN_TOOL],
-    requests: [approval(PENDING_PLUGIN_TOOL)],
-  },
+  waiting: pendingApproval(
+    toolBody("shell", {
+      arguments: { description: "Run the race detector", command: "go test -race ./..." },
+    }),
+  ),
+  "waiting-patch": pendingApproval(
+    toolBody("apply_patch", {
+      arguments: {
+        patch:
+          "*** Begin Patch\n*** Add File: docs/atomicity.md\n+The application owns the transaction.\n*** End Patch",
+      },
+    }),
+  ),
+  "waiting-edit": pendingApproval(
+    toolBody("edit", {
+      arguments: {
+        path: "docs/atomicity.md",
+        old_string: "The framework owns the transaction.",
+        new_string: "The application owns the transaction.",
+      },
+    }),
+  ),
+  "waiting-plugin": pendingApproval({
+    ...toolBody(pluginTool("memory_add", VISUAL_MEMORY_INSTALLATION), {
+      arguments: { content: "The race detector must pass before a release.", kind: "fact" },
+    }),
+    title: "Remember",
+  }),
   "question-multi": {
     runs: [run("waiting")],
     ...pendingQuestion("item_question_multi", [

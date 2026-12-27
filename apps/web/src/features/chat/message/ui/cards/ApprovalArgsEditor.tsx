@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { type useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useT } from "@/lib/i18n/index";
 import { TextButton } from "@/ui/index";
-import { TextArea, vocab } from "@flame/ui";
+import { FormField, TextArea, vocab } from "@flame/ui";
 import { leading, radius, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
@@ -16,7 +16,6 @@ const styles = stylex.create({
     borderRadius: radius.sm,
   },
   command: { fontWeight: weight.medium },
-  head: { justifyContent: "space-between", marginBlockEnd: space.s2 },
 });
 
 const fieldLabels = {
@@ -38,8 +37,6 @@ export function ApprovalArgsEditor({
   error?: string;
 }) {
   const t = useT();
-  const fieldId = useId();
-  const errorId = useId();
   const { draft, invalid, editAll, setText } = editor;
   const feedback = invalid
     ? t(
@@ -65,56 +62,44 @@ export function ApprovalArgsEditor({
   if (!draft) return null;
 
   const inline = !editAll && (draft.kind === "command" || draft.kind === "patch");
-  return (
-    <div>
-      <div
-        {...(inline
-          ? { className: "sr-only" }
-          : stylex.props(vocab.line, styles.head, typeStep.uiMd, vocab.muted))}
-      >
-        <label htmlFor={fieldId}>{t(fieldLabels[draft.kind])}</label>
-        {editAll && (
-          <TextButton
-            type="button"
-            shape="link"
-            tone="accent"
-            size="xs"
-            disabled={disabled}
-            onClick={editAll}
-          >
-            {t("approval.args.editAll")}
-          </TextButton>
-        )}
-      </div>
-      <TextArea
-        fullWidth
-        ref={field}
-        id={fieldId}
-        value={draft.text}
-        aria-describedby={feedback ? errorId : undefined}
-        rows={Math.min(12, draft.text.split("\n").length)}
-        onChange={(event) => setText(event.target.value)}
-        aria-invalid={feedback ? true : undefined}
-        spellCheck={false}
-        autoCorrect="off"
-        autoCapitalize="none"
-        {...stylex.props(
-          vocab.mono,
-          typeStep.code,
-          styles.field,
-          draft.kind === "command" && styles.command,
-        )}
-        readOnly={disabled}
-      />
-      {feedback && (
-        <div
-          id={errorId}
-          role="alert"
-          {...stylex.props(vocab.afterLine, vocab.danger, typeStep.uiSm)}
-        >
-          {feedback}
-        </div>
+  const label = t(fieldLabels[draft.kind]);
+  const control = (
+    <TextArea
+      fullWidth
+      ref={field}
+      aria-label={inline ? label : undefined}
+      value={draft.text}
+      rows={Math.min(12, draft.text.split("\n").length)}
+      onChange={(event) => setText(event.target.value)}
+      spellCheck={false}
+      autoCorrect="off"
+      autoCapitalize="none"
+      {...stylex.props(
+        vocab.mono,
+        typeStep.code,
+        styles.field,
+        draft.kind === "command" && styles.command,
       )}
-    </div>
+      readOnly={disabled}
+    />
+  );
+  if (inline) return <FormField error={feedback}>{control}</FormField>;
+
+  const action = editAll && (
+    <TextButton
+      type="button"
+      shape="link"
+      tone="accent"
+      size="xs"
+      disabled={disabled}
+      onClick={editAll}
+    >
+      {t("approval.args.editAll")}
+    </TextButton>
+  );
+  return (
+    <FormField label={label} action={action} error={feedback}>
+      {control}
+    </FormField>
   );
 }

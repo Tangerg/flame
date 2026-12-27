@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { Icon, Surface } from "@/ui/index";
 import { retainDraftFocus } from "@/ui/agent/index";
-import { Button, ButtonGroup, Dropdown, isImeKey, vocab } from "@flame/ui";
+import { Button, ButtonGroup, Dropdown, isImeKey, Notice, vocab } from "@flame/ui";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useApprovalCardActions } from "../../application/approvalCardActions";
 import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
@@ -221,9 +221,9 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
         )}
       </ApprovalProposal>
       {(conflict || (failureText && !argumentError)) && (
-        <p role="alert" {...stylex.props(styles.conflict, vocab.danger, typeStep.uiSm)}>
-          {conflict ? t("rpcError.rule_conflict") : failureText}
-        </p>
+        <div {...stylex.props(styles.conflict)}>
+          <Notice status="danger">{conflict ? t("rpcError.rule_conflict") : failureText}</Notice>
+        </div>
       )}
       <div {...stylex.props(ms.cardActions)}>
         {review ? (

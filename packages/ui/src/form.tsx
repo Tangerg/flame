@@ -35,7 +35,11 @@ const styles = stylex.create({
     minWidth: 0,
   },
   fieldWithAction: {
+    display: { default: "grid", ":has(textarea)": "flex" },
     gridTemplateColumns: "minmax(0,1fr) auto",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: { default: "start", ":has(textarea)": "center" },
     columnGap: layout.controlGap,
   },
   fieldBody: {
@@ -48,10 +52,12 @@ const styles = stylex.create({
   fieldLabel: {
     gridColumn: "1 / -1",
     justifySelf: "start",
+    overflowWrap: "anywhere",
     color: color.foregroundSoft,
     fontWeight: weight.medium,
   },
-  fieldAction: { gridColumn: "2", gridRow: "2" },
+  fullLine: { flexBasis: "100%", order: 1 },
+  fieldAction: { gridColumn: "2", gridRow: "2", minWidth: 0 },
   rangeLine: {
     display: "flex",
     alignItems: "center",
@@ -323,7 +329,7 @@ const errorProps = () => {
 type FormFieldProps = FieldMessages & { children: ReactNode } & (
     | {
         label: string;
-        /** A command on the value, beside the control. */
+        /** A command on the value, beside the control or above a text area. */
         action?: ReactNode;
       }
     // A sole field its surface's title already names.
@@ -341,11 +347,12 @@ export function FormField({
   action,
   children,
 }: FormFieldProps) {
+  const withAction = Boolean(action);
   return (
     <BaseField.Root
       data-slot="form-field"
       invalid={Boolean(error)}
-      {...stylex.props(styles.field, Boolean(action) && styles.fieldWithAction)}
+      {...stylex.props(styles.field, withAction && styles.fieldWithAction)}
     >
       {label !== undefined && (
         // A native label would also press the control: a select would open.
@@ -357,7 +364,7 @@ export function FormField({
           {label}
         </BaseField.Label>
       )}
-      <FieldBody hint={hint} error={error}>
+      <FieldBody hint={hint} error={error} withAction={withAction}>
         {children}
       </FieldBody>
       {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
@@ -368,10 +375,11 @@ export function FormField({
 function FieldBody({
   hint,
   error,
+  withAction,
   children,
-}: FieldMessages & { children: ReactNode }) {
+}: FieldMessages & { children: ReactNode; withAction?: boolean }) {
   return (
-    <div {...stylex.props(styles.fieldBody)}>
+    <div {...stylex.props(styles.fieldBody, withAction && styles.fullLine)}>
       {children}
       {error ? (
         <BaseField.Error match {...errorProps()}>

@@ -125,8 +125,9 @@ Use a `FormField` for one control, including a `SegmentedControl` or a
 `ChoiceList` with one choice. Use a `FormGroup` for several controls that keep
 their own names. Say what the control expects in `hint` and what to correct in
 `error`. The error takes the hint's line, describes the control and marks it
-invalid. A command on the value, such as Browse, goes in `action`. `FormRow`
-aligns controls when a label wraps and
+invalid. A command on the value, such as Browse, goes in `action`. It sits by
+the control or beside the label when a `TextArea` takes the full line.
+`FormRow` aligns controls when a label wraps and
 stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
