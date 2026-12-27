@@ -31,32 +31,45 @@ func (l *sessionLifecycle) restoreSessionOutbox() {
 // The lookup belongs to the original queue across visits. Its result can
 // reach the attached terminal or the same queue running in the background.
 func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStart) {
-	l.tasks.application(pendingRunRecoveryOperation.forTarget(id), l.runs.withdrawStart(start), func(_ runworkflow.Admission, err error) {
-		if l.state.Info.ID == id && l.state.missing {
-			if err := l.runs.finishWithdrawal(start.Prompt.ID, err); err != nil {
-				l.runs.fail(err)
-				return
+	slot := pendingRunRecoveryOperation.forTarget(id)
+	l.tasks.application(slot, l.runs.withdrawStart(start), func(_ runworkflow.Admission, result error) {
+		if errors.Is(result, mutation.ErrOutcomeUnknown) {
+			l.finishStartRecovery(id, result)
+			return
+		}
+		commit := func() error {
+			if l.state.Info.ID == id && l.state.missing {
+				return l.runs.finishWithdrawal(start.Prompt.ID, result)
 			}
-			l.settleDeletedSteer()
-			return
+			if result != nil {
+				return l.queue.Requeue(id, start.Prompt.ID)
+			}
+			_, err := l.queue.Settle(id, start.Prompt.ID)
+			return err
 		}
-		switch {
-		case err == nil:
-			_, err = l.queue.Settle(id, start.Prompt.ID)
-		case !errors.Is(err, mutation.ErrOutcomeUnknown):
-			err = l.queue.Requeue(id, start.Prompt.ID)
+		if err := l.tasks.commitDelivery(slot, commit, func() { l.finishStartRecovery(id, nil) }); err != nil {
+			if l.state.Info.ID == id {
+				l.report(workbenchRunOutbox, err)
+			} else {
+				warnFailed(l.sessions, "record an agent's prompt", err)
+			}
 		}
-		if l.state.Info.ID != id {
-			l.sessions.resumeDelivery(id, err)
-			return
-		}
-		if err != nil {
-			l.runs.fail(err)
-			return
-		}
+	})
+}
+
+func (l *sessionLifecycle) finishStartRecovery(id string, err error) {
+	switch {
+	case l.state.Info.ID != id:
+		l.sessions.resumeDelivery(id, err)
+	case err != nil:
+		l.runs.fail(err)
+	case l.state.missing:
+		l.settleDeletedSteer()
+	default:
+		l.report(workbenchRunOutbox, nil)
 		l.runs.syncQueue()
 		l.runs.drainQueue()
-	})
+	}
 }
 
 // Deletion requires an idle Session. It ends any local stop, but does

@@ -154,31 +154,11 @@ func TestMissedSteerKeepsItsPlaceUntilTheWorkbenchCanSaveIt(t *testing.T) {
 	const warning = "could not record your message"
 	host.Shows(t, warning)
 	resumeWrites()
-	waitForSteeringOrder(t, ctx, conn, source.ID, []string{"review now", "check the tests", "then review the comments"})
+	waitForPromptOrder(t, ctx, conn, source.ID, []string{"review now", "check the tests", "then review the comments"})
 	host.Hides(t, warning)
 	if len(store().Steers(source.ID)) != 0 {
 		t.Fatal("steering instruction remained pending")
 	}
-}
-
-func waitForSteeringOrder(t *testing.T, ctx context.Context, conn Runtime, id string, want []string) {
-	t.Helper()
-	waitForTerminalState(t, ctx, "the prompts in their original order", func() (bool, error) {
-		view, err := conn.GetSession(ctx, id)
-		if err != nil {
-			return false, err
-		}
-		var got []string
-		for _, block := range view.Transcript() {
-			if block.Kind == conversation.BlockUser {
-				got = append(got, block.Text)
-			}
-		}
-		if len(got) > len(want) || !slices.Equal(got, want[:len(got)]) {
-			return false, fmt.Errorf("prompts out of order: got %q, want %q", got, want)
-		}
-		return len(got) == len(want) && view.Info.ActiveRootID == "", nil
-	})
 }
 
 func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
@@ -264,7 +244,7 @@ func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
 			}
 			host.Shows(t, "❯ "+draft)
 			afterSwitch()
-			waitForSteeringOrder(t, ctx, conn, source.ID, want)
+			waitForPromptOrder(t, ctx, conn, source.ID, want)
 			if len(backend.arrived) != 0 || len(store().Steers(source.ID)) != 0 {
 				t.Fatal("the terminal repeated the command or left it pending")
 			}
@@ -357,15 +337,11 @@ func TestReopenedMissedSteerKeepsTheModelChoiceOfItsQueue(t *testing.T) {
 					t.Fatal("terminal refused to resume the queue")
 				}
 				want = append(want, following)
-				waitForSteeringOrder(t, ctx, conn, source.ID, want)
+				waitForPromptOrder(t, ctx, conn, source.ID, want)
 				invokeTerminalAction(t, host, fresh)
 				want = append(want, fresh)
 			}
-			waitForSteeringOrder(t, ctx, conn, source.ID, want)
-			view, err := conn.GetSession(ctx, source.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
+			view := waitForPromptOrder(t, ctx, conn, source.ID, want)
 			for _, block := range view.Transcript() {
 				if block.Kind != conversation.BlockUser {
 					continue

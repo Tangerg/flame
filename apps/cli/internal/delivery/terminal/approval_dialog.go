@@ -465,13 +465,14 @@ func (p *interruptPrompts) answerApproval(action approvalAction, id base.Submiss
 		p.acceptAnswer(answer)
 		return scene.Applied, nil
 	}
-	if !p.preview(p, answer, id) {
-		return scene.Unchanged, approvalPreviewOperation.busy()
+	if !p.previewApproval(answer, id) {
+		return scene.Unchanged, p.previewSlot.busy()
 	}
 	return scene.Started, nil
 }
 
 func (p *interruptPrompts) closeApproval() {
+	p.tasks.operations.Cancel(p.previewSlot)
 	p.approval = nil
 	p.approvalOverride = nil
 	p.dismissApprovalEditor()

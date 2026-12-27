@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -22,28 +23,15 @@ type interruptRun interface {
 }
 
 type interruptPrompts struct {
-	run      interruptRun
-	notices  notices
-	remember func() settings.RememberPreference
-	preview  func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
-	runs     func() transcriptHistory
-
-	stack *workspaceScene
-	terminalAppearance
-	clipboard program.Clipboard
-
-	held   heldReviews
-	review *interruptReview
-	keys   *keymap.Map
-	shell  *shellView
-	// leaveReview returns to the dashboard that opened this review.
-	leaveReview func()
-	reader      *readerSurface
-	details     readerQuery
+	interruptPromptsConfig
+	keys    *keymap.Map
+	review  *interruptReview
+	details readerQuery
 
 	// leaving says where Escape leads from the open request.
 	leaving string
 
+	previewSlot      operationSlot
 	approval         *conversation.Approval
 	approvalOverride *conversation.ToolArgumentOverride
 	approvalEditor   *argumentsEditor
@@ -55,25 +43,28 @@ type interruptPrompts struct {
 }
 
 type interruptPromptsConfig struct {
-	run         interruptRun
-	notices     notices
-	remember    func() settings.RememberPreference
-	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
-	runs        func() transcriptHistory
-	held        heldReviews
-	stack       *workspaceScene
-	appearance  terminalAppearance
-	clipboard   program.Clipboard
-	shell       *shellView
-	reader      *readerSurface
+	run      interruptRun
+	notices  notices
+	remember func() settings.RememberPreference
+	preview  func(context.Context, conversation.Approval, conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error)
+	tasks    taskRunner
+	confirm  *confirmPrompt
+	runs     func() transcriptHistory
+	held     heldReviews
+	stack    *workspaceScene
+	terminalAppearance
+	clipboard program.Clipboard
+	shell     *shellView
+	reader    *readerSurface
+	// leaveReview returns to the dashboard that opened this review.
 	leaveReview func()
 }
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
-		run: cfg.run, notices: cfg.notices, preview: cfg.preview, runs: cfg.runs, remember: cfg.remember, held: cfg.held,
-		shell: cfg.shell, reader: cfg.reader, leaveReview: cfg.leaveReview, keys: base.DefaultFormKeys(),
-		stack: cfg.stack, terminalAppearance: cfg.appearance, clipboard: cfg.clipboard,
+		interruptPromptsConfig: cfg,
+		keys:                   base.DefaultFormKeys(),
+		previewSlot:            exclusiveSlot("approval preview"),
 	}
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)

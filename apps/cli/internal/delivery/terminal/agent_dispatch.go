@@ -152,11 +152,8 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 		resume := func() { b.dispatchWaiting(delivery, snapshot.View) }
 		if result := snapshot.steers; result.Ready() {
 			commit := func() error { return b.finishSteers(id, result) }
-			if err := commit(); err != nil {
-				warnFailed(b, "save an agent's steering instructions", err)
-				b.tasks.operations.Go(delivery.slot, b.tasks.retryCommit(commit, resume))
-				return
-			}
+			b.recordDelivery(delivery, "save an agent's steering instructions", commit, resume)
+			return
 		}
 		resume()
 	})
@@ -226,25 +223,41 @@ func (b *sessionBrowser) startAgentTurn(id string, session conversation.Session)
 	}
 }
 
+func (b *sessionBrowser) recordDelivery(delivery *agentDelivery, action string, commit func() error, resume func()) {
+	if err := b.tasks.commitDelivery(delivery.slot, commit, resume); err != nil {
+		warnFailed(b, action, err)
+	}
+}
+
 func (b *sessionBrowser) settleAgentTurn(id string, prompt authoring.Prompt, admitted runworkflow.Admission, err error) {
-	queue := b.workbench.Queue()
 	switch {
-	case err == nil:
-		_, err = queue.Settle(id, prompt.ID)
-	case !errors.Is(err, mutation.ErrOutcomeUnknown):
-		requeueErr := queue.Requeue(id, prompt.ID)
-		// Another client can start a Run after the status read. Recheck
-		// once so its completion cannot fall in the observation gap.
-		if requeueErr == nil && prompt.Opening == nil && overtaken(err) {
-			b.checkAgentQueue(id)
-			return
-		}
-		err = errors.Join(err, requeueErr)
-	}
-	if err != nil {
+	case errors.Is(err, mutation.ErrOutcomeUnknown):
 		b.pauseDelivery(id, err)
-		return
+	case err != nil:
+		b.requeueAgentPrompt(id, prompt.ID, func() {
+			// Another client can start a Run after the status read. Recheck
+			// once so its completion cannot fall in the observation gap.
+			if prompt.Opening == nil && overtaken(err) {
+				b.checkAgentQueue(id)
+			} else {
+				b.pauseDelivery(id, err)
+			}
+		})
+	default:
+		b.recordDelivery(b.deliveries[id], "record an agent's prompt", func() error {
+			_, err := b.workbench.Queue().Settle(id, prompt.ID)
+			return err
+		}, func() { b.agentStarted(id, prompt, admitted) })
 	}
+}
+
+func (b *sessionBrowser) requeueAgentPrompt(id string, prompt authoring.PromptID, resume func()) {
+	b.recordDelivery(b.deliveries[id], "return an agent's prompt to its queue", func() error {
+		return b.workbench.Queue().Requeue(id, prompt)
+	}, resume)
+}
+
+func (b *sessionBrowser) agentStarted(id string, prompt authoring.Prompt, admitted runworkflow.Admission) {
 	if prompt.Opening != nil {
 		if b.dashboardOpen() {
 			b.pane.showOpening(admitted.SessionID, prompt.Message)
@@ -254,7 +267,7 @@ func (b *sessionBrowser) settleAgentTurn(id string, prompt authoring.Prompt, adm
 	b.refreshOpenCatalog()
 	b.leave(admitted.SessionID)
 	delivery := b.deliveries[id]
-	if queue.WaitingCount(id) != 0 {
+	if b.workbench.Queue().WaitingCount(id) != 0 {
 		delivery.queue = queueProgress{}
 		b.checkAgentQueue(id)
 	} else {
@@ -369,10 +382,6 @@ func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 			return
 		}
 		// Nobody has seen it refused, so it is sent once more.
-		if err := b.workbench.Queue().Requeue(id, prompt); err != nil {
-			b.pauseDelivery(id, err)
-			return
-		}
-		b.startAgentTurn(id, conversation.Session{})
+		b.requeueAgentPrompt(id, prompt, func() { b.startAgentTurn(id, conversation.Session{}) })
 	})
 }

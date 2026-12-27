@@ -136,18 +136,18 @@ func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
 	}
 }
 
-func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.ApprovalAnswer, id base.SubmissionID) bool {
-	approval, review, form := prompts.approval, prompts.review, prompts.approvalPane.form
-	shown := prompts.approvalDialog.Presentation()
+func (p *interruptPrompts) previewApproval(answer conversation.ApprovalAnswer, id base.SubmissionID) bool {
+	approval, review, form := p.approval, p.review, p.approvalPane.form
+	shown := p.approvalDialog.Presentation()
 	current := func() bool {
-		if prompts.approval != approval || prompts.review != review || prompts.approvalPane.form != form {
+		if p.approval != approval || p.review != review || p.approvalPane.form != form {
 			return false
 		}
 		attempt := form.Controller().Submission()
 		return attempt.ID == id && attempt.Current
 	}
-	return a.tasks.sessionFence(approvalPreviewOperation, func(ctx context.Context) (*protocol.ApprovalPreview, error) {
-		return a.runtime.PreviewApproval(ctx, *approval, answer)
+	return p.tasks.session(p.previewSlot, func(ctx context.Context) (*protocol.ApprovalPreview, error) {
+		return p.preview(ctx, *approval, answer)
 	}, func(preview *protocol.ApprovalPreview, err error) {
 		if !current() {
 			form.Controller().Settle(id, base.SubmissionOutcome{Cancelled: true})
@@ -157,16 +157,16 @@ func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.App
 		if !form.Controller().Settle(id, base.SubmissionOutcome{Err: problem}) || problem != nil {
 			return
 		}
-		if !shown.Valid() || !prompts.approvalDialog.Foreground() {
+		if !shown.Valid() || !p.approvalDialog.Foreground() {
 			return
 		}
 		question := "Run the edited request?"
 		if preview.Rule != nil {
 			question = "Remember this decision?"
 		}
-		a.confirm.askWhile(question, prompts.approvalPane.decision().String(), content, current, func() {
+		p.confirm.askWhile(question, p.approvalPane.decision().String(), content, current, func() {
 			answer.Preview = &preview.Preview
-			prompts.acceptAnswer(answer)
+			p.acceptAnswer(answer)
 		})
 	})
 }
