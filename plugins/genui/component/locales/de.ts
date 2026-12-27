@@ -46,6 +46,8 @@ export const de: Record<string, string> = {
   "block.copyRepair": "Korrekturanfrage kopieren",
   "block.repairRequest":
     "Gib nur den korrigierten A2UI-Block mit dem Fehler ({{reason}}) zurück. Behalte Daten und Einheiten bei, vereinfache die Ansicht und prüfe Anfangs- und Grenzwerte. Führe keine Aktionen aus.",
+  "block.checkExpress":
+    "Trenne alle Teile eines Datenpfads mit / und vermeide Punkte. Gib jeder Berechnung und jeder Komponente einen eigenen Namen.",
   "block.source": "Quelltext anzeigen",
   "data.noTotal": "Kein Anteil bei einer Summe von null",
   "data.outOfRange":

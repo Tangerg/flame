@@ -35,6 +35,20 @@ import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
+function repairRequest(
+  failure: NonNullable<ExpressSurface["failure"]>,
+  t: Translate,
+) {
+  // An SDK path or policy detail can contain model text. Only the category
+  // and numeric source position may travel with the translated instructions.
+  const request = t("block.repairRequest", {
+    reason: [failure.kind, failure.position].filter(Boolean).join(" · "),
+  });
+  return failure.kind === "syntax" || failure.kind === "binding"
+    ? `${request}\n${t("block.checkExpress")}`
+    : request;
+}
+
 export const GenUIBlock = defineComponent<
   AssistantBlockInput,
   unknown,
@@ -122,14 +136,7 @@ export const GenUIBlock = defineComponent<
                       input.closed &&
                       input.status === "complete" && (
                         <CopyButton
-                          material={t("block.repairRequest", {
-                            reason: [
-                              visible.failure.kind,
-                              "line" in visible.failure && visible.failure.line,
-                            ]
-                              .filter(Boolean)
-                              .join(" · "),
-                          })}
+                          material={repairRequest(visible.failure, t)}
                           label={t("block.copyRepair")}
                           copiedLabel={t("common.copied")}
                         />

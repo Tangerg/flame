@@ -354,8 +354,10 @@ or calculation IDs.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
 Rejected blocks remain available to read or copy. For a completed answer
 the reader can copy a correction request from the source disclosure.
-It includes only the category and available line number. It excludes
-the block text, draft, service output and action identifiers.
+Only the category and the SDK's available line and column are copied
+from the failure. Syntax and binding requests also explain path separators
+and unique names. The request excludes the block text, property paths,
+draft, service output and action identifiers.
 Copying sends nothing. No older catalog or compatibility adapter is installed.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)

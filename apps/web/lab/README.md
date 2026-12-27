@@ -46,7 +46,9 @@ captured link:
   with copying the original. Neither sends a message.
 - Open `invalid-shadow`, then `invalid-shadow&stream` with **Next chunk**
   and **Finish**. Both must reject the shared name `lowest` and keep the
-  source. Never show a final price of `lowest USD`.
+  source. Never show a final price of `lowest USD`. The copied request
+  should explain unique names without revealing `lowest`. In `invalid-syntax`
+  check the location and path guidance without copying the example string.
 - In `signed&stream`, check the inert preview and close it. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical

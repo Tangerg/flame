@@ -43,19 +43,16 @@ export function diagnostic(error: unknown) {
       : error instanceof A2uiDataError
         ? "binding"
         : "catalog";
-  const location =
+  const position =
     error instanceof A2uiCompilationError && error.line !== undefined
       ? [error.line, error.column]
           .filter((value) => value !== undefined)
           .join(":")
-      : error.path;
+      : undefined;
   return {
     kind,
-    detail: [error.code, location].filter(Boolean).join(" · "),
-    ...(error instanceof A2uiCompilationError &&
-      error.line !== undefined && {
-        line: error.line,
-      }),
+    detail: [error.code, position ?? error.path].filter(Boolean).join(" · "),
+    position,
   };
 }
 

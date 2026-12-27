@@ -41,6 +41,8 @@ export const ko: Record<string, string> = {
   "block.copyRepair": "수정 요청 복사",
   "block.repairRequest":
     "이전 답변에서 오류가 발생한 A2UI 블록({{reason}})만 수정해 주세요. 원래 데이터와 단위를 유지하고 화면을 단순화한 뒤 초깃값과 경곗값을 확인해 주세요. 작업을 실행하지 마세요.",
+  "block.checkExpress":
+    "데이터 경로의 각 단계는 / 로 구분하고 마침표는 사용하지 마세요. 각 계산과 구성 요소에 고유한 이름을 지정하세요.",
   "block.source": "원문 보기",
   "data.noTotal": "합계가 0이므로 비율을 계산할 수 없습니다.",
   "data.outOfRange": "합계는 양수여야 하며 값은 0 이상 합계 이하여야 합니다.",

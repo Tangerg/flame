@@ -47,6 +47,8 @@ export const es: Record<string, string> = {
   "block.copyRepair": "Copiar solicitud de corrección",
   "block.repairRequest":
     "Devuelve solo el bloque A2UI corregido ({{reason}}). Conserva los datos y las unidades, simplifica la vista y comprueba los valores iniciales y los límites. No ejecutes acciones.",
+  "block.checkExpress":
+    "Separa todos los segmentos de las rutas de datos con / y evita los puntos. Asigna un nombre único a cada cálculo y componente.",
   "block.source": "Ver el código original",
   "data.noTotal": "No se puede calcular la proporción con un total de cero.",
   "data.outOfRange": "El valor debe estar entre cero y un total positivo.",

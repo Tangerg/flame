@@ -41,6 +41,8 @@ export const ja: Record<string, string> = {
   "block.copyRepair": "修正依頼をコピー",
   "block.repairRequest":
     "直前の回答でエラーになった A2UI ブロック（{{reason}}）だけを修正して返してください。元のデータと単位を保ち、表示を簡潔にして初期値と境界値を確認してください。操作は実行しないでください。",
+  "block.checkExpress":
+    "データパスの各階層は / で区切り、ピリオドは使わないでください。計算とコンポーネントにはそれぞれ異なる名前を付けてください。",
   "block.source": "元のコードを表示",
   "data.noTotal": "合計がゼロのため割合を計算できません。",
   "data.outOfRange":

@@ -36,6 +36,8 @@ export const zhTW: Record<string, string> = {
   "block.copyRepair": "複製修正請求",
   "block.repairRequest":
     "請只重新產生上一則回覆中出錯的 A2UI 區塊（{{reason}}）。保留原始資料和單位，簡化介面並核對初始值和邊界值。請勿執行操作。",
+  "block.checkExpress":
+    "資料路徑的每一層都用 / 分隔，不能用句點。每個計算和元件都要有獨立的名稱。",
   "block.source": "檢視原文",
   "data.noTotal": "總量為零，無法計算比例",
   "data.outOfRange": "總量須大於零，數值須介於零與總量之間。",
