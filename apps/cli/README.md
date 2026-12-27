@@ -337,10 +337,12 @@ fewer always hide the sidebar.
 
 In the full reader, rendered Markdown uses a centered column
 up to 120 cells wide. Markdown source, diffs and logs use the full width.
-In submitted prompts and the plain paragraphs of a reply, Flame can wrap
-Chinese, Japanese and Korean text between characters. It keeps closing
-punctuation with the preceding text when space permits. Copying across
-these soft wraps restores the original spacing.
+In submitted prompts and replies, Flame can wrap Chinese, Japanese and
+Korean text between characters, including inside lists and quotations.
+It keeps closing punctuation with the preceding text when space permits.
+Narrow windows give more of the margins to the conversation. You can
+search across a soft wrap or copy a list item with its original spacing
+and without the list marker.
 When a value is too wide for its column, Flame can show the table as
 labeled records. You can search for a full path and copy it across
 wrapped lines without adding line breaks. Press `r` to read the Markdown source.

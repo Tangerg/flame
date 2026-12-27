@@ -173,14 +173,15 @@ var (
 // The scroll thumb and selection rail occupy the outer columns. They never
 // change the wrap width, and a prompt can tint the space on both sides.
 func entryPadding(width, depth int) layout.Inset {
-	var padding layout.Inset
-	if width > 2*transcriptEntryInset {
-		padding.Right = transcriptEntryInset
+	if width <= 2 {
+		return layout.Inset{}
 	}
-	if left := transcriptEntryInset + subagentInset*depth; left < width-padding.Right {
-		padding.Left = left
-	}
-	return padding
+	// Leave a column each for the selection and scroll marks. Spend
+	// at most a sixth of wider windows on margins and nesting.
+	room := max(2, width/6)
+	right := min(transcriptEntryInset, room/2)
+	left := min(transcriptEntryInset+subagentInset*depth, room-right)
+	return layout.Inset{Left: left, Right: right}
 }
 
 func entryWidth(width, depth int) int {

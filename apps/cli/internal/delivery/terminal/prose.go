@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"iter"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -43,7 +45,11 @@ func (b *promptParagraph) display(width int) []text.Row {
 	}
 	if width != b.width {
 		b.width = width
-		b.rows = wrapProse(b.paragraph.Rows(width), width)
+		lines := b.paragraph.Rows(width)
+		b.rows = make([]text.Row, 0, len(lines))
+		for _, group := range paragraphs(lines) {
+			b.rows, _ = appendParagraph(b.rows, group, width)
+		}
 	}
 	return b.rows
 }
@@ -78,62 +84,96 @@ func drawRows(view grid.View, rows []text.Row) {
 	}
 }
 
-// Keep gutters, quotation bars, code and other source-numbered rows with their renderer.
-func (s *markdownSection) proseRows(top int) []text.Row {
+// Markdown projects the text without list markers or quotation bars.
+// Keep the original row and the columns the document still paints.
+type proseMargin struct {
+	source, columns int
+}
+
+func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
 	wrapped := false
 	for i := top; i < s.end; i++ {
 		row := layout.At(i)
-		if row.Offset != 0 || row.SourceLine != 0 {
-			return nil
+		if row.Joined && row.SourceLine == 0 {
+			wrapped = true
+			break
 		}
-		wrapped = wrapped || row.Joined
 	}
 	if !wrapped {
-		return nil
+		return nil, nil
 	}
 	rows := make([]text.Row, s.end-s.start)
 	for i := range rows {
 		rows[i] = layout.At(s.start + i)
 	}
-	return wrapProse(rows, p.width)
+	width := p.width
+	out := make([]text.Row, 0, len(rows))
+	var margins []proseMargin
+	if slices.ContainsFunc(rows, func(row text.Row) bool { return row.Offset != 0 }) {
+		margins = make([]proseMargin, 0, len(rows))
+	}
+	for start, group := range paragraphs(rows) {
+		columns := width
+		// Only Markdown uses source line numbers to distinguish code.
+		// A plain prompt numbers all its lines.
+		if group[0].SourceLine != 0 {
+			out = append(out, group...)
+		} else {
+			out, columns = appendParagraph(out, group, width)
+		}
+		if margins != nil {
+			// Only the first row carries the list marker. Extra rows
+			// can repeat the last continuation's quotation bars.
+			for i := range len(out) - len(margins) {
+				margins = append(margins, proseMargin{source: start + min(i, len(group)-1), columns: columns})
+			}
+		}
+	}
+	return out, margins
 }
 
-// Rejoin only soft wraps. The same rows feed drawing, search, selection and copy.
-func wrapProse(rows []text.Row, width int) []text.Row {
-	out := make([]text.Row, 0, len(rows))
-	for len(rows) > 0 {
-		n := 1
-		for n < len(rows) && rows[n].Joined && rows[n].Offset == rows[0].Offset {
-			n++
-		}
-		group := rows[:n]
-		rows = rows[n:]
-		room := width - group[0].Offset
-		if n == 1 || room < 4 {
-			out = append(out, group...)
-			continue
-		}
-		line := make(text.Line, 0, n)
-		for _, row := range group {
-			if row.Gap != "" {
-				space := text.Span{Text: row.Gap}
-				if len(line) > 0 && len(row.Content) > 0 && line[len(line)-1].Style == row.Content[0].Style {
-					space.Style = row.Content[0].Style
-				}
-				line = append(line, space)
+// Rejoin only soft wraps within the same indentation. The resulting
+// rows feed drawing, search, selection and copy.
+func paragraphs(rows []text.Row) iter.Seq2[int, []text.Row] {
+	return func(yield func(int, []text.Row) bool) {
+		for start := 0; start < len(rows); {
+			end := start + 1
+			for end < len(rows) && rows[end].Joined && rows[end].Offset == rows[start].Offset {
+				end++
 			}
-			line = append(line, row.Content...)
+			if !yield(start, rows[start:end]) {
+				return
+			}
+			start = end
 		}
-		plain := line.String()
-		if !containsCJK(plain) || strings.HasPrefix(plain, " ") {
-			out = append(out, group...)
-			continue
-		}
-		out = appendProse(out, group[0], line, plain, room)
 	}
-	return out
+}
+
+// Report how many columns of the original drawing the paragraph needs.
+func appendParagraph(out, group []text.Row, width int) ([]text.Row, int) {
+	first := group[0]
+	room := width - first.Offset
+	if len(group) == 1 || room < 4 {
+		return append(out, group...), width
+	}
+	line := make(text.Line, 0, len(group))
+	for _, row := range group {
+		if row.Gap != "" {
+			space := text.Span{Text: row.Gap}
+			if len(line) > 0 && len(row.Content) > 0 && line[len(line)-1].Style == row.Content[0].Style {
+				space.Style = row.Content[0].Style
+			}
+			line = append(line, space)
+		}
+		line = append(line, row.Content...)
+	}
+	plain := line.String()
+	if !containsCJK(plain) || strings.HasPrefix(plain, " ") {
+		return append(out, group...), width
+	}
+	return appendProse(out, first, line, plain, room), first.Offset
 }
 
 // Slice measures every span it receives. Pass just those on this row so

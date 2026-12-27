@@ -382,15 +382,18 @@ func (m *markdownBlock) report(err error) {
 	m.diagnostic = errors.Join(m.diagnostic, err)
 }
 
-const messagePreviewRows = 5
+const (
+	messagePreviewRows = 5
+	messageInset       = 2
+)
 
-func (m *markdownBlock) insetBody() kit.Indent {
-	return kit.Indent{Body: m.body(), Left: 2}
+func (m *markdownBlock) insetBody(width int) kit.Indent {
+	return kit.Indent{Body: m.body(), Left: min(messageInset, width/minimalShellWidth)}
 }
 
 func (m *markdownBlock) previewRows(width int) int {
 	if m.details == disclosureStreaming {
-		if rows := m.insetBody().HeightForWidth(width); rows > messagePreviewRows {
+		if rows := m.insetBody(width).HeightForWidth(width); rows > messagePreviewRows {
 			return rows
 		}
 	}
@@ -403,9 +406,9 @@ func (m *markdownBlock) view(width int) kit.Stack {
 	}
 	if rows := m.previewRows(width); rows > 0 {
 		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.theme.Glyphs.Collapsed, m.label(), messagePreviewRows, rows)
-		return kit.Stack{kit.Split{Start: text.Of(label, m.theme.Muted), Ellipsis: m.theme.Glyphs.Ellipsis}, messageTail{body: m.insetBody(), rows: rows}}
+		return kit.Stack{kit.Split{Start: text.Of(label, m.theme.Muted), Ellipsis: m.theme.Glyphs.Ellipsis}, messageTail{body: m.insetBody(width), rows: rows}}
 	}
-	return kit.Stack{m.insetBody()}
+	return kit.Stack{m.insetBody(width)}
 }
 
 // The reply is what the reader came for. It needs no name of its own while it

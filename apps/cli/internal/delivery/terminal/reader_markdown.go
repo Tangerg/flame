@@ -57,6 +57,7 @@ type markdownSection struct {
 	start, end int
 	fields     []text.Line
 	rows       []text.Row
+	margins    []proseMargin
 }
 
 // The last shared row may belong to a table or paragraph still growing.
@@ -76,7 +77,7 @@ func (p *markdownPage) keepSections(width int) int {
 		}
 		s := &p.sections[i]
 		s.start, s.end = prior.start, prior.end
-		s.fields, s.rows = prior.fields, prior.rows
+		s.fields, s.rows, s.margins = prior.fields, prior.rows, prior.margins
 		kept++
 	}
 	return kept
@@ -102,13 +103,13 @@ func (p *markdownPage) layout(width int) {
 			top++
 		}
 		s.end = top + height
-		s.rows = nil
+		s.rows, s.margins = nil, nil
 		// A wrapped grid needs a header, a rule and at least two body rows.
 		if height >= 4 {
 			s.rows = s.tableRows(top)
 		}
 		if p.cjk && s.rows == nil && height > 1 {
-			s.rows = s.proseRows(top)
+			s.rows, s.margins = s.proseRows(top)
 		}
 		top = s.end
 	}
@@ -129,7 +130,22 @@ func (s *markdownSection) Draw(view grid.View) {
 		s.page.doc.Draw(view.Sub(grid.Area(0, -s.start, width, s.end)))
 		return
 	}
-	drawRows(view, s.rows)
+	if s.margins == nil {
+		drawRows(view, s.rows)
+		return
+	}
+	visible := view.Visible()
+	for y := visible.Min.Y; y < min(visible.Max.Y, len(s.rows)); y++ {
+		margin := s.margins[y]
+		if margin.columns > 0 {
+			band := view.Sub(grid.Area(0, y, margin.columns, 1))
+			s.page.doc.Draw(band.Sub(grid.Area(0, -s.start-margin.source, width, s.end)))
+		}
+		if margin.columns < width {
+			row := s.rows[y]
+			row.Content.Draw(view, row.Offset, y)
+		}
+	}
 }
 
 func (s *markdownSection) Rows(width int) []text.Row {

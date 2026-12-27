@@ -897,6 +897,90 @@ func TestInteractiveQuotingChineseProseKeepsClosingPunctuation(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveNestedListStaysReadableAtMinimalWidth(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	wide := ptytest.Size{Cols: 46, Rows: 22}
+	s := startTerminalPTY(t, hosted, wide, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "逐组核对。\r")
+	waitForVisibleTerminalText(t, s, "甲组记录。", "乙组归档。", "completed")
+	if err := s.Resize(ptytest.Size{Cols: 12, Rows: 34}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "• 甲", "录", "• 乙", "档", "completed")
+	writeTerminalInput(t, s, "\x06甲组")
+	waitForVisibleTerminalText(t, s, "1/1", "• 甲", "• 乙")
+	if err := s.Resize(wide); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "1/1", "甲组记录。", "乙组归档。")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "Ask flame", "completed")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveWrappedListKeepsItsMarkersOutOfTheQuote(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 32}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "请说明如何避免重复写入记录。\r")
+	reply := waitForVisibleTerminalText(t, s, "（第二版）", "│ 核对时", "性。", "│ 保存校验记录。", "completed")
+	_, end := terminalLabelCell(t, reply, "性。")
+	if row := reply.Rows()[end-1]; !strings.HasPrefix(strings.TrimSpace(row), "│ ") {
+		t.Fatalf("the end of the quotation lost its margin: %q", row)
+	}
+	if err := s.Resize(ptytest.Size{Cols: 32, Rows: 36}); err != nil {
+		t.Fatal(err)
+	}
+	list := waitForVisibleTerminalText(t, s, "❯ 请说明", "1. 缓存", "编号。", "• 只保留", "2. 检查", "3. 对比", "│ 保存校验记录。", "write(", "completed")
+	_, prompt := terminalLabelCell(t, list, "❯ 请说明")
+	if got := strings.TrimSpace(list.Rows()[prompt]); got != "记录。" {
+		t.Fatalf("the submitted question continued with %q", got)
+	}
+	x, y := terminalLabelCell(t, list, "缓存")
+	next, line := terminalLabelCell(t, list, "编号。")
+	if next != x || line != y+1 {
+		t.Fatalf("the list continuation at %d,%d does not line up with the text at %d,%d", next, line, x, y)
+	}
+	writeTerminalInput(t, s, "draft!\x1b[D\x06记录编号")
+	waitForVisibleTerminalText(t, s, "1/1", "esc cancel")
+	writeTerminalInput(t, s, "\r\tv")
+	waitForVisibleTerminalText(t, s, "esc close", "1/1", "1. 缓存")
+	if err := s.Resize(ptytest.Size{Cols: 26, Rows: 36}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "1. 缓存", "1/1", "• 只保留", "3. 对比")
+	writeTerminalInput(t, s, "vj")
+	waitForVisibleTerminalText(t, s, "2 rows")
+	writeTerminalInput(t, s, "y")
+	waitForVisibleTerminalText(t, s, "copied to the clipboard")
+	const item = "缓存已经写入的记录编号。"
+	var channel clipboard.Channel
+	copied, err := channel.Copy(clipboard.System, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row", item)
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "> "+item, "enter send")
+	writeTerminalInput(t, s, "继续")
+	waitForVisibleTerminalText(t, s, "继续!")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> "+item+"\n继续!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
