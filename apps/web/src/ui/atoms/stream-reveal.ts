@@ -1,6 +1,7 @@
 import { useContentVisible } from "@flame/ui";
 import { cancelFrame, frame } from "motion";
 import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useMotionScale } from "@/lib/appearance";
 
 const CHARACTERS_PER_SECOND = 110;
@@ -45,6 +46,10 @@ export class StreamPacer {
     this.view = plain(text);
     this.source = text;
     this.live = live;
+  }
+
+  get receivedText() {
+    return this.source;
   }
 
   receive(text: string, live: boolean, now: number, animate = true, through = 0) {
@@ -163,7 +168,9 @@ export function useStreamReveal(
     function update({ timestamp, delta }: { timestamp: number; delta: number }) {
       const previous = pacer.view;
       const pending = pacer.advance(timestamp, delta, unit, FADE_MS * scale);
-      if (previous !== pacer.view) setView(pacer.view);
+      // Commit this frame before the list measures it. A deferred commit can
+      // add another line inside ResizeObserver and leave the tail a frame behind.
+      if (previous !== pacer.view) flushSync(() => setView(pacer.view));
       if (pending) frame.update(update);
     }
     return update;

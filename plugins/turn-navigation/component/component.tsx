@@ -228,18 +228,20 @@ function TurnRail({
   useLayoutEffect(() => {
     const strip = rail.current;
     if (!strip) return;
-    const follow = () => {
+    const observer = new ResizeObserver(() => {
       if (strip.matches(":hover, :focus-within")) return;
       const item = strip.querySelector<HTMLElement>(
         '[aria-current="location"]',
       );
       item?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    // Closing Find can replace the list during a row's resize pass. Start
+    // after that pass and follow every size of a growing composer.
+    const frame = requestAnimationFrame(() => observer.observe(strip));
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
     };
-    // The first report arrives after layout, so following a new turn never forces a
-    // layout while the transcript commits it.
-    const observer = new ResizeObserver(follow);
-    observer.observe(strip);
-    return () => observer.disconnect();
   }, [current, turns.length]);
 
   if (turns.length < 2) return null;

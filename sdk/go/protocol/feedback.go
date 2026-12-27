@@ -42,6 +42,8 @@ type Observation struct {
 type FeedbackRequest struct {
 	SessionKey
 	Observation
+	// IfAbsent guards a first save at this position and cannot be combined with SupersedesID.
+	IfAbsent bool `json:"ifAbsent,omitzero"`
 }
 
 type Annotation struct {

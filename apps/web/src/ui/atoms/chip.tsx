@@ -44,7 +44,14 @@ const chipStyles = stylex.create({
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
-  value: { maxWidth: "240px" },
+  value: {
+    display: "inline-flex",
+    minWidth: 0,
+    maxWidth: "240px",
+    alignItems: "baseline",
+    gap: space.s2,
+  },
+  detail: { flexShrink: 0, whiteSpace: "nowrap", color: color.muted },
   face: {
     display: "inline-flex",
     minWidth: 0,
@@ -89,6 +96,8 @@ interface ChipProps extends Omit<
 > {
   icon: IconName;
   children: string;
+  /** Keep a distinguishing size or count visible when the name is clipped. */
+  detail?: string;
   /** Says what a press does. `false` leaves the chip to a popover of its own. */
   hint?: string | false;
   /** Makes the chip a link to a web page. */
@@ -102,6 +111,7 @@ interface ChipProps extends Omit<
 export function Chip({
   icon,
   children,
+  detail,
   hint,
   href,
   failed,
@@ -125,8 +135,11 @@ export function Chip({
           <Icon name={icon} size="sm" />
         </span>
       )}
-      <span ref={valueRef} id={valueId} {...stylex.props(chipStyles.value, vocab.truncate)}>
-        <bdi>{children}</bdi>
+      <span id={valueId} {...stylex.props(chipStyles.value)}>
+        <span ref={valueRef} {...stylex.props(vocab.truncate)}>
+          <bdi>{children}</bdi>
+        </span>
+        {detail && <span {...stylex.props(chipStyles.detail, vocab.figures)}>{detail}</span>}
       </span>
     </>
   );

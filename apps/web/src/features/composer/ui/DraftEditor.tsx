@@ -17,11 +17,13 @@ import { createEmptyHistoryState, HistoryPlugin } from "@lexical/react/LexicalHi
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import {
+  $addUpdateTag,
   $setSelection,
   BEFORE_INPUT_COMMAND,
   COMMAND_PRIORITY_BEFORE_EDITOR,
   COMMAND_PRIORITY_LOW,
   CONTROL_OR_META,
+  HISTORY_PUSH_TAG,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
@@ -34,9 +36,13 @@ import { isImeKey, useContentVisible } from "@flame/ui";
 import { color, motion, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   $restoreContent,
+  $setTextBlocks,
   COMPOSER_NODES,
   readContent,
+  readRange,
+  readTextBlocks,
   restoreEditor,
+  restoreEditorFocus,
 } from "@/features/composer/adapters/composerDocument";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import {
@@ -44,6 +50,7 @@ import {
   composerPasteIntent,
 } from "@/features/composer/application/composerInputEvents";
 import { type DraftContent } from "@/features/composer/domain/draft";
+import type { ComposerDraft, DraftTextBlocks } from "@/features/composer/domain/composerDraft";
 import { type SlashCommandSuggestion } from "@/features/composer/public/extensionPoints";
 import { DraftSuggestions } from "@/features/composer/ui/DraftSuggestions";
 import { useNotifications } from "@/features/notifications/public/notifier";
@@ -101,24 +108,24 @@ const styles = stylex.create({
 const theme = { paragraph: stylex.props(styles.paragraph).className };
 
 export interface DraftEditorHandle {
-  /** Gives the editor a text that did not come from it. */
-  restore(content: DraftContent): void;
-  focus(): void;
+  editText(id: string, text: string): void;
+  moveTextToEditor(id: string, text: string): void;
+  removeText(id: string): void;
+  captureFocusReturn(): (() => void) | null;
+  focusEnd(): void;
 }
 
 interface DraftInput {
   ref?: Ref<DraftEditorHandle>;
-  onChange(content: DraftContent): void;
+  currentDraft(): ComposerDraft;
+  onChange(content: DraftContent, blocks?: DraftTextBlocks): void;
   /** Takes a key before the editor does. False leaves it there. */
   onKey(key: string, event: KeyboardEvent): boolean;
   onAddImages(files: File[]): void;
-  onAddPaste(text: string): void;
   acceptsImages: boolean;
 }
 
 export interface DraftEditorProps extends DraftInput {
-  /** Read once. The mounted editor owns its text from then on. */
-  initialContent: () => DraftContent;
   /** Whether a new editor starts with the caret, and so with the focus. Read once. */
   startsSelected: () => boolean;
   inputRef: RefObject<HTMLDivElement | null>;
@@ -133,7 +140,6 @@ const NO_COMMANDS: readonly SlashCommandSuggestion[] = [];
 
 /** The text of a draft: files it mentions, undo, and the pasted things that become attachments. */
 export function DraftEditor({
-  initialContent,
   startsSelected,
   inputRef,
   label,
@@ -149,13 +155,24 @@ export function DraftEditor({
     const host = frame.current;
     const input = inputRef.current;
     if (!visible || !host || !input) return;
-    // Only the frame transitions. Lexical keeps its natural line and scroll geometry.
-    const resize = new ResizeObserver(([entry]) => {
-      if (entry) host.style.setProperty("--draft-height", `${entry.contentRect.height}px`);
-    });
+    // Fit pasted lines before their first paint. Resizing the frame also
+    // resizes the transcript, so never write inside its resize pass.
+    let pending = 0;
+    const schedule = () => {
+      if (pending) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        host.style.setProperty("--draft-height", getComputedStyle(input).height);
+      });
+    };
+    const edits = new MutationObserver(schedule);
+    edits.observe(input, { subtree: true, childList: true, characterData: true });
+    const resize = new ResizeObserver(schedule);
     resize.observe(input);
     return () => {
+      edits.disconnect();
       resize.disconnect();
+      cancelAnimationFrame(pending);
       host.style.removeProperty("--draft-height");
     };
   }, [inputRef, visible]);
@@ -169,7 +186,9 @@ export function DraftEditor({
           throw error;
         },
         editorState: () => {
-          $restoreContent(initialContent());
+          const draft = input.currentDraft();
+          $restoreContent(draft.content);
+          $setTextBlocks(draft.textBlocks);
           if (!startsSelected()) $setSelection(null);
         },
       }}
@@ -203,20 +222,36 @@ export function DraftEditor({
   );
 }
 
-function Input({ ref, onChange, onKey, onAddImages, onAddPaste, acceptsImages }: DraftInput) {
+function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages }: DraftInput) {
   const [editor] = useLexicalComposerContext();
   useImperativeHandle(
     ref,
     () => ({
-      restore: (content) => restoreEditor(editor, content),
-      focus: () => editor.focus(),
+      editText: (id, text) =>
+        restoreEditor(
+          editor,
+          currentDraft().editText(id, text, () => crypto.randomUUID()),
+        ),
+      moveTextToEditor: (id, text) =>
+        restoreEditor(editor, currentDraft().moveTextToEditor(id, text)),
+      removeText: (id) => restoreEditor(editor, currentDraft().removeAttachment(id)),
+      captureFocusReturn: () => {
+        const root = editor.getRootElement();
+        if (!root || root.ownerDocument.activeElement !== root || editor.isComposing()) return null;
+        const range = readRange(editor);
+        return () => {
+          if (editor.getRootElement() === root) restoreEditorFocus(editor, range);
+        };
+      },
+      focusEnd: () => restoreEditorFocus(editor, "end"),
     }),
-    [editor],
+    [editor, currentDraft],
   );
   const visible = useContentVisible();
   const { messages } = useNotifications();
   const t = useT();
   const lastContent = useRef<DraftContent | null>(null);
+  const lastBlocks = useRef(readTextBlocks(editor.getEditorState()));
   const [history] = useState(createEmptyHistoryState);
   useEffect(() => {
     const initial = editor.getEditorState();
@@ -314,12 +349,15 @@ function Input({ ref, onChange, onKey, onAddImages, onAddPaste, acceptsImages }:
           if (intent.kind === "native") return false;
           event.preventDefault();
           if (intent.kind === "images") onAddImages(intent.files);
-          if (intent.kind === "large-text") onAddPaste(intent.text);
+          if (intent.kind === "large-text") {
+            $addUpdateTag(HISTORY_PUSH_TAG);
+            $setTextBlocks(currentDraft().appendText(intent.text, crypto.randomUUID()).textBlocks);
+          }
           return true;
         },
         COMMAND_PRIORITY_LOW,
       ),
-    [editor, onAddImages, onAddPaste, acceptsImages, messages, t],
+    [editor, onAddImages, currentDraft, acceptsImages, messages, t],
   );
   return (
     <>
@@ -329,9 +367,12 @@ function Input({ ref, onChange, onKey, onAddImages, onAddPaste, acceptsImages }:
         ignoreHistoryMergeTagChange={false}
         onChange={(state) => {
           const content = readContent(state);
-          if (lastContent.current?.equals(content)) return;
+          const blocks = readTextBlocks(state);
+          const changedBlocks = lastBlocks.current !== blocks;
+          if (!changedBlocks && lastContent.current?.equals(content)) return;
+          lastBlocks.current = blocks;
           lastContent.current = content;
-          onChange(content);
+          onChange(content, changedBlocks ? blocks : undefined);
         }}
       />
     </>

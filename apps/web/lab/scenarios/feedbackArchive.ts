@@ -23,7 +23,7 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
   const annotations: Annotation[] = [];
   snapshot.annotations = annotations;
   const latest = (id: string) => annotations.findLast((note) => note.target.id === id);
-  const append = (target: Item, payload: unknown) => {
+  const append = (target: Item, payload: unknown, supersedesId?: string) => {
     if (!target.evidenceDigest) throw new Error("Missing reply evidence");
     const note: Annotation = {
       sessionId: target.sessionId,
@@ -31,7 +31,7 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
       source: VISUAL_FEEDBACK_BINDING,
       target: { type: "Item", id: target.id },
       payload,
-      supersedesId: latest(target.id)?.id,
+      supersedesId,
       author: { kind: "owner", id: "local" },
       createdAt: new Date().toISOString(),
       id: crypto.randomUUID(),
@@ -76,8 +76,12 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
       return { items: visualTrajectory(snapshot).filter((row) => row.itemId === itemId) };
     },
     record(opinion: FeedbackRequest) {
-      if (competing && annotations.length === 1) {
-        append(reply, { rating: "positive", text: "Please link the change log." });
+      if ((competing && annotations.length === 1) || (mode === "first" && !annotations.length)) {
+        append(
+          reply,
+          { rating: "positive", text: "Please link the change log." },
+          latest(reply.id)?.id,
+        );
         interrupt = mode === "interrupted";
       }
       if (
@@ -85,18 +89,24 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
         annotations.length === 2 &&
         opinion.supersedesId === annotations[1]?.id
       )
-        append(reply, { rating: "positive", text: "Please link the published change log." });
+        append(
+          reply,
+          { rating: "positive", text: "Please link the published change log." },
+          opinion.supersedesId,
+        );
       const target = snapshot.items.find((item) => item.id === opinion.target.id);
+      const current = latest(opinion.target.id);
       if (
         mode === "changed" ||
         target?.kind !== "assistant" ||
         opinion.sessionId !== target.sessionId ||
         opinion.historyId !== target.historyId ||
         opinion.digest !== target.evidenceDigest ||
-        opinion.supersedesId !== latest(target.id)?.id
+        (opinion.ifAbsent && current) ||
+        (opinion.supersedesId && opinion.supersedesId !== current?.id)
       )
         throw new VisualRefusal("source_changed", "The reply or its feedback changed.", true);
-      const note = append(target, opinion.payload);
+      const note = append(target, opinion.payload, opinion.supersedesId);
       if (mode === "lost" && annotations.length === 1) throw VisualLostReply.checking(note);
       return note;
     },

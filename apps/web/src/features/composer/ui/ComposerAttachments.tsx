@@ -1,6 +1,6 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { type ReactElement, type RefObject, useRef, useState } from "react";
+import { type ReactElement, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ComposerAttachment,
   type ComposerImageAttachment,
@@ -16,6 +16,7 @@ import {
   DialogPresence,
   Icon,
   ImagePreview,
+  isConcealed,
   Spinner,
   TextEditorDialog,
   Tooltip,
@@ -23,21 +24,25 @@ import {
 
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
+import type { DraftEditorHandle } from "@/features/composer/ui/DraftEditor";
 import { AttachedText } from "@/features/composer/public/AttachedText";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 
 const textPreviewSegmenter = new Intl.Segmenter();
 const TEXT_PREVIEW_GRAPHEMES = 64;
 
+function textSize(text: string, t: Translate): string {
+  const lines = countLines(text);
+  if (lines > 1) return t("composer.textAttachment.lines", { count: lines });
+  let count = 0;
+  for (const _ of textPreviewSegmenter.segment(text)) count++;
+  return t("composer.textAttachment.chars", { count });
+}
+
 function textAttachmentName(text: string, t: Translate): string {
   const [line = ""] = text.trimStart().split(/[\r\n\u2028\u2029]/, 1);
   const firstLine = line.trimEnd();
-  if (!firstLine) {
-    const lines = countLines(text);
-    return lines > 1
-      ? t("composer.textAttachment.lines", { count: lines })
-      : t("composer.textAttachment.chars", { count: text.length });
-  }
+  if (!firstLine) return t("composer.textAttachment.title");
   let graphemes = 0;
   for (const { index } of textPreviewSegmenter.segment(firstLine)) {
     if (graphemes === TEXT_PREVIEW_GRAPHEMES) return `${firstLine.slice(0, index).trimEnd()}…`;
@@ -46,37 +51,45 @@ function textAttachmentName(text: string, t: Translate): string {
   return firstLine;
 }
 
-export function draftAttachmentNames(
+interface AttachmentLabel {
+  name: string;
+  size?: string;
+}
+
+function draftAttachmentLabels(
   parts: readonly ComposerAttachment[],
   t: Translate,
-): ReadonlyMap<string, string> {
-  const names = new Map<string, string>();
-  const namedParts: { id: string; kind: "image" | "text"; name: string }[] = [];
+): ReadonlyMap<string, AttachmentLabel> {
+  const names = new Map<string, AttachmentLabel>();
+  const namedParts: (AttachmentLabel & { id: string; kind: "image" | "text" })[] = [];
   let imagePosition = 0;
   for (const part of parts) {
     if (part.kind === "reference" || part.kind === "attachment") continue;
-    let name: string;
     if (part.kind === "image") {
       imagePosition++;
       if (!part.name) {
-        names.set(part.id, t("message.image.numbered", { index: imagePosition }));
+        names.set(part.id, { name: t("message.image.numbered", { index: imagePosition }) });
         continue;
       }
-      name = part.name;
+      namedParts.push({ id: part.id, kind: part.kind, name: part.name });
     } else {
-      name = textAttachmentName(part.text, t);
+      namedParts.push({
+        id: part.id,
+        kind: part.kind,
+        name: textAttachmentName(part.text, t),
+        size: textSize(part.text, t),
+      });
     }
-    namedParts.push({ id: part.id, kind: part.kind, name });
   }
-  const groups = Map.groupBy(namedParts, ({ kind, name }) => `${kind}:${name}`);
+  const groups = Map.groupBy(namedParts, ({ kind, name, size }) => `${kind}:${size ?? ""}:${name}`);
   for (const siblings of groups.values()) {
-    for (const [index, { id, kind, name }] of siblings.entries()) {
+    for (const [index, { id, kind, name, size }] of siblings.entries()) {
       let label = name;
       if (siblings.length > 1) {
         const occurrence = `(${index + 1})`;
         label = kind === "image" ? `${name} ${occurrence}` : `${occurrence} ${name}`;
       }
-      names.set(id, label);
+      names.set(id, { name: label, size });
     }
   }
   return names;
@@ -84,10 +97,8 @@ export function draftAttachmentNames(
 
 interface Props {
   parts: readonly ComposerAttachment[];
-  attachmentNames: ReadonlyMap<string, string>;
   onRemove: (id: string) => void;
-  onEditText: (id: string, text: string) => boolean;
-  onMoveTextToEditor: (id: string, text: string) => void;
+  editor: RefObject<DraftEditorHandle | null>;
   composerInput: RefObject<HTMLElement | null>;
 }
 
@@ -96,16 +107,10 @@ type DraftImage = Extract<ComposerAttachment, { kind: "image" }>;
 const isPicture = (part: ComposerAttachment): part is DraftImage =>
   part.kind === "image" && part.status !== "failed";
 
-export function ComposerAttachments({
-  parts,
-  attachmentNames,
-  onRemove,
-  onEditText,
-  onMoveTextToEditor,
-  composerInput,
-}: Props) {
+export function ComposerAttachments({ parts, onRemove, editor, composerInput }: Props) {
   const t = useT();
-  const nameOf = (image: ComposerImageAttachment) => attachmentNames.get(image.id) ?? "";
+  const labels = useMemo(() => draftAttachmentLabels(parts, t), [parts, t]);
+  const labelOf = (part: ComposerImageAttachment | DraftTextAttachment) => labels.get(part.id)!;
   const imageStatus = (image: ComposerImageAttachment) =>
     t(
       image.status === "pending"
@@ -113,11 +118,17 @@ export function ComposerAttachments({
         : image.status === "failed"
           ? "composer.image.failed"
           : "composer.image.ready",
-      { name: nameOf(image) },
+      { name: labelOf(image).name },
     );
+  const announcement = (part: ComposerAttachment) => {
+    if (part.kind === "image") return imageStatus(part);
+    const { name, size } = part.kind === "text" ? labelOf(part) : { name: part.label };
+    return t("composer.reference.added", { name: size ? `${name} · ${size}` : name });
+  };
   const remove = (part: ComposerAttachment) => () => {
-    onRemove(part.id);
-    composerInput.current?.focus();
+    if (part.kind === "text") editor.current?.removeText(part.id);
+    else onRemove(part.id);
+    composerInput.current?.focus({ preventScroll: true });
   };
   const renderChip = (part: ComposerAttachment) => {
     switch (part.kind) {
@@ -133,11 +144,9 @@ export function ComposerAttachments({
         return (
           <TextAttachmentChip
             attachment={part}
-            name={attachmentNames.get(part.id) ?? t("composer.textAttachment.title")}
-            composerInput={composerInput}
+            label={labelOf(part)}
+            editor={editor}
             onRemove={remove(part)}
-            onEdit={(text) => onEditText(part.id, text)}
-            onRestore={(text) => onMoveTextToEditor(part.id, text)}
           />
         );
       case "image":
@@ -146,7 +155,7 @@ export function ComposerAttachments({
             icon="alert"
             failed
             onRemove={remove(part)}
-            removeLabel={t("composer.removeImage", { name: nameOf(part) })}
+            removeLabel={t("composer.removeImage", { name: labelOf(part).name })}
           >
             {imageStatus(part)}
           </Chip>
@@ -156,15 +165,9 @@ export function ComposerAttachments({
   return (
     <>
       <span role="status" aria-atomic="false" className="sr-only">
-        {parts.map((part) =>
-          part.kind === "text" ? null : (
-            <span key={part.id}>
-              {part.kind === "image"
-                ? imageStatus(part)
-                : t("composer.reference.added", { name: part.label })}
-            </span>
-          ),
-        )}
+        {parts.map((part) => (
+          <span key={part.id}>{announcement(part)}</span>
+        ))}
       </span>
       <div
         data-slot="composer-attachments"
@@ -175,7 +178,7 @@ export function ComposerAttachments({
             <AttachmentRow
               parts={parts.filter(isPicture)}
               render={(image) => (
-                <PictureTile image={image} name={nameOf(image)} onRemove={remove(image)} />
+                <PictureTile image={image} name={labelOf(image).name} onRemove={remove(image)} />
               )}
             />
             <AttachmentRow parts={parts.filter((part) => !isPicture(part))} render={renderChip} />
@@ -264,89 +267,93 @@ function PictureTile({
   );
 }
 
-interface ReviewExit {
-  origin: Element | null;
-  returnTo: "chip" | HTMLElement | null;
-}
-
 function TextAttachmentChip({
   attachment,
-  name,
-  composerInput,
+  label,
+  editor,
   onRemove,
-  onEdit,
-  onRestore,
 }: {
   attachment: DraftTextAttachment;
-  name: string;
-  composerInput: RefObject<HTMLElement | null>;
+  label: AttachmentLabel;
+  editor: RefObject<DraftEditorHandle | null>;
   onRemove: () => void;
-  onEdit: (text: string) => boolean;
-  onRestore: (text: string) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
-  const exit = useRef<ReviewExit | null>(null);
-  const finalFocus = () => {
-    if (!exit.current?.origin) return false;
-    const { origin, returnTo } = exit.current;
-    const active = origin.ownerDocument.activeElement;
-    if (active !== origin && active !== origin.ownerDocument.body) return false;
-    if (returnTo === "chip") return true;
-    if (!returnTo?.isConnected) return false;
-    return returnTo;
+  const empty = !draft?.trim();
+  const exit = useRef<(() => void) | null>(null);
+  const restore = useRef<(() => void) | null>(null);
+  const close = (returnFocus = restore.current) => {
+    const origin = document.activeElement;
+    exit.current = () => {
+      const active = document.activeElement;
+      if (active === origin || active === document.body) returnFocus?.();
+    };
+    restore.current = null;
+    setDraft(null);
   };
+  // Return once the modal has released its aria-hidden scope. Waiting for
+  // the exit animation loses keystrokes typed just after Save or Escape.
+  useEffect(() => {
+    if (draft !== null || !exit.current) return;
+    queueMicrotask(exit.current);
+    exit.current = null;
+  }, [draft]);
   return (
     <>
       <AttachedText
-        label={name}
+        label={label.name}
         text={attachment.text}
-        onPress={() => {
+        onPress={(trigger) => {
           exit.current = null;
+          restore.current ??= () => {
+            if (!isConcealed(trigger)) trigger.focus({ preventScroll: true });
+          };
           setDraft(attachment.text);
         }}
       >
         <Chip
           icon="file-text"
           hint={false}
+          detail={label.size}
+          onPointerDownCapture={() => {
+            restore.current = editor.current?.captureFocusReturn() ?? null;
+          }}
+          onKeyDownCapture={() => {
+            restore.current = null;
+          }}
           onRemove={onRemove}
           removeLabel={t("composer.textAttachment.remove")}
         >
-          {name}
+          {label.name}
         </Chip>
       </AttachedText>
       <DialogPresence>
         {draft !== null && (
           <TextEditorDialog
             open
-            title={name}
+            title={t("composer.textAttachment.title")}
+            detail={textSize(draft, t)}
             value={draft}
             onValueChange={setDraft}
             font="mono"
+            disabled={empty}
             submitLabel={t("composer.textAttachment.save")}
             cancelLabel={t("common.cancel")}
             secondaryAction={{
               label: t("composer.textAttachment.restore"),
+              disabled: empty,
               onClick: () => {
-                exit.current = { origin: document.activeElement, returnTo: composerInput.current };
-                onRestore(draft);
-                setDraft(null);
+                close(editor.current?.focusEnd);
+                editor.current?.moveTextToEditor(attachment.id, draft);
               },
             }}
-            finalFocus={finalFocus}
+            finalFocus={false}
             onSubmit={() => {
-              const closing: ReviewExit = {
-                origin: document.activeElement,
-                returnTo: composerInput.current,
-              };
-              exit.current = closing;
-              if (onEdit(draft)) closing.returnTo = "chip";
-              setDraft(null);
+              close();
+              editor.current?.editText(attachment.id, draft);
             }}
-            onClose={() => {
-              exit.current = { origin: document.activeElement, returnTo: "chip" };
-              setDraft(null);
-            }}
+            onClose={() => close()}
           />
         )}
       </DialogPresence>

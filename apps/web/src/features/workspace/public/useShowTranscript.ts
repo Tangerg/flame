@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { isConcealed } from "@flame/ui";
-import { useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { transcriptViewport, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { useOptionalWorkspace } from "./workspace";
 
 export function useShowTranscript() {
@@ -12,11 +12,14 @@ export function useShowTranscript() {
   }, [reader]);
 
   // Installed views keep this navigation callback for their captured lifetime.
-  return useCallback((sessionId: string) => {
-    const current = currentReader.current;
-    const viewport = current?.sessionId === sessionId ? current.list.getScrollableNode() : null;
-    if (!viewport?.isConnected || isConcealed(viewport)) {
-      workspace?.navigation.selectChat("hide-dock");
-    }
-  }, [workspace]);
+  return useCallback(
+    (sessionId: string) => {
+      const current = currentReader.current;
+      const viewport = current?.sessionId === sessionId ? transcriptViewport(current.list) : null;
+      if (!viewport?.isConnected || isConcealed(viewport)) {
+        workspace?.navigation.selectChat("hide-dock");
+      }
+    },
+    [workspace],
+  );
 }

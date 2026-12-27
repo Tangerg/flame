@@ -5,20 +5,33 @@ import {
   $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
+  $getNodeByKey,
   $getRoot,
+  $getSelection,
+  $getState,
   $isElementNode,
   $isLineBreakNode,
+  $isRangeSelection,
   $isTextNode,
+  $setSelection,
+  $setState,
+  CLEAR_HISTORY_COMMAND,
+  createState,
   DecoratorNode,
+  HISTORY_PUSH_TAG,
   SKIP_DOM_SELECTION_TAG,
+  SKIP_SCROLL_INTO_VIEW_TAG,
   type DOMExportOutput,
   type EditorState,
   type LexicalEditor,
   type LexicalNode,
   type NodeKey,
+  type PointType,
+  type RangeSelection,
   type SerializedLexicalNode,
 } from "lexical";
 import { DraftContent, type DraftSegment } from "@/features/composer/domain/draft";
+import type { ComposerDraft, DraftTextBlocks } from "@/features/composer/domain/composerDraft";
 import {
   formatWorkspaceFileMention,
   workspaceFileMentionLabel,
@@ -77,6 +90,69 @@ class FileReferenceNode extends DecoratorNode<null> {
 
 export const COMPOSER_NODES = [FileReferenceNode];
 
+// The editor owns undo, including a paste that adds no visible text to the field.
+// Blocks stay on its root, out of selections, clipboard data and serialized nodes.
+const pastedText = createState("flamePastedText", {
+  parse: (): DraftTextBlocks => ({ beforeEditor: [], afterEditor: [] }),
+  unparse: () => undefined,
+});
+
+export function $setTextBlocks(blocks: DraftTextBlocks): void {
+  $setState($getRoot(), pastedText, blocks);
+}
+
+export function readTextBlocks(state: EditorState): DraftTextBlocks {
+  return state.read(() => $getState($getRoot(), pastedText));
+}
+
+export function readRange(editor: LexicalEditor): RangeSelection | null {
+  return editor.getEditorState().read(() => {
+    const selection = $getSelection();
+    return $isRangeSelection(selection) ? selection.clone() : null;
+  });
+}
+
+function $pointStillExists(point: PointType): boolean {
+  const node = $getNodeByKey(point.key);
+  if (!node?.isAttached()) return false;
+  return point.type === "text"
+    ? $isTextNode(node) && point.offset <= node.getTextContentSize()
+    : $isElementNode(node) && point.offset <= node.getChildrenSize();
+}
+
+export function $restoreRange(range: RangeSelection | null): RangeSelection | null {
+  if (!range || !$pointStillExists(range.anchor) || !$pointStillExists(range.focus)) return null;
+  const selection = range.clone();
+  $setSelection(selection);
+  return selection;
+}
+
+export function restoreEditorFocus(
+  editor: LexicalEditor,
+  range: RangeSelection | null | "end",
+): boolean {
+  const root = editor.getRootElement();
+  if (!root) return false;
+  root.focus({ preventScroll: true });
+  if (root.ownerDocument.activeElement !== root) return false;
+  if (!editor.isEditable() || editor.isComposing()) return true;
+  if (range === "end") {
+    editor.update(() => $getRoot().selectEnd(), { discrete: true });
+    return true;
+  }
+  let restored = false;
+  if (range) {
+    editor.update(
+      () => {
+        restored = $restoreRange(range) !== null;
+      },
+      { discrete: true, tag: SKIP_SCROLL_INTO_VIEW_TAG },
+    );
+  }
+  if (!restored) editor.focus();
+  return true;
+}
+
 export function $createFileReference(path: string): FileReferenceNode {
   return $applyNodeReplacement(new FileReferenceNode(path));
 }
@@ -119,14 +195,31 @@ export function readContent(state: EditorState): DraftContent {
   });
 }
 
-/** Gives a mounted editor another text. Its focus stays where it is. */
-export function restoreEditor(editor: LexicalEditor, content: DraftContent): void {
-  if (readContent(editor.getEditorState()).equals(content)) return;
+/** Gives a mounted editor another draft. Its focus stays where it is. */
+export function restoreEditor(
+  editor: LexicalEditor,
+  draft: ComposerDraft,
+  newHistory = false,
+): void {
+  const state = editor.getEditorState();
+  const replaceText = !readContent(state).equals(draft.content);
+  const replaceBlocks =
+    newHistory || draft.withContent(draft.content, readTextBlocks(state)) !== draft;
+  if (!replaceText && !replaceBlocks) return;
   const root = editor.getRootElement();
   // Updating a retained DOM selection can move focus back into the editor in WebKit.
   const focused = root?.contains(root.ownerDocument.activeElement);
-  editor.update(() => $restoreContent(content), {
-    discrete: true,
-    tag: focused ? undefined : SKIP_DOM_SELECTION_TAG,
-  });
+  editor.update(
+    () => {
+      // Delivery owns the detached input until the receipt arrives. Undoing
+      // the handoff would restore it twice if the request is refused.
+      if (newHistory) editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
+      if (replaceText) $restoreContent(draft.content);
+      if (replaceBlocks) $setTextBlocks(draft.textBlocks);
+    },
+    {
+      discrete: true,
+      tag: focused ? HISTORY_PUSH_TAG : [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG],
+    },
+  );
 }

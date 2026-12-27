@@ -138,7 +138,8 @@ function Prompt({ editor, body }: { editor?: ReactNode; body: ReactNode }) {
     <div
       ref={surface}
       data-user-message-bubble=""
-      data-reading-focus={editor ? "group" : undefined}
+      tabIndex={editor ? undefined : -1}
+      data-reading-focus={editor ? "group" : "passage"}
       {...stylex.props(messageStyles.bubble, corner.bubble, !!editor && messageStyles.bubbleOpen)}
     >
       {editor ?? body}

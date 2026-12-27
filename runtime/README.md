@@ -543,8 +543,12 @@ Run, Item, and model evidence without maintaining another history store. The
 cursor belongs to the Session and descendant filter. Use the trajectory export
 for a consistent complete document across source records. An annotation
 binds the evidence digest, author and selected provider independently.
-`supersedesId` requires the original author, provider and subject. An installed
-contribution stays the same author or provider across releases. A settled Item
+`feedback.record` appends an independent observation by default. Set `ifAbsent`
+for a first edit or `supersedesId` to replace a specific observation. Both
+conditions use the same author, provider and subject across releases of an
+installed contribution. The first edit also matches the position, so a comment
+on a text span does not block a rating of the whole reply. A competing save
+fails with `source_changed` at commit. A settled Item
 carries an `evidenceDigest` independent of current bindings. Select the
 authorized source separately through `bindings.roles`. A vote advances the annotation ledger and
 `info.annotationCount` without changing the Item or its evidence digest.

@@ -68,21 +68,22 @@ export function createComposer(
     else focusOriginalTarget();
   };
   // Draft transitions run once in the domain; a mounted editor then shows their result.
-  const presentDraft = () => {
+  const presentDraft = (reason?: "submitted") => {
     const { activeSessionId, draft } = useComposerStore.getState().composer;
-    if (editor?.draftKey === draftKey(activeSessionId)) editor.restore(draft.content);
+    if (editor?.draftKey === draftKey(activeSessionId))
+      editor.restore(draft, reason === "submitted");
   };
   const access: ComposerStatePort = {
     messageDrafts,
     useDraftKey: () => useComposerStore((state) => draftKey(state.composer.activeSessionId)),
-    initialContent: () => useComposerStore.getState().composer.draft.content,
+    currentDraft: () => useComposerStore.getState().composer.draft,
     registerEditor: (value) => {
       editor = value;
       return () => {
         if (editor === value) editor = null;
       };
     },
-    checkpoint: (content) => useComposerStore.getState().checkpoint(content),
+    checkpoint: (content, blocks) => useComposerStore.getState().checkpoint(content, blocks),
     focus,
     captureFocus: () => {
       const target = focusTarget;
@@ -186,19 +187,19 @@ export function createComposer(
             sessionId: delivery.sessionId,
             detachDraft: () => {
               const detached = delivery.detachDraft();
-              if (detached) presentDraft();
+              if (detached) presentDraft("submitted");
               return detached;
             },
             settle: (action) => {
               const changed = delivery.settle(action);
-              if (changed) presentDraft();
+              if (changed) presentDraft(action === "consume" ? "submitted" : undefined);
               return changed;
             },
           };
         },
         consume: () => {
           const consumed = submission.consume();
-          if (consumed) presentDraft();
+          if (consumed) presentDraft("submitted");
           return consumed;
         },
       };
@@ -255,12 +256,6 @@ export function createComposer(
       return useMemo(() => captureImageIntake(source), [source]);
     },
     useRemoveAttachment: () => useComposerStore((state) => state.removeAttachment),
-    useAddPaste: () => useComposerStore((state) => state.addPaste),
-    useEditTextAttachment: () => useComposerStore((state) => state.editTextAttachment),
-    useMoveTextToEditor: () => (id, text) => {
-      useComposerStore.getState().moveTextToEditor(id, text);
-      presentDraft();
-    },
     recallPreviousHistory: () => {
       const recalled = useComposerStore.getState().historyPrev();
       if (recalled) presentDraft();

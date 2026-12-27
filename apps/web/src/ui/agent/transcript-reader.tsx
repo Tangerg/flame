@@ -19,6 +19,12 @@ export interface TranscriptReader {
   readonly atEnd: boolean | undefined;
 }
 
+// A replacement list unbinds the scroller before its reader is published.
+// Legend's getScrollableNode dereferences that scroller even during the handoff.
+export function transcriptViewport(list: ReadingListHandle | null | undefined): HTMLElement | null {
+  return list?.getNativeScrollRef() ? list.getScrollableNode() : null;
+}
+
 type TranscriptReveal = { sessionId: string } & (
   | {
       kind: "request";

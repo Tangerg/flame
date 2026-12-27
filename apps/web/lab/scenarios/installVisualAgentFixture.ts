@@ -50,6 +50,7 @@ import { composerKeymap } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import { DraftContent } from "@/features/composer/domain/draft";
+import { ComposerDraft } from "@/features/composer/domain/composerDraft";
 import contextUsage from "@/features/chat/context-usage/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
@@ -99,6 +100,7 @@ import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   streamedNarrationTimeline,
   streamedReplyTimeline,
+  timingReport,
   VISUAL_GOALS,
   VISUAL_ROOT_RUN_ID,
   VISUAL_SESSION_ID,
@@ -576,6 +578,11 @@ function seedComposer(
 ) {
   if (state === "idle" && !fileListState) return;
   composer.clear();
+  if (state === "pasted-text" && !fileListState) {
+    const report = ComposerDraft.empty().appendText(timingReport(true), crypto.randomUUID());
+    composer.checkpoint(DraftContent.fromText("Compare the two runs."), report.textBlocks);
+    return;
+  }
   composer.checkpoint(DraftContent.fromText(seededDraft(state, fileListState)));
 }
 

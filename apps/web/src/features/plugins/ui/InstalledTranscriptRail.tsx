@@ -5,7 +5,7 @@ import { useActiveConversationMessages } from "@/features/agent/public/conversat
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { useMotionScale } from "@/lib/appearance";
-import { useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { transcriptViewport, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
@@ -30,7 +30,7 @@ function transcriptNavigation(
       };
     },
     subscribeLayout(listener) {
-      const scroller = list.getScrollableNode();
+      const scroller = transcriptViewport(list);
       const state = list.getState();
       scroller?.addEventListener("scroll", listener, { passive: true });
       const stopPositions = state.listen("lastPositionUpdate", listener);

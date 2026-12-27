@@ -142,6 +142,10 @@ function Search({
             match.range.endOffset === current.range.endOffset,
         )
       : -1;
+    // The same live range keeps its clipping observers through a fold's
+    // layout. Replacing them during row measurement starts a second resize.
+    if (current && rendered >= 0)
+      matches[rendered] = { ...matches[rendered]!, range: current.range };
     // Replaced text retires its live boundaries; retain the message occurrence only as a fallback.
     const retained =
       rendered >= 0

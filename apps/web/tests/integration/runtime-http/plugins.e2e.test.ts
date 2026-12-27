@@ -759,6 +759,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     "recovers a response rating after reopening its session (%s)",
     async (cutpoint) => {
       const { asset, started, item, request, context } = await feedbackSample();
+      const initial = { ...request, ifAbsent: true };
       const mutationStorage = new MemoryMutationStorage();
       const fault = faultUnaryResponse("feedback.record", cutpoint);
       const options = { mutationStorage, fetch: fault.fetch };
@@ -766,7 +767,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       let key: string;
       try {
         if (author.access.scope !== "session") throw new Error("Missing session");
-        const command = author.access.runtime.feedback.record(request);
+        const command = author.access.runtime.feedback.record(initial);
         key = command.idempotencyKey;
         await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
       } finally {
@@ -777,15 +778,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       try {
         if (reopened.access.scope !== "session") throw new Error("Missing session");
         const { feedback } = reopened.access.runtime;
-        expect(() => feedback.retry(key, { ...request, payload: { rating: "negative" } })).toThrow(
+        expect(() => feedback.retry(key, { ...initial, payload: { rating: "negative" } })).toThrow(
           MutationJournalOwnershipError,
         );
-        const original = await feedback.retry(key, request);
+        const original = await feedback.retry(key, initial);
         expect(original.payload).toEqual(request.payload);
         expect(fault.lookups()).toEqual([key]);
         expect(fault.attempts()).toBe(cutpoint === "beforeCommit" ? 2 : 1);
         expect(reopened.client.runtime.pendingCommands()).toEqual([]);
-        expect(() => feedback.retry(key, request)).toThrow(MutationJournalOwnershipError);
+        expect(() => feedback.retry(key, initial)).toThrow(MutationJournalOwnershipError);
         const correction = await feedback.record({
           ...request,
           payload: { ...request.payload, rating: "negative" },
@@ -811,6 +812,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     },
     30_000,
   );
+
+  it("protects the first whole-reply rating when two windows save at once", async () => {
+    const { asset, started, item, request, context } = await feedbackSample();
+    const initial = { ...request, ifAbsent: true };
+    const owner = await fixture.client.feedback.record(initial);
+    const first = await openComponentRealm(fixture, asset, context);
+    try {
+      const span = await first.client.feedback.record({
+        ...initial,
+        block: 0,
+        span: { startLine: 1, startColumn: 1, endLine: 1, endColumn: 2 },
+      });
+      const second = await openComponentRealm(fixture, asset, context);
+      try {
+        const attempts = await Promise.allSettled([
+          first.client.feedback.record(initial),
+          second.client.feedback.record({ ...initial, payload: { rating: "negative" } }),
+        ]);
+        const saved = attempts.find((result) => result.status === "fulfilled");
+        const conflict = attempts.find((result) => result.status === "rejected");
+        expect(conflict?.reason).toMatchObject({ data: { code: "source_changed" } });
+        if (!saved) throw new Error("Neither window saved its rating");
+        const independent = await first.client.feedback.record(request);
+        const trace = await fixture.client.trajectory.list({
+          ...sessionKey(started),
+          kind: "item",
+          itemId: item.id,
+        });
+        expect(trace.items[0]?.annotations).toEqual([owner, span, saved.value, independent]);
+      } finally {
+        await second.close();
+      }
+    } finally {
+      await first.close();
+    }
+  }, 30_000);
 
   it("rebases a stale reply comment on feedback from a second window", async () => {
     const { asset, started, item, request, context } = await feedbackSample();

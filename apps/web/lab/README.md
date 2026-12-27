@@ -75,6 +75,10 @@ captured link:
   Close the editor, reopen it from the reply and check the original result.
   With `&feedback=conflict`, change the comment and choose a negative rating.
   Compare both fields, keep one from each version and continue editing.
+  Repeat with `&feedback=first` to start with two empty editors. The other
+  window saves first and the same choices should appear. Choose a positive
+  rating and enter `Please link the change log.` on a fresh load to match
+  the other window. The editor should close without asking you to compare.
   With `&feedback=interrupted`, change just the comment, refresh after the
   failed read, keep the local text and save again. The second change needs
   a fresh choice. With `&feedback=changed`, the source itself has changed
@@ -278,6 +282,9 @@ captured link:
 - `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
   follow-up from a tool. Open the original from the summary, search for
   `9007199254740993` and `Source block`, and check the previews in the turn rail.
+  In English, find `the`. Open the Dock, advance to the third match and close
+  the Dock. The selected sentence should stay in view. Press Escape in Find
+  and check that typing resumes in the draft.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the
@@ -453,6 +460,16 @@ captured link:
   While a reply is still streaming, focus a control in a closed block.
   Continue typing or using the arrow keys after the reply completes.
   Verify focus and the edited value survive without a second click.
+- `/lab/fixture.html?fixture=agent&state=pasted-text&motion=full&sidebar=open`
+  shows two timing reports, one sent and one in the draft. From the bottom,
+  expand the sent report without scrolling first. Its first visible lines
+  should stay in place. Collapse it with the keyboard and find `Trial 26`.
+  Select a few words backwards in the draft and click the attachment.
+  Check the first line, edit the last one and save. Type immediately to
+  replace the selection. Undo that change and move the report into the message. Undo
+  and redo both block changes. Open the chip by keyboard and press Escape
+  then Enter to reopen it. Repeat while editing the sent message and check
+  that the main draft stays intact.
 - `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
 
 Use the Agent or Workspace sidebar to switch scenarios. In the inspector,
@@ -460,12 +477,17 @@ both themes follow the same selection. Standalone links keep the current
 appearance and drop inputs specific to the previous snapshot. Open a link
 in a new tab to keep the current scenario in view.
 
-In the last fixture, choose **Stream a reply in 3 seconds** to review uneven
+In the last fixture, check that the newest prompt stays in view as the
+earlier reply loads its images. Open the generated SVG and press Escape.
+Focus should return to the drawing. Jump back to the newest prompt.
+Choose **Stream a reply in 3 seconds** to review uneven
 delivery of mixed-language prose, a table and code. Set `stream-reveal=typewriter`
 to compare the two reading modes, or `motion=off` to check reduced motion.
 Repeat with `state=long-conversation` to check the same stream beyond the
-reader's first window. Start at the end, scroll up during delivery, then
-return to the newest reply. The last line should remain above the composer.
+reader's first window. Start at the end, scroll up several screens during
+delivery, then return while the reply is still growing. The reader should
+land on the latest text without replaying the intervening paragraphs.
+Only new arrivals fade in. The last line should stay above the composer.
 
 The Lab compiles shared UI and local StyleX from source. Rebuild icons after
 editing them. After editing an installed component,

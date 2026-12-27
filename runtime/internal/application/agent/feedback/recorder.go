@@ -19,7 +19,7 @@ type preparer interface {
 	PrepareFeedback(context.Context, extension.AnnotationSource, extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error)
 }
 type ledger interface {
-	Append(context.Context, annotation.Entry) error
+	Append(ctx context.Context, entry annotation.Entry, ifAbsent bool) error
 }
 
 type Command struct {
@@ -28,6 +28,7 @@ type Command struct {
 	Component    *extension.AnnotationSource
 	Position     framevalue.JSON
 	SupersedesID string
+	IfAbsent     bool
 	Payload      framevalue.JSON
 }
 
@@ -74,7 +75,7 @@ func (r *Recorder) Record(ctx context.Context, in Command, complete operation.Re
 		if !active || current != source {
 			return annotation.Entry{}, annotation.ErrConflict
 		}
-		return note, r.ledger.Append(tx, note)
+		return note, r.ledger.Append(tx, note, in.IfAbsent)
 	}); err != nil {
 		return err
 	}

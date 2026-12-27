@@ -22,6 +22,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "cwd-missing", title: { en: "Folder gone", "zh-CN": "目录缺失" } },
   { id: "delegated", title: { en: "Delegated tree", "zh-CN": "委派树" } },
   { id: "long-content", title: { en: "Long content", "zh-CN": "长内容" } },
+  { id: "pasted-text", title: { en: "Pasted text", "zh-CN": "粘贴的长文本" } },
   { id: "long-conversation", title: { en: "Long conversation", "zh-CN": "长对话" } },
   { id: "history-paged", title: { en: "Earlier messages", "zh-CN": "较早的消息" } },
   { id: "prose-blocks", title: { en: "Reading blocks", "zh-CN": "正文阅读" } },

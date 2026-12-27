@@ -1,5 +1,6 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { ComposerEditor } from "./ComposerEditor";
+import type { DraftEditorHandle } from "./DraftEditor";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
@@ -7,10 +8,7 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { isImageFile } from "@/features/composer/adapters/imageFiles";
 import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { Slot } from "@/extensions/host/Slot";
-import {
-  ComposerAttachments,
-  draftAttachmentNames,
-} from "@/features/composer/ui/ComposerAttachments";
+import { ComposerAttachments } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
@@ -48,15 +46,12 @@ export function Composer({
   const warning = imageWarning ?? describeFailureCode(reason) ?? reason;
   const readiness = useSendReadiness(Boolean(warning));
   const inputRef = useRef<HTMLDivElement>(null);
+  const editor = useRef<DraftEditorHandle>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
   const attachments = useMemo(() => [...before, ...after], [before, after]);
-  const attachmentNames = useMemo(() => draftAttachmentNames(attachments, t), [attachments, t]);
   const onAddImages = composer.useAddImageFiles();
-  const onAddPaste = composer.useAddPaste();
   const onRemove = composer.useRemoveAttachment();
-  const onEditText = composer.useEditTextAttachment();
-  const onMoveTextToEditor = composer.useMoveTextToEditor();
   const { messages } = useNotifications();
   const handleDrop = (files: File[], intake: ComposerImageIntake) => {
     if (files.length === 0) {
@@ -123,21 +118,19 @@ export function Composer({
           <ComposerPersistenceNotice />
           <ComposerAttachments
             parts={attachments}
-            attachmentNames={attachmentNames}
             composerInput={inputRef}
             onRemove={onRemove}
-            onEditText={onEditText}
-            onMoveTextToEditor={onMoveTextToEditor}
+            editor={editor}
           />
           {draftLoading ? (
             <SkeletonText label={t("common.loading")} />
           ) : (
             <ComposerEditor
               key={draftKey}
+              ref={editor}
               draftKey={draftKey}
               inputRef={inputRef}
               onAddImages={onAddImages}
-              onAddPaste={onAddPaste}
               acceptsImages={acceptsImages}
             />
           )}

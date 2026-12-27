@@ -129,7 +129,13 @@ export function FormDialog({
       return last;
     const field = body.current?.querySelector<HTMLElement>(FIRST_FIELD);
     if (field instanceof HTMLInputElement) field.select();
-    if (field instanceof HTMLTextAreaElement) caretToEnd(field);
+    if (field instanceof HTMLTextAreaElement) {
+      // Start a long document in the same place as its preview.
+      if (field.scrollHeight > field.clientHeight) {
+        field.setSelectionRange(0, 0);
+        field.scrollTop = 0;
+      } else caretToEnd(field);
+    }
     return field ?? true;
   };
 

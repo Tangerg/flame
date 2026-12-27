@@ -26,6 +26,41 @@ export type DurableDraftAttachment =
     });
 export type ComposerAttachment = DraftReference | DraftTextAttachment | DraftImage | FileAttachment;
 
+// A paste participates in the editor's undo history. Keep the other attachments'
+// places, never their payloads or the state of a file read.
+type TextOrder = readonly (DraftTextAttachment | string)[];
+export interface DraftTextBlocks {
+  readonly beforeEditor: TextOrder;
+  readonly afterEditor: TextOrder;
+}
+
+function textOrder(parts: readonly ComposerAttachment[]): TextOrder {
+  return parts.map((part) => (part.kind === "text" ? part : part.id));
+}
+
+function placeText(
+  parts: readonly ComposerAttachment[],
+  order: TextOrder,
+): readonly ComposerAttachment[] {
+  const others = new Map(
+    parts.filter((part) => part.kind !== "text").map((part) => [part.id, part]),
+  );
+  const next: ComposerAttachment[] = [];
+  for (const slot of order) {
+    if (typeof slot !== "string") next.push(slot);
+    else {
+      const part = others.get(slot);
+      if (part) next.push(part);
+      others.delete(slot);
+    }
+  }
+  // Images and references added since this edit still belong to the draft.
+  next.push(...others.values());
+  return next.length === parts.length && next.every((part, index) => part === parts[index])
+    ? parts
+    : next;
+}
+
 export interface DurableComposerDraft {
   readonly content: DraftContent;
   readonly beforeEditor: readonly DurableDraftAttachment[];
@@ -188,10 +223,18 @@ export class ComposerDraft {
     );
   }
 
-  withContent(content: DraftContent): ComposerDraft {
-    return this.content.equals(content)
+  get textBlocks(): DraftTextBlocks {
+    return { beforeEditor: textOrder(this.beforeEditor), afterEditor: textOrder(this.afterEditor) };
+  }
+
+  withContent(content: DraftContent, blocks?: DraftTextBlocks): ComposerDraft {
+    const before = blocks ? placeText(this.beforeEditor, blocks.beforeEditor) : this.beforeEditor;
+    const after = blocks ? placeText(this.afterEditor, blocks.afterEditor) : this.afterEditor;
+    return before === this.beforeEditor &&
+      after === this.afterEditor &&
+      this.content.equals(content)
       ? this
-      : new ComposerDraft(content, this.beforeEditor, this.afterEditor);
+      : new ComposerDraft(content, before, after);
   }
 
   startFileReference(prefix: string): ComposerDraft {
@@ -287,11 +330,8 @@ export class ComposerDraft {
 
   editText(id: string, text: string, newId: () => string): ComposerDraft {
     const current = this.attachment(id);
-    if (current?.kind !== "text" || current.text === text) return this;
-    return this.replaceAttachment(
-      current,
-      text.trim() ? textAttachment(text, newId(), id) : undefined,
-    );
+    if (current?.kind !== "text" || current.text === text || !text.trim()) return this;
+    return this.replaceAttachment(current, textAttachment(text, newId(), id));
   }
 
   addReference(reference: ComposerDraftReference): ComposerDraft {
@@ -321,8 +361,8 @@ export class ComposerDraft {
 
   moveTextToEditor(id: string, text: string): ComposerDraft {
     const current = this.attachment(id);
-    if (current?.kind !== "text") return this;
+    if (current?.kind !== "text" || !text.trim()) return this;
     const remaining = this.replaceAttachment(current);
-    return text.trim() ? remaining.withContent(this.content.append(text)) : remaining;
+    return remaining.withContent(this.content.append(text));
   }
 }

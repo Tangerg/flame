@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { CodeArtifact } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
@@ -36,7 +37,10 @@ export function SvgArtifact({ code, lang }: { code: string; lang: string }) {
   const label = t("message.svg.generatedAlt");
   const [previewSrc, setPreviewSrc] = useState<string>();
   const acceptDecode = useEffectEvent((requested: string, decoded: boolean) => {
-    if (requested === src) setPreviewSrc(decoded ? requested : undefined);
+    if (requested !== src) return;
+    const next = decoded ? requested : undefined;
+    // A deferred swap can resize the row inside the list's first measurement.
+    if (next !== previewSrc) flushSync(() => setPreviewSrc(next));
   });
   useEffect(() => {
     const image = new Image();

@@ -13,7 +13,6 @@ import { resendEditedMessage } from "@/features/chat/message-actions/public/mess
 import { useComposer } from "@/features/composer/public/composer";
 import {
   ComposerAttachments,
-  draftAttachmentNames,
   DraftEditor,
   type DraftEditorHandle,
   type MessageDraft,
@@ -52,8 +51,6 @@ const styles = stylex.create({
   files: { marginInlineEnd: "auto" },
 });
 
-const newId = () => crypto.randomUUID();
-
 /** Whether anything was done since a message that may have changed files. */
 function useWorkSince({ id }: Message): boolean {
   const conversation = useActiveConversationMessages();
@@ -86,8 +83,8 @@ export function MessageEditor({
   const editor = useRef<DraftEditorHandle>(null);
   const warningId = useId();
   const [han] = useState(() => isHanText(draft.value));
-  const attachments = useMemo(() => [...draft.beforeEditor, ...draft.afterEditor], [draft]);
-  const attachmentNames = useMemo(() => draftAttachmentNames(attachments, t), [attachments, t]);
+  const { beforeEditor, afterEditor } = draft;
+  const attachments = useMemo(() => [...beforeEditor, ...afterEditor], [beforeEditor, afterEditor]);
   const checkpoints = runtimeCapability(useRuntime(), "checkpoints");
   const canRestoreFiles =
     useHasPrecedingRootRun(message.runId) && useWorkSince(message) && checkpoints;
@@ -104,10 +101,6 @@ export function MessageEditor({
   };
   const onAddImages = useCallback(
     (files: File[]) => messageDrafts.addImageFiles(id, files),
-    [messageDrafts, id],
-  );
-  const onAddPaste = useCallback(
-    (text: string) => void messageDrafts.change(id, (draft) => draft.appendText(text, newId())),
     [messageDrafts, id],
   );
 
@@ -131,30 +124,22 @@ export function MessageEditor({
       <div {...KEEPS_LINES}>
         <ComposerAttachments
           parts={attachments}
-          attachmentNames={attachmentNames}
           composerInput={input}
           onRemove={(part) =>
             void messageDrafts.change(id, (draft) => draft.removeAttachment(part))
           }
-          onEditText={(part, text) =>
-            messageDrafts.change(id, (draft) => draft.editText(part, text, newId))?.attachment(part)
-              ?.kind === "text"
-          }
-          onMoveTextToEditor={(part, text) => {
-            const moved = messageDrafts.change(id, (draft) => draft.moveTextToEditor(part, text));
-            if (moved) editor.current?.restore(moved.content);
-          }}
+          editor={editor}
         />
         <DraftEditor
           ref={editor}
-          initialContent={() => draft.content}
+          currentDraft={() => draft}
           startsSelected={startsSelected}
           inputRef={input}
           label={t("msgActions.edit")}
           placeholder={t("composer.placeholder")}
           describedBy={refusing && warningId}
-          onChange={(content) =>
-            void messageDrafts.change(id, (draft) => draft.withContent(content))
+          onChange={(content, blocks) =>
+            void messageDrafts.change(id, (draft) => draft.withContent(content, blocks))
           }
           onKey={(key, event) => {
             if (key !== "Enter" && key !== "Mod+Enter") return false;
@@ -162,7 +147,6 @@ export function MessageEditor({
             return true;
           }}
           onAddImages={onAddImages}
-          onAddPaste={onAddPaste}
           acceptsImages={acceptsImages}
         />
       </div>

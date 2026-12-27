@@ -14,7 +14,7 @@ import {
   type ComposerSubmission,
 } from "@/features/composer/application/state";
 import { Composer } from "@/features/composer/domain/composer";
-import { ComposerDraft } from "@/features/composer/domain/composerDraft";
+import { ComposerDraft, type DraftTextBlocks } from "@/features/composer/domain/composerDraft";
 import { DraftDatabase } from "@/features/composer/adapters/draftDatabase";
 const SAVED: ComposerPersistenceState = { status: "saved" };
 
@@ -41,7 +41,7 @@ export interface DraftCapture {
 }
 
 interface ComposerActions {
-  checkpoint(content: DraftContent): void;
+  checkpoint(content: DraftContent, blocks?: DraftTextBlocks): void;
   addReference(reference: ComposerReference): void;
   putReference(reference: ComposerDraftReference): void;
   removeReference(id: string): void;
@@ -55,9 +55,6 @@ interface ComposerActions {
   captureDraft(sessionId?: string): DraftCapture;
   addImageFiles(files: File[]): void;
   removeAttachment(id: string): void;
-  addPaste(text: string): void;
-  editTextAttachment(id: string, text: string): boolean;
-  moveTextToEditor(id: string, text: string): void;
   moveDraft(from: string, to: string): void;
   loadSession(sessionId: string): void;
   discardSession(sessionId: string): void;
@@ -340,7 +337,7 @@ export function createComposerStore() {
       });
     return {
       ...current.state,
-      checkpoint: (content) => edit((draft) => draft.withContent(content)),
+      checkpoint: (content, blocks) => edit((draft) => draft.withContent(content, blocks)),
       addReference: (reference) =>
         edit((draft) => draft.addReference({ ...reference, id: newAttachmentId() })),
       putReference: (reference) =>
@@ -528,12 +525,6 @@ export function createComposerStore() {
         cancelReads(current, current.state.composer.activeSessionId, id);
         edit((draft) => draft.removeAttachment(id));
       },
-      addPaste: (text) => edit((draft) => draft.appendText(text, newAttachmentId())),
-      editTextAttachment: (id, text) => {
-        edit((draft) => draft.editText(id, text, newAttachmentId));
-        return get().composer.draft.attachment(id)?.kind === "text";
-      },
-      moveTextToEditor: (id, text) => edit((draft) => draft.moveTextToEditor(id, text)),
       moveDraft: (from, to) => {
         const { composer } = current.state;
         const next = composer.moveDraft(from, to, newAttachmentId);

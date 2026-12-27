@@ -1,5 +1,6 @@
 import { Component, type ComponentPropsWithoutRef, type Ref, type SyntheticEvent } from "react";
 import { readingRow, type ReadingListHandle } from "@flame/ui";
+import { transcriptViewport } from "@/ui/agent/transcript-reader";
 
 interface Props extends ComponentPropsWithoutRef<"div"> {
   reader: ReadingListHandle | null;
@@ -150,6 +151,13 @@ export class TranscriptReadingSurface extends Component<
     if (event.target instanceof Node && event.currentTarget.contains(event.target)) this.retire();
   };
 
+  private retireOnScroll = (event: SyntheticEvent<HTMLDivElement>) => {
+    // Find can move the reading position from outside this surface. Keep the
+    // original passage only through the split's own anchor corrections.
+    if (!this.anchor || this.stopSettling) return;
+    if (event.target === transcriptViewport(this.props.reader)) this.retire();
+  };
+
   override getSnapshotBeforeUpdate(previous: Props): PresentationSnapshot | null {
     const { reader, visible, fullWidth } = this.props;
     if (
@@ -160,7 +168,7 @@ export class TranscriptReadingSurface extends Component<
       fullWidth === previous.fullWidth
     )
       return null;
-    const viewport = reader.getScrollableNode();
+    const viewport = transcriptViewport(reader);
     if (!viewport?.isConnected) return null;
 
     // A presentation can clamp to the physical end while the reader is still reading history.
@@ -188,7 +196,7 @@ export class TranscriptReadingSurface extends Component<
     this.anchor = snapshot?.anchor ?? null;
     if (!snapshot || !reader) return;
 
-    const viewport = reader.getScrollableNode();
+    const viewport = transcriptViewport(reader);
     if (!viewport?.isConnected) {
       this.retire();
       return;
@@ -284,6 +292,7 @@ export class TranscriptReadingSurface extends Component<
         ref={containerRef}
         {...props}
         onClickCapture={this.retireOnInput}
+        onScrollCapture={this.retireOnScroll}
         onWheelCapture={this.retireOnInput}
         onFocusCapture={this.retireOnInput}
         onPointerDownCapture={this.retireOnInput}

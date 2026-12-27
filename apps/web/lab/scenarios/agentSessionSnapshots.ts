@@ -157,11 +157,14 @@ export function unanswered(id: string, body: ReturnType<typeof toolBody>): Item 
 export function message(
   kind: "assistant" | "user",
   id: string,
-  text: string,
+  text: string | string[],
   runId = ROOT_RUN_ID,
   phase: "commentary" | "final" = "final",
 ): Item {
-  const blocks = [{ kind: "text" as const, text }];
+  const blocks = (typeof text === "string" ? [text] : text).map((text) => ({
+    kind: "text" as const,
+    text,
+  }));
   const body: ItemBody =
     kind === "user"
       ? {
@@ -1232,6 +1235,20 @@ export const LONG_RESPONSE_MARKDOWN = [
 
 const LONG_RESPONSE = message("assistant", "item_long_response", LONG_RESPONSE_MARKDOWN);
 
+export function timingReport(after: boolean): string {
+  const times = [
+    24, 23, 26, 25, 22, 28, 23, 26, 23, 27, 22, 28, 25, 23, 24, 26, 24, 28, 24, 22, 23, 25, 24, 28,
+    23, 26, 24, 22, 28, 26,
+  ];
+  return [
+    after ? "Workspace switch · warm cache" : "Workspace switch · cold cache",
+    ...times.map((time, index) => {
+      const elapsed = !after && index === 26 ? 183 : time;
+      return `Trial ${String(index + 1).padStart(2, "0")}    ${elapsed} ms    Editor ready`;
+    }),
+  ].join("\n");
+}
+
 // Enough exchanges that most rows sit outside the transcript reader's render window.
 const LONG_CONVERSATION = Array.from({ length: 40 }, (_, index) => {
   const turn = index + 1;
@@ -2135,6 +2152,43 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, LONG_RESPONSE],
+  },
+  "pasted-text": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_prompt", [
+        "Which trial was slowest? Show how to find ties.",
+        timingReport(false),
+      ]),
+      message(
+        "assistant",
+        "item_response",
+        [
+          "**Trial 27** took **183 ms**, 155 ms longer than the next slowest trial.",
+          "",
+          "| Elapsed | Trials |",
+          "| ---: | ---: |",
+          "| 22–28 ms | 29 |",
+          "| 183 ms | 1 |",
+          "",
+          "```ts",
+          "type Trial = { id: number; ms: number };",
+          "",
+          "function slowest(trials: Trial[]) {",
+          "  const peak = Math.max(...trials.map(({ ms }) => ms));",
+          "  return trials.filter(({ ms }) => ms === peak);",
+          "}",
+          "```",
+          "",
+          "Run trial 27 with a warm cache to see whether the delay repeats.",
+        ].join("\n"),
+      ),
+    ],
   },
   "long-conversation": {
     runs: [

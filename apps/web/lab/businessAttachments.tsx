@@ -6,10 +6,7 @@ import type {
   ComposerDraftReference,
 } from "@/features/composer/public/attachments";
 import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
-import {
-  ComposerAttachments,
-  draftAttachmentNames,
-} from "@/features/composer/ui/ComposerAttachments";
+import { ComposerAttachments } from "@/features/composer/ui/ComposerAttachments";
 import {
   COMPUTER_IMAGE_SAMPLES,
   createComputerFixtureImage,
@@ -37,8 +34,6 @@ const SLIDE_REFERENCE: ComposerDraftReference = {
   ].join("\n"),
 };
 
-function ignoreText() {}
-
 function readyImage(id: string, name: string | undefined, sample: number): ComposerAttachment {
   const data = createComputerFixtureImage(COMPUTER_IMAGE_SAMPLES[sample]!);
   return { kind: "image", id, status: "ready", mime: "image/png", data, ...(name ? { name } : {}) };
@@ -65,6 +60,7 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
   const scenario = businessVariant(attachmentVariants, variant);
   const t = useT();
   const input = useRef<HTMLTextAreaElement>(null);
+  const editor = useRef(null);
   const [value, setValue] = useState(() => {
     const draft = localize(messages.samples.attachmentDraft, locale);
     return scenario.id === "reference"
@@ -81,7 +77,6 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
       <div {...stylex.props(composerStyles.editorInset)}>
         <ComposerAttachments
           parts={parts}
-          attachmentNames={draftAttachmentNames(parts, t)}
           onRemove={(id) => {
             setParts((current) => current.filter((part) => part.id !== id));
             observe(
@@ -89,8 +84,7 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
               scenario.id === "reference" ? "reference" : "image",
             );
           }}
-          onEditText={() => false}
-          onMoveTextToEditor={ignoreText}
+          editor={editor}
           composerInput={input}
         />
         <TextArea
