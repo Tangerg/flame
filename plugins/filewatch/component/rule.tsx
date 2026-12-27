@@ -173,7 +173,7 @@ export function StopConfirmation({
   t,
   title,
   feedback,
-  watch: { busy, running, checking, cancel },
+  watch: { busy, running, cancel },
   finalFocus,
   onConfirm,
 }: {
@@ -192,7 +192,7 @@ export function StopConfirmation({
       confirmLabel={t("stop")}
       cancelLabel={t("common.cancel")}
       destructive
-      isPending={running && !checking}
+      isPending={running}
       disabled={busy}
       finalFocus={finalFocus}
       onConfirm={onConfirm}

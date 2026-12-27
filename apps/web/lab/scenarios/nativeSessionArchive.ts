@@ -6,7 +6,7 @@ import type {
 import { METHODS } from "../../../../plugins/acp/component/methods";
 import { VISUAL_NOW, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_NATIVE_SESSIONS_BINDING } from "./componentSnapshots";
-import { VisualLostReply, VisualRefusal, visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
 
 type Session = MethodOutputs[typeof METHODS.get];
 type Event = Session["events"][number];
@@ -392,20 +392,7 @@ export class VisualNativeSessions {
     if (mishap === "lost") throw new VisualLostReply({ output: receipt });
     if (mishap === "expired")
       throw new VisualLostReply({ output: receipt }, async (key) => ({ key, state: "expired" }));
-    if (mishap === "checking") {
-      let attempt = 0;
-      throw new VisualLostReply({ output: receipt }, async (key) => {
-        switch (++attempt) {
-          case 1:
-            throw new VisualRefusal("internal", "The lookup failed.");
-          case 2:
-            return { key, state: "processing" };
-          default:
-            await wait(1500);
-            return undefined;
-        }
-      });
-    }
+    if (mishap === "checking") throw VisualLostReply.checking({ output: receipt });
     return receipt;
   }
 

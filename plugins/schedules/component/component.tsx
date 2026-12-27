@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ResultCheck,
   SnapshotStatus,
   useSessionOpener,
   useTranslator,
@@ -105,31 +106,26 @@ function SchedulesPanel({
   // A dialog answers for its own command, and for one that keeps it waiting.
   const inDialog = task !== undefined && (unanswered || sent?.fromTask);
   const notice = unanswered ? (
-    <Notice
-      status="warning"
-      title={t("common.commandUnknown")}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => void schedules.check(),
-        isPending: schedules.checking,
-      }}
-    >
-      {sent?.problem?.text}
-    </Notice>
+    <ResultCheck
+      t={t}
+      error={sent?.problem?.lookupError}
+      checking={schedules.checking}
+      check={schedules.check}
+    />
   ) : sent?.sessionId ? (
     <RunStarted sessionId={sent.sessionId} context={context} t={t} />
   ) : (
-    sent?.problem &&
-    !sent.problem.unknown &&
+    sent?.problem?.text &&
     !(inDialog && sent.problem.field) && (
       <Notice status="danger" title={sent.problem.title}>
         {sent.problem.text}
       </Notice>
     )
   );
-  const beside = inDialog
-    ? undefined
-    : shown?.find(({ id }) => id === sent?.id);
+  const beside =
+    inDialog || unanswered
+      ? undefined
+      : shown?.find(({ id }) => id === sent?.id);
   const dialog = {
     schedules,
     feedback: inDialog && notice,

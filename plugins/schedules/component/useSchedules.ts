@@ -26,12 +26,11 @@ export type Task =
 
 interface Problem {
   title?: string;
-  text: string;
+  text?: string;
   field?: keyof Fields;
   /** The schedule has become something else since it was read. */
   conflict?: boolean;
-  /** The command may have taken effect. */
-  unknown?: boolean;
+  lookupError?: unknown;
 }
 
 /** The command last sent from here, until it has succeeded. */
@@ -115,6 +114,7 @@ export function useSchedules(
   const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
 
   function problemOf(error: unknown, method: Command): Problem {
+    if (mutationSettlementIsUnknown(error)) return { lookupError: error };
     const code = error instanceof OperationFailure ? error.code : undefined;
     const field = code && REFUSED_FIELDS[code];
     if (field) return { text: t(`refused.${field}`), field };
@@ -128,37 +128,37 @@ export function useSchedules(
         running && error instanceof OperationFailure
           ? problemText({ code: error.code, message: error.message }, t)
           : failureText(error, t),
-      unknown: mutationSettlementIsUnknown(error),
     };
   }
 
   function settle(about: Sent, output: MethodOutputs[Command]) {
     if ("sessionId" in output) {
-      setSent({ ...about, sessionId: output.sessionId });
+      setSent({ ...about, sessionId: output.sessionId, problem: undefined });
       return;
     }
     const { id } = output;
     const saved = "cron" in output ? output : undefined;
-    reading.adopt(
-      (current) =>
-        current && {
+    if (unconfirmed) reading.reload();
+    else
+      reading.adopt((current) => {
+        if (!current) return;
+        const { items } = current;
+        if (!saved)
+          return { ...current, items: items.filter((item) => item.id !== id) };
+        const existing = items.find((item) => item.id === id);
+        if (!existing)
+          return about.method === METHODS.create
+            ? { ...current, items: [saved, ...items] }
+            : current;
+        if (existing.revision >= saved.revision) return current;
+        const { latestRun, latestRefusal } = existing;
+        return {
           ...current,
-          items: saved
-            ? current.items.some((item) => item.id === id)
-              ? current.items.map((item) =>
-                  item.id === id
-                    ? // The answer states the definition, not what became of its runs.
-                      {
-                        ...saved,
-                        latestRun: item.latestRun,
-                        latestRefusal: item.latestRefusal,
-                      }
-                    : item,
-                )
-              : [saved, ...current.items]
-            : current.items.filter((item) => item.id !== id),
-        },
-    );
+          items: items.map((item) =>
+            item === existing ? { ...saved, latestRun, latestRefusal } : item,
+          ),
+        };
+      });
     // A row may have sent another one meanwhile.
     setSent((current) => (current === about ? undefined : current));
     if (!about.fromTask) return;
@@ -172,7 +172,8 @@ export function useSchedules(
   ) {
     if (!answer) return;
     try {
-      settle(about, await answer);
+      const output = await answer;
+      if (!context.signal.aborted) settle(about, output);
     } catch (error) {
       setSent({ ...about, problem: problemOf(error, about.method) });
     }
@@ -278,11 +279,10 @@ export function useSchedules(
       send(METHODS.update, { id, expectedRevision: revision, enabled }, { id }),
     run: ({ id }: Schedule) => void send(METHODS.runNow, { id }, { id }),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       const about = {
         ...sent,
         method: unconfirmed.method as Command,
-        problem: undefined,
       };
       setChecking(true);
       setSent(about);

@@ -11,9 +11,7 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 type Schedule = MethodOutputs[typeof METHODS.list]["rows"][number];
 
-// What the first command meets: a change made elsewhere, or a connection that
-// closes before the answer.
-const VISUAL_SCHEDULE_COMMANDS = ["conflict", "lost"] as const;
+const VISUAL_SCHEDULE_COMMANDS = ["conflict", "lost", "superseded"] as const;
 export type VisualScheduleCommand = (typeof VISUAL_SCHEDULE_COMMANDS)[number];
 
 export const isVisualScheduleCommand = (value: string | null): value is VisualScheduleCommand =>
@@ -150,8 +148,11 @@ export class VisualSchedules {
       this.changed();
     }
     const result = this.#change(operation, input);
+    if (command === "superseded" && "cron" in result)
+      this.#update({ id: result.id, expectedRevision: result.revision, cron: "45 7 * * *" });
     this.changed();
-    if (command === "lost") throw new VisualLostReply({ output: result });
+    if (command === "lost" || command === "superseded")
+      throw new VisualLostReply({ output: result });
     return result;
   }
 

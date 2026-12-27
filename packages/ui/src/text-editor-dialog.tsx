@@ -15,6 +15,7 @@ export interface TextEditorDialogProps extends Omit<
   /** Only when it says more than the title, which names the field otherwise. */
   label?: string;
   inputRef?: Ref<HTMLTextAreaElement>;
+  readOnly?: boolean;
   value: string;
   onValueChange(value: string): void;
   /** Why the text was refused. */
@@ -27,6 +28,7 @@ export interface TextEditorDialogProps extends Omit<
 export function TextEditorDialog({
   label,
   inputRef,
+  readOnly,
   value,
   onValueChange,
   error,
@@ -46,6 +48,7 @@ export function TextEditorDialog({
       value={value}
       onChange={(event) => onValueChange(event.target.value)}
       disabled={dialog.isPending}
+      readOnly={readOnly}
       {...stylex.props(literal && vocab.mono, styles.editor)}
     />
   );

@@ -61,7 +61,7 @@ export function RemovalDialog({
   report,
   nameOf,
   feedback,
-  archive: { busy, running, checking, cancelRemoval },
+  archive: { busy, running, cancelRemoval },
   finalFocus,
   onConfirm,
   t,
@@ -82,7 +82,7 @@ export function RemovalDialog({
       confirmLabel={t("common.delete")}
       cancelLabel={t("common.cancel")}
       destructive
-      isPending={running !== undefined && !checking}
+      isPending={running !== undefined}
       disabled={busy}
       finalFocus={finalFocus}
       onConfirm={onConfirm}

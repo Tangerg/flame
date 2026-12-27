@@ -53,9 +53,8 @@ export type Task = { revision: Settings["revision"] } & (
 );
 
 interface Problem {
-  text: string;
-  /** The command may have taken effect. */
-  unknown?: boolean;
+  text?: string;
+  lookupError?: unknown;
 }
 
 const REVISION_CONFLICT = "revision_conflict";
@@ -140,7 +139,11 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
   );
 
   const adopt = (settings: Settings) =>
-    reading.adopt((current) => current && { ...current, settings });
+    reading.adopt((current) =>
+      current && current.settings.revision < settings.revision
+        ? { ...current, settings }
+        : current,
+    );
 
   // The dialog keeps what was typed and moves to the rule it conflicted with, so
   // confirming it again is a decision about that rule.
@@ -152,19 +155,21 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
   }
 
   async function send(execute: () => Promise<Settings>) {
-    setProblem(undefined);
+    if (!unconfirmed) setProblem(undefined);
     setSaid(undefined);
     try {
       const settings = await execute();
       if (context.signal.aborted) return;
-      adopt(settings);
+      if (unconfirmed) reading.reload();
+      else adopt(settings);
       setTask(undefined);
       setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
     } catch (error) {
-      setProblem({
-        text: failureText(error, t),
-        unknown: mutationSettlementIsUnknown(error),
-      });
+      if (mutationSettlementIsUnknown(error)) {
+        setProblem({ lookupError: error });
+        return;
+      }
+      setProblem({ text: failureText(error, t) });
       if (error instanceof OperationFailure && error.code === REVISION_CONFLICT)
         await adoptLatest().catch((cause) =>
           setProblem({ text: failureText(cause, t) }),
@@ -176,12 +181,12 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     operations,
     reading,
     task,
-    // A result that was unknown here may have been checked elsewhere.
-    problem: problem?.unknown && !unanswered ? undefined : problem?.text,
+    problem: problem?.text,
+    lookupError: problem?.lookupError,
     said,
     /** No other command can be sent yet. */
     busy: command !== undefined,
-    running: command?.state === "active",
+    running: command?.state === "active" && !checking,
     /** The last command's result is unknown; it has to be checked before the next. */
     unanswered,
     checking,
@@ -198,7 +203,7 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
         operations.command(METHODS.configure, { expectedRevision, trigger }),
       ),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       setChecking(true);
       await send(() => unconfirmed.recover());
       setChecking(false);

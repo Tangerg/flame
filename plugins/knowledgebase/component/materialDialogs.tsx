@@ -370,6 +370,7 @@ export function CorrectDialog({
         )
       }
       disabled={command.busy || isOvertaken}
+      readOnly={command.unanswered}
       font="mono"
       submitLabel={t("common.save")}
       value={text}

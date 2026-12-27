@@ -163,7 +163,8 @@ toolbar or a row.
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
 top of the dialog, after the row in its record list, or above the list in a
-`PanelFeedback`, which stays in view however far the page is scrolled. The
+`PanelFeedback`, which the panel places between its controls and scrolling
+body so the notice cannot cover the focused row. The
 `status` of a notice decides how it is announced. Give it a title only when the
 text explains it further, and the way forward as its `action`: a command, or an
 `href` that opens in the browser. Keep what was entered. A success the view
@@ -183,7 +184,8 @@ itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
 outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
 such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
 wide enough for the lines of a log or a table. Use its `inputRef` to resume
-writing after a secondary action.
+writing after a secondary action. Pass `readOnly` while checking a save
+that will close the dialog, so the submitted text stays selectable.
 
 For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
 window hides the panel, the dialog leaves without canceling the edit. It

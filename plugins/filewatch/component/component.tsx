@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import {
+  ResultCheck,
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
@@ -72,23 +73,22 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
         : session || t("common.untitledSession");
 
   const feedback = watch.unanswered ? (
-    <Notice
-      status="warning"
-      title={t("common.commandUnknown")}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => void watch.check(),
-        isPending: watch.checking,
-      }}
-    >
-      {problem}
-    </Notice>
+    <ResultCheck
+      t={t}
+      error={watch.lookupError}
+      checking={watch.checking}
+      check={watch.check}
+    />
   ) : (
     problem && <Notice status="danger">{problem}</Notice>
   );
 
   return (
-    <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
+    <Panel
+      label={t("title")}
+      view="watch"
+      header={<PanelHeader title={t("title")} />}
+    >
       <PanelFeedback>
         <Announcement>{watch.said}</Announcement>
         <SnapshotStatus snapshot={reading} failed={t("read.failed")} t={t} />

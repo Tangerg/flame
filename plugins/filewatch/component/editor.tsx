@@ -25,7 +25,7 @@ export function RuleEditor({
   destinationName,
   current,
   feedback,
-  watch: { busy, running, checking, cancel, configure },
+  watch: { busy, running, cancel, configure },
   finalFocus,
 }: {
   t: Translate;
@@ -67,7 +67,7 @@ export function RuleEditor({
       feedback={feedback}
       submitLabel={t(rule ? "common.save" : "editor.start")}
       cancelLabel={t("common.cancel")}
-      isPending={running && !checking}
+      isPending={running}
       disabled={busy || !complete}
       finalFocus={finalFocus}
       onSubmit={submit}

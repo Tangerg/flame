@@ -49,6 +49,7 @@ interface Sent {
   id: string;
   decision?: Decision;
   phase: "running" | "unanswered" | "checking" | "refused";
+  lookupError?: unknown;
   problem?: Problem;
   /** Asks the Runtime what became of the command. */
   check(): void;
@@ -141,17 +142,23 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
           "checking",
         ),
     };
-    setSent((current) => ({ ...command, phase, problem: current?.problem }));
+    setSent((current) => ({
+      ...command,
+      phase,
+      lookupError: current?.lookupError,
+    }));
     setSaid(undefined);
     try {
-      const problem = settle(await answer);
+      const result = await answer;
+      if (signal.aborted) return;
+      const problem = settle(result);
       setSent(problem && { ...command, phase: "refused", problem });
     } catch (error) {
-      setSent({
-        ...command,
-        phase: mutationSettlementIsUnknown(error) ? "unanswered" : "refused",
-        problem: problemOf(error),
-      });
+      setSent(
+        mutationSettlementIsUnknown(error)
+          ? { ...command, phase: "unanswered", lookupError: error }
+          : { ...command, phase: "refused", problem: problemOf(error) },
+      );
     }
   }
 
@@ -240,7 +247,7 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
                 library: {
                   ...current.library,
                   items: current.library.items?.map((item) =>
-                    item.id === id ? moved : item,
+                    item.id === id && item.version === version ? moved : item,
                   ),
                 },
               },

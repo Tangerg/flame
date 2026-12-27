@@ -46,6 +46,15 @@ captured link:
   drafts. Start a conclusion and return to the list. Open the conclusion about
   support priorities. Its evidence has moved one line. Accept it again and
   check that the unfinished conclusion still has its text and citations.
+- On `state=dock-agent-memory-recorded&memory=checking`, approve the
+  second pending memory. The result check stays above the list when the
+  item moves. Check three times to see a failed lookup, a pending result
+  and a confirmed review. Tab through the list while the check is visible.
+  With `&memory=lost`, save a new memory and close the read-only editor
+  before checking the result.
+- On `state=dock-schedules&schedules=superseded`, disable the first
+  schedule. Another edit changes its time to 07:45 UTC before the first
+  answer is checked. Checking must keep the changed time.
 - On `state=settings`, add `&pane=providers&providers=lost` or
   `&pane=mcp-servers&mcp=lost`. Change a switch or try **Test connection**
   or **Reconnect** in a row menu. Check the result to return to the same

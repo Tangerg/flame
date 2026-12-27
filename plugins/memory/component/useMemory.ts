@@ -28,13 +28,12 @@ export type Task =
 
 interface Problem {
   title?: string;
-  text: string;
+  text?: string;
   /** It is about the text that was entered. */
   field?: boolean;
   /** The memory has become something else since it was read. */
   conflict?: boolean;
-  /** The command may have taken effect. */
-  unknown?: boolean;
+  lookupError?: unknown;
 }
 
 /** What the command last sent from here is about, until it has succeeded. */
@@ -116,6 +115,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
   const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
 
   function problemOf(error: unknown): Problem {
+    if (mutationSettlementIsUnknown(error)) return { lookupError: error };
     const code = error instanceof OperationFailure ? error.code : undefined;
     if (code && REFUSED_TEXT[code])
       return { text: t(REFUSED_TEXT[code]), field: true };
@@ -124,7 +124,6 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     return {
       title: t("change.failed"),
       text: failureText(error, t),
-      unknown: mutationSettlementIsUnknown(error),
     };
   }
 
@@ -137,7 +136,8 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
       }
     }
     const removed = method === METHODS.delete || decision === "reject";
-    if (removed || decision)
+    if (unconfirmed) reading.reload();
+    else if (removed || decision)
       reading.adopt(
         (current) =>
           current && {
@@ -162,10 +162,11 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     answer: Promise<unknown> | undefined,
   ) {
     if (!answer) return;
-    setSent(about);
+    if (!unconfirmed) setSent(about);
     setSaid(undefined);
     try {
-      settle(method, about, await answer);
+      const output = await answer;
+      if (!context.signal.aborted) settle(method, about, output);
     } catch (error) {
       setSent({ ...about, problem: problemOf(error) });
     }
@@ -254,7 +255,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
         { id },
       ),
     async check() {
-      if (!unconfirmed) return;
+      if (!unconfirmed || checking) return;
       setChecking(true);
       await follow(
         unconfirmed.method,

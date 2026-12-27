@@ -64,6 +64,7 @@ export function MemoryEditor({
       )}
       cancelLabel={t("common.cancel")}
       isPending={running}
+      readOnly={busy}
       disabled={busy}
       finalFocus={finalFocus}
       onSubmit={save}

@@ -1,4 +1,11 @@
-import { useCallback, useRef, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { ExternalLink } from "@flame/icons/react";
@@ -92,23 +99,30 @@ export function Notice({
   );
 }
 
-/** The focus goes on with the action when it changes its kind, and else to the surface around. */
+export const NoticeFocus = createContext<{
+  previous: RefObject<HTMLElement | null>;
+  body: RefObject<HTMLElement | null>;
+} | null>(null);
+
 function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
   const hadFocus = useRef(false);
+  const panel = useContext(NoticeFocus);
   return useCallback(
     (action: HTMLElement | null) => {
       if (!action) return;
       if (hadFocus.current) action.focus({ preventScroll: true });
       return () => {
         hadFocus.current = action.contains(action.ownerDocument.activeElement);
-        if (!handoffFocus(action, finalFocus?.current))
-          handoffFocus(
-            action,
-            action.parentElement?.closest<HTMLElement>("[tabindex]"),
-          );
+        if (handoffFocus(action, finalFocus?.current)) return;
+        if (handoffFocus(action, panel?.previous.current)) return;
+        if (handoffFocus(action, panel?.body.current)) return;
+        handoffFocus(
+          action,
+          action.parentElement?.closest<HTMLElement>("[tabindex]"),
+        );
       };
     },
-    [finalFocus],
+    [finalFocus, panel],
   );
 }
 
