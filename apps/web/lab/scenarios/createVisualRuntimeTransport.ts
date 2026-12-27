@@ -55,7 +55,6 @@ import {
   type GetModelCallRequest,
   type ListTrajectoryRequest,
   type FeedbackRequest,
-  type Annotation,
   type ServerCapabilities,
   type SetApprovalModeRequest,
   type Source,
@@ -100,6 +99,7 @@ import approvalSample from "@flame/runtime-client/testing/samples/method.policy.
 import { visualAnswer, visualCalls, visualRunTotals, visualTrajectory } from "./trajectorySnapshot";
 import { VisualBackground, type VisualBackgroundState } from "./backgroundArchive";
 import { VisualHooks, type VisualHookState } from "./hookArchive";
+import { visualFeedback } from "./feedbackArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import type { VisualShellSessions } from "./installVisualShellFixture";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
@@ -489,8 +489,7 @@ export function createVisualRuntimeTransport(
   >();
   let refuseSevenDayRead = configuration.failUsageRefresh === true;
   let interruptTrajectory = configuration.interruptTrajectory;
-  let feedback = configuration.feedback;
-  const annotations: Annotation[] = [];
+  const feedback = configuration.feedback && visualFeedback(snapshot, configuration.feedback);
   const publish = (
     name:
       | "workspace"
@@ -604,38 +603,10 @@ export function createVisualRuntimeTransport(
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
   const answer = async (request: TransportRequest, signal?: AbortSignal): Promise<unknown> => {
-    if (feedback && request.method === "trajectory.list") {
-      if (feedback === "unread") {
-        feedback = "ready";
-        throw new VisualRefusal("unavailable", "Feedback is unavailable.");
-      }
-      const { itemId } = request.params as ListTrajectoryRequest;
-      const item = visualTrajectory(snapshot).find((row) => row.itemId === itemId);
-      return { items: item ? [{ ...item, annotations: [...annotations] }] : [] };
-    }
-    if (feedback && request.method === "feedback.record") {
-      const { historyId, ...opinion } = request.params as FeedbackRequest;
-      const reply = snapshot.items.find((item) => item.id === opinion.target.id);
-      if (
-        !reply ||
-        reply.historyId !== historyId ||
-        reply.evidenceDigest !== opinion.digest ||
-        opinion.supersedesId !== annotations.at(-1)?.id
-      )
-        throw new VisualRefusal("source_changed", "The reply or its feedback changed.", true);
-      const note: Annotation = {
-        ...opinion,
-        author: { kind: "owner", id: "local" },
-        createdAt: new Date().toISOString(),
-        id: crypto.randomUUID(),
-      };
-      annotations.push(note);
-      if (feedback === "lost") {
-        feedback = "ready";
-        throw VisualLostReply.checking(note);
-      }
-      return note;
-    }
+    if (feedback && request.method === "trajectory.list")
+      return feedback.read(request.params as ListTrajectoryRequest);
+    if (feedback && request.method === "feedback.record")
+      return feedback.record(request.params as FeedbackRequest);
     if (
       configuration.interruptTrajectory &&
       request.method === "trajectory.list" &&

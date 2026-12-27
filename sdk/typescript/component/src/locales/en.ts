@@ -24,6 +24,8 @@ export const en: Record<string, string> = {
   "common.resultUnavailable":
     "The result of the last action couldn’t be confirmed.",
   "common.checkResult": "Check the result",
+  "common.keepMine": "Keep mine",
+  "common.keepCurrent": "Keep current",
   "common.confirmChanged":
     "This item has changed. Go back and review it before trying again.",
   "common.confirmRemoved": "This item no longer exists.",

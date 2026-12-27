@@ -9,6 +9,7 @@ import {
   type SessionComponentProps,
 } from "@flame/component-sdk";
 import {
+  caretToEnd,
   DialogPresence,
   FormDialog,
   FormField,
@@ -32,6 +33,7 @@ import {
 import { catalogs } from "./catalogs";
 import { edit, MessageRatings, type Action, type Rating } from "./ratings";
 import { ratings } from "./ratings.generated";
+import { type Review, reviewFeedback } from "./review";
 
 export const RateResponse = defineComponent<
   unknown,
@@ -44,7 +46,7 @@ export const RateResponse = defineComponent<
     const t = useTranslator(catalogs, locale);
     const { openedFrom, finalFocus } = useFocusReturn();
     const reviewButton = useRef<HTMLButtonElement>(null);
-    const [editor, setEditor] = useContextState<Action>(context);
+    const [editor, setEditor] = useContextState<Action | Review>(context);
     const key = JSON.stringify([
       message?.sessionId,
       message?.historyId,
@@ -64,7 +66,11 @@ export const RateResponse = defineComponent<
     const accepted = edit(state.accepted);
     const failure = state.failure;
     const unknown = !!failure?.original;
-    const draft = typeof editor === "object" ? editor : undefined;
+    const comparing = typeof editor === "object" && "mine" in editor;
+    const review = comparing ? reviewFeedback(editor, setEditor, t) : undefined;
+    const draft = !comparing && typeof editor === "object" ? editor : undefined;
+    const refresh = failure?.refresh && failure.action === editor;
+    const locked = unknown || refresh;
     const unchanged =
       draft && accepted.text === draft.text && accepted.rating === draft.rating;
     const options = [
@@ -72,6 +78,13 @@ export const RateResponse = defineComponent<
       { value: ratings.negative, label: t("poor"), icon: ThumbsDown },
     ];
     const selectedRating = options.find(({ value }) => value === draft?.rating);
+
+    function submitLabel() {
+      if (review) return t("continue");
+      if (refresh) return t("common.refresh");
+      if (unknown) return t("common.checkResult");
+      return draft ? t("common.save") : t("common.retry");
+    }
 
     async function perform(action: Action) {
       const result = await responses.perform(
@@ -82,7 +95,13 @@ export const RateResponse = defineComponent<
         action,
       );
       if (!result) return;
-      if (result.failure) setEditor(result.failure.action);
+      if (result.compare)
+        setEditor({
+          mine: result.compare,
+          current: edit(result.accepted),
+          choices: {},
+        });
+      else if (result.failure) setEditor(result.failure.action);
       else setEditor(action === "edit" ? edit(result.accepted) : undefined);
     }
 
@@ -146,24 +165,20 @@ export const RateResponse = defineComponent<
           {editor && (
             <FormDialog
               open
-              title={t("review")}
-              cancelLabel={unknown ? t("common.close") : t("common.cancel")}
-              submitLabel={
-                unknown
-                  ? t("common.checkResult")
-                  : draft
-                    ? t("common.save")
-                    : t("common.retry")
-              }
+              title={review ? t("changed") : t("review")}
+              cancelLabel={locked ? t("common.close") : t("common.cancel")}
+              submitLabel={submitLabel()}
               feedback={
                 failure &&
                 failure.action === editor &&
                 (unknown ? (
                   <ResultCheck error={failure.cause} t={t} />
+                ) : failure.refresh === "changed" ? (
+                  <Notice status="warning" title={t("sourceChanged")} />
                 ) : (
                   <Notice
                     status="danger"
-                    title={draft ? t("failed") : t("unread")}
+                    title={draft && !refresh ? t("failed") : t("unread")}
                   >
                     {failureText(failure.cause, t)}
                   </Notice>
@@ -172,15 +187,22 @@ export const RateResponse = defineComponent<
               finalFocus={finalFocus}
               isPending={!!state.busy}
               disabled={
-                !unknown &&
-                (unchanged || (draft && !draft.rating && !draft.text.trim()))
+                review
+                  ? !review.merged
+                  : !locked &&
+                    (unchanged ||
+                      (draft && !draft.rating && !draft.text.trim()))
               }
-              onSubmit={() => void perform(editor)}
+              onSubmit={() => {
+                if (!comparing) void perform(editor);
+                else if (review?.merged) setEditor(review.merged);
+              }}
               onClose={() => setEditor(undefined)}
             >
+              {review?.fields}
               {draft && (
                 <div style={{ display: "grid", gap: layout.fieldGap }}>
-                  {unknown ? (
+                  {locked ? (
                     selectedRating && (
                       <RecordSummary
                         title={selectedRating.label}
@@ -204,16 +226,17 @@ export const RateResponse = defineComponent<
                       ))}
                     </ToggleButtonGroup>
                   )}
-                  {(!unknown || draft.text !== "") && (
+                  {(!locked || draft.text !== "") && (
                     <FormField label={t("note")}>
                       <TextArea
+                        ref={caretToEnd}
                         autoFocus
                         value={draft.text}
                         onChange={(event) =>
                           setEditor({ ...draft, text: event.target.value })
                         }
                         rows={4}
-                        readOnly={!!state.busy || unknown}
+                        readOnly={!!state.busy || !!locked}
                         style={{ maxHeight: "46dvh" }}
                       />
                     </FormField>

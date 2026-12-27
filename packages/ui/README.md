@@ -138,6 +138,10 @@ shows its `label` and optional `description`, preserving line breaks in
 the description. Give it children for richer content and keep the text
 props for the accessible name and description.
 
+Use `RevisionChoice` for a field changed in both a draft and its saved
+version. Give each option its action and full text. Start without a choice
+and keep the answer only for the two versions that were compared.
+
 `ChoiceField` labels its own options. Pass `compact` for short choices.
 Filtering keeps all selections and names those outside the results through
 `search.hiddenSelection`. A `NumberField` reports the displayed text through

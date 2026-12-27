@@ -4,14 +4,19 @@ On a finished assistant reply, choose a thumb for a quick rating or open
 the feedback editor to rate the reply and leave a comment. Press the selected
 thumb in the editor again to keep only the comment. The editor reads that
 reply only when opened. A quick rating reads the previous feedback before
-changing it. Repeating the same
-rating leaves the original record in place.
+changing it. Repeating the same rating leaves the original record in place.
 
 The action captures the Session, settled Item digest and selected provider.
 A change supersedes only the same author's feedback on the whole reply.
 It retains the comment unless edited, including line breaks and whitespace.
 Named assessments survive the change. Each criterion can be `met`,
 `partiallyMet` or `unmet`.
+
+If another window has already changed the same assessment, the editor reads
+its latest version and compares the rating and comment separately. Choose
+between competing edits to the same field. **Continue editing** returns to
+the combined draft. Only **Save** submits it against the new version. A
+failed read keeps the draft visible and **Refresh** only repeats the read.
 
 The terminal view contributes `/feedback <JSON>`. The terminal captures the
 latest finished assistant reply and submits its Session, Run and Item IDs

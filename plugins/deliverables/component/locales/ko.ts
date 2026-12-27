@@ -299,8 +299,6 @@ export const ko = {
   "draft.status.clean": "바로 반영 가능 {{count}}개",
   "draft.status.applied": "현재 버전에 이미 반영됨 {{count}}개",
   "draft.status.missing": "현재 버전에서 이 부분을 찾을 수 없습니다.",
-  "draft.keepMine": "내 변경 유지",
-  "draft.keepCurrent": "현재 유지",
   "draft.rebase": "초안 업데이트",
   "changes.title": "변경 사항",
   "changes.comparison": "변경 전 ‘{{original}}’. 변경 후 ‘{{revised}}’.",

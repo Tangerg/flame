@@ -143,7 +143,12 @@ export { SearchOverlay } from "./search-overlay";
 export { SessionResult } from "./session-result";
 export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
-export { ChoiceList, ChoiceOption } from "./choice-list";
+export {
+  ChoiceList,
+  ChoiceOption,
+  RevisionChoice,
+  type RevisionSide,
+} from "./choice-list";
 export { searchWithWordSegmentation } from "./search-words";
 export { InlineAutocomplete } from "./inline-autocomplete";
 export { GlyphSwap } from "./glyph-swap";

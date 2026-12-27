@@ -18,7 +18,7 @@ import { Check } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
-import { FieldOption } from "./form";
+import { FieldOption, FormField } from "./form";
 import { allowRadioSubmit } from "./form-attempt";
 import { RecordSummary } from "./records";
 import { Icon } from "./font-scale";
@@ -219,6 +219,7 @@ export function ChoiceList({
 
 interface ChoiceOptionProps {
   ref?: Ref<HTMLButtonElement>;
+  autoFocus?: boolean;
   multiple: boolean;
   value: string;
   selected: boolean;
@@ -233,6 +234,7 @@ interface ChoiceOptionProps {
 
 export function ChoiceOption({
   ref,
+  autoFocus,
   multiple,
   value,
   selected,
@@ -259,7 +261,7 @@ export function ChoiceOption({
     nativeButton: true,
     "aria-label": label,
     "aria-description": description || undefined,
-    render: <ButtonPrimitive ref={ref} />,
+    render: <ButtonPrimitive ref={ref} autoFocus={autoFocus} />,
   };
 
   const content = (
@@ -346,5 +348,56 @@ export function ChoiceOption({
         </RadioPrimitive.Root>
       )}
     </FieldOption>
+  );
+}
+
+export type RevisionSide = "mine" | "theirs";
+
+type Revision = { label: string; text: string };
+
+export function RevisionChoice({
+  autoFocus,
+  label,
+  mine,
+  theirs,
+  value,
+  onValueChange,
+  disabled,
+}: {
+  autoFocus?: boolean;
+  label: string;
+  mine: Revision;
+  theirs: Revision;
+  value?: RevisionSide;
+  onValueChange(value: RevisionSide): void;
+  disabled?: boolean;
+}) {
+  const sides = { mine, theirs };
+  const values = ["mine", "theirs"] as const;
+  return (
+    <FormField label={label}>
+      <ChoiceList
+        aria-label={label}
+        multiple={false}
+        value={value ? [value] : []}
+        values={values}
+        disabled={disabled}
+        onValueChange={([next]) => {
+          if (next === "mine" || next === "theirs") onValueChange(next);
+        }}
+      >
+        {values.map((side) => (
+          <ChoiceOption
+            key={side}
+            autoFocus={autoFocus && side === (value ?? "mine")}
+            multiple={false}
+            value={side}
+            selected={value === side}
+            label={sides[side].label}
+            description={sides[side].text}
+          />
+        ))}
+      </ChoiceList>
+    </FormField>
   );
 }

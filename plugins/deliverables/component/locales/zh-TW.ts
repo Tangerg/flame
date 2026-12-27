@@ -284,8 +284,6 @@ export const zhTW = {
   "draft.status.clean": "可直接保留 {{count}} 處",
   "draft.status.applied": "目前版本已有 {{count}} 處",
   "draft.status.missing": "目前版本中找不到這部分內容。",
-  "draft.keepMine": "保留我的",
-  "draft.keepCurrent": "保留目前",
   "draft.rebase": "更新草稿",
   "changes.title": "變更",
   "changes.comparison": "修改前「{{original}}」。修改後「{{revised}}」。",

@@ -50,6 +50,12 @@ captured link:
   comment and deselect the rating in the editor. Add `&feedback=unread` for
   a failed initial read or `&feedback=lost` to lose the first save response.
   Close the editor, reopen it from the reply and check the original result.
+  With `&feedback=conflict`, change the comment and choose a negative rating.
+  Compare both fields, keep one from each version and continue editing.
+  With `&feedback=interrupted`, change just the comment, refresh after the
+  failed read, keep the local text and save again. The second change needs
+  a fresh choice. With `&feedback=changed`, the source itself has changed
+  and the draft stays readable without offering to overwrite the reply.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications

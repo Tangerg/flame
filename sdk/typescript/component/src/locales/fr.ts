@@ -28,6 +28,8 @@ export const fr: Record<string, string> = {
   "common.resultUnavailable":
     "Le résultat de la dernière action n’a pas pu être confirmé.",
   "common.checkResult": "Vérifier le résultat",
+  "common.keepMine": "Garder mes modifications",
+  "common.keepCurrent": "Garder la version actuelle",
   "common.confirmChanged":
     "Cet élément a changé. Revenez en arrière et vérifiez-le avant de réessayer.",
   "common.confirmRemoved": "Cet élément n’existe plus.",

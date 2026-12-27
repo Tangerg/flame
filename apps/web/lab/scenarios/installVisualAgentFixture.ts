@@ -11,6 +11,7 @@ import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTransc
 import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
 import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
 import { visualComponentProps } from "./installedComponentProps";
+import { VISUAL_FEEDBACK_BINDING } from "./feedbackArchive";
 import { visualFilePage } from "./filePage";
 import type { Source } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
@@ -158,13 +159,12 @@ function visualConversationExtensions(
     name: "flame.visual.conversation-extensions",
     setup(ctx) {
       if (feedback) {
-        const review = visualComponentProps(client, ctx.contributions, "rate-response", {
-          installationId: "222070e4-54fe-5e6e-bccb-1ae97eaf5d0b",
-          release: "b".repeat(64),
-          contributionId: "feedback",
-          contract: "flame.feedback.v2",
-          contractDigest: "f".repeat(64),
-        });
+        const review = visualComponentProps(
+          client,
+          ctx.contributions,
+          "rate-response",
+          VISUAL_FEEDBACK_BINDING,
+        );
         const entry = RateResponse.create({
           runtimeIdentity: client,
           component: review.component,

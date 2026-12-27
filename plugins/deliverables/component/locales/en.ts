@@ -300,8 +300,6 @@ export const en = {
   "draft.status.clean": "Can be applied · {{count}}",
   "draft.status.applied": "Already in this version · {{count}}",
   "draft.status.missing": "This part is missing from the current version.",
-  "draft.keepMine": "Keep mine",
-  "draft.keepCurrent": "Keep current",
   "draft.rebase": "Update draft",
   "changes.title": "Changes",
   "changes.comparison": "Before “{{original}}”. After “{{revised}}”.",

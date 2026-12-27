@@ -309,8 +309,6 @@ export const fr = {
   "draft.status.applied": "Déjà dans cette version · {{count}}",
   "draft.status.missing":
     "Cette partie ne figure plus dans la version actuelle.",
-  "draft.keepMine": "Garder le mien",
-  "draft.keepCurrent": "Garder l’actuel",
   "draft.rebase": "Actualiser le brouillon",
   "changes.title": "Modifications",
   "changes.comparison": "Avant « {{original}} ». Après « {{revised}} ».",

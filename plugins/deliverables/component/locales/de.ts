@@ -311,8 +311,6 @@ export const de = {
   "draft.status.clean": "Ohne Konflikt · {{count}}",
   "draft.status.applied": "Bereits übernommen · {{count}}",
   "draft.status.missing": "Diese Stelle fehlt in der aktuellen Version.",
-  "draft.keepMine": "Meins behalten",
-  "draft.keepCurrent": "Aktuelles behalten",
   "draft.rebase": "Entwurf aktualisieren",
   "changes.title": "Änderungen",
   "changes.comparison": "Vorher „{{original}}“. Nachher „{{revised}}“.",

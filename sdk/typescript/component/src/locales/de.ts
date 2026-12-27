@@ -27,6 +27,8 @@ export const de: Record<string, string> = {
   "common.resultUnavailable":
     "Das Ergebnis der letzten Aktion konnte noch nicht bestätigt werden.",
   "common.checkResult": "Ergebnis prüfen",
+  "common.keepMine": "Meine Änderung behalten",
+  "common.keepCurrent": "Aktuelle Version behalten",
   "common.confirmChanged":
     "Der Eintrag wurde geändert. Gehen Sie zurück und prüfen Sie ihn erneut.",
   "common.confirmRemoved": "Dieser Eintrag ist nicht mehr vorhanden.",

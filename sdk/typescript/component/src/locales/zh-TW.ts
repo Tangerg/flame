@@ -22,6 +22,8 @@ export const zhTW: Record<string, string> = {
   "common.resultExpired": "上次操作的結果已過期。",
   "common.resultUnavailable": "仍無法確認上次操作的結果。",
   "common.checkResult": "核對結果",
+  "common.keepMine": "保留我的",
+  "common.keepCurrent": "保留目前的內容",
   "common.confirmChanged": "內容已變更。請返回查看，再重新確認。",
   "common.confirmRemoved": "這項內容已不存在。",
   "common.search": "搜尋",

@@ -21,6 +21,8 @@ export const zh: Record<string, string> = {
   "common.resultExpired": "上次操作的结果已过期。",
   "common.resultUnavailable": "仍无法确认上次操作的结果。",
   "common.checkResult": "核对结果",
+  "common.keepMine": "保留我的",
+  "common.keepCurrent": "保留当前",
   "common.confirmChanged": "内容已更改。请返回查看，再重新确认。",
   "common.confirmRemoved": "这项内容已不存在。",
   "common.search": "搜索",

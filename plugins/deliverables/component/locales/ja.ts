@@ -299,8 +299,6 @@ export const ja = {
   "draft.status.clean": "そのまま反映可能 {{count}} 件",
   "draft.status.applied": "最新版に反映済み {{count}} 件",
   "draft.status.missing": "現在の版に該当する箇所がありません。",
-  "draft.keepMine": "自分の変更を残す",
-  "draft.keepCurrent": "現在を残す",
   "draft.rebase": "下書きを更新",
   "changes.title": "変更点",
   "changes.comparison": "変更前「{{original}}」。変更後「{{revised}}」。",

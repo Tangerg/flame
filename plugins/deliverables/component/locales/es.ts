@@ -305,8 +305,6 @@ export const es = {
   "draft.status.clean": "Sin conflictos · {{count}}",
   "draft.status.applied": "Ya en esta versión · {{count}}",
   "draft.status.missing": "Esta parte no aparece en la versión actual.",
-  "draft.keepMine": "Conservar el mío",
-  "draft.keepCurrent": "Conservar el actual",
   "draft.rebase": "Actualizar borrador",
   "changes.title": "Cambios",
   "changes.comparison": "Antes «{{original}}». Después «{{revised}}».",

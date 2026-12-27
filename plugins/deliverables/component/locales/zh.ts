@@ -283,8 +283,6 @@ export const zh = {
   "draft.status.clean": "可直接保留 {{count}} 处",
   "draft.status.applied": "当前版本已有 {{count}} 处",
   "draft.status.missing": "当前版本里找不到这部分内容。",
-  "draft.keepMine": "保留我的",
-  "draft.keepCurrent": "保留当前",
   "draft.rebase": "更新草稿",
   "changes.title": "改动",
   "changes.comparison": "修改前“{{original}}”。修改后“{{revised}}”。",

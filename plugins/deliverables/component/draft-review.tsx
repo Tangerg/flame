@@ -11,8 +11,6 @@ import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Checkbox,
-  ChoiceList,
-  ChoiceOption,
   ConfirmDialog,
   DialogPresence,
   Disclosure,
@@ -23,6 +21,8 @@ import {
   RecordActions,
   RecordGroup,
   RecordSummary,
+  RevisionChoice,
+  type RevisionSide,
   SkeletonText,
   Toolbar,
   Tooltip,
@@ -32,12 +32,7 @@ import {
   vocab,
 } from "@flame/ui";
 import type { LiveEditor } from "./live";
-import {
-  reviewDraft,
-  type Draft,
-  type DraftChoice,
-  type Reconciliation,
-} from "./live-draft";
+import { reviewDraft, type Draft, type Reconciliation } from "./live-draft";
 
 type Change = { title: string; revised: string; original: string };
 
@@ -51,55 +46,6 @@ interface Props<T, Operation> {
   ): Reconciliation<Operation>[];
   describe(operation: Operation, layout: T): Change;
   t: Translate;
-}
-
-function Conflict({
-  title,
-  mine,
-  current,
-  choice,
-  choose,
-  disabled,
-  t,
-}: {
-  title: string;
-  mine: string;
-  current: string;
-  choice?: DraftChoice;
-  choose(choice: DraftChoice): void;
-  disabled: boolean;
-  t: Translate;
-}) {
-  const values = [
-    { value: "mine", label: t("draft.keepMine"), text: mine },
-    { value: "theirs", label: t("draft.keepCurrent"), text: current },
-  ] as const;
-  return (
-    <RecordGroup>
-      <RecordSummary title={title} />
-      <ChoiceList
-        aria-label={title}
-        multiple={false}
-        value={choice ? [choice] : []}
-        values={["mine", "theirs"]}
-        disabled={disabled}
-        onValueChange={([value]) => {
-          if (value === "mine" || value === "theirs") choose(value);
-        }}
-      >
-        {values.map(({ value, label, text }) => (
-          <ChoiceOption
-            key={value}
-            multiple={false}
-            value={value}
-            selected={choice === value}
-            label={label}
-            description={text}
-          />
-        ))}
-      </ChoiceList>
-    </RecordGroup>
-  );
 }
 
 export function DraftReview<T, Operation>({
@@ -141,7 +87,7 @@ export function DraftReview<T, Operation>({
     }
     comparing.current = false;
   }, [visible, head]);
-  const choose = (index: number, value?: DraftChoice) => {
+  const choose = (index: number, value?: RevisionSide) => {
     if (!draft || !review || locked) return;
     const choices = { ...review.choices };
     if (value) choices[index] = value;
@@ -205,15 +151,17 @@ export function DraftReview<T, Operation>({
               );
             const theirs = describe(result.rebased, layout);
             return (
-              <Conflict
+              <RevisionChoice
                 key={index}
-                title={change.title}
-                mine={mine}
-                current={theirs.original || t("draft.blank")}
-                choice={choice}
-                choose={(value) => choose(index, value)}
+                label={change.title}
+                mine={{ label: t("common.keepMine"), text: mine }}
+                theirs={{
+                  label: t("common.keepCurrent"),
+                  text: theirs.original || t("draft.blank"),
+                }}
+                value={choice}
+                onValueChange={(value) => choose(index, value)}
                 disabled={locked}
-                t={t}
               />
             );
           })}

@@ -808,6 +808,51 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     30_000,
   );
 
+  it("rebases a stale reply comment on feedback from a second window", async () => {
+    const { asset, started, item, request, context } = await feedbackSample();
+    const first = await openComponentRealm(fixture, asset, context);
+    try {
+      if (first.access.scope !== "session") throw new Error("Missing session");
+      const { feedback, trajectory } = first.access.runtime;
+      const original = await feedback.record(request);
+      const second = await openComponentRealm(fixture, asset, context);
+      const payload = {
+        rating: "negative",
+        text: "Add the publication date.",
+        criteria: { traceability: "partiallyMet" },
+      };
+      try {
+        await second.client.feedback.record({ ...request, payload, supersedesId: original.id });
+      } finally {
+        await second.close();
+      }
+      const text = "Link the primary source.";
+      await expect(
+        feedback.record({ ...request, payload: { text }, supersedesId: original.id }),
+      ).rejects.toMatchObject({ data: { code: "source_changed" } });
+      const read = async () => {
+        const result = await trajectory.list({
+          ...sessionKey(started),
+          kind: "item",
+          itemId: item.id,
+        });
+        return result.items[0]!.annotations;
+      };
+      const [before, current] = await read();
+      expect(before).toEqual(original);
+      expect(current?.payload).toEqual(payload);
+      const updated = await feedback.record({
+        ...request,
+        payload: { ...payload, text },
+        supersedesId: current!.id,
+      });
+      expect(updated.payload).toEqual({ ...payload, text });
+      expect(await read()).toEqual([original, current, updated]);
+    } finally {
+      await first.close();
+    }
+  }, 30_000);
+
   it("retains the delegated author and original redacted evidence after a component closes", async () => {
     const { client } = fixture;
     const { installed, asset, started, item, request, context } = await feedbackSample();
