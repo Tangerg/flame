@@ -16,8 +16,13 @@ export const en: Record<string, string> = {
   "common.kept.changed":
     "A different version is saved on this device. Your changes here will be lost when you close this view.",
   "common.failed": "The operation could not be completed.",
-  "common.commandUnknown":
-    "The result of the last command is unknown. Check it to continue.",
+  "common.commandUnknown": "Check the last action’s result before continuing.",
+  "common.checkFailed": "Couldn’t check the result.",
+  "common.resultMissing": "No record of the last action was found.",
+  "common.stillWorking": "The last action is still in progress.",
+  "common.resultExpired": "The result of the last action has expired.",
+  "common.resultUnavailable":
+    "The result of the last action couldn’t be confirmed.",
   "common.checkResult": "Check the result",
   "common.search": "Search",
   "common.noMatches": "No matches",

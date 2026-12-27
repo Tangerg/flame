@@ -19,8 +19,13 @@ export const de: Record<string, string> = {
   "common.kept.changed":
     "Auf diesem Gerät ist eine andere Fassung gespeichert. Beim Schließen dieser Ansicht gehen die Änderungen hier verloren.",
   "common.failed": "Der Vorgang konnte nicht abgeschlossen werden.",
-  "common.commandUnknown":
-    "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",
+  "common.commandUnknown": "Prüfen Sie zuerst das Ergebnis der letzten Aktion.",
+  "common.checkFailed": "Das Ergebnis konnte nicht geprüft werden.",
+  "common.resultMissing": "Zur letzten Aktion wurde kein Eintrag gefunden.",
+  "common.stillWorking": "Die letzte Aktion läuft noch.",
+  "common.resultExpired": "Das Ergebnis der letzten Aktion ist abgelaufen.",
+  "common.resultUnavailable":
+    "Das Ergebnis der letzten Aktion konnte noch nicht bestätigt werden.",
   "common.checkResult": "Ergebnis prüfen",
   "common.search": "Suchen",
   "common.noMatches": "Keine Treffer",

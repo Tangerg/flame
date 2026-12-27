@@ -450,7 +450,7 @@ export function createVisualRuntimeTransport(
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
     sessionCatalog?: readonly SessionCard[];
-    worktrees?: boolean;
+    worktrees?: "ready" | "lost" | "changed";
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
@@ -465,7 +465,10 @@ export function createVisualRuntimeTransport(
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
   const projects = new Map(VISUAL_PROJECTS.map((project) => [project.id, project]));
-  const unanswered = new Map<string, CommandLookup>();
+  const unanswered = new Map<
+    string,
+    { result: CommandLookup; beforeResult?: VisualLostReply["beforeResult"] }
+  >();
   const watches = new Map<
     TransportRequest["id"],
     { topics: WatchRuntimeRequest["topics"]; signal?: AbortSignal }
@@ -513,7 +516,7 @@ export function createVisualRuntimeTransport(
   };
   const approval = structuredClone(approvalSample) as Policy;
   const worktrees = configuration.worktrees
-    ? new VisualWorktrees(() => publish("tasks"))
+    ? new VisualWorktrees(() => publish("tasks"), configuration.worktrees)
     : undefined;
   const fileWatch =
     configuration.fileWatch &&
@@ -607,7 +610,8 @@ export function createVisualRuntimeTransport(
     }
     if (request.method === "commands.get") {
       const { key } = request.params as GetCommandRequest;
-      return unanswered.get(key) ?? { key, state: "absent" };
+      const reply = unanswered.get(key);
+      return (await reply?.beforeResult?.(key)) ?? reply?.result ?? { key, state: "absent" };
     }
     if (request.method === "plugins.call") {
       const call = request.params as CallPluginRequest;
@@ -671,7 +675,7 @@ export function createVisualRuntimeTransport(
       signal?.throwIfAborted();
       let result: unknown;
       try {
-        const kept = options?.command && unanswered.get(options.command.key)?.decision;
+        const kept = options?.command && unanswered.get(options.command.key)?.result.decision;
         result = kept ? kept.value : await answer(request, signal);
       } catch (error) {
         if (error instanceof VisualLostReply && options?.command) {
@@ -688,16 +692,19 @@ export function createVisualRuntimeTransport(
             operation,
           };
           unanswered.set(key, {
-            key,
-            state: "accepted",
-            receipt,
-            ...(error.value === undefined
-              ? { outcome: "unconfirmed", body: { state: "redacted", refs: [] } }
-              : {
-                  outcome: "done",
-                  body: { state: "included", refs: [] },
-                  decision: { state: "done", receipt, value: error.value },
-                }),
+            beforeResult: error.beforeResult,
+            result: {
+              key,
+              state: "accepted",
+              receipt,
+              ...(error.value === undefined
+                ? { outcome: "unconfirmed", body: { state: "redacted", refs: [] } }
+                : {
+                    outcome: "done",
+                    body: { state: "included", refs: [] },
+                    decision: { state: "done", receipt, value: error.value },
+                  }),
+            },
           });
           error = new VisualRefusal("internal", error.message);
         }

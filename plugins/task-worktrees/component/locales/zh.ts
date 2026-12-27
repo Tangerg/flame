@@ -75,5 +75,6 @@ export const zh: Record<string, string> = {
   releaseInUse: "工作树仍在使用或有本地改动。请检查关联会话和文件后再试。",
   releaseMoved:
     "这个工作树有自己的提交，或目录已被移动。请先保存需要的内容，再用 Git 移除它。",
+  releaseChanged: "工作树有变化，请重新检查后再回收。",
   failed: "工作树操作失败。",
 };

@@ -247,6 +247,13 @@ Use `observeRecovery` for a particular command's outcome or `authoring(name)`
 for a stable editing intent. Branch on `isErrorType` or `OperationFailure`
 and show any other reason with `failureText(error, t)`.
 
+`CommandStatus` shows the command's refusal or offers to check its result
+while `unanswered`. Pass `explain` for a plugin's refusal codes. Use
+`ResultCheck` alone when refusals are already shown on fields. Give it the
+original error and a `check` that looks up the original command. A missing
+reply leaves the outcome open. A check can report a pending or expired
+result, or a failure of the lookup itself.
+
 ## Use Host capabilities
 
 - `views.open` and `views.href` address this installation's views.

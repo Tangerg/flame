@@ -70,7 +70,9 @@ binds a tree version and its destination. Read the patch from its verified
 content reference. `tasks.handoff` submits the exact preview and digest. A
 committed handoff returns the new ready version.
 `tasks.release` requires the current version and rejects active references
-or unhandled local files.
+or unhandled local files. The confirmation keeps the version it opened on.
+Another version needs another confirmation. If the list drops the tree
+before a reply arrives, the dialog still offers to check the original result.
 
 The Runtime owns the worktree record, Git writes and receipts. The panel reads
 the catalog after subscribing to its changes. Create, apply and release all

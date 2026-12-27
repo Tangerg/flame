@@ -63,7 +63,24 @@ interface Snapshot extends Reads {
   readonly outcomes: ReadonlyMap<string, Probe["state"]>;
 }
 
-export const testOf = ({ id, version }: Provider) => `${id}@${version}`;
+const testPrefix = ({ id }: Provider) => `test/${encodeURIComponent(id)}@`;
+export const testOf = (provider: Provider) =>
+  testPrefix(provider) + provider.version;
+
+export function previousTest(
+  commands: Snapshot["commands"],
+  provider: Provider,
+) {
+  const prefix = testPrefix(provider);
+  const current = testOf(provider);
+  let refused: Command | undefined;
+  for (const [key, command] of commands) {
+    if (key === current || !key.startsWith(prefix)) continue;
+    if (command.phase === "unknown") return command;
+    if (command.phase === "refused") refused = command;
+  }
+  return refused;
+}
 
 const UNREAD = { loading: true } as const;
 const initial = (): Snapshot => ({
@@ -195,6 +212,10 @@ export class ProviderSettings {
   test(context: SettingsContext, provider: Provider) {
     const tested = testOf(provider);
     const { id, version } = provider;
+    const prefix = testPrefix(provider);
+    for (const key of this.#snapshot.commands.keys()) {
+      if (key.startsWith(prefix)) this.dismissRefusal(key);
+    }
     return this.#send(
       context,
       tested,

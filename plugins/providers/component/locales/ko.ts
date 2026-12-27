@@ -34,6 +34,7 @@ export const ko: Record<string, string> = {
   "providers.test": "연결 테스트",
   "providers.test.again": "다시 테스트",
   "providers.test.running": "테스트 중…",
+  "providers.test.previous": "이전 연결 테스트",
   "providers.test.reachable": "연결 정상",
   "providers.test.invalidCredentials": "제공자가 API 키를 거부했습니다.",
   "providers.test.notConfigured":

@@ -1,0 +1,99 @@
+import {
+  MutationLookupError,
+  RpcTransportError,
+  runtimeFailure,
+} from "@flame/runtime-client";
+import { Notice, type NoticeAction } from "@flame/ui";
+import { failureText } from "./errorText";
+import type { Translate } from "./translate";
+
+type Check = {
+  error?: unknown;
+  checking?: boolean;
+  check(): void;
+};
+
+type Labels = {
+  t: Translate;
+  finalFocus?: NoticeAction["finalFocus"];
+};
+
+function resultMessage(error: unknown, t: Translate) {
+  if (!(error instanceof MutationLookupError))
+    return t("common.commandUnknown");
+  const record = error.evidence;
+  if (!record) return t("common.checkFailed");
+  if (record.state === "absent") return t("common.resultMissing");
+  if (
+    record.state === "expired" ||
+    ("body" in record && record.body?.state === "expired")
+  )
+    return t("common.resultExpired");
+  if (
+    record.state === "processing" ||
+    record.state === "pending" ||
+    ("outcome" in record && record.outcome === "pending")
+  )
+    return t("common.stillWorking");
+  return t("common.resultUnavailable");
+}
+
+export function ResultCheck({
+  error,
+  title,
+  checking,
+  check,
+  t,
+  finalFocus,
+}: Check & Labels & { title?: string }) {
+  const message = resultMessage(error, t);
+  const reason =
+    error instanceof MutationLookupError && !error.evidence
+      ? error.cause
+      : undefined;
+  const problem = runtimeFailure(reason);
+  const detail =
+    (problem && problem.code !== "internal") ||
+    reason instanceof RpcTransportError
+      ? failureText(reason, t)
+      : undefined;
+  return (
+    <Notice
+      status="warning"
+      title={title ?? (detail && message)}
+      action={{
+        label: t("common.checkResult"),
+        onClick: () => void check(),
+        isPending: checking,
+        finalFocus,
+      }}
+    >
+      {title && detail ? `${message} ${detail}` : (detail ?? message)}
+    </Notice>
+  );
+}
+
+export function CommandStatus({
+  command,
+  explain = failureText,
+  t,
+  finalFocus,
+}: Labels & {
+  command?: Check & { unanswered: boolean };
+  explain?(error: unknown, t: Translate): string;
+}) {
+  if (!command) return null;
+  const { error, unanswered, checking, check } = command;
+  if (unanswered)
+    return (
+      <ResultCheck
+        error={error}
+        checking={checking}
+        check={check}
+        t={t}
+        finalFocus={finalFocus}
+      />
+    );
+  if (error === undefined) return null;
+  return <Notice status="danger">{explain(error, t)}</Notice>;
+}

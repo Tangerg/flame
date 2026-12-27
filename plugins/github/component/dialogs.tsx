@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { KeptStateNotice, type Translate } from "@flame/component-sdk";
+import {
+  CommandStatus,
+  KeptStateNotice,
+  type Translate,
+} from "@flame/component-sdk";
 import { isErrorType } from "@flame/runtime-client";
 import {
   FormDialog,
@@ -14,10 +18,9 @@ import {
   TextEditorDialog,
   type FormDialogProps,
 } from "@flame/ui";
-import { CommandNotice } from "./commandNotice";
 import type { Change, Disposition, Finding, Version, Work } from "./operations";
 import { shortCommit } from "./references";
-import { refusalCode } from "./refusals";
+import { refusalCode, refusalText } from "./refusals";
 import type { Command } from "./useCommand";
 import type { Publication } from "./usePublication";
 import type { ReviewState } from "./useReview";
@@ -41,7 +44,7 @@ interface DialogProps {
 
 const running = ({ command, finalFocus, onClose, t }: DialogProps) => ({
   open: true,
-  feedback: <CommandNotice command={command} t={t} />,
+  feedback: <CommandStatus command={command} explain={refusalText} t={t} />,
   cancelLabel: t("common.cancel"),
   isPending: command.running,
   disabled: command.busy,
@@ -253,7 +256,7 @@ function CommentDialog({
               {warning}
             </Notice>
           ) : (
-            <CommandNotice command={command} t={t} />
+            <CommandStatus command={command} explain={refusalText} t={t} />
           )}
         </>
       }

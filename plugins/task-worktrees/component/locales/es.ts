@@ -81,5 +81,7 @@ export const es: Record<string, string> = {
     "El árbol de trabajo sigue en uso o tiene cambios locales. Revisa las sesiones y los archivos antes de volver a intentarlo.",
   releaseMoved:
     "Este árbol de trabajo tiene commits propios o su carpeta se ha movido. Guarda lo que necesites y elimínalo con Git.",
+  releaseChanged:
+    "El árbol de trabajo ha cambiado. Revísalo antes de liberarlo.",
   failed: "La operación con el árbol de trabajo ha fallado.",
 };

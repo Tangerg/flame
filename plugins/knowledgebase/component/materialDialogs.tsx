@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  CommandStatus,
   failureText,
   useRuntimeSnapshot,
   type WorkbenchContext,
@@ -17,7 +18,6 @@ import {
   TextArea,
   TextEditorDialog,
 } from "@flame/ui";
-import { CommandNotice } from "./commandNotice";
 import { running, type DialogProps } from "./dialogProps";
 import { DocumentField } from "./documentField";
 import type { DocumentReference } from "./documentReference";
@@ -268,7 +268,7 @@ export function MoveDialog({
             {failureText(projects.error, t)}
           </Notice>
         ) : (
-          <CommandNotice command={command} t={t} />
+          <CommandStatus command={command} explain={refusalText} t={t} />
         )
       }
       submitLabel={t("move.confirm")}
@@ -321,7 +321,7 @@ export function DeleteDialog({
       onConfirm={onDelete}
       onCancel={onClose}
     >
-      <CommandNotice command={command} t={t} />
+      <CommandStatus command={command} explain={refusalText} t={t} />
     </ConfirmDialog>
   );
 }
@@ -366,7 +366,7 @@ export function CorrectDialog({
             {t("page.overtaken")}
           </Notice>
         ) : (
-          <CommandNotice command={command} t={t} />
+          <CommandStatus command={command} explain={refusalText} t={t} />
         )
       }
       disabled={command.busy || isOvertaken}

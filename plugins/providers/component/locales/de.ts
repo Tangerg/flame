@@ -34,6 +34,7 @@ export const de: Record<string, string> = {
   "providers.test": "Verbindung testen",
   "providers.test.again": "Erneut testen",
   "providers.test.running": "Test läuft…",
+  "providers.test.previous": "Test der vorherigen Verbindung",
   "providers.test.reachable": "Verbindung OK",
   "providers.test.invalidCredentials":
     "Der Anbieter hat den API-Schlüssel abgelehnt.",

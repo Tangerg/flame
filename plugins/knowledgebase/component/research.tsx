@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  CommandStatus,
   failureText,
   KeptStateNotice,
   SnapshotStatus,
@@ -35,7 +36,6 @@ import {
 import { ClaimEditor } from "./claimEditor";
 import { ClaimList } from "./claimList";
 import { ClaimPage } from "./claimPage";
-import { CommandNotice } from "./commandNotice";
 import { isBegun, MAX_QUOTES, newDraft, withQuote, type Draft } from "./draft";
 import { MaterialList } from "./materialList";
 import { MaterialPage } from "./materialPage";
@@ -512,7 +512,9 @@ export function Research({
             explain={refusalText}
             t={t}
           />
-          {!task && <CommandNotice command={command} t={t} />}
+          {!task && (
+            <CommandStatus command={command} explain={refusalText} t={t} />
+          )}
           {fault !== undefined && (
             <Notice status="danger">{failureText(fault, t)}</Notice>
           )}

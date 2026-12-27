@@ -1,7 +1,8 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   failureText,
   isErrorType,
+  ResultCheck,
   PageControls,
   SnapshotStatus,
   useTranslator,
@@ -71,20 +72,17 @@ function Background({
   const [limits, setLimits] = useState<Limits>();
   const [said, setSaid] = useState("");
   const { openedFrom, finalFocus } = useFocusReturn();
+  const toggle = useRef<HTMLElement>(null);
 
   const refused = sent?.phase === "refused";
   const notice = unanswered ? (
-    <Notice
-      status="warning"
-      title={t("common.commandUnknown")}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => sent?.check?.(),
-        isPending: sent?.phase === "checking",
-      }}
-    >
-      {failureText(sent?.error, t)}
-    </Notice>
+    <ResultCheck
+      t={t}
+      error={sent?.error}
+      checking={sent?.phase === "checking"}
+      finalFocus={limits ? undefined : toggle}
+      check={() => sent?.check?.()}
+    />
   ) : (
     refused && (
       <Notice status="danger">
@@ -109,6 +107,7 @@ function Background({
       </PanelFeedback>
       {background && (
         <Policy
+          toggle={toggle}
           background={background}
           busy={busy}
           onChange={(change) => {

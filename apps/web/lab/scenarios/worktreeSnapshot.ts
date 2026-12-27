@@ -13,7 +13,7 @@ import type {
 } from "@flame/runtime-client/wire";
 import { VISUAL_NOW, VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { reviewDiff } from "./diffSnapshot";
-import { VisualRefusal } from "./visualRefusal";
+import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 const TASK_ROOT = "/Users/visual/Library/Application Support/Flame/task-worktrees";
 const BASE = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
@@ -223,7 +223,10 @@ export class VisualWorktrees {
   #trees = RECORDED.map(visualTree);
   readonly #staged = new Set<string>();
 
-  constructor(private readonly changed: () => void) {}
+  constructor(
+    private readonly changed: () => void,
+    private state: "ready" | "lost" | "changed",
+  ) {}
 
   workspace(id: string): Workspace | undefined {
     return (
@@ -289,17 +292,21 @@ export class VisualWorktrees {
     if (!tree) throw new VisualRefusal("preview_expired", "The preview expired", true);
     this.#staged.add(tree.task.sourceId);
     tree.task = { ...tree.task, version: `${tree.task.version}-staged` };
-    this.changed();
-    return tree.task;
+    return this.#completed(tree.task);
   }
 
   release(key: TaskKey): TaskTree {
+    if (this.state === "changed") {
+      const tree = this.#ready(key);
+      this.state = "ready";
+      tree.task = { ...tree.task, version: `${tree.task.version}-changed` };
+      this.changed();
+    }
     const tree = this.#ready(key);
     if (tree.session || tree.patch)
       throw new VisualRefusal("task_in_use", "The task is in use", true);
     this.#trees = this.#trees.filter((candidate) => candidate !== tree);
-    this.changed();
-    return { ...tree.task, state: "released", available: false };
+    return this.#completed({ ...tree.task, state: "released", available: false });
   }
 
   async create({ sourceId, base, setup }: CreateTaskRequest): Promise<TaskTree> {
@@ -315,8 +322,16 @@ export class VisualWorktrees {
       setup: setup ? { command: setup, exitCode: 0 } : undefined,
     });
     this.#trees.push(tree);
+    return this.#completed(tree.task);
+  }
+
+  #completed(task: TaskTree): TaskTree {
     this.changed();
-    return tree.task;
+    if (this.state === "lost") {
+      this.state = "ready";
+      throw new VisualLostReply(task);
+    }
+    return task;
   }
 
   #ready({ taskId, version }: TaskKey): VisualTree {

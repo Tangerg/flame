@@ -19,8 +19,12 @@ export const ko: Record<string, string> = {
   "common.kept.changed":
     "이 기기에 다른 내용이 저장되어 있습니다. 화면을 닫으면 여기서 수정한 내용이 사라집니다.",
   "common.failed": "작업을 완료하지 못했습니다.",
-  "common.commandUnknown":
-    "마지막 명령의 결과를 알 수 없습니다. 확인해야 계속할 수 있습니다.",
+  "common.commandUnknown": "계속하려면 이전 작업의 결과를 확인하세요.",
+  "common.checkFailed": "결과를 확인할 수 없습니다.",
+  "common.resultMissing": "이전 작업의 기록을 찾을 수 없습니다.",
+  "common.stillWorking": "이전 작업을 처리하고 있습니다.",
+  "common.resultExpired": "이전 작업의 결과가 만료되었습니다.",
+  "common.resultUnavailable": "이전 작업의 결과를 아직 확인할 수 없습니다.",
   "common.checkResult": "결과 확인",
   "common.search": "검색",
   "common.noMatches": "일치하는 항목이 없습니다",

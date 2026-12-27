@@ -20,7 +20,13 @@ export const fr: Record<string, string> = {
     "Une autre version est enregistrée sur cet appareil. Si vous fermez cette vue, vous perdrez les modifications faites ici.",
   "common.failed": "L’opération n’a pas pu aboutir.",
   "common.commandUnknown":
-    "Le résultat de la dernière commande est inconnu. Vérifiez-le pour continuer.",
+    "Vérifiez le résultat de la dernière action avant de continuer.",
+  "common.checkFailed": "Impossible de vérifier le résultat.",
+  "common.resultMissing": "Aucune trace de la dernière action n’a été trouvée.",
+  "common.stillWorking": "La dernière action est toujours en cours.",
+  "common.resultExpired": "Le résultat de la dernière action a expiré.",
+  "common.resultUnavailable":
+    "Le résultat de la dernière action n’a pas pu être confirmé.",
   "common.checkResult": "Vérifier le résultat",
   "common.search": "Rechercher",
   "common.noMatches": "Aucun résultat",

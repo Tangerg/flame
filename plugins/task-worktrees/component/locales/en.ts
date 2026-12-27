@@ -80,5 +80,6 @@ export const en: Record<string, string> = {
     "The worktree is still in use or has local changes. Check its sessions and files before trying again.",
   releaseMoved:
     "This worktree has commits of its own, or its folder was moved. Save what you need, then remove it with Git.",
+  releaseChanged: "This worktree changed. Review it again before releasing it.",
   failed: "The worktree operation failed.",
 };

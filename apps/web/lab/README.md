@@ -46,10 +46,28 @@ captured link:
   drafts. Start a conclusion and return to the list. Open the conclusion about
   support priorities. Its evidence has moved one line. Accept it again and
   check that the unfinished conclusion still has its text and citations.
+- On `state=settings`, add `&pane=providers&providers=lost` or
+  `&pane=mcp-servers&mcp=lost`. Change a switch or try **Test connection**
+  or **Reconnect** in a row menu. Check the result to return to the same
+  switch or menu button. With `&providers=changed` the connection changes
+  before the probe runs. With `&providers=superseded` it changes after the
+  probe runs and the reply is lost. Check the original result, then test
+  again to see the status of the current connection.
+- `/lab/fixture.html?fixture=workspace&state=dock-worktrees&worktrees=lost`
+  drops the first response to creating, staging or releasing a worktree.
+  Check the result to reach the affected worktree or return to the list.
+  Use `&worktrees=changed` to change the version of the unused tree during
+  release. Only a new confirmation can release the updated version.
 - `/lab/fixture.html?fixture=workspace&state=dock-acp&acp=lost` to lose the
   answer to the first message. Type the next one before checking the result.
   It should stay in the field and appear as a draft in the list. Try the same
   flow in a new Session and check that its draft stays with the new Session.
+  Leave the Session before checking and reopen it. A confirmed message
+  should leave the field unless you edited it. With `&acp=checking`, the
+  first check fails, the second reports work in progress, and the third
+  confirms the message. Leave the Session during the third check. Its
+  draft marker should clear without moving focus. With `&acp=expired`,
+  the result has expired and the message stays in the field.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
   Open #412. In **Overview**, try recording a finding on line 0 or 1.5. Move to the
   summary and submit. The line should keep its text and take focus. Escape

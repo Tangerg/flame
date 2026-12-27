@@ -15,7 +15,12 @@ export const zhTW: Record<string, string> = {
   "common.kept.changed":
     "本機儲存的內容有變更。關閉頁面後，這裡的變更將會遺失。",
   "common.failed": "操作未能完成。",
-  "common.commandUnknown": "上一條命令的結果未知，核對後才能繼續。",
+  "common.commandUnknown": "請先核對上次操作的結果。",
+  "common.checkFailed": "無法核對結果。",
+  "common.resultMissing": "尚未查到上次操作的記錄。",
+  "common.stillWorking": "上次操作仍在處理中。",
+  "common.resultExpired": "上次操作的結果已過期。",
+  "common.resultUnavailable": "仍無法確認上次操作的結果。",
   "common.checkResult": "核對結果",
   "common.search": "搜尋",
   "common.noMatches": "沒有相符項目",

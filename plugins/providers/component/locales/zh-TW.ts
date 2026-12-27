@@ -30,6 +30,7 @@ export const zhTW: Record<string, string> = {
   "providers.test": "測試連線",
   "providers.test.again": "再次測試",
   "providers.test.running": "正在測試…",
+  "providers.test.previous": "上一版連線測試",
   "providers.test.reachable": "連線正常",
   "providers.test.invalidCredentials": "供應商沒有接受這個 API 金鑰。",
   "providers.test.notConfigured": "供應商尚未設定完整，或已關閉。",

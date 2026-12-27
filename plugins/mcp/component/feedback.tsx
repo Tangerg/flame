@@ -2,10 +2,11 @@ import { useSyncExternalStore } from "react";
 import {
   failureText,
   isErrorType,
+  ResultCheck,
   type WorkbenchContext,
   type Translate,
 } from "@flame/component-sdk";
-import { Notice } from "@flame/ui";
+import { Notice, type NoticeAction } from "@flame/ui";
 import type { MCPSettings, Read } from "./settings";
 
 export function ReadFailure({
@@ -39,6 +40,7 @@ export function CommandFeedback({
   refusalTitle,
   t,
   onSettled,
+  finalFocus,
 }: {
   context: WorkbenchContext;
   settings: MCPSettings;
@@ -47,29 +49,26 @@ export function CommandFeedback({
   refusalTitle?: string;
   t: Translate;
   onSettled?(): void;
+  finalFocus?: NoticeAction["finalFocus"];
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const command = state.commands.get(resource);
   const feedback = state.feedback.get(resource);
   if (command?.phase === "unknown")
     return (
-      <Notice
-        status="warning"
-        title={t("common.commandUnknown")}
-        action={{
-          label: t("common.checkResult"),
-          onClick: async () => {
-            if (
-              (await settings.recover(context, resource)) &&
-              !context.signal.aborted
-            )
-              onSettled?.();
-          },
-          isPending: command.checking,
+      <ResultCheck
+        t={t}
+        error={command.error}
+        checking={command.checking}
+        finalFocus={finalFocus}
+        check={async () => {
+          if (
+            (await settings.recover(context, resource)) &&
+            !context.signal.aborted
+          )
+            onSettled?.();
         }}
-      >
-        {failureText(command.error, t)}
-      </Notice>
+      />
     );
   if (feedback?.kind === "error") {
     const { error } = feedback;

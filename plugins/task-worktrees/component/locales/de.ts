@@ -82,5 +82,7 @@ export const de: Record<string, string> = {
     "Der Worktree wird noch verwendet oder enthält lokale Änderungen. Prüfe die Sitzungen und Dateien vor einem erneuten Versuch.",
   releaseMoved:
     "Dieser Worktree hat eigene Commits oder sein Ordner wurde verschoben. Sichere, was du brauchst, und entferne ihn dann mit Git.",
+  releaseChanged:
+    "Der Worktree hat sich geändert. Prüfen Sie ihn vor der Freigabe erneut.",
   failed: "Der Worktree-Vorgang ist fehlgeschlagen.",
 };

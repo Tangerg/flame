@@ -328,6 +328,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       const requested = query.get("background");
       return isVisualBackgroundState(requested) ? requested : undefined;
     };
+    const requestedWorktrees = () => {
+      const requested = query.get("worktrees");
+      return requested === "lost" || requested === "changed" ? requested : "ready";
+    };
 
     async function installVisualRuntimeClient(
       snapshot: RuntimeAgentSessionSnapshot,
@@ -342,7 +346,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           query.has("usage-refresh-error"),
         sessionCatalog,
         consoleUnavailable: consoleUnavailable[requestedLocale],
-        worktrees: workspaceState === "dock-worktrees",
+        worktrees: workspaceState === "dock-worktrees" ? requestedWorktrees() : undefined,
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
         usageReports: requestedUsageReports(),
         scheduleCommand: requestedScheduleCommand(),

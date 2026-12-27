@@ -20,7 +20,13 @@ export const es: Record<string, string> = {
     "Hay otra versión guardada en este dispositivo. Si cierras esta vista, perderás los cambios que has hecho aquí.",
   "common.failed": "No se pudo completar la operación.",
   "common.commandUnknown":
-    "Se desconoce el resultado del último comando. Compruébalo para continuar.",
+    "Comprueba el resultado de la última acción antes de continuar.",
+  "common.checkFailed": "No se pudo comprobar el resultado.",
+  "common.resultMissing": "No se encontró ningún registro de la última acción.",
+  "common.stillWorking": "La última acción sigue en curso.",
+  "common.resultExpired": "El resultado de la última acción ha caducado.",
+  "common.resultUnavailable":
+    "Aún no se ha podido confirmar el resultado de la última acción.",
   "common.checkResult": "Comprobar el resultado",
   "common.search": "Buscar",
   "common.noMatches": "Sin coincidencias",

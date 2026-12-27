@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  CommandStatus,
   CursorPager,
   PageControls,
   type Translate,
@@ -29,7 +30,6 @@ import {
   vocab,
 } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
-import { CommandNotice } from "./commandNotice";
 import { METHODS } from "./methods";
 import type {
   Agent,
@@ -206,7 +206,11 @@ export function FindSession({
 
   return (
     <>
-      <CommandNotice commands={[open]} agent={agent} t={t} />
+      <CommandStatus
+        command={open}
+        explain={(error, t) => refusalText(error, t, agent)}
+        t={t}
+      />
       <Form
         onSubmit={(event) => {
           event.preventDefault();

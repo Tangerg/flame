@@ -10,6 +10,7 @@ import {
 import {
   defineComponent,
   failureText,
+  ResultCheck,
   SnapshotStatus,
   type PluginComponentProps,
   type Translate,
@@ -17,7 +18,13 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import { Plus } from "@flame/icons/react";
-import { Button, DialogPresence, Icon, Notice } from "@flame/ui";
+import {
+  Button,
+  DialogPresence,
+  Icon,
+  Notice,
+  useFocusReturn,
+} from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
@@ -72,7 +79,7 @@ type View =
   | (Visit & {
       kind: "worktree";
       outcome?: "staged" | "stale";
-      releasing?: boolean;
+      releasing?: { name: string; version: TaskTree["version"] };
     });
 
 interface Reading {
@@ -199,7 +206,7 @@ function TaskWorktreePane({
   const viewport = useRef<HTMLDivElement>(null);
   const [row, setRow] = useState<HTMLButtonElement | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
-  const releaseButton = useRef<HTMLElement>(null);
+  const releaseFocus = useFocusReturn();
   const known = reading.value;
   const home = known?.home;
   const worktrees = known?.scope === scope ? known.result.items : undefined;
@@ -225,7 +232,7 @@ function TaskWorktreePane({
   };
 
   const closeDialog = () =>
-    show(page ? { ...page, releasing: false } : { kind: "list" });
+    show(page ? { ...page, releasing: undefined } : { kind: "list" });
 
   // The worktree a command answers with can belong to a repository that the
   // list is not showing.
@@ -279,8 +286,12 @@ function TaskWorktreePane({
       show({ ...page, outcome: "stale" });
   };
 
-  const release = async ({ id: taskId, version }: TaskTree) => {
-    const released = await commands.release({ taskId, version });
+  const release = async () => {
+    if (!page?.releasing || releaseChanged) return;
+    const released = await commands.release({
+      taskId: page.id,
+      version: page.releasing.version,
+    });
     if (released && !signal.aborted) show({ kind: "list" });
   };
 
@@ -294,6 +305,11 @@ function TaskWorktreePane({
   };
 
   const locked = command.phase === "sending" || command.phase === "unconfirmed";
+  const releaseChanged =
+    page?.releasing &&
+    (opened?.task.version !== page.releasing.version ||
+      (command.phase === "failed" &&
+        isErrorType(command.error, "version_conflict")));
   const pending = (operation: TaskWorktreeMutation) =>
     command.phase === "sending" && command.operation === operation;
   const staging: Staging =
@@ -362,9 +378,15 @@ function TaskWorktreePane({
           if (page) show({ ...page, outcome: undefined });
         }}
         onRelease={(opener) => {
-          if (!page) return;
-          releaseButton.current = opener;
-          show({ ...page, releasing: true });
+          if (!page || !opened) return;
+          releaseFocus.openedFrom(opener, row ?? opener);
+          show({
+            ...page,
+            releasing: {
+              name: worktreeTitle(opened, t),
+              version: opened.task.version,
+            },
+          });
         }}
         onClose={() => show({ kind: "list" })}
       >
@@ -413,19 +435,27 @@ function TaskWorktreePane({
             onClose={closeDialog}
           />
         )}
-        {page?.releasing && opened && (
+        {page?.releasing && (
           <ReleaseWorktree
             t={t}
-            name={worktreeTitle(opened, t)}
+            name={page.releasing.name}
             releasing={pending("release")}
-            locked={locked}
-            feedback={feedback}
-            finalFocus={() =>
-              releaseButton.current?.isConnected
-                ? releaseButton.current
-                : createButton.current
+            locked={locked || !!releaseChanged}
+            feedback={
+              !locked && releaseChanged ? (
+                <Notice status="warning">
+                  {t(opened ? "releaseChanged" : "about.released")}
+                </Notice>
+              ) : (
+                feedback
+              )
             }
-            onConfirm={() => void release(opened.task)}
+            finalFocus={() =>
+              releaseFocus.finalFocus() ||
+              viewport.current ||
+              createButton.current
+            }
+            onConfirm={() => void release()}
             onClose={closeDialog}
           />
         )}
@@ -445,17 +475,12 @@ function CommandFeedback({
 }) {
   if (command.phase === "unconfirmed")
     return (
-      <Notice
-        status="warning"
-        title={t("common.commandUnknown")}
-        action={{
-          label: t("common.checkResult"),
-          onClick: onRecover,
-          isPending: command.checking,
-        }}
-      >
-        {command.error !== undefined && failureText(command.error, t)}
-      </Notice>
+      <ResultCheck
+        t={t}
+        error={command.error}
+        checking={command.checking}
+        check={onRecover}
+      />
     );
   if (command.phase === "sending" && command.operation === "create")
     return <Notice>{t("creating")}</Notice>;

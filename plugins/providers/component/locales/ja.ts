@@ -34,6 +34,7 @@ export const ja: Record<string, string> = {
   "providers.test": "接続をテスト",
   "providers.test.again": "もう一度テスト",
   "providers.test.running": "テスト中…",
+  "providers.test.previous": "変更前の接続テスト",
   "providers.test.reachable": "接続は正常です",
   "providers.test.invalidCredentials":
     "プロバイダーが API キーを受け付けませんでした。",

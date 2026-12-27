@@ -19,8 +19,12 @@ export const ja: Record<string, string> = {
   "common.kept.changed":
     "この端末には別の内容が保存されています。画面を閉じると、ここでの変更は失われます。",
   "common.failed": "操作を完了できませんでした。",
-  "common.commandUnknown":
-    "直前のコマンドの結果が不明です。確認すると続行できます。",
+  "common.commandUnknown": "続けるには、前の操作の結果を確認してください。",
+  "common.checkFailed": "結果を確認できませんでした。",
+  "common.resultMissing": "前の操作の記録が見つかりません。",
+  "common.stillWorking": "前の操作を処理中です。",
+  "common.resultExpired": "前の操作の結果は保存期間を過ぎています。",
+  "common.resultUnavailable": "前の操作の結果をまだ確認できません。",
   "common.checkResult": "結果を確認",
   "common.search": "検索",
   "common.noMatches": "一致する項目はありません",

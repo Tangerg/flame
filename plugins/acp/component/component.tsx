@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
+  CommandStatus,
   contributionTopic,
   KeptStateNotice,
   SnapshotStatus,
-  useKeptState,
   useRuntimeSnapshot,
   useTranslator,
   type PluginComponentProps,
@@ -21,7 +21,6 @@ import {
   SearchField,
   SplitButton,
 } from "@flame/ui";
-import { CommandNotice } from "./commandNotice";
 import { FindSession } from "./findSession";
 import { METHODS } from "./methods";
 import { useOperations } from "./operations";
@@ -29,15 +28,9 @@ import { OriginFields, type Origin } from "./originFields";
 import { refusalCode, refusalText } from "./refusals";
 import { SessionList } from "./sessionList";
 import { SessionPage } from "./sessionPage";
-import {
-  agentNames,
-  FIND,
-  NEW,
-  parseMessages,
-  placeOf,
-  sessionName,
-} from "./sessions";
+import { agentNames, FIND, NEW, placeOf, sessionName } from "./sessions";
 import { useCommand } from "./useCommand";
+import { useMessages } from "./useMessages";
 import { useTalk } from "./useTalk";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -109,26 +102,21 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     ...chosen,
     agentId: chosen?.agentId ?? catalog.value?.defaultAgentId,
   };
-  const [messages, setMessages, messageIssue] = useKeptState(
-    context,
-    "messages",
-    parseMessages,
-  );
-  function write(of: string, text: string, created?: string) {
-    setMessages((current) => {
-      if (text) return { ...current, [of]: text };
-      if (!current) return;
-      const { [of]: unsent, ...others } = current;
-      if (!unsent) return current;
-      if (unsent !== messages?.[of]) {
-        if (!created || current[created]) return current;
-        return { ...others, [created]: unsent };
-      }
-      return Object.keys(others).length ? others : undefined;
-    });
+  const messages = useMessages(context, operations);
+  const first = messages.at(NEW);
+  function created({ id }: { id: string }, key?: string) {
+    const stillWriting = shownPlace.current === NEW;
+    first.confirmed(key, stillWriting ? id : undefined);
+    if (stillWriting) go(id);
   }
   const [isFolderMissing, setFolderMissing] = useState(false);
-  const create = useCommand(context, operations, METHODS.create, "create");
+  const create = useCommand(
+    context,
+    operations,
+    METHODS.create,
+    "create",
+    created,
+  );
   const isFolderRefused = refusalCode(create.error) === "workspace_unavailable";
   const folder = useRef<HTMLInputElement>(null);
   const message = useRef<HTMLTextAreaElement>(null);
@@ -147,13 +135,10 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       {
         agentId: origin.agentId,
         cwd: origin.cwd.trim(),
-        text: messages?.[NEW] ?? "",
+        text: first.text,
       },
-      ({ id }) => {
-        const stillWriting = shownPlace.current === NEW;
-        write(NEW, "", stillWriting ? id : undefined);
-        if (stillWriting) go(id);
-      },
+      created,
+      first.waiting,
     );
   }
 
@@ -180,12 +165,17 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         <Dropdown.Item onAfterClose={() => go(FIND)}>{t("find")}</Dropdown.Item>
       }
     >
-      <Icon glyph={messages?.[NEW] ? Message : Plus} size="sm" />{" "}
-      {t(messages?.[NEW] ? "new.draft" : "new")}
+      <Icon glyph={first.text ? Message : Plus} size="sm" />{" "}
+      {t(first.text ? "new.draft" : "new")}
     </SplitButton>
   );
   const createNotice = (
-    <CommandNotice commands={[create]} agent={agent} t={t} />
+    <CommandStatus
+      command={create}
+      finalFocus={message}
+      explain={(error, t) => refusalText(error, t, agent)}
+      t={t}
+    />
   );
 
   return (
@@ -215,7 +205,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       }
       feedback={
         <>
-          <KeptStateNotice issues={[messageIssue]} t={t} />
+          <KeptStateNotice issues={[messages.issue]} t={t} />
           {place ? (
             talk.value && (
               <SnapshotStatus
@@ -290,7 +280,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                                 ? t("refused.folder")
                                 : undefined
                           }
-                          disabled={create.running}
+                          disabled={create.busy}
                           t={t}
                         />
                       ),
@@ -302,8 +292,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                     reading={talk}
                     agent={agent}
                     isAgentShown={isAgentShown}
-                    text={messages?.[place] ?? ""}
-                    onText={(text) => write(place, text)}
+                    draft={messages.at(place)}
                     field={message}
                     t={t}
                   />
@@ -315,7 +304,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       {found && found.length > 0 && (
         <SessionList
           sessions={found}
-          hasDraft={(id) => !!messages?.[id]}
+          hasDraft={messages.has}
           here={here}
           agentOf={(session) => (isAgentShown ? agentOf(session) : undefined)}
           onOpen={({ id }, row) => go(id, row)}

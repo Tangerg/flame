@@ -167,7 +167,9 @@ top of the dialog, after the row in its record list, or above the list in a
 `status` of a notice decides how it is announced. Give it a title only when the
 text explains it further, and the way forward as its `action`: a command, or an
 `href` that opens in the browser. Keep what was entered. A success the view
-already shows needs no notice; read it out with an `Announcement`.
+already shows needs no notice. Read it out with an `Announcement`.
+Set the action's `finalFocus` to return to an editor when the notice goes
+away. This only moves focus if it is still on the action.
 
 ## Dialogs
 
@@ -300,7 +302,9 @@ When a summary stands in for a folded message, mark just the summary with
 `data-reading-preview`. Keep the full text in the fold so conversation search
 can find and reveal it once.
 
-The dock holds what waits for the reader over a `MessageField`. A `RequestCard`
+The dock holds what waits for the reader over a `MessageField`. A `Notice`
+directly in the dock shares its background and keeps its action alongside
+the message when space permits. A `RequestCard`
 keeps its question and answers in view while what is asked about scrolls. Code
 in it always wraps, so that nobody allows a command they saw in part. The next
 message can be written at any time; `isHeld` says that it cannot be sent yet.

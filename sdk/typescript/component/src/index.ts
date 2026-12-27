@@ -56,6 +56,7 @@ export { isErrorType } from "@flame/runtime-client";
 export { modelKey, modelOptions, type ModelRef } from "./modelOptions";
 export { failureText, problemText } from "./errorText";
 export { SnapshotStatus } from "./snapshotStatus";
+export { CommandStatus, ResultCheck } from "./commandStatus";
 export { CursorPager, type PageDirection } from "./cursorPager";
 export { PageControls } from "./pageControls";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";

@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import {
+  CommandStatus,
   KeptStateNotice,
   SnapshotStatus,
   type ComposerReference,
@@ -36,7 +37,6 @@ import {
   useReviewFiles,
 } from "./changes";
 import { Checks } from "./checks";
-import { CommandNotice } from "./commandNotice";
 import { TaskDialog, type NewFinding, type Task } from "./dialogs";
 import { Discussion } from "./discussion";
 import { EarlierFindings, Findings } from "./findings";
@@ -204,7 +204,7 @@ export function PullReview({
         ]}
         t={t}
       />
-      {!task && <CommandNotice command={command} t={t} />}
+      {!task && <CommandStatus command={command} explain={refusalText} t={t} />}
     </>
   );
   // A version that nobody inspected is missing, although its pull request is not.

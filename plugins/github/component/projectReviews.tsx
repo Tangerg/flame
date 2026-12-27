@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  CommandStatus,
   SnapshotStatus,
   type Translate,
   type WorkbenchContext,
@@ -20,7 +21,6 @@ import {
   type ReviewReader,
 } from "@flame/ui";
 import { AddDialog } from "./addDialog";
-import { CommandNotice } from "./commandNotice";
 import { useOperations } from "./operations";
 import { PullList } from "./pullList";
 import { PullReview } from "./pullReview";
@@ -165,7 +165,11 @@ export function ProjectReviews({
         <>
           <Announcement>{said}</Announcement>
           {!adding && part !== "changes" && (
-            <CommandNotice command={links.command} t={t} />
+            <CommandStatus
+              command={links.command}
+              explain={refusalText}
+              t={t}
+            />
           )}
         </>
       }

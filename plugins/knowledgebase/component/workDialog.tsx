@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { CommandStatus, type Translate } from "@flame/component-sdk";
 import {
   ChoiceList,
   ChoiceOption,
@@ -10,7 +10,6 @@ import {
   Metadata,
   TextArea,
 } from "@flame/ui";
-import { CommandNotice } from "./commandNotice";
 import { running, type DialogProps } from "./dialogProps";
 import { DocumentField } from "./documentField";
 import type { DocumentReference } from "./documentReference";
@@ -113,7 +112,7 @@ export function AcceptDialog({
       size="lg"
       title={t(work ? "work.renew" : "accept")}
       description={t("accept.hint")}
-      feedback={<CommandNotice command={command} explain={explain} t={t} />}
+      feedback={<CommandStatus command={command} explain={explain} t={t} />}
       submitLabel={t("accept.confirm")}
       initialFocus={kept && titleField}
       onSubmit={submit}

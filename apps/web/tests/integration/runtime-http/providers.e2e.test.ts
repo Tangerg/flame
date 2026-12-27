@@ -9,7 +9,11 @@ import {
 import type { WireMethodName } from "@flame/runtime-client/methods";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { ProviderEdit } from "../../../../../plugins/providers/component/edit";
-import { ProviderSettings, testOf } from "../../../../../plugins/providers/component/settings";
+import {
+  previousTest,
+  ProviderSettings,
+  testOf,
+} from "../../../../../plugins/providers/component/settings";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { createProviderGate, type ModelCatalogFault } from "./fakeProvider";
@@ -646,6 +650,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       expect(observedAddresses).toContain(concurrentAddress);
       expect(observedAddresses).not.toContain(submittedAddress);
 
+      await expect(settings.test(context, initial)).resolves.toBe(false);
+      expect(previousTest(settings.getSnapshot().commands, concurrent)?.phase).toBe("refused");
+      expect(settings.getSnapshot().outcomes.has(testOf(concurrent))).toBe(false);
+
       const later = new ProviderEdit(concurrent, {
         baseUrl: initialAddress,
         apiKey: "catalog-test-key",
@@ -655,6 +663,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       await expect(within(tested.promise, "the test of the saved connection")).resolves.toBe(
         "reachable",
       );
+      expect(previousTest(settings.getSnapshot().commands, await readProvider())).toBeUndefined();
     } finally {
       release.resolve();
       await saving;

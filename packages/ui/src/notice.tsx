@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from "react";
+import { useCallback, useRef, type ReactNode, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { ExternalLink } from "@flame/icons/react";
@@ -9,6 +9,9 @@ import { Icon } from "./font-scale";
 import { color, rowInset, space } from "./tokens.stylex";
 
 const UNDER_ITS_RECORD = ":is([data-slot='record-list'] > *)";
+const IN_DOCK = ":is([data-slot='conversation-dock'] > *)";
+const IN_DOCK_NOTICE =
+  ":is([data-slot='conversation-dock'] > [data-slot='notice'] *)";
 
 // One line of text and the action both center on the icon. An action that has
 // no room beside the text goes under it, not under the icon.
@@ -17,21 +20,31 @@ const styles = stylex.create({
     width: { default: null, [UNDER_ITS_RECORD]: "auto" },
     marginInline: { default: null, [UNDER_ITS_RECORD]: rowInset.inline },
     marginBlock: { default: null, [UNDER_ITS_RECORD]: space.s2 },
+    paddingBlock: { default: null, [IN_DOCK]: space.s1 },
+    paddingInline: { default: null, [IN_DOCK]: 0 },
+    boxShadow: { default: null, [IN_DOCK]: "none" },
+    backgroundColor: { default: null, [IN_DOCK]: "transparent" },
   },
   body: {
     display: "flex",
     flex: "1 1 0",
     flexWrap: "wrap",
     alignItems: "flex-start",
-    columnGap: space.s4,
+    columnGap: { default: space.s4, [IN_DOCK_NOTICE]: space.s2 },
     rowGap: space.s2,
     minWidth: 0,
+  },
+  content: {
+    minWidth: { default: null, [IN_DOCK_NOTICE]: "min(8rem, 100%)" },
   },
   message: { color: color.foreground, paddingBlock: "0.125rem" },
   action: { marginBlock: "calc((1.5rem - var(--control-height-sm)) / 2)" },
 });
 
-export type NoticeAction = { label: string } & (
+export type NoticeAction = {
+  label: string;
+  finalFocus?: RefObject<HTMLElement | null>;
+} & (
   | {
       onClick: NonNullable<ButtonProps["onClick"]>;
       isPending?: boolean;
@@ -65,7 +78,7 @@ export function Notice({
     >
       <Alert.Indicator />
       <div {...stylex.props(styles.body)}>
-        <Alert.Content>
+        <Alert.Content {...stylex.props(styles.content)}>
           {title && <Alert.Title>{title}</Alert.Title>}
           {children && (
             <Alert.Description {...stylex.props(!title && styles.message)}>
@@ -80,23 +93,27 @@ export function Notice({
 }
 
 /** The focus goes on with the action when it changes its kind, and else to the surface around. */
-function useFocusedAction() {
+function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
   const hadFocus = useRef(false);
-  return useCallback((action: HTMLElement | null) => {
-    if (!action) return;
-    if (hadFocus.current) action.focus({ preventScroll: true });
-    return () => {
-      hadFocus.current = action.contains(action.ownerDocument.activeElement);
-      handoffFocus(
-        action,
-        action.parentElement?.closest<HTMLElement>("[tabindex]"),
-      );
-    };
-  }, []);
+  return useCallback(
+    (action: HTMLElement | null) => {
+      if (!action) return;
+      if (hadFocus.current) action.focus({ preventScroll: true });
+      return () => {
+        hadFocus.current = action.contains(action.ownerDocument.activeElement);
+        if (!handoffFocus(action, finalFocus?.current))
+          handoffFocus(
+            action,
+            action.parentElement?.closest<HTMLElement>("[tabindex]"),
+          );
+      };
+    },
+    [finalFocus],
+  );
 }
 
-function WayForward({ label, ...action }: NoticeAction) {
-  const ref = useFocusedAction();
+function WayForward({ label, finalFocus, ...action }: NoticeAction) {
+  const ref = useFocusedAction(finalFocus);
   const placement = stylex.props(styles.action);
   if (action.href === undefined)
     return (
