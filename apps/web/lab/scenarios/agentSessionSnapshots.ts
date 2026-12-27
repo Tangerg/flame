@@ -49,6 +49,7 @@ const CREATED_AT = "2026-07-31T08:00:00.000Z";
 const ACTION: Action = { condition: "visual-condition" };
 
 export interface RuntimeAgentSessionSnapshot {
+  projectSession?: { projectId: string; title: string };
   items: Item[];
   runs: Run[];
   requests?: Request[];

@@ -29,6 +29,10 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.
+- `/lab/fixture.html?fixture=workspace&state=project-home` to edit project
+  instructions, rename, archive and restore the project. Use
+  `&agent-state=question` to follow a pending question into the session and
+  `&target=project-agent` for a project without sessions. Changes stay in Lab.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
   Open #412 and start a finding from a line in **Changes**. Return to the
   list or reload the page. Open the draft in **Overview** to return to that

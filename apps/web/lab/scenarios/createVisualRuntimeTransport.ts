@@ -25,6 +25,7 @@ import {
   type UninstallPluginRequest,
   type CommandLookup,
   type GetBackgroundRequest,
+  type UpdateProjectRequest,
   type GetCommandRequest,
   type Receipt,
   type GetModelRoleRequest,
@@ -224,7 +225,6 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     };
   },
   "workspaces.checkout": (params) => visualCheckout((params as WorkspaceRequest).workspaceId),
-  "projects.list": () => ({ items: VISUAL_PROJECTS }),
   "shells.list": () => ({ items: [] }),
   "requests.list": (_, { snapshot }) => ({ items: snapshot.requests ?? [] }),
   "tasks.list": (params, facts) => recordedWorktrees(facts).list(params as ListTasksRequest),
@@ -465,6 +465,7 @@ export function createVisualRuntimeTransport(
   } = {},
 ): Transport & { notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
+  const projects = new Map(VISUAL_PROJECTS.map((project) => [project.id, project]));
   const unanswered = new Map<string, CommandLookup>();
   const watches = new Map<
     TransportRequest["id"],
@@ -474,6 +475,7 @@ export function createVisualRuntimeTransport(
   const publish = (
     name:
       | "workspace"
+      | "projects"
       | "contribution"
       | "tasks"
       | "skills"
@@ -578,6 +580,23 @@ export function createVisualRuntimeTransport(
     ) {
       refuseSevenDayRead = false;
       throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
+    }
+    if (request.method === "projects.list") return { items: [...projects.values()] };
+    if (request.method === "projects.update") {
+      const { projectId, version, ...changes } = request.params as UpdateProjectRequest;
+      const project = projects.get(projectId);
+      if (!project) throw new VisualRefusal("not_found", "Project not found", true);
+      if (project.version !== version)
+        throw new VisualRefusal("version_conflict", "The project changed since it was read.", true);
+      const updated = {
+        ...project,
+        ...changes,
+        version: String(Number(version) + 1),
+        updatedAt: new Date().toISOString(),
+      };
+      projects.set(projectId, updated);
+      publish("projects");
+      return updated;
     }
     if (request.method === "commands.get") {
       const { key } = request.params as GetCommandRequest;

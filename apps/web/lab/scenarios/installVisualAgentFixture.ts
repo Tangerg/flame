@@ -225,7 +225,8 @@ function visualSession(
     historyId: VISUAL_HISTORY_ID,
     version: "visual_7",
     favorite: false,
-    title: `Agent · ${state}`,
+    title: snapshot.projectSession?.title ?? `Agent · ${state}`,
+    projectId: snapshot.projectSession?.projectId,
     status: root && root.status !== "finished" ? root.status : "idle",
     defaults: {
       version: "visual_defaults",

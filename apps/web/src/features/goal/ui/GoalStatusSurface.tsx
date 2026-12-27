@@ -10,8 +10,8 @@ import { Slot } from "@/extensions/host/Slot";
 import {
   Button,
   ConfirmDialog,
-  Dropdown,
   Disclosure,
+  MoreMenu,
   RecordExcerpt,
   ScrollRegion,
   vocab,
@@ -233,42 +233,28 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
               </Button>
             )}
             {(canClear || (canEdit && openEditor)) && (
-              <Dropdown>
-                <Button
-                  ref={actionsTrigger}
-                  aria-label={t("goal.action.more")}
-                  disabled={!runtimeAvailable}
-                  variant="ghost"
-                  size="sm"
-                  isIconOnly
-                >
-                  <Icon name="more" />
-                </Button>
-                <Dropdown.Popover placement="bottom end" aria-label={t("goal.action.more")}>
-                  <Dropdown.Menu>
-                    {canEdit && openEditor && (
-                      <Dropdown.Item
-                        disabled={busy}
-                        onClick={() => {
-                          actionsTrigger.current?.focus();
-                          openEditor();
-                        }}
-                      >
-                        {t("goal.action.edit")}
-                      </Dropdown.Item>
-                    )}
-                    {canClear && (
-                      <Dropdown.Item
-                        variant="danger"
-                        disabled={busy}
-                        onClick={() => setConfirmingVersion(goal.version)}
-                      >
-                        {t("goal.action.clear")}
-                      </Dropdown.Item>
-                    )}
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
+              <MoreMenu
+                ref={actionsTrigger}
+                label={t("goal.action.more")}
+                disabled={controlsDisabled}
+              >
+                {canEdit && openEditor && (
+                  <MoreMenu.Item
+                    label={t("goal.action.edit")}
+                    onAfterClose={(opener) => {
+                      opener.focus();
+                      openEditor();
+                    }}
+                  />
+                )}
+                {canClear && (
+                  <MoreMenu.Item
+                    label={t("goal.action.clear")}
+                    variant="danger"
+                    onAfterClose={() => setConfirmingVersion(goal.version)}
+                  />
+                )}
+              </MoreMenu>
             )}
           </div>
         )}

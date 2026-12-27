@@ -25,17 +25,16 @@ export function ProjectNameDialog({
   const t = useT();
   const access = useProjectsAccess();
   const [name, setName] = useState(project?.name ?? "");
+  const trimmed = name.trim();
   const [save, setSave] = useState<SaveState>({ kind: "editing" });
   const submit = async () => {
     setSave({ kind: "saving" });
     let createdId: string | undefined;
     try {
-      if (project) await access.commands.update(project, { name: name.trim() });
+      if (project) await access.commands.update(project, { name: trimmed });
       else {
         const creation =
-          save.kind === "unconfirmed"
-            ? await save.retry()
-            : await access.commands.create(name.trim());
+          save.kind === "unconfirmed" ? await save.retry() : await access.commands.create(trimmed);
         if (creation.kind === "unconfirmed") {
           setSave(creation);
           return;
@@ -71,7 +70,7 @@ export function ProjectNameDialog({
       )}
       cancelLabel={t("common.cancel")}
       isPending={save.kind === "saving"}
-      disabled={!name.trim()}
+      disabled={!trimmed || trimmed === project?.name}
       finalFocus={finalFocus}
       onSubmit={() => void submit()}
       onClose={onClose}
