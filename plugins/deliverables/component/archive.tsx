@@ -153,11 +153,13 @@ const FORMAT_ICONS = {
 };
 export function ArchiveList({
   state,
+  draftLabel,
   locale,
   onOpen,
   actions,
   t,
 }: Omit<ArchiveProps, "dateTime"> & {
+  draftLabel(entry: Header): string | undefined;
   onOpen: OpenForReading;
   locale: string;
   actions: ReactNode;
@@ -225,6 +227,7 @@ export function ArchiveList({
               title={entry.title}
               time={formatTimestamp(entry.createdAt, date)}
               description={[
+                draftLabel(entry),
                 entry.title.toLowerCase().endsWith("." + entry.format)
                   ? undefined
                   : entry.format.toUpperCase(),

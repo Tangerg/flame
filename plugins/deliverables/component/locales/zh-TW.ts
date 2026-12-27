@@ -378,6 +378,13 @@ export const zhTW = {
     "刪除第 {{number}} 頁？新修訂會移除它的備忘稿和圖表，舊修訂仍保留。",
   "slides.structureBlocked": "先儲存或捨棄草稿，再調整頁面或交給 Agent。",
   "draft.title": "草稿",
+  "draft.temporary": "暫存草稿",
+  "draft.notCleared": "草稿未清除",
+  "draft.storage.read": "無法讀取本機草稿。請先重試再編輯。",
+  "draft.storage.write": "無法在本機保留草稿。關閉文件面板前請儲存變更。",
+  "draft.storage.clear": "無法清除本機的舊草稿，下次開啟時可能再次出現。",
+  "draft.storage.changed":
+    "另一個視窗變更了本機草稿。關閉文件面板前請儲存這裡的變更。",
   "draft.clean": "沒有未儲存的修改",
   "draft.unsaved": "{{count}} 處未儲存",
   "draft.undo": "復原",

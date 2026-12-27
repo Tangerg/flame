@@ -9,9 +9,15 @@ import {
 } from "../contracts/content";
 import type { Draft, DraftUpdate } from "./live-draft";
 
-type DraftObservation<Edit> =
-  | { kind: "stored"; encoded: string | null; draft: Draft<Edit> | undefined }
-  | { kind: "volatile"; draft: Draft<Edit> | undefined };
+type DraftCopy<Edit> = {
+  draft: Draft<Edit> | undefined;
+  stored: string | null | undefined;
+  pending?: string | null;
+};
+
+type DraftObservation<Edit> = DraftCopy<Edit> & {
+  problem?: "read" | "write" | "clear" | "changed";
+};
 
 function unavailable(error: unknown): boolean {
   return (
@@ -32,11 +38,11 @@ export class DraftStore<Format extends DraftFormat> {
   readonly #prefix: string;
   readonly #format: Format;
   readonly #schema: z.ZodType<Draft<EditorOperation>>;
-  readonly #observed = new Map<
-    string,
-    DraftObservation<DraftOperation<Format>>
-  >();
+  readonly #observed = new Map<string, DraftCopy<DraftOperation<Format>>>();
   readonly #listeners = new Set<() => void>();
+  #version = 0;
+
+  version = () => this.#version;
 
   constructor(installation: string, format: Format) {
     this.#prefix = `flame.deliverables.draft.${format}.${installation}.`;
@@ -81,23 +87,44 @@ export class DraftStore<Format extends DraftFormat> {
   };
 
   #publish(): void {
+    this.#version++;
     for (const listener of this.#listeners) listener();
   }
 
-  get(id: string): Draft<DraftOperation<Format>> | undefined {
-    const observed = this.#observed.get(id);
-    if (observed?.kind === "volatile") return observed.draft;
-    let encoded: string | null;
+  #read(id: string) {
     try {
-      encoded = localStorage.getItem(this.#prefix + id);
+      return localStorage.getItem(this.#prefix + id);
     } catch (error) {
       if (!unavailable(error)) throw error;
-      return observed?.draft;
+      return undefined;
     }
-    if (observed?.encoded === encoded) return observed.draft;
-    const draft = encoded === null ? undefined : this.#decode(encoded);
-    this.#observed.set(id, { kind: "stored", encoded, draft });
-    return draft;
+  }
+
+  get(id: string): DraftObservation<DraftOperation<Format>> {
+    const previous = this.#observed.get(id);
+    const stored = this.#read(id);
+    if (previous?.pending !== undefined && previous.pending !== stored) {
+      if (stored === undefined || stored === (previous.stored ?? null))
+        return { ...previous, problem: previous.draft ? "write" : "clear" };
+      if (previous.draft) return { ...previous, problem: "changed" };
+    }
+    if (stored === undefined)
+      return {
+        stored: previous?.stored,
+        draft: previous?.draft,
+        problem: "read",
+      };
+    if (previous?.stored === stored && previous.pending === undefined)
+      return previous;
+    const draft =
+      previous?.pending === stored
+        ? previous.draft
+        : stored === null
+          ? undefined
+          : this.#decode(stored);
+    const observed = { stored, draft };
+    this.#observed.set(id, observed);
+    return observed;
   }
 
   #decode(encoded: string): Draft<DraftOperation<Format>> | undefined {
@@ -125,18 +152,42 @@ export class DraftStore<Format extends DraftFormat> {
     // A command updates the latest value for this document. A render snapshot
     // can outlive a different window's edit or a delayed save acknowledgement.
     const current = this.get(id);
-    const draft = draftOrAbsent(mutate(current));
-    if (draft === current) return;
+    const draft = draftOrAbsent(mutate(current.draft));
+    if (draft === current.draft) return;
+    this.#persist(id, current.stored, draft);
+    this.#publish();
+  }
+
+  retry(id: string) {
+    const current = this.get(id);
+    if (current.problem && current.problem !== "read")
+      this.#persist(id, current.stored, current.draft);
+    this.#publish();
+  }
+
+  #persist(
+    id: string,
+    previous: string | null | undefined,
+    draft: Draft<DraftOperation<Format>> | undefined,
+  ) {
     const key = this.#prefix + id;
     const encoded = draft ? JSON.stringify(draft) : null;
-    try {
-      if (encoded === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, encoded);
-      this.#observed.set(id, { kind: "stored", encoded, draft });
-    } catch (error) {
-      if (!unavailable(error)) throw error;
-      this.#observed.set(id, { kind: "volatile", draft });
+    const stored = this.#read(id);
+    if (
+      stored !== undefined &&
+      (stored === (previous ?? null) || stored === encoded)
+    ) {
+      try {
+        if (stored !== encoded) {
+          if (encoded === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, encoded);
+        }
+        this.#observed.set(id, { stored: encoded, draft });
+        return;
+      } catch (error) {
+        if (!unavailable(error)) throw error;
+      }
     }
-    this.#publish();
+    this.#observed.set(id, { stored: previous, draft, pending: encoded });
   }
 }

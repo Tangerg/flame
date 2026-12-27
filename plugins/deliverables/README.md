@@ -23,6 +23,11 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   being compared changes. **Update draft** moves the selected edits to the
   current version. **Save** then creates a revision. **Discard draft** asks
   for confirmation before removing the draft and its undo history.
+- The list identifies documents with unfinished edits, comments or reviews.
+  If an Office draft cannot be stored on the device, it stays in the open
+  Documents panel. Free some space and choose **Retry**, or save the document
+  before closing the panel. If another window changed the local draft, save
+  or discard the temporary edits here to return to that window's draft.
 - Hand off a specific revision and selection. Review suggestions against
   the original revision and select the edits to keep. **Add to draft** records
   your decision and stages the selection as one undo step after confirmation.

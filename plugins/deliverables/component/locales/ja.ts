@@ -398,6 +398,16 @@ export const ja = {
   "slides.structureBlocked":
     "スライドの変更や Agent に渡す前に、下書きを保存または破棄してください。",
   "draft.title": "下書き",
+  "draft.temporary": "一時下書き",
+  "draft.notCleared": "下書きの削除に失敗",
+  "draft.storage.read":
+    "この端末の下書きを読み込めません。編集前に再試行してください。",
+  "draft.storage.write":
+    "この端末に下書きを保存できません。ドキュメントを閉じる前に変更を保存してください。",
+  "draft.storage.clear":
+    "端末の下書きを削除できません。次に開くと再び表示されることがあります。",
+  "draft.storage.changed":
+    "別のウィンドウで下書きが変更されました。ドキュメントを閉じる前に、ここでの変更を保存してください。",
   "draft.clean": "未保存の変更はありません",
   "draft.unsaved": "未保存 {{count}} 件",
   "draft.undo": "元に戻す",

@@ -403,6 +403,16 @@ export const es = {
   "slides.structureBlocked":
     "Guarda o descarta el borrador antes de cambiar diapositivas o pasarlas al Agent.",
   "draft.title": "Borrador",
+  "draft.temporary": "Borrador temporal",
+  "draft.notCleared": "Borrador sin borrar",
+  "draft.storage.read":
+    "No se puede leer el borrador local. Vuelve a intentarlo antes de editar.",
+  "draft.storage.write":
+    "No se puede guardar el borrador en este dispositivo. Guarda los cambios antes de cerrar Documentos.",
+  "draft.storage.clear":
+    "No se ha podido eliminar el borrador local. Puede volver a aparecer.",
+  "draft.storage.changed":
+    "El borrador local cambió en otra ventana. Guarda tus cambios antes de cerrar Documentos.",
   "draft.clean": "Sin cambios sin guardar",
   "draft.unsaved": "Sin guardar · {{count}}",
   "draft.undo": "Deshacer",

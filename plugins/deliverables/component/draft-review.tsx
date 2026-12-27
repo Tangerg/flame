@@ -392,6 +392,7 @@ function DraftActions<T, Operation>({
             finalFocus={finalFocus}
             onConfirm={() => {
               if (locked || discarding !== draft) return;
+              if (editor.current) openedFrom(editor.current);
               live.setDraft(undefined);
               setDiscarding(undefined);
             }}
