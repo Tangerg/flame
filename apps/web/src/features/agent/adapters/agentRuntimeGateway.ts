@@ -175,7 +175,8 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
           );
         }
       }
-      return { ...material, recorded, unresolvedSteers, unresolvedOpenings };
+      const publishedOpenings = await this.runOpenings.publishedItems(observed, unresolvedOpenings);
+      return { ...material, recorded, unresolvedSteers, unresolvedOpenings, publishedOpenings };
     } catch (error) {
       if (isErrorType(error, "not_found")) return null;
       throw error;

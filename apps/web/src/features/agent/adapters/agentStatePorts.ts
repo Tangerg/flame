@@ -1,4 +1,4 @@
-import { localUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
+import { localUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
 import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { retiredSteerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";

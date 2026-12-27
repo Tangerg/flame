@@ -9,6 +9,7 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
+  openingKeyDigest,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
@@ -1287,6 +1288,90 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     }
   }, 30_000);
 
+  it.each(["another window", "this window"] as const)(
+    "keeps the pending message on its own row when %s opens the next Run before the reply",
+    async (sender) => {
+      const session = await fixture.client.sessions.create({
+        workspaceId: fixture.workspaceId,
+        title: "Two windows",
+      });
+      const sessionId = asSessionId(session.card.session.id);
+      const input = [{ kind: "text" as const, text: "A question both windows can ask." }];
+      const ready = Promise.withResolvers<string>();
+      const release = Promise.withResolvers<void>();
+      const other = sender === "another window";
+      const methods: string[] = [];
+      const client = fixture.createRuntimeClient(async (url, init) => {
+        const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+        if (method?.startsWith("sessions.") || method === "commands.get" || method === "runs.start")
+          methods.push(method);
+        if (method !== "runs.start") return fetch(url, init);
+        const key = rpcCommandKey(init?.body);
+        if (!key) throw new Error("missing Start command key");
+        if (other) {
+          ready.resolve(key);
+          await release.promise;
+          return fetch(url, init);
+        }
+        const response = await fetch(url, init);
+        const body = await response.arrayBuffer();
+        ready.resolve(key);
+        await release.promise;
+        return new Response(body, { status: response.status, headers: response.headers });
+      });
+      const web = openWebSession(client, sessionId);
+      const unbind = bindAgentSession(
+        web.agent.sessionDependencies(),
+        () => client,
+        sessionId,
+        () => {},
+      );
+      const { view } = web.agent.dependencies;
+      const entry = () => view.getSession(sessionId);
+      const users = () => view.getCurrentView().messages.filter(({ role }) => role === "user");
+      try {
+        await expect.poll(() => selectInputTarget(entry()).kind).toBe("start");
+        const sent = entry()?.actions?.send(input);
+        if (!sent) throw new Error("the message did not leave this window");
+        void sent.catch(() => {});
+        const row = users()[0]?.localId;
+        expect(row).toBeTruthy();
+        const key = await within(ready.promise, "the opening held at the HTTP boundary");
+        if (other)
+          await fixture.client.runs.start({ target: await fixture.startTarget(sessionId), input });
+        const [run] = (await fixture.client.runs.list({ sessionId })).items;
+        if (!run?.openingItemId) throw new Error("Runtime has no opening to publish");
+        await expect.poll(() => entry()?.view.runsById.get(run.id)?.status).toBe("finished");
+        expect(JSON.stringify(run)).not.toContain(key);
+        const digest = await openingKeyDigest(key);
+        expect(run.openingKeyDigest === digest).toBe(!other);
+        const published = users().find(({ id }) => id === run.openingItemId);
+        expect(published?.runId).toBe(run.id);
+        expect(published?.localId).toBe(other ? undefined : row);
+        if (other) {
+          expect(users()).toHaveLength(2);
+          expect(users().at(-1)).toMatchObject({ runId: null, localId: row });
+          expect(selectInputTarget(entry()).kind).toBe("blocked");
+        } else {
+          expect(users()).toHaveLength(1);
+        }
+        release.resolve();
+        if (other) await expect(sent).rejects.toMatchObject({ data: { code: "condition_stale" } });
+        else await expect(sent).resolves.toMatchObject({ status: "accepted", runId: run.id });
+        await expect.poll(() => users().length).toBe(1);
+        expect(users()[0]?.id).toBe(run.openingItemId);
+        expect(users()[0]?.localId).toBe(other ? undefined : row);
+        expect(methods).toEqual(["sessions.watch", "runs.start"]);
+      } finally {
+        release.resolve();
+        unbind();
+        web.dispose();
+        await client.close();
+      }
+    },
+    30_000,
+  );
+
   it.each(["receipt", "change"] as const)(
     "publishes one answer lifecycle when the %s arrives first",
     async (first) => {
@@ -1480,6 +1565,10 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           operation: "start",
           receipt: "unknown",
         });
+        const users = projected.view.messages.filter(({ role }) => role === "user");
+        expect(users).toHaveLength(1);
+        if (delivered === "watch") expect(users[0]?.id).toBe(first.openingItemId);
+        else expect(users[0]?.runId).toBeNull();
         loseAcknowledgement = false;
         if (settlement === "explicit retry") {
           const retry = projected.actions.retryOpening(pending);

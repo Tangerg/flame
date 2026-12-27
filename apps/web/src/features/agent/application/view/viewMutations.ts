@@ -1,4 +1,5 @@
-import type { RecordedRunCommand } from "@/features/agent/application/runtimeGateway";
+import { localUserMessage } from "./optimisticUserMessage";
+import type { AgentSessionMaterialRead } from "@/features/agent/application/runtimeGateway";
 import { openingMessageId } from "./optimisticMessageIdentity";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
@@ -98,51 +99,48 @@ export function reconcileMessageIdentity(
   };
 }
 
-// The Runtime's view knows neither the row a sent message was drawn in nor a message still on
-// its way, so both carry over from the view it replaces.
-export function retainLocalMessages(
-  previous: AgentSessionView,
+// Carry the row a sent message occupied and any input still on its way. Only an
+// opening tied to this command may take its row, even when history arrives first.
+export function projectLocalMessages(
+  previous: AgentSessionView | undefined,
   authoritative: AgentSessionView,
-  recorded: readonly RecordedRunCommand[],
+  { recorded, publishedOpenings, unresolvedOpenings }: AgentSessionMaterialRead,
 ): AgentSessionView {
-  const local = previous.messages.filter(({ localId }) => localId !== undefined);
-  if (local.length === 0) return authoritative;
+  const local = previous?.messages.filter(({ localId }) => localId !== undefined) ?? [];
+  if (!local.length && !unresolvedOpenings.length) return authoritative;
+
   const published = new Set(authoritative.messages.map(({ id }) => id));
-  const openings = new Map(
-    recorded
-      .filter(({ operation }) => operation === "start")
-      .map(({ idempotencyKey, admission }) => [openingMessageId(idempotencyKey), admission]),
-  );
+  const openings = new Map<string, string | null>();
+  for (const [key, itemId] of publishedOpenings) {
+    if (published.has(itemId)) openings.set(openingMessageId(key), itemId);
+  }
+  for (const { operation, idempotencyKey, admission } of recorded) {
+    if (operation !== "start") continue;
+    const id = openingMessageId(idempotencyKey);
+    if (admission.status === "retired") openings.set(id, null);
+    else if (admission.userItemId) openings.set(id, admission.userItemId);
+  }
+
+  const sameHistory = previous?.session?.historyId === authoritative.session?.historyId;
   const rows = new Map<string, string | undefined>();
   const pending: Message[] = [];
   for (const message of local) {
-    const admission = openings.get(message.id);
-    if (admission?.status === "retired") continue;
-    const id = admission?.userItemId ?? message.id;
+    const opening = openings.get(message.id);
+    if (opening === null) continue;
+    const id = opening ?? message.id;
     if (published.has(id)) rows.set(id, message.localId);
     else if (message.steer) {
       if (message.steer.delivery && !message.steer.receipt) pending.push(message);
-      else if (
-        message.steer.receipt === "retired" &&
-        previous.session?.historyId === authoritative.session?.historyId
-      )
-        pending.push(message);
-    } else if (
-      message.runId === null &&
-      previous.session?.historyId === authoritative.session?.historyId
-    ) {
-      if (admission) {
-        pending.push({ ...message, id });
-        continue;
-      }
-      // The watch can publish an opening message before its receipt names it.
-      const opening = authoritative.messages.findLast(
-        ({ id, inputOrigin }) =>
-          inputOrigin === "opening" && !previous.messages.some((known) => known.id === id),
-      );
-      if (opening) rows.set(opening.id, message.localId);
-      else pending.push(message);
+      else if (message.steer.receipt === "retired" && sameHistory) pending.push(message);
+    } else if (message.runId === null && sameHistory) {
+      pending.push(opening ? { ...message, id } : message);
     }
+  }
+  for (const command of unresolvedOpenings) {
+    if (command.operation !== "start") continue;
+    const id = openingMessageId(command.idempotencyKey);
+    if (openings.has(id) || pending.some((message) => message.id === id)) continue;
+    pending.push({ ...localUserMessage(id, command.input), createdAt: undefined });
   }
   return {
     ...authoritative,

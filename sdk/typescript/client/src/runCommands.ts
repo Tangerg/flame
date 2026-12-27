@@ -7,7 +7,7 @@ import {
 import type { Receipt, Started, Delivery, Responded } from "@flame/runtime-client/wire";
 import { readMethodResult } from "./client";
 import { inspectCommand, decisionValue } from "./commandResult";
-import { checkRequest } from "./request";
+import { checkRequest, contentDigest } from "./request";
 import {
   MutationLookupError,
   mutationSettlementIsUnknown,
@@ -20,6 +20,11 @@ import { RpcCancellationError, RpcProtocolError, OperationFailure } from "./erro
 
 type Operation = PendingRunCommand["operation"];
 type Method = `runs.${Operation}`;
+
+/** Matches a published opening to the local Start while its receipt is still in flight. */
+export function openingKeyDigest(idempotencyKey: string): Promise<string> {
+  return contentDigest(new TextEncoder().encode("start:" + idempotencyKey));
+}
 
 /** A verified command can outlive the history in which its Run was admitted. */
 export interface RunAdmission {

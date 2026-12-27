@@ -82,7 +82,9 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    history even while it waits for a turn to stop. Report a failed refresh
    separately from the command result.
 4. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
-   joins each input to its committed user Item by ID. Delivery and model
+   joins each input to its committed user Item by ID. A Start that appears in
+   the watch before its receipt keeps its row by matching the command key digest.
+   Paging and another window's messages leave pending rows alone. Delivery and model
    observation come from Runtime. A pending input can be visible before an
    Item exists. A steer can settle as `notApplied` without entering history.
    Read its actual reason from the input record. A rollback command stays

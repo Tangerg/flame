@@ -1,6 +1,5 @@
 import type { SessionPreview } from "./sessionPreviews";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
-import { withUnansweredMessages } from "@/features/agent/adapters/optimisticUserMessage";
 import {
   projectRootRunSettlement,
   type RootRunSettlement,
@@ -224,7 +223,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           }
         }
         return patchSessionState(state, sessionId, {
-          view: openingCommands ? withUnansweredMessages(view, openingCommands) : view,
+          view,
           ...(openingCommands ? { openingCommands } : {}),
           viewRevision: advanceProjectionCounter(entry.viewRevision),
         });

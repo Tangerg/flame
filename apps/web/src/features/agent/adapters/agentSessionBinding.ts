@@ -26,7 +26,7 @@ import { replaceCachedRead } from "@/lib/queryClient";
 import { lineWentDown } from "@/features/agent/application/acrossConnections";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
-import { createOptimisticUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
+import { createOptimisticUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
 import { openingMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import { createRunOpeningController } from "@/features/agent/adapters/runOpeningController";
 import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";

@@ -24,7 +24,7 @@ type SteerCommandBinding struct {
 }
 
 func (b SteerCommandBinding) Prepare(input []transcript.ContentBlock) (PreparedSteer, error) {
-	itemID := SteerItemID(b.Key)
+	itemID := derivedItemID(CommandSteerInput.KeyDigest(b.Key))
 	if err := b.acceptance(itemID, input).Validate(); err != nil {
 		return PreparedSteer{}, err
 	}

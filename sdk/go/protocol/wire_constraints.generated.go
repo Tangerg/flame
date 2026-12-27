@@ -2941,6 +2941,16 @@ func (a ArchiveBlob) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (r Run) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("openingKeyDigest") {
+		violations.add(
+			textPattern("openingKeyDigest", r.OpeningKeyDigest, "^[0-9a-f]{64}$"),
+		)
+	}
+	return violations
+}
+
 func (s Started) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(

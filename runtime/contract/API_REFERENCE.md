@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.2b2264ce5f8b52c95933faf44abe1f53e58916e024c542a3fb43f2917bf87063` · 131 methods
+Protocol `flame.rpc.2c7d8c6e9ecb69f396845b2a3a3293374612acf4d29b74e0d5b5dee8b41be1ea` · 131 methods
 
 ## Methods
 
@@ -670,6 +670,7 @@ TypeScript validator from this single registry projection.
 | `PreviewRestoreRequest` | `workspaceId` | `nonEmpty` |
 | `ExportHistoryRequest` | `sessionId` | `nonEmpty` |
 | `ExportHistoryRequest` | `historyId` | `nonEmpty` |
+| `Run` | `openingKeyDigest` | `pattern("^[0-9a-f]{64}$")` |
 | `StartTarget` | `sessionId` | `nonEmpty` |
 | `StartTarget` | `sessionId` | `identity` |
 | `StartTarget` | `sessionId` | `maxLength(256)` |

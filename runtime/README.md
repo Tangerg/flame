@@ -312,8 +312,14 @@ independent identities. Never reinterpret an old artifact as a new format.
   own retry and acknowledgement recovery.
 - `runs.start` accepts ordered input and a `target`. Use `kind: "new"`
   with an `opening` to create the Session and admit the root together.
-  For `kind: "existing"` use the Session ID, history ID and the current
-  `start.condition.token` from `sessions.get`. Use only allowed actions.
+  For `kind: "existing"` use the Session ID, history ID and
+  `current.start.condition` from the same observed Session info.
+  Use only allowed actions.
+  A Run with a retained Start command can carry `openingKeyDigest` beside
+  `openingItemId`. For a public command the digest is the lowercase hexadecimal
+  SHA-256 of the UTF-8 bytes of `start:` concatenated with the idempotency key.
+  A window can match its pending row before the reply arrives. Confirm admission
+  with the receipt. Forks and restored copies have no claim to that command.
 - A positive `maxModelCalls` bounds every model call made for the tree, also
   by its Tools. Responding keeps the original budget. A call whose answer was
   lost consumes a slot. A call proved unexecuted frees it.

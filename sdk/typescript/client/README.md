@@ -173,6 +173,12 @@ lists after reservations and settlements.
 | Task handoff or release                     | Use `retry()` on the entry in `tasks.pendingCommands()` to send its captured task and any approved digest.                                                                                                                                                                                                               |
 | Installed plugin                            | Check `plugins.commands()`. Only a recoverable entry offers `recover()` and `retire()`. Recovery uses the original route and receipt. Retirement requires confirmation of non-dispatch.                                                                                                                                  |
 
+A watch may publish a Start before its reply. Compare a Run's
+`openingKeyDigest` with `await openingKeyDigest(command.idempotencyKey)`
+to keep the pending message on the row of its `openingItemId`. Use this match
+only for display. Wait for the command result or recover its receipt before
+acknowledging it.
+
 For a recorded Run command, `observation.admission` names the original
 Session, Run and optional user Item. Its status is `retired` when Runtime
 accepted the command and its history was later removed. A retry that needs

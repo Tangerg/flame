@@ -4274,6 +4274,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: text(),
     model: ref(() => CHECKS.SessionModel),
     openingItemId: text(),
+    openingKeyDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     outcome: ref(() => CHECKS.Outcome),
     parentRunId: text(),
     recovering: flag(),

@@ -1,5 +1,7 @@
 import {
   createMutationSettler,
+  openingKeyDigest,
+  type SessionView,
   RunHistoryRemovedError,
   type RunAdmission,
   MutationLookupError,
@@ -11,6 +13,7 @@ import {
   type StartRunRequest,
   type RespondRunRequest,
 } from "@flame/runtime-client";
+import type { AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { stageInput } from "./runtimeContent";
 
@@ -44,6 +47,25 @@ export class RuntimeRunOpenings {
 
   sent(idempotencyKey: string): SentOpening | undefined {
     return this.#unanswered.get(idempotencyKey)?.opening;
+  }
+
+  /** A watch may show an opening before its receipt arrives. Only the receipt settles the command. */
+  async publishedItems(view: SessionView, recovered: readonly AgentOpeningCommand[]) {
+    const keys = new Set<string>();
+    for (const { opening } of this.#unanswered.values()) {
+      if (opening.sessionId === view.info.card.session.id && opening.input)
+        keys.add(opening.idempotencyKey);
+    }
+    for (const command of recovered) {
+      if (command.operation === "start") keys.add(command.idempotencyKey);
+    }
+    const items = new Map<string, string>();
+    for (const key of keys) {
+      const digest = await openingKeyDigest(key);
+      const run = view.items.runs.find((run) => run.openingKeyDigest === digest);
+      if (run?.openingItemId) items.set(key, run.openingItemId);
+    }
+    return items;
   }
 
   /** Asks a new connection about everything the last one left open. */

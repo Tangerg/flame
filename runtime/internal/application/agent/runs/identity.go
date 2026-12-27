@@ -27,9 +27,10 @@ func derivedItemID(entropy string) identity.ItemID {
 	return id
 }
 
-func SteerItemID(commandKey string) identity.ItemID {
-	digest := sha256.Sum256([]byte("steer:" + commandKey))
-	return derivedItemID(hex.EncodeToString(digest[:]))
+// The operation separates keys used for an opening from those used for steering.
+func (op CommandOperation) KeyDigest(key string) string {
+	digest := sha256.Sum256([]byte(string(op) + ":" + key))
+	return hex.EncodeToString(digest[:])
 }
 
 type segmentItemIdentities struct {

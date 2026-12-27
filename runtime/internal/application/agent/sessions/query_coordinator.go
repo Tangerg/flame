@@ -129,13 +129,14 @@ type RunPageFilter struct {
 
 type RunRecord struct {
 	run.Run
-	Background     *project.BackgroundSource
-	HistoryID      string
-	OpeningItemID  identity.ItemID
-	TaskLabel      string
-	RequestVersion string
-	RequiredCount  int
-	Usage          RunUsage
+	Background       *project.BackgroundSource
+	HistoryID        string
+	OpeningItemID    identity.ItemID
+	OpeningKeyDigest string
+	TaskLabel        string
+	RequestVersion   string
+	RequiredCount    int
+	Usage            RunUsage
 }
 
 type RunDetail struct {

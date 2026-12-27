@@ -87,6 +87,8 @@ const runRecordColumns = runColumns + `,
     CASE WHEN i.root_run_id=r.run_id THEN json_array_length(i.pending, '$.interrupts') ELSE 0 END,
     (SELECT history_id FROM sessions WHERE id=r.session_id),
     (SELECT item_id FROM session_inputs WHERE run_id=r.run_id AND origin='` + string(transcript.UserInputOpening) + `'),
+    COALESCE((SELECT key FROM idempotency_records WHERE material_run_id=r.run_id
+        AND operation='` + string(runs.CommandStartOpening) + `'), ''),
     COALESCE((SELECT trim(json_extract(payload, '$.tool.arguments.summary')) FROM history_items
         WHERE item_id=r.spawned_by_item_id AND json_type(payload, '$.tool.arguments.summary')='text'), '')`
 
@@ -127,10 +129,13 @@ func scanRunRecord(row scanRow) (sessions.RunRecord, error) {
 	var v sessions.RunRecord
 	var err error
 	var source project.BackgroundSource
-	var projectID string
+	var projectID, openingKey string
 	v.Run, err = scanRunRow(row, requirePendingSet,
 		&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
-		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &v.TaskLabel)
+		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &openingKey, &v.TaskLabel)
+	if err == nil && openingKey != "" && !v.OpeningItemID.IsZero() {
+		v.OpeningKeyDigest = runs.CommandStartOpening.KeyDigest(openingKey)
+	}
 	if err == nil && projectID != "" {
 		source.ProjectID, err = identity.ParseProject(projectID)
 		v.Background = &source

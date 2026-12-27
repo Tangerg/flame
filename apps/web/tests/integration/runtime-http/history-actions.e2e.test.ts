@@ -72,6 +72,9 @@ describe("Web history actions through Runtime", () => {
       // The replacement has the same Run IDs. The old message cannot select it.
       const replaced = await restoreArchive(fixture.client, fixture.workspaceId, archive);
       expect(replaced.session.historyId).not.toBe(source.historyId);
+      const [restored] = (await fixture.client.runs.list({ sessionId })).items;
+      expect(restored).toMatchObject({ id: run.runId, openingItemId: run.userItemId });
+      expect(restored?.openingKeyDigest).toBeUndefined();
       await expect(
         previewSessionFork(runtime, source, { fromRunId: run.runId }),
       ).rejects.toMatchObject({
@@ -85,7 +88,9 @@ describe("Web history actions through Runtime", () => {
       const forked = asSessionId(access.getActiveSessionId());
       expect(forked).not.toBe(sessionId);
       sessions.push(forked);
-      expect((await fixture.client.runs.list({ sessionId: forked })).items).toHaveLength(1);
+      const copied = (await fixture.client.runs.list({ sessionId: forked })).items;
+      expect(copied).toHaveLength(1);
+      expect(copied[0]?.openingKeyDigest).toBeUndefined();
       expect(methods).toEqual([
         "history.preview",
         "history.fork",
@@ -127,10 +132,16 @@ describe("Web history actions through Runtime", () => {
 
     const firstPageReady = Promise.withResolvers<void>();
     const publishFirstPage = Promise.withResolvers<void>();
+    const sending = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let pages = 0;
     const client = fixture.createRuntimeClient(async (input, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "items.list" || ++pages !== 1)
-        return fetch(input, init);
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "runs.start") {
+        sending.resolve();
+        await release.promise;
+      }
+      if (method !== "items.list" || ++pages !== 1) return fetch(input, init);
       const response = await fetch(input, init);
       firstPageReady.resolve();
       await publishFirstPage.promise;
@@ -144,6 +155,13 @@ describe("Web history actions through Runtime", () => {
       const conversation = () => access.activeAgentConversation()?.messages ?? [];
       expect(conversation().some(({ id }) => id === run.userItemId)).toBe(false);
 
+      const sent = view
+        .getSession(sessionId)
+        ?.actions?.send([{ kind: "text", text: "Still sending while reading the first turn." }]);
+      if (!sent) throw new Error("could not send a message while reading history");
+      await within(sending.promise, "the next message awaiting delivery");
+      const row = view.getCurrentView().messages.at(-1)?.localId;
+      expect(row).toBeTruthy();
       let requestedComplete = false;
       const complete = access.loadEarlierSessionHistory(sessionId, {
         continueReading: () => requestedComplete,
@@ -161,6 +179,20 @@ describe("Web history actions through Runtime", () => {
       expect(conversation().filter(({ id }) => id === run.userItemId)).toHaveLength(1);
       expect(view.getCurrentView().beforeItems).toBeNull();
 
+      const loaded = view.getCurrentView();
+      expect(loaded.messages.find(({ id }) => id === run.userItemId)?.localId).toBeUndefined();
+      expect(loaded.messages.at(-1)).toMatchObject({ runId: null, localId: row });
+      expect(loaded.runsById.has(run.runId)).toBe(true);
+      release.resolve();
+      const admission = await within(sent, "delivery after reading the oldest page");
+      if (admission.status !== "accepted") throw new Error("the next message was not accepted");
+      await expect
+        .poll(() => view.getCurrentView().runsById.get(admission.runId)?.status)
+        .toBe("finished");
+      expect(
+        view.getCurrentView().messages.find(({ id }) => id === admission.userItemId)?.localId,
+      ).toBe(row);
+
       const next = await fixture.client.runs.start({
         target: await fixture.startTarget(sessionId),
         input: [{ kind: "text", text: "One more turn." }],
@@ -172,6 +204,8 @@ describe("Web history actions through Runtime", () => {
       expect(conversation().filter(({ id }) => id === run.userItemId)).toHaveLength(1);
       expect(view.getCurrentView().beforeItems).toBeNull();
     } finally {
+      release.resolve();
+      publishFirstPage.resolve();
       web.dispose();
       await client.close();
     }

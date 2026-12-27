@@ -45,6 +45,7 @@ export interface AgentSessionMaterialRead {
   snapshot: AgentSessionSnapshot;
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
   recorded: RecordedRunCommand[];
+  publishedOpenings: ReadonlyMap<string, string>;
   unresolvedSteers: AgentUnresolvedSteer[];
   unresolvedOpenings: AgentOpeningCommand[];
 }

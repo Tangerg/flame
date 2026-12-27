@@ -10,7 +10,7 @@ import {
 
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import {
-  retainLocalMessages,
+  projectLocalMessages,
   shareUnchanged,
 } from "@/features/agent/application/view/viewMutations";
 import {
@@ -42,12 +42,11 @@ export async function refreshAgentSessionProjection(
   const shared = material.projectAssociatedSharedMaterial(projected.shared);
   const view = shared === projected.shared ? projected : { ...projected, shared };
   const previous = viewPort.getSession(sessionId)?.view;
+  const next = projectLocalMessages(previous, view, material);
   const commit = viewPort.commitViewRefresh(
     sessionId,
     token,
-    previous
-      ? shareUnchanged(previous, retainLocalMessages(previous, view, material.recorded))
-      : view,
+    previous ? shareUnchanged(previous, next) : next,
     material.unresolvedOpenings,
   );
   if (commit === "outdated") return refreshAgentSessionProjection(agentAccess, sessionId, options);

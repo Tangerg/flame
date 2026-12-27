@@ -115,7 +115,8 @@ func (s *Handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
-		OpeningItemID: record.OpeningItemID.String(), GoalID: value.GoalIncarnationID().String(),
+		OpeningItemID: record.OpeningItemID.String(), OpeningKeyDigest: record.OpeningKeyDigest,
+		GoalID: value.GoalIncarnationID().String(),
 		Status: presentRunStatus(value.State()), Stopping: control.Stopping, Recovering: control.Recovering,
 		CreatedAt: value.CreatedAt(), FinishedAt: value.FinishedAt(),
 		Model: presentSessionModel(value.ModelSelection()), Usage: presentUsage(record.Usage.Summary),
