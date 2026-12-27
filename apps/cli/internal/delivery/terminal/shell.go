@@ -459,9 +459,13 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 	if finding {
 		return
 	}
-	if p := s.prompt; !s.TranscriptFocused() && !p.pasteCollapsed() {
+	if p := s.prompt; !p.pasteCollapsed() && (!s.TranscriptFocused() || p.composer.Controller().Empty()) {
 		field, _ := p.editorArea(areas[prompt].Size(), p.interrupts.shortcut())
-		p.composer.reflowDraft(field.Size(), p.theme.Glyphs)
+		prompts := replyPrompts
+		if empty {
+			prompts = startPrompts
+		}
+		p.composer.reflowDraft(field.Size(), p.theme.Glyphs, prompts)
 	}
 	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[prompt].Min.Y)
 	areas[completion] = s.prompt.completion.area(available)

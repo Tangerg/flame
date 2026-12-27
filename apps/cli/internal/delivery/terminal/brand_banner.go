@@ -24,19 +24,9 @@ var brandMark = [...]string{
 }
 
 type welcomeAction struct {
-	key   keymap.Action
-	label string
-	// first is the one that the others are of no use without.
-	first bool
-}
-
-var welcomeActions = [...]welcomeAction{
-	{key: showSessions, label: "Resume a session"},
-	{key: showDashboard, label: "Agent dashboard"},
-	{key: commandPalette, label: "Find a command"},
-	{key: chooseModel, label: "Choose a model"},
-	{key: promptHistory, label: "Search prompts"},
-	{key: toggleMultiline, label: "Toggle multiline"},
+	key          keymap.Action
+	label, short string
+	setup        bool
 }
 
 type welcomeMenu struct {
@@ -55,31 +45,37 @@ type brandBanner struct {
 	hovered             keymap.Action
 }
 
-func (b *brandBanner) actions() []welcomeAction {
-	actions := slices.Clone(welcomeActions[:])
-	if !b.noModel() {
-		return actions
+// The catalog can arrive after the first frame. Keep every action on its row.
+func (b *brandBanner) actions(idle, wide bool) []welcomeAction {
+	model := welcomeAction{key: chooseModel, label: "Choose a model", short: "Model", setup: b.noModel()}
+	if model.setup && b.noProvider() {
+		model.label, model.short = connectLabel, "Connect"
 	}
-	at := slices.IndexFunc(actions, func(action welcomeAction) bool { return action.key == chooseModel })
-	choice := actions[at]
-	choice.first = true
-	if b.noProvider() {
-		choice.label = "Connect a provider"
+	if !idle {
+		if model.setup {
+			return []welcomeAction{model}
+		}
+		return nil
 	}
-	return slices.Insert(slices.Delete(actions, at, at+1), 0, choice)
+	items := []welcomeAction{
+		model,
+		{key: showSessions, label: "Resume a session", short: "Resume"},
+		{key: showDashboard, label: "Agent dashboard", short: "Agents"},
+		{key: commandPalette, label: "Find a command", short: "Commands"},
+	}
+	if !wide {
+		return items
+	}
+	return append(items,
+		welcomeAction{key: promptHistory, label: "Search prompts", short: "History"},
+		welcomeAction{key: toggleMultiline, label: "Toggle multiline", short: "Multiline"})
 }
 
 const (
 	welcomeMenuWidth = 35
 	welcomeGap       = 7
+	connectLabel     = "Connect a provider"
 )
-
-func (b *brandBanner) HeightForWidth(width int) int {
-	if width >= text.Width(brandMark[0])+welcomeGap+welcomeMenuWidth {
-		return max(len(brandMark)+2, len(welcomeActions))
-	}
-	return len(welcomeActions) + 2
-}
 
 func (b *brandBanner) element(a *app) scene.Element {
 	var banner scene.Element
@@ -100,7 +96,8 @@ func (b *brandBanner) element(a *app) scene.Element {
 				b.hovered = action
 				banner.Invalidate()
 			}
-			if action != "" && mouse.Presses(input.ButtonLeft) && a.transcript.content.Len() == 0 && a.focusPrompt() {
+			if action != "" && mouse.Presses(input.ButtonLeft) && a.transcript.content.Len() == 0 &&
+				(a.composer.Controller().Empty() || b.noModel() && action == chooseModel) && a.focusPrompt() {
 				a.handleSessionAction(action)
 				return event.Result(true)
 			}
@@ -110,6 +107,18 @@ func (b *brandBanner) element(a *app) scene.Element {
 	return banner
 }
 
+func (b *brandBanner) title(width int) text.Line {
+	name := "Flame CLI"
+	if text.Width(name) > width {
+		name = "Flame"
+	}
+	title := text.Of(name, b.theme.Heading)
+	if text.Width(name+"  "+b.version) <= width {
+		title = append(title, text.Of("  "+b.version, b.theme.Subtle)...)
+	}
+	return title
+}
+
 func (b *brandBanner) paint(frame scene.Frame, idle bool) {
 	menu := b.menu.Stage(frame, welcomeMenu{})
 	view := frame.View
@@ -117,50 +126,67 @@ func (b *brandBanner) paint(frame scene.Frame, idle bool) {
 	if width <= 0 || height <= 0 {
 		return
 	}
-	brand := grid.Style{FG: b.theme.Accent.FG, Attr: grid.Bold}
 	markWidth := text.Width(brandMark[0])
-	title := append(text.Of("Flame CLI", b.theme.Heading), text.Of("  "+b.version, b.theme.Subtle)...)
-	menuWidth := min(welcomeMenuWidth, width)
-	menuX := (width - menuWidth) / 2
-	menuY := max((height-b.HeightForWidth(width))/2, 0)
-	wide := width >= markWidth+welcomeGap+menuWidth && height >= len(brandMark)+2
-	if !wide && !idle && !b.noModel() {
-		title.Truncate(width, b.theme.Glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), height/2)
+	wide := idle && width >= markWidth+welcomeGap+welcomeMenuWidth && height >= len(brandMark)+2
+	actions := b.actions(idle, wide)
+	if len(actions) == 0 {
 		return
 	}
+	menuWidth := min(welcomeMenuWidth, width)
+	menuX := (width - menuWidth) / 2
+	inset := 2
+	if menuWidth < welcomeMenuWidth {
+		inset = 1
+	}
+	space := menuWidth - inset
+	if slices.ContainsFunc(actions, func(item welcomeAction) bool { return text.Width(item.short) > space }) {
+		title := b.title(width)
+		title.Draw(view, max((width-title.Width())/2, 0), height/2)
+		return
+	}
+	var menuY int
 	if wide {
+		brand := grid.Style{FG: b.theme.Accent.FG, Attr: grid.Bold}
+		title := b.title(markWidth)
+		menuY = (height - len(brandMark) - 2) / 2
 		left := (width - markWidth - welcomeGap - menuWidth) / 2
 		for i, line := range brandMark {
 			brand.FG = b.theme.Accent.FG.Blend(b.theme.Warning.FG, 0.6*float64(i)/float64(len(brandMark)-1))
 			view.Text(left, menuY+i, strings.ReplaceAll(line, "█", b.theme.Glyphs.BarFull.String()), brand)
 		}
-		title.Truncate(markWidth, b.theme.Glyphs.Ellipsis).Draw(view, left+max((markWidth-title.Width())/2, 0), menuY+len(brandMark)+1)
+		title.Draw(view, left+max((markWidth-title.Width())/2, 0), menuY+len(brandMark)+1)
 		menuX = left + markWidth + welcomeGap
-		for row := range len(welcomeActions) + 1 {
+		for row := range len(actions) + 1 {
 			view.Text(menuX-4, menuY+row, b.theme.Glyphs.Vertical.String(), b.theme.Divider)
 		}
-		view.Text(menuX+2, menuY, "Quick actions", b.theme.Heading)
+		view.Text(menuX+inset, menuY, "Quick actions", b.theme.Heading)
 		menuY++
-	} else {
-		title.Truncate(width, b.theme.Glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), menuY)
-		menuY += min(2, max(1, height-len(welcomeActions)))
+	} else if height >= len(actions)+2 {
+		title := b.title(width)
+		menuY = (height - len(actions) - 2) / 2
+		title.Draw(view, (width-title.Width())/2, menuY)
+		menuY += 2
 	}
-	if menuWidth <= 8 {
-		return
-	}
-	actions := b.actions()
-	menu.Set(welcomeMenu{grid.Area(menuX, menuY, menuWidth, len(actions)).Intersect(view.Bounds()), actions})
-	for i, action := range actions {
-		if menuY+i >= height {
-			break
+	actions = actions[:min(len(actions), height-menuY)]
+	menu.Set(welcomeMenu{grid.Area(menuX, menuY, menuWidth, len(actions)), actions})
+	short := slices.ContainsFunc(actions, func(item welcomeAction) bool {
+		label := item.label
+		if item.key == chooseModel {
+			label = connectLabel
 		}
-		keys := firstKey(b.keys, action.key)
-		if text.Width(keys)+4 >= menuWidth {
+		return text.Width(label)+inset+text.Width(firstKey(b.keys, item.key)) > space
+	})
+	for i, action := range actions {
+		label, keys := action.label, firstKey(b.keys, action.key)
+		if short {
+			label = action.short
+		}
+		if text.Width(label)+inset+text.Width(keys) > space {
 			keys = ""
 		}
 		row := view.Sub(grid.Area(menuX, menuY+i, menuWidth, 1))
 		style, keyStyle := b.theme.Text, b.theme.Muted
-		if action.first {
+		if action.setup {
 			style = b.theme.Warning
 		}
 		if b.hovered == action.key {
@@ -169,9 +195,9 @@ func (b *brandBanner) paint(frame scene.Frame, idle bool) {
 			row.Text(0, 0, b.theme.Glyphs.Marker, keyStyle)
 		}
 		kit.Split{
-			Start: text.Of(action.label, style),
+			Start: text.Of(label, style),
 			End:   text.Of(keys, keyStyle),
-			Gap:   2, Ellipsis: b.theme.Glyphs.Ellipsis,
-		}.Draw(row.Sub(grid.Area(2, 0, menuWidth-2, 1)))
+			Gap:   inset, Ellipsis: b.theme.Glyphs.Ellipsis,
+		}.Draw(row.Sub(grid.Area(inset, 0, space, 1)))
 	}
 }

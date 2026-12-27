@@ -44,12 +44,6 @@ func (d *agentDashboard) selectTarget(target agentTarget) {
 	d.target = target
 	d.editor.Controller().Restore(d.drafts[target])
 	delete(d.drafts, target)
-	editor := d.editor.Controller()
-	if target == (agentTarget{}) {
-		editor.SetPlaceholder("Select an agent to reply")
-	} else {
-		editor.SetPlaceholder(promptPlaceholder)
-	}
 }
 
 func (d *agentDashboard) focusEditor() bool {

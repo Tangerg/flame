@@ -998,6 +998,26 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveFirstDraftRetiresWelcomeActions(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	welcome := waitForVisibleTerminalText(t, s, "Quick actions", "Agent dashboard", "Balanced")
+	x, y := terminalLabelCell(t, welcome, "Agent dashboard")
+	click := fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y)
+	writeTerminalInput(t, s, "检查!\x1b[D"+click+"完成")
+	draft := waitForVisibleTerminalText(t, s, "❯ 检查完成!", "enter send")
+	if screen := strings.Join(draft.Rows(), "\n"); strings.Contains(screen, "Quick actions") {
+		t.Fatalf("the first draft still offers welcome actions:\n%s", screen)
+	}
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "input received", "complete", "tab read")
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
+	if !slices.Equal(prompts, []string{"检查完成!"}) {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveCompactDraftKeepsModeAndFileActions(t *testing.T) {
 	local := t.TempDir()
 	if err := os.WriteFile(filepath.Join(local, "log.txt"), []byte("LOG_DATA"), 0600); err != nil {
@@ -1005,7 +1025,7 @@ func TestInteractiveCompactDraftKeepsModeAndFileActions(t *testing.T) {
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 38, Rows: 10}, nil, "--cwd", local)
-	waitForVisibleTerminalText(t, s, "Ask flame", "Balanced")
+	waitForVisibleTerminalText(t, s, "Ask flame", "/ commands", "@ files", "Balanced")
 	writeTerminalInput(t, s, "/attach log.txt\r")
 	waitForVisibleTerminalText(t, s, "@log.txt", "1 attachment", "Balanced")
 	writeTerminalInput(t, s, "Check!\x1b[D")

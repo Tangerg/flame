@@ -101,7 +101,14 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 		list.Max.Y = max(preview.Min.Y-gap, body.Min.Y)
 	}
 	input := image.Rect(page.Min.X, inputTop, page.Max.X, inputTop+inputRows)
-	d.editor.reflowDraft(s.agentEditorArea(input.Size()).Size(), d.theme.Glyphs)
+	prompts := replyPrompts
+	switch {
+	case d.target.workspace != "":
+		prompts = startPrompts
+	case d.target == (agentTarget{}):
+		prompts = []string{"Select an agent to reply", "Select an agent", "No agent"}
+	}
+	d.editor.reflowDraft(s.agentEditorArea(input.Size()).Size(), d.theme.Glyphs, prompts)
 	d.areas = []image.Rectangle{
 		row(page.Min.Y, min(headerRows, 1)), list, preview, row(inputTop-noticeRows, noticeRows),
 		input, row(page.Max.Y-1, min(hintRows, 1)),

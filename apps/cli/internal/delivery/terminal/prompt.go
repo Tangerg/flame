@@ -874,8 +874,12 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	}
 	var hints []keyHint
 	action := func(binding keymap.Action, label string) { hints = append(hints, key(binding, label)) }
-	empty := editor.Empty()
-	name, argument, command := p.composer.slashCommand()
+	message, err := p.composer.message()
+	if err != nil {
+		return []keyHint{{label: statusLineText(err.Error())}}, p.sessionHint()
+	}
+	empty, hasInput := message.IsEmpty(), message.HasInput()
+	name, argument, command := parseSlashCommand(message.Text)
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {
@@ -886,11 +890,11 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	case actions.blocked:
 	case actions.held:
 		action(sendPrompt, "continue")
-	case !empty && p.missing != "":
+	case hasInput && p.missing != "":
 		action(sendPrompt, "connect "+p.missing)
-	case !empty && actions.deferred:
+	case hasInput && actions.deferred:
 		action(sendPrompt, "queue")
-	case !empty:
+	case hasInput:
 		action(sendPrompt, "send")
 	case !parked && !actions.preparing && !actions.due:
 		if _, ok := p.queue.prompts.Next(); ok {
@@ -918,7 +922,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	case empty && len(p.queue.prompts.Waiting) > 0 && p.queueHidden():
 		action(manageQueue, "queue")
 	case parked:
-	case !empty && actions.active && actions.canSteer:
+	case message.HasTextInput() && actions.active && actions.canSteer:
 		action(steerPrompt, "steer")
 	case !empty:
 		if enter, _ := p.keys.Action(input.Chord{Code: input.Enter}); p.multiline || enter == insertNewline {

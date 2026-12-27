@@ -20,12 +20,31 @@ func (e completedEditor) drawDraft(frame scene.Frame) {
 	editor.Draw(frame)
 }
 
+var startPrompts = []string{
+	"Ask flame anything    / commands    @ files",
+	"Ask flame   / commands   @ files",
+	"Ask flame anything", "Ask flame", "Ask",
+}
+
+var replyPrompts = []string{"Ask flame", "Ask"}
+
 // Give the editor and its scroll thumb the same target in the new viewport.
 // Moving the caret itself would split the undo group.
-func (e completedEditor) reflowDraft(field image.Point, glyphs kit.Glyphs) {
+func (e completedEditor) reflowDraft(field image.Point, glyphs kit.Glyphs, prompts []string) {
 	editor := e.Controller()
 	field.X -= text.Width(e.Prompt()(glyphs))
-	if editor.Empty() || field.X <= 0 || field.Y <= 0 {
+	if editor.Empty() {
+		var label string
+		for _, prompt := range prompts {
+			if text.Width(prompt) <= field.X {
+				label = prompt
+				break
+			}
+		}
+		editor.SetPlaceholder(label)
+		return
+	}
+	if field.X <= 0 || field.Y <= 0 {
 		return
 	}
 	view := e.viewport.Value()

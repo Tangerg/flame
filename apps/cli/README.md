@@ -108,13 +108,20 @@ with the pending decision across restarts.
 
 ## Terminal interaction
 
-The Workbench opens in the composer. As you type, the footer shows the send
-key. Press `Shift+Enter` to add a line or `F2` to switch to multiline editing
-and see both keys. During a Run, the footer shows how to queue or steer a
-follow-up. The line above the composer shows what the Run is doing and how
-to stop it. When a short reply finishes, its status, elapsed time and cost
-appear below the reply if space permits. Notices and controls for ongoing
-work stay by the composer.
+The Workbench opens in the composer. Before your first prompt, click a
+welcome action or use the key beside it. Start typing to clear the menu.
+If your model needs a connection, the setup action stays available.
+Clear the draft to bring the menu back. When space permits, the first
+prompt shows how to find commands (`/`) and files (`@`). Both still work
+on follow-ups.
+
+Once you type a message or attach a file, the footer shows the send key.
+Press `Shift+Enter` to add a line or `F2` to switch to multiline editing and
+see both keys. During a Run, the footer shows how to queue a follow-up.
+Add text to see the key for steering the Run. The line above the
+composer shows what the Run is doing and how to stop it. When a short reply
+finishes, its status, elapsed time and cost appear below the reply if space
+permits. Notices and controls for ongoing work stay by the composer.
 
 Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
 the right of the footer. The guide lists the controls for the focused
@@ -123,9 +130,7 @@ selection, which stays in view when you resize the terminal. Press
 `Enter` to show the shortcut and its alternatives by the composer.
 Long hints wrap above the draft. Choosing a hint leaves the action for
 you to perform.
-On an empty transcript, click a welcome action or use the key printed beside it.
-In a small window the welcome actions step aside while you write. If your
-model needs a connection, the setup action stays available.
+
 Both `/` and the command palette show the configured shortcuts. A command that
 cannot run now says why and comes last when you search.
 

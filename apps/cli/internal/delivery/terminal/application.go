@@ -22,10 +22,7 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const (
-	composerMaxRows   = 6
-	promptPlaceholder = "Ask flame anything, / for commands, @ for files"
-)
+const composerMaxRows = 6
 
 const (
 	sendPrompt                      = keymap.Action(settings.ActionSend)
@@ -308,10 +305,9 @@ func (a *app) newPromptEditor() completedEditor {
 	appearance := a.appearance
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			Session:     newDraftSession(a.status),
-			Placeholder: promptPlaceholder,
-			Keys:        a.keys.editor,
-			Clipboard:   a.loop.Clipboard(),
+			Session:   newDraftSession(a.status),
+			Keys:      a.keys.editor,
+			Clipboard: a.loop.Clipboard(),
 		},
 		Scope:  appearance.theme.Scope(),
 		Prompt: kit.Glyphs.Prompt,

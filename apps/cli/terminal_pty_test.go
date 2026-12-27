@@ -258,11 +258,10 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	open := func(flags ...string) *ptytest.Session {
 		t.Helper()
-		session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, append(flags, "--mouse=false", "--notifications=false")...)
-		waitForVisibleTerminalText(t, session, "Flame CLI")
-		return session
+		return launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, append(flags, "--mouse=false", "--notifications=false")...)
 	}
 	first := open("--workspace", workspace)
+	waitForVisibleTerminalText(t, first, "Flame CLI", "Ask flame")
 	const indentation = "    \n  "
 	writeTerminalInput(t, first, "\x1b[200~"+indentation+"\x1b[201~\x05")
 	waitForVisibleTerminalText(t, first, "updated prompt from external editor")
@@ -275,6 +274,11 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 		t.Fatalf("session count = %d; want one", len(catalog.Items))
 	}
 	reopened := open("--session", catalog.Items[0].ID)
+	draft := waitForVisibleTerminalText(t, reopened, "❯", "Balanced", "ctrl+x shortcuts")
+	visible := strings.Join(draft.Rows(), "\n")
+	if strings.Contains(visible, "enter send") || strings.Contains(visible, "Quick actions") || strings.Contains(visible, "Ask flame") {
+		t.Fatalf("the restored indentation is a draft without a message to send:\n%s", visible)
+	}
 	writeTerminalInput(t, reopened, "\r\x05")
 	waitForVisibleTerminalText(t, reopened, "updated prompt from external editor")
 	quitInteractiveSession(t, reopened)
