@@ -40,7 +40,7 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 	r.prompts.restoreDraftFocus()
 	r.transcript().showAnswered()
 	r.status.active(statusWorking)
-	r.sendOpening(streamOpening{
+	r.sendOpening(answerRunOperation, streamOpening{
 		send: func(ctx context.Context) (runworkflow.Admission, error) {
 			return runworkflow.Answer(ctx, r.runtime, command, decisions)
 		},

@@ -109,6 +109,12 @@ a later edit has already arrived. During navigation the previous watch stays
 available until the new Session and its draft have opened. Script commands
 that print the current Session read its metadata separately after the write.
 
+A watch can publish the Run before the Start reply arrives. Match the
+pending prompt by `openingKeyDigest` and replace its echo with the recorded
+message. The user can answer a request or stop the displayed Run while the
+Start is still in flight. Keep the prompt in the workbench until its receipt
+arrives. If the Run has already ended, resume the queue from its outcome.
+
 The terminal keeps local state such as an outgoing prompt that has no Run
 yet, a cleared screen and the reading position. Completed Items replace
 previews by identity. Each open Request retains its own Run. Submit the

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -11,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -99,13 +101,16 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 	r.session.starting = true
 	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
-	r.sendOpening(streamOpening{
+	r.sendOpening(startRunOperation, streamOpening{
 		send: func(ctx context.Context) (runworkflow.Admission, error) {
 			return runworkflow.Start(ctx, r.runtime, start)
 		},
 		accepted: func(admitted runworkflow.Admission) {
 			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: prompt}
-			r.closeStart(prompt)
+			if r.closeStart(prompt) && !r.session.busy() {
+				// The watch may have already delivered the final outcome.
+				r.drainQueue()
+			}
 		},
 		retired: func() error { return r.forgetStart(prompt) },
 		rejected: func(failure error) error {
@@ -113,10 +118,31 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 				return failure
 			}
 			r.keepUnsent(prompt, failure)
+			if overtaken(failure) && r.session.Info.Current.Start.Condition != prepared.target.Condition {
+				// The competing turn may have finished before this refusal arrived.
+				r.drainQueue()
+			}
 			return nil
 		},
 	})
 	return nil
+}
+
+// Either the receipt or the watch can arrive first. A matching Run replaces
+// the local echo, but only the receipt retires the prompt in the workbench.
+func (r *runs) openingVisible(view conversation.View) bool {
+	if receipt := r.execution.opening; receipt != nil {
+		_, seen := view.RunByID(receipt.RunID)
+		return seen
+	}
+	start, sent := r.queue.PendingStart(view.Info.ID)
+	if !sent {
+		return false
+	}
+	digest := identity.OpeningKeyDigest(string(start.ID))
+	return slices.ContainsFunc(view.Items.Runs, func(run protocol.Run) bool {
+		return run.OpeningKeyDigest == digest
+	})
 }
 
 // overtaken reports that another client was faster.
@@ -175,7 +201,7 @@ func (r *runs) withdrawPrompt() {
 	if r.transcript().echoed {
 		r.sessions.presentRecorded()
 		r.status.Reset()
-		r.settleCurrentRunStatus()
+		r.resumeRestored()
 	}
 	r.syncAnimation()
 }
@@ -198,8 +224,8 @@ type streamOpening struct {
 	rejected func(error) error
 }
 
-func (r *runs) sendOpening(opening streamOpening) {
-	if !r.tasks.session(runOpeningOperation, opening.send, func(admitted runworkflow.Admission, err error) {
+func (r *runs) sendOpening(slot operationSlot, opening streamOpening) {
+	if !r.tasks.session(slot, opening.send, func(admitted runworkflow.Admission, err error) {
 		switch {
 		case err != nil:
 			r.fail(opening.rejected(err))
@@ -209,7 +235,7 @@ func (r *runs) sendOpening(opening streamOpening) {
 			opening.accepted(admitted)
 		}
 	}) {
-		r.fail(opening.rejected(runOpeningOperation.busy()))
+		r.fail(opening.rejected(slot.busy()))
 	}
 	r.syncAnimation()
 }

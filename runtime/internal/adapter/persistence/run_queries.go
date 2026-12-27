@@ -134,7 +134,7 @@ func scanRunRecord(row scanRow) (sessions.RunRecord, error) {
 		&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
 		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &openingKey, &v.TaskLabel)
 	if err == nil && openingKey != "" && !v.OpeningItemID.IsZero() {
-		v.OpeningKeyDigest = runs.CommandStartOpening.KeyDigest(openingKey)
+		v.OpeningKeyDigest = identity.OpeningKeyDigest(openingKey)
 	}
 	if err == nil && projectID != "" {
 		source.ProjectID, err = identity.ParseProject(projectID)

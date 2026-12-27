@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -2085,10 +2086,21 @@ type breakableConnection struct {
 	runReads     atomic.Int32
 }
 
-// heldRequest never answers the first request of its method.
+// A held request blocks before dispatch unless it has a reply to release.
 type heldRequest struct {
 	method  string
 	arrived chan struct{}
+	release <-chan struct{}
+}
+
+func (b *breakableConnection) holdReply(t *testing.T, method string) (*heldRequest, func()) {
+	t.Helper()
+	release := make(chan struct{})
+	held := &heldRequest{method: method, arrived: make(chan struct{}), release: release}
+	b.holding.Store(held)
+	resume := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(resume)
+	return held, resume
 }
 
 func waitForHeldRequest(t *testing.T, held *heldRequest) {
@@ -2114,6 +2126,19 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 	}
 	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
 	connection := &breakableConnection{}
+	proxy.ModifyResponse = func(reply *http.Response) error {
+		held := connection.holding.Load()
+		if held == nil || held.release == nil || held.method != reply.Request.Header.Get("X-Method") || !connection.holding.CompareAndSwap(held, nil) {
+			return nil
+		}
+		close(held.arrived)
+		select {
+		case <-held.release:
+			return nil
+		case <-reply.Request.Context().Done():
+			return reply.Request.Context().Err()
+		}
+	}
 	connection.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		method := r.Header.Get("X-Method")
 		if r.Method == http.MethodPost && r.URL.Path == "/content" {
@@ -2125,7 +2150,7 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 		case "runs.get":
 			connection.runReads.Add(1)
 		}
-		if held := connection.holding.Load(); held != nil && held.method == method && connection.holding.CompareAndSwap(held, nil) {
+		if held := connection.holding.Load(); held != nil && held.release == nil && held.method == method && connection.holding.CompareAndSwap(held, nil) {
 			// The server notices a client that leaves only once the body is read.
 			_, _ = io.Copy(io.Discard, r.Body)
 			close(held.arrived)
@@ -2173,6 +2198,64 @@ func replaceBrief(t *testing.T, hosted hostedTestRuntime) {
 	if err := os.Rename(revised, filepath.Join(hosted.workspace, "brief.txt")); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestInteractiveApprovalAndCompletionPrecedeTheStartReceipt(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
+	observer := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 28}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	id := readPTYSession(t, observer).Info.ID
+	held, release := link.holdReply(t, "runs.start")
+	writeTerminalInput(t, session, runtimefixture.ChildApprovalProbe+"\r")
+	waitForHeldRequest(t, held)
+	waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "child complete", "completed", "tab read")
+	if text := strings.Join(screen.Rows(), "\n"); strings.Count(text, "❯ "+runtimefixture.ChildApprovalProbe) != 1 {
+		t.Fatalf("the committed opening did not replace its echo exactly once:\n%s", text)
+	}
+	const followUp = "record the decision"
+	writeTerminalInput(t, session, followUp+"\r")
+	waitForVisibleTerminalText(t, session, "1 queued", followUp)
+	release()
+	finished := waitForFinishedRuns(t, observer, id, 2)
+	waitForVisibleTerminalText(t, session, "❯ "+followUp, "completed", "tab read")
+	if got := submittedUserTexts(finished); !slices.Equal(got, []string{runtimefixture.ChildApprovalProbe, followUp}) {
+		t.Fatalf("messages after the late Start receipt = %q", got)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveStopPrecedesTheStartReceipt(t *testing.T) {
+	finish := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, finish))
+	observer := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	id := readPTYSession(t, observer).Info.ID
+	held, release := link.holdReply(t, "runs.start")
+	writeTerminalInput(t, session, "inspect the release\r")
+	waitForHeldRequest(t, held)
+	waitForVisibleTerminalText(t, session, "Inspecting", "ctrl+c stop")
+	writeTerminalInput(t, session, "\x03")
+	waitForVisibleTerminalText(t, session, "Canceled", "tab read")
+	stopped := waitForFinishedRuns(t, observer, id, 1)
+	if latest, ok := stopped.LatestRun(); !ok || latest.Outcome == nil || latest.Outcome.Kind != runoutcome.Canceled {
+		t.Fatalf("the visible Run was not canceled: %+v", latest)
+	}
+	close(finish)
+	writeTerminalInput(t, session, "read the notes\r")
+	waitForVisibleTerminalText(t, session, "1 queued", "read the notes")
+	release()
+	finished := waitForFinishedRuns(t, observer, id, 2)
+	waitForVisibleTerminalText(t, session, "❯ read the notes", "All clear", "completed")
+	if got := submittedUserTexts(finished); !slices.Equal(got, []string{"inspect the release", "read the notes"}) {
+		t.Fatalf("messages after cancellation with a late Start receipt = %q", got)
+	}
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {

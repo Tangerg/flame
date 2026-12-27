@@ -91,6 +91,10 @@ session. Refresh both on `protocol.TopicPolicy`.
   `SessionView.Apply` for each change and `SessionView.Extend` for an earlier
   page of `ListItems`. A changed history needs a new watch. On deletion,
   discard the view.
+- A watch may publish a Run before `StartRun` returns. Match its
+  `OpeningKeyDigest` with `identity.OpeningKeyDigest(key)` to display the
+  recorded message in place of its local echo. Keep the original command
+  until the reply or its receipt confirms admission.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
 - Follow the cursor on a page. A `protocol.List[T]` is complete. For file

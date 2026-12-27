@@ -42,7 +42,7 @@ func (r *runs) cancel() {
 		warnFailed(r.status, "stop the run", err)
 		return
 	}
-	r.tasks.operations.Cancel(runOpeningOperation)
+	r.tasks.operations.Cancel(startRunOperation)
 	r.status.active(statusStopping)
 	r.syncAnimation()
 	r.reconcileCanceledStart(start)

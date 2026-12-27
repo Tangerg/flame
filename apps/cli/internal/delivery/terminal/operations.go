@@ -54,7 +54,8 @@ func (s operationSlot) superseding() operationSlot {
 
 var (
 	sessionWatchOperation         = latestSlot()
-	runOpeningOperation           = exclusiveSlot("run command")
+	startRunOperation             = exclusiveSlot("start command")
+	answerRunOperation            = exclusiveSlot("answer command")
 	earlierMessagesOperation      = exclusiveSlot("earlier messages")
 	inputPreparationOperation     = exclusiveSlot("input preparation")
 	pendingRunRecoveryOperation   = exclusiveSlot("")

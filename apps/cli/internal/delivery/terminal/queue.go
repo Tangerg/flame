@@ -268,7 +268,8 @@ func (r *runs) occupied() bool {
 	if r.stopping() {
 		return false
 	}
-	return r.queue.Sending(r.session.Info.ID) || r.blocksAdmission()
+	// A Run can finish before the Start reply releases its queue entry.
+	return r.session.busy() || r.queue.Sending(r.session.Info.ID) && !r.openingVisible(r.session.View)
 }
 
 // closeStart ends a prompt whose Run exists. It tries again as long as the

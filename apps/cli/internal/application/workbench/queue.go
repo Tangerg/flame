@@ -21,7 +21,7 @@ var (
 	ErrAwaitingCancellation = errors.New("the prompt is awaiting its cancellation")
 )
 
-// Queue holds the prompts of a session until their Runs exist. A prompt that
+// Queue holds the prompts of a session until their Starts are settled. A prompt that
 // opens a new session waits alone in a queue that is named after it.
 type Queue struct{ store *Store }
 
@@ -44,7 +44,7 @@ const (
 
 // QueueView is a queue at one moment.
 type QueueView struct {
-	// Sending has left the line, but nobody has seen its Run yet.
+	// Sending has left the line and still needs its Start receipt.
 	Sending *authoring.Prompt
 	Waiting []WaitingPrompt
 }

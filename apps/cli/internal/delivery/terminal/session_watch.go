@@ -33,9 +33,8 @@ func (l *sessionLifecycle) watchSession(observed conversation.Observation, stop 
 	})
 }
 
-// Finish local authoring before presenting its result. A command reply and
-// its watch event travel independently. Waiting here leaves the UI free to
-// cancel the command and keeps the watch in wire order.
+// A Start can publish its Run while the reply is still in flight. Keep
+// consuming that watch while the command journal waits for the receipt.
 func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *operationLease, event conversation.SessionEvent, failure error) bool {
 	for {
 		var pending <-chan struct{}
@@ -43,7 +42,7 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 			if !l.tasks.operations.Current(lease) {
 				return
 			}
-			pending = l.tasks.operations.pending(sessionChangeOperation, runOpeningOperation, pendingRunRecoveryOperation)
+			pending = l.tasks.operations.pending(sessionChangeOperation, answerRunOperation, pendingRunRecoveryOperation)
 			if pending == nil && l.root.currentTranscript().echoed {
 				pending = l.tasks.operations.pending(inputPreparationOperation)
 			}
@@ -78,6 +77,11 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 }
 
 func (l *sessionLifecycle) applySessionEvent(event conversation.SessionEvent) error {
+	// Until the watch identifies our Start, another client's previews
+	// cannot belong under the local echo.
+	if l.state.starting && (event.Preview != nil || event.PreviewEnd != nil) {
+		return nil
+	}
 	transcript := l.root.currentTranscript()
 	switch {
 	case event.Preview != nil:
@@ -124,17 +128,16 @@ func (l *sessionLifecycle) applySessionEvent(event conversation.SessionEvent) er
 
 func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews *transcriptView) error {
 	previous := &l.state
-	// An unrelated edit may precede the change that contains our Run.
-	if opening := l.runs.execution.opening; previous.starting && opening != nil {
-		if _, seen := view.RunByID(opening.RunID); !seen {
-			l.adopt(view)
-			return nil
-		}
+	sameTurn := previous.Info.LastRootID == view.Info.LastRootID && previous.Info.ActiveRootID == view.Info.ActiveRootID
+	if previous.starting && !l.runs.openingVisible(view) {
+		// Keep the echo, but a competing turn ends the cleared screen.
+		previous.cleared = previous.cleared && sameTurn
+		l.adopt(view)
+		return nil
 	}
 	// Preserve local notices, the cleared screen and partially filled forms
 	// when only Session metadata changed.
-	if !previous.running() && previous.Info.LastRootID == view.Info.LastRootID &&
-		previous.Info.ActiveRootID == view.Info.ActiveRootID &&
+	if !previous.running() && sameTurn &&
 		(previous.cleared || reflect.DeepEqual(previous.Items, view.Items) && reflect.DeepEqual(previous.Requests, view.Requests)) {
 		l.adopt(view)
 		l.runs.drainQueue()

@@ -48,7 +48,9 @@ func (r *runs) observing() bool { return r.session.busy() || r.sending() }
 
 func (r *runs) blocksAdmission() bool { return r.observing() || r.execution.pendingCancel != nil }
 
-func (r *runs) sending() bool { return r.tasks.operations.Active(runOpeningOperation) }
+func (r *runs) sending() bool {
+	return r.tasks.operations.Active(startRunOperation) || r.tasks.operations.Active(answerRunOperation)
+}
 
 func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 

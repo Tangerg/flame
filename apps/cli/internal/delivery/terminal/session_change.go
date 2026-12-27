@@ -161,8 +161,7 @@ func (r *runs) detachBlocker() error {
 	if !r.observing() {
 		return nil
 	}
-	deciding := r.session.waiting() && r.sending()
-	if !r.session.busy() || deciding || r.session.runID() == "" ||
+	if r.sending() || r.session.runID() == "" ||
 		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
 		return errors.New("wait for the current run action to finish")
 	}

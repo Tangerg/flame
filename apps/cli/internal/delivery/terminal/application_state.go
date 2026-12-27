@@ -23,7 +23,7 @@ func (s *sessionState) busy() bool {
 }
 
 func (s *sessionState) waiting() bool {
-	run, _ := s.ActiveRun()
+	run, _ := s.currentRun()
 	return run.Status == protocol.RunStatusWaiting
 }
 
@@ -51,12 +51,12 @@ func (s *sessionState) outcome() conversation.Outcome {
 }
 
 func (s *sessionState) steerCondition() string {
-	run, _ := s.ActiveRun()
+	run, _ := s.currentRun()
 	return run.Actions.Steer.Condition
 }
 
 func (s *sessionState) cancelCondition() string {
-	run, _ := s.ActiveRun()
+	run, _ := s.currentRun()
 	return run.Actions.Cancel.Condition
 }
 
