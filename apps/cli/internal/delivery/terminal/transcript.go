@@ -199,7 +199,9 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	t.endOffset = window.Content.EndRow() - window.BodyFrom - height
 	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
-		drawScrollThumb(frame.View.Sub(grid.Area(columns-1, 0, 1, height)), t.theme,
+		theme := t.theme
+		theme.Glyphs.ScrollThumb = theme.Glyphs.ScrollTrack
+		drawScrollThumb(frame.View.Sub(grid.Area(columns-1, 0, 1, height)), theme,
 			window.Content.Height(), window.BodyFrom-window.Content.StartRow())
 	}
 	t.paintSelectionMarker(window)

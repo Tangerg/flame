@@ -237,7 +237,9 @@ never go out by themselves.
   before opening that entry independently of the transcript cursor.
   The transcript reports how many rows extend past the viewport or
   remain empty in the current frame. The composer uses the overflow
-  for the distance back to the end. With room to spare, the shell places
+  for the distance back to the end. While earlier text is in view, the
+  status row identifies the latest Run and omits its duration and cost
+  until the end is visible. With room to spare, the shell places
   the completed status row under the reply using the same geometry for
   display and pointer input. This keeps the transcript viewport stable.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses

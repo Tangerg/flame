@@ -1126,7 +1126,21 @@ func TestInteractiveWideMarginsScrollTheCurrentDocument(t *testing.T) {
 	clickTerminalLabel(t, session, reading, "below")
 	waitForVisibleTerminalText(t, session, "Inspecting", "ctrl+c stop")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "Inspecting the changes", "complete")
+	end := waitForVisibleTerminalText(t, session, "Inspecting the changes", "completed", "$0.")
+	writeTerminalInput(t, session, "\x1b[<64;4;8M")
+	history := waitForVisibleTerminalText(t, session, "below", "ctrl+end", "Latest run completed")
+	if strings.Contains(strings.Join(history.Rows(), "\n"), "$0.") {
+		t.Fatal("the latest cost appeared against earlier text")
+	}
+	clickTerminalLabel(t, session, end, "$0.")
+	writeTerminalInput(t, session, "check later")
+	reading = waitForVisibleTerminalText(t, session, "check later", "below", "Latest run completed")
+	clickTerminalLabel(t, session, reading, "below")
+	end = waitForVisibleTerminalText(t, session, "check later", "Inspecting the changes", "completed", "$0.")
+	clickTerminalLabel(t, session, end, "$0.")
+	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "check later", "Inspecting the changes", "$0.")
 	quitInteractiveSession(t, session)
 }
 

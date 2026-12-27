@@ -654,7 +654,10 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		}
 	case atEnd && (s.outcome().Unanswered() || s.phase == statusFailed):
 	default:
-		used = s.runState(width).Truncate(width, ellipsis).Draw(view, 0, 0)
+		used = s.runState(width, atEnd).Truncate(width, ellipsis).Draw(view, 0, 0)
+		if !atEnd {
+			break
+		}
 		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
 			cost = grid.Area(used+2, 0, text.Width(summary), 1)
 			view.Text(cost.Min.X, 0, summary, s.theme.Subtle)
@@ -664,11 +667,14 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 	return used, cost
 }
 
-func (s *statusView) runState(width int) text.Line {
+func (s *statusView) runState(width int, atEnd bool) text.Line {
 	outcome := s.outcome()
 	label := statusLineText(s.doing)
 	if s.phase == statusSettled {
 		label = cmp.Or(conversation.Ending(outcome.Kind), idleActivity)
+		if latest := "Latest run " + label; !atEnd && outcome.Kind != "" && statusTextColumn+text.Width(latest) <= width {
+			label = latest
+		}
 	}
 	var state text.Line
 	switch outcome.Kind {
@@ -685,6 +691,9 @@ func (s *statusView) runState(width int) text.Line {
 			return nil
 		}
 		return text.Of("  "+label, s.theme.Muted)
+	}
+	if !atEnd {
+		return state
 	}
 	run, _ := s.session.currentRun()
 	active, err := conversation.ActiveDuration(run)

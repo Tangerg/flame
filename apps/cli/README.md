@@ -472,9 +472,12 @@ once any selection, suggestion or history preview is dismissed.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 Scroll to the top to load earlier messages. The first message you were
 reading stays in place as the next page arrives. Keep scrolling up to read it.
-The line above the draft shows how many rows are below the window, or
-**latest** when space is tight. Click it or press `Ctrl+End` to
-resume following the latest output. `Tab` returns to the composer.
+When you scroll up, a thin bar on the right shows your position. The line
+above the draft shows how many rows are below the window, or **latest**
+when space is tight. The Run status still refers to the latest request.
+Click the count or press `Ctrl+End` to follow the latest output again.
+For a completed Run, the time and cost return when available and space
+permits. `Tab` returns to the composer.
 
 #### Full reader
 

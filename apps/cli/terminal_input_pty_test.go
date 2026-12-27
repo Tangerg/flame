@@ -601,7 +601,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x1fANCHOR")
 	waitForVisibleTerminalText(t, session, "Find in the conversation", "1/2", "ANCHOR first")
 	writeTerminalInput(t, session, "\r")
-	search := waitForVisibleTerminalText(t, session, "Find ANCHOR  1/2", "ANCHOR first", "shift+f3 prev", "f3 next", "completed")
+	search := waitForVisibleTerminalText(t, session, "Find ANCHOR  1/2", "ANCHOR first", "shift+f3 prev", "f3 next", "Latest run completed")
 	clickTerminalLabel(t, session, search, "f3 next")
 	waitForVisibleTerminalText(t, session, "Find ANCHOR  2/2", "ANCHOR second", "completed")
 	writeTerminalInput(t, session, "\tv")
