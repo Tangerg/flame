@@ -29,7 +29,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	"golang.org/x/sys/unix"
 )
 
@@ -64,11 +63,7 @@ func (f *callingRuntime) openSession() {
 func connectCallingModel(t *testing.T, cfg assemblyConfig, calls ...chat.ToolCall) *callingRuntime {
 	t.Helper()
 	f := &callingRuntime{calls: calls, cfg: cfg}
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(f.respond)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.cfg.modelProviders = testChatResolver(client)
+	f.cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(f.respond)}
 	f.poMCPRuntime = poMCPOpen(t, f.cfg)
 	return f
 }

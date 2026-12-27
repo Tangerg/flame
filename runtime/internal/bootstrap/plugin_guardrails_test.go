@@ -18,14 +18,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(t *testing.T) {
 	protected := "protected-guardrails-fixture-value"
 	const public = "Public fixture input."
 	var protectedCalls, publicCalls, processedCalls atomic.Int32
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			if strings.Contains(message.Text(), protected) {
 				protectedCalls.Add(1)
@@ -38,12 +37,9 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 			}
 		}
 		return completedTextResponse("public response"), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "guardrails"))
 	r.requireIdleBackend(installed.ID)

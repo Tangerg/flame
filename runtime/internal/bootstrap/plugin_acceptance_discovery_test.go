@@ -24,7 +24,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	scopemcp "github.com/Tangerg/scope/mcp"
 )
@@ -57,7 +56,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		phase     atomic.Int32
 	)
 	modelName.Store("")
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -87,12 +86,8 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 
 	fixture := poMCPOpen(t, cfg)
 	activateDeferredSkillTool(t, fixture.Instance)
@@ -265,7 +260,7 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 		firsts []*chat.Request
 		phase  atomic.Int32
 	)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) != 0 {
 			mu.Lock()
 			if len(firsts) < int(phase.Load()) {
@@ -274,12 +269,8 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 			mu.Unlock()
 		}
 		return completedTextResponse("done"), nil
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
 	reviews := runtime.createUserServer(protocol.MCPServerDraft{
@@ -331,7 +322,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 		mu       sync.Mutex
 		catalogs []string
 	)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -350,7 +341,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 			ID: "shell_approval", Name: "shell", Arguments: `{"command":"printf ok > ok.txt","description":"Write ok"}`,
 		}))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
+	})
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
 	activateDeferredSkillTool(t, first)

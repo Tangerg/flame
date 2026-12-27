@@ -18,7 +18,6 @@ import (
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *testing.T) {
@@ -26,7 +25,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	evidencePath := probeBackend(t, source, messageFault{method: "call", tool: "reviews_update_review", mode: "response"})
 	var modelCalls atomic.Int32
 	var observed atomic.Value
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("review"), nil
 		}
@@ -50,13 +49,9 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	installed := poMCPActivate(runtime, source)
 	runtime.awaitTools(installed.ID, toolCount(3))

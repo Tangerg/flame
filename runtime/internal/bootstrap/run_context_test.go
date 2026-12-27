@@ -17,7 +17,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 // contextRuntime shows what the model receives with the messages of one Session.
@@ -36,14 +35,11 @@ func openContextRuntime(t *testing.T) contextRuntime {
 func openContextRuntimeIn(t *testing.T, cfg assemblyConfig, directory string) contextRuntime {
 	t.Helper()
 	requests := make(chan *chat.Request, 4)
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		requests <- request.Clone()
 		return completedTextResponse("It is on shelf B7."), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, r.api, directory), Title: "Library",

@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusals(t *testing.T) {
@@ -24,7 +23,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	var name, failureText atomic.Value
 	name.Store("")
 	failureText.Store("")
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		target := name.Load().(string)
 		if result := toolResultNamed(request, target); result != nil {
 			if !result.IsError || len(result.Output.Content) != 1 {
@@ -57,12 +56,9 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 			return completedTextResponse("missing tools"), nil
 		}
 		return toolCallResponse(chat.ToolCall{ID: "search-web", Name: target, Arguments: `{"query":"fixture query","max_results":1}`}), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "web"))

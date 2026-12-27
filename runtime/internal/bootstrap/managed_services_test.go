@@ -15,12 +15,11 @@ import (
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T) {
 	const name = "schedules_create"
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("schedule"), nil
 		}
@@ -39,13 +38,9 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))

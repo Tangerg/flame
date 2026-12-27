@@ -3,14 +3,12 @@ package bootstrap
 import (
 	"context"
 	"io"
-	"iter"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -103,10 +101,6 @@ func (m *terminalResponseModel) Call(context.Context, *chat.Request) (*chat.Resp
 	})
 }
 
-func (m *terminalResponseModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(m.Call(ctx, request))
-}
-
 func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
@@ -166,7 +160,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	_, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	_, api, _ := openProtocolRuntime(t, chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		child, answered := delegatedChildOf(request)
 		switch {
 		case child != "":
@@ -176,7 +170,7 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 		default:
 			return toolCallResponse(chat.ToolCall{ID: "delegate_a", Name: string(builtin.DelegateTask), Arguments: `{"summary":"A","instructions":"child work A"}`}), nil
 		}
-	})})
+	}))
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "lost subtask reply",
@@ -222,11 +216,4 @@ func (p *providerFailureThenReplyModel) Call(
 	}
 	message := chat.NewAssistantMessage(chat.NewTextPart("recovered"))
 	return chat.NewResponse(&message, chat.FinishReasonStop, nil)
-}
-
-func (p *providerFailureThenReplyModel) Stream(
-	ctx context.Context,
-	request *chat.Request,
-) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(p.Call(ctx, request))
 }

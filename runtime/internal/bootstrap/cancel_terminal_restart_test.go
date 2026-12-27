@@ -29,7 +29,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			entered, finish := make(chan struct{}), make(chan struct{})
-			model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 				if len(request.Tools) == 0 {
 					return newReplyStub("terminal restart title").Call(ctx, request)
 				}
@@ -40,7 +40,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				case <-ctx.Done():
 					return nil, ctx.Err()
 				}
-			})}
+			})
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 			ctx := t.Context()
 			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})

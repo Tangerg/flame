@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"iter"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,11 +11,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -57,11 +54,7 @@ Use the current test command.
 		"REVISE: run-tests",
 		"---\nname: run-tests\ndescription: Run the project tests.\n---\nRun go test ./... with the current workspace.",
 	}}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	r.startWorkers()
@@ -143,8 +136,4 @@ func (s *skillRevisionModel) Call(_ context.Context, request *chat.Request) (*ch
 		return nil, fmt.Errorf("unexpected skill request %d", call)
 	}
 	return completedTextResponse(s.replies[call-1]), nil
-}
-
-func (s *skillRevisionModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(s.Call(ctx, request))
 }

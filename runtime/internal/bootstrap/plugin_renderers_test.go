@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
@@ -59,7 +58,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 		return "## Delivery review\n\n```a2ui render\nroot = Button(label, _, Event(\"" + id + "\", {id: \"example-review\", expectedRevision: 1, status: \"resolved\"}))\nlabel = Text(\"Resolve review\")\n```\n\nConfirm the review before resolving it."
 	}
 	const operations = "genui_operations"
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (_ *chat.Response, err error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (_ *chat.Response, err error) {
 		defer func() {
 			if err != nil {
 				t.Errorf("model request: %.700s", err)
@@ -168,13 +167,10 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 		}
 		args := fmt.Sprintf(`{"installation_id":%q,"contribution":"review-operations","method":%q}`, installation, reviewUpdateMethod)
 		return toolCallResponse(chat.ToolCall{ID: "bind-action", Name: operations, Arguments: args}), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	skills := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	r.awaitBackend(skills.ID, protocol.BackendRunning)

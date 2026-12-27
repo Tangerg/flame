@@ -34,7 +34,7 @@ func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
 	reviewStarted := make(chan struct{})
 	releaseReview := make(chan struct{})
 	targets := []string{"allowed", "ask", "ambiguous", "unavailable", "planning", "revoked"}
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			input := request.Messages[len(request.Messages)-1].Text()
 			name, arguments, ok := strings.Cut(input, "\n")
@@ -76,7 +76,7 @@ func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
 			}
 		}
 		return nil, errors.New("missing command target")
-	})}
+	})
 	_, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeAuto}); err != nil {
@@ -179,7 +179,7 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 	const sharedCallID = "call_1"
 	const shellCommand = "printf approved"
 	const editPath = "notes.txt"
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		var task string
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleTool {
@@ -201,7 +201,7 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 			)
 			return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 		}
-	})}
+	})
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	_, api, _ := openProtocolRuntime(t, model)
@@ -279,7 +279,7 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 		{call: chat.ToolCall{ID: "read_other", Name: "read", Arguments: `{"path":"other.txt"}`}},
 		{call: chat.ToolCall{ID: "other", Name: "edit", Arguments: `{"path":"other.txt","old_string":"before","new_string":"changed"}`}},
 	}}
-	_, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	_, api, _ := openProtocolRuntime(t, script)
 	ctx := t.Context()
 	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe}); err != nil {
 		t.Fatal(err)
@@ -336,7 +336,7 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	const reason = "inspect the existing file before attempting a write"
 	script := &approvalResultScript{reason: reason}
-	host, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	host, api, _ := openProtocolRuntime(t, script)
 	ctx := t.Context()
 	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
@@ -427,12 +427,11 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
 			script := &approvalResultScript{reason: test.reason}
-			model := delegateRestartModel{chat.ModelFunc(script.Call)}
 			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 			if err != nil {
 				t.Fatal(err)
 			}
-			cfg := protocolRuntimeConfig(t, stores, model)
+			cfg := protocolRuntimeConfig(t, stores, script)
 			cfg.approvalMode = approval.ModeSafe
 			host, api := buildProtocolRuntime(t, cfg, home)
 			ctx := t.Context()
@@ -522,7 +521,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			if err := host.Close(); err != nil {
 				t.Fatal(err)
 			}
-			restoredConfig := protocolRuntimeConfig(t, openProtocolStores(t), model)
+			restoredConfig := protocolRuntimeConfig(t, openProtocolStores(t), script)
 			restoredConfig.approvalMode = cfg.approvalMode
 			_, api = buildProtocolRuntime(t, restoredConfig, home)
 			requireRestoredSession(t, ctx, api, *snapshot)
@@ -544,7 +543,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 	const original = "printf original > original.txt"
 	const approved = "printf approved > approved.txt # literal [*?"
 	var calls atomic.Int32
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, _ *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, _ *chat.Request) (*chat.Response, error) {
 		message := chat.NewAssistantMessage(chat.NewTextPart("Approved command completed."))
 		finish := chat.FinishReasonStop
 		if calls.Add(1) == 1 {
@@ -560,7 +559,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 			Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 		})
-	})}
+	})
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{

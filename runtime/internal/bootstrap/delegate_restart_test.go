@@ -4,14 +4,12 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"fmt"
-	"iter"
 	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -55,9 +53,9 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 		expectedResults[index] = call.ID
 		parts[index] = chat.NewToolCallPart(call)
 	}
-	model := delegateRestartModel{chat.ModelFunc(siblingRestartScript{
+	model := siblingRestartScript{
 		delegations: parts, expectedResults: expectedResults, releaseA: releaseA, calls: &calls,
-	}.Call)}
+	}
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -274,18 +272,10 @@ func (s siblingRestartScript) reply(ctx context.Context, seen siblingTranscript)
 	}
 }
 
-// reportCompletedChildren forwards a run stream and reports each child run of
-// root whose segment finishes completed.
-type delegateRestartModel struct{ chat.Model }
-
-func (m delegateRestartModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(m.Call(ctx, request))
-}
-
 func waitingSiblingModel() chat.Model {
 	first := chat.ToolCall{ID: "delegate_a", Name: "delegate_task", Arguments: `{"summary":"A","instructions":"waiting sibling A"}`}
 	second := chat.ToolCall{ID: "delegate_b", Name: "delegate_task", Arguments: `{"summary":"B","instructions":"waiting sibling B"}`}
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		var hasResult, childA, childB bool
 		for _, message := range request.Messages {
 			hasResult = hasResult || message.Role == chat.RoleTool
@@ -317,8 +307,7 @@ func waitingSiblingModel() chat.Model {
 		return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 			Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 		})
-	})}
-	return model
+	})
 }
 
 func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {

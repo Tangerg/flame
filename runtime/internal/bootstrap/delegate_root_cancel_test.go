@@ -17,7 +17,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	childEntered := make(chan string, 2)
-	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered}.Call)}
+	model := cancelTreeScript{childEntered: childEntered}
 
 	ctx := t.Context()
 	_, api, _ := openProtocolRuntime(t, model)
@@ -119,7 +119,7 @@ func TestCancelingOneChildMidReplyLeavesItsParentRunning(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	childEntered, answer := make(chan string, 2), make(chan struct{})
-	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered, answer: answer}.Call)}
+	model := cancelTreeScript{childEntered: childEntered, answer: answer}
 
 	ctx := t.Context()
 	_, api, _ := openProtocolRuntime(t, model)
@@ -169,7 +169,7 @@ func TestCancelingBothChildrenAtOnceLeavesTheirParentRunning(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	childEntered := make(chan string, 2)
 	ctx := t.Context()
-	host, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered}.Call)})
+	host, api, _ := openProtocolRuntime(t, cancelTreeScript{childEntered: childEntered})
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel both children",
 	}})

@@ -19,7 +19,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace string, contract *plugincontract.Capability) *installedFixture {
@@ -91,12 +90,8 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			trace := httptest.NewServer(source)
 			defer trace.Close()
 			cfg := testRuntimeConfig(t)
-			model := delegateRestartModel{chat.ModelFunc(reviewProposalScript)}
-			client, err := chatclient.New(model)
-			if err != nil {
-				t.Fatal(err)
-			}
-			cfg.modelProviders = testChatResolver(client)
+			model := chat.ModelFunc(reviewProposalScript)
+			cfg.modelProviders = scriptedProviders{model: model}
 			r := poMCPOpen(t, cfg)
 			defer func() { r.close() }()
 			reviews := poMCPActivate(r, reviewsSource)

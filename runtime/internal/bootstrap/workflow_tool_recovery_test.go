@@ -17,12 +17,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	coretool "github.com/Tangerg/scope/core/tool"
 )
 
 func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Approval scope"), nil
 		}
@@ -49,12 +48,9 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 			t.Errorf("request for changes lost the user's intent: %+v", review.Output)
 		}
 		return toolCallResponse(chat.ToolCall{ID: "second-review", Name: string(builtin.ExitPlanMode), Arguments: `{"revision":1}`}), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "approval-plan", planworkflow.Reference, "plan-workflow")
 	ctx := t.Context()
@@ -159,7 +155,7 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 
 func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 	const freshInput = "Start a new Run with the selected Plan workflow."
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Workflow tools"), nil
 		}
@@ -189,12 +185,9 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 			ID: "ask-before-plan-selection", Name: string(builtin.AskUser),
 			Arguments: `{"questions":[{"question":"May the original Run continue?"}]}`,
 		}), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	ctx := t.Context()
 	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original workflow tools"}})

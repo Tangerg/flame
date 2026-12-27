@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/scope/core/chatclient"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
@@ -16,12 +15,8 @@ func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 	observeSpans(t, observer)
 
 	model := newLifecycleModel()
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))

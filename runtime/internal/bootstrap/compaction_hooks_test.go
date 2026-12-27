@@ -21,7 +21,7 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	released := make(chan struct{})
 	release := sync.OnceFunc(func() { close(released) })
 	var first sync.Once
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if !isCompactionRequest(request) {
 			first.Do(func() {
 				close(opening)
@@ -40,7 +40,7 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 			}
 		}
 		return response, err
-	})}
+	})
 	stores, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
 	api := runtime.api
 	activateHookProvider(t, api)

@@ -12,7 +12,7 @@ import (
 )
 
 func nestedQuestionModel() chat.Model {
-	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		child, answered := delegatedChildOf(request)
 		if answered {
 			return completedTextResponse("finished"), nil
@@ -27,7 +27,7 @@ func nestedQuestionModel() chat.Model {
 		default:
 			return toolCallResponse(chat.ToolCall{ID: "branch", Name: string(builtin.DelegateTask), Arguments: `{"summary":"A","instructions":"child work A"}`}), nil
 		}
-	})}
+	})
 }
 
 func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {

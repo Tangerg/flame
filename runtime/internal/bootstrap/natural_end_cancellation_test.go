@@ -40,7 +40,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	entered, finish := make(chan struct{}), make(chan struct{})
 	reply := newReplyStub(rootCompletionReply)
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		close(entered)
 		select {
 		case <-finish:
@@ -48,7 +48,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-	})}
+	})
 	host, api, _ := openProtocolRuntime(t, model)
 	defer releaseCommit()
 	ctx := t.Context()

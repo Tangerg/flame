@@ -20,7 +20,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	workspace := t.TempDir()
 	originalCall, replacementCall := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Goal history"), nil
 		}
@@ -37,7 +37,7 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 		return chat.NewResponse(&message, chat.FinishReasonStop, &chat.ResponseMetadata{
 			Model: "claude-test", Usage: &chat.Usage{InputTokens: 10 * int64(attempt), OutputTokens: 1},
 		})
-	})}
+	})
 	host, api, _ := openProtocolRuntime(t, model)
 	runtime := &poMCPRuntime{t: t, Instance: host, api: api}
 	author := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))

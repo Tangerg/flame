@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 // Two Projects that share one repository must not share what the agent learns or
@@ -33,13 +32,8 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 		recallTask      = "retrieve the vendor shortlist"
 	)
 	script := &projectMemoryScript{observations: make(map[string]memoryObservation)}
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: script}
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	defer r.close()

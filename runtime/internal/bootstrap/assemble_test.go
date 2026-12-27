@@ -19,8 +19,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
-
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func testRuntimeConfig(t *testing.T) assemblyConfig {
@@ -30,11 +28,6 @@ func testRuntimeConfig(t *testing.T) assemblyConfig {
 
 func testRuntimeConfigAt(t *testing.T, dataDirectory, runnerDirectory string) assemblyConfig {
 	t.Helper()
-
-	client, err := chatclient.New(newReplyStub("ok"))
-	if err != nil {
-		t.Fatalf("chat client: %v", err)
-	}
 
 	workspace := t.TempDir()
 	stores := openTestStores(t, dataDirectory)
@@ -49,7 +42,7 @@ func testRuntimeConfigAt(t *testing.T, dataDirectory, runnerDirectory string) as
 		environment:      os.Environ(),
 		userHome:         t.TempDir(), defaultWorkspacePath: workspace,
 		skillsUserDir:  t.TempDir(),
-		modelProviders: testChatResolver(client),
+		modelProviders: scriptedProviders{model: newReplyStub("ok")},
 		buildID:        "sha256:0000000000000000000000000000000000000000000000000000000000000000",
 	}
 }

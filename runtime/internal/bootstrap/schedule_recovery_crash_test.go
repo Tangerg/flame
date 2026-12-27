@@ -31,7 +31,7 @@ import (
 const scheduleCrashKey = "test-command-schedule-crash-start"
 
 func scheduleCrashModel(t *testing.T, home string) chat.Model {
-	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		const name = "schedules_create"
 		for _, message := range request.Messages {
 			for _, part := range message.Parts {
@@ -57,7 +57,7 @@ func scheduleCrashModel(t *testing.T, home string) chat.Model {
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
+	})
 }
 
 func TestScheduleRecoveryCrashHelper(t *testing.T) {

@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -37,7 +36,7 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 	}, create)
 	transport := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return remote }, nil))
 	t.Cleanup(transport.Close)
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -57,12 +56,9 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		return toolCallResponse(chat.ToolCall{
 			ID: "discover-note", Name: string(builtin.SearchTools), Arguments: `{"query":"+journal entry","limit":2}`,
 		}), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)

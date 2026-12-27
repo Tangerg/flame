@@ -34,7 +34,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	scopemcp "github.com/Tangerg/scope/mcp"
 )
@@ -467,19 +466,15 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 	cfg := testRuntimeConfig(t)
 	var mu sync.Mutex
 	var catalog string
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if len(request.Tools) != 0 {
 			catalog, _ = poDeferredCatalog(t, request)
 		}
 		return completedTextResponse("done"), nil
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	source := poMCPPackage(t, backendPackage(t, echoBackend(t, "reviews_record", "reviews_summarize")))
 	authorPluginPackage(t, source)
 	runtime := poMCPOpen(t, cfg)
@@ -525,11 +520,7 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	const proof = "installed-tool-still-executes"
 	script := &independentToolScript{proof: proof}
 	script.target.Store("")
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(script.Call)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: script}
 	cfg.approvalMode = approval.ModeYolo
 
 	source := poMCPPackage(t, backendPackage(t, echoBackend(t, "reviews_record")))

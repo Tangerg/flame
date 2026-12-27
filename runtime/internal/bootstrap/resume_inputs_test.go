@@ -30,11 +30,11 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	releaseChild := make(chan struct{})
 	dispatched := make(chan struct{}, 1)
 	releaseDispatch := make(chan struct{})
-	model := delegateRestartModel{chat.ModelFunc(queuedInputsScript{
+	model := queuedInputsScript{
 		task: task, questions: questions, expectedInputs: expectedInputs,
 		childEntered: childEntered, releaseChild: releaseChild,
 		dispatched: dispatched, releaseDispatch: releaseDispatch,
-	}.Call)}
+	}
 	ctx := t.Context()
 	open := func() (*Instance, *protocolFixture) {
 		stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})

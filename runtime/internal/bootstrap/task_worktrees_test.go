@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func taskWorktreeTestRepository(t *testing.T) (string, func(...string) string) {
@@ -119,7 +118,7 @@ exec %q "$@"
 		t.Fatal(err)
 	}
 	cfg.distribution.WorkspaceGit.Executable = adapter
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Worktree verification"), nil
 		}
@@ -131,12 +130,8 @@ exec %q "$@"
 			}
 		}
 		return toolCallResponse(chat.ToolCall{ID: "verify-worktree", Name: "ask_user", Arguments: `{"questions":[{"question":"Continue the verification in this task workspace?"}]}`}), nil
-	})}
-	chatClient, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(chatClient)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	create := func(key, setup string) *protocol.TaskTree {
 		t.Helper()

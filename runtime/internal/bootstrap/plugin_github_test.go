@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *testing.T) {
@@ -25,14 +24,9 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	script.name.Store("")
 	script.arguments.Store("")
 	script.refusalText.Store("")
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: script}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
 	for _, input := range []protocol.PluginInput{

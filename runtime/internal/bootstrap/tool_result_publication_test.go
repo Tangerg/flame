@@ -51,7 +51,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	var detachedBody atomic.Bool
 	watchDetachedToolBodies(stores, probe, &sessionID, &detachedBody)
 	var paging offloadedResultPaging
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		call := chat.ToolCall{ID: "read_original", Name: string(builtin.Read), Arguments: `{"path":"large.txt"}`}
 		for _, message := range slices.Backward(request.Messages) {
 			for _, part := range slices.Backward(message.Parts) {
@@ -98,7 +98,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil
-	})}
+	})
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.toolResultOffloadThreshold = new(512)
 	host := poMCPOpen(t, cfg)

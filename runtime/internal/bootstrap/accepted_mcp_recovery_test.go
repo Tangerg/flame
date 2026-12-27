@@ -324,7 +324,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 }
 
 func holdUnrelatedModelCall(model chat.Model, started chan<- struct{}) chat.Model {
-	return delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleUser && message.Text() == unrelatedRecoveryProbePrompt {
 				close(started)
@@ -333,7 +333,7 @@ func holdUnrelatedModelCall(model chat.Model, started chan<- struct{}) chat.Mode
 			}
 		}
 		return model.Call(ctx, request)
-	})}
+	})
 }
 
 func startUnrelatedRecoveryProbe(t *testing.T, api *protocolFixture, home, probe string, started <-chan struct{}) {
@@ -363,7 +363,7 @@ func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
 	entered := make(chan struct{})
 	enter := sync.OnceFunc(func() { close(entered) })
 	release := make(chan struct{})
-	waiting := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	waiting := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if slices.ContainsFunc(request.Messages, func(message chat.Message) bool { return message.Role == chat.RoleTool }) {
 			enter()
 			select {
@@ -373,7 +373,7 @@ func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
 			}
 		}
 		return model.Call(ctx, request)
-	})}
+	})
 	return waiting, entered, sync.OnceFunc(func() { close(release) })
 }
 

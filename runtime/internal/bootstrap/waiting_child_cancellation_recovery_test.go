@@ -37,7 +37,7 @@ type waitingChildCancellationMarker struct {
 }
 
 func singleWaitingChildModel(continued chan<- struct{}, finish <-chan struct{}) chat.Model {
-	return delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		var gotResult, child bool
 		for _, message := range request.Messages {
 			gotResult = gotResult || message.Role == chat.RoleTool
@@ -70,7 +70,7 @@ func singleWaitingChildModel(continued chan<- struct{}, finish <-chan struct{}) 
 		return chat.NewResponse(&message, reason, &chat.ResponseMetadata{
 			Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 		})
-	})}
+	})
 }
 
 func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {

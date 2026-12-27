@@ -113,7 +113,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	var mu sync.Mutex
 	var seen []string
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -132,7 +132,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 			mu.Unlock()
 		}
 		return completedTextResponse("done"), nil
-	})}
+	})
 	const payload = "Deck d1 revision r12, slide s4, element 7."
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)

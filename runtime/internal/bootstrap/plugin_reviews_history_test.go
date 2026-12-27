@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func reviewRuntimePackage(t *testing.T, fixture string) string {
@@ -122,7 +121,7 @@ func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
 func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *installedFixture) {
 	t.Helper()
 	const toolName = "reviews_update_review"
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 || toolResultNamed(request, toolName) != nil {
 			return completedTextResponse("observed the business refusal"), nil
 		}
@@ -133,13 +132,10 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *inst
 			}
 		}
 		return nil, errors.New("missing review update input")
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	installed := poMCPActivate(runtime, source)
 	runtime.awaitTools(installed.ID, toolCount(3))

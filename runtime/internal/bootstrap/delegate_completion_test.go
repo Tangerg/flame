@@ -20,7 +20,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	var calls atomic.Int32
-	model := delegateRestartModel{chat.ModelFunc(completeAllDelegatesScript{calls: &calls}.Call)}
+	model := completeAllDelegatesScript{calls: &calls}
 	ctx := t.Context()
 	options := protocol.CommandOptions{}
 	host, api, _ := openProtocolRuntime(t, model)

@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestFilewatchInstalledIngressReconcilesLostOpeningAcrossDisableAndRestart(t *testing.T) {
@@ -34,7 +33,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	input.Store("")
 	firstModelCall := make(chan struct{})
 	releaseFirst := make(chan struct{})
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		first := calls.Add(1) == 1
 		encoded, err := json.Marshal(request.Messages)
 		if err != nil {
@@ -50,11 +49,8 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			}
 		}
 		return completedTextResponse("observed source inspected"), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	fault := newLostOpeningFault()
 	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))

@@ -15,12 +15,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleTool || message.Role == chat.RoleUser && strings.Contains(message.Text(), "inspect child") {
 				return completedTextResponse("Observed response"), nil
@@ -28,12 +27,8 @@ func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: "delegate_inspection", Name: "delegate_task", Arguments: `{"summary":"Inspection","instructions":"inspect child"}`}))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test"})
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "trajectory"))
 	if !slices.ContainsFunc(installed.Details.Components, func(c protocol.PluginClientComponent) bool {
@@ -119,15 +114,11 @@ func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 
 func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		message := chat.NewAssistantMessage(chat.NewTextPart("Recorded zero usage"))
 		return chat.NewResponse(&message, chat.FinishReasonStop, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{}})
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "usage"))
 	read := protocol.UsageReportRequest{}

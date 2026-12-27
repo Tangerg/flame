@@ -19,10 +19,9 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	childEntered := make(chan struct{}, 1)
 	releaseChild := make(chan struct{})
 	script := &steerDelegationScript{childEntered: childEntered, releaseChild: releaseChild}
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 
 	ctx := t.Context()
-	host, api, _ := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, script)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "steer mid delegation",
 	}})

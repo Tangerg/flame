@@ -20,7 +20,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/fsnotify/fsnotify"
 	"golang.org/x/sys/unix"
@@ -33,7 +32,7 @@ func TestRunScriptReadsOnlyThroughRunAdmission(t *testing.T) {
 const reads = await Promise.allSettled(["alpha.txt", "beta.txt"].map((path) => tools.read({ path })));
 return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim().split(" ").length : read.reason.status);`
 	var turns []string
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -64,7 +63,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil
-	})}
+	})
 	_, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	api := runtime.api
@@ -139,7 +138,7 @@ func TestRunScriptCallsInstalledReadsAfterOneApproval(t *testing.T) {
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: id, Name: string(builtin.RunScript), Arguments: string(arguments)}))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	}
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -166,14 +165,10 @@ try { await tools[%[1]s]({ repository: "../private", number: 42 }); } catch (err
 return { declared: Object.keys(tools), issue, required: describeTool(%[1]s).inputSchema.required };`, name), names[0])
 		}
 		return scriptCall("write", "Open issue", "return 1;", names[1])
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeBalanced
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
@@ -201,7 +196,7 @@ return { declared: Object.keys(tools), issue, required: describeTool(%[1]s).inpu
 }
 
 func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) {
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if !slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool { return tool.Name == string(builtin.RunScript) }) {
 			return completedTextResponse("Script engine unavailable"), nil
 		}
@@ -210,14 +205,10 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 			Arguments: `{"summary":"Read one file","script":"return await tools.read({ path: 'file.txt' });","tools":["read"]}`,
 		}))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	workspace := cfg.defaultWorkspacePath
 	pipePath := filepath.Join(workspace, "hold-read")
 	if err := unix.Mkfifo(pipePath, 0600); err != nil {

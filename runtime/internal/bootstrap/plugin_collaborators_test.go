@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 // A plugin works with the collaborators that are enabled now. Nobody has to
@@ -99,7 +98,7 @@ func TestInstalledReviewsFollowTheirEnabledAnalyzers(t *testing.T) {
 // passages to every message. Switching either of them neither stops a
 // conversation nor loses one that waits for an answer.
 func TestConversationsContinueWhileThePluginsBehindThemChange(t *testing.T) {
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		var asks, answered bool
 		for _, message := range request.Messages {
 			asks = asks || message.Role == chat.RoleUser && strings.HasPrefix(message.Text(), "Ask")
@@ -109,12 +108,9 @@ func TestConversationsContinueWhileThePluginsBehindThemChange(t *testing.T) {
 			return toolCallResponse(chat.ToolCall{ID: "question", Name: "ask_user", Arguments: `{"questions":[{"question":"Which shelf?"}]}`}), nil
 		}
 		return completedTextResponse("done"), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	deliverables := r.activate(filepath.Join(firstPartyPackages, "deliverables"), "deliverables")
 	knowledge := r.activate(filepath.Join(firstPartyPackages, "knowledgebase"), "knowledgebase")

@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 // A skill learned from three complex Runs waits for the user's approval. A fork
@@ -24,7 +23,7 @@ import (
 func TestLearnedSkillWaitsForItsApproval(t *testing.T) {
 	const task = "Read the fixture eight times and finish."
 	var miningCalls atomic.Int32
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			if strings.HasPrefix(request.Messages[0].Text(), "Decide whether an agent conversation shows a reusable skill") {
 				miningCalls.Add(1)
@@ -51,12 +50,9 @@ func TestLearnedSkillWaitsForItsApproval(t *testing.T) {
 		}
 		message := chat.NewAssistantMessage(parts...)
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
 	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("read-only fixture"), 0600); err != nil {
 		t.Fatal(err)
