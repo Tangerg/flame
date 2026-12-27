@@ -227,6 +227,7 @@ const DisplaySurface = memo(function DisplaySurface({
         ? "block.wait"
         : undefined;
   const [controller, setController] = useState<InteractionController>();
+  const [activeButton, setActiveButton] = useState<string>();
   useLayoutEffect(() => {
     if (!operations || surface.disposed || context.signal.aborted) {
       setController(undefined);
@@ -249,7 +250,9 @@ const DisplaySurface = memo(function DisplaySurface({
         overflowWrap: "anywhere",
       }}
     >
-      {controller && <InteractionFeedback controller={controller} t={t} />}
+      {controller && !activeButton && (
+        <InteractionFeedback controller={controller} t={t} />
+      )}
       <div
         inert={!closed}
         aria-busy={!closed}
@@ -266,6 +269,8 @@ const DisplaySurface = memo(function DisplaySurface({
         <CatalogDisplay
           value={{
             controller,
+            activeButton,
+            setActiveButton,
             preview: !closed,
             playback,
             setPlayback,

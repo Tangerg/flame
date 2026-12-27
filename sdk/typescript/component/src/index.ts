@@ -287,6 +287,10 @@ export type InteractionSubmission =
       recover(): Promise<InteractionSubmission>;
     };
 
+export type InteractionResolution =
+  | { readonly status: "accepted" | "retired" }
+  | { readonly status: "failed"; readonly error: unknown };
+
 export interface CapturedInteraction {
   readonly source: Readonly<{
     runId: string;
@@ -298,7 +302,7 @@ export interface CapturedInteraction {
     | { readonly status: "observing" }
     | Extract<InteractionSubmission, { status: "unknown" }>
     | undefined;
-  subscribe(listener: () => void): () => void;
+  subscribe(listener: (resolution?: InteractionResolution) => void): () => void;
   submit(input: InteractionInput): Promise<InteractionSubmission>;
 }
 

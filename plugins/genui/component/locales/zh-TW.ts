@@ -20,6 +20,7 @@ export const zhTW: Record<string, string> = {
   "interaction.received": "已收到查詢結果。",
   "interaction.completed": "已收到命令結果。",
   "interaction.sent": "訊息已傳送至目前的對話。",
+  "interaction.awaitingMessage": "尚未確認訊息是否已送達。",
   "interaction.unavailable": "原操作無法使用，已停用外部操作。",
   "interaction.contribution": "貢獻項目 ID",
   "interaction.release": "發行套件摘要",

@@ -43,9 +43,9 @@ export function confirmationIssue(
   return (conflict || !same) && t("common.confirmChanged");
 }
 
-function resultMessage(error: unknown, t: Translate) {
+function resultMessage(error: unknown, t: Translate, unconfirmed?: string) {
   if (!(error instanceof MutationLookupError))
-    return t("common.commandUnknown");
+    return unconfirmed ?? t("common.commandUnknown");
   const record = error.evidence;
   if (!record) return t("common.checkFailed");
   if (record.state === "absent") return t("common.resultMissing");
@@ -66,12 +66,13 @@ function resultMessage(error: unknown, t: Translate) {
 export function ResultCheck({
   error,
   title,
+  unconfirmed,
   checking,
   check,
   t,
   finalFocus,
-}: Check & Labels & { title?: string }) {
-  const message = resultMessage(error, t);
+}: Check & Labels & { title?: string; unconfirmed?: string }) {
+  const message = resultMessage(error, t, unconfirmed);
   const reason =
     error instanceof MutationLookupError && !error.evidence
       ? error.cause

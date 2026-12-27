@@ -254,7 +254,8 @@ while `unanswered`. Pass `explain` for a plugin's refusal codes. Use
 `ResultCheck` alone when refusals are already shown on fields. Give it the
 original error and a `check` that looks up the original command. A missing
 reply leaves the outcome open. A check can report a pending or expired
-result, or a failure of the lookup itself.
+result, or a failure of the lookup itself. Set `unconfirmed` to name
+what the user is waiting for when the receipt has no further details.
 
 For a destructive action, capture the version with the record when opening
 the dialog and send only that version. Pass `confirmationIssue(t, original,
@@ -295,7 +296,10 @@ refusal can invalidate the confirmation before the updated list arrives.
   Item. An `accepted` submission identifies the new input. For `unknown`,
   keep the key and call `recover()` on the original submission. Subscribe
   with `interaction.subscribe` and read `interaction.pending()` on mount
-  and changes. While observing, wait for the receipt. After remounting
+  and changes. A background answer to an unknown receipt also passes its
+  resolution to the listener. Only `accepted` confirms delivery. For an
+  explicit check, use the result of `recover()`. While observing, wait for
+  the receipt. After remounting
   the same assistant block in the same Runtime, use the current mount's
   pending handle to recover an unknown receipt. A retired mount cannot
   submit or recover. Never submit a second input for an unknown receipt.

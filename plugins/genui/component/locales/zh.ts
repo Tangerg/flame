@@ -20,6 +20,7 @@ export const zh: Record<string, string> = {
   "interaction.received": "已收到查询结果。",
   "interaction.completed": "已收到命令结果。",
   "interaction.sent": "消息已发送到当前会话。",
+  "interaction.awaitingMessage": "还不能确认消息是否已送达。",
   "interaction.unavailable": "原操作不可用，已停用外部操作。",
   "interaction.contribution": "贡献项 ID",
   "interaction.release": "发布包摘要",

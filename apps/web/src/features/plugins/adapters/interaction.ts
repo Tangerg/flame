@@ -2,6 +2,7 @@ import type { DraftPart } from "@/features/agent/public/contentBlock";
 import {
   type CapturedInteraction,
   type ComponentContext,
+  type InteractionResolution,
   type InteractionSubmission,
   type InteractionInput,
 } from "@flame/component-sdk";
@@ -29,9 +30,9 @@ const IDLE_INTERACTION: IdleInteraction = { type: "idle" };
 class InputReceipt extends EventTarget {
   state: InteractionState = IDLE_INTERACTION;
 
-  publish(state: InteractionState) {
+  publish(state: InteractionState, resolution?: InteractionResolution) {
     this.state = state;
-    this.dispatchEvent(new Event("change"));
+    this.dispatchEvent(new CustomEvent("change", { detail: resolution }));
   }
 }
 
@@ -99,10 +100,13 @@ export function captureInteraction(
     if (result.status === "unknown") {
       const awaiting: AwaitingInteraction = { type: "awaiting", command: result };
       receipt.publish(awaiting);
-      const settled = () => {
-        if (receipt.state === awaiting) receipt.publish(IDLE_INTERACTION);
+      const settled = (resolution: InteractionResolution) => {
+        if (receipt.state === awaiting) receipt.publish(IDLE_INTERACTION, resolution);
       };
-      void result.answered.then(settled, settled);
+      void result.answered.then(
+        ({ status }) => settled({ status }),
+        (error: unknown) => settled({ status: "failed", error }),
+      );
       return unknown(result);
     }
     receipt.publish(IDLE_INTERACTION);
@@ -117,9 +121,10 @@ export function captureInteraction(
       if (state.type === "observing") return { status: "observing" as const };
       if (state.type === "awaiting") return unknown(state.command);
     },
-    subscribe(listener: () => void) {
+    subscribe(listener: (resolution?: InteractionResolution) => void) {
       signal.throwIfAborted();
-      const notify = () => listener();
+      const notify = (event: Event) =>
+        listener(event instanceof CustomEvent ? (event.detail ?? undefined) : undefined);
       receipt.addEventListener("change", notify, { signal });
       return () => receipt.removeEventListener("change", notify);
     },

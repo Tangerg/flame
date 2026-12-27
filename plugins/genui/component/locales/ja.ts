@@ -23,6 +23,8 @@ export const ja: Record<string, string> = {
   "interaction.received": "照会結果を受信しました。",
   "interaction.completed": "コマンドの結果を受信しました。",
   "interaction.sent": "この会話にメッセージを送信しました。",
+  "interaction.awaitingMessage":
+    "メッセージが届いたかどうか、まだ確認できていません。",
   "interaction.unavailable":
     "記録された操作を利用できないため、外部操作は無効です。",
   "interaction.contribution": "コントリビューション ID",

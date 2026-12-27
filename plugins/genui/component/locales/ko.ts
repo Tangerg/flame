@@ -23,6 +23,8 @@ export const ko: Record<string, string> = {
   "interaction.received": "조회 결과를 받았습니다.",
   "interaction.completed": "명령 결과를 받았습니다.",
   "interaction.sent": "이 대화에 메시지를 보냈습니다.",
+  "interaction.awaitingMessage":
+    "메시지가 전달됐는지 아직 확인되지 않았습니다.",
   "interaction.unavailable":
     "기록된 작업을 사용할 수 없어 외부 작업이 비활성화되었습니다.",
   "interaction.contribution": "기여 항목 ID",

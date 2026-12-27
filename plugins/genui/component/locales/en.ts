@@ -25,6 +25,7 @@ export const en: Record<string, string> = {
   "interaction.received": "Query results received.",
   "interaction.completed": "Command result received.",
   "interaction.sent": "Message sent to this conversation.",
+  "interaction.awaitingMessage": "Message delivery is unconfirmed.",
   "interaction.unavailable":
     "The recorded operation is unavailable. External actions are disabled.",
   "interaction.contribution": "Contribution ID",

@@ -147,6 +147,12 @@ command subscription. Rendering and replay never invoke actions.
   submission through its original receipt. The Host observes pending
   Agent input for the lifetime of that transcript block and Runtime.
   A remounted controller uses its fresh capture for explicit recovery.
+  Results appear beside the button that was used. Tab reaches the check
+  while delivery is unconfirmed. If that button leaves the interface,
+  the block itself offers the check. Editing a field changes only the
+  draft, including while the check is running. When a receipt arrives
+  under the focused check, focus stays on the result so the next Enter
+  cannot submit the form again.
 - For installed actions the model discovers `genui_operations`. An optional
   case-insensitive `query` filters plugin names, contribution IDs and method
   names before pagination. The model selects a listed method by installation,

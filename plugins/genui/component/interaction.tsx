@@ -1,22 +1,36 @@
-import { useSyncExternalStore } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
-import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
+import {
+  codeLabels,
+  failureText,
+  ResultCheck,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   CodeBlock,
   ConfirmDialog,
   DialogPresence,
   Disclosure,
   Facts,
+  handoffFocus,
   Notice,
   RecordBody,
+  RecordGroup,
 } from "@flame/ui";
 import type { InteractionController } from "./interactionController";
 
 export function InteractionFeedback({
   controller,
+  trigger,
   t,
 }: {
   controller: InteractionController;
+  trigger?: RefObject<HTMLButtonElement | null>;
   t: Translate;
 }) {
   const view = useSyncExternalStore(
@@ -24,36 +38,55 @@ export function InteractionFeedback({
     controller.snapshot,
     controller.snapshot,
   );
+  const result = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const button = trigger?.current;
+    if (!button?.matches(":focus")) return;
+    if (
+      view.status === "sent" ||
+      view.status === "completed" ||
+      view.status === "retired"
+    )
+      handoffFocus(button, result.current);
+    result.current?.scrollIntoView({ block: "nearest" });
+  }, [trigger, view.status]);
   return (
     <>
-      {(view.status === "running" ||
-        view.status === "unavailable" ||
-        view.status === "received" ||
-        view.status === "completed" ||
-        view.status === "sent") && (
-        <p role="status" aria-live="polite">
-          {t(`interaction.${view.status}`)}
-        </p>
+      {view.status !== "idle" && view.status !== "review" && (
+        <RecordGroup
+          ref={result}
+          tabIndex={-1}
+          style={{ minWidth: 0, maxWidth: "100%" }}
+        >
+          {view.status === "failed" ? (
+            <Notice status="danger">
+              {failureText(view.error, t, t("interaction.failed"))}
+            </Notice>
+          ) : view.status === "retired" ? (
+            <Notice status="warning">{t("common.resultExpired")}</Notice>
+          ) : view.status === "unknown" || view.status === "checking" ? (
+            (view.status === "checking"
+              ? [view.recovery]
+              : view.recoveries
+            ).map(({ key, label, error }) => (
+              <ResultCheck
+                key={key}
+                t={t}
+                title={label}
+                unconfirmed={
+                  label ? undefined : t("interaction.awaitingMessage")
+                }
+                error={error}
+                check={() => void controller.recover(key)}
+                checking={view.status === "checking"}
+                finalFocus={result}
+              />
+            ))
+          ) : (
+            <p role="status">{t(`interaction.${view.status}`)}</p>
+          )}
+        </RecordGroup>
       )}
-      {view.status === "failed" && (
-        <Notice status="danger">
-          {failureText(view.error, t, t("interaction.failed"))}
-        </Notice>
-      )}
-      {view.status === "unknown" &&
-        view.recoveries.map(({ key, label }) => (
-          <Notice
-            key={key}
-            status="warning"
-            title={t("common.commandUnknown")}
-            action={{
-              label: t("common.checkResult"),
-              onClick: () => void controller.recover(key),
-            }}
-          >
-            {label ?? t("interaction.sendMessage")}
-          </Notice>
-        ))}
       <DialogPresence>
         {view.status === "review" && (
           <InteractionConfirmation review={view.review} t={t} />

@@ -1,5 +1,6 @@
 import type {
   SessionComponentContext,
+  InteractionResolution,
   InteractionSubmission,
 } from "@flame/component-sdk";
 import { type PluginCommand } from "@flame/runtime-client";
@@ -19,13 +20,16 @@ type Review = ReviewContent & {
   approve(): void;
   cancel(): void;
 };
-type RecoveryView = { label?: string; key: string };
-type Outcome = "idle" | "received" | "completed" | "sent";
+type RecoveryView = { label?: string; key: string; error?: unknown };
+type Outcome =
+  | { status: "idle"; lookup?: { key: string; error: unknown } }
+  | { status: "failed"; error: unknown }
+  | { status: "received" | "completed" | "sent" | "retired" };
 type Foreground =
-  | { status: Outcome }
+  | Outcome
   | { status: "running" | "unavailable" }
-  | { status: "review"; review: Review }
-  | { status: "failed"; error: unknown };
+  | { status: "checking"; recovery: RecoveryView }
+  | { status: "review"; review: Review };
 
 type InteractionView = Readonly<
   Foreground | { status: "unknown"; recoveries: readonly RecoveryView[] }
@@ -33,10 +37,12 @@ type InteractionView = Readonly<
 
 const initializing = { status: "running" } as const;
 
-function submissionOutcome(result: InteractionSubmission): Outcome {
-  if (result.status === "retired")
-    throw new Error("genui: the original conversation input was retired");
-  return result.status === "accepted" ? "sent" : "idle";
+function submissionOutcome(
+  result: InteractionSubmission | InteractionResolution,
+): Outcome {
+  if (result.status === "failed") return result;
+  if (result.status === "retired") return { status: "retired" };
+  return { status: result.status === "accepted" ? "sent" : "idle" };
 }
 
 class CanceledReview extends Error {}
@@ -66,7 +72,10 @@ export class InteractionController {
     this.#signal.addEventListener("abort", () => events.unsubscribe(), {
       once: true,
     });
-    const release = context.interaction?.subscribe(this.#project);
+    const release = context.interaction?.subscribe((resolution) => {
+      if (resolution) this.#publish(submissionOutcome(resolution));
+      else this.#project();
+    });
     if (release)
       this.#signal.addEventListener("abort", release, { once: true });
     if (ids.size) void this.#initialize(ids);
@@ -96,6 +105,7 @@ export class InteractionController {
       !this.#operations ||
       this.#signal.aborted ||
       this.#view.status === "running" ||
+      this.#view.status === "checking" ||
       this.#view.status === "review" ||
       this.#view.status === "unknown"
     );
@@ -111,7 +121,9 @@ export class InteractionController {
     const foreground = this.#foreground;
     let view: InteractionView;
     const input = this.#context.interaction?.pending();
-    if (input?.status === "observing") {
+    if (foreground.status === "checking") {
+      view = foreground;
+    } else if (input?.status === "observing") {
       view = { status: "running" };
     } else if (input?.status === "unknown") {
       view = { status: "unknown", recoveries: [{ key: input.idempotencyKey }] };
@@ -127,11 +139,17 @@ export class InteractionController {
         if (originals.some(({ command }) => command.state === "active")) {
           view = { status: "running" };
         } else if (originals.length) {
+          const lookup =
+            foreground.status === "idle" ? foreground.lookup : undefined;
           view = {
             status: "unknown",
             recoveries: originals.map(({ id, command }) => ({
               label: this.#operations?.get(id)?.binding.operation ?? id,
               key: command.idempotencyKey,
+              error:
+                lookup?.key === command.idempotencyKey
+                  ? lookup.error
+                  : undefined,
             })),
           };
         }
@@ -232,11 +250,21 @@ export class InteractionController {
     });
   }
 
-  async #guard(run: () => Promise<Outcome>): Promise<void> {
-    this.#publish({ status: "running" });
+  async #guard(
+    run: () => Promise<Outcome>,
+    recovery?: RecoveryView,
+  ): Promise<void> {
+    this.#publish(
+      recovery ? { status: "checking", recovery } : { status: "running" },
+    );
     try {
       this.#signal.throwIfAborted();
-      this.#publish({ status: await run() });
+      const outcome = await run();
+      if (
+        this.#foreground.status === "running" ||
+        this.#foreground.status === "checking"
+      )
+        this.#publish(outcome);
     } catch (error) {
       if (this.#signal.aborted) return;
       if (error instanceof CanceledReview) this.#publish({ status: "idle" });
@@ -247,7 +275,8 @@ export class InteractionController {
   async recover(key: string): Promise<void> {
     const view = this.#view;
     if (view.status !== "unknown") return;
-    if (!view.recoveries.some((entry) => entry.key === key)) return;
+    const recovery = view.recoveries.find((entry) => entry.key === key);
+    if (!recovery) return;
     await this.#guard(async () => {
       const input = this.#context.interaction?.pending();
       if (input?.status === "unknown" && input.idempotencyKey === key)
@@ -255,14 +284,14 @@ export class InteractionController {
       const original = this.#commands().find(
         ({ command }) => command.idempotencyKey === key,
       );
-      if (original?.command.state !== "recoverable") return "idle";
+      if (original?.command.state !== "recoverable") return { status: "idle" };
       const { id, command } = original;
       return this.#observeOperation(id, () =>
         this.#context.track(() =>
           command.recover((value) => value, this.#signal),
         ),
       );
-    });
+    }, recovery);
   }
 
   async #intent(id: string): Promise<string> {
@@ -328,7 +357,7 @@ export class InteractionController {
       if (intent === undefined)
         throw new Error("genui: the captured command intent is unavailable");
       await this.#review({ binding: route, input });
-      if (this.#commands().length) return "idle";
+      if (this.#commands().length) return { status: "idle" };
       const { operation, ...binding } = route;
       const command = { operation, input };
       return this.#observeOperation(id, (consume) =>
@@ -385,15 +414,18 @@ export class InteractionController {
       });
       signal.throwIfAborted();
       model.set(path, { status: "success", data });
-      return this.#commandIntents.has(id) ? "completed" : "received";
+      return {
+        status: this.#commandIntents.has(id) ? "completed" : "received",
+      };
     } catch (cause) {
       signal.throwIfAborted();
-      if (
-        this.#commandIntents.has(id) &&
-        this.#commands().some((entry) => entry.id === id)
-      ) {
+      const pending = this.#commands().find((entry) => entry.id === id);
+      if (pending) {
         model.delete(path);
-        return "idle";
+        return {
+          status: "idle",
+          lookup: { key: pending.command.idempotencyKey, error: cause },
+        };
       }
       model.set(path, {
         status: "error",

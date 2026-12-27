@@ -21,11 +21,13 @@ import {
   NumberField,
   SearchField,
   RangeField,
+  RecordGroup,
   Switch,
   TextArea,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { DiagramHandle } from "./diagram";
+import { InteractionFeedback } from "./interaction";
 import { handleTrack, sliderRange } from "../contracts/slider";
 import { Playback } from "./playback";
 import { rejectEdit, hasUnfinishedEdit } from "../contracts/validation";
@@ -119,9 +121,16 @@ export const controls = {
     const list = listAction(action);
     const remove = list === "remove";
     const controller = useInteractions(external);
-    const { t } = useDisplay();
+    const { t, activeButton, setActiveButton } = useDisplay();
     const [failure, setFailure] = useState<"failed" | { list: string }>();
     const id = useId();
+    const trigger = useRef<HTMLButtonElement>(null);
+    const active = external && activeButton === id;
+    useLayoutEffect(() => {
+      if (!active) return;
+      return () =>
+        setActiveButton((value) => (value === id ? undefined : value));
+    }, [active, id, setActiveButton]);
     const model = context.dataContext.dataModel;
     useLayoutEffect(() => {
       if (!failure) return;
@@ -134,6 +143,7 @@ export const controls = {
     }, [failure, model]);
     function activate() {
       setFailure(undefined);
+      if (external) setActiveButton(id);
       const errors = context.dataContext.surface?.onError.subscribe((error) => {
         if (
           error.code !== "EXPRESSION_ERROR" &&
@@ -151,16 +161,17 @@ export const controls = {
         errors?.unsubscribe();
       }
     }
-    return (
+    const button = (
       <>
         <Button
-          ref={remove || list === "move" ? bequeathFocus : undefined}
+          ref={remove || list === "move" ? bequeathFocus : trigger}
+          focusableWhenDisabled={active && controller?.blocked}
           disabled={
             props.disabled ||
             (external && (!controller || controller.blocked)) ||
             props.isValid === false
           }
-          style={{ flexGrow: props.weight }}
+          style={{ flexGrow: external ? undefined : props.weight }}
           size={props.variant === "primary" && !remove ? "md" : "sm"}
           aria-describedby={failure ? id : undefined}
           onClick={activate}
@@ -182,6 +193,21 @@ export const controls = {
           </Notice>
         )}
       </>
+    );
+    if (!external) return button;
+    return (
+      <RecordGroup
+        style={{ ...placement, flexGrow: props.weight, justifyItems: "start" }}
+      >
+        {button}
+        {controller && active && (
+          <InteractionFeedback
+            controller={controller}
+            trigger={trigger}
+            t={t}
+          />
+        )}
+      </RecordGroup>
     );
   },
   textField: ({ props, context }) => {

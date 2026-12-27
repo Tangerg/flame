@@ -287,6 +287,15 @@ captured link:
   Check that the captured payload includes both the train and the bike.
   Try `&locale=de&font-size=17` on a narrow screen. The standalone A2UI
   page accepts the same eight locale tags as the workspace fixture.
+- Add `&receipt=lost` to `choices` or `scopes`. Submit and press Tab to
+  check the result. The first check leaves the same action to try again.
+  Edit a field, then check again. The captured submission must still show
+  the original values. In `scopes`, submit South and check that only that
+  row offers the check. Toggle activity and show the interface again
+  before the second check to exercise recovery after a remount.
+  With `&receipt=reconnect`, focus the check and let the background answer
+  arrive. Focus should move to the result. Enter must leave it there
+  without sending the form again.
 - In `numbers`, add one and check that submission captures a string.
   Empty input and division by zero must show a dash. Zero and the empty
   count remain visible. Check the larger of two adjacent exact integers.

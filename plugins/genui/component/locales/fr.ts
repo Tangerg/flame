@@ -28,6 +28,7 @@ export const fr: Record<string, string> = {
   "interaction.received": "Résultats de la requête reçus.",
   "interaction.completed": "Résultat de la commande reçu.",
   "interaction.sent": "Message envoyé à cette conversation.",
+  "interaction.awaitingMessage": "La réception du message reste à confirmer.",
   "interaction.unavailable":
     "L’opération enregistrée est indisponible. Les actions externes sont désactivées.",
   "interaction.contribution": "ID de contribution",

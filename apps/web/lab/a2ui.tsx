@@ -47,10 +47,10 @@ import {
   scopes,
 } from "./scenarios/genuiReport";
 import { recordedImageTransport } from "./scenarios/genuiImages";
+import { reportInteraction } from "./scenarios/genuiInteraction";
 import { createLabEnvironment } from "./environment";
 import { failureSelection, FIXTURE_DEFAULT_LOCALE } from "./selection";
 import { PierreCode } from "@/lib/highlight/PierreCode";
-import { disposeOnHmr } from "@/lib/hmr";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
 import "@/styles/markdown.css";
@@ -169,6 +169,7 @@ const text =
     ? examples[scenario]!
     : review(scenario === "validation");
 const blockId = "original-block";
+const interaction = reportInteraction(blockId, query.get("receipt"), lifetime.signal);
 const identity = Object.freeze({});
 const appearance = {
   ...failureSelection(query, "fixture"),
@@ -204,20 +205,7 @@ function Document({
         itemId: "original-item",
         role: "assistant",
       },
-      interaction: {
-        source: { runId: "original-run", itemId: "original-item", blockId },
-        pending: () => undefined,
-        subscribe: () => () => {},
-        submit: async (input) => {
-          document.querySelector("[data-submission]")!.textContent = JSON.stringify(input);
-          return {
-            status: "accepted",
-            sessionId: "original-session",
-            runId: "followup-run",
-            userItemId: "followup-item",
-          };
-        },
-      },
+      interaction,
       track: (operation) => operation(owner.signal),
       saveFile: async () => "requested",
       registerCommand() {
@@ -377,7 +365,11 @@ function Fixture() {
       <output data-highlights aria-label="Highlights CSP probes">
         {probes.join("\n")}
       </output>
-      <output data-submission aria-label="Captured submission" />
+      <output
+        data-submission
+        aria-label="Captured submission"
+        style={{ overflowWrap: "anywhere", overflowY: "auto", maxHeight: "20dvh", flexShrink: 0 }}
+      />
       {code && <PierreCode source={'const exact = "9007199254740993";'} language="typescript" />}
       <ContentVisibility visible={visible}>
         <Activity mode={visible ? "visible" : "hidden"}>
@@ -407,11 +399,11 @@ root.render(
     <Fixture />
   </environment.Wrapper>,
 );
-const dispose = () => {
-  root.unmount();
+const dispose = async () => {
+  window.removeEventListener("pagehide", dispose);
   lifetime.abort();
-  void runtime.close();
-  void environment.dispose();
+  root.unmount();
+  await Promise.all([runtime.close(), environment.dispose()]);
 };
 window.addEventListener("pagehide", dispose, { once: true });
-disposeOnHmr(dispose);
+if (import.meta.hot) import.meta.hot.dispose(dispose);
