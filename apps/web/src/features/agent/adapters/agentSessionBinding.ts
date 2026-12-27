@@ -21,6 +21,7 @@ import {
   type AgentInputSettlement,
 } from "@/features/agent/application/input/inputSubmission";
 import { replaceCachedRead } from "@/lib/queryClient";
+import { lineWentDown } from "@/features/agent/application/acrossConnections";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
 import { createOptimisticUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
@@ -68,6 +69,7 @@ export function bindAgentSession(
   let observed: SessionView | undefined;
   const projectionSynchronization = createSessionProjectionSynchronization({
     async synchronize(signal) {
+      if (!observed) return false;
       try {
         const shown = await refreshAgentSessionProjection(agentAccess, sessionId, {
           signal,
@@ -75,7 +77,6 @@ export function bindAgentSession(
           canCommit: () => !signal.aborted && !disposed,
         });
         if (disposed || signal.aborted || !observation || !shown) return false;
-        observed = shown;
         if (store().sessions[sessionId]?.actions !== observation.actions)
           store().setActions(sessionId, observation.actions);
         return true;
@@ -220,7 +221,8 @@ export function bindAgentSession(
       isCanceled: () => signal.aborted,
       onBegin: () => store().setCommandError(sessionId, null),
       setStartError: showStartError,
-      onRejected: () => {
+      onRejected: (error) => {
+        if (lineWentDown(error)) reportConnectionLoss();
         void refresh();
       },
     });

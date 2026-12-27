@@ -38,7 +38,6 @@ export async function runtimeSessionMaterial(
   for (const { blocks } of inputs) await addMedia(blocks);
   signal?.throwIfAborted();
   return {
-    observed,
     snapshot: {
       historyId: card.session.historyId,
       items,

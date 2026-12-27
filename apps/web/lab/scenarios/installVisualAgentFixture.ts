@@ -346,7 +346,7 @@ function visualAgentRuntimeGateway(
       sessions.set(id, { ...session, id, version: "visual_1" });
       return id;
     },
-    loadSessionSnapshot: async () => {
+    loadSessionMaterial: async () => {
       throw new Error("The visual fixture publishes the session view itself");
     },
     rollbackSession: async ({ runId, scope, openingItemId }) => {

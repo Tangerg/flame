@@ -41,8 +41,6 @@ export interface AgentSessionSnapshot {
 }
 
 export interface AgentSessionMaterialRead {
-  /** What the snapshot was made of. */
-  observed: SessionView;
   snapshot: AgentSessionSnapshot;
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
   acknowledgeRecoveredCommands?: () => void;
@@ -127,7 +125,7 @@ export interface AgentRuntimeGateway {
     expectedWorkspaceId?: string;
     review?: HistoryPreview;
   }): Promise<string>;
-  loadSessionSnapshot(
+  loadSessionMaterial(
     sessionId: string,
     signal?: AbortSignal,
     baseline?: SessionView,

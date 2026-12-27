@@ -26,15 +26,15 @@ export async function refreshAgentSessionProjection(
   agentAccess: AgentDependencies,
   sessionId: string,
   options: RefreshSessionProjectionOptions = {},
-): Promise<SessionView | null> {
+): Promise<boolean> {
   const viewPort = agentAccess.view;
   const token = viewPort.beginViewRefresh(sessionId, options.history ?? "retain");
-  if (!token) return null;
+  if (!token) return false;
 
-  const read = agentAccess.runtime.loadSessionSnapshot(sessionId, options.signal, options.baseline);
+  const read = agentAccess.runtime.loadSessionMaterial(sessionId, options.signal, options.baseline);
   const material = options.signal ? await settleBeforeAbort(read, options.signal) : await read;
-  if (material === ABORTED) return null;
-  if (!material || (options.canCommit && !options.canCommit())) return null;
+  if (material === ABORTED) return false;
+  if (!material || (options.canCommit && !options.canCommit())) return false;
   const projected = measureSessionProjection(() => projectAgentSessionSnapshot(material.snapshot));
   const shared = material.projectAssociatedSharedMaterial(projected.shared);
   const view = shared === projected.shared ? projected : { ...projected, shared };
@@ -46,14 +46,14 @@ export async function refreshAgentSessionProjection(
     material.unresolvedOpenings,
   );
   if (commit === "outdated") return refreshAgentSessionProjection(agentAccess, sessionId, options);
-  if (commit === "superseded") return null;
+  if (commit === "superseded") return false;
   for (const steer of material.retiredSteers ?? []) viewPort.appendRetiredSteer(sessionId, steer);
   for (const { idempotencyKey, userItemId } of material.recordedSteers ?? [])
     agentAccess.commands.current().acceptSteer(steerMessageId(idempotencyKey), userItemId);
   if (material.unresolvedSteers?.length)
     restoreUnresolvedSteers(agentAccess, sessionId, material.unresolvedSteers);
   material.acknowledgeRecoveredCommands?.();
-  return material.observed;
+  return true;
 }
 
 interface MountedAgentSessionSynchronization {
@@ -70,7 +70,7 @@ function synchronizeMountedAgentSession(
   if (!entry) return Promise.resolve(false);
   if (entry.synchronize) return entry.synchronize(ownership);
   if (ownership === "retire-live") return Promise.resolve(false);
-  return refreshAgentSessionProjection(agentAccess, sessionId).then((view) => view !== null);
+  return refreshAgentSessionProjection(agentAccess, sessionId);
 }
 
 export function synchronizeMountedAgentSessions(

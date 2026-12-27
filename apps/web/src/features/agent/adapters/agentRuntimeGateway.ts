@@ -1,5 +1,4 @@
 import {
-  applySessionChange,
   asSessionId,
   createMutationSettler,
   isErrorType,
@@ -158,23 +157,15 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return fork.session.id;
   }
 
-  async loadSessionSnapshot(sessionId: string, signal?: AbortSignal, baseline?: SessionView) {
+  async loadSessionMaterial(sessionId: string, signal?: AbortSignal, baseline?: SessionView) {
     const client = this.runtimeClient();
     const commandOwner = this.commands.current();
     const sid = asSessionId(sessionId);
     try {
-      // Observe receipts before reading, so that the view has what they name.
+      // A bound Session learns of a Run through its watch, even if the receipt arrives first.
       const commands = await client.runs.recoverCommands(signal, sessionId);
       signal?.throwIfAborted();
-      let observed = baseline;
-      if (!observed || commands.length) {
-        const newest = await client.sessions.snapshot({ sessionId: sid }, signal);
-        const { historyId } = newest.info.card.session;
-        observed =
-          observed?.info.card.session.historyId === historyId
-            ? applySessionChange(observed, { ...newest, ...newest.items })
-            : newest;
-      }
+      const observed = baseline ?? (await client.sessions.snapshot({ sessionId: sid }, signal));
       const material = await runtimeSessionMaterial(
         client,
         this.sharedMaterial,

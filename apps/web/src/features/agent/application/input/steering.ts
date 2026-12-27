@@ -1,6 +1,7 @@
 import { selectInputTarget } from "./inputTarget";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
+import { lostConnection } from "@/features/agent/application/acrossConnections";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
@@ -150,6 +151,8 @@ function observeSteer(
     owner.assertCurrent();
     let retry = open;
     const recover = () => attempt(retry);
+    const connection = agentAccess.connection;
+    const generation = connection.connectionGeneration();
     const observation = owner.run(() => {
       const submission = open();
       retry = () => submission.retry();
@@ -165,8 +168,7 @@ function observeSteer(
         if (!owner.isCurrent()) throw error;
         if (runtime.isInputReceiptUnknown(error)) {
           owner.retainSteer(localId, { sentHere: "submission" in steer, retry: recover, accept });
-          // The Runtime may know more, and a lost connection has to be noticed.
-          synchronize();
+          if (!generation || !lostConnection(connection, generation, error)) synchronize();
         } else {
           effect.rollback();
           answer.reject(error);

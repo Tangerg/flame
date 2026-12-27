@@ -18,9 +18,7 @@ export async function synchronizeRewrittenSessionView(
   if (replace) agentAccess.view.retireProjectionGeneration([sessionId]);
   const committed = entry.synchronize
     ? await entry.synchronize(replace ? "replace-live" : "after-live")
-    : Boolean(
-        await refreshAgentSessionProjection(agentAccess, sessionId, { history: "invalidate" }),
-      );
+    : await refreshAgentSessionProjection(agentAccess, sessionId, { history: "invalidate" });
   if (committed || !agentAccess.view.getSession(sessionId)) return committed;
   throw new Error(`could not refresh rewritten Session ${sessionId}`);
 }
