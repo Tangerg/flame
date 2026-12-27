@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"image"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -64,6 +65,7 @@ type readerSurface struct {
 }
 
 type readerSurfaceConfig struct {
+	after        func(time.Duration, func()) func()
 	catalog      CatalogChanges
 	presentation blockPresentation
 	stack        *workspaceScene
@@ -76,8 +78,7 @@ type readerSurfaceConfig struct {
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, notices: cfg.notices, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
-	r.pane = newReaderPane(cfg.presentation, cfg.loop.Clipboard())
-	r.pane.confirmShell = cfg.confirmShell
+	r.pane = newReaderPane(cfg)
 	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element})
 	// Keep rendered prose, search and pointer targets in one reading column.
 	// Source, diffs and logs can use the full width of the terminal.
@@ -270,6 +271,7 @@ func (r *readerSurface) reload() {
 }
 
 func (r *readerSurface) releaseDocument() {
+	r.pane.clearCopyNotice()
 	r.pane.find.dismiss()
 	r.forget()
 	r.tasks.operations.Cancel(r.watchOperation)

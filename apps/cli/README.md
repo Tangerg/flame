@@ -374,11 +374,11 @@ line count. `Ctrl+O` toggles the details of all tools.
 entry. `Alt+Y` copies a command, path or entry IDs. A brief **copied**
 confirmation leaves the Run status and stop control in place.
 `Alt+Q` inserts a Markdown quote into your draft and returns to the composer.
-Select a user prompt and
-press `Alt+U` to insert its original text at the caret without attaching files.
-Undo either edit with `Ctrl+_`. The lower edge of the composer also offers
-actions for the selected entry. Quoting and reusing text are unavailable
-while a decision is parked.
+Select a user prompt and press `Alt+U` to insert its original text at the
+caret without attaching files. Undo either edit with `Ctrl+_`. You can
+quote or reuse text while a decision is waiting. Press `Tab` from the
+draft to return to the request. The row below the composer offers actions
+for the selected entry.
 
 While you read the latest entry, it can keep growing on screen. If a
 different entry starts, the conversation holds your place. Press
@@ -520,8 +520,8 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. Use `n` / `N` or `F3` / `Shift+F3` to step through matches or start a search if none is set. Click the query or match count to edit it. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
 | Return to a selection outside the window | Press `v` or click **show** next to the row count. If the selected text itself changed, clear it with `Esc` and select again. |
-| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. Quoting is unavailable while a decision is pending. |
-| Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
+| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. A waiting request stays open. |
+| Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. A brief confirmation leaves the selected rows in place. |
 | Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |
 
 #### Vim navigation
@@ -595,10 +595,12 @@ below it. The conversation ends above it, and the mouse wheel still scrolls it
 there. Press `Ctrl+F` for the full request or question and its options. In that
 reader, `Ctrl+F` searches the content and `Esc` returns to the form. On a choice
 list, use the arrows or the displayed numbers `1` through `9`. Numbers
-select one choice or toggle a check. Press `Enter` to submit the step. When
-several requests wait together, the frame counts them. A last step then pairs
-each request with your answer and sends nothing until you submit it. A request
-from a subagent names its task.
+select one choice or toggle a check. Press `Enter` to submit the step. The
+`Esc` hint on the right names the way back when space permits. Even when
+only **esc** fits, clicking it works just like pressing the key.
+When several requests wait together, the frame counts them. A last step
+then pairs each request with your answer and sends nothing until you submit
+it. A request from a subagent names its task.
 
 Select **Other** to write your own answer. You can type on a choice that takes
 text, press `Tab` or click its text field. In a narrow window the field sits

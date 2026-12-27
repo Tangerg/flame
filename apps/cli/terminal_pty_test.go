@@ -653,10 +653,29 @@ func TestInteractiveToolSelectionAndSearchFollowTheVisibleCommand(t *testing.T) 
 	waitForVisibleTerminalText(t, s, "1/1", "$ printf original", "awaiting approval")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "follow up", "> approval", "tab approval")
-	writeTerminalInput(t, s, "\t")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "Reading", "tab approval", "printf original")
+	writeTerminalInput(t, s, "v")
+	waitForVisibleTerminalText(t, s, "esc close", "tab approval", "Run contract checks")
+	writeTerminalInput(t, s, "v")
+	waitForVisibleTerminalText(t, s, "esc clear", "1 row", "tab approval")
+	if err := s.Resize(ptytest.Size{Cols: 48, Rows: 20}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "y copy", "tab approval", "1 row")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	reader := waitForVisibleTerminalText(t, s, "enter quote", "y copy", "tab approval")
+	clickTerminalLabel(t, s, reader, "enter quote")
+	waitForVisibleTerminalText(t, s, "> Command", "> approval", "follow up", "tab approval")
+	writeTerminalInput(t, s, "\x1f\t")
 	waitForVisibleTerminalText(t, s, "printf original", "Allow once", "enter submit")
 	writeTerminalInput(t, s, "\x1b[27u")
-	parked := waitForVisibleTerminalText(t, s, "follow up", "tab approval", "[stop]")
+	parked := waitForVisibleTerminalText(t, s, "> approval", "follow up", "tab approval", "[stop]")
+	if strings.Contains(strings.Join(parked.Rows(), "\n"), "> Command") {
+		t.Fatalf("undo kept the reader quote in the draft: %v", parked.Rows())
+	}
 	clickTerminalLabel(t, s, parked, "[stop]")
 	waitForVisibleTerminalText(t, s, "Canceled", "follow up")
 	requireSingleCanceledRun(t, readPTYSession(t, observePTYRuntime(t, hosted.remote)).Items.Runs)
@@ -689,6 +708,10 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 20}); err != nil {
 		t.Fatal(err)
 	}
+	reviewKey := waitForVisibleTerminalText(t, session, "❯ shell branch", "1/1", "esc", "tab approval")
+	clickTerminalLabel(t, session, reviewKey, "tab approval")
+	form := waitForVisibleTerminalText(t, session, "Deny once", "read only", "enter submit", "esc back")
+	clickTerminalLabel(t, session, form, "esc back")
 	waitForVisibleTerminalText(t, session, "❯ shell branch", "1/1", "esc", "tab approval")
 	writeTerminalInput(t, session, "\r")
 	compact := waitForVisibleTerminalText(t, session, "/ 1/1", "tab approval")
@@ -910,6 +933,60 @@ func TestInteractiveAnswerKeepsBlockSourceInReader(t *testing.T) {
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Markdown", "```widget render", "private-widget-body", "ordinary sample", "nested sample")
 	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveCopyKeepsTheSelectedRowInView(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	var lines []string
+	for i := 1; i <= 50; i++ {
+		lines = append(lines, fmt.Sprintf("Log %02d  已核对", i))
+	}
+	writeTerminalInput(t, s, "\x1b[200~"+strings.Join(lines, "\n")+"\x1b[201~")
+	waitForVisibleTerminalText(t, s, "Pasted 50 lines")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "input received", "completed")
+	writeTerminalInput(t, s, "draft!\x1b[D\t\x1b[A")
+	waitForVisibleTerminalText(t, s, "alt+u reuse", "draft!")
+	writeTerminalInput(t, s, "v")
+	waitForVisibleTerminalText(t, s, "esc close", lines[0])
+	if err := s.Resize(ptytest.Size{Cols: 20, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "esc close", lines[0])
+	writeTerminalInput(t, s, "G")
+	bottom := waitForVisibleTerminalText(t, s, lines[len(lines)-1])
+	first := ""
+	for _, row := range bottom.Rows() {
+		if line := strings.TrimSpace(row); strings.HasPrefix(line, "Log ") {
+			first = line
+			break
+		}
+	}
+	if first == "" {
+		t.Fatal("no visible log row")
+	}
+	writeTerminalInput(t, s, "v")
+	waitForVisibleTerminalText(t, s, "esc clear", first)
+	writeTerminalInput(t, s, "y")
+	after := waitForVisibleTerminalText(t, s, "copied", "esc clear")
+	if rows := strings.Join(after.Rows(), "\n"); !strings.Contains(rows, first) || strings.Contains(rows, "v show") {
+		t.Fatalf("copy hid the selected row %q:\n%s", first, rows)
+	}
+	var channel clipboard.Channel
+	copied, err := channel.Copy(clipboard.System, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	writeTerminalInput(t, s, "v")
+	waitForVisibleTerminalText(t, s, "esc close", first)
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "tab prompt", "draft!")
+	writeTerminalInput(t, s, "\t ok")
+	waitForVisibleTerminalText(t, s, "draft ok!", "enter send")
+	quitInteractiveSession(t, s)
 }
 
 func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {

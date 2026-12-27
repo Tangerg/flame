@@ -365,7 +365,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 		stack: a.stack, theme: theme, keys: a.keys.queue, clip: a.loop.Clipboard(),
 		columns: func(space image.Point) int { return a.shell.bounds(space).Dx() },
 	})
-	readerConfig := readerSurfaceConfig{catalog: a.runtime,
+	readerConfig := readerSurfaceConfig{catalog: a.runtime, after: a.after,
 		presentation: a.transcript.blockPresentation, stack: a.stack, loop: a.loop,
 		tasks: a.tasks, notices: a.sessions,
 		followShell: a.followShell, confirmShell: a.confirmShell,

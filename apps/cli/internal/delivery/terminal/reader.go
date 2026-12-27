@@ -5,6 +5,7 @@ import (
 	"image"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -95,7 +96,9 @@ type readerPane struct {
 	metadata     string
 	footer       scene.Snapshot[readerFooter]
 
-	said notice
+	said           notice
+	after          func(time.Duration, func()) func()
+	stopCopyNotice func()
 	// outdated says why the page no longer follows its source.
 	outdated string
 }
@@ -134,10 +137,10 @@ type readerFooter struct {
 	rows int
 }
 
-func newReaderPane(presentation blockPresentation, clipboard base.Clipboard) *readerPane {
+func newReaderPane(cfg readerSurfaceConfig) *readerPane {
 	r := &readerPane{
-		blockPresentation: presentation, clipboard: clipboard,
-		keys: readerKeys(),
+		blockPresentation: cfg.presentation, clipboard: cfg.loop.Clipboard(),
+		keys: readerKeys(), after: cfg.after, confirmShell: cfg.confirmShell,
 	}
 	r.group = scene.NewGroup(scene.GroupConfig{
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle { return r.layout(space.Point) },
@@ -170,6 +173,7 @@ func (r *readerPane) placement() readerPlacement {
 func (r *readerPane) replace(document readerDocument, placement *readerPlacement) {
 	r.outdated = ""
 	if placement != nil {
+		r.clearCopyNotice()
 		r.said = notice{}
 	}
 	r.detailRows = max(document.detailRows, 2)
@@ -262,7 +266,9 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 		scene.Item{Element: view.Element(), Paint: r.drawBody},
 		// Paint after the body, whose rows the progress counts.
 		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: r.drawFooter, Handle: r.clickFooter})},
-		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { drawNotice(frame.View, r.notice()) }})},
+		scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
+			drawNotice(frame.View, r.notice(frame.Bounds().Dx()))
+		}})},
 	); err != nil {
 		panic(err)
 	}
@@ -285,7 +291,7 @@ func (r *readerPane) layout(space image.Point) []image.Rectangle {
 		return []image.Rectangle{heading, body, {}, {}}
 	}
 	said.Max.Y = footer.Min.Y
-	rows := r.notice().HeightForWidth(page.Dx())
+	rows := r.notice(page.Dx()).HeightForWidth(page.Dx())
 	said.Min.Y = max(said.Max.Y-rows, min(body.Min.Y+1, said.Max.Y))
 	if rows <= gap {
 		gap -= rows
@@ -296,7 +302,7 @@ func (r *readerPane) layout(space image.Point) []image.Rectangle {
 
 // notice takes the gap above the keys when it fits there, which keeps the text
 // in place.
-func (r *readerPane) notice() markedText {
+func (r *readerPane) notice(width int) markedText {
 	shown := r.said
 	switch {
 	case !shown.empty():
@@ -304,6 +310,9 @@ func (r *readerPane) notice() markedText {
 		shown = newWarning(r.outdated)
 	case r.search.problem != nil && !r.search.Pending(r.window.Content):
 		shown = newWarning("could not search this page: " + r.search.problem.Error())
+	case r.stopCopyNotice != nil:
+		// A wrapped confirmation could move the selected row outside the viewport.
+		return newMarkedText(nil, fitPromptLabel(width, copiedToClipboard, "copied"), r.theme.Muted)
 	}
 	return shown.paragraph(r.theme, "", r.theme.Text)
 }
@@ -312,7 +321,16 @@ func (r *readerPane) tell(message string) { r.say(newNotice(message)) }
 
 func (r *readerPane) warn(message string) { r.say(newWarning(message)) }
 
+func (r *readerPane) clearCopyNotice() {
+	if r.stopCopyNotice != nil {
+		r.stopCopyNotice()
+		r.stopCopyNotice = nil
+		r.group.Element().Invalidate()
+	}
+}
+
 func (r *readerPane) say(latest notice) {
+	r.clearCopyNotice()
 	r.said = latest
 	r.group.Element().Invalidate()
 }
@@ -490,7 +508,7 @@ func (r *readerPane) hints(shown readerFooter, width, gap int, closing keyHint) 
 		if shown.count == 0 {
 			return hints, room
 		}
-		if r.quote != nil && shown.review.dialog == nil {
+		if r.quote != nil {
 			add(quoteSelection, "quote")
 		}
 		add(base.Copy, "copy")
@@ -506,6 +524,9 @@ func (r *readerPane) hints(shown readerFooter, width, gap int, closing keyHint) 
 				}
 				room = rest
 			}
+		}
+		if shown.review.dialog != nil {
+			return hints, room
 		}
 		return append(hints, keyHint{key: r.keyPair(base.ScrollUp, base.ScrollDown), label: "extend"}), room
 	}
@@ -612,7 +633,12 @@ func (r *readerPane) copyValue(value string) {
 	} else if err := r.clipboard.Copy(value); err != nil {
 		warnFailed(r, "copy", err)
 	} else {
-		r.tell(copiedToClipboard)
+		r.clearCopyNotice()
+		r.stopCopyNotice = r.after(noticeReadingTime, func() {
+			r.stopCopyNotice = nil
+			r.group.Element().Invalidate()
+		})
+		r.group.Element().Invalidate()
 	}
 }
 

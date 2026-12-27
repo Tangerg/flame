@@ -44,8 +44,8 @@ type interruptPrompts struct {
 	reader      *readerSurface
 	details     readerQuery
 
-	// leaving says where Escape leads from the open request.
-	leaving string
+	// leaving names the destination of Escape, longest caption first.
+	leaving []string
 
 	approval         *conversation.Approval
 	approvalOverride *conversation.ToolArgumentOverride
@@ -127,13 +127,13 @@ func (p *interruptPrompts) canGoBack() bool {
 func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 	switch {
 	case p.canGoBack():
-		p.leaving = "back"
+		p.leaving = []string{"back"}
 	case p.leaveReview != nil:
-		p.leaving = "dashboard"
+		p.leaving = []string{"dashboard"}
 	case p.stack.hasModal() || p.shell.PromptFocused() && !p.shell.promptIdle():
-		p.leaving = "back"
+		p.leaving = []string{"back"}
 	default:
-		p.leaving = "read chat"
+		p.leaving = []string{"read chat", "chat"}
 	}
 	dialog.Show()
 }

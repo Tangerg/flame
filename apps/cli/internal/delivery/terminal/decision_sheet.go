@@ -3,7 +3,6 @@ package terminal
 import (
 	"fmt"
 	"image"
-	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -77,8 +76,8 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 			submit.awaits = true
 			submit.label = label
 		}
-		leave := keyHint{key: firstKey(base.DefaultDialogKeys(), base.Close), label: p.leaving, action: base.Close}
-		return slices.Concat([]keyHint{submit}, config.hints(), []keyHint{leave}), keyHint{}
+		leave := keyHint{key: firstKey(base.DefaultDialogKeys(), base.Close), action: base.Close, captions: p.leaving}
+		return append([]keyHint{submit}, config.hints()...), leave
 	}, func(action keymap.Action) {
 		switch action {
 		case base.Submit:

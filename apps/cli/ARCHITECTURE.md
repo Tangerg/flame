@@ -243,7 +243,10 @@ never go out by themselves.
   whether the match was visible before the preview so a rescan can keep
   either the match or the page the reader scrolled to in view.
   Readers for the attached conversation and its retained shells can quote
-  into that session's draft.
+  into that session's draft even while a request is waiting. The reader
+  offers the quote action only when it has a destination. A successful
+  copy uses the existing line above the footer for a brief confirmation,
+  so the selected text stays in the viewport. Warnings take precedence.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the
   hidden view can receive new output without keeping a second transcript.
@@ -293,7 +296,9 @@ never go out by themselves.
   displayed form after checking the field identity and revision. The
   [decision sheet](internal/delivery/terminal/decision_sheet.go) binds
   its clickable hints to the displayed form and the revisions of its
-  controls, including the editor for feedback or a custom answer.
+  controls, including the editor for feedback or a custom answer. The
+  primary action keeps the decision it would submit in view. The return
+  key takes priority over secondary hints and gains a caption in spare space.
   The [decision field](internal/delivery/terminal/approval_choices.go)
   reveals the selection on resize. The wheel scrolls without selecting.
   Narrow forms place the same editor below the list and use the bottom

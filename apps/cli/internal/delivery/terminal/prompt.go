@@ -727,7 +727,8 @@ type keyHint struct {
 	key, label string
 	action     keymap.Action
 	awaits     bool
-	optional   bool // Show only if space remains after the current actions.
+	optional   bool     // Show only if space remains after the current actions.
+	captions   []string // Expand a guide key after fitting the actions on its left.
 }
 
 func optionalKey(key, label string, action keymap.Action) keyHint {
@@ -795,20 +796,36 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 		if hint.action != "" {
 			controls = append(controls, footerControl{action: hint.action, area: grid.Area(x, 0, used, 1)})
 		}
-		return used + gap
+		return used
 	}
 	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
 	guideX := width - guide.line(theme).Width()
-	if !guide.optional && guideX < width && len(hints) > 0 && hints[0].line(theme).Width()+gap <= guideX {
-		right = guideX - gap
-	}
-	for index, hint := range hints {
-		if index > 0 && left+hint.line(theme).Width() > right {
-			break
+	guideGap := gap
+	switch {
+	case len(hints) == 0:
+		guideGap = 0
+	case !guide.optional && guideX < width:
+		// Preserve the primary action. A guide may come closer than two adjacent actions.
+		if space := guideX - hints[0].line(theme).Width(); space > 0 {
+			guideGap = min(gap, controlGap/2, space)
+			right = guideX - guideGap
 		}
-		left += draw(hint, left)
 	}
-	if left <= guideX && guideX < width {
+	for i, hint := range hints {
+		x := left
+		if i > 0 {
+			x += gap
+			if x+hint.line(theme).Width() > right {
+				continue
+			}
+		}
+		left = x + draw(hint, x)
+	}
+	if left+guideGap <= guideX && guideX < width {
+		if len(guide.captions) > 0 {
+			guide.label = fitPromptLabel(guideX-left-guideGap-1, guide.captions...)
+			guideX = width - guide.line(theme).Width()
+		}
 		draw(guide, guideX)
 	}
 	return controls

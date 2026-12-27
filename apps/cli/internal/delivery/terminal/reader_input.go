@@ -88,6 +88,7 @@ func (r *readerPane) clickFooter(event scene.Event) scene.EventResult {
 
 func (r *readerPane) do(action keymap.Action) bool {
 	r.selection.Done()
+	r.clearCopyNotice()
 	if r.said.read() {
 		r.tell("")
 	}
