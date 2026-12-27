@@ -225,6 +225,7 @@ import {
   type CatalogEvent,
 } from "./stream";
 import { createCatalogFeed } from "./catalogFeed";
+import { MutationJournalOwnershipError } from "./mutationJournalErrors";
 import type { AutoPagingPromise } from "./pagination";
 import { RUNTIME_WATCH_METHOD } from "./transport";
 import type {
@@ -548,6 +549,7 @@ export interface Methods {
   };
   feedback: {
     record: (params: FeedbackRequest) => MutationPromise<Annotation>;
+    retry: (key: string, request: FeedbackRequest) => MutationPromise<Annotation>;
   };
   approval: {
     getMode: (signal?: AbortSignal) => Promise<Policy>;
@@ -900,6 +902,14 @@ export function createMethods(
     },
     feedback: {
       record: (params) => call("feedback.record", params),
+      retry: (key, request) => {
+        const original = mutationJournal
+          .pendingRuntimeCommands()
+          .find((entry) => entry.method === "feedback.record" && entry.idempotencyKey === key);
+        if (!original)
+          throw new MutationJournalOwnershipError("Feedback is not pending for this client");
+        return wire.retryCommand("feedback.record", original, request);
+      },
     },
     approval: {
       getMode: (signal) => call("policy.get", {}, { signal }),

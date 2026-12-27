@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
 import {
+  MutationJournalOwnershipError,
   RpcStreamError,
   createFlameClient,
   createHttpTransport,
@@ -725,7 +726,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     }
   }, 30000);
 
-  it("retains the delegated author and original redacted evidence after a component closes", async () => {
+  async function feedbackSample() {
     const { client } = fixture;
     const installed = await fixture.packageNamed("flame.feedback");
     const entry = installed.release.components.find(({ id }) => id === "rate-response")!;
@@ -746,8 +747,64 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       source: role.resolved,
     };
     const request = { ...target, payload: { rating: "positive", text: "retained by source" } };
-    const storage = new MemoryMutationStorage();
     const context = { scope: "session" as const, ...sessionKey(started) };
+    return { installed, asset, started, item, request, context };
+  }
+
+  it.each(["beforeCommit", "afterCommit"] as const)(
+    "recovers a response rating after reopening its session (%s)",
+    async (cutpoint) => {
+      const { asset, started, item, request, context } = await feedbackSample();
+      const mutationStorage = new MemoryMutationStorage();
+      const fault = faultUnaryResponse("feedback.record", cutpoint);
+      const options = { mutationStorage, fetch: fault.fetch };
+      const author = await openComponentRealm(fixture, asset, context, options);
+      let key: string;
+      try {
+        if (author.access.scope !== "session") throw new Error("Missing session");
+        const command = author.access.runtime.feedback.record(request);
+        key = command.idempotencyKey;
+        await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      } finally {
+        await author.close();
+      }
+
+      const reopened = await openComponentRealm(fixture, asset, context, options);
+      try {
+        if (reopened.access.scope !== "session") throw new Error("Missing session");
+        const { feedback } = reopened.access.runtime;
+        expect(() => feedback.retry(key, { ...request, payload: { rating: "negative" } })).toThrow(
+          MutationJournalOwnershipError,
+        );
+        const original = await feedback.retry(key, request);
+        expect(original.payload).toEqual(request.payload);
+        expect(fault.lookups()).toEqual([key]);
+        expect(fault.attempts()).toBe(cutpoint === "beforeCommit" ? 2 : 1);
+        expect(reopened.client.runtime.pendingCommands()).toEqual([]);
+        expect(() => feedback.retry(key, request)).toThrow(MutationJournalOwnershipError);
+        const correction = await feedback.record({
+          ...request,
+          payload: { ...request.payload, rating: "negative" },
+          supersedesId: original.id,
+        });
+        const trace = await fixture.client.trajectory.list({
+          ...sessionKey(started),
+          kind: "item",
+          itemId: item.id,
+        });
+        expect(trace.items[0]?.annotations).toEqual([original, correction]);
+        expect(correction.payload).toEqual({ ...request.payload, rating: "negative" });
+      } finally {
+        await reopened.close();
+      }
+    },
+    30_000,
+  );
+
+  it("retains the delegated author and original redacted evidence after a component closes", async () => {
+    const { client } = fixture;
+    const { installed, asset, started, item, request, context } = await feedbackSample();
+    const storage = new MemoryMutationStorage();
     const author = await openComponentRealm(fixture, asset, context, {
       mutationStorage: storage,
       fetch: async (url, init) => {
