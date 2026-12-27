@@ -197,7 +197,7 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
 	t.headerTurn, t.headerColumns = t.pinnedTurn(window), columns
 	t.endOffset = window.Content.EndRow() - window.BodyFrom - height
-	t.search.shown(frame, t.content, window, height)
+	t.search.shown(frame, t.content, window, height, t.theme)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		theme := t.theme
 		theme.Glyphs.ScrollThumb = theme.Glyphs.ScrollTrack

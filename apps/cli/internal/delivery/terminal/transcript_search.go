@@ -2,9 +2,11 @@ package terminal
 
 import (
 	"context"
+	"image"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -25,6 +27,8 @@ type readingSearch struct {
 	request uint64
 	reveal  bool
 	window  scene.Snapshot[searchWindow]
+	// The footer paints before the window commits and can outlive a hidden body.
+	display *searchDisplay
 }
 
 // searchWindow is what the last frame showed of the content, the last request
@@ -33,10 +37,104 @@ type searchWindow struct {
 	from, width, rows int
 	request           uint64
 	match             bool
+	display           *searchDisplay
+}
+
+// Keep the last count and the paint of the visible matches together while
+// Oolong scans an update. Neither navigation nor copying reads this cache.
+type searchDisplay struct {
+	current, count int
+	marks          []searchMark
+}
+
+type searchMark struct {
+	rect  image.Rectangle
+	text  string
+	index int
+}
+
+func markedTextAt(body grid.View, rect image.Rectangle) string {
+	var b strings.Builder
+	for x := rect.Min.X; x < rect.Max.X; x++ {
+		cell, ok := body.CellAt(x, rect.Min.Y)
+		if !ok {
+			return ""
+		}
+		if cell.Blank() {
+			b.WriteByte(' ')
+		} else {
+			b.WriteString(cell.Content())
+		}
+	}
+	return b.String()
+}
+
+func (d *searchDisplay) mark(view base.TranscriptView, index int, rect image.Rectangle) {
+	span := rect.Sub(image.Pt(0, view.BodyFrom)).Intersect(view.Body.Visible())
+	if !span.Empty() {
+		d.marks = append(d.marks, searchMark{rect: rect, text: markedTextAt(view.Body, span), index: index})
+	}
+}
+
+// Only Oolong can translate an old cell range through a soft wrap. The
+// temporary range asks for that geometry without touching the user selection.
+func (d *searchDisplay) reflow(old base.TranscriptLayout, view base.TranscriptView) *searchDisplay {
+	next := &searchDisplay{current: d.current, count: d.count}
+	// Join rows of one match before rewrapping. A line break may become
+	// a visible space in the wider view.
+	for marks := d.marks; len(marks) > 0; {
+		first, last := marks[0], marks[0]
+		for len(marks) > 0 && marks[0].index == first.index {
+			last, marks = marks[0], marks[1:]
+		}
+		start, ok := old.Hit(base.Point{Row: first.rect.Min.Y, Col: first.rect.Min.X})
+		end, found := old.Hit(base.Point{Row: last.rect.Min.Y, Col: last.rect.Max.X - 1})
+		var span base.Selection
+		if !ok || !found || !span.Set(view.Content, base.TextRange{Start: start.Start, End: end.End}) {
+			return nil
+		}
+		rects, err := span.RectsIn(view.Content, view.BodyFrom, view.BodyFrom+view.Body.Visible().Max.Y)
+		if err != nil {
+			panic(err)
+		}
+		for _, rect := range rects {
+			next.mark(view, first.index, rect)
+		}
+	}
+	return next
+}
+
+// A progress line can be rewritten in place. Check all spans before
+// restoring any of them so that a wrapped match can never be half stale.
+func (d *searchDisplay) hold(view base.TranscriptView, theme kit.Theme) bool {
+	if d == nil {
+		return false
+	}
+	origin := image.Pt(0, view.BodyFrom)
+	visible := view.Body.Visible()
+	for _, m := range d.marks {
+		rect := m.rect.Sub(origin)
+		if rect.Overlaps(visible) && markedTextAt(view.Body, rect) != m.text {
+			return false
+		}
+	}
+	theme = searchedTheme(theme)
+	for _, m := range d.marks {
+		style := theme.Selection
+		if m.index == d.current {
+			style = theme.Accent
+		}
+		rect := m.rect.Sub(origin).Intersect(visible)
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			view.Body.MergeStyle(x, rect.Min.Y, style)
+		}
+	}
+	return true
 }
 
 func (s *readingSearch) requestMatch(reveal bool) {
 	s.request++
+	s.display = nil
 	s.reveal = reveal
 }
 
@@ -60,7 +158,7 @@ func (s *readingSearch) Step(content *base.Transcript, delta int) bool {
 	return stepped
 }
 
-func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int) {
+func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int, theme kit.Theme) {
 	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows, request: s.request}
 	if s.Pending(view.Content) {
 		// Matches are unknown until the scan ends. A resize meanwhile must not
@@ -71,12 +169,24 @@ func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view 
 		} else {
 			resized := last.width != window.width || last.rows != rows
 			window.match = last.match && (resized || last.from == window.from)
+			display := last.display
+			if display != nil && last.width != window.width {
+				display = display.reflow(content.Layout(), view)
+			}
+			if display.hold(view, theme) {
+				window.display = display
+			}
 		}
-	} else if current := content.CurrentMatch(view.Content); current >= 0 {
-		for index := range content.MatchesIn(view.Content, window.from, window.from+rows) {
+	} else if s.Query() != "" {
+		current := content.CurrentMatch(view.Content)
+		display := &searchDisplay{current: current, count: content.MatchCount(view.Content)}
+		for index, rect := range content.MatchesIn(view.Content, window.from, window.from+rows) {
 			window.match = window.match || index == current
+			display.mark(view, index, rect)
 		}
+		window.display = display
 	}
+	s.display = window.display
 	s.window.Stage(frame, window)
 }
 

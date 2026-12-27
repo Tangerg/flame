@@ -220,6 +220,34 @@ func TestInteractiveStopOfARunningCommandKeepsTheSession(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSearchKeepsAMatchUntilItLeavesTheOutputPreview(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "follow the build log\r")
+	waitForVisibleTerminalText(t, s, "Build the workspace", "1. Allow once")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "stage 35", "进度 25%", "f9 live")
+	writeTerminalInput(t, s, "follow up\x06stage 35\r")
+	waitForVisibleTerminalText(t, s, "Find stage 35  1/1", "进度 25%", "follow up")
+	start := len(s.Transcript().String())
+	advance()
+	waitForVisibleTerminalText(t, s, "Find stage 35  1/1", "进度 75%", "follow up")
+	ptytest.RequireNotContains(t, s.Transcript().Bytes()[start:], "No matches")
+	// Settlement shortens the preview, but the full log still has the line.
+	finish()
+	screen := waitForVisibleTerminalText(t, s, "Find stage 35  No matches", "built 36 targets", "branch completed", "follow up")
+	clickTerminalLabel(t, s, screen, "built 36 targets")
+	waitForVisibleTerminalText(t, s, "esc close", "built 36 targets", "stage 35")
+	writeTerminalInput(t, s, "/stage 35\r")
+	waitForVisibleTerminalText(t, s, "esc close", "/ stage 35  1/1", "  stage 35")
+	writeTerminalInput(t, s, "q")
+	waitForVisibleTerminalText(t, s, "Find stage 35  No matches", "follow up", "tab prompt")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	advance := shellGate(t, hosted.workspace, "advance")
@@ -253,8 +281,12 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
 	writeTerminalInput(t, session, "\x1b[H/stage 12\r")
 	before := waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "stage 13", "running")
+	start := len(session.Transcript().String())
 	finish()
 	after := waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "stage 13", "done")
+	// The last output changes other rows. The visible match must not blink
+	// back to an empty search while the new document is being scanned.
+	ptytest.RequireNotContains(t, session.Transcript().Bytes()[start:], "finding", "No matches")
 	// The status and line count change, but the line under the pointer must not move.
 	isHit := func(row string) bool {
 		return strings.Contains(row, "stage 12") && !strings.Contains(row, "/ stage 12")

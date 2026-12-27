@@ -177,10 +177,10 @@ const (
 	shortNoMatches = "0/0"
 )
 
-func matchPosition(content *base.Transcript, view base.TranscriptLayout, width int) (string, int) {
-	matches := content.MatchCount(view)
+func (d *searchDisplay) position(width int) (string, int) {
+	matches := d.count
 	if matches > 0 {
-		return fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, matches), matches
+		return fmt.Sprintf("%d/%d", d.current+1, matches), matches
 	}
 	if width < text.Width(noMatchLabel) {
 		return shortNoMatches, 0
@@ -189,7 +189,7 @@ func matchPosition(content *base.Transcript, view base.TranscriptLayout, width i
 }
 
 func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
-	search, content := p.config.target()
+	search, _ := p.config.target()
 	shown := footerControls{query: search.Query(), review: p.prompts.shortcut()}
 	width := shown.review.draw(frame.View, theme, &shown.controls)
 	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
@@ -204,10 +204,9 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 		room -= keepWidth
 	}
 	status, style := "", theme.Text
-	view := content.Layout()
 	matches := 0
 	switch {
-	case search.Pending(view):
+	case search.Query() != "" && search.display == nil:
 		status = "Searching" + theme.Glyphs.Ellipsis
 		if text.Width(status) > room {
 			status = theme.Glyphs.Ellipsis
@@ -215,7 +214,7 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	case search.problem != nil:
 		status, style = "could not search: "+statusLineText(search.problem.Error()), theme.Danger
 	case search.Query() != "":
-		status, matches = matchPosition(content, view, room)
+		status, matches = search.display.position(room)
 		if matches == 0 {
 			style = theme.Warning
 		}

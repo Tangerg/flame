@@ -216,7 +216,11 @@ never go out by themselves.
   `<language> render` fences as interactive blocks. The source reader and
   machine output retain the complete answer.
   Oolong accepts navigation while a scan is pending and keeps a revealed
-  match in view on resize until the reader scrolls away. The composer
+  match in view on resize until the reader scrolls away. During a rescan
+  the previous count and visible highlights can be painted together for
+  the same request. The view checks the marked cells against the new text
+  and uses Oolong's text ranges to remap soft wraps. Only Oolong's search
+  results can move the cursor or select an entry. The composer
   border shows the current occurrence without replacing the Run status.
   Navigation selects the matching entry. Ending search releases temporary folds.
   The [search bar](internal/delivery/terminal/find_bar.go)

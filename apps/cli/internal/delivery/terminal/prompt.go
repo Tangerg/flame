@@ -377,7 +377,6 @@ func (p *promptView) escapeClearsSearch() bool {
 
 func (p *promptView) drawSearchControls(query string, width int, add func(keymap.Action, string, grid.Style)) {
 	t := p.transcript
-	content := t.content.Layout()
 	// Labels have two padding cells and share one intervening border cell.
 	const gap = 3
 	clear := "clear"
@@ -387,11 +386,11 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 	position := p.theme.Glyphs.Ellipsis
 	matches := 0
 	switch {
-	case t.search.Pending(content):
+	case t.search.display == nil:
 	case t.search.problem != nil:
 		position = "Search failed"
 	default:
-		position, matches = matchPosition(t.content, content, width+1-text.Width(clear)-2*gap)
+		position, matches = t.search.display.position(width + 1 - text.Width(clear) - 2*gap)
 	}
 	if clear == "esc" && width >= text.Width(position+"esc clear")+2*gap-1 {
 		clear = "esc clear"

@@ -462,7 +462,9 @@ after the shortcut to preview matches, including text inside folded prompts
 and replies. While searching, shortened tool headings and output previews
 wrap to show the full lines. Open the output reader to search earlier lines
 outside the preview. The same bar works in the reader. Results update as new text
-arrives. Resizing keeps a visible match in view. If you have scrolled away,
+arrives. Unchanged matches stay highlighted while the log grows. If a match
+leaves the preview when a command finishes, you can still find it in the
+full log. Resizing keeps a visible match in view. If you have scrolled away,
 you stay where you are. You can step through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the

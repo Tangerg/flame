@@ -353,7 +353,7 @@ func (r *readerPane) drawHeading(frame scene.Frame) {
 func (r *readerPane) drawBody(frame scene.Frame) {
 	_, r.rows = frame.Size()
 	r.window = r.surface.Draw(frame)
-	r.search.shown(frame, r.content, r.window, r.rows)
+	r.search.shown(frame, r.content, r.window, r.rows, r.theme)
 }
 
 func reviewShortcutStyle(theme kit.Theme) grid.Style {
@@ -522,12 +522,11 @@ func (r *readerPane) hints(shown readerFooter, width int) ([]keyHint, int) {
 }
 
 func (r *readerPane) searchHint(query string, room, maxQuery int) (keyHint, int) {
-	content := r.window.Content
 	hint := keyHint{key: firstKey(r.keys, searchTranscript), action: searchTranscript}
 	room -= text.Width(hint.key + " ")
 	count := 0
 	switch {
-	case r.search.Pending(content):
+	case r.search.display == nil:
 		hint.label = "finding"
 		if text.Width(hint.label) > room {
 			hint.label = r.theme.Glyphs.Ellipsis
@@ -535,7 +534,7 @@ func (r *readerPane) searchHint(query string, room, maxQuery int) (keyHint, int)
 	case r.search.problem != nil:
 		hint.label = "failed"
 	default:
-		hint.label, count = matchPosition(r.content, content, room)
+		hint.label, count = r.search.display.position(room)
 	}
 	if limit := min(maxQuery, room-text.Width(hint.label)-2); limit > 0 {
 		shown := text.Of(statusLineText(query), grid.Style{}).Truncate(limit, r.theme.Glyphs.Ellipsis)
