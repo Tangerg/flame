@@ -228,6 +228,13 @@ export function createAgentState(
     useEarlierHistoryCursor,
     useSessionContent: (sessionId) =>
       useAgentStore((state) => sessionContent(state.sessions[sessionId])),
+    useAnnotationCount: (sessionId, historyId) =>
+      useAgentStore((state) => {
+        const view = state.sessions[sessionId]?.view;
+        return historyId !== undefined && view?.session?.historyId === historyId
+          ? view.annotationCount
+          : undefined;
+      }),
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
     useSharedMaterial: useAgentSharedMaterial,

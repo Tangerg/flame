@@ -1,11 +1,9 @@
-import { useMemo, type ComponentProps } from "react";
-import type { CapturedMessage } from "@flame/component-sdk";
+import { use, useMemo, type ComponentProps } from "react";
+import type { CapturedMessage, MessageActionInput } from "@flame/component-sdk";
+import { useSessionAnnotationCount } from "@/features/agent/public/sessionMaterial";
 import { usePluginProviders } from "../adapters/packages";
 import { sourceKey } from "../application/sourceKey";
-import {
-  useCurrentMessage,
-  useCurrentMessageSessionId,
-} from "@/features/chat/public/messageContext";
+import { MessageActionsActive, useMessageContext } from "@/features/chat/public/messageContext";
 import { RenderingComponent } from "./InstalledComponent";
 
 type MessageProps = ComponentProps<typeof RenderingComponent>;
@@ -22,10 +20,18 @@ export function SelectedMessageAction({ roles, ...props }: MessageProps & { role
 }
 
 export function InstalledMessageAction(props: MessageProps) {
-  const message = useCurrentMessage();
-  const sessionId = useCurrentMessageSessionId();
+  const { message, sessionId } = useMessageContext();
   const { evidence } = message;
-  const input = useMemo<CapturedMessage | undefined>(
+  const active = use(MessageActionsActive);
+  const annotationCount = useSessionAnnotationCount(
+    sessionId,
+    active ? evidence?.historyId : undefined,
+  );
+  const input = useMemo<MessageActionInput | undefined>(
+    () => (annotationCount === undefined ? undefined : { annotationCount }),
+    [annotationCount],
+  );
+  const captured = useMemo<CapturedMessage | undefined>(
     () =>
       evidence &&
       Object.freeze({
@@ -38,14 +44,15 @@ export function InstalledMessageAction(props: MessageProps) {
       }),
     [sessionId, evidence, message.runId, message.role],
   );
-  if (!input) return null;
+  if (!captured) return null;
   return (
     <RenderingComponent
-      key={JSON.stringify([sessionId, input.historyId, input.itemId])}
+      key={JSON.stringify([sessionId, captured.historyId, captured.itemId])}
       {...props}
-      message={input}
-      sessionId={input.sessionId}
-      historyId={input.historyId}
+      message={captured}
+      input={input}
+      sessionId={sessionId}
+      historyId={captured.historyId}
     />
   );
 }

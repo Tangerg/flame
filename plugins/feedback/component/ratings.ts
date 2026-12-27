@@ -104,6 +104,8 @@ type Original = { key: string; request: FeedbackRequest };
 export type Action = Rating | "edit" | Draft;
 type Selection = {
   accepted?: Annotation;
+  observed?: string;
+  unread?: boolean;
   busy?: Rating | "edit";
   failure?: {
     action: Action;
@@ -140,12 +142,53 @@ export class MessageRatings {
     return selection;
   }
 
+  observe(
+    key: string,
+    context: SessionComponentContext,
+    source: Source,
+    target: Target,
+    annotationCount: string,
+  ) {
+    const before = this.read(key);
+    if (
+      context.signal.aborted ||
+      before.observed === annotationCount ||
+      before.busy ||
+      before.failure?.original
+    )
+      return;
+    const controller = new AbortController();
+    const apply = (next: Selection) => {
+      if (
+        !controller.signal.aborted &&
+        !context.signal.aborted &&
+        this.read(key) === before
+      )
+        this.publish(key, next);
+    };
+    void context
+      .track((signal) =>
+        current(
+          context,
+          source,
+          target,
+          AbortSignal.any([signal, controller.signal]),
+        ),
+      )
+      .then(
+        (accepted) => apply({ accepted, observed: annotationCount }),
+        () => apply({ ...before, unread: true }),
+      );
+    return () => controller.abort();
+  }
+
   async perform(
     key: string,
     context: SessionComponentContext,
     source: Source,
     target: Target,
     action: Action,
+    observed?: string,
   ): Promise<Outcome | undefined> {
     const state = this.read(key);
     if (this.signal.aborted || context.signal.aborted || state.busy) return;
@@ -175,7 +218,7 @@ export class MessageRatings {
           accepted,
           failure: { action: draft, refresh: "changed" },
         });
-      this.publish(key, { accepted });
+      this.publish(key, { accepted, observed });
       return { accepted, compare: draft };
     };
     if (retryRead && typeof action === "object") return refresh(action);
@@ -185,7 +228,7 @@ export class MessageRatings {
         accepted = await read();
         const draft = edit(accepted);
         if (action === "edit" || draft.rating === action)
-          return this.publish(key, { accepted });
+          return this.publish(key, { accepted, observed });
         action = { ...draft, rating: action };
       }
       const request = original?.request ?? requestFor(source, target, action);

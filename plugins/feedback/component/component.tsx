@@ -1,10 +1,11 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import {
   defineComponent,
   failureText,
   ResultCheck,
   useContextState,
   useTranslator,
+  type MessageActionInput,
   type SessionComponentContext,
   type SessionComponentProps,
 } from "@flame/component-sdk";
@@ -20,6 +21,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
+  useContentVisible,
   useFocusReturn,
 } from "@flame/ui";
 import { color, layout, surface } from "@flame/ui/tokens.stylex";
@@ -36,34 +38,54 @@ import { ratings } from "./ratings.generated";
 import { type Review, reviewFeedback } from "./review";
 
 export const RateResponse = defineComponent<
-  unknown,
+  MessageActionInput,
   unknown,
   SessionComponentContext
 >((source) => {
   const responses = new MessageRatings(source.signal);
-  return function FeedbackAction({ context, locale }: SessionComponentProps) {
+  return function FeedbackAction({
+    context,
+    locale,
+    input,
+  }: SessionComponentProps<MessageActionInput>) {
     const { message, binding } = context;
     const t = useTranslator(catalogs, locale);
     const { openedFrom, finalFocus } = useFocusReturn();
     const reviewButton = useRef<HTMLButtonElement>(null);
     const [editor, setEditor] = useContextState<Action | Review>(context);
+    const reply = useMemo(() => {
+      if (!message?.evidenceDigest || message.role !== "assistant") return;
+      const { sessionId, historyId, itemId, evidenceDigest: digest } = message;
+      return { sessionId, historyId, itemId, digest };
+    }, [message]);
     const key = JSON.stringify([
-      message?.sessionId,
-      message?.historyId,
-      message?.evidenceDigest,
+      reply,
       binding?.installationId,
       binding?.contributionId,
-      message?.itemId,
     ]);
     const state = useSyncExternalStore(responses.subscribe, () =>
       responses.read(key),
     );
-    if (!message?.evidenceDigest || message.role !== "assistant" || !binding)
-      return null;
-    const { sessionId, historyId, itemId, evidenceDigest: digest } = message;
-    const target = { sessionId, historyId, itemId, digest };
+    const visible = useContentVisible();
+    const count =
+      visible && !editor && !state.busy ? input?.annotationCount : undefined;
+    useEffect(() => {
+      if (!count || count === "0" || !binding || !reply) return;
+      let stop: (() => void) | undefined;
+      const frame = requestAnimationFrame(() => {
+        stop = responses.observe(key, context, binding, reply, count);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        stop?.();
+      };
+    }, [key, context, binding, reply, count]);
+    if (!reply || !binding) return null;
+    const target = reply;
     const provider = binding;
     const accepted = edit(state.accepted);
+    const known =
+      !state.unread && (count === "0" || !!state.accepted || !!state.observed);
     const failure = state.failure;
     const unknown = !!failure?.original;
     const comparing = typeof editor === "object" && "mine" in editor;
@@ -79,6 +101,13 @@ export const RateResponse = defineComponent<
     ];
     const selectedRating = options.find(({ value }) => value === draft?.rating);
 
+    function editorLabel() {
+      if (unknown) return t("common.checkResult");
+      if (state.unread) return t("unread");
+      if (!known) return t("review");
+      return t(accepted.text ? "editNote" : "addNote");
+    }
+
     function submitLabel() {
       if (review) return t("continue");
       if (refresh) return t("common.refresh");
@@ -93,6 +122,7 @@ export const RateResponse = defineComponent<
         provider,
         target,
         action,
+        input?.annotationCount,
       );
       if (!result) return;
       if (result.compare)
@@ -114,12 +144,14 @@ export const RateResponse = defineComponent<
     return (
       <>
         {options.map(({ value, label, icon }) => {
-          const selected = accepted.rating === value;
+          const selected = known && accepted.rating === value;
           return (
             <Tooltip.Button
               key={value}
               aria-label={label}
               aria-pressed={selected}
+              aria-busy={!!count && !known && !state.unread}
+              aria-description={state.unread ? t("unread") : undefined}
               variant="ghost"
               size="sm"
               isIconOnly
@@ -141,11 +173,7 @@ export const RateResponse = defineComponent<
         })}
         <Tooltip.Button
           ref={reviewButton}
-          aria-label={
-            unknown
-              ? t("common.checkResult")
-              : t(accepted.text ? "editNote" : "addNote")
-          }
+          aria-label={editorLabel()}
           aria-haspopup="dialog"
           size="sm"
           isIconOnly
@@ -156,9 +184,18 @@ export const RateResponse = defineComponent<
         >
           <Icon
             glyph={
-              unknown ? MessageAlert : accepted.text ? Message : MessagePlus
+              unknown || state.unread
+                ? MessageAlert
+                : !known || accepted.text
+                  ? Message
+                  : MessagePlus
             }
-            style={{ color: unknown ? color.warningSoftForeground : undefined }}
+            style={{
+              color:
+                unknown || state.unread
+                  ? color.warningSoftForeground
+                  : undefined,
+            }}
           />
         </Tooltip.Button>
         <DialogPresence>

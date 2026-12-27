@@ -1,4 +1,5 @@
 import type {
+  Annotation,
   Citation,
   Effect,
   FailureData,
@@ -51,6 +52,7 @@ const CREATED_AT = "2026-07-31T08:00:00.000Z";
 const ACTION: Action = { condition: "visual-condition" };
 
 export interface RuntimeAgentSessionSnapshot {
+  annotations?: Annotation[];
   projectSession?: { projectId: string; title: string };
   items: Item[];
   runs: Run[];
@@ -2575,6 +2577,7 @@ export function visualSessionSource(projectSession: RuntimeAgentSessionSnapshot[
 
 export function projectRuntimeAgentSnapshot({
   projectSession,
+  annotations,
   earlierPage,
   requests = [],
   inputs = [],
@@ -2586,6 +2589,7 @@ export function projectRuntimeAgentSnapshot({
   const unresolved = unresolvedEffects(items);
   return {
     session: visualSessionSource(projectSession),
+    annotationCount: String(annotations?.length ?? 0),
     plan,
     inputs,
     requests,

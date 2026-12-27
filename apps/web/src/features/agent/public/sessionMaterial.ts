@@ -16,4 +16,8 @@ export function useActiveSessionPlan() {
 export function useSessionContent(sessionId: string) {
   return useAgentDependencies().view.useSessionContent(sessionId);
 }
+
+export function useSessionAnnotationCount(sessionId: string, historyId?: string) {
+  return useAgentDependencies().view.useAnnotationCount(sessionId, historyId);
+}
 export type { AgentProjectionMaterial } from "@/features/agent/application/session/sessionAccess";

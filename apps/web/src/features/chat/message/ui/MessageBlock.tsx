@@ -16,7 +16,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Slot } from "@/extensions/host/Slot";
-import { MessageContext } from "@/features/chat/public/messageContext";
+import { MessageActionsActive, MessageContext } from "@/features/chat/public/messageContext";
 import {
   messageActionsVisibility,
   messageDraftContent,
@@ -153,10 +153,19 @@ function MessageActionsRow({
   visibility: Exclude<MessageActionsVisibility, "absent">;
   user: boolean;
 }) {
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const pinned = visibility === "pinned";
   return (
     <div
-      data-slot={visibility === "pinned" ? "latest-reply-actions" : undefined}
+      data-slot={pinned ? "latest-reply-actions" : undefined}
       data-reveal={visibility === "hover" ? "hover" : undefined}
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
       {...stylex.props(
         messageStyles.actions,
         ACTIONS_VISIBILITY[visibility],
@@ -164,7 +173,9 @@ function MessageActionsRow({
       )}
     >
       <Tooltip.Provider>
-        <Slot name="message.actions" />
+        <MessageActionsActive value={pinned || pointed || focused}>
+          <Slot name="message.actions" />
+        </MessageActionsActive>
       </Tooltip.Provider>
     </div>
   );

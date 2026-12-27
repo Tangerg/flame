@@ -165,6 +165,11 @@ through `context.interaction`. Use `context.message` for the original message.
   navigation. A locale change alone keeps the capture alive.
 - A Session action calls `input.close()` on cancellation or confirmed success.
   The Host dismisses the dialog and restores focus to its opener.
+- Message actions receive `SessionComponentProps<MessageActionInput>`.
+  The Host supplies `input` while the action row is pinned, pointed at or
+  focused. Its `annotationCount` is for the whole Session history. A change
+  can invalidate a displayed annotation, but only the captured Item's
+  trajectory can identify it. Keep the version that an open edit started from.
 - A transcript rail receives `messages` and `navigation`. Render controls
   within the reading margin and use the supplied layout and reveal functions.
   The Host hides the margin when the conversation narrows.

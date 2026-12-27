@@ -2,9 +2,12 @@
 
 On a finished assistant reply, choose a thumb for a quick rating or open
 the feedback editor to rate the reply and leave a comment. Press the selected
-thumb in the editor again to keep only the comment. The editor reads that
-reply only when opened. A quick rating reads the previous feedback before
-changing it. Repeating the same rating leaves the original record in place.
+thumb in the editor again to keep only the comment. In a Session with
+annotations, the latest reply's actions read its rating. Earlier replies
+read theirs when the actions receive focus or the pointer. A change in
+the Session's annotation count refreshes active rows. Opening the editor
+or choosing a quick rating always reads the latest feedback for that reply.
+Repeating the same rating leaves the original record in place.
 
 The action captures the Session, settled Item digest and selected provider.
 A change supersedes only the same author's feedback on the whole reply.

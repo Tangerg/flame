@@ -37,6 +37,10 @@ import {
   type PackageSource,
 } from "@flame/runtime-client/wire";
 import { trackComponentWork } from "@/features/plugins/adapters/componentLifetime";
+import { RecordedContents } from "@/features/agent/adapters/runtimeContent";
+import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
+import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
+import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
 import { METHODS as REPORTS } from "../../../../../plugins/usagereports/contracts/methods";
 import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
@@ -848,6 +852,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       });
       expect(updated.payload).toEqual({ ...payload, text });
       expect(await read()).toEqual([original, current, updated]);
+      const { client } = fixture;
+      const material = await runtimeSessionMaterial(
+        client,
+        createAgentSharedMaterial(),
+        new RecordedContents(),
+        await client.sessions.snapshot({ sessionId: started.sessionId }),
+      );
+      const view = projectAgentSessionSnapshot(material.snapshot);
+      expect(view.annotationCount).toBe("3");
+      expect(
+        view.messages.find((message) => message.evidence?.id === item.id)?.evidence,
+      ).toMatchObject({
+        historyId: started.historyId,
+        evidenceDigest: item.evidenceDigest,
+      });
     } finally {
       await first.close();
     }

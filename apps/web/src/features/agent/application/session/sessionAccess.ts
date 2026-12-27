@@ -159,6 +159,7 @@ export interface AgentSessionViewPort {
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
   useSessionContent(sessionId: string): SessionContent;
+  useAnnotationCount(sessionId: string, historyId?: string): string | undefined;
   useHistoryId(): string | null;
   useEarlierHistoryCursor(): string | null;
   useProblem(): DisplayedSessionProblem | null;

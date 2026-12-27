@@ -118,6 +118,7 @@ export type ObservedSession = Pick<
 
 export interface AgentSessionView {
   session: ObservedSession | null;
+  annotationCount: string;
   messages: Message[];
   beforeItems: string | null;
   toolCalls: Record<string, ToolCall>;
@@ -135,6 +136,7 @@ export interface AgentSessionView {
 
 export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   session: null,
+  annotationCount: "0",
   messages: [],
   beforeItems: null,
   toolCalls: {},

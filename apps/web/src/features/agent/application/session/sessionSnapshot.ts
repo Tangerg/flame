@@ -165,6 +165,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
   return {
     ...EMPTY_AGENT_SESSION_VIEW,
     session: snapshot.session,
+    annotationCount: snapshot.annotationCount,
     messages,
     toolCalls,
     requests: snapshot.requests,

@@ -79,6 +79,10 @@ captured link:
   failed read, keep the local text and save again. The second change needs
   a fresh choice. With `&feedback=changed`, the source itself has changed
   and the draft stays readable without offering to overwrite the reply.
+  With `&feedback=history`, the latest reply should already have a negative
+  rating. Focus the earlier reply's actions or point at them to see its
+  positive rating and open its saved comment. With `&feedback=offline`,
+  open the warning on the action row to read the comment again.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications

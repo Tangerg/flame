@@ -263,6 +263,10 @@ export interface SessionActionInput {
   close(): void;
 }
 
+export interface MessageActionInput {
+  readonly annotationCount: string;
+}
+
 export interface InteractionInput {
   readonly action: string;
   readonly payloadJSON: string;
