@@ -71,7 +71,7 @@ export function ResultCheck({
   check,
   t,
   finalFocus,
-}: Check & Labels & { title?: string; unconfirmed?: string }) {
+}: Partial<Check> & Labels & { title?: string; unconfirmed?: string }) {
   const message = resultMessage(error, t, unconfirmed);
   const reason =
     error instanceof MutationLookupError && !error.evidence
@@ -87,12 +87,14 @@ export function ResultCheck({
     <Notice
       status="warning"
       title={title ?? (detail && message)}
-      action={{
-        label: t("common.checkResult"),
-        onClick: () => void check(),
-        isPending: checking,
-        finalFocus,
-      }}
+      action={
+        check && {
+          label: t("common.checkResult"),
+          onClick: () => void check(),
+          isPending: checking,
+          finalFocus,
+        }
+      }
     >
       {title && detail ? `${message} ${detail}` : (detail ?? message)}
     </Notice>

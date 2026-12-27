@@ -2,6 +2,7 @@ import { useRef, useSyncExternalStore } from "react";
 import {
   defineComponent,
   failureText,
+  ResultCheck,
   useContextState,
   useTranslator,
   type SessionComponentContext,
@@ -13,8 +14,10 @@ import {
   FormField,
   Icon,
   Notice,
-  SegmentedControl,
+  RecordSummary,
   TextArea,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   useFocusReturn,
 } from "@flame/ui";
@@ -68,6 +71,7 @@ export const RateResponse = defineComponent<
       { value: ratings.positive, label: t("good"), icon: ThumbsUp },
       { value: ratings.negative, label: t("poor"), icon: ThumbsDown },
     ];
+    const selectedRating = options.find(({ value }) => value === draft?.rating);
 
     async function perform(action: Action) {
       const result = await responses.perform(
@@ -153,20 +157,17 @@ export const RateResponse = defineComponent<
               }
               feedback={
                 failure &&
-                failure.action === editor && (
+                failure.action === editor &&
+                (unknown ? (
+                  <ResultCheck error={failure.cause} t={t} />
+                ) : (
                   <Notice
-                    status={unknown ? "warning" : "danger"}
-                    title={
-                      unknown
-                        ? t("common.commandUnknown")
-                        : draft
-                          ? t("failed")
-                          : t("unread")
-                    }
+                    status="danger"
+                    title={draft ? t("failed") : t("unread")}
                   >
                     {failureText(failure.cause, t)}
                   </Notice>
-                )
+                ))
               }
               finalFocus={finalFocus}
               isPending={!!state.busy}
@@ -179,33 +180,44 @@ export const RateResponse = defineComponent<
             >
               {draft && (
                 <div style={{ display: "grid", gap: layout.fieldGap }}>
-                  <SegmentedControl<Rating | null>
-                    aria-label={t("rating")}
-                    value={draft.rating ?? null}
-                    disabled={!!state.busy || unknown}
-                    onValueChange={(rating) =>
-                      setEditor({ ...draft, rating: rating ?? undefined })
-                    }
-                  >
-                    {options.map(({ value, label, icon }) => (
-                      <SegmentedControl.Item key={value} value={value}>
-                        <Icon glyph={icon} />
-                        {label}
-                      </SegmentedControl.Item>
-                    ))}
-                  </SegmentedControl>
-                  <FormField label={t("note")}>
-                    <TextArea
-                      autoFocus
-                      value={draft.text}
-                      onChange={(event) =>
-                        setEditor({ ...draft, text: event.target.value })
+                  {unknown ? (
+                    selectedRating && (
+                      <RecordSummary
+                        title={selectedRating.label}
+                        icon={selectedRating.icon}
+                      />
+                    )
+                  ) : (
+                    <ToggleButtonGroup<Rating>
+                      aria-label={t("rating")}
+                      value={draft.rating ? [draft.rating] : []}
+                      disabled={!!state.busy}
+                      onValueChange={([rating]) =>
+                        setEditor({ ...draft, rating })
                       }
-                      rows={4}
-                      disabled={!!state.busy || unknown}
-                      style={{ maxHeight: "46dvh" }}
-                    />
-                  </FormField>
+                    >
+                      {options.map(({ value, label, icon }) => (
+                        <ToggleButton key={value} value={value}>
+                          <Icon glyph={icon} />
+                          {label}
+                        </ToggleButton>
+                      ))}
+                    </ToggleButtonGroup>
+                  )}
+                  {(!unknown || draft.text !== "") && (
+                    <FormField label={t("note")}>
+                      <TextArea
+                        autoFocus
+                        value={draft.text}
+                        onChange={(event) =>
+                          setEditor({ ...draft, text: event.target.value })
+                        }
+                        rows={4}
+                        readOnly={!!state.busy || unknown}
+                        style={{ maxHeight: "46dvh" }}
+                      />
+                    </FormField>
+                  )}
                 </div>
               )}
             </FormDialog>

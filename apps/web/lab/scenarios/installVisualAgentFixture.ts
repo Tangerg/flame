@@ -1,6 +1,6 @@
 import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
-import { type PluginComponent } from "@flame/component-sdk";
+import { type ComponentDefinition, type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import {
   InstalledComposerStatus,
@@ -9,6 +9,7 @@ import {
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
+import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
 import type { Source } from "@flame/runtime-client/wire";
@@ -140,15 +141,42 @@ const GoalEditor = Object.values(
     { eager: true },
   ),
 )[0]!.GoalEditor;
+const RateResponse = Object.values(
+  import.meta.glob<{ RateResponse: ComponentDefinition }>(
+    "../../../../plugins/feedback/package/io.github.tangerg.flame/components/component.js",
+    { eager: true },
+  ),
+)[0]!.RateResponse;
 
 function visualConversationExtensions(
   client: FlameClient,
   goalAuthor: Source,
   withoutPlugins: ReadonlySet<string>,
+  feedback: boolean,
 ) {
   return definePlugin({
     name: "flame.visual.conversation-extensions",
     setup(ctx) {
+      if (feedback) {
+        const review = visualComponentProps(client, ctx.contributions, "rate-response", {
+          installationId: "222070e4-54fe-5e6e-bccb-1ae97eaf5d0b",
+          release: "b".repeat(64),
+          contributionId: "feedback",
+          contract: "flame.feedback.v2",
+          contractDigest: "f".repeat(64),
+        });
+        const entry = RateResponse.create({
+          runtimeIdentity: client,
+          component: review.component,
+          signal: review.resources,
+        });
+        contributeLayout(ctx.contributions, "message.actions", {
+          id: "rate-response",
+          order: 15,
+          component: () =>
+            createElement(InstalledMessageAction, { ...review, entry, placement: "messageAction" }),
+        });
+      }
       for (const [id, entry] of [
         ["coding-prompts", CodingPrompts],
         ["selection-quote", SelectionQuote],
@@ -673,7 +701,7 @@ export async function installVisualAgentFixture(
     composerToolbar,
     contextUsage,
     composerSend,
-    visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins),
+    visualConversationExtensions(runtimeClient(), goalAuthor, withoutPlugins, state === "feedback"),
     workbenchChat,
     workbenchSettings(visual.workspace.access),
     shortcutsSettings(visual.workspace.access),

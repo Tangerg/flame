@@ -46,6 +46,10 @@ captured link:
 - `/lab/fixture.html?fixture=agent&state=idle&fork=lost` to lose the response
   after creating a copy. Open the original session and resume from the notice
   above the composer. The copy should open with the same conversation.
+- `/lab/fixture.html?fixture=agent&state=feedback` to rate a reply. Keep a
+  comment and deselect the rating in the editor. Add `&feedback=unread` for
+  a failed initial read or `&feedback=lost` to lose the first save response.
+  Close the editor, reopen it from the reply and check the original result.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications

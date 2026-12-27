@@ -252,7 +252,8 @@ and show any other reason with `failureText(error, t)`.
 `CommandStatus` shows the command's refusal or offers to check its result
 while `unanswered`. Pass `explain` for a plugin's refusal codes. Use
 `ResultCheck` alone when refusals are already shown on fields. Give it the
-original error and a `check` that looks up the original command. A missing
+original error and a `check` that looks up the original command. Omit `check`
+when the form already offers that same action in its footer. A missing
 reply leaves the outcome open. A check can report a pending or expired
 result, or a failure of the lookup itself. Set `unconfirmed` to name
 what the user is waiting for when the receipt has no further details.

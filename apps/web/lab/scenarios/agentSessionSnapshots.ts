@@ -1796,6 +1796,10 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   empty: BASE,
   "runtime-down": BASE,
   "new-session": BASE,
+  feedback: {
+    runs: [run("finished", { finishedAt: CREATED_AT, outcome: { kind: "completed" } })],
+    items: [PROMPT, { ...RESPONSE, evidenceDigest: "c".repeat(64) }],
+  },
   idle: {
     runs: [
       run("finished", {

@@ -1,9 +1,10 @@
 # Feedback
 
 On a finished assistant reply, choose a thumb for a quick rating or open
-the feedback editor to rate the reply and leave a comment. A comment can
-stand on its own. The editor reads that reply only when opened. A quick
-rating reads the previous feedback before changing it. Repeating the same
+the feedback editor to rate the reply and leave a comment. Press the selected
+thumb in the editor again to keep only the comment. The editor reads that
+reply only when opened. A quick rating reads the previous feedback before
+changing it. Repeating the same
 rating leaves the original record in place.
 
 The action captures the Session, settled Item digest and selected provider.
@@ -26,8 +27,8 @@ submitting owner or exact component separately from the selected provider.
 The editor keeps the original input and command key while the outcome is
 unknown. Reopening the Session can replace the client. **Check the result**
 uses the current component's `feedback.retry` with that same key and input.
-The SDK checks the receipt before any replay. The user can leave the
-dialog while the result is unknown. Both submission and recovery enter
-`ComponentContext.track` before starting I/O.
+The SDK checks the receipt before any replay. The user can read and select
+the submitted comment or leave the dialog while the result is unknown.
+Both submission and recovery enter `ComponentContext.track` before starting I/O.
 
 Runtime appends the prepared observation and its acknowledgement atomically. The annotation ledger stores opaque JSON, the exact provider, its release and the original references. Session trajectory export reads these annotations and execution evidence at one SQLite cutoff, including after the originating installation is withdrawn.

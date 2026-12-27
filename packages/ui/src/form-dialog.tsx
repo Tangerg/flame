@@ -89,15 +89,26 @@ export function FormDialog({
   const [attempts, setAttempts] = useState(0);
   const answered = useRef(0);
   const isRunning = isPending || secondaryAction?.isPending === true;
+  const { cancel, confirm } = useDialogButtonFocus(disabled && !isRunning);
   useLayoutEffect(() => {
     if (attempts === answered.current || isRunning) return;
     const refused = refusedControl(body.current);
     if (refused) refused.focus();
-    else body.current?.scrollTo({ top: 0 });
+    else {
+      body.current?.scrollTo({ top: 0 });
+      const page = body.current?.ownerDocument;
+      if (
+        open &&
+        !suspended &&
+        page &&
+        page.activeElement === page.body &&
+        availableFocusTarget(cancel.current)
+      )
+        cancel.current.focus({ preventScroll: true });
+    }
     // An attempt that still keeps the form disabled has its answer ahead.
     if (refused || !disabled) answered.current = attempts;
-  }, [attempts, isRunning, disabled]);
-  const { cancel, confirm } = useDialogButtonFocus(disabled && !isRunning);
+  }, [attempts, isRunning, disabled, open, suspended, cancel]);
 
   // Every way on with the form ends in the same place when a field refuses it.
   function attempt(command: () => void) {

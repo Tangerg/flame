@@ -83,6 +83,7 @@ function requestFor(
   const before = previous?.payload;
   const payload = isJSONObject(before) ? { ...before } : {};
   if (rating) payload.rating = rating;
+  else delete payload.rating;
   if (text) payload.text = text;
   else delete payload.text;
   return {
@@ -148,6 +149,7 @@ export class MessageRatings {
     this.publish(key, {
       accepted,
       busy: typeof action === "string" ? action : "edit",
+      failure: original ? state.failure : undefined,
     });
     let pending: Original | undefined;
     try {

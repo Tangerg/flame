@@ -192,7 +192,8 @@ wide enough for the lines of a log or a table. Use its `inputRef` to resume
 writing after a secondary action. Pass `readOnly` while checking a save
 that will close the dialog, so the submitted text stays selectable. If a
 submission leaves the submit button disabled, focus moves from it to Cancel.
-Focus already in a field stays there.
+The same applies when the focused field disappears. A field that stays in
+place keeps its focus.
 
 For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
 window hides the panel, the dialog leaves without canceling the edit. It

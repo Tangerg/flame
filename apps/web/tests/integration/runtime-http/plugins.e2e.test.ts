@@ -787,13 +787,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
           payload: { ...request.payload, rating: "negative" },
           supersedesId: original.id,
         });
+        const comment = await feedback.record({
+          ...request,
+          payload: { text: request.payload.text },
+          supersedesId: correction.id,
+        });
         const trace = await fixture.client.trajectory.list({
           ...sessionKey(started),
           kind: "item",
           itemId: item.id,
         });
-        expect(trace.items[0]?.annotations).toEqual([original, correction]);
+        expect(trace.items[0]?.annotations).toEqual([original, correction, comment]);
         expect(correction.payload).toEqual({ ...request.payload, rating: "negative" });
+        expect(comment.payload).toEqual({ text: request.payload.text });
+        expect(comment.supersedesId).toBe(correction.id);
       } finally {
         await reopened.close();
       }
