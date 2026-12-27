@@ -41,8 +41,8 @@ $/data/hours = [{city:"London",start:8,end:16},{city:"Boston",start:13,end:21}]
 ```
 
 Compute rows in a named expression, never assign derive to a data path.
-For an explanatory curve choose a small integer range and a nonzero integer
-step. Sequence includes the end when reachable and yields one numeric
+For an explanatory curve choose a small range and a nonzero step.
+Decimal steps are fine. Sequence includes the end when reachable and yields one numeric
 `value` per row. Derive a fresh numeric field with add, subtract, multiply,
 divide or power. Unary abs, sqrt, sinDeg and cosDeg take only one operand.
 Angles use degrees. Use `{field:"value"}` for a direct row operand, a numeric literal

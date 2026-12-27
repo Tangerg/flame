@@ -319,8 +319,24 @@ Supply localized `labels` for missing observations, previews, selection and
 keyboard instructions. The legend keeps a committed choice visible while
 exploring other samples. Vertical touch gestures scroll.
 
-A Diagram can include a filled polygon, dashed lines, dimension and callout
-labels or an angle with its own degree label. A controlled `handle` is a
+Use `lineStyle` for solid, dashed or dotted contours and `stroke` for
+weight. A closed shape can take a soft or solid fill, or an outline
+alone. A curve takes one control point for a quadratic and two for a
+cubic. Arc, angle and sector accept a signed sweep of up to one turn.
+Positive angles advance clockwise from the right. Use a group for parts
+that scale and turn about a common origin before translation. Line
+widths, points and lettering keep their screen size. A group can be one
+button or contain independently selectable shapes. Keep keys unique and
+avoid nested controls. Keep anonymous top-level groups in stable order.
+Use a null slot for a hidden layer so adjacent groups keep their identity.
+
+`useMotionDisabled` observes the host's MotionConfig and system preference.
+For readings edited continuously set `data-reduce-motion="true"` on their
+common ancestor during the gesture. Meter, ProgressBar, Plot and Diagram
+then update immediately. Discrete highlights and group transforms use
+short, reversible transitions. Their data remains controlled by the caller.
+
+A controlled `handle` is a
 keyboard-accessible slider. Pass `start`, `end` and the fixed `cross`
 coordinate in view-box units. The first two map to `min` and `max` in
 either direction. A radius handle also takes its horizontal `center` and

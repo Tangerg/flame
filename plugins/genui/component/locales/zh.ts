@@ -33,6 +33,11 @@ export const zh: Record<string, string> = {
   "interaction.messageDescription": "请核对将发送到当前会话的消息和数据。",
   "interaction.sendMessage": "发送消息",
   "block.incomplete": "界面生成已中断。",
+  "block.copyRepair": "复制修正请求",
+  "block.repairRequest":
+    "请只重新生成上一条回复中出错的 A2UI 区块（{{reason}}）。保留原始数据和单位，简化界面并核对初始值与边界值。请勿执行操作。",
+  "block.checkExpress":
+    "数据路径的每一级都用 / 分隔，不能用点号。每个计算和组件都要有独立的名称。",
   "block.source": "查看原文",
   "data.noTotal": "总量为零，无法计算比例",
   "data.outOfRange": "总量须大于零，数值须在零与总量之间。",
@@ -53,6 +58,8 @@ export const zh: Record<string, string> = {
   "plot.data": "查看数据",
   "plot.invalid": "坐标或区间无效，请检查下方数据。",
   "plot.capacity": "数据点过多，请先筛选记录。",
+  "diagram.targets": "每个可选图形都需要唯一的文本标识和名称。",
+  "diagram.capacity": "图形或采样点过多，请减少数量。",
   "diagram.unavailable": "示意图的尺寸或坐标无效。",
   "diff.changes": "差异",
   "diff.original": "原文",

@@ -38,6 +38,11 @@ export const ko: Record<string, string> = {
     "이 대화에 보낼 메시지와 데이터를 확인하세요.",
   "interaction.sendMessage": "메시지 보내기",
   "block.incomplete": "화면 생성이 중단되었습니다.",
+  "block.copyRepair": "수정 요청 복사",
+  "block.repairRequest":
+    "이전 답변에서 오류가 발생한 A2UI 블록({{reason}})만 수정해 주세요. 원래 데이터와 단위를 유지하고 화면을 단순화한 뒤 초깃값과 경곗값을 확인해 주세요. 작업을 실행하지 마세요.",
+  "block.checkExpress":
+    "데이터 경로의 각 단계는 / 로 구분하고 마침표는 사용하지 마세요. 각 계산과 구성 요소에 고유한 이름을 지정하세요.",
   "block.source": "원문 보기",
   "data.noTotal": "합계가 0이므로 비율을 계산할 수 없습니다.",
   "data.outOfRange": "합계는 양수여야 하며 값은 0 이상 합계 이하여야 합니다.",
@@ -58,6 +63,9 @@ export const ko: Record<string, string> = {
   "plot.data": "데이터 보기",
   "plot.invalid": "좌표 또는 구간이 유효하지 않습니다. 아래 값을 확인하세요.",
   "plot.capacity": "표시할 값이 너무 많습니다. 먼저 필터를 적용하세요.",
+  "diagram.targets":
+    "선택 가능한 각 도형에는 고유한 텍스트 키와 이름이 필요합니다.",
+  "diagram.capacity": "도형이나 표본이 너무 많습니다. 개수를 줄여 주세요.",
   "diagram.unavailable": "다이어그램의 크기 또는 좌표가 잘못되었습니다.",
   "diff.changes": "변경 사항",
   "diff.original": "원본",

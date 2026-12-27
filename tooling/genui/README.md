@@ -81,6 +81,24 @@ These are transport observations. Verify visible content and first usable
 controls separately in the product. Also compare the cost of a simple
 plain answer when changing which tools are visible in the initial request.
 
+## Design and motion review
+
+The 40 cases from `packing` through `one-linked-choice` cover natural
+intent, composition, figures, motion and mixed responses. The summary
+reports each suite separately. Routing measures the decision to render.
+Qualification requires correct text routing or acceptance of every
+interactive block. For cases specifying a count, `compositionPassed`
+requires exactly that many accepted blocks in a completed answer.
+Verify the order, connecting prose and independence in the client.
+
+`renderBytes` measures UTF-8 inside candidate fences. `components` counts
+component definitions in accepted graphs, before expanding templates.
+Neither measures visual quality. `allClosedMs` records the final fence of
+a fully accepted answer. Use the same comparison budget for fixed answers
+and the short interactive tasks. Keep model or provider failures separate
+from geometry that fails after editing. A second attempt after copying a
+repair request belongs in a separate round. Never replace the original.
+
 ## Review in the client
 
 Open the recorded Session with the matching installation. Use the report's
@@ -92,7 +110,10 @@ with the renderer absent. Record task success and visual defects separately
 from parser acceptance. Add a boolean `taskPassed` to each reviewed report
 and rerun `--summary`. Score the initial meaning and units with
 `meaningPassed`, the changed result and action with `interactionPassed`,
-and readability with `presentationPassed`. Use booleans only for observed
+and readability with `presentationPassed`. Record `economyPassed` when
+the response avoids duplicate results, redundant controls and invented
+inputs. Record `motionPassed` after checking the paused state, manual
+steps, interruption, replay and reduced motion. Use booleans only for observed
 dimensions. The summary reports each denominator independently.
 The cases from `fixed-comparison` through `linked-tabs` exercise routing,
 signed and reversed scales, missing samples, copying and shared state.

@@ -19,11 +19,19 @@ type Preferences = {
 
 export type ViewPreferences = Map<string, Partial<Preferences>>;
 
+export interface ActivePlayback {
+  id: string;
+  button: HTMLButtonElement;
+  reduced: boolean;
+  continuous: boolean;
+}
+
 export const CatalogDisplay = createContext<{
   controller?: InteractionController;
   preview: boolean;
   preferences: ViewPreferences;
-  playback: React.RefObject<{ button: HTMLButtonElement; stop(): void } | null>;
+  playback?: ActivePlayback;
+  setPlayback: React.Dispatch<React.SetStateAction<ActivePlayback | undefined>>;
   keyedLists?: ReadonlySet<string>;
   t: Translate;
   locale: string;

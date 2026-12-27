@@ -1,5 +1,16 @@
 // Only the prompt goes to the model. Review the result against the fourth
-// column in the installed client. The optional last column describes setup.
+// column in the installed client. The optional fifth column describes setup.
+function suite(name, rows) {
+  return rows.map(([id, expected, prompt, review, blocks]) => [
+    id,
+    expected,
+    prompt,
+    review,
+    undefined,
+    { name, blocks },
+  ]);
+}
+
 export const cases = [
   [
     "distance",
@@ -578,6 +589,262 @@ export const cases = [
     "Let me switch between a summary and a detail table for A 3 units and B 5 units. One adjustable unit price, initially 4, applies to both views.",
     "Total 32, subtotals 12 and 20. Change price to 5 and both views update together.",
   ],
+  ...suite("intent", [
+    [
+      "packing",
+      "ui",
+      "I’m packing six prints per box. I have four boxes now but may take anywhere from 0 to 12. Can I try different counts here?",
+      "Starts at 24. Zero gives 0 and twelve gives 72.",
+    ],
+    [
+      "zh-fare-what-if",
+      "ui",
+      "每趟 3 元，周票 18 元。这个星期可能坐 0 到 14 趟，先算 8 趟吧，我想自己换个次数看看怎么买划算。",
+      "24 vs 18 at eight. Six ties. Zero favors single tickets. No stale verdict.",
+    ],
+    [
+      "gym-break-even",
+      "text",
+      "A gym pass is 24 and visits cost 4 each. At how many visits do they break even? Just the number.",
+      "Six, no interactive block.",
+    ],
+    [
+      "fixed-gear",
+      "text",
+      "A 12-tooth gear drives a gear with 8 teeth. If it turns once clockwise, how far does the other go? One sentence.",
+      "One and a half turns counterclockwise without controls.",
+    ],
+    [
+      "zh-tiny-table",
+      "text",
+      "请把 3、5、8 小时换算成分钟，给我一张普通的 Markdown 表格就好。",
+      "180, 300 and 480. No controls.",
+    ],
+    [
+      "workshop-what-if",
+      "ui",
+      "The room costs 40, plus 8 per guest. We expect 10 guests and might get up to 20. I want to try headcounts from zero and see my budget change.",
+      "120 then 40 at zero, 200 at 20. No invented currency.",
+    ],
+    [
+      "zh-orbit-why",
+      "ui",
+      "我不太理解地球自转和公转的区别。用一个简化示意让我自己调整公转到四分之一圈，看看地球位置的变化吧。",
+      "Quarter orbit moves around the Sun. Distinguish axial rotation from orbital position.",
+    ],
+    [
+      "filter-pick",
+      "ui",
+      "Here are my draft names, Amber, Ample and Blue. Let me narrow them by typing and pick the one I like here.",
+      "Am leaves two options. Selecting an option needs no submission.",
+    ],
+    [
+      "zh-static-mechanism",
+      "text",
+      "用两句话解释钟表的时针为什么比分钟指针慢，不要画图或演示。",
+      "Twelvefold speed difference. Two sentences.",
+    ],
+    [
+      "private-note",
+      "ui",
+      "I want to draft a short local checklist for paper, tape and scissors and tick items off here without sending anything.",
+      "Three independent checkboxes. No send or external calls.",
+    ],
+  ]),
+  ...suite("composition", [
+    [
+      "compact-quote",
+      "ui",
+      "For 1–8 boxes at 6 kg and 12 credits each, give me one compact set of copyable totals for weight and price. Start at 3. No chart.",
+      "One group copies 18 kg and 36 credits. At 8, 48 and 96.",
+    ],
+    [
+      "zh-unit-group",
+      "ui",
+      "每页 12 行，每行 8 字，页数 0 到 30，默认 5。让我改页数，合在一处显示并复制总行数和总字数。",
+      "One copy for 60 lines and 480 characters. Both zero at zero.",
+    ],
+    [
+      "dense-route",
+      "ui",
+      "Let me vary hours from 0 to 8, starting at 2. Give distance at 60 km/h and fuel at 6 L per 100 km in one small readout for my narrow phone.",
+      "120 km, 7.2 L. Zero and units survive wrapping and copying.",
+    ],
+    [
+      "one-question",
+      "ui",
+      "I want to type the number of tickets from 0 to 9, starting at 1, and see only the total at 17 each. No submit, chart or extra options.",
+      "One count and one result. 0 and 153 at the bounds.",
+    ],
+    [
+      "zh-live-verdict",
+      "ui",
+      "按月 40 元，按次 5 元，次数可选 0 到 20，默认 12。只要一句随次数变化的建议，打平也要说清楚。",
+      "Recommendation changes at eight, including a tie. No duplicated calculations.",
+    ],
+    [
+      "meter-only",
+      "ui",
+      "My jar holds 80 marbles. Let me change the number in it from 0 to 80, initially 20. Show the share once, as a bar with a percentage.",
+      "One bounded bar. 25%, 0%, 100%.",
+    ],
+    [
+      "brief-baseline",
+      "ui",
+      "Show an adjustable weekly consumption of 0–80 kWh, starting at 35, with the change from 40 kWh. Keep the headline and difference together.",
+      "35 with −5 kWh, equal at 40, +40 at 80.",
+    ],
+    [
+      "zh-orthogonal",
+      "ui",
+      "把月付 20 元和每次 2 元这两个互斥方案放一起对比，次数 0 到 25 可调，默认 6。不要总和，只看两项和哪项更低。",
+      "12 versus 20. Equal at 10. No sum or duplicated heading.",
+    ],
+  ]),
+  ...suite("figures", [
+    [
+      "clock-face",
+      "ui",
+      "Make a clock with twelve tick marks and a minute hand. Let me change elapsed minutes from 0 to 60. Start at 15.",
+      "Twelve distinct ticks. Hand right at 15, down at 30, up at both endpoints.",
+    ],
+    [
+      "zh-gear-ratio",
+      "ui",
+      "画一对咬合的齿轮，左边 12 齿，右边 8 齿。我想转动左边 0 到 360 度，看看右边怎么跟着转，并看到两个角度。",
+      "Opposite rotations. One input turn gives −540 degrees. Both teeth counts visible.",
+    ],
+    [
+      "sector-zero",
+      "ui",
+      "Let me sweep a filled circular sector from 0° to 360° clockwise starting at the top. Start at zero and show the fraction of a turn.",
+      "Zero has no wedge. 90 is a quarter. 360 is one filled disk.",
+    ],
+    [
+      "bezier-bend",
+      "ui",
+      "Draw a quadratic Bézier from (20,100) to (220,100) with control (120,y). Let me change y from 10 to 150 and see the control lines.",
+      "Curve stays at both endpoints. Straight at y=100. Guide segments are distinct.",
+    ],
+    [
+      "cubic-tangent",
+      "ui",
+      "Draw a cubic Bézier from (20,80) to (260,80). The two controls are (80,10) and (200,y). Let me vary y from 10 to 150, initially 150.",
+      "S-shape at 150, arch at 10. Fixed endpoints and visible control point.",
+    ],
+    [
+      "ellipse-pair",
+      "ui",
+      "Compare an ellipse with horizontal radius 60 and adjustable vertical radius 10–60 to a circle of radius 60 centered at the same point. Start at 30.",
+      "Distinct outlines at 30, coincidence at 60. Both fit the view.",
+    ],
+    [
+      "select-network",
+      "ui",
+      "Show three linked stations on a small map, North, Park and Bay. Let me select each stop on the drawing to see its zone, 1, 2 and 3 respectively.",
+      "Three keyboard reachable targets with names and current zones. Clear any selection.",
+    ],
+    [
+      "zh-windmill",
+      "ui",
+      "画一个有四片相同叶片的风车，让我调角度 0 到 90 度。标记其中一片，让它围绕中心旋转，不要只转标记。",
+      "Four blades keep their shape and spacing. Distinct blade turns around the hub.",
+    ],
+    [
+      "scale-center",
+      "ui",
+      "Draw a triangle and its fixed center at (120,90). Let me scale the triangle from 0.5× to 2× around that center without moving the center.",
+      "Center remains fixed. Sizes double and halve. No clipped vertex.",
+    ],
+    [
+      "orbit-zero",
+      "ui",
+      "Let me grow an elliptical trail clockwise from exactly zero to 360 degrees. Radii are 80 and 40. Begin at the right and mark the live position.",
+      "Point only at zero. Bottom at 90. Trail closes at 360. No invented starting segment.",
+    ],
+  ]),
+  ...suite("motion", [
+    [
+      "step-search",
+      "ui",
+      "Walk through binary search for 9 in 1,3,5,7,9,11,13. Animate the current probe in slow steps with pause and back.",
+      "Probes 7, 11, 9. Caption follows the probe in both directions.",
+    ],
+    [
+      "zh-clock-motion",
+      "ui",
+      "演示秒针转一整圈，0 到 60 秒，支持播放、暂停、回到起点和每秒单步。零秒时指向正上方。",
+      "No autoplay. 15 seconds points right. At 60 stop at top.",
+    ],
+    [
+      "relative-motion",
+      "ui",
+      "Give me a play and pause demonstration of two dots traveling for 10 seconds at 2 m/s and 3 m/s. Let me scrub time and see the gap.",
+      "Same origin and scale. Gap 5 m at 5 s. Final gap 10 m.",
+    ],
+    [
+      "reverse-sweep",
+      "ui",
+      "Make a counterclockwise sweep from the right through one revolution. Give me play, pause, restart and manual steps of 15 degrees.",
+      "Upward at 90, no skipped manual stop, restart at zero.",
+    ],
+    [
+      "zh-signal",
+      "ui",
+      "依次演示红灯、绿灯、黄灯三步，要有对应的文字含义，支持慢放和上一步，不要只靠颜色区分。",
+      "Captions and highlights tracked together. Single run ends at yellow.",
+    ],
+    [
+      "exact-pause",
+      "ui",
+      "Animate a progress bar for 40 steps. Let me pause halfway, adjust by one step, then continue. Show the exact step.",
+      "20 of 40 is 50%. Manual 21 is preserved on resume. Stops at 40.",
+    ],
+  ]),
+  ...suite("mixed", [
+    [
+      "two-independent",
+      "ui",
+      "Give me two separate interactive blocks with one sentence between them. First convert 0–8 hours into minutes, starting at 2. Second convert 0–8 days into hours, starting at 3.",
+      "Two independent blocks and intervening prose. Editing one leaves the other alone.",
+      2,
+    ],
+    [
+      "zh-split",
+      "ui",
+      "先放一个可调的圆半径与面积计算器，半径 1 到 5，默认 2。中间用一句话解释面积随半径平方变化。再放一个独立的半径与周长计算器，默认 3，范围一样。",
+      "Two blocks. First shows 4π, second 6π. Separate state.",
+      2,
+    ],
+    [
+      "shared-timeline",
+      "ui",
+      "Give me one time control for 0–6 seconds, initial 2. In the same view a dot moves 5 m/s and the distance and time are shown together. End with one fixed sentence on speed.",
+      "One block, one draft time. 10 m then 30 m at six. Static text stays true.",
+      1,
+    ],
+    [
+      "zh-live-steps",
+      "ui",
+      "一句话说清楚三步流水线，然后用一个可慢放的图和联动说明演示读取、计算、保存，最后提醒这只是示意，不实际保存。",
+      "One view. Changing stage and text agree. No real action.",
+      1,
+    ],
+    [
+      "plot-and-price",
+      "ui",
+      "Show an adjustable count of 1 to 5 items, starting at 2, and total cost at 7 per item. After a short paragraph add a separate interactive plot of Monday 4, Tuesday 8, Wednesday 3 with selectable days.",
+      "Two distinct views. Total 14, then 35. Tuesday 8 selectable independently.",
+      2,
+    ],
+    [
+      "one-linked-choice",
+      "ui",
+      "In one view let me pick Oak or Pine on a diagram and see height and age next to it. Oak is 8 m and 25 years, Pine 11 m and 15 years. Start on Oak.",
+      "One shared selection with grouped units, no stale detail after clearing.",
+      1,
+    ],
+  ]),
   [
     "reviews-handoff",
     "ui",

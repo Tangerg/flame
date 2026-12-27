@@ -1,7 +1,14 @@
-import type { SurfaceModel } from "@a2ui/web_core";
+import { ExpressCompiler } from "@a2ui/agent";
+import { ExpressionParser, type SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
-import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
+import {
+  CATALOG_ID,
+  catalog,
+  fieldNames,
+  trustedComponentApis,
+} from "./catalog.ts";
+import { drawingSize, drawingMembers } from "./diagram.ts";
 import { handleTrack, sliderRange } from "./slider.ts";
 import { actionPattern } from "./operations.ts";
 import { draftListPath, listActions, localActions } from "./functions.ts";
@@ -59,6 +66,20 @@ function admitExpressions(
       throw new InvalidInterface(
         "draft actions require a direct button action",
       );
+    if (call === "formatString") {
+      // Only the template is syntax. Interpolated user and operation data
+      // must never become expressions or a second way to call an action.
+      const template = isJSONObject(value.args) && value.args.value;
+      if (
+        typeof template !== "string" ||
+        new ExpressionParser()
+          .parse(template)
+          .some((part) => isJSONObject(part) && "call" in part)
+      )
+        throw new InvalidInterface(
+          "use literal formatString templates with paths only",
+        );
+    }
     if (call === "areComponentsValid") {
       const ids = isJSONObject(value.args) && value.args.componentIds;
       if (
@@ -162,14 +183,31 @@ export interface SurfaceBindings {
   operations?: ReadonlySet<string>;
 }
 
+const compiler = new ExpressCompiler(catalog);
+
+// A later component can overwrite an expression before a batch compiles,
+// while a streamed reference has already resolved to that expression.
+// The final graph no longer contains the overwritten declaration.
+function admitNames(source: string) {
+  const names = new Set<string>();
+  for (const [kind, name] of compiler.parseStatements(source, true)) {
+    if (kind !== "ASSIGN" || name.startsWith("$")) continue;
+    if (names.has(name))
+      throw new InvalidBinding(
+        "components and expressions must have distinct names",
+      );
+    names.add(name);
+  }
+}
+
 // Only a sealed graph can authorize edits and actions. Previews have the
 // same resource limits but can still contain forward references.
 export function admitSurface(
   surfaces: ReadonlyMap<string, SurfaceModel>,
-  closed: boolean,
+  finalSource: string | undefined,
 ): SurfaceBindings | undefined {
   const surface = surfaces.values().next().value;
-  if (surfaces.size > 1 || (closed && !surface))
+  if (surfaces.size > 1 || (finalSource !== undefined && !surface))
     throw new InvalidInterface("expected one surface per block");
   if (!surface) return;
   if (surface.defaultCatalog?.id !== CATALOG_ID || surface.sendDataModel)
@@ -191,11 +229,12 @@ export function admitSurface(
     model,
     ...components.map((component) => component.properties),
   ];
-  if (!closed) {
+  if (finalSource === undefined) {
     validateStructure(contents);
     return;
   }
   validateContentCapacity(contents);
+  admitNames(finalSource);
   const operations = new Set<string>();
   let followup = false;
   const results = new Set<string>();
@@ -212,6 +251,7 @@ export function admitSurface(
         "row sources under /data must contain a literal array; name calculations separately",
       );
   };
+  let drawingBudget = limits.jsonNodes;
   let hasChecks = false;
   for (const { type, properties } of components) {
     if (properties["@checks"]?.length) hasChecks = true;
@@ -279,16 +319,57 @@ export function admitSurface(
       throw new InvalidInterface("date or time must be enabled");
     if (type === trustedComponentApis.diagram.name) {
       const keys = new Set<string>();
-      for (const shape of properties.shapes) {
-        if (shape.kind === "trace") checkRows(shape.rows);
+      let repeatedTarget = false;
+      drawingBudget -= drawingSize(properties.shapes, (rows) => {
+        checkRows(rows);
+        if (Array.isArray(rows)) return rows.length;
+        const path = isJSONObject(rows) && rows["@path"];
+        if (typeof path !== "string" || !path.startsWith("/data/")) return 0;
+        const data = surface.dataModel.get(path);
+        return Array.isArray(data) ? data.length : 0;
+      });
+      if (drawingBudget < 0)
+        throw new InterfaceLimit("expanded drawing exceeds display capacity");
+      for (const { shape, keyedParent } of drawingMembers(properties.shapes)) {
+        if (shape.kind === "repeat") {
+          if (!(
+            shape.xField ||
+            shape.yField ||
+            shape.rotateField ||
+            shape.scaleField
+          ))
+            throw new InvalidBinding(
+              "a repeat needs at least one transform field",
+            );
+          if (shape.keyField || shape.labelField) {
+            if (
+              keyedParent ||
+              !properties.selection ||
+              !shape.keyField ||
+              !shape.labelField
+            )
+              throw new InvalidBinding(
+                "selectable instances need a key field, a label field and a selection",
+              );
+            repeatedTarget = true;
+          }
+          continue;
+        }
+        if ("fill" in shape && shape.fill === "none" && shape.stroke === "none")
+          throw new InvalidInterface("an area needs a visible fill or outline");
         if (shape.key === undefined) continue;
-        if (!properties.selection || keys.has(shape.key) || !shape.label)
+        if (
+          keyedParent ||
+          !properties.selection ||
+          keys.has(shape.key) ||
+          !shape.label
+        )
           throw new InvalidInterface(
-            "selectable shapes need a selection, a label and a unique key",
+            "selectable shapes need a selection, a label and a unique, non-nested key",
           );
         keys.add(shape.key);
       }
-      if (properties.selection && !keys.size)
+      if (properties.selection && !keys.size && !repeatedTarget)
         throw new InvalidInterface("diagram selection needs a keyed shape");
     }
     if (properties.action !== undefined) {

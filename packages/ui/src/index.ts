@@ -344,7 +344,7 @@ export { vocab, gap } from "./vocabulary";
 export { toneInk } from "./tone-ink";
 export { ARTIFACT_SURFACE } from "./artifact-surface";
 export { HoverTrack, ItemHighlight, useHoverTrackItem } from "./item-highlight";
-export { selectionTransition } from "./selection-motion";
+export { selectionTransition, useMotionDisabled } from "./selection-motion";
 export { ContentVisibility, useContentVisible } from "./content-visibility";
 export { Placed, usePlacement, type Placement } from "./placement";
 

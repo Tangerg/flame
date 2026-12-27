@@ -1,5 +1,9 @@
 # Explore records
 
+Give rows a recognizable name. Put search above the records, and show
+only new details below a selection. Count the visible set. An empty
+result should remain searchable.
+
 Every table header already sorts both ways. Exact decimal strings use
 `kind:"quantity"`. Use sort only for a derived ranking. The table menu copies all visible rows or the selected row as Markdown. Search and filter
 before totals, selection and actions. Show secondary details on demand.
@@ -55,7 +59,6 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 
 ## Additional signatures
 
-• Facts(entries*, visible?)
 • lookup(items, selection)
 • get(record, field)
 • DataTable(label, columns*, rows, selection?*, visible?)

@@ -43,6 +43,11 @@ export const fr: Record<string, string> = {
     "Vérifiez le message et les données à envoyer dans cette conversation.",
   "interaction.sendMessage": "Envoyer le message",
   "block.incomplete": "La génération de l’interface a été interrompue.",
+  "block.copyRepair": "Copier la demande de correction",
+  "block.repairRequest":
+    "Renvoie uniquement le bloc A2UI corrigé ({{reason}}). Conserve les données et les unités, simplifie la vue et vérifie les valeurs initiales et les limites. N’effectue aucune action.",
+  "block.checkExpress":
+    "Sépare chaque segment des chemins de données par / et évite les points. Donne un nom unique à chaque calcul et à chaque composant.",
   "block.source": "Afficher le code source",
   "data.noTotal": "Total nul, proportion indisponible",
   "data.outOfRange":
@@ -66,6 +71,9 @@ export const fr: Record<string, string> = {
   "plot.invalid":
     "Coordonnées ou limites non valides. Vérifiez les valeurs ci-dessous.",
   "plot.capacity": "Trop de valeurs à afficher. Filtrez les données.",
+  "diagram.targets":
+    "Chaque forme sélectionnable doit avoir une clé de texte unique et un nom.",
+  "diagram.capacity": "Trop de formes ou de points. Réduisez leur nombre.",
   "diagram.unavailable": "Dimensions ou coordonnées du schéma non valides.",
   "diff.changes": "Modifications",
   "diff.original": "Original",

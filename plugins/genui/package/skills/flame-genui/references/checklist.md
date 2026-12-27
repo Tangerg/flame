@@ -1,5 +1,8 @@
 # Edit a checklist or line items
 
+Keep a task and its controls on one wrapping row. Make the task text the
+label. Show progress once and make completed items easy to find.
+
 For fixed tasks that only need ticking, use CheckBox with the actual
 task label. Add editing or move buttons only if requested.
 For reorderable tasks, use a template over a draft list. Each record needs a distinct immutable
@@ -33,7 +36,6 @@ weighted total. ProgressIndicator tracks completed work. Meter shows shares.
 
 • List(children, direction?*, align?*, weight?*, visible?)  direction="vertical"|"horizontal"  align="start"|"center"|"end"|"stretch"
 • CheckBox(label, value, weight?*, disabled?, visible?, checks?*)
-• Row(children, justify?*, align?*, weight?*, visible?)  justify="center"|"end"|"spaceAround"|"spaceBetween"|"spaceEvenly"|"start"|"stretch"  align="start"|"center"|"end"|"stretch"
 • ButtonGroup(children, label, visible?)
 • append(path, item)
 • remove(path, id)
@@ -41,4 +43,3 @@ weighted total. ProgressIndicator tracks completed work. Meter shows shares.
 • @index(offset?)
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • pluralize(value, zero?, one?, two?, few?, many?, other)
-• formatString(value)

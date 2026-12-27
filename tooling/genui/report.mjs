@@ -35,6 +35,11 @@ function measures(row) {
     firstTextMs: row.firstTextMs,
     firstFenceMs: row.firstFenceMs,
     firstClosedMs: row.firstClosedMs,
+    allClosedMs: row.allClosedMs,
+    renderBytes: row.renderBytes,
+    components:
+      row.components &&
+      Object.values(row.components).reduce((sum, count) => sum + count, 0),
     firstUsefulMs: row.taskPassed === true ? row.firstUsefulMs : undefined,
     textToCloseMs: interval(row.firstTextMs, row.firstClosedMs),
     closeToFinishMs: interval(row.firstClosedMs, row.finishedMs),
@@ -127,7 +132,27 @@ export function* summarize(reports) {
         ).length,
         measurements: measurements(admitted),
       },
+      suites: Object.fromEntries(
+        [
+          ...Map.groupBy(
+            rows.filter((row) => row.suite),
+            (row) => row.suite,
+          ),
+        ].map(([suite, group]) => [
+          suite,
+          {
+            attempts: group.length,
+            routed: group.filter((row) => row.selectionCorrect).length,
+            qualified: group.filter(qualifies).length,
+            composition: review(group, "compositionPassed"),
+            task: review(group, "taskPassed"),
+          },
+        ]),
+      ),
       review: {
+        composition: review(rows, "compositionPassed"),
+        economy: review(rows, "economyPassed"),
+        motion: review(rows, "motionPassed"),
         task: review(rows, "taskPassed"),
         meaning: review(rows, "meaningPassed"),
         interaction: review(rows, "interactionPassed"),

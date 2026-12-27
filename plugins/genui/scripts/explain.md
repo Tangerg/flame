@@ -1,14 +1,14 @@
 # Illustrate a relationship
 
-For changing quantities, a Slider with playback and a Metric or
-ProgressIndicator often suffice. For a drawing, use fixed dimensions
-and short labels. The origin is top left. Leave room around the edges.
+Use fixed dimensions and short labels. The origin is top left. Leave
+room around the edges. Units are logical, including distances on a drag
+track. Use a Slider and a readout alone for a changing number.
 
-Put both `diagram` and `handle` on Slider. Add only the Slider to the
-layout. Put the initial value in the draft. The first two numbers in
-Slider are min and max in the displayed units. Bind that number directly
+A Slider can own a `diagram`. Add `handle` only to drag directly on it.
+Include only the Slider in the layout. Put the initial value in the
+draft. Slider takes min and max in the displayed units. Bind the value directly
 so the exact input agrees with the drawing. Map min and max to start and
-end in pixels, even across zero. For an upward axis use
+end in the diagram, even across zero. For an upward axis use
 `axis:"y", x:40, start:160, end:20`.
 
 ```a2ui render
@@ -32,23 +32,30 @@ drawing = Diagram("Radius from the center to the rim", 200, 160, [{kind:"circle"
 area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
 ```
 
-Coordinates, text and emphasis can change with a binding.
+## Draw with marks
 
-- Use a literal array of shapes. Point, circle, label and rect start at
-  `x,y`. A rect uses top left, `width,height`. A circle uses center and `r`.
-  Label text is plain. Optional `align` is start, middle or end.
-- Line and arrow go from `x,y` to `x2,y2`. An arc uses center `x,y`, radius
-  `r`, and `start,end` in clockwise degrees from right, at most one turn.
-  Use dashed:true on line or arrow. Dimension and callout use the same
-  endpoints plus text. Angle takes arc fields and labels its degrees.
-  Polyline uses `points:[{x:10,y:20},{x:30,y:40}]`. Polygon closes 3+ points.
-  Use lowercase kinds.
-- Optional `tone` is a fixed literal (default, accent, success, warning
-  or danger). For a changing highlight use `emphasis:equals($/draft/n,2)`.
-  Use a colon for every field in a shape. For direct
-  selection give each target a unique string `key` and an accessible
-  `label`. Omit keys on decorations.
-  Keep coordinates in the logical canvas at every slider position.
+Use lowercase kinds in a literal array. Bind coordinates and text.
+To highlight a step use `emphasis:equals($/draft/n,2)` and a caption.
+To reveal a mark or a group only at that step use `visible:equals($/draft/n,2)`.
+Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
+`select` on them. Keep the entire drawing in bounds at every stop.
+
+- Point, circle, ellipse and label are centered at `x,y`. A circle uses
+  `r`, an ellipse uses `rx,ry`. A rect starts at top left with `width,height`.
+  Label uses plain `text` and optional `align` of start, middle or end.
+- Line and arrow go from `x,y` to `x2,y2`. Curve adds `control:{x:40,y:10}`
+  and optionally `control2` for a cubic. Dimension and callout use the
+  same endpoints plus text. Polyline takes `points:[{x:10,y:20},{x:30,y:40}]`.
+  Polygon closes three or more points.
+- Arc, sector and angle use center `x,y`, radius `r` and `start,end` in
+  clockwise degrees from right, up to one turn. Angle labels the sweep.
+  Sector fills it. Use actual zero for an empty sweep.
+- Tones are default, muted, accent, success, warning and danger.
+  Lines and contours accept `stroke` (thin, normal, strong) and
+  `lineStyle` (solid, dashed, dotted). Closed areas take `fill` (none,
+  soft, solid) and may omit their stroke with `stroke:"none"`.
+- Use `key` only for selection. With `selection` on Diagram, give each
+  target a unique string key and accessible label. Omit keys elsewhere.
 
 ```a2ui render
 root = Column([flow, note])
@@ -57,17 +64,56 @@ flow = Diagram("Choose a request stage", 320, 86, [{kind:"rect",x:8,y:16,width:1
 note = Text(select(equals($/draft/node,"db"),"Storage reads the record.","The API checks the request."), visible=required($/draft/node))
 ```
 
+## Move a whole object
+
+Group holds `shapes`. Scale by a positive factor, rotate in degrees about
+`originX,originY` (default 0,0), then add `translateX,translateY`. Use local
+coordinates around zero. Keep upright captions outside a rotating group.
+
+Repeat takes `rows` and a fixed `shapes` array. Map at least one
+field with `xField,yField,rotateField,scaleField`. These set translation,
+clockwise rotation and positive scale at the local origin. Keep local
+coordinates explicit, even for `{kind:"point",x:0,y:0}`. Use group
+around repeat for a moving wheel. Keep groups at the top level. Never
+repeat groups, traces or other repeats. Avoid duplicate end samples.
+For eight spokes offset half a step use `sequence(22.5,337.5,45)`.
+
+```a2ui render
+root = Column([turn, note],gap="tight")
+$/draft/minute = 0
+turn = Slider("Minutes",0,60,$/draft/minute,steps=60,playback="motion",diagram=clock)
+ticks = sequence(0,330,30)
+angle = multiply(6,$/draft/minute)
+clock = Diagram("One revolution per hour",240,180,[{kind:"group",translateX:120,translateY:90,shapes:[{kind:"circle",x:0,y:0,r:77,fill:"none",tone:"muted"},{kind:"repeat",rows:ticks,rotateField:"value",shapes:[{kind:"line",x:0,y:-75,x2:0,y2:-66}]}]},{kind:"group",translateX:120,translateY:90,rotate:angle,tone:"accent",shapes:[{kind:"arrow",x:0,y:6,x2:0,y2:-58,stroke:"strong"},{kind:"point",x:0,y:0}]}])
+note = Facts([{label:"Elapsed",value:$/draft/minute,unit:"min"},{label:"Rotation",value:angle,unit:"°"}])
+```
+
+For distinct selectable instances add `keyField` and `labelField` together.
+Use unique text keys across the drawing. Bind selection once to Diagram.
+Inside the template, label may take a scalar `textField` instead of text.
+
+```a2ui render
+root = Column([sites, info])
+$/data/sites = [{id:"a",name:"North",x:45,y:40},{id:"b",name:"South",x:205,y:65}]
+$/draft/id = "a"
+sites = Diagram("Choose a station",250,105,[{kind:"curve",x:65.8,y:31,x2:188,y2:52,control:{x:130,y:5},lineStyle:"dashed"},{kind:"repeat",rows:$/data/sites,xField:"x",yField:"y",keyField:"id",labelField:"name",shapes:[{kind:"ellipse",x:0,y:0,rx:24,ry:18},{kind:"label",x:0,y:0,textField:"id"}]}],selection={value:$/draft/id})
+item = lookup($/data/sites,{field:"id",value:$/draft/id})
+info = Facts([{label:"Station",value:get(item,"name")}],visible=required(item))
+```
+
+## Paths and playback
+
 Use sinDeg and cosDeg for degrees. For signed direction use
 `Metric("Angle",atan2Deg($/draft/y,$/draft/x),"°")`. It is unavailable
 at the origin. To draw positive y upward, use `subtract(centerY,dy)`.
 Use mod with a positive divisor and lerp(a,b,t) for t from 0 to 1.
 
-For a growing trace, sequence gives one integer value per row, including
-the end when reachable. Derive each coordinate separately. Supply at
-least two points. Use a moving point for a single position.
+For a growing trace, sequence gives one numeric value per row, including
+the end when reachable. Derive each coordinate separately. A trace with
+one sample shows the starting point. Never fake a small nonzero sweep.
 
 ```a2ui render
-root = Slider("Sweep",10,360,$/draft/end,steps=35,playback="motion",diagram=path)
+root = Slider("Sweep",0,360,$/draft/end,steps=36,playback="motion",diagram=path)
 $/draft/end = 90
 samples = sequence(0,$/draft/end,10)
 cosines = derive(samples,"c","cosDeg",{field:"value"})
@@ -79,8 +125,9 @@ rows = derive(xs,"y","add",{field:"dy"},70)
 path = Diagram("Elliptical arc",220,140,[{kind:"trace",rows:rows,xField:"x",yField:"y",tone:"accent"}])
 ```
 
-For a sequence use one draft step. Bind emphasis and the explanation to
-that step. Playback already includes pause, back, next and restart.
+For playback use one draft step. Bind emphasis and the explanation to
+that step. Slider displays its diagram once and includes pause, back,
+next and restart. Omit duplicate diagrams and control instructions.
 Only for extra actions, give Button a direct write such as
 `setValue("/draft/step",1)` or `toggleValue("/draft/on")`.
 Give standalone icons a label.
@@ -91,6 +138,6 @@ $/draft/step = 1
 stage = Slider("Request stage", 1, 3, $/draft/step, steps=2, playback="steps", diagram=flow)
 sent = equals($/draft/step,1)
 reading = equals($/draft/step,2)
-flow = Diagram("Request path",300,60,[{kind:"rect",x:5,y:10,width:80,height:40,emphasis:sent},{kind:"label",x:45,y:30,text:"Send"},{kind:"rect",x:110,y:10,width:80,height:40,emphasis:reading},{kind:"label",x:150,y:30,text:"Read"},{kind:"rect",x:215,y:10,width:80,height:40,emphasis:equals($/draft/step,3)},{kind:"label",x:255,y:30,text:"Reply"}])
+flow = Diagram("Request path",300,60,[{kind:"rect",x:5,y:10,width:80,height:40,tone:"accent",emphasis:sent},{kind:"label",x:45,y:30,text:"Send"},{kind:"arrow",x:85,y:30,x2:110,y2:30,visible:compare($/draft/step,1,"gt")},{kind:"rect",x:110,y:10,width:80,height:40,tone:"warning",emphasis:reading},{kind:"label",x:150,y:30,text:"Read"},{kind:"arrow",x:190,y:30,x2:215,y2:30,visible:equals($/draft/step,3)},{kind:"rect",x:215,y:10,width:80,height:40,tone:"success",emphasis:equals($/draft/step,3)},{kind:"label",x:255,y:30,text:"Reply"}])
 explanation = Text(select(sent,"The client sends a request.",select(reading,"The service reads storage.","The client receives the result.")))
 ```

@@ -1,45 +1,64 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
+import { readingMotion } from "./reading-motion.stylex";
 import { useFontSize } from "./font-scale";
 import { color, surface, weight } from "./tokens.stylex";
 import type { Tone } from "./tone";
 
 type Point = { x: number; y: number };
-export type DiagramShape = {
-  tone?: Tone;
-  emphasis?: boolean;
-  key?: string;
-  label?: string;
-} & (
+type Outline = {
+  stroke?: "thin" | "normal" | "strong";
+  lineStyle?: "solid" | "dashed" | "dotted";
+};
+type Area = {
+  stroke?: Outline["stroke"] | "none";
+  lineStyle?: Outline["lineStyle"];
+  fill?: "none" | "soft" | "solid";
+};
+type Segment = Point & { x2: number; y2: number };
+type Sweep = Point & { r: number; start: number; end: number };
+type Drawing =
   | (Point & { kind: "point" })
-  | (Point & {
-      kind: "line" | "arrow";
-      x2: number;
-      y2: number;
-      dashed?: boolean;
-    })
-  | (Point & {
-      kind: "dimension" | "callout";
-      x2: number;
-      y2: number;
-      text: string;
-    })
-  | (Point & { kind: "rect"; width: number; height: number })
-  | (Point & { kind: "circle"; r: number })
-  | (Point & { kind: "arc" | "angle"; r: number; start: number; end: number })
-  | { kind: "polyline" | "polygon"; points: readonly Point[] }
+  | (Segment & Outline & { kind: "line" | "arrow" })
+  | (Segment & Outline & { kind: "curve"; control: Point; control2?: Point })
+  | (Segment & Outline & { kind: "dimension" | "callout"; text: string })
+  | (Point & Area & { kind: "rect"; width: number; height: number })
+  | (Point & Area & { kind: "circle"; r: number })
+  | (Point & Area & { kind: "ellipse"; rx: number; ry: number })
+  | (Sweep & Outline & { kind: "arc" | "angle" })
+  | (Sweep & Area & { kind: "sector" })
+  | (Outline & { kind: "polyline"; points: readonly Point[] })
+  | (Area & { kind: "polygon"; points: readonly Point[] })
   | (Point & {
       kind: "label";
       text: string;
       align?: "start" | "middle" | "end";
-    })
+    });
+
+export type DiagramShape = {
+  tone?: Tone | "muted";
+  emphasis?: boolean;
+  key?: string;
+  label?: string;
+} & (
+  | Drawing
+  | {
+      kind: "group";
+      shapes: readonly (DiagramShape | null)[];
+      translateX?: number;
+      translateY?: number;
+      rotate?: number;
+      scale?: number;
+      originX?: number;
+      originY?: number;
+    }
 );
 
 export interface DiagramProps {
   label: string;
   width: number;
   height: number;
-  shapes: readonly DiagramShape[];
+  shapes: readonly (DiagramShape | null)[];
   handle?: ({ axis: "x" | "y" } | { axis: "radius"; center: number }) & {
     start: number;
     end: number;
@@ -58,11 +77,12 @@ export interface DiagramProps {
 
 const ink = {
   default: color.foregroundSoft,
+  muted: color.muted,
   accent: color.accentSoftForeground,
   warning: color.warningSoftForeground,
   danger: color.dangerSoftForeground,
   success: color.successSoftForeground,
-} satisfies Record<Tone, string>;
+} satisfies Record<NonNullable<DiagramShape["tone"]>, string>;
 
 const styles = stylex.create({
   root: { margin: 0, minWidth: 0, overflowWrap: "anywhere" },
@@ -83,12 +103,26 @@ function Shape({
   shape,
   unit,
   highlight,
+  viewport,
 }: {
-  shape: DiagramShape;
+  shape: Drawing;
   unit: number;
   highlight: boolean;
+  viewport?: { width: number; fontSize: number };
 }) {
-  const fillOpacity = highlight ? 0.24 : 0.09;
+  function area({ fill }: Area) {
+    return {
+      ...stylex.props(readingMotion.highlight),
+      fill: fill === "none" ? "none" : "currentColor",
+      fillOpacity: fill === "solid" ? 1 : highlight ? 0.24 : 0.09,
+    };
+  }
+  // At an edge, let an unaligned caption grow into the drawing.
+  function anchor(x: number, preferred: "start" | "middle" | "end") {
+    if (viewport && x < viewport.fontSize * 2) return "start";
+    if (viewport && x > viewport.width - viewport.fontSize * 2) return "end";
+    return preferred;
+  }
   switch (shape.kind) {
     case "rect":
       return (
@@ -97,20 +131,28 @@ function Shape({
           y={shape.y}
           width={shape.width}
           height={shape.height}
-          fill="currentColor"
-          fillOpacity={fillOpacity}
+          {...area(shape)}
         />
       );
     case "circle":
+      return <circle cx={shape.x} cy={shape.y} r={shape.r} {...area(shape)} />;
+    case "ellipse":
       return (
-        <circle
+        <ellipse
           cx={shape.x}
           cy={shape.y}
-          r={shape.r}
-          fill="currentColor"
-          fillOpacity={fillOpacity}
+          rx={shape.rx}
+          ry={shape.ry}
+          {...area(shape)}
         />
       );
+    case "curve": {
+      const { x, y, control, control2, x2, y2 } = shape;
+      const controls = control2
+        ? `C ${control.x} ${control.y} ${control2.x} ${control2.y}`
+        : `Q ${control.x} ${control.y}`;
+      return <path d={`M ${x} ${y} ${controls} ${x2} ${y2}`} />;
+    }
     case "point":
       return (
         <circle
@@ -123,8 +165,7 @@ function Shape({
     case "polygon":
       return (
         <polygon
-          fill="currentColor"
-          fillOpacity={fillOpacity}
+          {...area(shape)}
           points={shape.points.map((p) => p.x + "," + p.y).join(" ")}
         />
       );
@@ -139,8 +180,10 @@ function Shape({
             <text
               x={x2}
               y={y2}
-              dy="-0.45em"
-              textAnchor={x2 >= x ? "start" : "end"}
+              dy={
+                viewport && y2 < 1.5 * viewport.fontSize ? "1.15em" : "-0.45em"
+              }
+              textAnchor={anchor(x2, x2 >= x ? "start" : "end")}
               fill="currentColor"
               stroke="none"
             >
@@ -182,17 +225,10 @@ function Shape({
       const size = Math.min(8 * unit, length / 2);
       return (
         <>
-          <line
-            x1={x}
-            y1={y}
-            x2={x2}
-            y2={y2}
-            strokeDasharray={
-              shape.dashed ? `${5 * unit} ${4 * unit}` : undefined
-            }
-          />
+          <line x1={x} y1={y} x2={x2} y2={y2} />
           {shape.kind === "arrow" && length > 0 && (
             <path
+              strokeDasharray="none"
               transform={`translate(${x2} ${y2}) rotate(${(Math.atan2(y2 - y, x2 - x) * 180) / Math.PI})`}
               d={`M ${-size} ${-size / 2} L 0 0 L ${-size} ${size / 2}`}
             />
@@ -201,6 +237,7 @@ function Shape({
       );
     }
     case "angle":
+    case "sector":
     case "arc": {
       const { x, y, r, start, end } = shape;
       const span = end - start;
@@ -208,15 +245,18 @@ function Shape({
         const angle = ((deg % 360) * Math.PI) / 180;
         return `${x + r * Math.cos(angle)} ${y + r * Math.sin(angle)}`;
       }
+      const sector = shape.kind === "sector";
+      const paint = sector ? area(shape) : undefined;
       const arc =
-        Math.abs(span) === 360 ? (
-          <circle cx={x} cy={y} r={r} />
+        span === 0 || r === 0 ? null : Math.abs(span) === 360 ? (
+          <circle cx={x} cy={y} r={r} {...paint} />
         ) : (
           <path
-            d={`M ${at(start)} A ${r} ${r} 0 ${Math.abs(span) > 180 ? 1 : 0} ${span > 0 ? 1 : 0} ${at(end)}`}
+            d={`M ${at(start)} A ${r} ${r} 0 ${Math.abs(span) > 180 ? 1 : 0} ${span > 0 ? 1 : 0} ${at(end)}${sector ? ` L ${x} ${y} Z` : ""}`}
+            {...paint}
           />
         );
-      if (shape.kind === "arc") return arc;
+      if (shape.kind !== "angle") return arc;
       const mid = (((start % 360) + span / 2) * Math.PI) / 180;
       const distance = r + 14 * unit;
       return (
@@ -241,8 +281,8 @@ function Shape({
         <text
           x={shape.x}
           y={shape.y}
-          textAnchor={shape.align ?? "middle"}
-          dy="0.32em"
+          textAnchor={shape.align ?? anchor(shape.x, "middle")}
+          dy={viewport && shape.y < viewport.fontSize / 2 ? "0.88em" : "0.32em"}
           fill="currentColor"
           stroke="none"
           fontWeight={highlight ? 600 : 400}
@@ -251,6 +291,103 @@ function Shape({
         </text>
       );
   }
+}
+
+const strokeWidths = { thin: 1, normal: 1.6, strong: 3, none: 0 };
+
+function Marks({
+  shapes,
+  unit,
+  font,
+  selectedKey,
+  onSelectionChange,
+  emphasized,
+  viewport,
+}: Pick<DiagramProps, "shapes" | "selectedKey" | "onSelectionChange"> & {
+  unit: number;
+  font: number;
+  emphasized?: boolean;
+  viewport?: { width: number; fontSize: number };
+}) {
+  return shapes.map((shape, index) => {
+    // An absent layer keeps the next anonymous group's transform on its own node.
+    if (shape === null) return null;
+    const { key, tone } = shape;
+    const interactive = key !== undefined && onSelectionChange !== undefined;
+    const selected = interactive && key === selectedKey;
+    const highlight =
+      selected || shape.emphasis === true || emphasized === true;
+    const change = () => {
+      if (interactive) onSelectionChange(selected ? null : key);
+    };
+    const group = shape.kind === "group" ? shape : undefined;
+    const scale = group?.scale ?? 1;
+    const originX = group?.originX ?? 0;
+    const originY = group?.originY ?? 0;
+    const stroke = ("stroke" in shape && shape.stroke) || "normal";
+    const line = "lineStyle" in shape && shape.lineStyle;
+    const width = strokeWidths[stroke];
+    return (
+      <g
+        key={key === undefined ? index : "key:" + key}
+        transform={
+          group &&
+          `translate(${group.translateX ?? 0} ${group.translateY ?? 0}) translate(${originX} ${originY}) rotate(${group.rotate ?? 0}) scale(${scale}) translate(${-originX} ${-originY})`
+        }
+        pointerEvents={interactive ? "all" : undefined}
+        color={
+          tone ? ink[tone] : highlight && !emphasized ? ink.accent : undefined
+        }
+        fontSize={unit * font}
+        strokeWidth={unit * (highlight && width ? width + 1.4 : width)}
+        strokeDasharray={
+          line === "dashed"
+            ? `${5 * unit} ${4 * unit}`
+            : line === "dotted"
+              ? `0 ${4 * unit}`
+              : undefined
+        }
+        {...stylex.props(
+          group && (viewport || key !== undefined)
+            ? readingMotion.transform
+            : readingMotion.highlight,
+          interactive && styles.control,
+        )}
+        {...(interactive && {
+          role: "button",
+          tabIndex: 0,
+          "aria-pressed": selected,
+          "aria-label": shape.label,
+          onClick: change,
+          onKeyDown: (event: React.KeyboardEvent) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              if (!event.repeat) change();
+            }
+          },
+        })}
+      >
+        {shape.label && <title>{shape.label}</title>}
+        {shape.kind === "group" ? (
+          <Marks
+            shapes={shape.shapes}
+            unit={unit / scale}
+            font={font}
+            selectedKey={selectedKey}
+            onSelectionChange={onSelectionChange}
+            emphasized={highlight}
+          />
+        ) : (
+          <Shape
+            shape={shape}
+            unit={unit}
+            highlight={highlight}
+            viewport={viewport}
+          />
+        )}
+      </g>
+    );
+  });
 }
 
 function Handle({
@@ -415,41 +552,16 @@ export function Diagram({
         fill="none"
         stroke="currentColor"
       >
-        {shapes.map((shape, i) => {
-          const key = shape.key;
-          const interactive =
-            key !== undefined && onSelectionChange !== undefined;
-          const selected = interactive && key === selectedKey;
-          const highlight = selected || shape.emphasis === true;
-          const change = () => {
-            if (interactive) onSelectionChange(selected ? null : key);
-          };
-          return (
-            <g
-              key={key === undefined ? i : "key:" + key}
-              pointerEvents={interactive ? "all" : "none"}
-              color={ink[shape.tone ?? (highlight ? "accent" : "default")]}
-              strokeWidth={unit * (highlight ? 3 : 1.6)}
-              {...(interactive && {
-                ...stylex.props(styles.control),
-                role: "button",
-                tabIndex: 0,
-                "aria-pressed": selected,
-                "aria-label": shape.label,
-                onClick: change,
-                onKeyDown: (event: React.KeyboardEvent) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    if (!event.repeat) change();
-                  }
-                },
-              })}
-            >
-              {shape.label && <title>{shape.label}</title>}
-              <Shape shape={shape} unit={unit} highlight={highlight} />
-            </g>
-          );
-        })}
+        <g color={ink.default} pointerEvents="none">
+          <Marks
+            shapes={shapes}
+            unit={unit}
+            font={font}
+            selectedKey={selectedKey}
+            onSelectionChange={onSelectionChange}
+            viewport={{ width, fontSize: unit * font }}
+          />
+        </g>
         {handle && <Handle handle={handle} unit={unit} />}
       </svg>
     </figure>

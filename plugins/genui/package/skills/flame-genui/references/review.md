@@ -1,5 +1,9 @@
 # Compare revisions and recorded images
 
+Keep evidence and interpretation distinct. Give the reader the change
+itself, with a short reason only when needed. Avoid transcribing private
+details into surrounding text.
+
 For supplied revisions use Diff immediately. Keep the exact spelling,
 line breaks and punctuation. Supply both texts
 once. The reader can switch between changes, original and revised, then

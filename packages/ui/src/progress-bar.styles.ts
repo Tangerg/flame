@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { readingMotion } from "./reading-motion.stylex";
 const sweep = stylex.keyframes({
   from: {
     transform: "translateX(calc(var(--progress-bar-sweep-direction) * -100%))",
@@ -53,12 +54,6 @@ const styles = stylex.create({
       height: "100%",
       borderRadius: "inherit",
       backgroundColor: "var(--accent)",
-      transition: "width 300ms var(--ease-out)",
-      transitionProperty: {
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
     },
   },
   indeterminate: {
@@ -74,7 +69,7 @@ const styles = stylex.create({
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
-      animationDuration: "1500ms",
+      animationDuration: "calc(1500ms * var(--motion-scale, 1))",
       animationTimingFunction: "cubic-bezier(0.65, 0, 0.35, 1)",
       animationIterationCount: "infinite",
     },
@@ -91,5 +86,9 @@ export const progressBarClasses = {
   track: (size: ProgressBarVariants["size"]) =>
     stylex.props(styles.track, size === "sm" && styles.trackSm).className,
   fill: (indeterminate: boolean) =>
-    stylex.props(styles.fill, indeterminate && styles.indeterminate).className,
+    stylex.props(
+      styles.fill,
+      !indeterminate && readingMotion.fraction,
+      indeterminate && styles.indeterminate,
+    ).className,
 };

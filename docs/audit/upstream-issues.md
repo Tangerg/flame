@@ -155,6 +155,15 @@ This also limits literal strings because rewriting them would change the
 answer. Revisit the bound when an SDK release processes padded blocks in
 linear time. Check streamed and complete input against the same examples.
 
+In `@a2ui/agent@0.4.1` a name can identify both a calculation and a
+component. With `lowest = min(20,18)` and then
+`lowest = Metric("Lowest total",lowest,"USD")`, a single chunk turns
+the value into the string `lowest`. A chunk ending after the calculation
+can instead reject the parent's child reference. The [GenUI policy](../../plugins/genui/contracts/policy.ts)
+checks the SDK's assignments at close. Remove the extra parse when the
+SDK enforces unique definitions across chunks. Check `invalid-shadow`
+in the UI lab on first render and replay.
+
 ## TanStack Hotkeys recording guard
 
 The [recording guard](https://github.com/TanStack/hotkeys/blob/main/packages/hotkeys/src/_recording-guard.ts)

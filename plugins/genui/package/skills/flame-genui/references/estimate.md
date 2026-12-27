@@ -1,7 +1,10 @@
 # Adjust an estimate
 
-Show one result per quantity. For a requested baseline show the signed
-difference in the same unit. A positive change can be a cost increase.
+Lead with the quantity being estimated. Pair a result with its unit.
+Put assumptions beside the input that changes them. Use a stepper for
+whole counts and a slider for exploring a bounded interval.
+
+For a requested baseline show the signed difference in the same unit.
 
 ```a2ui render
 root = Column([seats, price])
