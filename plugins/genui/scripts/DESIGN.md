@@ -25,9 +25,10 @@ readable even at a tie. A positive change can be a cost increase.
 
 ## explore
 
-Give rows a recognizable name. Put search above the records, and show
-only new details below a selection. Count the visible set. An empty
-result should remain searchable.
+Give rows a recognizable name. Preserve the supplied groups. For a
+threshold on group totals, group by the given key before filtering.
+Put search above the records. Count visible results and keep search
+available when none match. Show only new details below a selection.
 
 ## plot
 

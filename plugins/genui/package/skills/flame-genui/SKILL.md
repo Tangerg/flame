@@ -37,13 +37,15 @@ amounts = Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg
   name once. Give a number like `cost` and its Metric `costView`
   distinct names. Keep linked controls in the same fence.
   For independent views close the first fence, write the connecting
-  Markdown, then start a new fence with a fresh `root` and draft.
+  Markdown, then start a new fence. Every fence has its own `root`,
+  `$/draft` and `$/data`. Reuse those exact names.
 - Positional arguments precede named options like `Text("Tip",variant="caption")`.
-  Only object fields take a colon. Append `?rule(...)` checks. Initialize
-  `$/data/rate` and `$/draft/n` with literals. Use slashes throughout.
-  Bind edits directly to draft paths. Keep exact digits and IDs as strings.
-  Use unquoted numbers for Slider and NumberField bounds and initial
-  values, including `0.1`.
+  Only object fields take a colon. Append `?rule(...)` checks.
+- Put fixed numbers directly in calculations. For shared data use paths
+  like `$/data/rate`. Bind edits to paths like `$/draft/n`. Separate
+  every segment with `/` on both reads and writes. Initialize with
+  literals. Use unquoted numbers for Slider and NumberField bounds and
+  initial values, including `0.1`. Keep exact digits and IDs as strings.
 - NumberField edits whole counts. Slider includes exact entry. Put the
   unit in its label. Use actual bounds and defaults. Steps count divisions.
   Add `steps=10,playback="steps"` for slow steps or `playback="motion"`
@@ -53,12 +55,15 @@ amounts = Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg
   For one copyable sentence mix text and live values with literal spaces
   as in `Sentence(["Total ",cost," credits. ",verdict])`. For a simple
   decision use `Text(select(compare(cost,budget,"gt"),"Over","Within"))`.
-  In `compare` the operator comes last.
+  In `compare` the operator comes last. Keep component names in child
+  lists. `select` chooses values, never components. For conditional
+  content use `Text("Over budget",visible=compare(cost,budget,"gt"))`.
 - For numeric labels use `formatNumber(amount,2)`. Only call `formatString`
   on a literal template with paths, as in `formatString("Day ${/draft/day}")`.
 - A complete selectable route or process takes just
   `root = Flow("Stage",[{label:"Read",detail:"Load data."},{label:"Check",detail:"Verify totals."}],$/draft/step)`
-  and `$/draft/step = 1`. It numbers each step and shows its detail once.
+  and a one-based initial position. Set `$/draft/step = 1` for Read or
+  `$/draft/step = 2` for Check. Flow shows the selected detail.
   Use `connector="line"` for stops or `playback="steps"` for a walkthrough.
 - `Meter("Used",used,total)` and ProgressIndicator include percentages.
   Keep zero. Use `floor(divide(a,b))` for whole portions and `mod(a,b)`
