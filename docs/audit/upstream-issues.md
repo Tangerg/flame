@@ -188,10 +188,17 @@ A run of Chinese text without spaces also wraps as one word. When it does not
 fit beside the Latin word before it, the whole run moves down and the row above
 ends early, so mixed prose has a ragged right edge.
 
-Remove this entry when Oolong supports punctuation-aware wrapping in Markdown
-paragraphs. Resize a mixed Chinese and Latin reply across the break and check
-that the punctuation stays with the preceding text, the search match stays
-selected and copying restores the original paragraph.
+Flame [reflows prose](../../apps/cli/internal/delivery/terminal/prose.go)
+in submitted prompts and top-level Markdown paragraphs. It uses Unicode
+line breaks within Oolong's styled rows. Oolong still places the input
+caret, list markers, quotation bars and code.
+
+Remove the adapter and its `uniseg` dependency when Oolong supports
+punctuation-aware wrapping in both paragraphs and Markdown. Resize a
+mixed Chinese and Latin reply across a break, select the row of a search
+match, and quote it. Check that the closing punctuation stays with the
+text, copying restores the original paragraph and streaming the next
+sentence leaves earlier rows in place.
 
 ## Oolong tab stops
 

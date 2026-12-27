@@ -168,6 +168,9 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 			case strings.Contains(content, "show the release checklist"):
 				return modelTurn{content: "## Checklist\n\n" + strings.Repeat("Check the release notes.\n\n\n\n", 8) +
 					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true
+			case strings.Contains(content, "请比较三个阶段的日志"):
+				return modelTurn{content: "查找 `cn-east-2` 时，保留前一批的只读副本，确认**校验服务**已经恢复。" +
+					"若仍有异常，请参照《处理手册》（第二版），再决定是否执行下一步。"}, true
 			case strings.Contains(content, "show the archive log"):
 				return modelTurn{content: "| Stage | Path |\n| --- | --- |\n" +
 					"| Upload | /archive/reports/2026/region/snapshots/last-valid.jsonl |\n\n" +

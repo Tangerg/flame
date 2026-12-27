@@ -30,9 +30,9 @@ type userMessageBlock struct {
 	name         string
 	marker       text.Line
 	words, files kit.Stack
-	// brief is the text without its blank lines, and start is how it begins.
-	brief, start *kit.Paragraph
-	details      entryDisclosure
+	// brief is the text without blank lines.
+	brief   *promptParagraph
+	details entryDisclosure
 	// margin is the empty part of the surface above and below the prompt.
 	margin int
 	at     time.Time
@@ -81,10 +81,12 @@ func newUserMessageBlock(theme kit.Theme, speaker string, block conversation.Blo
 	}
 	m.dress(theme)
 	if block.Text != "" || len(block.Attachments) == 0 {
-		m.words = kit.Stack{m.paragraph(block.Text, m.theme.Text)}
-		brief := strings.Join(filledLines(block.Text), "\n")
-		m.brief, m.start = m.paragraph(brief, m.theme.Text), m.paragraph(brief, m.theme.Text)
-		m.start.MaxRows, m.start.Ellipsis = promptFoldRows, ""
+		whole := m.promptText(block.Text)
+		m.words = kit.Stack{whole}
+		m.brief = whole
+		if brief := strings.Join(filledLines(block.Text), "\n"); brief != block.Text {
+			m.brief = m.promptText(brief)
+		}
 	}
 	if len(block.Attachments) != 0 {
 		m.files = kit.Stack{m.paragraph(promptFiles(block), m.theme.Muted)}
@@ -166,7 +168,11 @@ func (m *userMessageBlock) body(width int) kit.Stack {
 	case m.details == disclosureCollapsed:
 		hidden := m.words.HeightForWidth(width) - 2*promptFoldRows
 		// Whoever pastes a log asks about it underneath.
-		return kit.Stack{m.start, m.handle(m.theme.Glyphs.Collapsed, countedNoun(hidden, "more line")), lastRows{m.brief, promptFoldRows}}
+		return kit.Stack{
+			promptEdge{whole: m.brief},
+			m.handle(m.theme.Glyphs.Collapsed, countedNoun(hidden, "more line")),
+			promptEdge{whole: m.brief, last: true},
+		}
 	case m.details == disclosureExpanded:
 		return append(slices.Clone(m.words), m.handle(m.theme.Glyphs.Expanded, "show less"))
 	default:
@@ -208,25 +214,32 @@ func (m *userMessageBlock) Draw(view grid.View) {
 	m.view(width).Draw(view)
 }
 
-// lastRows is the end of a paragraph that has more rows.
-type lastRows struct {
-	whole *kit.Paragraph
-	rows  int
+// Take both ends of the same layout so a soft wrap cannot move the handle.
+type promptEdge struct {
+	whole *promptParagraph
+	last  bool
 }
 
-func (l lastRows) HeightForWidth(int) int { return l.rows }
+func (l promptEdge) HeightForWidth(int) int { return promptFoldRows }
 
-func (l lastRows) Rows(width int) []text.Row {
+func (l promptEdge) Rows(width int) []text.Row {
 	rows := l.whole.Rows(width)
-	rows = rows[len(rows)-l.rows:]
+	if !l.last {
+		return rows[:promptFoldRows]
+	}
+	rows = rows[len(rows)-promptFoldRows:]
 	rows[0].Joined, rows[0].Gap = false, ""
 	return rows
 }
 
-func (l lastRows) Draw(view grid.View) {
+func (l promptEdge) Draw(view grid.View) {
 	width, _ := view.Size()
 	height := l.whole.HeightForWidth(width)
-	l.whole.Draw(view.Sub(grid.Area(0, l.rows-height, width, height)))
+	top := 0
+	if l.last {
+		top = promptFoldRows - height
+	}
+	l.whole.Draw(view.Sub(grid.Area(0, top, width, height)))
 }
 
 // markdownBlock is what an agent wrote.
@@ -235,7 +248,7 @@ type markdownBlock struct {
 	details    entryDisclosure
 	streaming  bool
 	doc        *markdown.Snapshot
-	sections   kit.Stack
+	page       *markdownPage
 	source     string
 	render     markdown.IncrementalRenderer
 	diagnostic error
@@ -254,10 +267,17 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 
 func (m *markdownBlock) setDocument(doc *markdown.Snapshot) {
 	m.doc = doc
-	m.sections = nil
-	// Keep the snapshot's incremental layout for replies without tables.
-	if strings.Contains(m.source, "|") {
-		m.sections = m.markdownSections(doc.Blocks())
+	previous := m.page
+	m.page = nil
+	// Keep the snapshot's own rendering when there is nothing to reflow.
+	if cjk := containsCJK(m.source); cjk || strings.Contains(m.source, "|") {
+		m.page = m.markdownPage(doc.Blocks())
+		m.page.cjk = cjk
+		// An unmeasured update has no rows to reuse. Do not retain a chain
+		// of earlier snapshots if several deltas arrive before the next draw.
+		if previous != nil && previous.width > 0 && previous.doc != m.doc {
+			m.page.previous = previous
+		}
 	}
 }
 
@@ -418,8 +438,10 @@ func (r messageTail) Rows(width int) []text.Row {
 }
 
 func (m *markdownBlock) body() kit.Stack {
-	blocks := m.sections
-	if blocks == nil && m.doc != nil {
+	var blocks kit.Stack
+	if m.page != nil {
+		blocks = m.page.body
+	} else if m.doc != nil {
 		blocks = kit.Stack{m.doc}
 	}
 	return m.withDiagnostic(blocks)

@@ -13,34 +13,40 @@ import (
 // A table can change the projected text when its columns wrap. Give each
 // Markdown block its own selection and search coordinates in the reader.
 func (m *markdownBlock) readerBody() kit.Stack {
-	blocks := m.doc.Blocks()
-	if len(blocks) < 2 && m.sections == nil {
+	if m.page != nil {
 		return m.body()
 	}
-	return m.withDiagnostic(m.markdownSections(blocks))
+	blocks := m.doc.Blocks()
+	if len(blocks) < 2 {
+		return m.body()
+	}
+	return m.withDiagnostic(m.markdownPage(blocks).body)
 }
 
-func (m *markdownBlock) markdownSections(blocks []markdown.Block) kit.Stack {
+func (m *markdownBlock) markdownPage(blocks []markdown.Block) *markdownPage {
 	page := &markdownPage{
 		doc:      m.doc,
+		body:     make(kit.Stack, len(blocks)),
 		sections: make([]markdownSection, len(blocks)),
 		rule:     text.Span{Text: m.theme.Glyphs.Rule, Style: m.theme.Divider, BreakBefore: true},
 		rail:     text.Span{Text: " " + m.theme.Glyphs.Vertical.String() + " ", Style: m.theme.Divider, BreakBefore: true},
 		heading:  m.theme.Strong,
 		label:    m.theme.Muted,
 	}
-	body := make(kit.Stack, len(blocks))
 	for i, block := range blocks {
 		page.sections[i] = markdownSection{page: page, block: block}
-		body[i] = &page.sections[i]
+		page.body[i] = &page.sections[i]
 	}
-	return body
+	return page
 }
 
 type markdownPage struct {
+	body           kit.Stack
+	previous       *markdownPage
 	doc            *markdown.Snapshot
 	sections       []markdownSection
 	width          int
+	cjk            bool
 	rule, rail     text.Span
 	heading, label grid.Style
 }
@@ -50,7 +56,30 @@ type markdownSection struct {
 	block      markdown.Block
 	start, end int
 	fields     []text.Line
-	records    []text.Row
+	rows       []text.Row
+}
+
+// The last shared row may belong to a table or paragraph still growing.
+// Only keep sections that end before it.
+func (p *markdownPage) keepSections(width int) int {
+	previous := p.previous
+	p.previous = nil
+	if previous == nil || previous.width != width {
+		return 0
+	}
+	shared := text.SharedRows(previous.doc.RowSequence(width), p.doc.RowSequence(width))
+	kept := 0
+	for i := range min(len(previous.sections), len(p.sections)) {
+		prior := &previous.sections[i]
+		if prior.end >= shared {
+			break
+		}
+		s := &p.sections[i]
+		s.start, s.end = prior.start, prior.end
+		s.fields, s.rows = prior.fields, prior.rows
+		kept++
+	}
+	return kept
 }
 
 // Include the gap with the block it introduces. Only the whole document
@@ -60,8 +89,12 @@ func (p *markdownPage) layout(width int) {
 		return
 	}
 	p.width = width
+	kept := p.keepSections(width)
 	top := 0
-	for i := range p.sections {
+	if kept > 0 {
+		top = p.sections[kept-1].end
+	}
+	for i := kept; i < len(p.sections); i++ {
 		s := &p.sections[i]
 		s.start = top
 		height := s.block.HeightForWidth(width)
@@ -69,10 +102,13 @@ func (p *markdownPage) layout(width int) {
 			top++
 		}
 		s.end = top + height
-		s.records = nil
+		s.rows = nil
 		// A wrapped grid needs a header, a rule and at least two body rows.
 		if height >= 4 {
-			s.records = s.tableRows(top)
+			s.rows = s.tableRows(top)
+		}
+		if p.cjk && s.rows == nil && height > 1 {
+			s.rows = s.proseRows(top)
 		}
 		top = s.end
 	}
@@ -80,8 +116,8 @@ func (p *markdownPage) layout(width int) {
 
 func (s *markdownSection) HeightForWidth(width int) int {
 	s.page.layout(width)
-	if s.records != nil {
-		return len(s.records)
+	if s.rows != nil {
+		return len(s.rows)
 	}
 	return s.end - s.start
 }
@@ -89,20 +125,17 @@ func (s *markdownSection) HeightForWidth(width int) int {
 func (s *markdownSection) Draw(view grid.View) {
 	width, _ := view.Size()
 	s.page.layout(width)
-	if s.records == nil {
+	if s.rows == nil {
 		s.page.doc.Draw(view.Sub(grid.Area(0, -s.start, width, s.end)))
 		return
 	}
-	visible := view.Visible()
-	for y := visible.Min.Y; y < min(visible.Max.Y, len(s.records)); y++ {
-		s.records[y].Content.Draw(view, 0, y)
-	}
+	drawRows(view, s.rows)
 }
 
 func (s *markdownSection) Rows(width int) []text.Row {
 	s.page.layout(width)
-	if s.records != nil {
-		return text.CloneRows(s.records)
+	if s.rows != nil {
+		return text.CloneRows(s.rows)
 	}
 	rows := s.page.doc.RowSequence(width)
 	out := make([]text.Row, s.end-s.start)

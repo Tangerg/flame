@@ -820,6 +820,38 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveQuotingChineseProseKeepsClosingPunctuation(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 46, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "请比较三个阶段的日志，标出哪一项值得重试。\r")
+	waitForVisibleTerminalText(t, s, "completed", "校验服务", "重试")
+	writeTerminalInput(t, s, "draft!\x1b[D\x06一步")
+	waitForVisibleTerminalText(t, s, "1/1", "esc cancel")
+	writeTerminalInput(t, s, "\r\tv")
+	waitForVisibleTerminalText(t, s, "esc close", "1/1", "一步")
+	writeTerminalInput(t, s, "v")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "enter quote", "y copy")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "draft", "> ", "enter send")
+	writeTerminalInput(t, s, "继续")
+	waitForVisibleTerminalText(t, s, "继续!")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> 一步。\n继续!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)

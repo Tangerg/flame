@@ -180,9 +180,13 @@ never go out by themselves.
   without invalidating a selection or a match in the next code block.
   The conversation and reader use the same [Markdown layout](internal/delivery/terminal/reader_markdown.go).
   A top-level grid that splits cell values across padded rows can use
-  Oolong's labeled records instead. Their soft wraps feed both drawing
-  and text projection. Other blocks draw from the whole document to
-  preserve nested quotation bars.
+  Oolong's labeled records instead. For submitted prompts and top-level
+  [CJK prose](internal/delivery/terminal/prose.go), Unicode line breaks
+  are candidates at Oolong cluster boundaries. The resulting rows carry
+  the text and spacing for both drawing and selection. A stream can reuse
+  complete sections within Oolong's shared row prefix at the same width.
+  Other blocks draw from the whole document to preserve quotation bars
+  and list markers.
   While a reply streams, the rendered view holds a possible fence marker
   at the end of the text and waits for code before showing a new top-level
   code block. A final update releases any remaining literal text even when
