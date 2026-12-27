@@ -13,8 +13,8 @@ import {
   Button,
   EmptyState,
   Icon,
-  Link,
   Notice,
+  PageLinks,
   PageStepper,
   PassageReader,
   passageText,
@@ -28,7 +28,7 @@ import {
 import type { Opened } from "./address";
 import { MAX_QUOTES } from "./draft";
 import type { Material, PDFSource } from "./operations";
-import { linesText, type Quote } from "./passages";
+import { linesText, missingPageLabels, type Quote } from "./passages";
 import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 import type { Task } from "./tasks";
@@ -36,25 +36,17 @@ import type { MaterialReading } from "./useMaterial";
 
 type Place = Extract<Opened, { part: "materials" }>;
 
-/** Pages that follow each other, as one range. */
-function ranges(pages: readonly number[]) {
-  const found: [first: number, last: number][] = [];
-  for (const page of pages) {
-    const last = found.at(-1);
-    if (last?.[1] === page - 1) last[1] = page;
-    else found.push([page, page]);
-  }
-  return found;
-}
-
-/** What a material is, as far as its name does not say it. */
 function About({
   material: { title, source, project, missingPdfPages = [] },
   onPage,
+  page,
+  locale,
   t,
 }: {
   material: Material;
   onPage(page: number): void;
+  page: number;
+  locale: string;
   t: Translate;
 }) {
   if (source === title && project && missingPdfPages.length === 0) return null;
@@ -65,17 +57,13 @@ function About({
       {missingPdfPages.length > 0 && (
         <span>
           {t("material.gapsAt")}{" "}
-          {ranges(missingPdfPages).map(([first, last], index) => (
-            <span key={first}>
-              {index > 0 && ", "}
-              <Link
-                render={<button type="button" />}
-                onClick={() => onPage(first)}
-              >
-                {first === last ? first : `${first}–${last}`}
-              </Link>
-            </span>
-          ))}
+          <PageLinks
+            {...missingPageLabels(title, t)}
+            pages={missingPdfPages}
+            locale={locale}
+            currentPage={page}
+            onPageChange={onPage}
+          />
         </span>
       )}
     </RecordMeta>
@@ -95,6 +83,7 @@ export function MaterialPage({
   onTask,
   onOriginal,
   linkTo,
+  locale,
   t,
 }: {
   /** The newest version. */
@@ -116,6 +105,7 @@ export function MaterialPage({
   /** Shows a page of the PDF as it was rendered. */
   onOriginal?(source: PDFSource, page: number, opener: HTMLElement): void;
   linkTo?(opened: Opened): string;
+  locale: string;
   t: Translate;
 }) {
   const { id } = material;
@@ -141,6 +131,7 @@ export function MaterialPage({
   const pdf = document?.pdf;
   const text = value?.text ?? "";
   const isNewest = revision === material.revision;
+  const about = isNewest ? material : document;
   const passage = value && opened.passage;
   const excerpt = passage && passageText(text, passage);
   const quote = value &&
@@ -247,6 +238,15 @@ export function MaterialPage({
           {t("version.old")}
         </Notice>
       )}
+      {about && (
+        <About
+          material={about}
+          page={page}
+          locale={locale}
+          onPage={goTo}
+          t={t}
+        />
+      )}
       <SnapshotStatus
         snapshot={reading}
         failed={
@@ -257,55 +257,47 @@ export function MaterialPage({
         explain={refusalText}
         t={t}
       />
-      {value && (
-        <>
-          <About
-            material={isNewest ? material : value.document}
-            onPage={goTo}
-            t={t}
+      {value &&
+        (text.trim() ? (
+          <PassageReader
+            key={`${revision} ${page}`}
+            ref={reader}
+            label={value.document.title}
+            text={text}
+            passage={passage}
+            onPassageChange={choose}
+            nameOf={(passage) => linesText(passage, t)}
           />
-          {text.trim() ? (
-            <PassageReader
-              key={`${revision} ${page}`}
-              ref={reader}
-              label={value.document.title}
-              text={text}
-              passage={passage}
-              onPassageChange={choose}
-              nameOf={(passage) => linesText(passage, t)}
-            />
-          ) : (
-            <EmptyState
-              icon={FileText}
-              title={t("page.blank")}
-              sub={pdf && t("page.blankHint")}
-              action={
-                pdf &&
-                isNewest && (
-                  <>
-                    {showOriginal && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(event) => showOriginal(event.currentTarget)}
-                      >
-                        {t("page.original")}
-                      </Button>
-                    )}
+        ) : (
+          <EmptyState
+            icon={FileText}
+            title={t("page.blank")}
+            sub={pdf && t("page.blankHint")}
+            action={
+              pdf &&
+              isNewest && (
+                <>
+                  {showOriginal && (
                     <Button
-                      variant="tertiary"
+                      variant="ghost"
                       size="sm"
-                      onClick={(event) => correct(event.currentTarget)}
+                      onClick={(event) => showOriginal(event.currentTarget)}
                     >
-                      {t("page.write")}
+                      {t("page.original")}
                     </Button>
-                  </>
-                )
-              }
-            />
-          )}
-        </>
-      )}
+                  )}
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    onClick={(event) => correct(event.currentTarget)}
+                  >
+                    {t("page.write")}
+                  </Button>
+                </>
+              )
+            }
+          />
+        ))}
       {quote && (
         <SelectionBar
           label={linesText(quote, t)}

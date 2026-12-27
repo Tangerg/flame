@@ -3,10 +3,11 @@ import {
   Button,
   Disclosure,
   Metadata,
+  pageRanges,
   RecordBody,
   RecordGroup,
 } from "@flame/ui";
-import { choiceRanges, pageRanges, revisionAssessments } from "./assessments";
+import { choiceRanges, revisionAssessments } from "./assessments";
 import { formatTimestamp } from "./archive";
 import type { DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
@@ -61,7 +62,9 @@ function Entries({ document, state, dateTime, t }: Props) {
         ? [
             t("origin." + review.reviewer.origin),
             t("review." + review.verdict),
-            t("review.range", { pages: pageRanges(review.pages, locale) }),
+            t("review.range", {
+              pages: pageRanges(review.pages.map(Number), locale),
+            }),
           ].join(" · ")
         : t("preview.renderChoice"),
       body: id.slice(0, 12),

@@ -3,6 +3,13 @@ import { isSamePassage, passageAt, passageText, type Passage } from "@flame/ui";
 import type { Opened } from "./address";
 import type { Citation, ClaimText, Match, Operations } from "./operations";
 
+export function missingPageLabels(title: string, t: Translate) {
+  return {
+    label: t("material.chooseGap", { title }),
+    pageLabel: (page: number) => t("common.page", { page }),
+  };
+}
+
 /** A passage a conclusion rests on, with its words. */
 export interface Quote extends Citation {
   title: string;

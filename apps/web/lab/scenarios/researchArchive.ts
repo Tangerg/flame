@@ -11,7 +11,7 @@ import type {
   Work,
 } from "../../../../plugins/knowledgebase/component/operations";
 import { VISUAL_NOW } from "./agentFixtureFacts";
-import { REPORT } from "./annualReport";
+import { REPORT, REPORT_PAGES } from "./annualReport";
 import { DOCUMENTS } from "./documentArchive";
 import { VISUAL_DOCUMENTS_BINDING, VISUAL_RESEARCH_BINDING } from "./componentSnapshots";
 import { VisualLostReply, visualPluginRefusal, VisualRefusal } from "./visualRefusal";
@@ -27,6 +27,8 @@ const VISUAL_RESEARCH_STATES = [
   "conflict",
   "lost",
   "pages",
+  "gaps",
+  "duplicates",
   "correction",
   "other-page",
   "new-pdf",
@@ -366,6 +368,21 @@ export class VisualResearch {
     this.#claims = isEmpty ? [] : claims();
     this.#works = isEmpty ? [] : works();
     this.#mishap = state;
+    if (state === "duplicates") {
+      const report = this.#materials.find(({ id }) => id === "report")!;
+      for (const id of ["orders-2025-a", "orders-2025-b"]) {
+        this.#materials.push(
+          material(id, "Order summary", "Order summary", [REPORT], { pdf: { ...report.pdf! } }),
+        );
+      }
+    }
+    if (state === "gaps") {
+      const report = this.#materials.find(({ id }) => id === "report")!;
+      const gaps = [2, 3, 4, 7, 9, 10, 11, 12];
+      report.pdf!.gaps = gaps;
+      const pages = REPORT_PAGES.map((text, index) => (gaps.includes(index + 1) ? "" : text));
+      report.texts[0] = `${pages.join("\f")}\f`;
+    }
     if (state === "unindexed") for (const kept of this.#materials) kept.space = "old";
   }
 

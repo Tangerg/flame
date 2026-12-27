@@ -1,5 +1,8 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { worktreeCodes, workspaceLabels } from "@flame/ui/workspace-labels";
+import {
+  distinctIdPrefixes,
+  workspaceLabels,
+} from "@flame/ui/workspace-labels";
 
 interface SessionSearchEntry {
   id: string;
@@ -20,7 +23,7 @@ export function createSessionSearchCatalog(
     if (worktree && path && !tasks.has(path))
       tasks.set(path, workspaceLabels([path]).get(path)!);
   }
-  const codes = worktreeCodes(tasks.values());
+  const codes = distinctIdPrefixes(tasks.values());
   const labels = workspaceLabels(
     entries.filter(({ worktree }) => !worktree).map(({ path }) => path),
   );

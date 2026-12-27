@@ -4,6 +4,7 @@ import { Library } from "@flame/icons/react";
 import {
   EmptyState,
   Metadata,
+  PageLinks,
   PanelSection,
   RecordButton,
   RecordExcerpt,
@@ -14,21 +15,24 @@ import {
 } from "@flame/ui";
 import { recordKey, type Opened } from "./address";
 import { NoMatch } from "./noMatch";
-import type { Match, Material } from "./operations";
-import { foundAt, placeText } from "./passages";
+import type { Match } from "./operations";
+import { foundAt, missingPageLabels, placeText } from "./passages";
 import { contains } from "./search";
 import { SearchFailure } from "./searchFailure";
 import type { Contents } from "./useContents";
+import type { ListedMaterial } from "./useLists";
 import type { Reindexing } from "./useReindex";
 
 type Open = (opened: Opened, row: HTMLElement) => void;
 
 function MaterialRow({
-  material: { id, title, source, missingPdfPages },
+  material: { id, title, displayTitle, source, missingPdfPages },
+  locale,
   onOpen,
   t,
 }: {
-  material: Material;
+  material: ListedMaterial;
+  locale: string;
   onOpen: Open;
   t: Translate;
 }) {
@@ -38,9 +42,21 @@ function MaterialRow({
       onClick={({ currentTarget }) =>
         onOpen({ part: "materials", id }, currentTarget)
       }
+      actions={
+        !!missingPdfPages?.length && (
+          <PageLinks
+            {...missingPageLabels(displayTitle, t)}
+            pages={missingPdfPages}
+            locale={locale}
+            onPageChange={(page, opener) =>
+              onOpen({ part: "materials", id, page }, opener)
+            }
+          />
+        )
+      }
     >
       <RecordSummary
-        title={title}
+        title={displayTitle}
         description={source !== title && source}
         status={
           missingPdfPages && (
@@ -150,6 +166,7 @@ function FoundInContents({
 
 export function MaterialList({
   materials,
+  locale,
   search,
   contents,
   reindexing,
@@ -158,7 +175,8 @@ export function MaterialList({
   onClear,
   t,
 }: {
-  materials: readonly Material[];
+  materials: readonly ListedMaterial[];
+  locale: string;
   search: string;
   contents: Contents;
   reindexing: Reindexing;
@@ -176,17 +194,18 @@ export function MaterialList({
         action={addButton}
       />
     );
-  const shown = materials.filter(({ title, source }) =>
-    contains(`${title} ${source}`, search),
+  const shown = materials.filter(({ displayTitle, source }) =>
+    contains(`${displayTitle} ${source}`, search),
   );
   const { own = [], shared = [] } = Object.groupBy(shown, ({ project }) =>
     project ? "own" : "shared",
   );
-  const rows = (listed: readonly Material[]) => (
+  const rows = (listed: readonly ListedMaterial[]) => (
     <RecordGroup variant="list">
       {listed.map((material) => (
         <MaterialRow
           key={material.id}
+          locale={locale}
           material={material}
           onOpen={onOpen}
           t={t}

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   contributionTopic,
   SnapshotStatus,
@@ -11,6 +12,7 @@ import {
   ListRow,
   Metadata,
   Notice,
+  PageLinks,
   PanelSection,
   RecordButton,
   RecordExcerpt,
@@ -18,8 +20,9 @@ import {
   RecordMeta,
   RecordSummary,
 } from "@flame/ui";
-import { addressText, RESEARCH_VIEW } from "./address";
+import { addressText, recordKey, RESEARCH_VIEW, type Opened } from "./address";
 import { useOperations } from "./operations";
+import { missingPageLabels } from "./passages";
 import {
   checkProjects,
   readInboxBackground,
@@ -28,43 +31,96 @@ import {
 import { refusalText } from "./refusals";
 import { readLists, type Lists } from "./useLists";
 
-function researchNotices(
-  projectId: string,
-  { claims, materials, works }: Lists,
-  t: Translate,
-) {
-  return [
-    ...claims
-      .filter(({ state }) => state !== "current")
-      .map(({ id, statement, state }) => ({
-        target: addressText({ projectId, opened: { part: "claims", id } }),
-        title: statement ?? t("claim.withheld"),
-        status: t(`claim.${state}`),
-      })),
-    ...materials.flatMap(({ id, title, missingPdfPages = [] }) =>
-      missingPdfPages.map((page) => ({
-        target: addressText({
-          projectId,
-          opened: { part: "materials", id, page },
-        }),
-        title,
-        status: t("inboxGap", { page }),
-      })),
-    ),
-    ...works
-      .filter(({ state }) => state === "recheck")
-      .map(({ id, title }) => ({
-        target: addressText({ projectId, opened: { part: "works", id } }),
-        title: title || t("work.withheld"),
-        status: title ? t("inboxWorkRecheck") : t("work.withheld.why"),
-      })),
-  ];
+interface ReviewItem {
+  opened: Opened;
+  title: string;
+  status: string;
+  pages?: readonly number[];
+}
+
+function researchNotices({ claims, materials, works }: Lists, t: Translate) {
+  const notices: ReviewItem[] = [];
+  for (const { id, statement, state } of claims) {
+    if (state === "current") continue;
+    notices.push({
+      opened: { part: "claims", id },
+      title: statement ?? t("claim.withheld"),
+      status: t(`claim.${state}`),
+    });
+  }
+  for (const { id, displayTitle: title, missingPdfPages: pages } of materials) {
+    if (!pages?.length) continue;
+    const page = pages[0]!;
+    notices.push({
+      opened: { part: "materials", id, page },
+      title,
+      pages,
+      status:
+        pages.length === 1
+          ? t("inboxGap", { page })
+          : t("material.gaps", { count: pages.length }),
+    });
+  }
+  for (const { id, title, state } of works) {
+    if (state !== "recheck") continue;
+    notices.push({
+      opened: { part: "works", id },
+      title: title || t("work.withheld"),
+      status: title ? t("inboxWorkRecheck") : t("work.withheld.why"),
+    });
+  }
+  return notices;
 }
 
 interface Props {
   context: WorkbenchContext;
   locale: string;
   t: Translate;
+}
+
+function ReviewRow({
+  item: { opened, title, status, pages },
+  projectId,
+  context: { views },
+  locale,
+  t,
+}: Props & { item: ReviewItem; projectId: string }) {
+  const row = useRef<HTMLButtonElement>(null);
+  const open = (target: Opened, opener: HTMLElement) =>
+    views?.open(
+      RESEARCH_VIEW,
+      addressText({ projectId, opened: target }),
+      opener,
+    );
+  return (
+    <RecordButton
+      ref={pages ? row : bequeathFocus}
+      disabled={!views}
+      onClick={({ currentTarget }) => open(opened, currentTarget)}
+      actions={
+        pages &&
+        pages.length > 1 && (
+          <PageLinks
+            {...missingPageLabels(title, t)}
+            pages={pages}
+            locale={locale}
+            disabled={!views}
+            onPageChange={(page, opener) =>
+              open(
+                { part: "materials", id: opened.id, page },
+                row.current ?? opener,
+              )
+            }
+          />
+        )
+      }
+    >
+      <RecordSummary
+        title={<RecordExcerpt>{title}</RecordExcerpt>}
+        description={status}
+      />
+    </RecordButton>
+  );
 }
 
 export function ResearchInbox(props: Props) {
@@ -96,7 +152,7 @@ export function ResearchInbox(props: Props) {
 }
 
 interface Review {
-  notices: ReturnType<typeof researchNotices>;
+  notices: ReviewItem[];
   unread: unknown[];
 }
 
@@ -114,7 +170,7 @@ function ProjectReviews({
     (signal, previous) =>
       checkProjects(projects, signal, previous, async (id) => {
         const lists = await readLists(operations, id, locale, signal);
-        return { notices: researchNotices(id, lists, t), unread: lists.unread };
+        return { notices: researchNotices(lists, t), unread: lists.unread };
       }),
     locale + scope,
   );
@@ -145,6 +201,10 @@ function ProjectReviews({
       backgroundErrors.push(policies.failures.get(id));
     }
     const notices = review?.notices ?? [];
+    const count = notices.reduce(
+      (sum, { pages }) => sum + (pages?.length ?? 1),
+      0,
+    );
     const summary = (
       <RecordSummary
         title={<bdi>{name}</bdi>}
@@ -152,7 +212,7 @@ function ProjectReviews({
           <RecordMeta>
             {notices.length > 0 && (
               <RecordMeta tone="warning">
-                {t("inboxReview", { count: notices.length })}
+                {t("inboxReview", { count })}
               </RecordMeta>
             )}
             {paused && (
@@ -193,20 +253,15 @@ function ProjectReviews({
       <ListRow key={id}>
         <Disclosure summary={summary}>
           <RecordGroup variant="list">
-            {notices.map(({ target, title, status }) => (
-              <RecordButton
-                key={target}
-                ref={bequeathFocus}
-                disabled={!context.views}
-                onClick={({ currentTarget }) =>
-                  context.views?.open(RESEARCH_VIEW, target, currentTarget)
-                }
-              >
-                <RecordSummary
-                  title={<RecordExcerpt>{title}</RecordExcerpt>}
-                  description={status}
-                />
-              </RecordButton>
+            {notices.map((item) => (
+              <ReviewRow
+                key={recordKey(item.opened.part, item.opened.id)}
+                item={item}
+                projectId={id}
+                context={context}
+                locale={locale}
+                t={t}
+              />
             ))}
           </RecordGroup>
         </Disclosure>
