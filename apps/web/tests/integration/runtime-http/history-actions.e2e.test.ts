@@ -159,7 +159,8 @@ describe("Web history actions through Runtime", () => {
         .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
         .toBe(true);
       expect(historyQueries).toBe(0);
-      const recent = access.activeAgentConversation()?.messages ?? [];
+      const conversation = access.activeAgentConversation()!;
+      const recent = conversation.messages;
       expect(recent.some(({ id }) => id === openingId)).toBe(false);
       expect([...web.agent.dependencies.view.getCurrentView().runsById.keys()]).toEqual([runId]);
       const steer = recent.find(({ id }) => id === appliedId);
@@ -169,7 +170,7 @@ describe("Web history actions through Runtime", () => {
           msg: steer,
           copyText: "",
           canRestoreFilesBeforeRun: false,
-          conversation: recent,
+          conversation,
         }).user,
       ).toMatchObject({ edit: false, restore: false });
 
@@ -317,7 +318,8 @@ describe("Web history actions through Runtime", () => {
       await expect
         .poll(() => selectCurrentRootRun(web.agent.dependencies.view.getCurrentView())?.id)
         .toBe(secondRunId);
-      const messages = access.activeAgentConversation()?.messages ?? [];
+      const conversation = access.activeAgentConversation()!;
+      const messages = conversation.messages;
       const [opening, steer] = messages.filter(
         ({ role, runId }) => role === "user" && runId === secondRunId,
       );
@@ -327,7 +329,7 @@ describe("Web history actions through Runtime", () => {
           msg,
           copyText: "",
           canRestoreFilesBeforeRun: true,
-          conversation: messages,
+          conversation,
         }).user;
       expect(menu(opening)).toMatchObject({ edit: true, restore: true });
       expect.soft(menu(steer)).toMatchObject({ edit: false, restore: false });

@@ -298,6 +298,7 @@
   "toolInspector.originalArguments": "原始參數",
   "toolInspector.details": "工具詳細資料",
   "toolInspector.result": "結果",
+  "toolInspector.unconfirmed": "操作可能已經生效。",
   "toolInspector.noResult": "工具未傳回內容。",
   "toolInspector.readPastEnd": "要求的起始行已超出檔案結尾。",
   "toolInspector.blankReadLine": "讀取到的是空白行。",
@@ -1270,6 +1271,6 @@
   "diff.unknownUnmodifiedLines": "此補丁未包含未變更的上下文。",
   "diff.expandAll": "展開所有可用上下文",
   "diff.noNewline": "檔案末尾沒有換行符號",
-  "unknownOutcomes.title_other": "以下操作可能已經生效，請先查核再繼續。",
-  "unknownOutcomes.action.continue": "繼續"
+  "unknownOutcomes.title_other": "請確認這 {{count}} 項操作是否已生效。",
+  "unknownOutcomes.action.acknowledge": "我已確認"
 }

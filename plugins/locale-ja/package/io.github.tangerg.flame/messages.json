@@ -290,6 +290,7 @@
   "toolInspector.originalArguments": "元の引数",
   "toolInspector.details": "ツールの詳細",
   "toolInspector.result": "結果",
+  "toolInspector.unconfirmed": "操作がすでに実行された可能性があります。",
   "toolInspector.noResult": "ツールから内容が返されませんでした。",
   "toolInspector.readPastEnd": "指定した開始行はファイルの末尾を超えています。",
   "toolInspector.blankReadLine": "読み取った行は空行です。",
@@ -1270,6 +1271,6 @@
   "diff.unknownUnmodifiedLines": "このパッチに未変更のコンテキストは含まれていません。",
   "diff.expandAll": "利用可能なコンテキストをすべて展開",
   "diff.noNewline": "ファイル末尾に改行がありません",
-  "unknownOutcomes.title_other": "次の操作は実行された可能性があります。確認してから続けてください。",
-  "unknownOutcomes.action.continue": "続ける"
+  "unknownOutcomes.title_other": "次の{{count}}件の操作が実行されたか確認してください。",
+  "unknownOutcomes.action.acknowledge": "確認しました"
 }

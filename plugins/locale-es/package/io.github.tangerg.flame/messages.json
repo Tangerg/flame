@@ -294,6 +294,7 @@
   "toolInspector.originalArguments": "Argumentos originales",
   "toolInspector.details": "Detalles de la herramienta",
   "toolInspector.result": "Resultado",
+  "toolInspector.unconfirmed": "Es posible que la acción se haya realizado.",
   "toolInspector.noResult": "La herramienta no devolvió contenido.",
   "toolInspector.readPastEnd": "La línea inicial solicitada está más allá del final del archivo.",
   "toolInspector.blankReadLine": "La línea devuelta está vacía.",
@@ -1328,8 +1329,8 @@
   "diff.unknownUnmodifiedLines": "El contexto sin cambios no está incluido en este parche.",
   "diff.expandAll": "Expandir todo el contexto disponible",
   "diff.noNewline": "Sin salto de línea al final del archivo",
-  "unknownOutcomes.title_one": "Es posible que esta acción se haya realizado. Compruébala antes de continuar.",
-  "unknownOutcomes.title_many": "Es posible que estas acciones se hayan realizado. Compruébalas antes de continuar.",
-  "unknownOutcomes.title_other": "Es posible que estas acciones se hayan realizado. Compruébalas antes de continuar.",
-  "unknownOutcomes.action.continue": "Continuar"
+  "unknownOutcomes.title_one": "Comprueba si se realizó esta acción.",
+  "unknownOutcomes.title_many": "Comprueba si se realizaron estas {{count}} acciones.",
+  "unknownOutcomes.title_other": "Comprueba si se realizaron estas {{count}} acciones.",
+  "unknownOutcomes.action.acknowledge": "Ya lo comprobé"
 }

@@ -304,6 +304,7 @@
   "toolInspector.originalArguments": "原始参数",
   "toolInspector.details": "工具详情",
   "toolInspector.result": "结果",
+  "toolInspector.unconfirmed": "操作可能已经生效。",
   "toolInspector.noResult": "工具没有返回内容。",
   "toolInspector.readPastEnd": "请求的起始行超出文件末尾。",
   "toolInspector.blankReadLine": "读取到的是空行。",
@@ -1270,6 +1271,6 @@
   "diff.unknownUnmodifiedLines": "此补丁未包含未更改的上下文。",
   "diff.expandAll": "展开所有可用上下文",
   "diff.noNewline": "文件末尾没有换行符",
-  "unknownOutcomes.title_other": "以下操作可能已经生效，请先核实再继续。",
-  "unknownOutcomes.action.continue": "继续"
+  "unknownOutcomes.title_other": "请核实这 {{count}} 项操作是否已生效。",
+  "unknownOutcomes.action.acknowledge": "我已核实"
 }

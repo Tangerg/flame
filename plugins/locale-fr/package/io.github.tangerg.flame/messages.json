@@ -294,6 +294,7 @@
   "toolInspector.originalArguments": "Arguments initiaux",
   "toolInspector.details": "Détails de l’outil",
   "toolInspector.result": "Résultat",
+  "toolInspector.unconfirmed": "L’action a peut-être eu lieu.",
   "toolInspector.noResult": "L’outil n’a renvoyé aucun contenu.",
   "toolInspector.readPastEnd": "La ligne de départ demandée se trouve après la fin du fichier.",
   "toolInspector.blankReadLine": "La ligne renvoyée est vide.",
@@ -1328,8 +1329,8 @@
   "diff.unknownUnmodifiedLines": "Le contexte inchangé n’est pas inclus dans ce patch.",
   "diff.expandAll": "Développer tout le contexte disponible",
   "diff.noNewline": "Aucun saut de ligne en fin de fichier",
-  "unknownOutcomes.title_one": "Cette action a peut-être été effectuée. Vérifiez-la avant de continuer.",
-  "unknownOutcomes.title_many": "Ces actions ont peut-être été effectuées. Vérifiez-les avant de continuer.",
-  "unknownOutcomes.title_other": "Ces actions ont peut-être été effectuées. Vérifiez-les avant de continuer.",
-  "unknownOutcomes.action.continue": "Continuer"
+  "unknownOutcomes.title_one": "Vérifiez si cette action a eu lieu.",
+  "unknownOutcomes.title_many": "Vérifiez si ces {{count}} actions ont eu lieu.",
+  "unknownOutcomes.title_other": "Vérifiez si ces {{count}} actions ont eu lieu.",
+  "unknownOutcomes.action.acknowledge": "J’ai vérifié"
 }

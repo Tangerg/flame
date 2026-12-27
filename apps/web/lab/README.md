@@ -25,6 +25,13 @@ captured link:
   confirm. Focus should move to the revised command as the form folds
   into one line, without pulling the transcript back up. Repeat with the
   Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
+  Type a draft, then open each action from the tray. Check that focus follows
+  the link and that Details reveals the reason and any arguments. Right-click
+  the user message. Copy and fork should be available. Press Enter on
+  **I’ve checked**. Focus should return to the intact draft. Check that edit,
+  restore and regenerate are available again and both tools still show an
+  unknown result. Repeat with `&motion=off` and the Dock open.
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
   Select some draft text. Switch to the last tab through the overflow menu,
   scroll it out of sight and choose it again. Check the selection and the

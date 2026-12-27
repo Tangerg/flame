@@ -11,7 +11,7 @@ import { type AgentSessionView, type Message } from "@/features/agent/public/ses
 import { EMPTY_AGENT_SESSION_VIEW } from "@/features/agent/public/sessionView";
 import {
   selectCurrentRootRun,
-  selectRootNarrativeMessages,
+  selectMessageHistory,
   selectRootRollbackBoundary,
 } from "@/features/agent/application/view/runTree";
 import {
@@ -135,9 +135,9 @@ export function createAgentViewSelectors(
     return useAgentStore(useShallow((state) => selectInputTarget(state.sessions[sessionId])));
   }
 
-  function useRootNarrativeMessages(): Message[] {
+  function useMessageHistory() {
     const view = useActiveAgentView((current) => current);
-    return useMemo(() => selectRootNarrativeMessages(view), [view]);
+    return useMemo(() => selectMessageHistory(view), [view]);
   }
 
   function useUnknownOutcomes(): readonly UnknownOutcome[] {
@@ -219,7 +219,7 @@ export function createAgentViewSelectors(
     useHasPrecedingRootRun,
     useSessionActions,
     useInputTarget,
-    useRootNarrativeMessages,
+    useMessageHistory,
     useUnknownOutcomes,
     useSteerInputs,
     useTranscriptRows,

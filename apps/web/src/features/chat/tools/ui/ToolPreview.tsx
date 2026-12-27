@@ -147,7 +147,7 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      {reason && (
+      {tool.status !== "unknown" && reason && (
         <p
           data-copyable=""
           {...stylex.props(styles.reason, declined && vocab.muted, typeStep.uiSm)}
@@ -155,13 +155,11 @@ export function ToolPreview({
           {reason}
         </p>
       )}
-      {own ?? (
-        <ToolInspector tool={tool} collapseResult={raw}>
-          {renderer && !raw
-            ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
-            : undefined}
-        </ToolInspector>
-      )}
+      <ToolInspector tool={tool} preview={own} collapseResult={raw}>
+        {renderer && !raw
+          ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
+          : undefined}
+      </ToolInspector>
     </>
   );
 }

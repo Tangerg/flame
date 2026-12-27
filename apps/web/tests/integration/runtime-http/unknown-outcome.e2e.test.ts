@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { selectUnknownOutcomes } from "@/features/agent/application/view/unknownOutcomes";
+import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
@@ -153,8 +154,32 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
       expect(selectUnknownOutcomes(held.view)).toMatchObject([
         { effect: { id: itemId }, call: { id: itemId, status: "unknown" } },
       ]);
+      const { access } = web.agent;
+      const menu = (role: "user" | "assistant") => {
+        const conversation = access.activeAgentConversation()!;
+        const msg = conversation.messages.find((message) => message.role === role)!;
+        return messageContextMenuModel({
+          msg,
+          conversation,
+          copyText: "",
+          canRestoreFilesBeforeRun: true,
+        })[role];
+      };
+      expect(menu("user")).toMatchObject({
+        edit: false,
+        restore: false,
+        restoreFiles: false,
+        fork: true,
+      });
+      expect(menu("assistant")).toMatchObject({ regenerate: false, regenerateRestore: false });
+      const opening = held.view.messages.find(({ role }) => role === "user")!;
+      await expect(
+        access.rollbackSessionFromMessage(sessionId, { id: opening.id, runId: started.runId }),
+      ).resolves.toEqual({ status: "unavailable" });
       await runtime.acknowledgeEffects({ ...key, effectIds: [itemId] });
       await expect.poll(() => view.getSession(sessionId)?.view.start?.condition).toBeTruthy();
+      expect(menu("user")).toMatchObject({ edit: true, restore: true, fork: true });
+      expect(menu("assistant")).toMatchObject({ regenerate: true });
       web.composer.access.checkpoint(DraftContent.fromText("Continue after checking."));
       sendWebInput(web, web.composer);
       const outcome = await awaitSession(

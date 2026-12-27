@@ -3,6 +3,7 @@ import { Component, createRef, useState, type ReactNode } from "react";
 import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
 import { builtinToolName, settledApproval } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
+import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
@@ -36,6 +37,14 @@ const ti = stylex.create({
   },
   indicator: { display: "flex", color: color.foregroundFaint },
   section: { paddingBlockStart: space.s1 },
+  notice: {
+    display: "inline-flex",
+    flexWrap: "wrap",
+    columnGap: space.s2,
+    overflowWrap: "anywhere",
+    textAlign: "start",
+  },
+  reason: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
 function InspectorSection({
@@ -43,7 +52,7 @@ function InspectorSection({
   defaultOpen = false,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -91,6 +100,39 @@ function ToolSource({
       stream={active ? { view, offset: 0 } : undefined}
       copyable={copyable}
     />
+  );
+}
+
+function UnconfirmedTool({ tool, children }: { tool: ToolCall; children: ReactNode }) {
+  const t = useT();
+  const source = useToolSource();
+  const origin = tool.source && source(tool.source);
+  const details = t("agent.runOutcome.details");
+  const summary = (
+    <span {...stylex.props(ti.notice, typeStep.uiSm, vocab.ink)}>
+      {origin && <bdi {...stylex.props(vocab.strong)}>{origin}</bdi>}
+      <span>{t("toolInspector.unconfirmed")}</span>
+    </span>
+  );
+  if (!tool.reason && !children) return summary;
+  return (
+    <InspectorSection
+      label={
+        <>
+          {summary}
+          {details}
+        </>
+      }
+    >
+      <div {...stylex.props(ti.body, typeStep.uiSm)}>
+        {tool.reason && (
+          <p data-copyable="" {...stylex.props(ti.reason, vocab.muted)}>
+            {tool.reason}
+          </p>
+        )}
+        {children}
+      </div>
+    </InspectorSection>
   );
 }
 
@@ -159,23 +201,33 @@ export class ToolResultLayout extends Component<
 
 export function ToolInspector({
   tool,
+  preview,
   children,
   collapseResult = false,
 }: {
   tool: ToolCall;
+  preview?: ReactNode;
   collapseResult?: boolean;
   children?: (fallback: ReactNode) => ReactNode;
 }) {
   const t = useT();
   const visible = useContentVisible();
+  const unconfirmed = tool.status === "unknown";
+  if (preview && !unconfirmed) return preview;
+
   const model = toolInspectorModel(tool);
   const hasResult = model.result.text !== "";
   const resultLabel = t("toolInspector.result");
   const running = tool.status === "running";
   const edited = settledApproval(tool) === "edited";
-  const showArguments = edited || builtinToolName(tool) === undefined || tool.status !== "ok";
+  const showArguments =
+    (edited || builtinToolName(tool) === undefined || tool.status !== "ok") &&
+    model.args.text !== "";
   const argumentsLabel = t(edited ? "toolInspector.originalArguments" : "toolInspector.arguments");
 
+  const args = showArguments && (
+    <ToolSource body={model.args} running={running} label={argumentsLabel} copyable={unconfirmed} />
+  );
   const result = (
     <>
       {hasResult && (
@@ -192,6 +244,14 @@ export function ToolInspector({
       {children ? children(result) : result}
     </ToolResultLayout>
   );
+  if (unconfirmed)
+    return (
+      <>
+        <UnconfirmedTool tool={tool}>{args}</UnconfirmedTool>
+        {preview ?? resultPanel}
+      </>
+    );
+  if (!resultPanel && !args) return null;
 
   return (
     <div {...stylex.props(ti.body, typeStep.uiMd)}>
@@ -200,12 +260,12 @@ export function ToolInspector({
       ) : (
         resultPanel
       )}
-      {showArguments && model.args.text && (
+      {args && (
         <InspectorSection
           label={argumentsLabel}
           defaultOpen={!edited && !hasResult && !tool.readWithoutLines && children === undefined}
         >
-          <ToolSource body={model.args} running={running} label={argumentsLabel} />
+          {args}
         </InspectorSection>
       )}
     </div>
