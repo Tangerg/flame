@@ -93,7 +93,7 @@ promise settles.
 | Choose which figure to examine                 | `StatSwitch`                                                                                          | The figures, how they are written and what follows the choice                           |
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
-| Choose a step on an ordered path                | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                     |
+| Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
@@ -231,6 +231,10 @@ a short list of actions, or `picker` when choosing needs its own dialog.
 With no alternatives, only the main action appears. For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
+
+Use `SessionResult` in search and session pickers. Pass the short workspace
+name and the full path together. When two titles in one folder match, set
+`precise` to tell their activity times apart to the second.
 
 For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
 shortest distinct suffix of each path. Use `worktreeCodes` on the IDs of

@@ -165,6 +165,7 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   summaryDescription: {
+    minWidth: 0,
     color: color.muted,
     overflowWrap: "anywhere",
     fontWeight: weight.regular,

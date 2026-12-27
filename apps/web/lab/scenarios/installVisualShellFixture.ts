@@ -62,7 +62,7 @@ import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeSer
 import { visualComponentProps } from "./installedComponentProps";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
-import { VISUAL_CAPABILITIES, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
+import { VISUAL_CAPABILITIES, VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
 import type { VisualWorktrees } from "./worktreeSnapshot";
 
 const ARCHIVE_TITLE = "Runtime protocol review · March";
@@ -524,6 +524,18 @@ export async function installVisualShellFixture(
   finderTrouble: VisualFinderTrouble | null = null,
 ): Promise<void> {
   const { state } = sessions;
+  if (state === "populated" && finderTrouble === "pages") {
+    for (let zone = 1; zone <= 23; zone++) {
+      const row = session(
+        `freight-${zone}`,
+        `Freight estimate for zone ${zone}`,
+        "idle",
+        "/Users/visual/scope",
+        new Date(VISUAL_NOW - zone * 3_600_000).toISOString(),
+      );
+      sessions.byId.set(row.id, row);
+    }
+  }
   queryClient.clear();
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { retry: false });
   queryClient.setQueryDefaults([AGENT_SESSIONS_KEY], { retry: false });
@@ -557,7 +569,15 @@ export async function installVisualShellFixture(
       "search",
       SessionSearch,
       overlay === "finder" ? { command: "find", file: null } : undefined,
-      finderTrouble === "missing" ? { openSession: async () => "missing" } : undefined,
+      finderTrouble === "missing" || finderTrouble === "pages"
+        ? {
+            openSession: async (id) => {
+              if (finderTrouble === "pages" && id !== "freight-21") return "opened";
+              sessions.byId.delete(id);
+              return "missing";
+            },
+          }
+        : undefined,
     ),
     ...(overlay === "import"
       ? [

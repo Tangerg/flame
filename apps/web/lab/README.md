@@ -18,6 +18,12 @@ captured link:
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
+  for `freight`. Go to the second page and open zone 21. Its session
+  disappears. The search returns to the same query and page with zone 22
+  selected. Use `&finder=unread` to fail the first read or `&finder=outdated`
+  to fail the next read. With `&fork=labels`, compare worktree codes in
+  the session picker and in Search workbench.
 - `/lab/fixture.html?fixture=shell&overlay=import` to compare the current title
   with the archive. Check the earlier import to keep the current title, or
   replace the session to load the archived one. Use `&state=empty` for a new

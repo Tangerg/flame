@@ -270,6 +270,11 @@ refusal can invalidate the confirmation before the updated list arrives.
   `superseded`. `useSessionOpener(context, t)` opens one from a control and
   keeps the words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
+- For a session picker, `createSessionSearchCatalog` in
+  `@flame/component-sdk/session-search` takes the entries and a function
+  that names a worktree from its short code. Set `worktree` from the
+  workspace kind. Each call to `matches(query, limit)` returns up to that
+  many matches, twenty by default, with title matches first.
 - Use `workspace.workspaceId` for Runtime operations. The Host resolves a
   newly selected directory once. Its `hostPath` is a display or local Host
   path and cannot establish the identity of the captured directory.

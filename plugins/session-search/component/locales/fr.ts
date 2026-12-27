@@ -3,6 +3,7 @@ export const fr = {
   placeholder: "Rechercher des sessions…",
   empty: "Aucune session ne correspond",
   command: "Rechercher des sessions",
+  worktree: "Arbre de travail {{id}}",
   failed: "Impossible de charger les sessions",
   unopened: "Impossible d’ouvrir « {{title}} »",
 };

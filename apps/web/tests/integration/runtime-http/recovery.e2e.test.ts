@@ -180,6 +180,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       [pinned.card, recent.card],
       await client.workspaces.list().autoPagingToArray(),
       "Untitled",
+      (id) => `Worktree ${id}`,
     );
     expect(catalog.matches("").map(({ id }) => id)).toEqual([
       recent.card.session.id,

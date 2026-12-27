@@ -7,14 +7,7 @@ import {
   useRuntimeSnapshot,
 } from "@flame/component-sdk";
 import { Message } from "@flame/icons/react";
-import {
-  EmptyState,
-  formatMoment,
-  Notice,
-  RecordMeta,
-  RecordSummary,
-  SearchOverlay,
-} from "@flame/ui";
+import { EmptyState, Notice, SessionResult, SearchOverlay } from "@flame/ui";
 import type { WorktreeContext } from "./worktrees";
 
 export interface SessionSearch {
@@ -112,21 +105,16 @@ export function SessionPicker({
       options={() =>
         (page?.items ?? []).map(({ session, preferences }) => {
           const title = session.title || t("common.untitledSession");
-          const time = session.lastActivityAt;
           return {
             key: session.id,
             onSelect: () => void open(session.id, title),
             children: (
-              <RecordSummary
+              <SessionResult
                 title={title}
-                status={
-                  preferences.favorite && <RecordMeta>{t("pinned")}</RecordMeta>
-                }
-                time={
-                  <time dateTime={time}>
-                    {formatMoment(locale, time, "second")}
-                  </time>
-                }
+                locale={locale}
+                time={session.lastActivityAt}
+                precise
+                pinned={preferences.favorite ? t("pinned") : undefined}
               />
             ),
           };

@@ -8,6 +8,8 @@ import {
   readRuntimeSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
+import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
+import { t } from "@/lib/i18n/index";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
@@ -41,6 +43,7 @@ import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
 import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
+import { sessionSearchCatalog } from "../../../../../plugins/session-search/component/catalog";
 import {
   readWorktrees,
   startOrResumeSession,
@@ -590,6 +593,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           expect(opened?.workspace).toMatchObject({ id: workspaceId, kind: "task" });
           expect(listed?.workspace).toEqual(opened?.workspace);
           expect(sessionPlace(opened!).folder).toMatchObject({ workspaceId, kind: "task" });
+          const label = (id: string) => t("folder.worktree", { id });
+          const name = label(task.id.slice(0, 7));
+          const search = sessionSearchCatalog(
+            [result.card],
+            (await client.workspaces.list({ workspaceId })).items,
+            "Untitled",
+            label,
+          );
+          const workbench = workbenchSessionCatalog([listed!], [], t);
+          for (const catalog of [search, workbench]) {
+            expect(catalog.matches(name)).toMatchObject([
+              { id: sessionId, workspace: name, path: listed!.workspace.path },
+            ]);
+            expect(catalog.matches(listed!.workspace.path)[0]?.id).toBe(sessionId);
+          }
         } finally {
           await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
         }

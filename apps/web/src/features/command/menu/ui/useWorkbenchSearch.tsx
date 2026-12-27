@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useMemo } from "react";
-import { FileIcon, FileName, formatClock, formatDay, formatRelative, vocab } from "@flame/ui";
-import { color, leading, space, type } from "@flame/ui/tokens.stylex";
+import { FileIcon, FileName, SessionResult } from "@flame/ui";
+import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   fetchAgentSessionSummary,
@@ -40,25 +40,6 @@ const styles = stylex.create({
     paddingBlockEnd: { default: 0, ":has(> :not(:empty))": space.s2 },
     color: color.muted,
   },
-  row: {
-    flex: 1,
-    minWidth: 0,
-    display: "grid",
-    gap: space.s0_5,
-  },
-  heading: {
-    display: "flex",
-    alignItems: "baseline",
-    gap: space.s2,
-  },
-  title: {
-    flex: 1,
-    minWidth: 0,
-    overflowWrap: "anywhere",
-    lineHeight: leading.snug,
-  },
-  detail: { color: color.muted },
-  stamp: { flexShrink: 0, color: color.muted, whiteSpace: "nowrap" },
 });
 
 export function useWorkbenchSearch(open: boolean, query: string) {
@@ -136,33 +117,21 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   };
 
   const sessionItems = catalog
-    ? catalog.matches(term, RECENT_SESSIONS).map((session) => {
+    ? catalog.matches(term, showRecents ? RECENT_SESSIONS : undefined).map((session) => {
         const project = session.project ?? (session.projectId ? t("projects.unknown") : undefined);
-        const exactTime =
-          `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
         return {
           key: `session:${session.id}`,
           onSelect: () => void selectSession(session.id),
           children: (
-            <span {...stylex.props(styles.row)}>
-              <span {...stylex.props(styles.heading)}>
-                <span {...stylex.props(styles.title)}>{session.title}</span>
-                <time
-                  dateTime={session.time}
-                  title={exactTime}
-                  {...stylex.props(styles.stamp, type.uiXs)}
-                >
-                  {session.repeatedTitle ? exactTime : formatRelative(locale, session.time)}
-                </time>
-              </span>
-              <span
-                title={session.path}
-                {...stylex.props(styles.detail, type.uiXs, vocab.truncate)}
-              >
-                {project && `${project} · `}
-                <bdi>{session.workspace}</bdi>
-              </span>
-            </span>
+            <SessionResult
+              title={session.title}
+              locale={locale}
+              time={session.time}
+              precise={session.repeatedTitle}
+              path={session.path}
+              workspace={session.workspace}
+              project={project}
+            />
           ),
         };
       })
