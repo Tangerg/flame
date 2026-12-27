@@ -124,8 +124,10 @@ Both `/` and the command palette show the configured shortcuts. A command that
 cannot run now says why and comes last when you search.
 
 When you resize the terminal, the composer keeps the insertion point in view.
-If you scroll away from it to read another part of the draft, the composer
-waits for your next edit or cursor movement before following it again.
+When the draft overflows its frame, a marker on the right shows your
+position. Scroll over the draft or the marker to read it. The composer
+follows the caret again on your next edit or cursor movement. In a short
+window, a second line of text takes precedence over the shortcut hints.
 
 | While writing | Default keys |
 | --- | --- |
@@ -188,9 +190,9 @@ opens this page and stays in the draft.
 Inline suggestions come from single-line prompts in the current transcript.
 They exclude attachments and commands. Only the text you accept enters the
 draft, autosave and outgoing request. Suggestions make no model calls.
-Drafts longer than six lines show line numbers as you scroll. The main
-composer initially folds pastes longer than six lines or wider than six
-rows of text. For a paste at the end of the draft, the summary shows the
+The composer keeps the same text width as your draft grows. It initially
+folds pastes longer than six lines or wider than six rows of text.
+For a paste at the end of the draft, the summary shows the
 start of both the first and last lines when space allows. Click the summary
 or press `Right` to see the insertion point, even after resizing. Commands
 remain visible. Stashing and restoring a folded draft preserves its text
@@ -202,11 +204,12 @@ terminal session, switching back to an unchanged draft also restores its
 undo and redo history. Restarting the CLI starts a new undo history.
 
 Press `Tab` to read the conversation. The composer shows your reading
-position and a one-line preview if you have a draft. Click the preview or
-press `Tab` again to resume with the caret and selection in place, even
-after resizing. With a decision pending, `Tab` opens the review and `Esc`
-switches between the conversation and the draft after you clear any
-selection or search.
+position and a one-line preview if you have a draft. Scrolling over the
+preview moves the conversation and keeps your place in the draft.
+Click the preview or press `Tab` again to resume with the caret and
+selection in place, even after resizing. With a decision pending,
+`Tab` opens the review and `Esc` switches between the conversation and
+the draft after you clear any selection or search.
 
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.

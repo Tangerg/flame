@@ -123,7 +123,10 @@ func TestInteractiveFoldedPasteKeepsOneEditAndSendsOriginalText(t *testing.T) {
 	writeTerminalInput(t, s, "before !\x1b[D"+paste)
 	screen := waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
 	clickTerminalLabel(t, s, screen, "Pasted 7 lines")
-	waitForVisibleTerminalText(t, s, "第四行", "last!")
+	expanded := waitForVisibleTerminalText(t, s, "第四行", "last!")
+	x, y := terminalLabelCell(t, expanded, "█│")
+	writeTerminalInput(t, s, fmt.Sprintf("\x1b[<64;%d;%dM", x, y))
+	waitForVisibleTerminalText(t, s, "before 标题", "第四行")
 	writeTerminalInput(t, s, "\x1f")
 	waitForVisibleTerminalText(t, s, "❯ before !")
 	writeTerminalInput(t, s, paste)
@@ -375,6 +378,26 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveGrowingDraftKeepsThePreviousLineIntact(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 42, Rows: 16}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	const prefix = "one\ntwo\nthree\nfour\nfive\n"
+	const last = "阶段 06 · 上海节点归档记录 36 条。"
+	writeTerminalInput(t, s, "\x1b[200~"+prefix+last+"\x1b[201~")
+	waitForVisibleTerminalText(t, s, "one", last)
+	writeTerminalInput(t, s, "\x1b\r复核完毕")
+	waitForVisibleTerminalText(t, s, "复核完毕")
+	// Home, Up should reach the start of the same line we just left.
+	writeTerminalInput(t, s, "\x1b[H\x1b[A!")
+	view := submitPTYTurn(t, s, connection, 1)
+	if prompts := submittedUserTexts(view); len(prompts) != 1 || prompts[0] != prefix+"!"+last+"\n复核完毕" {
+		t.Fatalf("edited prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 14}, nil)
@@ -452,6 +475,12 @@ func TestInteractiveDraftResizeKeepsCaretAcrossReadingAndHistory(t *testing.T) {
 	writeTerminalInput(t, s, "新")
 	waitForVisibleTerminalText(t, s, "last新", "enter send")
 
+	writeTerminalInput(t, s, "\t")
+	preview := waitForVisibleTerminalText(t, s, "tab prompt", "first")
+	x, y := terminalLabelCell(t, preview, "first")
+	// Scrolling over the preview must not move the hidden draft.
+	writeTerminalInput(t, s, fmt.Sprintf("\x1b[<64;%d;%dM\t", x, y))
+	waitForVisibleTerminalText(t, s, "last新", "enter send")
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "tab prompt", "first")
 	if err := s.Resize(ptytest.Size{Cols: 120, Rows: 36}); err != nil {

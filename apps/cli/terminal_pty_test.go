@@ -793,15 +793,22 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	}
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "draft", "> item 你好", "> item two", "enter send")
-	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
+	if err := session.Resize(ptytest.Size{Cols: 38, Rows: 8}); err != nil {
+		t.Fatal(err)
+	}
+	// The caret is on the line after the quote, just before the original suffix.
+	waitForVisibleTerminalText(t, session, "> item two", "!", "Balanced")
+	writeTerminalInput(t, session, "再验")
+	waitForVisibleTerminalText(t, session, "> item two", "再验!")
 	connection := observePTYRuntime(t, hosted.remote)
-	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Info.ID)
+	view := submitPTYTurn(t, session, connection, 2)
+	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	prompts := submittedUserTexts(snapshot)
-	if len(prompts) != 2 || prompts[1] != "draft\n> item 你好\n> item two\n!" {
+	if len(prompts) != 2 || prompts[1] != "draft\n> item 你好\n> item two\n再验!" {
 		t.Fatalf("submitted prompts = %q", prompts)
 	}
 	quitInteractiveSession(t, session)

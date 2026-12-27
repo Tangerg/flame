@@ -307,12 +307,8 @@ func (s *shellView) bounds(space image.Point) image.Rectangle {
 }
 
 func (s *shellView) reflowDraft(width, height int) {
-	size := s.bounds(image.Pt(width, height)).Size()
-	if !s.TranscriptFocused() && size != s.prompt.viewport.Value().shell {
-		if densityForShell(width, height).usesMinimalPrompt() {
-			size.Y = 1
-		}
-		s.prompt.reflowDraft(size)
+	if !s.TranscriptFocused() {
+		s.prompt.reflowDraft(s.bounds(image.Pt(width, height)).Size())
 	}
 }
 
@@ -399,11 +395,20 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	case covered > 0:
 		editor = layout.Fixed(covered - gap)
 	case density.usesMinimalPrompt():
-		editor = layout.Fixed(1)
+		// Keep the last line of output and the status above a bare editor.
+		room := max(1, space.Y-statusRows-1)
+		editor = layout.Fixed(min(room, promptPaneMinRows-1, s.prompt.editorRows(space.X)))
 	case s.drawer > 0:
 		editor = layout.Fixed(s.drawer)
 	default:
-		editor = layout.Measured(1, min(promptPaneMaxRows, budget-planRows))
+		// A trailing newline can leave a one-row editor looking empty.
+		// Spend a hint row on the preceding line before taking space from chat.
+		limit := budget - planRows
+		if limit == promptPaneMinRows && hintRows > 0 && s.prompt.HeightForWidth(space.X) > limit {
+			hintRows--
+			limit++
+		}
+		editor = layout.Measured(1, min(promptPaneMaxRows, limit))
 	}
 	slots := []layout.Slot{
 		chat: {Size: layout.Flex(1)},

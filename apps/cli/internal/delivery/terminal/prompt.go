@@ -20,15 +20,6 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-type promptLineNumbers struct{ kit.LineNumbers }
-
-func (n promptLineNumbers) Width(lines int) int {
-	if lines <= composerMaxRows {
-		return 0
-	}
-	return n.LineNumbers.Width(lines)
-}
-
 type draftViewport struct {
 	shell, field image.Point
 	revision     uint64
@@ -146,39 +137,36 @@ func (p *promptView) showEditor(draft promptDraft) {
 
 func (p *promptView) Element() scene.Element { return p.rows.Element() }
 
-// Reflow around the visible insertion point, or the first visible text
-// after a manual scroll. Moving the caret itself splits the undo group.
+// Give the editor and its scroll thumb the same target at the new width.
+// Moving the caret itself would split the undo group.
 func (p *promptView) reflowDraft(space image.Point) {
 	view := p.viewport.Value()
 	editor := p.composer.Controller()
-	// A folded paste can outlive a resize. Its first expanded frame must
-	// reveal the edit, not restore a scroll position from before the paste.
-	if view.revision != editor.Revision() || view.field.X <= 0 || view.field.Y <= 0 || editor.Empty() || p.pasteCollapsed() {
-		return
-	}
-	value := editor.Text()
-	end := draftEnd(value)
-	gutter := editor.Gutter().Width(end.Line + 1)
-	first, ok := editor.At(gutter, 0, view.field.X)
-	if !ok {
-		return
-	}
-	last, ok := editor.At(view.field.X-1, view.field.Y-1, view.field.X)
-	if !ok {
+	if space == view.shell || editor.Empty() || p.pasteCollapsed() {
 		return
 	}
 	anchor, rows := editor.Cursor(), 1
-	if anchor.Compare(first) < 0 || anchor.Compare(last) > 0 {
-		anchor, rows = first, editor.MaxRows()
+	// Preserve a manual scroll only within the same revision. Expanding
+	// a paste after a resize must reveal the new insertion point.
+	if view.revision == editor.Revision() && view.field.X > 0 && view.field.Y > 0 {
+		first, fromOK := editor.At(0, 0, view.field.X)
+		last, toOK := editor.At(view.field.X-1, view.field.Y-1, view.field.X)
+		if fromOK && toOK && (anchor.Compare(first) < 0 || anchor.Compare(last) > 0) {
+			anchor, rows = first, composerMaxRows
+		}
 	}
 	// A paste normally ends here. Let the editor reveal its own last row
 	// without wrapping the entire paste a second time.
-	if anchor.Compare(end) == 0 {
+	value := editor.Text()
+	if anchor.Compare(draftEnd(value)) == 0 {
 		editor.Scroll().ToBottom()
 		return
 	}
+	if densityForShell(space.X, space.Y).usesMinimalPrompt() {
+		space.Y = 1
+	}
 	field, _ := p.editorArea(space, p.interrupts.shortcut())
-	width := field.Dx() - text.Width(p.theme.Glyphs.Prompt()) - gutter
+	width := field.Dx() - text.Width(p.theme.Glyphs.Prompt())
 	if width <= 0 {
 		return
 	}
@@ -198,11 +186,15 @@ func (p *promptView) HeightForWidth(width int) int {
 	if rows := p.readingRows(); rows > 0 {
 		return rows
 	}
-	if p.pasteCollapsed() || p.transcript.Focused() {
-		return promptPaneMinRows
-	}
 	overhead := p.box.Overhead()
-	return layout.Sum(p.composer.Editor.HeightForWidth(max(width-overhead.X, 0)), overhead.Y)
+	return layout.Sum(p.editorRows(max(width-overhead.X, 0)), overhead.Y)
+}
+
+func (p *promptView) editorRows(width int) int {
+	if p.pasteCollapsed() || p.transcript.Focused() {
+		return 1
+	}
+	return p.composer.Editor.HeightForWidth(width)
 }
 
 // A pending decision keeps its own edge and controls. Otherwise, reading
@@ -243,18 +235,28 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	width, height := frame.Size()
 	review := p.interrupts.shortcut()
 	reading := height > 0 && height == p.readingRows()
-	// A one-row panel still shows the keyboard hint.
-	staged := p.footer.Stage(frame, promptFooter{footerControls: footerControls{review: review}})
-	if height <= 1 && !reading {
-		footer := promptFooter{footerControls: footerControls{review: review}}
-		editor, label := p.editorArea(image.Pt(width, height), footer.review)
-		footer.editor = editor
+	editor, label := p.editorArea(image.Pt(width, height), review)
+	footer := promptFooter{editor: editor, footerControls: footerControls{review: review}}
+	total := 0
+	if p.pasteCollapsed() {
+		footer.paste = p.paste
+	} else if !editor.Empty() && !p.transcript.Focused() {
+		// Only a visible, overflowing editor takes the wheel. The editor
+		// behind a one-line preview can still have a scroll position.
+		total = p.editorRows(editor.Dx())
+		if total > editor.Dy() {
+			footer.scroll = p.composer.Controller().Scroll()
+		}
+	}
+	staged := p.footer.Stage(frame, footer)
+	// An unframed editor still needs a way back to a pending review.
+	if height < promptPaneMinRows && !reading {
 		if label != "" {
 			area := grid.Area(editor.Max.X, 0, width-editor.Max.X, 1)
 			frame.Text(area.Min.X, 0, label, reviewShortcutStyle(p.theme))
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: area})
+			staged.Set(footer)
 		}
-		staged.Set(footer)
 		return
 	}
 	box := p.box
@@ -294,8 +296,13 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	} else {
 		box.Draw(frame.View)
 	}
-	if width >= 5 && (reading || height >= promptPaneMinRows) {
-		staged.Set(p.drawFooter(frame, box.Title, showSearch, review))
+	if footer.scroll != nil && p.composer.Controller().ClipboardError() == nil {
+		// Use the existing padding so the thumb never causes another wrap.
+		offset := footer.scroll.Resolve(total, editor.Dy())
+		drawScrollThumb(frame.View.Sub(grid.Area(editor.Max.X, editor.Min.Y, 1, editor.Dy())), p.theme, total, offset)
+	}
+	if width >= 5 {
+		staged.Set(p.drawFooter(frame, box.Title, showSearch, footer))
 	}
 }
 
@@ -326,7 +333,7 @@ func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image
 		margin := textMargin(space.X)
 		return grid.Area(margin, 1, space.X-2*margin, space.Y-1), ""
 	}
-	if space.Y > 1 {
+	if space.Y >= promptPaneMinRows {
 		return p.box.InnerRect(space), ""
 	}
 	if review.dialog == nil {
@@ -391,6 +398,7 @@ type promptFooter struct {
 	footerControls
 	editor image.Rectangle
 	paste  *pastePreview
+	scroll *base.Scroll
 }
 
 func (p *promptView) escapeClearsSearch() bool {
@@ -452,13 +460,8 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 	add(clearSearch, clear, p.theme.Muted)
 }
 
-func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, review reviewShortcut) promptFooter {
+func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, footer promptFooter) promptFooter {
 	width, height := frame.Size()
-	editor, _ := p.editorArea(image.Pt(width, height), review)
-	footer := promptFooter{editor: editor, footerControls: footerControls{review: review}}
-	if p.pasteCollapsed() {
-		footer.paste = p.paste
-	}
 	const inset = 2
 	left, right := inset, width-inset
 	row := height - 1
@@ -475,7 +478,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		left = area.Max.X + 1
 	}
-	parked := review.dialog != nil
+	parked := footer.review.dialog != nil
 	t := p.transcript
 	if showSearch {
 		row = 0
@@ -559,7 +562,27 @@ func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, showMo
 
 func (p *promptView) previewEditor(event scene.Event) scene.EventResult {
 	mouse, ok := event.Input().(input.Mouse)
-	if !ok || !mouse.Presses(input.ButtonLeft) {
+	if !ok {
+		return event.Result(false)
+	}
+	if mouse.Action == input.WheelUp || mouse.Action == input.WheelDown {
+		scroll, shown := event.Read(&p.footer, func(footer promptFooter) *base.Scroll {
+			area := footer.editor
+			area.Max.X++
+			if mouse.Pos.In(area) {
+				return footer.scroll
+			}
+			return nil
+		})
+		if !shown || scroll != nil && scroll != p.composer.Controller().Scroll() {
+			return event.Result(true)
+		}
+		if scroll == nil {
+			return p.transcript.wheel(event)
+		}
+		return event.Result(scroll.HandleWheel(mouse))
+	}
+	if !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
 	type editorSpot struct {

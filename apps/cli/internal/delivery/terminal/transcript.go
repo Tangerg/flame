@@ -198,12 +198,17 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
 	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
-		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
-			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme}
-		bar.Theme.Glyphs.ScrollTrack, bar.Theme.Muted = kit.CellGlyph{}, t.theme.Divider
-		bar.Draw(frame.View.Sub(grid.Area(columns-1, 0, 1, height)))
+		drawScrollThumb(frame.View.Sub(grid.Area(columns-1, 0, 1, height)), t.theme,
+			window.Content.Height(), window.BodyFrom-window.Content.StartRow())
 	}
 	t.paintSelectionMarker(window)
+}
+
+func drawScrollThumb(view grid.View, theme kit.Theme, total, offset int) {
+	_, height := view.Size()
+	theme.Glyphs.ScrollTrack, theme.Muted = kit.CellGlyph{}, theme.Subtle
+	bar := kit.Scrollbar{Total: total, Window: height, Offset: offset, Theme: theme}
+	bar.Draw(view)
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {

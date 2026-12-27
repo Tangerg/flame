@@ -304,9 +304,8 @@ func (a *app) newPromptEditor() completedEditor {
 	appearance := a.appearance
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
-			Session: newDraftSession(a.status), MaxRows: composerMaxRows,
+			Session:     newDraftSession(a.status),
 			Placeholder: promptPlaceholder,
-			Gutter:      promptLineNumbers{kit.LineNumbers{Style: appearance.theme.Muted, Separator: appearance.theme.Glyphs.Vertical.String()}},
 			Keys:        a.keys.editor,
 			Clipboard:   a.loop.Clipboard(),
 		},
