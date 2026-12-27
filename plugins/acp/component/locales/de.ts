@@ -10,6 +10,7 @@ export const de = {
 
   new: "Neue Sitzung",
   "new.more": "Weitere Möglichkeiten",
+  "new.draft": "Erste Nachricht fortsetzen",
   agent: "Agent",
   folder: "Ordner",
   "folder.placeholder": "Vollständiger Pfad eines Ordners",
@@ -31,6 +32,7 @@ export const de = {
   "state.running": "Läuft",
   "state.failed": "Fehlgeschlagen",
   "state.interrupted": "Unterbrochen",
+  "state.draft": "Entwurf",
 
   "part.label": "Teil der Sitzung",
   "part.talk": "Chat",

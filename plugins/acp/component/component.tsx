@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   contributionTopic,
+  KeptStateNotice,
   SnapshotStatus,
   useKeptState,
   useRuntimeSnapshot,
   useTranslator,
   type PluginComponentProps,
-  type Translate,
 } from "@flame/component-sdk";
 import { Message, Plus } from "@flame/icons/react";
 import {
@@ -50,32 +50,6 @@ import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-function StartButton({
-  onNew,
-  onFind,
-  t,
-}: {
-  onNew(opener: HTMLElement): void;
-  onFind(opener: HTMLElement): void;
-  t: Translate;
-}) {
-  const more = useRef<HTMLButtonElement>(null);
-  return (
-    <SplitButton
-      onClick={(event) => onNew(event.currentTarget)}
-      menuLabel={t("new.more")}
-      menuRef={more}
-      menu={
-        <Dropdown.Item onAfterClose={() => onFind(more.current!)}>
-          {t("find")}
-        </Dropdown.Item>
-      }
-    >
-      <Icon glyph={Plus} size="sm" /> {t("new")}
-    </SplitButton>
-  );
-}
-
 export function ACPSessions({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const operations = useOperations(context);
@@ -88,23 +62,24 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     () => views?.subscribeTarget((target) => setPlace(placeOf(target))),
     [views],
   );
-  // Belongs to the place it names, which a link may replace.
-  const [visit, setVisit] = useState<{
-    of: string;
-    page: string;
-    row?: HTMLElement;
-  }>();
-  const { page, row } =
-    visit && visit.of === place ? visit : { page: place, row: undefined };
+  const startRef = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const [opener, setOpener] = useState<{ id: string; row: HTMLElement }>();
+  const row =
+    place === NEW
+      ? startRef
+      : place === FIND
+        ? more
+        : opener?.id === place
+          ? opener?.row
+          : undefined;
   const shownPlace = useRef(place);
   useLayoutEffect(() => {
     shownPlace.current = place;
   }, [place]);
 
-  function go(next?: string, from?: { row?: HTMLElement; page?: string }) {
-    setVisit(
-      next === undefined ? undefined : { of: next, page: next, ...from },
-    );
+  function go(next?: string, row?: HTMLElement) {
+    setOpener(next && row ? { id: next, row } : undefined);
     setPlace(next);
     views?.replaceTarget?.(next ?? "");
   }
@@ -119,7 +94,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     context,
     place ? [] : [contributionTopic(context)],
     (signal) => operations.query(METHODS.registered, {}, signal),
-    place ? "behind" : "in view",
+    place ?? "list",
   );
   const sessions = listed.value?.sessions;
   const agents = catalog.value?.agents ?? [];
@@ -134,15 +109,24 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     ...chosen,
     agentId: chosen?.agentId ?? catalog.value?.defaultAgentId,
   };
-  const [messages, setMessages] = useKeptState(
+  const [messages, setMessages, messageIssue] = useKeptState(
     context,
     "messages",
     parseMessages,
   );
-  const write = (of: string, text: string) =>
-    setMessages(({ [of]: _, ...others } = {}) =>
-      text ? { ...others, [of]: text } : others,
-    );
+  function write(of: string, text: string, created?: string) {
+    setMessages((current) => {
+      if (text) return { ...current, [of]: text };
+      if (!current) return;
+      const { [of]: unsent, ...others } = current;
+      if (!unsent) return current;
+      if (unsent !== messages?.[of]) {
+        if (!created || current[created]) return current;
+        return { ...others, [created]: unsent };
+      }
+      return Object.keys(others).length ? others : undefined;
+    });
+  }
   const [isFolderMissing, setFolderMissing] = useState(false);
   const create = useCommand(context, operations, METHODS.create, "create");
   const isFolderRefused = refusalCode(create.error) === "workspace_unavailable";
@@ -166,8 +150,9 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         text: messages?.[NEW] ?? "",
       },
       ({ id }) => {
-        write(NEW, "");
-        if (shownPlace.current === NEW) go(id, { page: NEW });
+        const stillWriting = shownPlace.current === NEW;
+        write(NEW, "", stillWriting ? id : undefined);
+        if (stillWriting) go(id);
       },
     );
   }
@@ -186,11 +171,18 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const agent = agentOf(opened ?? origin);
 
   const startButton = (
-    <StartButton
-      onNew={(row) => go(NEW, { row })}
-      onFind={(row) => go(FIND, { row })}
-      t={t}
-    />
+    <SplitButton
+      ref={startRef}
+      onClick={() => go(NEW)}
+      menuLabel={t("new.more")}
+      menuRef={more}
+      menu={
+        <Dropdown.Item onAfterClose={() => go(FIND)}>{t("find")}</Dropdown.Item>
+      }
+    >
+      <Icon glyph={messages?.[NEW] ? Message : Plus} size="sm" />{" "}
+      {t(messages?.[NEW] ? "new.draft" : "new")}
+    </SplitButton>
   );
   const createNotice = (
     <CommandNotice commands={[create]} agent={agent} t={t} />
@@ -199,6 +191,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   return (
     <RecordPanel
       label={t("title")}
+      listPending={listed.loading || (!sessions && listed.error === undefined)}
       header={<PanelHeader title={t("title")} />}
       edgeToEdge={place !== undefined && place !== FIND}
       controls={
@@ -221,26 +214,33 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         )
       }
       feedback={
-        place ? (
-          talk.value && (
-            <SnapshotStatus
-              snapshot={talk}
-              failed={t("talk.failed")}
-              explain={(error, t) => refusalText(error, t, agent)}
-              t={t}
-            />
-          )
-        ) : (
-          <>
-            <SnapshotStatus snapshot={listed} failed={t("list.failed")} t={t} />
-            {createNotice}
-          </>
-        )
+        <>
+          <KeptStateNotice issues={[messageIssue]} t={t} />
+          {place ? (
+            talk.value && (
+              <SnapshotStatus
+                snapshot={talk}
+                failed={t("talk.failed")}
+                explain={(error, t) => refusalText(error, t, agent)}
+                t={t}
+              />
+            )
+          ) : (
+            <>
+              <SnapshotStatus
+                snapshot={listed}
+                failed={t("list.failed")}
+                t={t}
+              />
+              {createNotice}
+            </>
+          )}
+        </>
       }
       opened={
-        place && page
+        place
           ? {
-              id: page,
+              id: place,
               row,
               title:
                 place === FIND
@@ -315,9 +315,10 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       {found && found.length > 0 && (
         <SessionList
           sessions={found}
+          hasDraft={(id) => !!messages?.[id]}
           here={here}
           agentOf={(session) => (isAgentShown ? agentOf(session) : undefined)}
-          onOpen={({ id }, row) => go(id, { row })}
+          onOpen={({ id }, row) => go(id, row)}
           locale={locale}
           t={t}
         />

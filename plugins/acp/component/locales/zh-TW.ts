@@ -9,6 +9,7 @@ export const zhTW = {
 
   new: "新增工作階段",
   "new.more": "其他開始方式",
+  "new.draft": "繼續寫第一則訊息",
   agent: "代理",
   folder: "資料夾",
   "folder.placeholder": "資料夾的完整路徑",
@@ -29,6 +30,7 @@ export const zhTW = {
   "state.running": "執行中",
   "state.failed": "失敗",
   "state.interrupted": "已中斷",
+  "state.draft": "草稿",
 
   "part.label": "工作階段的部分",
   "part.talk": "對話",

@@ -43,6 +43,11 @@ keeps for a folder. For an agent without listing, enter the original ID.
 needs. **Changes** shows the uncommitted changes of the folder through the
 Runtime's read-only Git projection.
 
+Unsent messages stay on this device when local storage is available. The
+list marks Sessions with a draft. If a message has no answer yet, you can
+write the next one. Checking the result clears only the text that was sent.
+If the device refuses a write, choose **Retry** before leaving ACP sessions.
+
 The connector starts the agent with the first action that needs it and
 negotiates ACP v1 over stdio. It uses `session/load` for replay when advertised
 and `session/resume` to reopen an agent that offers resume alone. It stores the

@@ -143,8 +143,8 @@ export function RecordActions({
 
 export interface OpenedRecord {
   id: string;
-  /** The opener. A link can return to a RecordButton with a matching recordId. */
-  row?: HTMLElement;
+  /** The row itself, or a ref for an opener that remounts with the controls. */
+  row?: HTMLElement | RefObject<HTMLElement | null>;
   title: string;
   heading?: ReactNode;
   /** Names the part of the record that is shown, as `view` does for the list. */
@@ -190,7 +190,11 @@ export function RecordPanel({
   const body = useRef<HTMLDivElement>(null);
   const viewport = useSharedRef(body, bodyViewportRef);
   const list = useRef<HTMLDivElement>(null);
-  const shown = useRef<{ id?: string; awaiting?: string }>(undefined);
+  const shown = useRef<{
+    id?: string;
+    awaiting?: string;
+    row?: OpenedRecord["row"];
+  }>(undefined);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const context = useMemo(() => ({ bar, footer, body }), [bar, footer]);
@@ -201,9 +205,10 @@ export function RecordPanel({
     const region = body.current;
     if (!region) return;
     const before = shown.current;
-    shown.current = { id };
+    shown.current = { id, row };
     if (opened) {
-      if (row || before?.id !== id) openedFrom(row ?? region);
+      if (before?.id !== id || before?.row !== row)
+        openedFrom(row && !("current" in row) ? row : region);
       // Whoever opened the panel with the record decides where the focus goes.
       if (before && before.id !== id) {
         const place = opened.initialFocus?.current ?? region;
@@ -217,15 +222,15 @@ export function RecordPanel({
     const { activeElement, body: page } = region.ownerDocument;
     if (before?.awaiting !== undefined && activeElement !== region) return;
     if (activeElement !== page && !region.contains(activeElement)) return;
-    let place = finalFocus();
-    if (!place) return;
-    if (place === region) {
-      const match = list.current?.querySelector<HTMLElement>(
+    const from = before?.row;
+    let place = from && "current" in from ? from.current : from;
+    if (!availableFocusTarget(place))
+      place = list.current?.querySelector<HTMLElement>(
         `[data-record-id="${CSS.escape(returning)}"]`,
       );
-      if (availableFocusTarget(match)) place = match;
-      else if (listPending) shown.current.awaiting = returning;
-    }
+    if (!availableFocusTarget(place)) place = finalFocus() || region;
+    if (place === region && listPending)
+      shown.current = { awaiting: returning, row: from };
     place.focus({ preventScroll: true });
     if (place !== region && region.contains(place)) reveal(place);
   }, [id, row, listPending]);

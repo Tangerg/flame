@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import {
+  KeptStateNotice,
   SnapshotStatus,
   type ComposerReference,
   type Translate,
@@ -196,6 +197,13 @@ export function PullReview({
   const feedback = (
     <>
       <Announcement>{said}</Announcement>
+      <KeptStateNotice
+        issues={[
+          writing.issue,
+          task?.kind === "comment" ? undefined : publication.issue,
+        ]}
+        t={t}
+      />
       {!task && <CommandNotice command={command} t={t} />}
     </>
   );

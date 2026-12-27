@@ -1,9 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  failureText,
-  useKeptState,
-  type Translate,
-} from "@flame/component-sdk";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   ChoiceList,
@@ -25,7 +21,6 @@ import {
   useFocusReturn,
 } from "@flame/ui";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
-import { z } from "zod/v4";
 import { METHODS } from "../contracts/methods";
 import { formatTimestamp } from "./archive";
 import { choiceRanges } from "./assessments";
@@ -33,8 +28,6 @@ import type { Draft } from "./live-draft";
 import type { LiveEditor, LiveState } from "./live";
 import { suggestionDraft, type SuggestionMerge } from "./suggestion-draft";
 import type { Suggestion } from "./types";
-
-const selections = z.record(z.string(), z.array(z.string()));
 
 type Change = { title: string; original: string; revised: string };
 
@@ -411,11 +404,7 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
 
 export function Suggestions<T, Operation>(props: Props<T, Operation>) {
   const { state, live, t } = props;
-  const [selected, keep] = useKeptState(
-    state.context,
-    "suggestion-choices",
-    (value) => selections.safeParse(value).data,
-  );
+  const { selected, keep } = state.choices;
   const snapshot = state.suggestions?.value;
   useEffect(() => {
     if (!snapshot) return;

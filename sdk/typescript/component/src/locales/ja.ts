@@ -10,6 +10,14 @@ export const ja: Record<string, string> = {
   "common.loading": "読み込み中…",
   "common.outOfDate":
     "再読み込みできませんでした。表示内容が最新でない可能性があります。",
+  "common.kept.read":
+    "この端末の下書きを読み込めません。編集する前にもう一度お試しください。",
+  "common.kept.write":
+    "変更はこの画面にのみ残っています。閉じる前にもう一度お試しください。",
+  "common.kept.clear":
+    "この端末の保存内容を削除できません。次に開くと再び表示される場合があります。",
+  "common.kept.changed":
+    "この端末には別の内容が保存されています。画面を閉じると、ここでの変更は失われます。",
   "common.failed": "操作を完了できませんでした。",
   "common.commandUnknown":
     "直前のコマンドの結果が不明です。確認すると続行できます。",

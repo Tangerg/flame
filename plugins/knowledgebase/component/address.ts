@@ -5,6 +5,7 @@ export const RESEARCH_VIEW = "project-research";
 
 export const PARTS = ["materials", "claims", "works"] as const;
 export type Part = (typeof PARTS)[number];
+export const recordKey = (part: Part, id: string) => `${part} ${id}`;
 
 /** A record, and the version of it when that is not the newest one. */
 export type Opened =

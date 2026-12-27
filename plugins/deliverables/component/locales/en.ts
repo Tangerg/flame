@@ -403,14 +403,6 @@ export const en = {
   "draft.title": "Draft",
   "draft.temporary": "Temporary draft",
   "draft.notCleared": "Draft not cleared",
-  "draft.storage.read":
-    "Can’t read the draft on this device. Retry before editing.",
-  "draft.storage.write":
-    "Can’t keep this draft on your device. Save your changes before closing Documents.",
-  "draft.storage.clear":
-    "Can’t remove the local draft. It may reappear next time.",
-  "draft.storage.changed":
-    "The local draft changed in another window. Save your changes here before closing Documents.",
   "draft.clean": "No unsaved changes",
   "draft.unsaved": "Unsaved · {{count}}",
   "draft.undo": "Undo",

@@ -178,9 +178,16 @@ through `context.interaction`. Use `context.message` for the original message.
   creates a synchronous, I/O-free owner for the acquired component. Release
   retained data when `source.signal` ends. Keep ordinary state in React.
 - A project view closes when its reader goes to a Session. Keep a text they have
-  not sent yet with `useKeptState(context, name, parse)`, which stores it on
-  their device. Another release may have written it, so `parse` drops what it
-  does not recognize.
+  not sent yet with `const [draft, setDraft, issue] = useKeptState(context, name, parse)`.
+  The view captures the key and parser on mount. Opening a view never writes
+  the parsed value back. Another release may have written it, so return
+  `undefined` from `parse` for unrecognized data. Use a functional update
+  to change only the entries you own, including when confirming a command.
+  For many separately keyed drafts, `useKeptRecords(prefix, parse)` reads
+  and updates individual records under an installation-specific prefix.
+  Render `<KeptStateNotice issues={[issue]} t={t} />` where the user works.
+  A failed write stays in the open view. Retry checks for a different
+  stored value before writing and leaves it alone if it has changed.
 - `useRuntimeSnapshot` covers a view's reads. Outside React,
   `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
   reading and returns a disposer. If opening fails, it still requests a read.

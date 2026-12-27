@@ -9,6 +9,12 @@ export const en: Record<string, string> = {
   "common.retry": "Retry",
   "common.loading": "Loading…",
   "common.outOfDate": "Couldn’t refresh, so this may be out of date.",
+  "common.kept.read": "Can’t read drafts on this device. Retry before editing.",
+  "common.kept.write":
+    "Your changes are only available in this view. Retry before closing it.",
+  "common.kept.clear": "Can’t clear the saved copy. It may reappear next time.",
+  "common.kept.changed":
+    "A different version is saved on this device. Your changes here will be lost when you close this view.",
   "common.failed": "The operation could not be completed.",
   "common.commandUnknown":
     "The result of the last command is unknown. Check it to continue.",

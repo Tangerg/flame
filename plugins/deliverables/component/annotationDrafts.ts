@@ -27,6 +27,17 @@ const reviews = z.record(
   }),
 );
 
+const selections = z.record(z.string(), z.array(z.string()));
+
+export function useSuggestionChoices(context: WorkbenchContext) {
+  const [selected, keep, issue] = useKeptState(
+    context,
+    "suggestion-choices",
+    (value) => selections.safeParse(value).data,
+  );
+  return { selected, keep, issue };
+}
+
 export type ReviewDraft = z.infer<typeof reviews>[string];
 
 export function reviewKey(id: string, revision: string, render: string) {
@@ -51,11 +62,21 @@ function useAnnotationDrafts<T extends { pending?: string }>(
   name: string,
   schema: z.ZodType<Record<string, T>>,
 ) {
-  const [kept, keep] = useKeptState(
+  const [kept, keep, issue] = useKeptState(
     context,
     name,
     (value) => schema.safeParse(value).data,
   );
+  const temporary = new Set<string>();
+  const uncleared = new Set<string>();
+  if (issue && issue.kind !== "read") {
+    for (const [key, value] of Object.entries(kept ?? {})) {
+      if (issue.original?.[key] !== value) temporary.add(key.split("/")[0]!);
+    }
+    for (const key of Object.keys(issue.original ?? {})) {
+      if (!kept?.[key]) uncleared.add(key.split("/")[0]!);
+    }
+  }
   const confirm = useCallback(
     (pending: string) => {
       keep((all) => {
@@ -70,6 +91,9 @@ function useAnnotationDrafts<T extends { pending?: string }>(
   );
   return {
     confirm,
+    issue,
+    temporary,
+    uncleared,
     hasDraft(id: string) {
       return (
         !!kept &&

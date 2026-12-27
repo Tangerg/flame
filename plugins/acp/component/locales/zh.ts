@@ -9,6 +9,7 @@ export const zh = {
 
   new: "新建会话",
   "new.more": "其他开始方式",
+  "new.draft": "继续写首条消息",
   agent: "智能体",
   folder: "文件夹",
   "folder.placeholder": "文件夹的完整路径",
@@ -29,6 +30,7 @@ export const zh = {
   "state.running": "运行中",
   "state.failed": "失败",
   "state.interrupted": "已中断",
+  "state.draft": "草稿",
 
   "part.label": "会话的部分",
   "part.talk": "对话",

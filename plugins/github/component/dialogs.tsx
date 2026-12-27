@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Translate } from "@flame/component-sdk";
+import { KeptStateNotice, type Translate } from "@flame/component-sdk";
 import { isErrorType } from "@flame/runtime-client";
 import {
   FormDialog,
@@ -183,7 +183,7 @@ function DecisionDialog({
 }
 
 function CommentDialog({
-  publication: { draft, current, edit, publish, unconfirmed },
+  publication: { draft, issue, current, edit, publish, unconfirmed },
   commit,
   url,
   ...dialog
@@ -241,18 +241,21 @@ function CommentDialog({
           : undefined
       }
       feedback={
-        warning ? (
-          <Notice
-            status="warning"
-            action={
-              showWarning ? { label: t("github.open"), href: url } : undefined
-            }
-          >
-            {warning}
-          </Notice>
-        ) : (
-          <CommandNotice command={command} t={t} />
-        )
+        <>
+          <KeptStateNotice issues={[issue]} t={t} />
+          {warning ? (
+            <Notice
+              status="warning"
+              action={
+                showWarning ? { label: t("github.open"), href: url } : undefined
+              }
+            >
+              {warning}
+            </Notice>
+          ) : (
+            <CommandNotice command={command} t={t} />
+          )}
+        </>
       }
       submitLabel={t(unconfirmed ? "publish.again" : "publish.confirm")}
       value={text}

@@ -10,6 +10,7 @@ export const fr = {
 
   new: "Nouvelle session",
   "new.more": "Autres façons de commencer",
+  "new.draft": "Reprendre le premier message",
   agent: "Agent",
   folder: "Dossier",
   "folder.placeholder": "Chemin complet d’un dossier",
@@ -31,6 +32,7 @@ export const fr = {
   "state.running": "En cours",
   "state.failed": "Échec",
   "state.interrupted": "Interrompu",
+  "state.draft": "Brouillon",
 
   "part.label": "Partie de la session",
   "part.talk": "Échanges",

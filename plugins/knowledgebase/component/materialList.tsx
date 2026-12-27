@@ -12,7 +12,7 @@ import {
   RecordSummary,
   SkeletonList,
 } from "@flame/ui";
-import type { Opened } from "./address";
+import { recordKey, type Opened } from "./address";
 import { NoMatch } from "./noMatch";
 import type { Match, Material } from "./operations";
 import { foundAt, placeText } from "./passages";
@@ -34,6 +34,7 @@ function MaterialRow({
 }) {
   return (
     <RecordButton
+      recordId={recordKey("materials", id)}
       onClick={({ currentTarget }) =>
         onOpen({ part: "materials", id }, currentTarget)
       }

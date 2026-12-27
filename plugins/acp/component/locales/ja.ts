@@ -10,6 +10,7 @@ export const ja = {
 
   new: "新しいセッション",
   "new.more": "ほかの始め方",
+  "new.draft": "最初のメッセージの続きを書く",
   agent: "エージェント",
   folder: "フォルダー",
   "folder.placeholder": "フォルダーのフルパス",
@@ -31,6 +32,7 @@ export const ja = {
   "state.running": "実行中",
   "state.failed": "失敗",
   "state.interrupted": "中断",
+  "state.draft": "下書き",
 
   "part.label": "セッションの表示内容",
   "part.talk": "会話",

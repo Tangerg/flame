@@ -42,6 +42,14 @@ captured link:
   schedule. Enter 32 as the day and try to create it. Narrow the window until
   the panel closes. Widen it again and correct the entry without losing the
   instructions. Changing the repeat setting to daily removes the day field.
+- `/lab/fixture.html?fixture=workspace&state=project-research` for research
+  drafts. Start a conclusion and return to the list. Open the conclusion about
+  support priorities. Its evidence has moved one line. Accept it again and
+  check that the unfinished conclusion still has its text and citations.
+- `/lab/fixture.html?fixture=workspace&state=dock-acp&acp=lost` to lose the
+  answer to the first message. Type the next one before checking the result.
+  It should stay in the field and appear as a draft in the list. Try the same
+  flow in a new Session and check that its draft stays with the new Session.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
   Open #412. In **Overview**, try recording a finding on line 0 or 1.5. Move to the
   summary and submit. The line should keep its text and take focus. Escape

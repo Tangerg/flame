@@ -36,7 +36,7 @@ export function usePublication(
     moved(): void;
   },
 ) {
-  const [draft, keep] = useKeptState(
+  const [draft, keep, issue] = useKeptState(
     context,
     `comment/${scope}`,
     (value) => comment.safeParse(value).data,
@@ -74,6 +74,7 @@ export function usePublication(
     draft?.unconfirmed || (!!pending && pending !== command.idempotencyKey);
   return {
     draft,
+    issue,
     current,
     unconfirmed,
     edit(text: string, commit: string) {

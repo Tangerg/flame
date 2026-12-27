@@ -10,7 +10,7 @@ import {
   RecordMeta,
   RecordSummary,
 } from "@flame/ui";
-import type { Opened } from "./address";
+import { recordKey, type Opened } from "./address";
 import type { Draft } from "./draft";
 import { NoMatch } from "./noMatch";
 import type { Claim } from "./operations";
@@ -27,6 +27,7 @@ function ClaimRow({
 }) {
   return (
     <RecordButton
+      recordId={recordKey("claims", id)}
       onClick={({ currentTarget }) =>
         onOpen({ part: "claims", id }, currentTarget)
       }
@@ -94,7 +95,10 @@ export function ClaimList({
     <>
       {draft && !search && (
         <RecordGroup variant="list">
-          <RecordButton onClick={({ currentTarget }) => onDraft(currentTarget)}>
+          <RecordButton
+            recordId="draft"
+            onClick={({ currentTarget }) => onDraft(currentTarget)}
+          >
             <RecordSummary
               title={
                 draft.statement.trim() ? (

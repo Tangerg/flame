@@ -401,14 +401,6 @@ export const ko = {
   "draft.title": "초안",
   "draft.temporary": "임시 초안",
   "draft.notCleared": "초안 삭제 실패",
-  "draft.storage.read":
-    "이 기기의 초안을 읽을 수 없습니다. 편집하기 전에 다시 시도하세요.",
-  "draft.storage.write":
-    "초안을 이 기기에 보관할 수 없습니다. 문서 패널을 닫기 전에 변경 사항을 저장하세요.",
-  "draft.storage.clear":
-    "이 기기에서 초안을 삭제할 수 없습니다. 다음에 다시 표시될 수 있습니다.",
-  "draft.storage.changed":
-    "다른 창에서 초안이 변경되었습니다. 문서 패널을 닫기 전에 이 창의 변경 사항을 저장하세요.",
   "draft.clean": "저장하지 않은 변경 없음",
   "draft.unsaved": "미저장 {{count}}개",
   "draft.undo": "실행 취소",

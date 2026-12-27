@@ -1,7 +1,7 @@
 import { Copy, History, Plus, Trash, Upload } from "@flame/icons/react";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  type WorkbenchContext,
+  KeptStateNotice,
   type PluginComponentProps,
   failureText,
   useTranslator,
@@ -45,9 +45,7 @@ import { RevisionActivity } from "./activity";
 import { Comments } from "./comments";
 import { Inspector } from "./inspector";
 import { EvidencePanel, ResearchReference } from "./evidence";
-import type { DraftFormat, DraftOperation } from "../contracts/content";
-import { DraftStore } from "./draft-storage";
-import type { DraftUpdate } from "./live-draft";
+import { useDocumentDraft } from "./draft-storage";
 import { useViewedRevision } from "./viewed-revision";
 
 export { DeliverableResult } from "./tool-result";
@@ -103,15 +101,17 @@ function Workspace({ context, locale }: PluginComponentProps) {
   )
     setDialog(undefined);
   const focus = switching ? undefined : selection;
+  const { installationId } = context.component;
   const drafts = {
-    docx: useDocumentDraft(context, "docx", document),
-    xlsx: useDocumentDraft(context, "xlsx", document),
-    pptx: useDocumentDraft(context, "pptx", document),
+    docx: useDocumentDraft(installationId, "docx", document),
+    xlsx: useDocumentDraft(installationId, "xlsx", document),
+    pptx: useDocumentDraft(installationId, "pptx", document),
   };
   const local =
     document && document.revision.format !== "pdf"
       ? drafts[document.revision.format]
       : undefined;
+  const draftIssues = [local?.issue, state.comments.issue, state.reviews.issue];
   const inspection = useMemo(
     () => inspectRevision(document),
     [document?.inspectionJSON, document?.revision.format],
@@ -336,21 +336,15 @@ function Workspace({ context, locale }: PluginComponentProps) {
             <Notices state={state} locale={locale} t={t} />
           )}
           <PendingCommands state={state} body={body} t={t} />
-          {local?.problem && (
-            <Notice
-              status="warning"
-              action={
-                local.problem === "changed"
-                  ? undefined
-                  : {
-                      label: t("common.retry"),
-                      onClick: local.retry,
-                    }
-              }
-            >
-              {t(`draft.storage.${local.problem}`)}
-            </Notice>
-          )}
+          <KeptStateNotice
+            title={
+              state.choices.issue && !draftIssues.some(Boolean)
+                ? t("suggestions.history")
+                : undefined
+            }
+            issues={[...draftIssues, state.choices.issue]}
+            t={t}
+          />
         </>
       }
       opened={
@@ -383,12 +377,20 @@ function Workspace({ context, locale }: PluginComponentProps) {
             entry.format === "pdf"
               ? undefined
               : drafts[entry.format].store.get(entry.id);
-          if (saved?.problem && saved.problem !== "read")
-            return t(saved.draft ? "draft.temporary" : "draft.notCleared");
+          const annotations = [state.comments, state.reviews];
           if (
-            saved?.draft?.operations.length ||
-            state.comments.hasDraft(entry.id) ||
-            state.reviews.hasDraft(entry.id)
+            (saved?.issue && saved.issue.kind !== "read" && saved.value) ||
+            annotations.some(({ temporary }) => temporary.has(entry.id))
+          )
+            return t("draft.temporary");
+          if (
+            saved?.issue?.kind === "clear" ||
+            annotations.some(({ uncleared }) => uncleared.has(entry.id))
+          )
+            return t("draft.notCleared");
+          if (
+            saved?.value?.operations.length ||
+            annotations.some(({ hasDraft }) => hasDraft(entry.id))
           )
             return t("draft.title");
         }}
@@ -490,33 +492,6 @@ function ViewedRevision({
       )}
     </>
   );
-}
-
-function useDocumentDraft<Format extends DraftFormat>(
-  context: WorkbenchContext,
-  format: Format,
-  document: DocumentRead | undefined,
-) {
-  const [store] = useState(
-    () => new DraftStore(context.component.installationId, format),
-  );
-  const id =
-    document?.revision.format === format ? document.document.id : undefined;
-  useSyncExternalStore(store.subscribe, store.version);
-  const snapshot = id ? store.get(id) : undefined;
-  return {
-    store,
-    problem: snapshot?.problem,
-    retry: () => {
-      if (id) store.retry(id);
-    },
-    editor: {
-      draft: snapshot?.draft,
-      onDraft: (update: DraftUpdate<DraftOperation<Format>>) => {
-        if (id !== undefined) store.update(id, update);
-      },
-    },
-  };
 }
 
 export function Deliverables({ context, locale }: PluginComponentProps) {

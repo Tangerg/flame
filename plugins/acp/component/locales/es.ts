@@ -10,6 +10,7 @@ export const es = {
 
   new: "Nueva sesión",
   "new.more": "Otras formas de empezar",
+  "new.draft": "Continuar el primer mensaje",
   agent: "Agente",
   folder: "Carpeta",
   "folder.placeholder": "Ruta completa de una carpeta",
@@ -30,6 +31,7 @@ export const es = {
   "state.running": "En curso",
   "state.failed": "Falló",
   "state.interrupted": "Interrumpido",
+  "state.draft": "Borrador",
 
   "part.label": "Parte de la sesión",
   "part.talk": "Chat",

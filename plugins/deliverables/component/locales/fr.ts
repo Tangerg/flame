@@ -410,14 +410,6 @@ export const fr = {
   "draft.title": "Brouillon",
   "draft.temporary": "Brouillon temporaire",
   "draft.notCleared": "Brouillon non supprimé",
-  "draft.storage.read":
-    "Impossible de lire le brouillon sur cet appareil. Réessayez avant de le modifier.",
-  "draft.storage.write":
-    "Impossible de conserver le brouillon sur cet appareil. Enregistrez vos modifications avant de fermer Documents.",
-  "draft.storage.clear":
-    "Impossible de supprimer le brouillon local. Il risque de réapparaître.",
-  "draft.storage.changed":
-    "Le brouillon local a changé dans une autre fenêtre. Enregistrez vos modifications avant de fermer Documents.",
   "draft.clean": "Aucun changement non enregistré",
   "draft.unsaved": "Non enregistré · {{count}}",
   "draft.undo": "Annuler",

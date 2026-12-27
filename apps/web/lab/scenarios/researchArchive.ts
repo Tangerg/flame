@@ -238,6 +238,14 @@ const claims = (): KeptClaim[] => [
     ],
   },
   {
+    id: "claim-priority",
+    revision: 1,
+    statement: "The customer sets the priority of a support request.",
+    reason: "Clause 2.4 only allows the provider to request a lower priority.",
+    acceptedAt: accepted(24 * 8),
+    citations: [cite("agreement", 1, 1, lineOf(EARLIER_AGREEMENT, "2.4"))],
+  },
+  {
     id: "claim-outage",
     revision: 1,
     statement: "An outage of the highest priority is solved within four hours.",

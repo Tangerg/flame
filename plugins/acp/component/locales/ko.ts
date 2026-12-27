@@ -10,6 +10,7 @@ export const ko = {
 
   new: "새 세션",
   "new.more": "다른 시작 방법",
+  "new.draft": "첫 메시지 이어 쓰기",
   agent: "에이전트",
   folder: "폴더",
   "folder.placeholder": "폴더의 전체 경로",
@@ -31,6 +32,7 @@ export const ko = {
   "state.running": "실행 중",
   "state.failed": "실패",
   "state.interrupted": "중단됨",
+  "state.draft": "초안",
 
   "part.label": "세션에서 볼 부분",
   "part.talk": "대화",

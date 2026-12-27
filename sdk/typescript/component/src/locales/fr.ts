@@ -10,6 +10,14 @@ export const fr: Record<string, string> = {
   "common.loading": "Chargement…",
   "common.outOfDate":
     "Actualisation impossible. Ces informations ne sont peut-être plus à jour.",
+  "common.kept.read":
+    "Impossible de lire les brouillons sur cet appareil. Réessayez avant de les modifier.",
+  "common.kept.write":
+    "Vos modifications restent uniquement dans cette vue. Réessayez avant de la fermer.",
+  "common.kept.clear":
+    "Impossible de supprimer la copie locale. Elle risque de réapparaître à la prochaine ouverture.",
+  "common.kept.changed":
+    "Une autre version est enregistrée sur cet appareil. Si vous fermez cette vue, vous perdrez les modifications faites ici.",
   "common.failed": "L’opération n’a pas pu aboutir.",
   "common.commandUnknown":
     "Le résultat de la dernière commande est inconnu. Vérifiez-le pour continuer.",

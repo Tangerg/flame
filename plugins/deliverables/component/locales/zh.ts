@@ -379,11 +379,6 @@ export const zh = {
   "draft.title": "草稿",
   "draft.temporary": "临时草稿",
   "draft.notCleared": "草稿未清除",
-  "draft.storage.read": "无法读取本机草稿。请先重试再编辑。",
-  "draft.storage.write": "本机无法保留草稿。关闭文档面板前请保存修改。",
-  "draft.storage.clear": "本机的旧草稿未能清除，下次打开时可能再次出现。",
-  "draft.storage.changed":
-    "另一窗口更改了本机草稿。关闭文档面板前请保存这里的修改。",
   "draft.clean": "没有未保存的修改",
   "draft.unsaved": "{{count}} 处未保存",
   "draft.undo": "撤销",

@@ -10,6 +10,7 @@ export const en = {
 
   new: "New session",
   "new.more": "Other ways to start",
+  "new.draft": "Resume first message",
   agent: "Agent",
   folder: "Folder",
   "folder.placeholder": "Full path of a folder",
@@ -30,6 +31,7 @@ export const en = {
   "state.running": "Running",
   "state.failed": "Failed",
   "state.interrupted": "Interrupted",
+  "state.draft": "Draft",
 
   "part.label": "Part of the session",
   "part.talk": "Chat",

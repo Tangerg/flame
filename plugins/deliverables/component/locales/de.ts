@@ -413,14 +413,6 @@ export const de = {
   "draft.title": "Entwurf",
   "draft.temporary": "Temporärer Entwurf",
   "draft.notCleared": "Entwurf nicht entfernt",
-  "draft.storage.read":
-    "Der lokale Entwurf kann nicht gelesen werden. Versuche es vor dem Bearbeiten erneut.",
-  "draft.storage.write":
-    "Der Entwurf lässt sich lokal nicht sichern. Speichere die Änderungen, bevor du die Dokumente schließt.",
-  "draft.storage.clear":
-    "Der lokale Entwurf ließ sich nicht entfernen. Er kann beim nächsten Öffnen wieder erscheinen.",
-  "draft.storage.changed":
-    "Der lokale Entwurf hat sich in einem anderen Fenster geändert. Speichere deine Änderungen hier, bevor du die Dokumente schließt.",
   "draft.clean": "Keine ungespeicherten Änderungen",
   "draft.unsaved": "Ungespeichert · {{count}}",
   "draft.undo": "Rückgängig",

@@ -10,6 +10,14 @@ export const de: Record<string, string> = {
   "common.loading": "Wird geladen…",
   "common.outOfDate":
     "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
+  "common.kept.read":
+    "Die Entwürfe auf diesem Gerät lassen sich nicht lesen. Versuche es vor dem Bearbeiten erneut.",
+  "common.kept.write":
+    "Die Änderungen bleiben nur in dieser Ansicht erhalten. Versuche es vor dem Schließen erneut.",
+  "common.kept.clear":
+    "Die lokale Kopie konnte nicht entfernt werden. Sie kann beim nächsten Öffnen wieder erscheinen.",
+  "common.kept.changed":
+    "Auf diesem Gerät ist eine andere Fassung gespeichert. Beim Schließen dieser Ansicht gehen die Änderungen hier verloren.",
   "common.failed": "Der Vorgang konnte nicht abgeschlossen werden.",
   "common.commandUnknown":
     "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",

@@ -247,7 +247,10 @@ For a record opened from a link, give its `RecordButton` a `recordId` matching
 `opened.id`. Set `listPending` while the first page is loading. Returning to
 the list then focuses the matching row when it arrives, provided the reader
 has kept focus on the list. Pass the actual `row` when opening from the list
-so a neighboring record can take over if that row disappears.
+so a neighboring record can take over if that row disappears. A matching
+`recordId` also finds a record that moved to another group. For a button
+in the list controls, pass its ref as `row`. Those controls mount again when
+the record closes.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value

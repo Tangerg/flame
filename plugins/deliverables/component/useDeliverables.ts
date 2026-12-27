@@ -31,7 +31,11 @@ import {
   useDeliverableCommands,
 } from "./useDeliverableCommands";
 import { useAssetSave } from "./useAssetSave";
-import { useCommentDrafts, useReviewDrafts } from "./annotationDrafts";
+import {
+  useCommentDrafts,
+  useReviewDrafts,
+  useSuggestionChoices,
+} from "./annotationDrafts";
 import { DocumentNavigation, type Selection } from "./documentNavigation";
 
 interface RevisionPage {
@@ -267,6 +271,7 @@ export function useDeliverables(context: WorkbenchContext) {
   }, [current, query, selectedDocument, historyPager]);
 
   const comments = useCommentDrafts(context);
+  const choices = useSuggestionChoices(context);
   const confirmComment = comments.confirm;
   const reviews = useReviewDrafts(context);
   const confirmReview = reviews.confirm;
@@ -317,6 +322,7 @@ export function useDeliverables(context: WorkbenchContext) {
 
   return {
     comments,
+    choices,
     reviews,
     context,
     signal,

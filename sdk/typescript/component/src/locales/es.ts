@@ -10,6 +10,14 @@ export const es: Record<string, string> = {
   "common.loading": "Cargando…",
   "common.outOfDate":
     "No se pudo actualizar. Lo que ves puede estar desactualizado.",
+  "common.kept.read":
+    "No se pueden leer los borradores de este dispositivo. Vuelve a intentarlo antes de editar.",
+  "common.kept.write":
+    "Los cambios solo se conservan en esta vista. Vuelve a intentarlo antes de cerrarla.",
+  "common.kept.clear":
+    "No se ha podido eliminar la copia local. Podría volver a aparecer al abrir la vista de nuevo.",
+  "common.kept.changed":
+    "Hay otra versión guardada en este dispositivo. Si cierras esta vista, perderás los cambios que has hecho aquí.",
   "common.failed": "No se pudo completar la operación.",
   "common.commandUnknown":
     "Se desconoce el resultado del último comando. Compruébalo para continuar.",

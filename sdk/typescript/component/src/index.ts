@@ -58,7 +58,8 @@ export { failureText, problemText } from "./errorText";
 export { SnapshotStatus } from "./snapshotStatus";
 export { CursorPager, type PageDirection } from "./cursorPager";
 export { PageControls } from "./pageControls";
-export { useKeptState } from "./keptState";
+export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
+export { KeptStateNotice } from "./keptStateNotice";
 export { CommandActivity } from "./commandActivity";
 export { bindOperations } from "./operations";
 export {

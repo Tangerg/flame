@@ -49,7 +49,8 @@ for typed requests. A shared text import can use the following input.
    more than one line always as a whole. Cite a table with its header, inspect
    the rows left out and verify OCR values against the original page.
 3. Accept the conclusion with the reason its passages show it. An unfinished
-   one stays on this device. **Copy link** preserves the revision and the
+   one stays on this device when local storage is available. If saving fails,
+   choose **Retry** before leaving the project. **Copy link** preserves the revision and the
    passage. After a source edit, a passage that only moved is found again and
    one that changed has to be cited again. A material moved outside the Project
    withdraws affected text and links from that Project.

@@ -37,6 +37,7 @@ export type LiveState = Pick<
   | "selectRevision"
   | "signal"
   | "suggestions"
+  | "choices"
   | "threads"
 >;
 
