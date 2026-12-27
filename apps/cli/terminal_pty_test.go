@@ -27,6 +27,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
@@ -2505,6 +2506,41 @@ func TestTakingBackAnUploadDoesNotReleaseTheFollowingPrompt(t *testing.T) {
 	if got := submittedUserTexts(readPTYSession(t, observer)); !slices.Equal(got, []string{"finish the first turn"}) {
 		t.Fatalf("messages after taking back an upload = %q", got)
 	}
+}
+
+func TestInteractiveOvertakenPromptKeepsTheUploadedFile(t *testing.T) {
+	finish := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, finish))
+	observer := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	source := readPTYSession(t, observer).Session()
+	target, err := source.StartTarget()
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachBrief(t, hosted, session)
+	upload, release := link.holdReply(t, "content.stage")
+	writeTerminalInput(t, session, "review the changes\r")
+	waitForHeldRequest(t, upload)
+	replaceBrief(t, hosted)
+	_, err = observer.StartRun(authoring.StartRun{
+		Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "from another window"}},
+	}).Begin(t.Context(), observer.NewCommand())
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	waitForVisibleTerminalText(t, session, "❯ from another window", "1 queued", "review the changes")
+	close(finish)
+	finished := waitForFinishedRuns(t, observer, source.ID, 2)
+	waitForVisibleTerminalText(t, session, "❯ review the changes", "All clear", "tab read")
+	if got := submittedUserTexts(finished); !slices.Equal(got, []string{"from another window", "review the changes"}) {
+		t.Fatalf("messages after the competing Run = %q", got)
+	}
+	requireStoredAttachments(t, hosted.remote, source.ID, "Release brief")
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractiveStopTakesBackAPromptTheRuntimeNeverSaw(t *testing.T) {

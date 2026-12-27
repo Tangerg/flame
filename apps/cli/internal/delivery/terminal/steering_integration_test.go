@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -116,6 +118,93 @@ func (r *heldTerminalSteerReceipt) SteerRun(request authoring.SteerRun) mutation
 	return delivery
 }
 
+func TestReopenedTerminalReturnsUnreadSteersWhenTheRunStops(t *testing.T) {
+	for _, where := range []string{"empty composer", "following draft"} {
+		t.Run(where, func(t *testing.T) {
+			provider, _, _ := openSteeringModel(t)
+			connection, source := openTerminalIntegrationRuntime(t, provider)
+			config := sessionNavigationConfig(connection, source)
+			config.OpenWorkbench = persistentTestWorkbench(t.TempDir())
+			host, stop, store := runUIFromConfig(t, config)
+			host.Shows(t, "Ask flame")
+			if !host.Type("review now") || !host.Press(input.Enter) {
+				t.Fatal("terminal refused the first turn")
+			}
+			host.Shows(t, "holding the first model call")
+			instructions := []string{"also check tests", "review the release notes"}
+			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+			defer cancel()
+			for _, instruction := range instructions {
+				if !host.Type("/steer "+instruction) || !host.Press(input.Enter) {
+					t.Fatal("terminal refused the steering command")
+				}
+				waitForTerminalState(t, ctx, "the accepted instruction in history", func() (bool, error) {
+					last, ok := store().LastPrompt()
+					return ok && last.Text == instruction, nil
+				})
+			}
+			const draft = "my next question"
+			want := strings.Join(instructions, "\n\n")
+			if where == "following draft" {
+				want = draft
+				if !host.Type(draft) {
+					t.Fatal("terminal refused the following draft")
+				}
+				host.Shows(t, "❯ "+draft)
+			}
+			stop()
+
+			host, stop, _ = runUIFromConfig(t, config)
+			host.Shows(t, "2 steering  "+instructions[1])
+			if where == "empty composer" {
+				if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
+					t.Fatal("terminal refused the cancel key")
+				}
+				host.Shows(t, "❯ "+instructions[0])
+				host.Shows(t, instructions[1])
+			} else {
+				host.Shows(t, "❯ "+draft)
+				active, err := connection.GetSession(t.Context(), source.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := connection.CancelRun(t.Context(), active.CancelRequest(active.Info.ActiveRootID, "stopped elsewhere")); err != nil {
+					t.Fatal(err)
+				}
+				host.Shows(t, "it is in the history")
+				host.Shows(t, "❯ "+draft)
+			}
+			host.Hides(t, "steering  ")
+			stop()
+
+			host, _, store = runUIFromConfig(t, config)
+			host.Shows(t, "Canceled")
+			host.Hides(t, "steering  ")
+			if saved, _ := store().Draft(source.ID); saved.Text != want {
+				t.Fatalf("reopened draft = %q, want %q", saved.Text, want)
+			}
+			history := store().History()
+			for _, instruction := range instructions {
+				if !slices.ContainsFunc(history, func(m authoring.Message) bool { return m.Text == instruction }) {
+					t.Fatalf("instruction %q left history", instruction)
+				}
+			}
+			view, err := connection.GetSession(t.Context(), source.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(view.Items.Inputs) != len(instructions) {
+				t.Fatalf("steers after reopening and stopping = %+v", view.Items.Inputs)
+			}
+			for _, item := range view.Items.Inputs {
+				if item.Delivery.Disposition != protocol.InputNotApplied {
+					t.Fatalf("delivery after stopping = %+v", item.Delivery)
+				}
+			}
+		})
+	}
+}
+
 func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T) {
 	provider, _, finish := openSteeringModel(t)
 	connection, source := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
@@ -144,7 +233,7 @@ func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T
 	host.Shows(t, "steering  also check tests")
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	waitForTerminalState(t, ctx, "the accepted steer to leave the workbench", func() (bool, error) {
+	waitForTerminalState(t, ctx, "the steering receipt to reach the workbench", func() (bool, error) {
 		_, pending := store().PendingSteer(source.ID)
 		return !pending, nil
 	})

@@ -14,19 +14,21 @@ import (
 // exists.
 type PendingStart struct {
 	mutation.Command `json:"command"`
-	Prompt           authoring.Prompt      `json:"prompt"`
-	Target           protocol.StartTarget  `json:"target"`
-	Attachments      []protocol.InputBlock `json:"attachments"`
+	Prompt           authoring.Prompt     `json:"prompt"`
+	Target           protocol.StartTarget `json:"target"`
 	// Cancellation stops the Run that nobody has seen yet.
 	Cancellation *mutation.Command `json:"cancellation,omitzero"`
 }
 
 func (p PendingStart) Request() authoring.StartRun {
-	return authoring.StartRun{Target: p.Target, Options: p.Prompt.Options, Input: p.Prompt.Message.Input(p.Attachments)}
+	return authoring.StartRun{Target: p.Target, Options: p.Prompt.Options, Input: p.Prompt.Message.Input(p.Prompt.Uploaded)}
 }
 
 func checkStart(key string, start PendingStart) error {
-	problems := []error{start.Command.Validate(), checkQueued(key, start.Prompt), start.Prompt.Message.ValidateInput(start.Attachments)}
+	problems := []error{start.Command.Validate(), checkQueued(key, start.Prompt)}
+	if start.Prompt.NeedsUpload() {
+		problems = append(problems, errors.New("start lacks its uploaded attachments"))
+	}
 	if start.Cancellation != nil {
 		problems = append(problems, start.Cancellation.Validate())
 	}
@@ -76,7 +78,14 @@ func (q *Queue) StageStart(key string, id authoring.PromptID, command mutation.C
 			return ErrPromptNotFound
 		}
 		q.store.setClaim(c, id, unclaimedPrompt)
-		start := PendingStart{Command: command, Prompt: waiting[0], Target: target, Attachments: attachments}
+		prompt := waiting[0]
+		if len(attachments) != 0 {
+			if !prompt.NeedsUpload() {
+				return errors.New("the prompt already has its attachments")
+			}
+			prompt.Uploaded = attachments
+		}
+		start := PendingStart{Command: command, Prompt: prompt, Target: target}
 		return errors.Join(q.store.starts.stage(c, key, start), q.put(c, key, slices.Clone(waiting[1:])))
 	})
 	if err != nil {

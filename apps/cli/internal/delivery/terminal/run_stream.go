@@ -64,7 +64,10 @@ func prepareStart(runtime Runtime, session conversation.Session, prompt authorin
 		if err != nil {
 			return preparedStart{}, err
 		}
-		attachments, err := runtime.CaptureAttachments(ctx, prompt.Message, retry.Reconnect)
+		var attachments []protocol.InputBlock
+		if prompt.NeedsUpload() {
+			attachments, err = runtime.CaptureAttachments(ctx, prompt.Message, retry.Reconnect)
+		}
 		return preparedStart{target: target, attachments: attachments}, err
 	}
 }
@@ -91,9 +94,6 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 }
 
 func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStart) error {
-	if r.session.Info.ActiveRootID != "" {
-		return conversation.ErrSessionBusy
-	}
 	id := r.session.Info.ID
 	start, err := r.queue.StageStart(id, prompt, r.runtime.NewCommand(), prepared.target, prepared.attachments)
 	if err != nil {

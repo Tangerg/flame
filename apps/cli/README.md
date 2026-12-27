@@ -213,9 +213,11 @@ you stop it and when you come back to a session after leaving the terminal, it
 waits for you. `Enter` in the empty composer then sends the next prompt, and
 whatever you write instead goes first, also while the Run is still stopping.
 
-If a Run ends before it reads a steering instruction, the instruction becomes
-the next prompt, ahead of the queue. If you stop the Run, it returns to an
-empty composer instead, or to the history while you write something else.
+The terminal keeps track of your steering instructions when you reopen a
+Session. If a Run ends before it reads an instruction, the instruction
+becomes the next prompt, ahead of the queue. If you stop the Run, the
+instruction returns to an empty composer. If you are already writing
+something else, find the instruction in the input history.
 
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other
@@ -695,7 +697,10 @@ paths there. In `/read @` and `/diff @`, the same key completes a path in the
 target Runtime workspace.
 Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
-original prompt. Once a prompt is sent, its captured files go with it.
+original prompt. Once uploaded, the same files go with the prompt even
+if another client starts a Run first or a steer becomes the next prompt.
+If the upload expires, review the files and edit the prompt to send them
+again. Sending from the draft reads the files again.
 
 The terminal delivers queued replies after you close the dashboard. If you
 quit it, accepted Runs continue in Runtime and the queue stays in its

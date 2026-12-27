@@ -68,6 +68,9 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	if len(original.Input) != 2 || original.Input[1].Kind != protocol.InputAttachment || original.Input[1].Ref == "" || original.Input[1].SHA256 != protocol.ContentDigest([]byte(content)) {
 		t.Fatalf("original steer input = %+v", original.Input)
 	}
+	if err := os.WriteFile(attachment, []byte("a later file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	pending, found := currentStore().PendingSteer(source.ID)
 	if !found {
 		t.Fatal("held steer disappeared from the Workbench")
@@ -117,6 +120,19 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	if at < 0 || transcript[at].UserPrompt != "keep the rejected input" || len(transcript[at].Attachments) != 1 {
 		t.Fatalf("the next run did not start from the late instruction: %+v", transcript)
 	}
+	var digest string
+	for _, item := range snapshot.Items.Data {
+		if item.ID == transcript[at].ID {
+			for _, part := range item.Body.Blocks {
+				if part.Kind == protocol.BlockAttachment && part.Content != nil {
+					digest = part.Content.SHA256
+				}
+			}
+		}
+	}
+	if digest != original.Input[1].SHA256 {
+		t.Fatalf("the next prompt used a different attachment: got %q, want %q", digest, original.Input[1].SHA256)
+	}
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to exit history")
 	}
@@ -135,6 +151,93 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	}
 	if view := reopened.Queue().View(source.ID); view.Sending != nil || len(view.Waiting) != 0 {
 		t.Fatal("the late instruction would be sent twice")
+	}
+}
+
+func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
+	for _, history := range []string{"retained", "replaced"} {
+		t.Run(history, func(t *testing.T) {
+			provider, _, _ := openSteeringModel(t)
+			connection, source := openTerminalIntegrationRuntime(t, provider)
+			arrived := make(chan authoring.SteerRun, 1)
+			refused := make(chan error, 1)
+			release := make(chan struct{})
+			backend := &heldTerminalSteerDispatch{Connection: connection, arrived: arrived, refused: refused, release: release}
+			host, stop, store := runUIFromConfig(t, sessionNavigationConfig(backend, source))
+			defer stop()
+			host.Shows(t, "Ask flame")
+			if !host.Type("review this") || !host.Press(input.Enter) {
+				t.Fatal("terminal refused the opening prompt")
+			}
+			host.Shows(t, "holding the first model call")
+			const late = "check the tests too"
+			if !host.Type("/steer "+late) || !host.Press(input.Enter) {
+				t.Fatal("terminal refused the steering instruction")
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+			defer cancel()
+			var original authoring.SteerRun
+			select {
+			case original = <-arrived:
+			case <-ctx.Done():
+				t.Fatal("the instruction never left the terminal")
+			}
+			host.Shows(t, "steering  "+late)
+			active, err := connection.GetSession(ctx, source.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := connection.CancelRun(ctx, active.CancelRequest(original.RunID, "stopped elsewhere")); err != nil {
+				t.Fatal(err)
+			}
+			host.Shows(t, "Canceled")
+			current, err := connection.GetSession(ctx, source.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if history == "replaced" {
+				review, err := connection.ReviewRollback(ctx, current.Info.Key(), "", protocol.RollbackHistory)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := connection.RollbackSession(review).Begin(ctx, connection.NewCommand()); err != nil {
+					t.Fatal(err)
+				}
+				replacement, err := connection.GetSession(ctx, source.ID)
+				if err != nil || replacement.Info.Key() == current.Info.Key() {
+					t.Fatalf("history after rollback = %+v, %v", replacement.Info.Key(), err)
+				}
+				current = replacement
+			}
+			target, err := current.Session().StartTarget()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := connection.StartRun(authoring.StartRun{
+				Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "a different turn"}},
+			}).Begin(ctx, connection.NewCommand()); err != nil {
+				t.Fatal(err)
+			}
+			host.Shows(t, "❯ a different turn")
+			close(release)
+			select {
+			case err := <-refused:
+				if err == nil {
+					t.Fatal("the stopped Run accepted the instruction")
+				}
+			case <-ctx.Done():
+				t.Fatal("the original instruction did not settle")
+			}
+			waitForTerminalState(t, ctx, "the original command to leave the workbench", func() (bool, error) {
+				_, pending := store().PendingSteer(source.ID)
+				return !pending, nil
+			})
+			host.Hides(t, "steering  "+late)
+			if draft, _ := store().Draft(source.ID); draft.Text != late || store().Queue().WaitingCount(source.ID) != 0 {
+				t.Fatalf("the stopped Run left draft %q and queue %+v", draft.Text, store().Queue().View(source.ID))
+			}
+			host.Shows(t, "❯ "+late)
+		})
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -145,7 +144,7 @@ func (q *Queue) EnqueueIndependent(to authoring.Destination, message authoring.M
 	prompt := newPrompt(to.Opening, message, options)
 	return prompt.ID, q.store.update(func(c *change) error {
 		s := q.store
-		_, steering := s.steers.rows[to.SessionID]
+		_, steering := pendingSteer(s.steers.rows[to.SessionID])
 		_, answering := s.answers.rows[to.SessionID]
 		_, rollingBack := s.rollbacks.rows[to.SessionID]
 		_, restoring := s.restorations.rows[to.SessionID]
@@ -156,22 +155,29 @@ func (q *Queue) EnqueueIndependent(to authoring.Destination, message authoring.M
 	})
 }
 
-// EnqueueUnread puts a message that the agent did not read in front of the
-// prompts that wait, together with the end of the steer that carried it.
-func (q *Queue) EnqueueUnread(sessionID string, steer mutation.CommandID, message authoring.Message, options authoring.RunOptions) error {
+// EnqueueUnread moves the instructions a Run missed to the front of the
+// queue together, in their original order.
+func (q *Queue) EnqueueUnread(sessionID string, steers []Steer, options authoring.RunOptions) error {
 	return q.store.update(func(c *change) error {
-		q.store.steers.retire(c, sessionID, steer)
-		return q.insert(c, sessionID, AheadOfWaiting, newPrompt(nil, message, options))
+		if err := q.store.removeSteers(c, sessionID, steers); err != nil {
+			return err
+		}
+		prompts := make([]authoring.Prompt, len(steers))
+		for i, steer := range steers {
+			prompts[i] = newPrompt(nil, steer.Message, options)
+			prompts[i].Uploaded = steer.Uploaded
+		}
+		return q.insert(c, sessionID, AheadOfWaiting, prompts...)
 	})
 }
 
-func (q *Queue) insert(c *change, key string, place QueuePlace, prompt authoring.Prompt) error {
+func (q *Queue) insert(c *change, key string, place QueuePlace, prompts ...authoring.Prompt) error {
 	waiting := q.store.queues.rows[key]
 	at := len(waiting)
 	if place == AheadOfWaiting {
 		at = q.ahead(waiting)
 	}
-	return q.put(c, key, slices.Insert(slices.Clone(waiting), at, prompt))
+	return q.put(c, key, slices.Insert(slices.Clone(waiting), at, prompts...))
 }
 
 func (q *Queue) put(c *change, key string, waiting []authoring.Prompt) error {
@@ -239,6 +245,7 @@ func (q *Queue) Release(key string, id authoring.PromptID) error {
 func (q *Queue) Update(key string, id authoring.PromptID, message authoring.Message) error {
 	return q.edit(key, id, func(c *change, waiting []authoring.Prompt, at int) ([]authoring.Prompt, error) {
 		waiting[at].Message = message
+		waiting[at].Uploaded = nil
 		q.store.setClaim(c, id, unclaimedPrompt)
 		return waiting, nil
 	})

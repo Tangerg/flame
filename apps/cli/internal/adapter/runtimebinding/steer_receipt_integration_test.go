@@ -219,8 +219,16 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	if err != nil || accepted != want || runtime.dispatches != 0 {
 		t.Fatalf("recovered steer = %+v, %v; want %+v with no dispatch (got %d)", accepted, err, want, runtime.dispatches)
 	}
-	if err := reopened.AcknowledgeSteer(sessionID, saved.ID); err != nil {
+	item := accepted.UserItemID
+	if accepted.Retired {
+		item = ""
+	}
+	if err := reopened.AcknowledgeSteer(sessionID, saved.ID, item); err != nil {
 		t.Fatal(err)
+	}
+	following := reopened.Steers(sessionID)
+	if retired && len(following) != 0 || !retired && (len(following) != 1 || following[0].UserItemID != want.UserItemID) {
+		t.Fatalf("recovered steering instructions = %+v", following)
 	}
 	if history := reopened.History(); len(history) != 1 || !history[0].Equal(s.pending.Message) {
 		t.Fatalf("recovered steer history = %+v; want exactly the original instruction", history)
