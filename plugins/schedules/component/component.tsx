@@ -64,8 +64,7 @@ function SchedulesPanel({
 }: PluginComponentProps & { projectId?: string }) {
   const t = useTranslator(CATALOGS, locale);
   const schedules = useSchedules(context, t, projectId);
-  const { reading, items, projects, task, latest, sent, unanswered } =
-    schedules;
+  const { reading, items, projects, task, sent, unanswered } = schedules;
   const projectOf = (item: Schedule) =>
     projects.find(({ id }) => id === item.projectId)?.name;
   const filters = useFilters((item) =>
@@ -164,7 +163,7 @@ function SchedulesPanel({
       <DialogPresence>
         {task &&
           (task.kind === "delete" ? (
-            <ScheduleDeletion {...dialog} item={latest ?? task.item} />
+            <ScheduleDeletion {...dialog} item={task.item} />
           ) : (
             <ScheduleEditor
               {...dialog}

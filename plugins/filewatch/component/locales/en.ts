@@ -37,8 +37,6 @@ export const en = {
     "The rule is deleted and later changes are ignored. Work that has started continues, and its record stays.",
   "conflict.edit":
     "This rule changed while you were editing. Saving again replaces that change.",
-  "conflict.stop":
-    "This rule has changed since you opened it. Confirm again to stop it anyway.",
   "conflict.rule":
     "The rule changed in the meantime. The latest version is shown.",
   "said.saved": "Saved.",

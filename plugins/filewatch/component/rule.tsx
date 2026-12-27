@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, type Ref } from "react";
 import {
+  confirmationIssue,
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
@@ -18,7 +19,12 @@ import {
   RecordMeta,
   vocab,
 } from "@flame/ui";
-import type { FileWatchRead, FileWatchState, Trigger } from "./useFileWatch";
+import type {
+  FileWatchRead,
+  FileWatchState,
+  Task,
+  Trigger,
+} from "./useFileWatch";
 
 export function Paths({ paths }: { paths: readonly string[] }) {
   return paths.map((path) => (
@@ -171,34 +177,41 @@ export function Rule({
 
 export function StopConfirmation({
   t,
-  title,
+  task,
   feedback,
-  watch: { busy, running, cancel },
+  watch: { busy, running, cancel, reading, conflict, configure },
   finalFocus,
-  onConfirm,
 }: {
   t: Translate;
-  title: string;
+  task: Extract<Task, { kind: "stop" }>;
   feedback: ReactNode;
   watch: FileWatchState;
   finalFocus: ConfirmDialogProps["finalFocus"];
-  onConfirm(): void;
 }) {
+  const current = reading.value?.settings;
   return (
     <ConfirmDialog
       open
-      title={t("stop.title", { title })}
+      title={t("stop.title", { title: task.title })}
       description={t("stop.description")}
       confirmLabel={t("stop")}
       cancelLabel={t("common.cancel")}
       destructive
       isPending={running}
       disabled={busy}
+      invalidated={
+        !busy &&
+        confirmationIssue(
+          t,
+          task.revision,
+          current?.trigger && current.revision,
+          conflict,
+        )
+      }
+      feedback={feedback}
       finalFocus={finalFocus}
-      onConfirm={onConfirm}
+      onConfirm={() => configure(task.revision)}
       onCancel={cancel}
-    >
-      {feedback}
-    </ConfirmDialog>
+    />
   );
 }

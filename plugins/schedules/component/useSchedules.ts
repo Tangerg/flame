@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { compareJSONNumbers } from "@frame/sdk/json";
 import {
   contributionTopic,
   failureText,
@@ -111,7 +112,7 @@ export function useSchedules(
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
   const concerned = task && task.kind !== "add" ? task.item : undefined;
-  const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
+  const latest = items?.find(({ id }) => id === concerned?.id);
 
   function problemOf(error: unknown, method: Command): Problem {
     if (mutationSettlementIsUnknown(error)) return { lookupError: error };
@@ -150,7 +151,8 @@ export function useSchedules(
           return about.method === METHODS.create
             ? { ...current, items: [saved, ...items] }
             : current;
-        if (existing.revision >= saved.revision) return current;
+        if (compareJSONNumbers(existing.revision, saved.revision) >= 0)
+          return current;
         const { latestRun, latestRefusal } = existing;
         return {
           ...current,
@@ -224,7 +226,7 @@ export function useSchedules(
     sent,
     said,
     /** No command can be sent from a dialog yet. */
-    busy: command !== undefined,
+    busy: command !== undefined || checking,
     /** The open dialog waits for its command. */
     running: !!sent?.fromTask && !sent.problem && !checking,
     /** The last command's result is unknown; it has to be checked before the next. */
@@ -241,7 +243,8 @@ export function useSchedules(
       if (refused && refused in fields) setSent(undefined);
     },
     save(fields: Fields) {
-      const method = latest ? METHODS.update : METHODS.create;
+      if (!task || task.kind === "delete") return;
+      const method = task.kind === "edit" ? METHODS.update : METHODS.create;
       if (!fields.instructions) {
         setSent({
           method,
@@ -251,13 +254,13 @@ export function useSchedules(
             field: "instructions",
           },
         });
-      } else if (!latest) {
+      } else if (task.kind === "add") {
         void send(
           METHODS.create,
           { ...fields, enabled: true },
           { fromTask: true },
         );
-      } else {
+      } else if (latest) {
         const { id, revision } = latest;
         const changes = changesTo(fieldsOf(latest), fields);
         if (Object.keys(changes).length === 0) close();

@@ -1,9 +1,11 @@
 import {
   MutationLookupError,
   RpcTransportError,
+  isErrorType,
   runtimeFailure,
 } from "@flame/runtime-client";
 import { Notice, type NoticeAction } from "@flame/ui";
+import { compareJSONNumbers, type JSONNumber } from "@frame/sdk/json";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
 
@@ -17,6 +19,29 @@ type Labels = {
   t: Translate;
   finalFocus?: NoticeAction["finalFocus"];
 };
+
+type Version = string | JSONNumber;
+
+export function isVersionConflict(error: unknown) {
+  return (
+    isErrorType(error, "source_changed") ||
+    isErrorType(error, "version_conflict")
+  );
+}
+
+export function confirmationIssue(
+  t: Translate,
+  original: Version,
+  current: Version | undefined,
+  conflict = false,
+) {
+  if (current === undefined) return t("common.confirmRemoved");
+  const same =
+    typeof original === "string" || typeof current === "string"
+      ? original === current
+      : compareJSONNumbers(original, current) === 0;
+  return (conflict || !same) && t("common.confirmChanged");
+}
 
 function resultMessage(error: unknown, t: Translate) {
   if (!(error instanceof MutationLookupError))

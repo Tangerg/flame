@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { type Translate } from "@flame/component-sdk";
+import { confirmationIssue, type Translate } from "@flame/component-sdk";
 import {
   ConfirmDialog,
   Notice,
@@ -7,7 +7,7 @@ import {
   TextEditorDialog,
   type ConfirmDialogProps,
 } from "@flame/ui";
-import type { MemoryState, Task } from "./useMemory";
+import type { MemoryItem, MemoryState, Task } from "./useMemory";
 
 // A memory keeps its lines.
 const VERBATIM = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
@@ -24,6 +24,7 @@ export function MemoryEditor({
   memory: {
     place,
     scope,
+    items,
     latest,
     overtaken,
     sent,
@@ -37,6 +38,7 @@ export function MemoryEditor({
   finalFocus,
   t,
 }: TaskProps & { task: Exclude<Task, { kind: "delete" }> }) {
+  const missing = task.kind === "edit" && !latest;
   return (
     <TextEditorDialog
       open
@@ -47,7 +49,11 @@ export function MemoryEditor({
       }
       feedback={
         <>
-          {feedback}
+          {missing && items && !busy ? (
+            <Notice status="warning">{t("refused.gone")}</Notice>
+          ) : (
+            feedback
+          )}
           {overtaken && (
             <Notice status="warning" title={t("edit.overtaken")}>
               <span style={VERBATIM}>{latest?.content}</span>
@@ -64,8 +70,8 @@ export function MemoryEditor({
       )}
       cancelLabel={t("common.cancel")}
       isPending={running}
-      readOnly={busy}
-      disabled={busy}
+      readOnly={busy || missing}
+      disabled={busy || missing}
       finalFocus={finalFocus}
       onSubmit={save}
       onClose={close}
@@ -74,11 +80,12 @@ export function MemoryEditor({
 }
 
 export function MemoryDeletion({
-  memory: { latest, busy, running, remove, close },
+  item,
+  memory: { latest, busy, running, remove, close, sent },
   feedback,
   finalFocus,
   t,
-}: TaskProps) {
+}: TaskProps & { item: MemoryItem }) {
   return (
     <ConfirmDialog
       open
@@ -90,11 +97,20 @@ export function MemoryDeletion({
       isPending={running}
       disabled={busy}
       finalFocus={finalFocus}
-      onConfirm={() => latest && remove(latest)}
+      invalidated={
+        !busy &&
+        confirmationIssue(
+          t,
+          item.revision,
+          latest?.revision,
+          sent?.problem?.conflict,
+        )
+      }
+      feedback={feedback}
+      onConfirm={() => remove(item)}
       onCancel={close}
     >
-      {latest && <RecordExcerpt>{latest.content}</RecordExcerpt>}
-      {feedback}
+      <RecordExcerpt>{item.content}</RecordExcerpt>
     </ConfirmDialog>
   );
 }

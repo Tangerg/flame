@@ -440,16 +440,13 @@ function TaskWorktreePane({
             t={t}
             name={page.releasing.name}
             releasing={pending("release")}
-            locked={locked || !!releaseChanged}
-            feedback={
-              !locked && releaseChanged ? (
-                <Notice status="warning">
-                  {t(opened ? "releaseChanged" : "about.released")}
-                </Notice>
-              ) : (
-                feedback
-              )
+            locked={locked}
+            invalidated={
+              !locked &&
+              releaseChanged &&
+              t(opened ? "releaseChanged" : "about.released")
             }
+            feedback={feedback}
             finalFocus={() =>
               releaseFocus.finalFocus() ||
               viewport.current ||

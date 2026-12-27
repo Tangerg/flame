@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
   failureText,
-  isErrorType,
+  isVersionConflict,
   ResultCheck,
   type WorkbenchContext,
   type Translate,
@@ -38,8 +38,10 @@ export function CommandFeedback({
   settings,
   resource,
   refusalTitle,
+  title,
   t,
   onSettled,
+  onDismiss,
   finalFocus,
 }: {
   context: WorkbenchContext;
@@ -47,8 +49,10 @@ export function CommandFeedback({
   resource: string;
   /** What the refused command did achieve. */
   refusalTitle?: string;
+  title?: string;
   t: Translate;
   onSettled?(): void;
+  onDismiss?(): void;
   finalFocus?: NoticeAction["finalFocus"];
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
@@ -57,6 +61,7 @@ export function CommandFeedback({
   if (command?.phase === "unknown")
     return (
       <ResultCheck
+        title={title}
         t={t}
         error={command.error}
         checking={command.checking}
@@ -72,12 +77,21 @@ export function CommandFeedback({
     );
   if (feedback?.kind === "error") {
     const { error } = feedback;
-    const changed =
-      isErrorType(error, "version_conflict") ||
-      isErrorType(error, "source_changed");
     return (
-      <Notice status="danger" title={refusalTitle}>
-        {changed ? t("mcp.refused.changed") : failureText(error, t)}
+      <Notice
+        status="danger"
+        title={refusalTitle ?? title}
+        action={
+          onDismiss && {
+            label: t("common.close"),
+            onClick: onDismiss,
+            finalFocus,
+          }
+        }
+      >
+        {isVersionConflict(error)
+          ? t("mcp.refused.changed")
+          : failureText(error, t)}
       </Notice>
     );
   }

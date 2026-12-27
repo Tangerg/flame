@@ -11,6 +11,9 @@ const styles = stylex.create({
     minWidth: 0,
   },
   controls: {
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.controlGap,
     position: "sticky",
     insetBlockStart: 0,
     zIndex: 1,
@@ -25,14 +28,24 @@ const styles = stylex.create({
       ":is([data-paper-texture] *)": surface.texture,
     },
   },
+  feedback: {
+    display: { default: "grid", ":empty": "none" },
+    gap: space.s2,
+    minWidth: 0,
+    maxHeight: "min(35dvh, 16rem)",
+    overflowY: "auto",
+    overscrollBehaviorY: "contain",
+  },
 });
 
 export function PinnedList({
   controls,
+  feedback,
   children,
   className,
 }: {
   controls: ReactNode;
+  feedback?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -59,6 +72,7 @@ export function PinnedList({
     >
       <div ref={pinned} {...stylex.props(styles.controls)}>
         {controls}
+        {feedback && <div {...stylex.props(styles.feedback)}>{feedback}</div>}
       </div>
       {children}
     </div>

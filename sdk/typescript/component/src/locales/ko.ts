@@ -26,6 +26,9 @@ export const ko: Record<string, string> = {
   "common.resultExpired": "이전 작업의 결과가 만료되었습니다.",
   "common.resultUnavailable": "이전 작업의 결과를 아직 확인할 수 없습니다.",
   "common.checkResult": "결과 확인",
+  "common.confirmChanged":
+    "내용이 변경되었습니다. 돌아가서 확인한 후 다시 시도하세요.",
+  "common.confirmRemoved": "이 항목은 더 이상 존재하지 않습니다.",
   "common.search": "검색",
   "common.noMatches": "일치하는 항목이 없습니다",
   "common.clearSearch": "검색 지우기",

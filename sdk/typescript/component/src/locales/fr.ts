@@ -28,6 +28,9 @@ export const fr: Record<string, string> = {
   "common.resultUnavailable":
     "Le résultat de la dernière action n’a pas pu être confirmé.",
   "common.checkResult": "Vérifier le résultat",
+  "common.confirmChanged":
+    "Cet élément a changé. Revenez en arrière et vérifiez-le avant de réessayer.",
+  "common.confirmRemoved": "Cet élément n’existe plus.",
   "common.search": "Rechercher",
   "common.noMatches": "Aucun résultat",
   "common.clearSearch": "Effacer la recherche",

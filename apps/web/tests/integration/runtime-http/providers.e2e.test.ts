@@ -651,7 +651,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       expect(observedAddresses).not.toContain(submittedAddress);
 
       await expect(settings.test(context, initial)).resolves.toBe(false);
-      expect(previousTest(settings.getSnapshot().commands, concurrent)?.phase).toBe("refused");
+      expect(previousTest(settings.getSnapshot().commands, concurrent)).toMatchObject({
+        phase: "refused",
+        subject: { provider: providerId, test: testOf(initial) },
+      });
       expect(settings.getSnapshot().outcomes.has(testOf(concurrent))).toBe(false);
 
       const later = new ProviderEdit(concurrent, {

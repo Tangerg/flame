@@ -233,6 +233,11 @@ describe("Memory commands over Runtime HTTP", () => {
       if (!updated) throw new Error("lost the corrected fact");
       expect(updated).toEqual(receipt);
       expect(updated).toMatchObject({ id: item.id, content: edit.content, pinned: true });
+      await expect(
+        view.submit(METHODS.delete, { id: item.id, expectedRevision: item.revision }),
+      ).rejects.toMatchObject({ code: "revision_conflict" });
+      await changed();
+      expect(await read("project")).toEqual([updated]);
       const target = { id: item.id, expectedRevision: updated.revision };
       await expect(
         view.submit(METHODS.review, { ...target, decision: "approve" }),

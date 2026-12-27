@@ -254,6 +254,12 @@ original error and a `check` that looks up the original command. A missing
 reply leaves the outcome open. A check can report a pending or expired
 result, or a failure of the lookup itself.
 
+For a destructive action, capture the version with the record when opening
+the dialog and send only that version. Pass `confirmationIssue(t, original,
+current, conflict)` to `ConfirmDialog.invalidated` when no command is pending.
+Use the full list for `current`, independent of a search or filter. A revision
+refusal can invalidate the confirmation before the updated list arrives.
+
 ## Use Host capabilities
 
 - `views.open` and `views.href` address this installation's views.

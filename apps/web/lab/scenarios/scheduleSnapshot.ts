@@ -11,7 +11,7 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 
 type Schedule = MethodOutputs[typeof METHODS.list]["rows"][number];
 
-const VISUAL_SCHEDULE_COMMANDS = ["conflict", "lost", "superseded"] as const;
+const VISUAL_SCHEDULE_COMMANDS = ["conflict", "removed", "lost", "superseded"] as const;
 export type VisualScheduleCommand = (typeof VISUAL_SCHEDULE_COMMANDS)[number];
 
 export const isVisualScheduleCommand = (value: string | null): value is VisualScheduleCommand =>
@@ -30,6 +30,7 @@ export const VISUAL_PROJECTS: readonly Project[] = [
 }));
 
 const NEXT_RUN = "2026-08-01T02:00:00Z";
+const MOVED = { cron: "45 7 * * *", timeZone: "UTC" };
 const NO_MODEL = { provider: "", model: "", reasoningEffort: "" };
 
 const DRAFT = {
@@ -140,16 +141,18 @@ export class VisualSchedules {
     if (operation === METHODS.list) return { rows: structuredClone(this.#rows), nextCursor: "" };
     const command = this.#command;
     this.#command = undefined;
-    if (command === "conflict") {
-      for (const row of this.#rows) {
-        row.revision = Number(row.revision) + 1;
-        row.cron = "45 7 * * *";
-      }
+    if (
+      (command === "conflict" || command === "removed") &&
+      (operation === METHODS.update || operation === METHODS.delete)
+    ) {
+      const { id, expectedRevision } = input as MethodInputs[typeof METHODS.delete];
+      if (command === "removed") this.#change(METHODS.delete, input);
+      else this.#update({ id, expectedRevision, ...MOVED });
       this.changed();
     }
     const result = this.#change(operation, input);
     if (command === "superseded" && "cron" in result)
-      this.#update({ id: result.id, expectedRevision: result.revision, cron: "45 7 * * *" });
+      this.#update({ id: result.id, expectedRevision: result.revision, ...MOVED });
     this.changed();
     if (command === "lost" || command === "superseded")
       throw new VisualLostReply({ output: result });
@@ -204,13 +207,18 @@ export class VisualSchedules {
   #update(input: MethodInputs[typeof METHODS.update]): Schedule {
     const { id, expectedRevision, enabled, modelSelection, ...change } = input;
     const row = this.#row(id, METHODS.update, expectedRevision);
-    this.#validate({ ...row, ...change }, METHODS.update);
+    const next = { ...row, ...change };
+    this.#validate(next, METHODS.update);
     Object.assign(row, change, {
       revision: Number(row.revision) + 1,
       modelSelection: { ...row.modelSelection, ...modelSelection },
-      nextRunAt: (enabled ?? row.nextRunAt !== undefined) ? NEXT_RUN : undefined,
     });
-    if (row.nextRunAt === undefined) delete row.nextRunAt;
+    if (enabled ?? row.nextRunAt !== undefined)
+      row.nextRunAt =
+        next.cron === MOVED.cron && next.timeZone === MOVED.timeZone
+          ? "2026-08-01T07:45:00Z"
+          : NEXT_RUN;
+    else delete row.nextRunAt;
     return structuredClone(row);
   }
 

@@ -159,11 +159,10 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
         {task?.kind === "stop" && (
           <StopConfirmation
             t={t}
-            title={task.title}
+            task={task}
             feedback={feedback}
             watch={watch}
             finalFocus={finalFocus}
-            onConfirm={() => watch.configure(task.revision)}
           />
         )}
       </DialogPresence>

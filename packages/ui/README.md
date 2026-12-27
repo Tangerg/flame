@@ -185,7 +185,9 @@ outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
 such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
 wide enough for the lines of a log or a table. Use its `inputRef` to resume
 writing after a secondary action. Pass `readOnly` while checking a save
-that will close the dialog, so the submitted text stays selectable.
+that will close the dialog, so the submitted text stays selectable. If a
+submission leaves the submit button disabled, focus moves from it to Cancel.
+Focus already in a field stays there.
 
 For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
 window hides the panel, the dialog leaves without canceling the edit. It
@@ -195,7 +197,11 @@ discard the draft.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.
-Focus starts on the way out.
+Focus starts on the way out. Keep the version shown when the dialog opened.
+If it changes or disappears, pass the reason as `invalidated`. This replaces
+the description and `feedback`, disables confirmation and returns focus from
+the confirm button to Cancel. An outstanding command still needs its result
+check in `feedback` even if its record has disappeared.
 
 Render either one only while it is open, inside a `DialogPresence`. It keeps
 what the dialog showed last while the dialog leaves. Focus then returns to the
@@ -214,6 +220,11 @@ the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply.
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
+
+In settings, `PinnedList` keeps the `FilterBar` visible as the rows scroll.
+When an unanswered action loses its row to a filter or a deletion, move its
+result check to `feedback`. Name the record there. Keep just one check per
+action across the row, any open dialog and the top of the list.
 
 Say a record's state in words after its name, in `RecordMeta`. A `tone` marks
 the state that needs a look; the usual state needs no word. A record without a

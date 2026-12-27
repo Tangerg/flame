@@ -1,6 +1,7 @@
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "./button";
+import { useDialogButtonFocus } from "./focus";
 import { AlertDialog, type ModalContainerProps } from "./modal";
 import { color } from "./tokens.stylex";
 
@@ -14,8 +15,11 @@ export interface ConfirmDialogProps {
   title: ReactNode;
   /** What confirming leads to. */
   description?: ReactNode;
-  /** The record concerned, and what became of the last attempt. */
+  /** The record concerned. */
   children?: ReactNode;
+  feedback?: ReactNode;
+  /** Why the original confirmation no longer applies. */
+  invalidated?: string | false;
   confirmLabel: string;
   cancelLabel: string;
   /** Confirming takes something away. */
@@ -37,6 +41,8 @@ export function ConfirmDialog({
   title,
   description,
   children,
+  feedback,
+  invalidated,
   confirmLabel,
   cancelLabel,
   destructive = false,
@@ -48,7 +54,8 @@ export function ConfirmDialog({
   onCancel,
   onOpenChangeComplete,
 }: ConfirmDialogProps) {
-  const cancel = useRef<HTMLButtonElement>(null);
+  const blocked = disabled || !!invalidated;
+  const { cancel, confirm } = useDialogButtonFocus(blocked && !isPending);
   return (
     <AlertDialog
       open={open}
@@ -69,12 +76,16 @@ export function ConfirmDialog({
               <AlertDialog.Heading>{title}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body {...stylex.props(styles.body)}>
-              {description && (
-                <AlertDialog.Description {...stylex.props(styles.description)}>
-                  {description}
+              {(invalidated || description) && (
+                <AlertDialog.Description
+                  aria-live="polite"
+                  {...stylex.props(styles.description)}
+                >
+                  {invalidated || description}
                 </AlertDialog.Description>
               )}
               {children}
+              {!invalidated && feedback}
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button
@@ -86,8 +97,9 @@ export function ConfirmDialog({
                 {cancelLabel}
               </Button>
               <Button
+                ref={confirm}
                 variant={destructive ? "danger" : "primary"}
-                disabled={disabled}
+                disabled={blocked}
                 isPending={isPending}
                 onClick={onConfirm}
               >

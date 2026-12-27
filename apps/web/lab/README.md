@@ -55,6 +55,12 @@ captured link:
 - On `state=dock-schedules&schedules=superseded`, disable the first
   schedule. Another edit changes its time to 07:45 UTC before the first
   answer is checked. Checking must keep the changed time.
+- With `&schedules=conflict` or `&memory=conflict`, delete an item.
+  Try stopping the rule on `state=dock-file-watch&file-watch=conflict`.
+  Another edit must prevent a second confirmation and return focus to
+  **Cancel**. Close the dialog and check the new record before trying again.
+  With `&schedules=removed` or `&memory=removed`, save an edit. The item
+  disappears while your draft stays available to read. Saving again is disabled.
 - On `state=settings`, add `&pane=providers&providers=lost` or
   `&pane=mcp-servers&mcp=lost`. Change a switch or try **Test connection**
   or **Reconnect** in a row menu. Check the result to return to the same
@@ -62,6 +68,9 @@ captured link:
   before the probe runs. With `&providers=superseded` it changes after the
   probe runs and the reply is lost. Check the original result, then test
   again to see the status of the current connection.
+  With either lost reply, remove a connection or delete a server, close
+  the dialog and filter out the row. The result check should remain
+  under the search field and name the affected provider or server.
 - `/lab/fixture.html?fixture=workspace&state=dock-worktrees&worktrees=lost`
   drops the first response to creating, staging or releasing a worktree.
   Check the result to reach the affected worktree or return to the list.

@@ -2,7 +2,11 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "./button";
 import { useContentVisible } from "./content-visibility";
-import { availableFocusTarget, caretToEnd } from "./focus";
+import {
+  availableFocusTarget,
+  caretToEnd,
+  useDialogButtonFocus,
+} from "./focus";
 import {
   FIELD_CONTROL,
   refusedControl,
@@ -93,6 +97,7 @@ export function FormDialog({
     // An attempt that still keeps the form disabled has its answer ahead.
     if (refused || !disabled) answered.current = attempts;
   }, [attempts, isRunning, disabled]);
+  const { cancel, confirm } = useDialogButtonFocus(disabled && !isRunning);
 
   // Every way on with the form ends in the same place when a field refuses it.
   function attempt(command: () => void) {
@@ -183,6 +188,7 @@ export function FormDialog({
                   </Button>
                 )}
                 <Button
+                  ref={cancel}
                   variant="tertiary"
                   disabled={isPending}
                   onClick={onClose}
@@ -190,6 +196,7 @@ export function FormDialog({
                   {cancelLabel}
                 </Button>
                 <Button
+                  ref={confirm}
                   type="submit"
                   variant="primary"
                   disabled={disabled || secondaryAction?.isPending}

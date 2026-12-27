@@ -105,7 +105,7 @@ export function Memory({ context, locale }: PluginComponentProps) {
       <DialogPresence>
         {task &&
           (task.kind === "delete" ? (
-            <MemoryDeletion {...dialog} />
+            <MemoryDeletion {...dialog} item={task.item} />
           ) : (
             <MemoryEditor {...dialog} task={task} />
           ))}

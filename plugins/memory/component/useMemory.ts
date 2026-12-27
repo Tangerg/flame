@@ -112,7 +112,8 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
   const concerned = task && task.kind !== "add" ? task.item : undefined;
-  const latest = items?.find(({ id }) => id === concerned?.id) ?? concerned;
+  const latest = items?.find(({ id }) => id === concerned?.id);
+  const content = task && task.kind !== "delete" ? task.text.trim() : "";
 
   function problemOf(error: unknown): Problem {
     if (mutationSettlementIsUnknown(error)) return { lookupError: error };
@@ -207,11 +208,15 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     /** What the task's memory has become meanwhile. */
     latest,
     /** Someone else rewrote it while it was being edited. */
-    overtaken: task?.kind === "edit" && latest?.content !== task.item.content,
+    overtaken:
+      task?.kind === "edit" &&
+      !!latest &&
+      latest.content !== task.item.content &&
+      latest.content !== content,
     sent,
     said,
     /** No other command can be sent yet. */
-    busy: command !== undefined,
+    busy: command !== undefined || checking,
     running: command?.state === "active" && !checking,
     /** The last command's result is unknown; it has to be checked before the next. */
     unanswered: unconfirmed !== undefined || checking,
@@ -229,10 +234,10 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     },
     save() {
       if (!task || task.kind === "delete") return;
-      const content = task.text.trim();
       if (!content)
         setSent({ problem: { text: t("text.required"), field: true } });
-      else if (!latest) send(METHODS.add, { ...owner, content });
+      else if (task.kind === "add") send(METHODS.add, { ...owner, content });
+      else if (!latest) return;
       else if (content === latest.content) {
         if (latest.status === "pending") review(latest, "approve");
         else close();
