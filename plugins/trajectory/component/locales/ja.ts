@@ -76,6 +76,7 @@ export const ja: Record<string, string> = {
     "長いため（{{size}}）、ここには表示していません。エクスポートした履歴で確認できます。",
   "rename.titleLabel": "セッション名",
   "rename.failure": "セッション名を保存できませんでした。",
+  "rename.unread": "変更後のタイトルを読み込めませんでした。",
   "rename.changed":
     "現在の名前は「{{title}}」です。もう一度保存すると上書きされます。",
   "rename.actions": "セッション名を変更",
@@ -85,14 +86,13 @@ export const ja: Record<string, string> = {
   "image.unavailable": "この記録された画像を表示できませんでした。",
   "import.create": "セッションをインポート",
   "import.replace": "セッションを上書き",
-  "import.createTitle": "「{{title}}」をインポートしますか？",
-  "import.replaceTitle": "「{{title}}」を上書きしますか？",
-  "import.unsettled.create":
-    "以前このセッションをインポートしましたが、結果を確認できていません。",
-  "import.unsettled.replace":
-    "以前このセッションを上書きしましたが、結果を確認できていません。",
-  "import.overwrite":
-    "このセッションはすでに存在します。現在の履歴は完全に上書きされます。",
+  "import.createTitle": "このセッションをインポートしますか？",
+  "import.replaceTitle": "既存のセッションを上書きしますか？",
+  "import.unsettled.create": "前回のインポート結果は未確認です",
+  "import.unsettled.replace": "前回の上書き結果は未確認です",
+  "import.overwrite": "「{{title}}」の履歴が上書きされ、元に戻せなくなります。",
+  "import.newTitle": "インポート後のタイトル",
+  "import.confirmed": "前回のインポートが成功したことを確認しました。",
   "import.folder": "フォルダー",
   "import.items": "項目",
   "import.unresolved": "結果が未確定の操作",

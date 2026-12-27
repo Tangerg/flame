@@ -18,6 +18,12 @@ captured link:
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=shell&overlay=import` to compare the current title
+  with the archive. Check the earlier import to keep the current title, or
+  replace the session to load the archived one. Use `&state=empty` for a new
+  import. Without the overlay, rename a session with `&rename=changed`,
+  `&rename=unread` or `&rename=checking` to inspect a conflicting title, a
+  failed refresh or a lost reply.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications

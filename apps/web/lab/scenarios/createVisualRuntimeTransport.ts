@@ -26,6 +26,7 @@ import {
   type CommandLookup,
   type GetBackgroundRequest,
   type UpdateProjectRequest,
+  type UpdateSessionRequest,
   type GetCommandRequest,
   type Receipt,
   type GetModelRoleRequest,
@@ -94,6 +95,7 @@ import { visualAnswer, visualCalls, visualRunTotals, visualTrajectory } from "./
 import { VisualBackground, type VisualBackgroundState } from "./backgroundArchive";
 import { VisualHooks, type VisualHookState } from "./hookArchive";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
+import type { VisualShellSessions } from "./installVisualShellFixture";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
 import { visualWorkInbox } from "./workInboxSnapshot";
@@ -449,7 +451,7 @@ export function createVisualRuntimeTransport(
     plugins?: { state?: VisualPluginState };
     skills?: { long?: boolean; state?: VisualSkillState };
     memory?: { long?: boolean; state?: VisualMemoryState };
-    sessionCatalog?: readonly SessionCard[];
+    shell?: VisualShellSessions;
     worktrees?: "ready" | "lost" | "changed";
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
@@ -591,6 +593,11 @@ export function createVisualRuntimeTransport(
       refuseSevenDayRead = false;
       throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
     }
+    if (configuration.shell && request.method === "sessions.update") {
+      return configuration.shell.update(request.params as UpdateSessionRequest);
+    }
+    if (request.method === "sessions.get")
+      configuration.shell?.beforeRead((request.params as GetSessionRequest).sessionId);
     if (request.method === "projects.list") return { items: [...projects.values()] };
     if (request.method === "projects.update") {
       const { projectId, version, ...changes } = request.params as UpdateProjectRequest;
@@ -647,7 +654,7 @@ export function createVisualRuntimeTransport(
         plugins,
         skills,
         sessionCatalog:
-          configuration.sessionCatalog ??
+          configuration.shell?.catalog ??
           inbox?.sessions ??
           (fileWatch ? [VISUAL_FOLLOWED_SESSION] : []),
         worktrees,

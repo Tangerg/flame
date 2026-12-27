@@ -21,6 +21,7 @@ import {
   failureText,
   isErrorType,
   mutationSettlementIsUnknown,
+  ResultCheck,
   type SessionComponentProps,
   type SessionActionInput,
   useTranslator,
@@ -281,9 +282,11 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
 type Rename =
   | { phase: "editing"; refusal?: unknown }
   | { phase: "saving" }
+  | { phase: "unread"; error: unknown; reading?: boolean }
   | {
       phase: "unknown";
       original: MutationPromise<Session>;
+      error: unknown;
       checking?: boolean;
     };
 
@@ -312,33 +315,35 @@ export function RenameSession({
     input.current?.select();
   }, []);
 
+  async function refreshTitle() {
+    if (rename.phase === "unread") setRename({ ...rename, reading: true });
+    try {
+      const { card } = await context.track((signal) =>
+        context.runtime.sessions.get(asSessionId(base.id), signal),
+      );
+      if (context.signal.aborted) return;
+      const { id, historyId, version, title } = card.session;
+      if (title === next) {
+        close();
+        return;
+      }
+      setBase({ id, historyId, version, title });
+      setRename({ phase: "editing" });
+    } catch (error) {
+      if (!context.signal.aborted) setRename({ phase: "unread", error });
+    }
+  }
+
   async function settle(command: MutationPromise<Session>) {
     try {
       await command;
     } catch (error) {
       if (context.signal.aborted) return;
       if (mutationSettlementIsUnknown(error)) {
-        setRename({ phase: "unknown", original: command });
+        setRename({ phase: "unknown", original: command, error });
         return;
       }
-      if (isErrorType(error, "version_conflict")) {
-        try {
-          const latest = await context.track((signal) =>
-            context.runtime.sessions.get(asSessionId(base.id), signal),
-          );
-          if (context.signal.aborted) return;
-          const { id, historyId, version, title } = latest.card.session;
-          if (title === next) {
-            close();
-            return;
-          }
-          setBase({ id, historyId, version, title });
-          setRename({ phase: "editing" });
-          return;
-        } catch {
-          if (context.signal.aborted) return;
-        }
-      }
+      if (isErrorType(error, "version_conflict")) return refreshTitle();
       setRename({ phase: "editing", refusal: error });
       return;
     }
@@ -359,10 +364,10 @@ export function RenameSession({
     );
   };
 
-  // Only the original command can resolve an uncertain write.
-  const check = (original: MutationPromise<Session>) => {
-    setRename({ phase: "unknown", original, checking: true });
-    void settle(context.track(() => original.retry()));
+  const check = () => {
+    if (rename.phase !== "unknown" || rename.checking) return;
+    setRename({ ...rename, checking: true });
+    void settle(context.track((signal) => rename.original.retry({ signal })));
   };
 
   return (
@@ -384,19 +389,34 @@ export function RenameSession({
             if (event.key === "Enter" && isImeKey(event.nativeEvent))
               event.preventDefault();
           }}
-          readOnly={rename.phase !== "editing"}
+          readOnly={
+            rename.phase === "saving" ||
+            rename.phase === "unknown" ||
+            (rename.phase === "unread" && rename.reading)
+          }
         />
       </FormField>
       {rename.phase === "unknown" ? (
-        <Notice
-          status="warning"
-          title={t("common.commandUnknown")}
-          action={{
-            label: t("common.checkResult"),
-            onClick: () => check(rename.original),
-            isPending: rename.checking,
-          }}
+        <ResultCheck
+          t={t}
+          error={rename.error}
+          checking={rename.checking}
+          check={check}
+          finalFocus={input}
         />
+      ) : rename.phase === "unread" ? (
+        <Notice
+          status="danger"
+          title={t("rename.unread")}
+          action={{
+            label: t("common.retry"),
+            onClick: () => void refreshTitle(),
+            isPending: rename.reading,
+            finalFocus: input,
+          }}
+        >
+          {failureText(rename.error, t)}
+        </Notice>
       ) : rename.phase === "editing" && rename.refusal !== undefined ? (
         <Notice status="danger" title={t("rename.failure")}>
           {failureText(rename.refusal, t)}
@@ -404,7 +424,9 @@ export function RenameSession({
       ) : (
         base.version !== session.version && (
           <Notice status="warning">
-            {t("rename.changed", { title: base.title })}
+            {t("rename.changed", {
+              title: base.title || t("common.untitledSession"),
+            })}
           </Notice>
         )
       )}

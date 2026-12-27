@@ -107,20 +107,19 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
 
 function ImportReview({
   title,
+  existingTitle,
   folder,
   review,
   originals,
   decide,
   t,
 }: Review & { t: Translate }) {
-  const replacing = review.existing !== undefined;
+  const replacing = existingTitle !== undefined;
   return (
     <ConfirmDialog
       open
-      title={t(replacing ? "import.replaceTitle" : "import.createTitle", {
-        title,
-      })}
-      description={replacing && t("import.overwrite")}
+      title={t(replacing ? "import.replaceTitle" : "import.createTitle")}
+      description={replacing && t("import.overwrite", { title: existingTitle })}
       confirmLabel={t(replacing ? "import.replace" : "import.create")}
       cancelLabel={t("common.cancel")}
       destructive={replacing}
@@ -128,15 +127,6 @@ function ImportReview({
       onConfirm={() => decide("new")}
       onCancel={() => decide("cancel")}
     >
-      <Facts
-        layout="rows"
-        values={[
-          [t("import.folder"), folder],
-          [t("kind.run"), review.roots],
-          [t("import.items"), review.items],
-          [t("import.unresolved"), review.unresolved.length || null],
-        ]}
-      />
       {originals.map((original) => (
         <Notice
           key={original.id}
@@ -153,6 +143,19 @@ function ImportReview({
           {t(`import.blocked.${reason}`)}
         </Notice>
       ))}
+      <Facts
+        layout="rows"
+        values={[
+          [
+            t(replacing ? "import.newTitle" : "rename.titleLabel"),
+            title === existingTitle ? null : title,
+          ],
+          [t("import.folder"), folder],
+          [t("kind.run"), review.roots],
+          [t("import.items"), review.items],
+          [t("import.unresolved"), review.unresolved.length || null],
+        ]}
+      />
     </ConfirmDialog>
   );
 }

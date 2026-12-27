@@ -45,13 +45,12 @@ type SessionTarget = CapturedSession &
     lastRootId?: string;
   };
 
-interface MenuAction {
+type MenuAction = {
   id: string;
   icon: IconName;
   label: string;
   disabled?: boolean;
-  run: () => void;
-}
+} & ({ onClick(): void } | { onAfterClose(): void });
 
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
@@ -67,8 +66,8 @@ function ActionItems({
   actions: readonly MenuAction[];
   disabled?: boolean;
 }) {
-  return actions.map(({ id, icon, label, disabled: unavailable, run }) => (
-    <Menu.Item key={id} textValue={label} disabled={disabled || unavailable} onClick={run}>
+  return actions.map(({ id, icon, label, disabled: unavailable, ...activate }) => (
+    <Menu.Item key={id} textValue={label} disabled={disabled || unavailable} {...activate}>
       <Icon name={icon} />
       <Label>{label}</Label>
     </Menu.Item>
@@ -115,13 +114,13 @@ export function SessionActionsMenu({
       id: "pin",
       icon: favorite ? "pin-off" : "pin",
       label: t(favorite ? "session.action.unpin" : "session.action.pin"),
-      run: () => void toggleFavorite(session),
+      onClick: () => void toggleFavorite(session),
     },
     ...contributedActions.map((action): MenuAction => ({
       id: action.id,
       icon: "edit",
       label: localizedText(action.title, action.localizedTitles, locale),
-      run: () =>
+      onAfterClose: () =>
         setDialog({
           kind: "contributed",
           action,
@@ -133,14 +132,14 @@ export function SessionActionsMenu({
     id: "fork",
     icon: "fork",
     label: t("session.action.fork"),
-    run: () => setDialog({ kind: "fork", session }),
+    onAfterClose: () => setDialog({ kind: "fork", session }),
   });
   actions.push({
     id: "visibility",
     icon: hidden ? "eye" : "eye-off",
     label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
     disabled: session.status !== "idle",
-    run: () => {
+    onClick: () => {
       const row = finalFocus?.current;
       const sidebar = row?.closest<HTMLElement>(".agent-drawer");
       if (!setSessionHidden(session, !hidden)) return;
@@ -161,7 +160,7 @@ export function SessionActionsMenu({
       id: "cwd",
       icon: "folder",
       label: t("session.identity.copyCwd"),
-      run: () =>
+      onClick: () =>
         void writeToClipboard(messages.show, workspacePath, {
           successLabel: t("session.identity.copiedCwd"),
         }),
@@ -171,7 +170,7 @@ export function SessionActionsMenu({
     id: "id",
     icon: "copy",
     label: t("session.identity.copyId"),
-    run: () =>
+    onClick: () =>
       void writeToClipboard(messages.show, id, {
         successLabel: t("session.identity.copiedId"),
       }),
@@ -198,7 +197,7 @@ export function SessionActionsMenu({
         variant="danger"
         textValue={t("session.action.delete")}
         disabled={!available}
-        onClick={() => setDialog({ kind: "delete", session })}
+        onAfterClose={() => setDialog({ kind: "delete", session })}
       >
         <Icon name="trash" />
         <Label>{t("session.action.delete")}</Label>

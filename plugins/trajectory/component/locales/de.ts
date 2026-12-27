@@ -78,6 +78,7 @@ export const de: Record<string, string> = {
     "Zu lang für die Anzeige hier ({{size}}). Der exportierte Verlauf enthält alles.",
   "rename.titleLabel": "Sitzungstitel",
   "rename.failure": "Der Titel konnte nicht gespeichert werden.",
+  "rename.unread": "Der geänderte Titel konnte nicht geladen werden.",
   "rename.changed":
     "Der aktuelle Titel lautet „{{title}}“. Erneutes Speichern ersetzt ihn.",
   "rename.actions": "Sitzung umbenennen",
@@ -88,14 +89,14 @@ export const de: Record<string, string> = {
     "Dieses aufgezeichnete Bild konnte nicht angezeigt werden.",
   "import.create": "Sitzung importieren",
   "import.replace": "Sitzung ersetzen",
-  "import.createTitle": "„{{title}}“ importieren?",
-  "import.replaceTitle": "„{{title}}“ ersetzen?",
-  "import.unsettled.create":
-    "Ein früherer Import dieser Sitzung wurde nie bestätigt.",
-  "import.unsettled.replace":
-    "Eine frühere Ersetzung dieser Sitzung wurde nie bestätigt.",
+  "import.createTitle": "Diese Sitzung importieren?",
+  "import.replaceTitle": "Vorhandene Sitzung ersetzen?",
+  "import.unsettled.create": "Vorheriger Import unbestätigt",
+  "import.unsettled.replace": "Vorheriges Ersetzen unbestätigt",
   "import.overwrite":
-    "Diese Sitzung gibt es hier bereits. Ihr aktueller Verlauf wird dauerhaft ersetzt.",
+    "Der Import überschreibt den Verlauf von „{{title}}“ unwiderruflich.",
+  "import.newTitle": "Titel nach dem Import",
+  "import.confirmed": "Der vorherige Import war erfolgreich.",
   "import.folder": "Ordner",
   "import.items": "Einträge",
   "import.unresolved": "Unbestätigte Aktionen",

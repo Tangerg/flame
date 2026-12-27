@@ -11,7 +11,8 @@ import {
   VISUAL_FILE_MENTION_DRAFT,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type ServerCapabilities, type Diff, type SessionCard } from "@flame/runtime-client/wire";
+import { type ServerCapabilities, type Diff } from "@flame/runtime-client/wire";
+import type { VisualShellSessions } from "./installVisualShellFixture";
 import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
 import { isVisualFileWatchState } from "./fileWatchSnapshot";
 import { isVisualArchiveState } from "./usageReportArchive";
@@ -337,14 +338,14 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       snapshot: RuntimeAgentSessionSnapshot,
       capabilities: ServerCapabilities,
       readDiff: (signal?: AbortSignal) => Promise<Diff>,
-      sessionCatalog?: readonly SessionCard[],
+      shell?: VisualShellSessions,
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
         failUsageRefresh:
           fixture === "workspace" &&
           workspaceState === "dock-usage" &&
           query.has("usage-refresh-error"),
-        sessionCatalog,
+        shell,
         consoleUnavailable: consoleUnavailable[requestedLocale],
         worktrees: workspaceState === "dock-worktrees" ? requestedWorktrees() : undefined,
         fileWatch: workspaceState === "dock-file-watch" ? requestedFileWatch() : undefined,
@@ -495,24 +496,25 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         return <VisualWorkspaceFixture state={workspaceState} directoryState={directoryState} />;
       }
       if (fixture === "shell") {
-        const [{ VisualShellFixture }, { installVisualShellFixture, visualShellSessionCatalog }] =
+        const [{ VisualShellFixture }, { installVisualShellFixture, VisualShellSessions }] =
           await Promise.all([
             import("./VisualShellFixture"),
             import("./installVisualShellFixture"),
           ]);
         const finderTrouble = query.get("finder");
+        const sessions = new VisualShellSessions(workIndexState, query.get("rename"));
         const runtimeClient = await installVisualRuntimeClient(
           structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.idle),
           VISUAL_CAPABILITIES,
           async () => {
             throw new Error("The shell fixture has no workspace diff read");
           },
-          visualShellSessionCatalog(workIndexState),
+          sessions,
         );
         await installVisualShellFixture(
           visualClient,
           () => runtimeClient,
-          workIndexState,
+          sessions,
           theme,
           sidebarOpen,
           shellOverlay,

@@ -77,6 +77,7 @@ export const en: Record<string, string> = {
     "Too long to show here ({{size}}). The trajectory export has all of it.",
   "rename.titleLabel": "Session title",
   "rename.failure": "Couldn’t save the title.",
+  "rename.unread": "Couldn’t read the updated title.",
   "rename.changed":
     "The current title is “{{title}}”. Save again to replace it.",
   "rename.actions": "Rename session",
@@ -86,14 +87,14 @@ export const en: Record<string, string> = {
   "image.unavailable": "This recorded image couldn’t be displayed.",
   "import.create": "Import session",
   "import.replace": "Replace session",
-  "import.createTitle": "Import “{{title}}”?",
-  "import.replaceTitle": "Replace “{{title}}”?",
-  "import.unsettled.create":
-    "An earlier import of this session was never confirmed.",
-  "import.unsettled.replace":
-    "An earlier replacement of this session was never confirmed.",
+  "import.createTitle": "Import this session?",
+  "import.replaceTitle": "Replace the existing session?",
+  "import.unsettled.create": "Earlier import unconfirmed",
+  "import.unsettled.replace": "Earlier replacement unconfirmed",
   "import.overwrite":
-    "This session already exists here. Its current history is permanently replaced.",
+    "Importing will permanently replace the history of “{{title}}”.",
+  "import.newTitle": "Title after import",
+  "import.confirmed": "Confirmed that the earlier import succeeded.",
   "import.folder": "Folder",
   "import.items": "Entries",
   "import.unresolved": "Unconfirmed actions",

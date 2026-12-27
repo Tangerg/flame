@@ -778,9 +778,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     );
     const importOwner = new AbortController();
     const { signal } = importOwner;
-    const importer = createSessionImport(async ({ originals }) =>
-      originals.length ? { original: originals[0]!.id } : "new",
-    );
+    const importer = createSessionImport(async ({ existingTitle, originals, review }) => {
+      expect(existingTitle).toBe(review.existing ? title : undefined);
+      return originals.length ? { original: originals[0]!.id } : "new";
+    });
     const importContext = {
       runtime: client,
       track: <P extends Promise<unknown>>(operation: (signal: AbortSignal) => P) =>
@@ -919,7 +920,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const reopened = client(false);
     const importFromPicker = (runtime: FlameClient, choice: "new" | "original" = "new") => {
       const { signal } = new AbortController();
-      return createSessionImport(async ({ review, originals }) => {
+      return createSessionImport(async ({ title, existingTitle, review, originals }) => {
+        const current = (await fixture.client.sessions.get(sessionId)).card.session;
+        expect(title).toBe(source.card.session.title);
+        expect(existingTitle).toBe(current.title);
+        expect(existingTitle).not.toBe(title);
+        expect(review.existing?.historyId).toBe(current.historyId);
         if (runtime === first) {
           expect(originals).toHaveLength(0);
           return "new";
@@ -960,7 +966,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(checked).toEqual([]);
       expect(storage.size).toBe(1);
       await rename("Edited after the original import");
-      await expect(importFromPicker(reopened, "original")).resolves.toBe("import.success");
+      await expect(importFromPicker(reopened, "original")).resolves.toBe("import.confirmed");
       expect(keys).toHaveLength(2);
       expect(checked).toEqual([keys[0]]);
       expect(storage.size).toBe(0);

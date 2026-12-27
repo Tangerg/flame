@@ -80,6 +80,7 @@ export const es: Record<string, string> = {
     "Demasiado largo para mostrarlo aquí ({{size}}). La trayectoria exportada lo incluye completo.",
   "rename.titleLabel": "Título de la sesión",
   "rename.failure": "No se pudo guardar el título.",
+  "rename.unread": "No se pudo leer el título actualizado.",
   "rename.changed":
     "El título actual es «{{title}}». Si vuelves a guardar, lo sustituirás.",
   "rename.actions": "Renombrar sesión",
@@ -89,14 +90,15 @@ export const es: Record<string, string> = {
   "image.unavailable": "No se pudo mostrar esta imagen registrada.",
   "import.create": "Importar sesión",
   "import.replace": "Reemplazar sesión",
-  "import.createTitle": "¿Importar «{{title}}»?",
-  "import.replaceTitle": "¿Reemplazar «{{title}}»?",
-  "import.unsettled.create":
-    "Una importación anterior de esta sesión quedó sin confirmar.",
-  "import.unsettled.replace":
-    "Un reemplazo anterior de esta sesión quedó sin confirmar.",
+  "import.createTitle": "¿Importar esta sesión?",
+  "import.replaceTitle": "¿Reemplazar la sesión existente?",
+  "import.unsettled.create": "Importación anterior sin confirmar",
+  "import.unsettled.replace": "Reemplazo anterior sin confirmar",
   "import.overwrite":
-    "Esta sesión ya existe aquí. Su historial actual se reemplaza de forma permanente.",
+    "La importación reemplazará de forma permanente el historial de «{{title}}».",
+  "import.newTitle": "Título tras la importación",
+  "import.confirmed":
+    "Se confirmó que la importación anterior se completó correctamente.",
   "import.folder": "Carpeta",
   "import.items": "Elementos",
   "import.unresolved": "Acciones sin confirmar",

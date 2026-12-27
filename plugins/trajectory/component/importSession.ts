@@ -23,6 +23,7 @@ type Translate = ReturnType<typeof useTranslator>;
 type ImportCommand = MutationPromise<Restored>;
 export interface ImportProposal {
   title: string;
+  existingTitle?: string;
   /** Where the session will work. */
   folder: string;
   review: RestorePreview;
@@ -123,7 +124,15 @@ export function createSessionImport(confirm: ReviewImport) {
           : [],
       );
       const choice = await confirm(
-        { title, folder: workspace.hostPath, review, originals },
+        {
+          title,
+          existingTitle: current
+            ? current.card.session.title || t("common.untitledSession")
+            : undefined,
+          folder: workspace.hostPath,
+          review,
+          originals,
+        },
         signal,
       );
       if (choice === "cancel") return;
@@ -161,6 +170,7 @@ export function createSessionImport(confirm: ReviewImport) {
       } catch (cause) {
         throw new Error(t("import.refreshFailed"), { cause });
       }
+      if (choice !== "new") return t("import.confirmed");
       return t("import.success", {
         title: session.title || t("common.untitledSession"),
       });

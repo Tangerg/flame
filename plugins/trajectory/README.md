@@ -44,16 +44,18 @@ renderer leaves portable JSON available.
 
 Use the installed commands in the graphical client or type
 `/export <markdown|archive|trajectory> [filename]` and `/import <path>` in the terminal.
-The client owns local file access and confirmation. If an import reply is
-lost, check the original command. After a graphical component reload, select
-the same archive and workspace against the same store to recover its identity.
+The client owns local file access and confirmation. Before replacing a
+session the graphical client shows its current title and the incoming title
+if it differs. To check a lost import reply after a component reload, select
+the same archive and workspace against the same store. Checking the earlier
+import preserves later changes.
 
 ## Installed contributions
 
 The Session action selects the current title and closes after a confirmed
-save. A revision conflict keeps the draft and shows the latest title before
-another save. If the outcome is unknown, check the original command before
-editing again.
+save. A revision conflict keeps the draft and requires a successful read of
+the latest title before another save. If the outcome is unknown, check the
+original command before editing again.
 [Automatic titles](backend/title.go) use the original opening text and a
 bounded utility-model call. Runtime commits a proposal only while it applies.
 
