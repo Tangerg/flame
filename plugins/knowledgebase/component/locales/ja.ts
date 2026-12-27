@@ -48,6 +48,7 @@ export const ja = {
 
   page: "ページ番号",
   "page.original": "元のページを開く",
+  "page.failed": "{{page}} ページ目を読み込めませんでした",
   "page.blank": "このページには文字がありません",
   "page.blankHint":
     "画像の可能性があります。文字を入力すると、検索や引用ができます。",

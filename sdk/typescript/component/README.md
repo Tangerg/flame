@@ -48,7 +48,10 @@ watched and again after each change, whoever caused it. It returns the last
 `value`, whether it is `loading`, the `error` of the last read or lost
 subscription, and `reload`. A view that follows its topics needs no refresh
 button. `read` receives an abort signal and the previous value. `subject`
-says what is read, such as the chosen period. While the view is hidden it
+says what is read, such as the chosen period. `lastReadSubject` names the
+last read that settled, even if it failed. Use it to keep a read error
+with its subject. A retained value can come from an earlier successful
+read, so check its identity before offering actions. While the view is hidden it
 holds no subscription; it catches up when it is shown again.
 
 ```tsx

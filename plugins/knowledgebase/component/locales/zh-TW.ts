@@ -46,6 +46,7 @@ export const zhTW = {
 
   page: "頁碼",
   "page.original": "開啟原頁",
+  "page.failed": "無法讀取第 {{page}} 頁",
   "page.blank": "這一頁沒有文字",
   "page.blankHint": "它可能是一張圖片。輸入文字之後就能搜尋和引用。",
   "page.write": "輸入文字",

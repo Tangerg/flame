@@ -26,6 +26,7 @@ const VISUAL_RESEARCH_STATES = [
   // What the first command meets.
   "conflict",
   "lost",
+  "pages",
   // The deliverables cannot be read.
   "unread",
 ] as const;
@@ -491,7 +492,12 @@ export class VisualResearch {
   }
 
   async #read({ id, revision, page = 1 }: Input<"material">): Promise<Output<"material">> {
-    await wait(150);
+    const slow = this.state === "pages" && id === "report" && page === 4;
+    await wait(slow ? 2400 : 150);
+    if (slow && this.#mishap === "pages") {
+      this.#mishap = undefined;
+      throw new VisualRefusal("unavailable", "The page could not be read.");
+    }
     const kept = this.#find(id, METHODS.material);
     const text = kept.texts[(revision ?? kept.texts.length) - 1];
     const pages = pagesOf(text ?? "");

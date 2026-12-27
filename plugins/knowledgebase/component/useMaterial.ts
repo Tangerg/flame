@@ -5,10 +5,6 @@ import {
 import type { Opened } from "./address";
 import type { Material, MaterialPage, Operations } from "./operations";
 
-/**
- * A page of the opened material, at the version its link names or at the newest
- * one. The page before it stays until the next one is here.
- */
 export function useMaterial(
   context: WorkbenchContext,
   operations: Operations,
@@ -24,18 +20,28 @@ export function useMaterial(
           page: opened.page ?? 1,
         }
       : undefined;
-  const { value, ...reading } = useRuntimeSnapshot<MaterialPage | undefined>(
+  const subject = JSON.stringify(wanted);
+  const reading = useRuntimeSnapshot<MaterialPage | undefined>(
     context,
-    // A version never changes, and the lists tell of a newer one.
     [],
     async (signal) =>
       wanted && operations.ask("material", { project, ...wanted }, signal),
-    JSON.stringify(wanted),
+    subject,
   );
+  const { value } = reading;
+  const sameVersion =
+    wanted &&
+    value?.document.id === wanted.id &&
+    value.document.revision === wanted.revision;
+  const error = reading.lastReadSubject === subject ? reading.error : undefined;
   return {
-    ...reading,
+    error,
+    loading: reading.loading,
+    reload: reading.reload,
+    pages: sameVersion ? value.pages : undefined,
+    document: sameVersion ? value.document : undefined,
     value:
-      reading.error === undefined && value?.document.id === wanted?.id
+      sameVersion && value.page === wanted.page && error === undefined
         ? value
         : undefined,
   };

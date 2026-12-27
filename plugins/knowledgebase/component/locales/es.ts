@@ -53,6 +53,7 @@ export const es = {
 
   page: "Página",
   "page.original": "Abrir la página original",
+  "page.failed": "No se pudo leer la página {{page}}",
   "page.blank": "Esta página no tiene texto",
   "page.blankHint":
     "Probablemente sea una imagen. Escribe lo que dice para poder buscarla y citarla.",

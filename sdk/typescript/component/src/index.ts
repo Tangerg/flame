@@ -932,6 +932,7 @@ export function useRuntimeSnapshot<T>(
 ) {
   const [state, setState] = useContextState<{
     readonly value?: T;
+    readonly lastReadSubject?: string;
     readonly loading: boolean;
     readonly unread?: unknown;
     readonly unwatched?: unknown;
@@ -961,6 +962,7 @@ export function useRuntimeSnapshot<T>(
         const loading = changed;
         setState((current) => ({
           value: current?.value,
+          lastReadSubject: subject,
           unwatched: current?.unwatched,
           loading,
           ...settled,
@@ -999,6 +1001,7 @@ export function useRuntimeSnapshot<T>(
   }, [context, watched, subject, attempt, visible, setState]);
   return {
     value: state?.value,
+    lastReadSubject: state?.lastReadSubject,
     loading: state?.loading ?? true,
     error: state?.unread ?? state?.unwatched,
     reload: () => setAttempt((current) => current + 1),

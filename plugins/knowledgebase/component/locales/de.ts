@@ -50,6 +50,7 @@ export const de = {
 
   page: "Seite",
   "page.original": "Originalseite öffnen",
+  "page.failed": "Seite {{page}} konnte nicht gelesen werden",
   "page.blank": "Diese Seite hat keinen Text",
   "page.blankHint":
     "Vermutlich ist sie ein Bild. Schreib auf, was darauf steht, um sie finden und zitieren zu können.",

@@ -48,6 +48,7 @@ export const ko = {
 
   page: "페이지 번호",
   "page.original": "원본 페이지 열기",
+  "page.failed": "{{page}}페이지를 읽을 수 없습니다",
   "page.blank": "이 페이지에는 텍스트가 없습니다",
   "page.blankHint":
     "이미지일 수 있습니다. 텍스트를 입력하면 검색하고 인용할 수 있습니다.",

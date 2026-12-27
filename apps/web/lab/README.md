@@ -125,6 +125,10 @@ captured link:
   drafts. Start a conclusion and return to the list. Open the conclusion about
   support priorities. Its evidence has moved one line. Accept it again and
   check that the unfinished conclusion still has its text and citations.
+  With `&research=pages`, open Annual report 2025 on page 3 and go to
+  page 4. The first read of page 4 fails. Check that page 3 cannot be
+  edited from there, that the original opens on page 4 and that you can
+  still turn the page. Retry to correct page 4.
 - On `state=dock-agent-memory-recorded&memory=checking`, approve the
   second pending memory. The result check stays above the list when the
   item moves. Check three times to see a failed lookup, a pending result

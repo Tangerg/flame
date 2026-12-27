@@ -46,6 +46,7 @@ export const zh = {
 
   page: "页码",
   "page.original": "打开原页",
+  "page.failed": "无法读取第 {{page}} 页",
   "page.blank": "这一页没有文字",
   "page.blankHint": "它可能是一张图片。录入文字之后就能搜索和引用。",
   "page.write": "录入文字",

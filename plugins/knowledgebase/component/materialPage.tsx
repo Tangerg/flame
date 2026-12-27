@@ -120,8 +120,8 @@ export function MaterialPage({
 }) {
   const { id } = material;
   const newest: Place = { part: "materials", id };
-  const { value } = reading;
-  const wanted = opened.page ?? 1;
+  const { value, pages, document } = reading;
+  const { page = 1, revision = material.revision } = opened;
   const goTo = (page: number) =>
     onTurn({ ...newest, revision: opened.revision, page });
 
@@ -138,22 +138,20 @@ export function MaterialPage({
       />
     );
 
-  const { document = material, page = 1, pages = 1, text = "" } = value ?? {};
-  const { revision, pdf } = document;
+  const pdf = document?.pdf;
+  const text = value?.text ?? "";
   const isNewest = revision === material.revision;
-  const passage =
-    page === wanted && revision === (opened.revision ?? material.revision)
-      ? opened.passage
-      : undefined;
+  const passage = value && opened.passage;
   const excerpt = passage && passageText(text, passage);
-  const quote = excerpt?.trim() && {
-    documentId: id,
-    revision,
-    page,
-    ...passage!,
-    title: document.title,
-    excerpt,
-  };
+  const quote = value &&
+    excerpt?.trim() && {
+      documentId: id,
+      revision,
+      page,
+      ...passage!,
+      title: value.document.title,
+      excerpt,
+    };
 
   // A passage is one of this version, whichever will be the newest by then.
   const choose = (next: Passage | undefined) =>
@@ -167,6 +165,8 @@ export function MaterialPage({
     onTask({ kind: "correct", material, base: revision, page, text }, opener);
   const showOriginal =
     pdf &&
+    pages !== undefined &&
+    page <= pages &&
     onOriginal &&
     ((opener: HTMLElement) => onOriginal(pdf, page, opener));
 
@@ -174,8 +174,8 @@ export function MaterialPage({
     <>
       <RecordActions>
         <PageStepper
-          page={wanted}
-          pages={pages}
+          page={page}
+          pages={pages ?? 1}
           onPageChange={goTo}
           labels={{
             page: t("page"),
@@ -198,7 +198,7 @@ export function MaterialPage({
               onAfterClose={correct}
             />
           )}
-          {linkTo && (
+          {linkTo && value && (
             <CopyLinkItem
               link={linkTo({ ...newest, revision, page, passage })}
               t={t}
@@ -243,14 +243,18 @@ export function MaterialPage({
       )}
       <SnapshotStatus
         snapshot={reading}
-        failed={t("material.failed")}
+        failed={
+          material.pdf || page > 1
+            ? t("page.failed", { page })
+            : t("material.failed")
+        }
         explain={refusalText}
         t={t}
       />
       {value && (
         <>
           <About
-            material={isNewest ? material : document}
+            material={isNewest ? material : value.document}
             onPage={goTo}
             t={t}
           />
@@ -258,7 +262,7 @@ export function MaterialPage({
             <PassageReader
               key={`${revision} ${page}`}
               ref={reader}
-              label={document.title}
+              label={value.document.title}
               text={text}
               passage={passage}
               onPassageChange={choose}
