@@ -16,7 +16,7 @@ import {
 import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { chmod, cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
 import {
@@ -54,6 +54,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     packages: ["skills", "hooks", "feedback", "providers", "goals", "plans", "code-mode"],
   });
 
+  beforeEach(() => installedBackendsSettled(fixture.client));
+
   it.each([
     [
       "flame.skills.v1",
@@ -74,7 +76,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
     "publishes only changed catalogs for %s, including replay and same-value writes",
     async (role, expected, removed: readonly string[]) => {
       const { bindings, sessions, tools } = fixture.client;
-      await installedBackendsSettled(fixture.client);
       const published = async () =>
         (await tools.list({ workspaceId: fixture.workspaceId }).autoPagingToArray()).map(
           (entry) => entry.name,
@@ -129,7 +130,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
 
   it("reports the provider catalog once its failed backend is restarted", async () => {
     const { client } = fixture;
-    await installedBackendsSettled(client);
     const profile = async () =>
       (await client.providers.list({ provider: "openai-compatible" })).items[0]?.profile ?? null;
     expect(await profile()).not.toBeNull();
